@@ -1372,3 +1372,22 @@ def test_an_offer_can_expire_at_the_very_start_of_1970() -> None:
         rights=True,
     )
     assert bets(file) == [a_bet(expires=0, known=None, at=0)]
+
+
+def test_the_start_of_a_stretch_is_the_expiry_just_before_it() -> None:
+    """Another place for lunch, at a price that Sam cannot pay, is on OFFER until Tuesday."""
+    tuesday = at(9, day=11)
+    dear = offer("lunch", 1, id="lunch-with-a-view", price="50.00 USD", expires=tuesday)
+    found = checked(a_discount(dear))
+    since = [bet.since for enough in found.missing for needed in enough for bet in needed.bets]
+    assert since == [instant(WEDNESDAY)]
+
+
+def test_a_stretch_that_starts_at_the_first_time_a_file_can_state_starts_at_no_time() -> None:
+    """A table was on OFFER until the first time a FILE can state: it has expired at any time."""
+    first = "0001-01-01T00:00:00+00:00[UTC]"
+    table = offer("lunch", 2, id="a-table", expires=first)
+    found = checked(a_visit(on_offer(), table, LATE))
+    assert [bet.since for enough in found.missing for needed in enough for bet in needed.bets] == [
+        None
+    ]
