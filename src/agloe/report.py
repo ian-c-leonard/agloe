@@ -978,18 +978,18 @@ def _bet(file: File, clock: Clock, unknown: Unknown, bet: Bet) -> list[str]:
         if_needed = f", if {place} needs a right" if needed else ""
         first = (
             f"{place} might be a BET for {who}: nobody has said when anybody can first know"
-            f" {length}. This plan takes a place for {who} {expires}. To keep that limit,"
-            f" {who} has to buy a place for {place} before {clock.moment(bet.at)}{if_needed}:"
-            " it is no BET if the length can be known before that time."
+            f" {length}. This plan takes a place for {who} {expires}. As far as the FILE"
+            f" says, {who} has to buy a place for {place} before {clock.moment(bet.at)} to keep"
+            f" that limit{if_needed}: it is no BET if the length can be known before that time."
         )
         when = "the length can first be known at that time and "
     else:
         if_needed, then = (" if it needs a right", " then") if needed else ("", "")
         first = (
-            f"{place} is a BET for {who}{if_needed}: to keep that limit, {who}{then} has to"
-            f" buy a place for it before anybody can know {length}. This plan takes the place"
-            f" {expires}. The length can first be known at {clock.moment(bet.at)}:"
-            f" {bet.known} states it."
+            f"{place} is a BET for {who}{if_needed}: as far as the FILE says, {who}{then} has"
+            f" to buy a place for it before anybody can know {length}, to keep that limit."
+            f" This plan takes the place {expires}. The length can first be known at"
+            f" {clock.moment(bet.at)}: {bet.known} states it."
         )
         when = ""
     if bet.since is not None:
@@ -1003,7 +1003,7 @@ def _bet(file: File, clock: Clock, unknown: Unknown, bet: Bet) -> list[str]:
         longer = f"people must be at {_starts_at(file, unknown.option)}{more} before {name} starts"
     places = [f"one for {_people(file, (person,))} from {offer}" for person, offer in bet.bought]
     second = (
-        f"If {when}{longer}, {_clash(file, bet)}. This holds with what the FILE states, and"
+        f"If {when}{longer}, {_clash(file, bet)}. This holds as far as the FILE says, and"
         f" with the places bought by then that this plan cannot buy later: {_listed(places)}."
     )
     stake = f"At STAKE: unknown. The FILE states no terms for cancelling a place of {bet.offer}."
