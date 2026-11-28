@@ -1,0 +1,51 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "duration",
+        "option": "skydeck",
+        "at_most": "PT1H55M",
+        "bets": [
+          {
+            "person": "sam",
+            "option": "skydeck",
+            "offer": "skydeck-tickets",
+            "expires": "2027-05-13T17:00:00-05:00[America/Chicago]",
+            "known_from": "skydeck-programme",
+            "at": "2027-05-14T09:00:00-05:00[America/Chicago]",
+            "longer_than": "PT1H55M",
+            "clashes_with": {
+              "lock": "lock-lunch",
+              "person": "sam"
+            },
+            "stake": null
+          }
+        ]
+      }
+    ]
+  ],
+  "now": {
+    "fact": "today",
+    "at": "2027-05-10T09:00:00-05:00[America/Chicago]"
+  },
+  "deadlines": [
+    {
+      "at": "2027-05-13T17:00:00-05:00[America/Chicago]",
+      "kind": "expiry",
+      "offer": "skydeck-tickets",
+      "option": "skydeck",
+      "places": 2,
+      "price": {
+        "amount": "32.00",
+        "currency": "USD"
+      }
+    }
+  ],
+  "no_terms_for_cancelling": [
+    "alex-skydeck-ticket"
+  ],
+  "no_terms_for_changing": [
+    "alex-skydeck-ticket"
+  ]
+}

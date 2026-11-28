@@ -1,0 +1,15 @@
+UNDETERMINED: the FILE does not say enough to tell.
+
+The trip works if Skydeck visit takes 1 h 55 min or less.
+  Skydeck visit might be a BET for Sam: nobody has said when anybody can first know how long Skydeck visit takes. This plan takes a place for Sam from skydeck-tickets, which expires at 5:00 pm on Thursday 13 May 2027. To keep that limit, Sam has to buy a place for Skydeck visit before 5:00 pm on Thursday 13 May 2027: it is no BET if the length can be known before that time.
+  If the length can first be known at that time and Skydeck visit takes longer than 1 h 55 min, Sam cannot take part in both Skydeck visit and Lunch in the park. This holds with what the FILE states and the places that this plan has to buy by then.
+  At STAKE: unknown. The FILE states no terms for cancelling a place of skydeck-tickets.
+
+The report looks for one kind of BET: a place for a PERSON, from an OFFER that expires, that a longer length of time makes clash with one LOCK or one must. Other BETs may exist.
+
+This report uses 9:00 am on Monday 10 May 2027 as the time now (times in America/Chicago). The FACT today states it.
+
+DEADLINEs after that time, earliest first:
+  5:00 pm on Thursday 13 May 2027: skydeck-tickets, the OFFER for Skydeck visit, expires. The chance to buy up to 2 places at 32.00 USD each ends.
+
+No terms for cancelling or for changing are stated for alex-skydeck-ticket.

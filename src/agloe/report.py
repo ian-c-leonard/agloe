@@ -19,6 +19,7 @@ from itertools import groupby
 from agloe.answers import (
     KINDS_OF_TERMS,
     Answer,
+    Bet,
     CapRow,
     Carried,
     Cover,
@@ -78,7 +79,7 @@ from agloe.file import (
     written,
 )
 from agloe.names import to_show as _names
-from agloe.reference import Broken, Constraint, Itinerary, Step, Where
+from agloe.reference import Broken, Constraint, Itinerary, Step, Unknown, Where
 
 _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 _MONTHS = [
@@ -256,7 +257,7 @@ def as_json(file: File, report: Report) -> dict[str, object]:
         untils = report.before or [None] * len(report.missing)
         out["missing"] = [
             [
-                *(_missing_as_json(needed) for needed in enough),
+                *(_missing_as_json(file, needed) for needed in enough),
                 *([] if until is None else [{"what": "time", "before": written(until, file.zone)}]),
             ]
             for enough, until in zip(report.missing, untils, strict=True)
@@ -552,7 +553,7 @@ def _broken_as_json(file: File, report: Report, found: Broken) -> dict[str, obje
     return out
 
 
-def _missing_as_json(needed: Missing) -> dict[str, object]:
+def _missing_as_json(file: File, needed: Missing) -> dict[str, object]:
     unknown = needed.unknown
     out: dict[str, object] = {"what": unknown.what}
     if unknown.option is not None:
@@ -608,7 +609,35 @@ def _missing_as_json(needed: Missing) -> dict[str, object]:
             for cover in needed.buys
         ]
     out["at_most"] = None if needed.at_most is None else length_written(needed.at_most)
+    if needed.bets:
+        out["bets"] = [_bet_as_json(file, bet) for bet in needed.bets]
     return out
+
+
+def _bet_as_json(file: File, bet: Bet) -> dict[str, object]:
+    """One BET for the report as JSON.
+
+    ``known_from`` is the FACT that says when the length can first be known. None: no FACT
+    says so, and the place only might be a BET. ``at`` is the time that the report looks
+    at: the time that FACT states, or the earliest time at which the place is a BET if the
+    length can first be known then. ``clashes_with`` is None where the PERSON cannot take
+    part in the OPTION at all. ``stake`` is None: nobody has said what is lost.
+    """
+    clash = None
+    if bet.record is not None:
+        kind = "want" if any(want.id == bet.record for want in file.wants) else "lock"
+        clash = {kind: bet.record, "person": bet.whose}
+    return {
+        "person": bet.person,
+        "option": bet.option,
+        "offer": bet.offer,
+        "expires": written(bet.expires, file.zone),
+        "known_from": bet.known,
+        "at": written(bet.at, file.zone),
+        "longer_than": length_written(bet.over),
+        "clashes_with": clash,
+        "stake": None,
+    }
 
 
 _ABOUT_AN_OBJECT = (
@@ -705,6 +734,8 @@ def clock_for(file: File, report: Report) -> Clock:
     # The time now and the DEADLINEs are shown with every report of a FILE that states them.
     now = file.now()
     moments += [each.at for each in every_deadline(file)] + ([] if now is None else [now.at])
+    for bet in _bets_of(report):
+        moments += [bet.expires, bet.at]
     offsets = {local(moment, file.zone).utcoffset() for moment in moments}
     return Clock(file.zone, len(offsets) > 1)
 
@@ -764,14 +795,30 @@ def as_text(file: File, report: Report) -> str:
         works = "works"
         if unsettled:
             works = "might work" if len(unsettled) == len(cases) else "works, or might work,"
+        bets = [
+            [
+                line
+                for needed in enough
+                for bet in needed.bets
+                for line in _bet(at, clock, needed.unknown, bet)
+            ]
+            for at, enough in zip(seen, report.missing, strict=True)
+        ]
         if len(cases) == 1:
             lines.append(f"The trip {works} if {cases[0]}.")
-            lines += [f"  {line}" for line in plans[0]]
+            lines += [f"  {line}" for line in (*plans[0], *bets[0])]
         else:
             lines.append(f"The trip {works} in any of these cases:")
             for number, (case, plan) in enumerate(zip(cases, plans, strict=True), 1):
                 lines.append(f"  {number}. {_with_a_capital(case)}.")
-                lines += [f"     {line}" for line in plan]
+                lines += [f"     {line}" for line in (*plan, *bets[number - 1])]
+        if any(bets):
+            lines += [
+                "",
+                "The report looks for one kind of BET: a place for a PERSON, from an OFFER that"
+                " expires, that a longer length of time makes clash with one LOCK or one must."
+                " Other BETs may exist.",
+            ]
         if "another transfer" in kinds:
             moved = {unknown.about for unknown in asked if unknown.what == "another transfer"}
             names = [_names(file.objects)[each.id] for each in file.objects if each.id in moved]
@@ -881,15 +928,91 @@ def as_text(file: File, report: Report) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _known_from(file: File, clock: Clock, said: KnownFrom) -> str:
-    """A FACT about the first time at which something about an OPTION can be known, in words."""
-    name, place = _name(file, said.option), _starts_at(file, said.option)
-    what = {
+def _what_is_known(file: File, option: str, what: str) -> str:
+    """What a FACT can say about an OPTION, as a question: how long it takes."""
+    name, place = _name(file, option), _starts_at(file, option)
+    return {
         "start": f"when {name} starts",
         "duration": f"how long {name} takes",
         "cutoff": f"how long before {name} starts people must be at {place}",
-    }[said.what]
+    }[what]
+
+
+def _known_from(file: File, clock: Clock, said: KnownFrom) -> str:
+    """A FACT about the first time at which something about an OPTION can be known, in words."""
+    what = _what_is_known(file, said.option, said.what)
     return f"{what} can first be known at {clock.moment(said.at)}"
+
+
+def _bets_of(report: Report) -> list[Bet]:
+    """Every BET of a report, in the order of its cases."""
+    return [bet for enough in report.missing for needed in enough for bet in needed.bets]
+
+
+def _bet(file: File, clock: Clock, unknown: Unknown, bet: Bet) -> list[str]:
+    """One BET in words, under the case with the limit of the length it is about.
+
+    The first line says who has to buy a place for which OPTION before the length can be
+    known, and from which OFFER the plan takes it. The second says what a longer length
+    does. The third gives the STAKE. Where no FACT says when the length can be known, the
+    OPTION only might be a BET, and the first line says before which time the length would
+    have to be known for it to be none.
+    """
+    who, place = _people(file, (bet.person,)), _name(file, bet.option)
+    length = _what_is_known(file, unknown.option or "", unknown.what)
+    expires = f"from {bet.offer}, which expires at {clock.moment(bet.expires)}"
+    if bet.known is None:
+        first = (
+            f"{place} might be a BET for {who}: nobody has said when anybody can first know"
+            f" {length}. This plan takes a place for {who} {expires}. To keep that limit,"
+            f" {who} has to buy a place for {place} before {clock.moment(bet.at)}: it is no"
+            " BET if the length can be known before that time."
+        )
+        when = "the length can first be known at that time and "
+    else:
+        first = (
+            f"{place} is a BET for {who}: to keep that limit, {who} has to buy a place for"
+            f" it before anybody can know {length}. This plan takes the place {expires}."
+            f" The length can first be known at {clock.moment(bet.at)}: {bet.known} states it."
+        )
+        when = ""
+    name = _name(file, unknown.option)
+    if unknown.what == "duration":
+        longer = f"takes longer than {_span(bet.over)}" if bet.over else "takes any time at all"
+        longer = f"{name} {longer}"
+    else:
+        more = f" more than {_span(bet.over)}" if bet.over else ""
+        longer = f"people must be at {_starts_at(file, unknown.option)}{more} before {name} starts"
+    second = (
+        f"If {when}{longer}, {_clash(file, bet)}. This holds with what the FILE states and"
+        " the places that this plan has to buy by then."
+    )
+    stake = f"At STAKE: unknown. The FILE states no terms for cancelling a place of {bet.offer}."
+    return [first, second, stake]
+
+
+def _clash(file: File, bet: Bet) -> str:
+    """What a BET clashes with, in words: what the buyer cannot do once the length is long."""
+    who, place = _people(file, (bet.person,)), _name(file, bet.option)
+    if bet.record is None:
+        return f"{who} cannot take part in {place}"
+    lock = next(
+        (each for each in file.decisions if isinstance(each, Lock) and each.id == bet.record), None
+    )
+    if lock is not None and bet.whose == bet.person:
+        return f"{who} cannot take part in both {place} and {_name(file, lock.option)}"
+    if lock is not None:
+        does = f"take part in {_name(file, lock.option)}"
+    else:
+        want = next(each for each in file.wants if each.id == bet.record)
+        if want.ends_at is None:
+            does = f"take part in an OPTION that SATISFIES {_want(file, want.id)}"
+        else:
+            does = f"end the TRIP at {_names(file.places)[want.ends_at]}"
+    if bet.whose == bet.person:
+        return f"{who} cannot take part in {place} and also {does}"
+    other = _people(file, (bet.whose or "",))
+    return f"{who} cannot take part in {place} if {other} is to {does}"
 
 
 def _terms_in_words(file: File, clock: Clock) -> list[str]:

@@ -1,27 +1,53 @@
 """A BET: a place has to be bought before anybody can know a FACT that can make it clash."""
 
+from collections.abc import Sequence
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
 import pytest
 
 from agloe import answers, compiler, report
-from agloe.answers import Answer, Report
+from agloe.answers import Answer, Bet, Report
 from agloe.file import File, FileError, KnownFrom, Money, instant
 from tests.stories import (
+    any_time,
     at,
     booking,
+    budget,
+    can,
+    cannot,
+    cap,
+    complete,
     cutoff,
+    ends_at,
+    every,
+    every_requirement,
+    every_right,
+    every_transfer,
+    every_use,
+    has_object,
     known_from,
     lasts,
     lock,
+    moves,
+    must,
     needs_no_right,
     needs_right,
+    needs_right_for,
     now,
     offer,
+    requires,
+    requires_object,
+    satisfies,
     starts_at,
+    starts_from,
     stays,
+    takes,
     trip,
+    trip_ends,
+    way,
+    way_between,
 )
 
 SUNDAY = at(9, day=9)
@@ -152,3 +178,450 @@ def test_the_fact_in_words_as_a_record() -> None:
         other = a_visit(on_offer(), MONDAY, known_from("visit", what, FRIDAY))
         record = report._record(other, clock, f"visit-{what}-known")  # pyright: ignore[reportPrivateUsage]
         assert record == f"{words} can first be known at 9:00 am on Friday 14 May 2027"
+
+
+# The evidence: which place is a BET.
+
+
+def bets(file: File) -> list[Bet]:
+    """Every BET of the report, which both checkers give alike."""
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    return [bet for enough in found.missing for needed in enough for bet in needed.bets]
+
+
+def a_bet(**changed: Any) -> Bet:
+    """Sam's place for the visit, bought on Thursday, with lunch at noon: the BET of the story."""
+    usual = Bet(
+        person="sam",
+        option="visit",
+        offer="visit-offer",
+        expires=instant(THURSDAY),
+        known="visit-duration-known",
+        at=instant(FRIDAY),
+        over=2 * 3600,
+        record="lock-lunch",
+        whose="sam",
+    )
+    return replace(usual, **changed)
+
+
+def test_a_place_bought_before_the_length_can_be_known_is_a_bet() -> None:
+    """The visit works with lunch for up to two hours, and Sam has to buy on Thursday."""
+    file = a_visit(on_offer(), MONDAY, known_from("visit", "duration", FRIDAY))
+    found = checked(file)
+    (needed,) = found.missing[0]
+    assert (needed.unknown.what, needed.unknown.option, needed.at_most) == (
+        "duration",
+        "visit",
+        7200,
+    )
+    assert needed.bets == (a_bet(),)
+    # Alex holds a BOOKING, and a place that is bought already is no BET.
+    assert [bet.person for bet in needed.bets] == ["sam"]
+
+
+def test_the_very_time_of_the_expiry_is_too_late() -> None:
+    at_the_expiry = known_from("visit", "duration", THURSDAY)
+    assert bets(a_visit(on_offer(), MONDAY, at_the_expiry)) == [a_bet(at=instant(THURSDAY))]
+
+
+def test_a_length_that_can_be_known_before_the_expiry_leaves_no_bet() -> None:
+    a_second_before = "2027-05-13T16:59:59-05:00[America/Chicago]"
+    assert bets(a_visit(on_offer(), MONDAY, known_from("visit", "duration", a_second_before))) == []
+    assert bets(a_visit(on_offer(), MONDAY, known_from("visit", "duration", WEDNESDAY))) == []
+    # A time before the time now is before every expiry that is still to come.
+    assert bets(a_visit(on_offer(), MONDAY, known_from("visit", "duration", SUNDAY))) == []
+
+
+def test_with_no_fact_about_when_the_place_might_be_a_bet() -> None:
+    """The first time at which it is one is the time the OFFER expires."""
+    assert bets(a_visit(on_offer(), MONDAY)) == [a_bet(known=None, at=instant(THURSDAY))]
+
+
+def test_only_a_fact_about_this_length_counts() -> None:
+    """When the start of the visit, or the length of lunch, can be known says nothing here."""
+    others = [known_from("visit", "start", FRIDAY), known_from("lunch", "duration", FRIDAY)]
+    others.append(known_from("visit", "cutoff", FRIDAY))
+    assert bets(a_visit(on_offer(), MONDAY, *others)) == [a_bet(known=None, at=instant(THURSDAY))]
+
+
+def test_an_offer_that_states_no_expiry_leaves_no_bet() -> None:
+    late = known_from("visit", "duration", FRIDAY)
+    assert bets(a_visit(on_offer(expires=None), MONDAY, late)) == []
+    assert bets(a_visit(on_offer(expires=None), MONDAY)) == []
+
+
+def test_a_person_who_can_wait_for_a_later_offer_has_no_bet() -> None:
+    """A second seller is open until Friday evening, after the length can be known."""
+    evening = at(17, day=14)
+    second = on_offer(expires=evening, id="at-the-door")
+    late = known_from("visit", "duration", FRIDAY)
+    assert bets(a_visit(on_offer(), second, MONDAY, late)) == []
+    # With no FACT about when, the first time at which Sam cannot wait is Friday evening.
+    assert bets(a_visit(on_offer(), second, MONDAY)) == [a_bet(known=None, at=instant(evening))]
+    # A second seller who closes before the length can be known is no help.
+    early = on_offer(expires=WEDNESDAY, id="early")
+    assert bets(a_visit(early, on_offer(), MONDAY, late)) == [
+        a_bet(offer="early", expires=instant(WEDNESDAY))
+    ]
+
+
+def test_another_place_of_the_same_offer_does_not_let_a_person_wait() -> None:
+    """Two places are on OFFER and Sam needs one: the other place expires with it."""
+    late = known_from("visit", "duration", FRIDAY)
+    assert bets(a_visit(on_offer(places=5), MONDAY, late)) == [a_bet()]
+
+
+def test_each_person_who_has_to_buy_has_a_bet() -> None:
+    late = known_from("visit", "duration", FRIDAY)
+    file = a_visit(on_offer(places=2), MONDAY, late, persons=("alex", "sam", "jo"))
+    assert bets(file) == [a_bet(), a_bet(person="jo", whose="jo")]
+
+
+def test_a_file_that_states_no_time_now_has_the_bet_in_the_case_of_its_stretch() -> None:
+    file = a_visit(on_offer(), known_from("visit", "duration", FRIDAY))
+    found = checked(file)
+    limited = [
+        (needed.at_most, until, needed.bets)
+        for enough, until in zip(found.missing, found.before, strict=True)
+        for needed in enough
+        if needed.at_most is not None
+    ]
+    assert limited == [(7200, instant(THURSDAY), (a_bet(),))]
+
+
+def test_a_length_with_no_limit_has_no_bet() -> None:
+    """A crossing to an island, and then a meal there at any time: any length would do."""
+    facts = [starts_at("crossing", 10), cutoff("crossing", "PT0S"), needs_right("crossing")]
+    facts += [booking("crossing", "alex"), offer("crossing", 2, expires=THURSDAY), MONDAY]
+    facts += [any_time("meal"), lasts("meal", "PT1H"), cutoff("meal", "PT0S")]
+    facts += [needs_no_right("meal"), known_from("crossing", "duration", FRIDAY)]
+    facts += [starts_from("alex", "hotel"), starts_from("sam", "hotel")]
+    file = trip(
+        ["alex", "sam"],
+        ["hotel", "island"],
+        [moves("crossing", "hotel", "island"), stays("meal", "island")],
+        facts,
+        [lock("crossing", "alex", "sam"), lock("meal", "alex", "sam")],
+        rights=True,
+    )
+    found = checked(file)
+    asked = [(needed.unknown.what, needed.at_most) for enough in found.missing for needed in enough]
+    assert ("duration", None) in asked
+    assert bets(file) == []
+
+
+# What a place clashes with.
+
+
+def a_morning(*more: Any, wants: Sequence[Any] = (), decisions: Sequence[Any] = ()) -> File:
+    """Sam alone: a visit at 10:00 am that needs a ticket, with its length unknown.
+
+    The OFFER expires on Thursday and the length can first be known on Friday. Each story
+    adds what the visit can clash with.
+    """
+    facts = [starts_at("visit", 10), cutoff("visit", "PT0S"), needs_right("visit")]
+    facts += [on_offer(), MONDAY, known_from("visit", "duration", FRIDAY), *more]
+    options = [stays("visit", "tower"), stays("lunch", "tower"), stays("show", "tower")]
+    return trip(
+        ["sam"],
+        ["tower", "hotel"],
+        options,
+        facts,
+        [lock("visit", "sam"), *decisions],
+        ways=[way_between("walk", "tower", "hotel")],
+        wants=wants,
+        rights=True,
+    )
+
+
+def at_noon(option: str, hour: int = 12) -> list[Any]:
+    """An OPTION of one hour at noon, or at another hour, that needs no right."""
+    return [
+        starts_at(option, hour),
+        lasts(option, "PT1H"),
+        cutoff(option, "PT0S"),
+        needs_no_right(option),
+    ]
+
+
+def test_a_place_can_clash_with_a_must() -> None:
+    """Sam wants a show, and the only one is at noon."""
+    wants = [must("a-show", "sam")]
+    facts = [*at_noon("show"), satisfies("show", "a-show"), every("a-show")]
+    assert bets(a_morning(*facts, wants=wants)) == [a_bet(record="a-show")]
+
+
+def test_a_place_can_clash_with_where_the_trip_ends() -> None:
+    """Sam has to end the TRIP at the hotel by 1:00 pm, half an hour's walk from the tower."""
+    wants = [ends_at("hotel", "sam")]
+    facts = [takes("walk", "PT30M"), starts_from("sam", "tower")]
+    file = a_morning(*facts, wants=wants, decisions=[trip_ends(13)])
+    assert bets(file) == [a_bet(over=9000, record="ending")]
+
+
+def test_a_buyer_who_cannot_take_part_at_all_clashes_with_nothing_else() -> None:
+    """The TRIP ends at 1:00 pm: a visit of more than three hours is not over by then."""
+    file = a_morning(decisions=[trip_ends(13)])
+    assert bets(file) == [a_bet(over=3 * 3600, record=None, whose=None)]
+
+
+def test_the_clash_that_starts_at_the_shortest_length_is_the_one_named() -> None:
+    """Lunch at noon clashes from two hours, and the end of the TRIP from five."""
+    file = a_morning(*at_noon("lunch"), decisions=[lock("lunch", "sam"), trip_ends(15)])
+    assert bets(file) == [a_bet()]
+    # A show at 11:00 am clashes sooner, though the FILE lists it later.
+    sooner = a_morning(
+        *at_noon("lunch"),
+        *at_noon("show", 11),
+        decisions=[lock("lunch", "sam"), lock("show", "sam"), trip_ends(15)],
+    )
+    assert bets(sooner) == [a_bet(over=3600, record="lock-show")]
+
+
+def test_where_several_clash_from_one_length_at_all_comes_first_and_then_the_files_order() -> None:
+    wants = [must("a-meal", "sam")]
+    meal = [*at_noon("lunch"), satisfies("lunch", "a-meal"), every("a-meal")]
+    twice = {"id": "again", "lock": "lunch", "persons": ["sam"]}
+    # The must and two LOCKs all ask for lunch at noon. The first LOCK in the FILE is named.
+    file = a_morning(*meal, wants=wants, decisions=[twice, lock("lunch", "sam")])
+    assert bets(file) == [a_bet(record="again")]
+    # The must alone.
+    assert bets(a_morning(*meal, wants=wants)) == [a_bet(record="a-meal")]
+    # The TRIP ends at noon, when lunch starts: the visit is over by then or Sam is in neither.
+    ends = a_morning(*at_noon("lunch", 11), decisions=[lock("lunch", "sam"), trip_ends(12)])
+    assert bets(ends) == [a_bet(over=3600, record="lock-lunch")]
+    at_all = a_morning(*meal, wants=wants, decisions=[lock("lunch", "sam"), trip_ends(12)])
+    assert checked(at_all).answer is Answer.INFEASIBLE  # lunch is not over when the TRIP ends
+
+
+def test_a_place_can_clash_with_what_the_trip_asks_of_another_person() -> None:
+    """Only Alex can drive Sam to the boat, and Alex has a briefing first, of unknown length."""
+    facts = [starts_at("briefing", 9), cutoff("briefing", "PT0S"), needs_no_right("briefing")]
+    facts += [starts_at("ride", 10), lasts("ride", "PT30M"), cutoff("ride", "PT0S")]
+    facts += [needs_no_right("ride"), requires("ride", "driving"), every_requirement("driving")]
+    facts += [can("alex", "driving"), cannot("sam", "driving")]
+    facts += [starts_at("boat", 11), lasts("boat", "PT1H"), cutoff("boat", "PT0S")]
+    facts += [needs_right("boat"), offer("boat", 1, expires=THURSDAY), MONDAY]
+    facts += [starts_from("alex", "hotel"), starts_from("sam", "hotel")]
+    facts.append(known_from("briefing", "duration", FRIDAY))
+    options = [
+        stays("briefing", "hotel"),
+        moves("ride", "hotel", "harbor"),
+        stays("boat", "harbor"),
+    ]
+    file = trip(
+        ["sam", "alex"],
+        ["hotel", "harbor"],
+        options,
+        facts,
+        [lock("briefing", "alex"), lock("boat", "sam")],
+        rights=True,
+        capabilities=["driving"],
+    )
+    found = bets(file)
+    assert found == [
+        Bet(
+            person="sam",
+            option="boat",
+            offer="boat-offer",
+            expires=instant(THURSDAY),
+            known="briefing-duration-known",
+            at=instant(FRIDAY),
+            over=3600,
+            record="lock-briefing",
+            whose="alex",
+        )
+    ]
+
+
+def test_a_later_place_clashes_with_the_lock_on_the_option_whose_length_is_unknown() -> None:
+    """Sam also has a boat at 3:00 pm: a visit of more than five hours clashes with it."""
+    boat = [starts_at("boat", 15), lasts("boat", "PT1H"), cutoff("boat", "PT0S")]
+    boat += [needs_right("boat"), offer("boat", 1, expires=THURSDAY)]
+    facts = [starts_at("visit", 10), cutoff("visit", "PT0S"), needs_right("visit"), on_offer()]
+    facts += [*at_noon("lunch"), *boat, MONDAY, known_from("visit", "duration", FRIDAY)]
+    file = trip(
+        ["sam"],
+        ["tower"],
+        [stays("visit", "tower"), stays("lunch", "tower"), stays("boat", "tower")],
+        facts,
+        [lock("visit", "sam"), lock("lunch", "sam"), lock("boat", "sam")],
+        rights=True,
+    )
+    assert bets(file) == [
+        a_bet(),
+        a_bet(option="boat", offer="boat-offer", over=5 * 3600, record="lock-visit"),
+    ]
+
+
+def test_an_access_cutoff_is_a_length_too() -> None:
+    """The visit ends at 11:30 am, lunch is ten minutes away, and nobody has said how early
+    people must be there."""
+    facts = [starts_at("visit", 10), lasts("visit", "PT1H30M"), cutoff("visit", "PT0S")]
+    facts += [needs_right("visit"), booking("visit", "alex"), on_offer(), MONDAY]
+    facts += [starts_at("lunch", 12), lasts("lunch", "PT1H"), needs_no_right("lunch")]
+    facts += [takes("walk", "PT10M"), known_from("lunch", "cutoff", FRIDAY)]
+    file = trip(
+        ["alex", "sam"],
+        ["tower", "park"],
+        [stays("visit", "tower"), stays("lunch", "park")],
+        facts,
+        [lock("visit", "alex", "sam"), lock("lunch", "alex", "sam")],
+        ways=[way("walk", "tower", "park")],
+        rights=True,
+    )
+    found = checked(file)
+    (needed,) = found.missing[0]
+    assert (needed.unknown.what, needed.unknown.option, needed.at_most) == ("cutoff", "lunch", 1200)
+    assert needed.bets == (a_bet(known="lunch-cutoff-known", over=1200),)
+
+
+def test_the_length_of_a_way_has_no_bet() -> None:
+    """Lunch is a walk away, and nobody has said how long the walk takes."""
+    facts = [starts_at("visit", 10), lasts("visit", "PT1H"), cutoff("visit", "PT0S")]
+    facts += [needs_right("visit"), booking("visit", "alex"), on_offer(), MONDAY]
+    facts += [starts_at("lunch", 12), lasts("lunch", "PT1H"), cutoff("lunch", "PT0S")]
+    facts += [needs_no_right("lunch"), complete("tower", "park")]
+    file = trip(
+        ["alex", "sam"],
+        ["tower", "park"],
+        [stays("visit", "tower"), stays("lunch", "park")],
+        facts,
+        [lock("visit", "alex", "sam"), lock("lunch", "alex", "sam")],
+        ways=[way("walk", "tower", "park")],
+        rights=True,
+    )
+    found = checked(file)
+    (needed,) = found.missing[0]
+    assert (needed.unknown.what, needed.unknown.way, needed.at_most) == ("duration", "walk", 3600)
+    assert needed.bets == ()
+
+
+# The places that the plan has bought by the time the length can be known.
+
+
+def test_what_a_place_paid_counts_against_a_cap_as_in_the_plan() -> None:
+    """The cap leaves room for Sam's place and no more. The clash is still the one with lunch."""
+    late = known_from("visit", "duration", FRIDAY)
+    assert bets(a_capped_visit("20.00 USD", late)) == [a_bet()]
+    # A cap that Sam's place does not fit under leaves no plan at all, and so no BET.
+    assert checked(a_capped_visit("15.00 USD", late)).answer is not Answer.FEASIBLE
+    assert bets_of(checked(a_capped_visit("15.00 USD", late))) == []
+
+
+def a_capped_visit(most: str, *more: Any) -> File:
+    """The visit and lunch, with what Alex paid stated and a cap on the money."""
+    facts = [starts_at("visit", 10), cutoff("visit", "PT0S"), needs_right("visit")]
+    facts += [booking("visit", "alex", paid="10.00 USD", budget="money"), on_offer(), MONDAY]
+    facts += [starts_at("lunch", 12), lasts("lunch", "PT1H"), cutoff("lunch", "PT0S")]
+    facts += [needs_no_right("lunch"), every_right("visit", "visit-offer"), *more]
+    return trip(
+        ["alex", "sam"],
+        ["tower"],
+        [stays("visit", "tower"), stays("lunch", "tower")],
+        facts,
+        [lock("visit", "alex", "sam"), lock("lunch", "alex", "sam"), cap("money", most)],
+        rights=True,
+    )
+
+
+def bets_of(found: Report) -> list[Bet]:
+    return [bet for enough in found.missing for needed in enough for bet in needed.bets]
+
+
+def a_show_and_a_meal(*more: Any, meal: int, show: int, known: str | None = FRIDAY) -> File:
+    """Sam alone: a visit at 10:00 am, a meal with a LOCK, and a show that is a must.
+
+    The visit and the meal each need a ticket for 10 dollars, and the cap is 20 dollars.
+    The show at 2:00 pm is free. Another show needs a ticket for 10 dollars, which the
+    cap has no room for beside the meal. So the TRIP works while the visit is over by
+    2:00 pm. ``meal`` and ``show`` are the hours of the meal and of the other show, and
+    each story says when their tickets expire.
+    """
+    facts = [starts_at("visit", 10), cutoff("visit", "PT0S"), needs_right("visit"), on_offer()]
+    facts += [starts_at("meal", meal), lasts("meal", "PT1H"), cutoff("meal", "PT0S")]
+    facts += [needs_right("meal"), *at_noon("show", 14), satisfies("show", "a-show")]
+    facts += [starts_at("other-show", show), lasts("other-show", "PT1H")]
+    facts += [cutoff("other-show", "PT0S"), needs_right("other-show")]
+    facts += [satisfies("other-show", "a-show"), every("a-show"), MONDAY, *more]
+    if known is not None:
+        facts.append(known_from("visit", "duration", known))
+    options = [stays(each, "tower") for each in ("visit", "meal", "show", "other-show")]
+    return trip(
+        ["sam"],
+        ["tower"],
+        options,
+        facts,
+        [lock("visit", "sam"), lock("meal", "sam"), cap("money", "20.00 USD")],
+        wants=[must("a-show", "sam")],
+        rights=True,
+    )
+
+
+def test_a_place_that_can_wait_is_not_bought_by_then() -> None:
+    """Dinner is at 7:00 pm, and the other show at 4:00 pm has tickets at any time.
+
+    The tickets for dinner are on OFFER until Saturday. So on Friday the money for dinner
+    is not spent, and Sam and the show alone can still take the 4:00 pm show: the visit
+    clashes with the show only where it runs past 4:00 pm.
+    """
+    saturday = at(9, day=15)
+    tickets = [offer("meal", 1, expires=saturday), offer("other-show", 1)]
+    file = a_show_and_a_meal(*tickets, meal=19, show=16)
+    (needed,) = checked(file).missing[0]
+    assert needed.at_most == 4 * 3600
+    assert needed.bets == (a_bet(over=6 * 3600, record="a-show"),)
+    # Where the tickets for dinner expire on Thursday, the plan has bought one by Friday.
+    # Then the cap has nothing left for the 4:00 pm show. Dinner is a BET as well.
+    early = [offer("meal", 1, expires=THURSDAY), offer("other-show", 1)]
+    assert bets(a_show_and_a_meal(*early, meal=19, show=16)) == [
+        a_bet(over=4 * 3600, record="a-show"),
+        a_bet(option="meal", offer="meal-offer", over=9 * 3600, record="lock-visit"),
+    ]
+
+
+def test_with_no_fact_about_when_a_later_expiry_can_be_the_first_time_of_a_bet() -> None:
+    """Breakfast is at 7:00 am, and the other show is at 8:00 am, before the visit.
+
+    Its tickets expire on Friday evening. Until then Sam can wait for the length of the
+    visit and take the early show if the visit runs long. From then on that show is
+    closed, and a visit of more than four hours clashes with the show at 2:00 pm.
+    """
+    evening = at(17, day=14)
+    tickets = [offer("meal", 1), offer("other-show", 1, expires=evening)]
+    clash = a_bet(over=4 * 3600, record="a-show")
+    nobody_says = a_show_and_a_meal(*tickets, meal=7, show=8, known=None)
+    assert bets(nobody_says) == [replace(clash, known=None, at=instant(evening))]
+    # Known on Friday morning: no BET. Known on Saturday morning: a BET.
+    assert bets(a_show_and_a_meal(*tickets, meal=7, show=8)) == []
+    saturday = at(9, day=15)
+    assert bets(a_show_and_a_meal(*tickets, meal=7, show=8, known=saturday)) == [
+        replace(clash, at=instant(saturday))
+    ]
+
+
+def test_a_plan_that_takes_a_place_for_an_object_is_not_looked_at() -> None:
+    """Sam brings a bike to the visit, and the bike needs a place of its own."""
+    facts = [starts_at("visit", 10), cutoff("visit", "PT0S"), needs_right("visit"), on_offer()]
+    facts += [*at_noon("lunch"), MONDAY, known_from("visit", "duration", FRIDAY)]
+    facts += [has_object("sam", "bike"), requires_object("visit", "bike")]
+    facts += [needs_right_for("visit", "bike"), every_use("bike"), every_transfer("bike")]
+    facts.append(offer("visit", 1, id="bike-places", objects=["bike"], expires=THURSDAY))
+    facts.append(needs_right_for("lunch", "bike", needed=False))
+    file = trip(
+        ["sam"],
+        ["tower"],
+        [stays("visit", "tower"), stays("lunch", "tower")],
+        facts,
+        [lock("visit", "sam"), lock("lunch", "sam")],
+        rights=True,
+        budgets=[budget("money", "sam", objects=["bike"])],
+        objects=["bike"],
+        object_rights=True,
+    )
+    found = checked(file)
+    (needed,) = found.missing[0]
+    assert (needed.unknown.what, needed.at_most) == ("duration", 7200)
+    assert needed.bets == ()
