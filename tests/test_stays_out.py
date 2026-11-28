@@ -138,3 +138,13 @@ def test_the_reports_are_the_same_as_the_compilers_with_a_person_who_stays_out()
     for _ in range(40):
         file = random_trip(rng, 0.15, persons=["alex", "sam", "jo"], with_wants=0.5, with_ways=0.4)
         assert compiler.check(file) == answers.check(file)
+
+
+def test_no_choice_of_who_takes_part_holds_a_person_who_stays_out() -> None:
+    file = a_morning()
+    choices = list(reference._who_takes_part(file, worst_case(file)))  # pyright: ignore[reportPrivateUsage]
+    # Sam can be at lunch or not: two choices. Jo is in neither OPTION in both.
+    assert choices == [
+        (("alex", "sam"), ("alex",)),
+        (("alex", "sam"), ("alex", "sam")),
+    ]
