@@ -1870,6 +1870,9 @@ def _bets(
     3. A longer length makes the place clash. ``_clash`` looks at the FILE as it is at that
        time, once the places of the plan that could not wait are bought.
 
+    The first follows from the second: while the OFFER of the place is open, the PERSON can
+    wait and take that place. It is asked first because it takes no search.
+
     Where a FACT says when the length can first be known, that is the time. Where none
     does, the times are tried in order: the time the OFFER expires, and each later time at
     which an OFFER of the FILE expires. Between two of those times nothing changes. The
@@ -1879,9 +1882,8 @@ def _bets(
     """
     if limit is None or unknown.option is None or unknown.what not in ("duration", "cutoff"):
         return ()
-    now = file.now()
-    open_now = [offer for offer in file.dated_offers() if offer.id not in file.expired]
-    if now is None or not open_now:
+    dated = file.dated_offers()
+    if not dated:
         return ()
     world = with_this_long(file, unknown, limit)
     plan = shown(file, world)
@@ -1890,7 +1892,7 @@ def _bets(
     bought = [cover for cover in _covers(file, world, plan) if cover.to_buy]
     if any(cover.person is None for cover in bought):
         return ()
-    expires = {offer.id: offer.expires for offer in open_now}
+    expires = {offer.id: offer.expires for offer in dated}
     known = file.known_from(unknown.option, unknown.what)
     beyond = _beyond(file)
     bets: list[Bet] = []
@@ -2007,9 +2009,9 @@ def _clash(
     PERSON in the OPTION of the place. For a longer length, the place clashes with one
     thing that the TRIP asks where that thing works by itself, and does not work once the
     PERSON also takes part in the OPTION. "By itself" is the FILE asking nothing else of
-    ``asked_of``. A LOCK that puts the PERSON in that OPTION is no other thing. The place
-    clashes with nothing at all where the PERSON cannot take part in the OPTION, whatever
-    else the TRIP asks.
+    ``asked_of``. A LOCK that puts the PERSON in that OPTION never clashes: by itself it
+    asks what the place asks. The place clashes with nothing else where the PERSON cannot
+    take part in the OPTION, whatever else the TRIP asks.
 
     Every other unknown FACT is at its worst throughout, and no place is bought that has
     expired: so "does not work" says that what the FILE lists does not do.
@@ -2039,14 +2041,11 @@ def _clash(
             under, over = (middle, over) if holds(kept, middle) else (under, middle)
         return over
 
-    own = {each.id for each in file.decisions if isinstance(each, Lock) and each.option == option}
     found: tuple[int, tuple[str, str] | None] | None = None
     at_all = fails_from((), beyond)
     if at_all is not None:
         found = (at_all, None)
     for each in asked_of(file):
-        if each[0] in own and each[1] == person:
-            continue
         most = beyond if found is None else found[0] - 1
         if most <= limit:
             break

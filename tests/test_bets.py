@@ -1053,3 +1053,90 @@ def test_a_bet_as_json() -> None:
     # A case with no BET has no such list.
     early = a_visit(on_offer(), MONDAY, known_from("visit", "duration", WEDNESDAY))
     assert "bets" not in cast(Any, report.as_json(early, checked(early))["missing"])[0][0]
+
+
+# More of the evidence.
+
+
+def test_with_no_fact_about_when_the_first_time_of_a_bet_is_the_earliest() -> None:
+    """Another OFFER expires on Friday evening. The place is a BET from Thursday on."""
+    evening = at(17, day=14)
+    table = offer("lunch", 2, id="a-table", expires=evening)
+    assert bets(a_visit(on_offer(), table, MONDAY)) == [a_bet(known=None, at=instant(THURSDAY))]
+
+
+def test_a_person_can_wait_for_an_offer_that_states_no_expiry() -> None:
+    at_the_door = on_offer(expires=None, id="at-the-door")
+    assert bets(a_visit(on_offer(), at_the_door, MONDAY, LATE)) == []
+    assert bets(a_visit(on_offer(), at_the_door, MONDAY)) == []
+
+
+def test_only_the_buyer_is_kept_from_the_places_that_expire() -> None:
+    """Sam and Jo need a place each. Thursday's OFFER has two, and Friday evening's has one.
+
+    Either of them can wait for the place of Friday evening while the other buys on
+    Thursday. So neither place is a BET by itself.
+    """
+    one_later = on_offer(expires=at(17, day=14), id="at-the-door", places=1)
+    file = a_visit(on_offer(), one_later, MONDAY, LATE, persons=("alex", "sam", "jo"))
+    assert bets(file) == []
+
+
+def test_a_thing_that_fails_by_itself_is_no_clash() -> None:
+    """Alex's visit is not over when the TRIP ends. Sam's boat has nothing to do with it."""
+    facts = [starts_at("visit", 10), cutoff("visit", "PT0S"), needs_no_right("visit")]
+    facts += [starts_at("boat", 11), lasts("boat", "PT1H"), cutoff("boat", "PT0S")]
+    facts += [needs_right("boat"), offer("boat", 1, expires=THURSDAY), MONDAY, LATE]
+    file = trip(
+        ["alex", "sam"],
+        ["tower", "pier"],
+        [stays("visit", "tower"), stays("boat", "pier")],
+        facts,
+        [lock("visit", "alex"), lock("boat", "sam"), trip_ends(14)],
+        rights=True,
+    )
+    (needed,) = checked(file).missing[0]
+    assert (needed.unknown.option, needed.at_most) == ("visit", 4 * 3600)
+    assert needed.bets == ()
+
+
+def test_a_clash_that_starts_later_does_not_take_the_place_of_an_earlier_one() -> None:
+    """The show at 11:00 am comes first in the FILE and clashes first."""
+    file = a_morning(
+        *at_noon("show", 11),
+        *at_noon("lunch"),
+        decisions=[lock("show", "sam"), lock("lunch", "sam")],
+    )
+    assert bets(file) == [a_bet(over=3600, record="lock-show")]
+
+
+def test_at_all_comes_before_a_thing_that_clashes_from_the_same_length() -> None:
+    """A meeting at noon takes no time, and the TRIP ends at noon."""
+    meeting = [starts_at("lunch", 12), lasts("lunch", "PT0S"), cutoff("lunch", "PT0S")]
+    meeting.append(needs_no_right("lunch"))
+    file = a_morning(*meeting, decisions=[lock("lunch", "sam"), trip_ends(12)])
+    assert bets(file) == [a_bet(record=None, whose=None)]
+    # With no end of the TRIP, the meeting is what the visit clashes with.
+    assert bets(a_morning(*meeting, decisions=[lock("lunch", "sam")])) == [a_bet()]
+
+
+def test_a_place_is_paid_from_the_budget_of_the_plan() -> None:
+    """A second BUDGET has a cap that the place does not fit under, and the plan leaves it."""
+    facts = [starts_at("visit", 10), cutoff("visit", "PT0S"), needs_right("visit")]
+    facts += [booking("visit", "alex", paid="10.00 USD", budget="money"), on_offer(), MONDAY]
+    facts += [*at_noon("lunch"), every_right("visit", "visit-offer"), LATE]
+    file = trip(
+        ["alex", "sam"],
+        ["tower"],
+        [stays("visit", "tower"), stays("lunch", "tower")],
+        facts,
+        [
+            lock("visit", "alex", "sam"),
+            lock("lunch", "alex", "sam"),
+            cap("spare", "5.00 USD", id="cap-spare"),
+            cap("money", "20.00 USD"),
+        ],
+        budgets=[budget("spare", "alex", "sam"), budget("money", "alex", "sam")],
+        rights=True,
+    )
+    assert bets(file) == [a_bet()]

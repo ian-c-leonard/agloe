@@ -734,8 +734,9 @@ def clock_for(file: File, report: Report) -> Clock:
     # The time now and the DEADLINEs are shown with every report of a FILE that states them.
     now = file.now()
     moments += [each.at for each in every_deadline(file)] + ([] if now is None else [now.at])
-    for bet in _bets_of(report):
-        moments += [bet.expires, bet.at]
+    # A BET names the time at which its length can first be known. The time at which its
+    # OFFER expires is a DEADLINE.
+    moments += [bet.at for bet in _bets_of(report)]
     offsets = {local(moment, file.zone).utcoffset() for moment in moments}
     return Clock(file.zone, len(offsets) > 1)
 
