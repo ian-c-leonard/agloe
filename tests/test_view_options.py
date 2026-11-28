@@ -291,6 +291,13 @@ def test_the_options_name_the_time_zone_only_where_a_row_shows_a_time() -> None:
         option["start"] = None
     (shown,) = all_options([sent])
     assert shown["says"] == SAYS
+    # A time at which something can first be known is a time that a row shows.
+    sent["options"][0]["known_from"]["duration"] = {"at": "2027-05-14T09:00:00", "offset": None}
+    (shown,) = all_options([sent])
+    assert shown["says"] == SAYS + CHICAGO
+    assert shown["options"][0]["takes"].endswith(
+        " How long it takes can first be known at 9:00 am on Friday 14 May 2027."
+    )
 
 
 def test_the_options_mark_what_the_report_names_as_ruling_out_every_plan() -> None:
