@@ -1251,6 +1251,27 @@ def test_an_option_says_on_the_page_when_its_length_can_first_be_known(chromium:
         # The FACT about the programme is about the OPTION: the case lights up its card.
         page.locator("#open .entry.asked").hover()
         lit(page, options=["Skydeck visit"])
+        # The first line of the BET is of the OFFER that the place is from and of the visit.
+        # It lights up with the DEADLINE of that OFFER, which is in the list too.
+        lines = page.locator("#open .open-more span")
+        lines.nth(0).hover()
+        found = lit(page, rights=["skydeck-tickets"], marks=["Skydeck visit"])
+        assert any(
+            row.strip().startswith("Skydeck visit is a BET for Sam") for row in found["rows"]
+        )
+        assert page.locator("#open .entry.due.lit").count() == 1
+        # The second says what Sam then misses: lunch, which a LOCK names Sam for.
+        lines.nth(1).hover()
+        lit(page, rights=["skydeck-tickets"], marks=["Skydeck visit", "Lunch in the park"])
+        # The third is of the OFFER alone.
+        lines.nth(2).hover()
+        lit(page, rights=["skydeck-tickets"], marks=[])
+        # The other way round: the OFFER lights up the three lines of the BET.
+        page.locator("#report").hover()
+        page.locator("#rights .entry", has_text="skydeck-tickets").hover()
+        page.wait_for_function(
+            "() => document.querySelectorAll('#open .open-more span.lit').length === 3"
+        )
     # At 360 pixels the lines of the BET are no wider than the window.
     story = EXAMPLES / "a-ticket" / "the-length-comes-out-on-friday.json"
     with opened(chromium, story, wide=360, tall=700) as page:

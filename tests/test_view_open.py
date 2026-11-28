@@ -371,6 +371,33 @@ def test_a_case_keeps_what_the_report_says_under_it_and_after_it() -> None:
     ]
 
 
+def test_a_bet_is_under_its_case_and_each_of_its_lines_is_of_what_it_names() -> None:
+    """Sam has to buy a place for the Skydeck before anybody can know how long the visit
+    takes. The report warns of that BET under the case with the limit of the length."""
+    listed = open_of("a-ticket/the-length-comes-out-on-friday")
+    cases, deadlines = listed["groups"]
+    (case,) = cases["items"]
+    assert case["says"] == "The trip works if Skydeck visit takes 1 h 55 min or less."
+    # The BET is three lines of the report under the case. The first is of the OFFER and of
+    # the visit, the second of the visit, of lunch and of the OFFER, the third of the OFFER.
+    assert [line["says"].split(":")[0] for line in case["more"]][::2] == [
+        "Skydeck visit is a BET for Sam",
+        "At STAKE",
+    ]
+    assert [line["of"] for line in case["more"]] == [
+        ["offer:skydeck-tickets", "0"],
+        ["0", "2", "offer:skydeck-tickets"],
+        ["offer:skydeck-tickets"],
+    ]
+    # So a BET lights up with the DEADLINE of its OFFER, which is in the list too.
+    assert [item["of"] for item in deadlines["items"]] == [["offer:skydeck-tickets"]]
+    # The case is one thing to decide. What the report says of the BETs that it looks for
+    # is after the cases.
+    assert listed["count"] == 1
+    (after,) = cases["also"]
+    assert after[0]["says"].startswith("The report looks for one kind of BET: ")
+
+
 def test_a_trip_that_cannot_work_lists_what_rules_out_every_plan() -> None:
     """The visit ends too late for the train to the flight."""
     listed = open_of("flight-home/cannot-work")

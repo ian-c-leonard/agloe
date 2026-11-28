@@ -13,7 +13,7 @@
 //
 // Nothing here judges a TRIP. It finds what the report already says, line by line.
 
-import { KINDS_OF_TERMS, boughtIn, cappedIn, casesIn, listed, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans } from "./named.js";
+import { KINDS_OF_TERMS, betsIn, boughtIn, cappedIn, casesIn, listed, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans } from "./named.js";
 
 /**
  * A line that shows one step of a plan: "  2:00 pm to 3:00 pm: Museum visit, Alex and Sam". A
@@ -67,6 +67,8 @@ const BUDGETS = " The BUDGETs of this FILE:";
 const MEETS = "Who meets the requirements:";
 /** How the line starts that is above the records that rule out every plan. */
 const CONFLICT = /^These .+ rule out every plan/;
+/** What the first line of a BET says after the name of its OPTION. */
+const A_BET = / (?:is|might be) a BET for /;
 /** How a line starts that says what the lines marked "!" under the steps of a plan mean. */
 const EXPLAINS = "WARNING: ";
 /**
@@ -243,6 +245,47 @@ export function lines(text, report, trip) {
       if (cap !== undefined) found[next].about = [`cap:${cap}`];
     }
     if (together.length === things.length && things.every((id) => known.has(id))) together.forEach((each, n) => (each.about = [`object:${things[n]}`]));
+  });
+  // The BETs of a case come last under its line, three lines for each: who has to buy a
+  // place before the length can be known, what a longer length does, and the STAKE. The
+  // first names the OFFER that the plan takes the place from, and the third names it again.
+  // They are tied only where the words hold three such lines for each BET of the report as
+  // JSON, in its order, and each names the OFFER of its BET. The first is about that OFFER
+  // and the OPTION that the place is for. The second is about the OPTION whose length it
+  // turns on, what the PERSON then misses, and the OFFERs of the places counted as bought.
+  // The third is about the OFFER. An OPTION is the step that it is, or itself where the
+  // TRIP has no step for it.
+  const thingOf = (option) => {
+    const at = trip === null ? -1 : trip.steps.findIndex((each) => each.option === option);
+    return at < 0 ? `option:${option}` : String(at);
+  };
+  // What a LOCK names is the OPTION that has the LOCK among its records.
+  const missed = (clash) => {
+    if (clash === null) return [];
+    if (clash.want !== undefined) return [`want:${clash.want}`];
+    const locked = trip === null ? undefined : trip.options.find((each) => each.records.includes(clash.lock));
+    return locked === undefined ? [] : [thingOf(locked.id)];
+  };
+  const bets = betsIn(report);
+  found.forEach((line, at) => {
+    const mine = line.case === null ? [] : (bets[line.case] ?? []);
+    if (!mine.length) return;
+    const below = [];
+    for (let next = at + 1; next < found.length && found[next].under === line.case; next += 1) below.push(found[next]);
+    const last = below.slice(-3 * mine.length);
+    if (last.length !== 3 * mine.length || !last.every((each) => free(each) && !each.about.length)) return;
+    const words = last.map((each) => each.text.trimStart());
+    const named = mine.every((bet, n) => {
+      const [first, , stake] = words.slice(3 * n, 3 * n + 3);
+      return A_BET.test(first) && first.includes(` This plan takes the place from ${bet.offer}, which expires at `) && stake === `At STAKE: unknown. The FILE states no terms for cancelling a place of ${bet.offer}.`;
+    });
+    if (!named) return;
+    mine.forEach((bet, n) => {
+      const [first, second, stake] = last.slice(3 * n, 3 * n + 3);
+      first.about = [`offer:${bet.offer}`, thingOf(bet.place)];
+      second.about = [...new Set([thingOf(bet.option), ...missed(bet.clash), ...bet.bought.map((offer) => `offer:${offer}`)])];
+      stake.about = [`offer:${bet.offer}`];
+    });
   });
   // The money of a plan. One line names the BOOKINGs that state no payment: it is about each
   // of them. Under their heading, one line for each currency sums what the plan pays in it:

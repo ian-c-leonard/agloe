@@ -299,6 +299,123 @@ def test_a_line_that_says_who_buys_a_place_is_tied_to_the_offer() -> None:
     assert all(line["about"] == [] for line in late)
 
 
+def bet_lines(found: list[Line]) -> list[Line]:
+    """The lines that a report has for its BETs, three for each, in its order."""
+    starts = (" is a BET for ", " might be a BET for ")
+    at = [n for n, line in enumerate(found) if any(each in line["text"] for each in starts)]
+    return [line for n in at for line in found[n : n + 3]]
+
+
+def test_the_lines_of_a_bet_are_tied_to_the_offer_and_the_options_that_they_name() -> None:
+    """Sam has to buy a place for the Skydeck before anybody can know how long the visit
+    takes. If it takes long, Sam misses lunch, which a LOCK names Sam for."""
+    asked = asked_of(EXAMPLES / "a-ticket" / "the-length-comes-out-on-friday.json")
+    (found,) = lines_of([asked])
+    first, second, stake = bet_lines(found)
+    steps = [step["option"] for step in asked["trip"]["steps"]]
+    skydeck, lunch = str(steps.index("skydeck")), str(steps.index("lunch"))
+    # The first line names the OFFER that the plan takes the place from, and the OPTION
+    # that the place is for.
+    assert first["text"].lstrip().startswith("Skydeck visit is a BET for Sam: ")
+    assert first["about"] == ["offer:skydeck-tickets", skydeck]
+    # The second says what a longer visit does: Sam cannot be at lunch too. It names the
+    # places that the report counts as bought.
+    assert second["text"].lstrip().startswith("If Skydeck visit takes longer than 1 h 55 min, ")
+    assert second["about"] == [skydeck, lunch, "offer:skydeck-tickets"]
+    # The third is about what cancelling a place of that OFFER costs.
+    assert stake["text"].lstrip().startswith("At STAKE: unknown. ")
+    assert stake["about"] == ["offer:skydeck-tickets"]
+    # Each is a line under its case, and of no step and no record itself.
+    assert all(
+        (line["under"], line["step"], line["record"]) == (0, None, None)
+        for line in (first, second, stake)
+    )
+    # The case itself is tied as before, and the paragraph after the cases to nothing.
+    (case,) = [line for line in found if line["case"] == 0]
+    assert case["about"] == []
+    (looks,) = [line for line in found if line["text"].startswith("The report looks for one")]
+    assert (looks["about"], looks["under"]) == ([], None)
+    # A BET that only might be one is tied in the same way.
+    (found,) = lines_of(
+        [asked_of(EXAMPLES / "a-ticket" / "nobody-said-when-the-length-comes-out.json")]
+    )
+    first, second, stake = bet_lines(found)
+    assert first["text"].lstrip().startswith("Skydeck visit might be a BET for Sam: ")
+    assert [line["about"] for line in (first, second, stake)] == [
+        ["offer:skydeck-tickets", skydeck],
+        [skydeck, lunch, "offer:skydeck-tickets"],
+        ["offer:skydeck-tickets"],
+    ]
+
+
+def test_the_lines_of_a_bet_are_tied_only_where_the_words_and_the_json_agree() -> None:
+    """The ties come from the report as JSON. Where the words name another OFFER, or have
+    another number of lines, the lines stay as they are and are tied to nothing."""
+    asked = asked_of(EXAMPLES / "a-ticket" / "the-length-comes-out-on-friday.json")
+    bets = asked["report"]["missing"][0][0]["bets"]
+    assert len(bets) == 1
+
+    def with_bets(other: Any) -> dict[str, Any]:
+        entry = {**asked["report"]["missing"][0][0], "bets": other}
+        return {**asked, "report": {**asked["report"], "missing": [[entry]]}}
+
+    odd: list[Any] = [
+        # The JSON names another OFFER than the words.
+        [{**bets[0], "offer": "skydeck-desk"}],
+        # The JSON has two BETs, and the words have three lines.
+        [bets[0], bets[0]],
+        # The JSON has none, or something that is no BET.
+        [],
+        "skydeck-tickets",
+        [{"offer": "skydeck-tickets"}],
+        [{**bets[0], "clashes_with": "lunch"}],
+        [{**bets[0], "bought_by_then": "skydeck-tickets"}],
+    ]
+    for other in odd:
+        (found,) = lines_of([with_bets(other)])
+        assert [line["about"] for line in bet_lines(found)] == [[], [], []], other
+    # The words lose the line about the STAKE: two lines are no BET.
+    text = asked["text"]
+    stake = next(line for line in text.split("\n") if line.lstrip().startswith("At STAKE: "))
+    (found,) = lines_of([{**asked, "text": text.replace(stake + "\n", "")}])
+    assert all(line["about"] == [] for line in found if line["under"] == 0)
+    # A BET that clashes with a must is tied to that WANT, and one that clashes with nothing
+    # to the OPTION alone.
+    for clash, expected in (
+        ({"want": "see-the-view", "person": "sam"}, ["want:see-the-view"]),
+        (None, []),
+    ):
+        (found,) = lines_of([with_bets([{**bets[0], "clashes_with": clash}])])
+        second = bet_lines(found)[1]
+        assert second["about"] == [second["about"][0], *expected, "offer:skydeck-tickets"], clash
+
+
+def test_every_example_ties_the_lines_of_its_bets() -> None:
+    """For every example with a BET: three lines for each BET of the report as JSON, each
+    tied to the OFFER of that BET."""
+    seen = 0
+    for path in sorted(EXAMPLES.rglob("*.json")):
+        if path.name.endswith(".expected.json"):
+            continue
+        expected = json.loads(path.with_suffix("").with_suffix(".expected.json").read_text())
+        bets = [
+            bet
+            for case in expected.get("missing", [])
+            for entry in case
+            for bet in entry.get("bets", [])
+        ]
+        if not bets:
+            continue
+        seen += len(bets)
+        (found,) = lines_of([asked_of(path)])
+        tied = bet_lines(found)
+        assert len(tied) == 3 * len(bets), path.name
+        for n, bet in enumerate(bets):
+            for line in tied[3 * n : 3 * n + 3]:
+                assert f"offer:{bet['offer']}" in line["about"], (path.name, line["text"])
+    assert seen >= 2
+
+
 def test_a_line_about_who_buys_is_tied_whatever_the_travelers_are_called() -> None:
     """Four travelers still take a place each, and one of them is called "from home". Their
     names are a list with commas, and the OFFER comes after it."""
