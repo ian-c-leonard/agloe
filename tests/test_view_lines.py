@@ -391,12 +391,30 @@ def test_the_lines_of_a_bet_are_tied_only_where_the_words_and_the_json_agree() -
         (found,) = lines_of([{**asked, "text": text.replace(was, now)}])
         under = [line for line in found if line["under"] == 0]
         assert len(under) == 3 and all(line["about"] == [] for line in under), was
-    # Two lines that start a BET under the case, where the JSON has one: the words have a
-    # BET that the JSON does not name.
-    first = next(line for line in text.split("\n") if " is a BET for " in line)
-    twice = text.replace(stake + "\n", f"{stake}\n{first}\n{first}\n{stake}\n")
-    (found,) = lines_of([{**asked, "text": twice}])
+    # The second line does not start as the line that says what a longer length does.
+    was = " If Skydeck visit takes longer than "
+    assert text.count(was) == 1
+    (found,) = lines_of(
+        [{**asked, "text": text.replace(was, " When Skydeck visit takes longer than ")}]
+    )
     assert all(line["about"] == [] for line in found if line["under"] == 0)
+    # The words have two whole BETs under the case, where the JSON has one: one of them is a
+    # BET that the JSON does not name, and nothing says which.
+    said = text.split("\n")
+    at = next(n for n, line in enumerate(said) if " is a BET for " in line)
+    whole = "\n".join(said[at : at + 3]) + "\n"
+    assert whole.endswith(stake + "\n")
+    (found,) = lines_of([{**asked, "text": text.replace(whole, whole + whole)}])
+    under = [line for line in found if line["under"] == 0]
+    assert len(under) == 6 and all(line["about"] == [] for line in under)
+    # The line that says it is a BET is the second of the three, and not the first.
+    moved = text.replace(" is a BET for ", " is a risk for ").replace(
+        " If Skydeck visit takes longer than ",
+        " If Skydeck visit is a BET for now and takes longer than ",
+    )
+    (found,) = lines_of([{**asked, "text": moved}])
+    under = [line for line in found if line["under"] == 0]
+    assert len(under) == 3 and all(line["about"] == [] for line in under)
     # The second line names another OFFER for the place that the report counts as bought.
     was = " from skydeck-tickets for 32.00 USD"
     assert text.count(was) == 1
