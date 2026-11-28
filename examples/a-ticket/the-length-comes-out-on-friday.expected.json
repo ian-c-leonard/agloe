@@ -19,12 +19,21 @@
               "lock": "lock-lunch",
               "person": "sam"
             },
+            "bought_by_then": [
+              {
+                "person": "sam",
+                "offer": "skydeck-tickets"
+              }
+            ],
+            "if_a_right_is_needed": false,
+            "since": null,
             "stake": null
           }
         ]
       }
     ]
   ],
+  "other_bets_may_exist": true,
   "now": {
     "fact": "today",
     "at": "2027-05-10T09:00:00-05:00[America/Chicago]"

@@ -130,6 +130,15 @@ class Bet:
     LOCK or the WANT that the place clashes with, for the PERSON ``whose``: that PERSON
     can do what it asks, and not once the buyer also takes part in the OPTION of the
     place. None: the buyer cannot take part in that OPTION at all.
+
+    ``bought`` holds the places that the plan has bought by that time, each with its PERSON
+    and its OFFER: those whose OFFER has expired by then. The clash is worked out with
+    those places bought and no other place of such an OFFER.
+
+    ``since`` comes with a FILE that states no time now. The BET is worked out in one
+    stretch of time, and it holds from this time on: the start of that stretch, or of the
+    earliest stretch before it that has the same case with the same BETs, with no other
+    between them. None: it holds at any time before the case ends.
     """
 
     person: str
@@ -141,6 +150,8 @@ class Bet:
     over: int
     record: str | None = None
     whose: str | None = None
+    bought: tuple[tuple[str, str], ...] = ()
+    since: int | None = None
 
 
 @dataclass(frozen=True)
@@ -764,31 +775,58 @@ def _by_stretch(
     that: then the later one holds for longer. Nothing is worked out about one case
     covering another, so a report can list a case that asks more than another one does.
 
+    A BET is different: it says that a PERSON cannot wait, and an OFFER that is open
+    earlier can let them. So a BET holds in the stretch it is worked out in, and no
+    earlier. A case with a BET is left out only where the stretch just after has the very
+    same case, and then its BETs hold from the start of this stretch. Each BET comes with
+    the time it holds from.
+
     Where the TRIP works in a stretch with nothing else found out, that is a case with no
     unknown FACT, and no earlier stretch adds one: each would end sooner.
     """
     ends = sorted({offer.expires for offer in file.dated_offers() if offer.expires is not None})
     cases: list[tuple[tuple[Missing, ...], Plan | None, int | None]] = []
-    listed: set[tuple[tuple[Missing, ...], Plan | None]] = set()
+    listed: dict[tuple[tuple[Missing, ...], Plan | None], int] = {}  # where each case is listed
+    reach: list[int | None] = []  # for each case listed, the time its BETs hold from
     for until in (None, *reversed(ends)):
         if until is not None and until <= FIRST_TIME:
             # No time now is before the first time a FILE can state: this stretch is empty.
             continue
+        # The stretch starts at the expiry before it. None: no time now is before its start.
+        start = max((end for end in ends if until is None or end < until), default=None)
+        if start is not None and start <= FIRST_TIME:
+            start = None
         seen = as_seen(file, until)
         if works(seen, worst_case(seen)):
             if until is None:
                 # The worst case of the FILE has every such OFFER closed, as this stretch has.
                 raise AssertionError("the TRIP works after every expiry, and not at worst")
             cases.append(((), _plan(seen, (), shown) if file.caps else None, until))
+            reach.append(start)
             break
         if not can_work(Remaining(seen)):
             continue
         for some in _missing(seen, works, shown):
             plan = _plan(seen, some, shown) if file.caps else None
-            if (some, plan) not in listed:
-                listed.add((some, plan))
-                cases.append((some, plan, until))
-    return cases
+            place = listed.get((some, plan))
+            turns_on_the_time = any(needed.bets for needed in some)
+            if place is not None and (not turns_on_the_time or reach[place] == until):
+                reach[place] = start
+                continue
+            listed[some, plan] = len(cases)
+            cases.append((some, plan, until))
+            reach.append(start)
+    return [
+        (tuple(_since(needed, start) for needed in some), plan, until)
+        for (some, plan, until), start in zip(cases, reach, strict=True)
+    ]
+
+
+def _since(needed: Missing, start: int | None) -> Missing:
+    """An unknown FACT of a case, with the time that its BETs hold from."""
+    if not needed.bets:
+        return needed
+    return replace(needed, bets=tuple(replace(bet, since=start) for bet in needed.bets))
 
 
 def _relied_on(file: File, itinerary: Itinerary, fact: Fact, used: Set[str]) -> bool:
@@ -1893,6 +1931,7 @@ def _bets(
     if any(cover.person is None for cover in bought):
         return ()
     expires = {offer.id: offer.expires for offer in dated}
+    times = sorted({offer.expires for offer in dated if offer.expires is not None})
     known = file.known_from(unknown.option, unknown.what)
     beyond = _beyond(file)
     bets: list[Bet] = []
@@ -1903,7 +1942,7 @@ def _bets(
         if known is not None:
             moments = [known.at] if known.at >= closes else []
         else:
-            moments = sorted({each for each in expires.values() if each and each >= closes})
+            moments = [each for each in times if each >= closes]
         can_wait: dict[frozenset[tuple[str, str]], bool] = {}
         for moment in moments:
             early = frozenset(
@@ -1915,7 +1954,12 @@ def _bets(
                 can_wait[early] = works(file, replace(world, payable=world.payable - early))
             if can_wait[early]:
                 continue
-            later = _once_bought(file, bought, moment)
+            by_then = [
+                each
+                for each in bought
+                if (ends := expires.get(each.by)) is not None and ends <= moment
+            ]
+            later = _once_bought(file, by_then, moment)
             clash = _clash(later, unknown, limit, beyond, cover.option, cover.person, works)
             if clash is not None:
                 over, asked = clash
@@ -1931,6 +1975,7 @@ def _bets(
                         over,
                         record,
                         whose,
+                        tuple((each.person or "", each.by) for each in by_then),
                     )
                 )
                 break
@@ -1938,19 +1983,18 @@ def _bets(
 
 
 def _once_bought(file: File, bought: Sequence[Cover], moment: int) -> File:
-    """The FILE as it is at a later moment, once the places that could not wait are bought.
+    """The FILE as it is at a later moment, once these places of a plan are bought.
 
-    Those are the places of a plan whose OFFER has expired by that moment. Each is a
-    BOOKING there, with the price of the place as what it paid, from the BUDGET that the
-    plan took. Every other place of the plan is still on OFFER then. So the plan works at
-    that moment as it works now: it holds the same rights and charges each cap the same.
-    The id of such a BOOKING is one that no record of a FILE can have.
+    They are the places that could not wait: those whose OFFER has expired by that moment.
+    Each is a BOOKING there, with the price of the place as what it paid, from the BUDGET
+    that the plan took. A place at no cost charges no BUDGET. Every other place of the plan
+    is still on OFFER then. So the plan works at that moment as it works now: it holds the
+    same rights and charges each cap the same. The id of such a BOOKING is one that no
+    record of a FILE can have.
     """
-    expires = {offer.id: offer.expires for offer in file.dated_offers()}
     made: list[Fact] = []
     for cover in bought:
-        closes = expires.get(cover.by)
-        if cover.person is None or closes is None or closes > moment:
+        if cover.person is None:
             continue
         paid = None if cover.price is None else Payment(cover.price, cover.budget)
         id = f"(the place of {cover.by} for {cover.person})"

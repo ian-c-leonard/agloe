@@ -262,6 +262,9 @@ def as_json(file: File, report: Report) -> dict[str, object]:
             ]
             for enough, until in zip(report.missing, untils, strict=True)
         ]
+        if _bets_of(report):
+            # The report looks for one kind of BET, and a reader of the JSON is told so too.
+            out["other_bets_may_exist"] = True
     if report.caps:
         out["caps"] = [_cap_as_json(file, row) for row in report.caps]
     if report.plans:
@@ -621,7 +624,11 @@ def _bet_as_json(file: File, bet: Bet) -> dict[str, object]:
     says so, and the place only might be a BET. ``at`` is the time that the report looks
     at: the time that FACT states, or the earliest time at which the place is a BET if the
     length can first be known then. ``clashes_with`` is None where the PERSON cannot take
-    part in the OPTION at all. ``stake`` is None: nobody has said what is lost.
+    part in the OPTION at all. ``bought_by_then`` holds the places that the clash is worked
+    out with. ``if_a_right_is_needed`` is true where nobody knows whether the OPTION needs
+    a right: the place has to be bought only if it does. ``since`` is the time that the BET
+    holds from, in a FILE that states no time now. None: it holds whenever its case does.
+    ``stake`` is None: nobody has said what is lost.
     """
     clash = None
     if bet.record is not None:
@@ -636,6 +643,9 @@ def _bet_as_json(file: File, bet: Bet) -> dict[str, object]:
         "at": written(bet.at, file.zone),
         "longer_than": length_written(bet.over),
         "clashes_with": clash,
+        "bought_by_then": [{"person": person, "offer": offer} for person, offer in bet.bought],
+        "if_a_right_is_needed": file.needs_right(bet.option) is None,
+        "since": None if bet.since is None else written(bet.since, file.zone),
         "stake": None,
     }
 
@@ -735,7 +745,7 @@ def clock_for(file: File, report: Report) -> Clock:
     now = file.now()
     moments += [each.at for each in every_deadline(file)] + ([] if now is None else [now.at])
     # A BET names the time at which its length can first be known. The time at which its
-    # OFFER expires is a DEADLINE.
+    # OFFER expires is a DEADLINE, and so is the time it holds from.
     moments += [bet.at for bet in _bets_of(report)]
     offsets = {local(moment, file.zone).utcoffset() for moment in moments}
     return Clock(file.zone, len(offsets) > 1)
@@ -817,8 +827,8 @@ def as_text(file: File, report: Report) -> str:
             lines += [
                 "",
                 "The report looks for one kind of BET: a place for a PERSON, from an OFFER that"
-                " expires, that a longer length of time makes clash with one LOCK or one must."
-                " Other BETs may exist.",
+                " expires, that a longer length of time keeps the PERSON from using, at all or"
+                " together with one LOCK or one must. Other BETs may exist.",
             ]
         if "another transfer" in kinds:
             moved = {unknown.about for unknown in asked if unknown.what == "another transfer"}
@@ -962,21 +972,28 @@ def _bet(file: File, clock: Clock, unknown: Unknown, bet: Bet) -> list[str]:
     who, place = _people(file, (bet.person,)), _name(file, bet.option)
     length = _what_is_known(file, unknown.option or "", unknown.what)
     expires = f"from {bet.offer}, which expires at {clock.moment(bet.expires)}"
+    # Where nobody knows whether the OPTION needs a right, the place is bought only if it does.
+    needed = file.needs_right(bet.option) is None
     if bet.known is None:
+        if_needed = f", if {place} needs a right" if needed else ""
         first = (
             f"{place} might be a BET for {who}: nobody has said when anybody can first know"
             f" {length}. This plan takes a place for {who} {expires}. To keep that limit,"
-            f" {who} has to buy a place for {place} before {clock.moment(bet.at)}: it is no"
-            " BET if the length can be known before that time."
+            f" {who} has to buy a place for {place} before {clock.moment(bet.at)}{if_needed}:"
+            " it is no BET if the length can be known before that time."
         )
         when = "the length can first be known at that time and "
     else:
+        if_needed, then = (" if it needs a right", " then") if needed else ("", "")
         first = (
-            f"{place} is a BET for {who}: to keep that limit, {who} has to buy a place for"
-            f" it before anybody can know {length}. This plan takes the place {expires}."
-            f" The length can first be known at {clock.moment(bet.at)}: {bet.known} states it."
+            f"{place} is a BET for {who}{if_needed}: to keep that limit, {who}{then} has to"
+            f" buy a place for it before anybody can know {length}. This plan takes the place"
+            f" {expires}. The length can first be known at {clock.moment(bet.at)}:"
+            f" {bet.known} states it."
         )
         when = ""
+    if bet.since is not None:
+        first += f" This holds if it is {clock.moment(bet.since)} or later."
     name = _name(file, unknown.option)
     if unknown.what == "duration":
         longer = f"takes longer than {_span(bet.over)}" if bet.over else "takes any time at all"
@@ -984,9 +1001,10 @@ def _bet(file: File, clock: Clock, unknown: Unknown, bet: Bet) -> list[str]:
     else:
         more = f" more than {_span(bet.over)}" if bet.over else ""
         longer = f"people must be at {_starts_at(file, unknown.option)}{more} before {name} starts"
+    places = [f"one for {_people(file, (person,))} from {offer}" for person, offer in bet.bought]
     second = (
-        f"If {when}{longer}, {_clash(file, bet)}. This holds with what the FILE states and"
-        " the places that this plan has to buy by then."
+        f"If {when}{longer}, {_clash(file, bet)}. This holds with what the FILE states, and"
+        f" with the places bought by then that this plan cannot buy later: {_listed(places)}."
     )
     stake = f"At STAKE: unknown. The FILE states no terms for cancelling a place of {bet.offer}."
     return [first, second, stake]
