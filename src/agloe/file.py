@@ -550,6 +550,20 @@ class Now:
     at: int
 
 
+@dataclass(frozen=True)
+class KnownFrom:
+    """A FACT: the first time at which anybody can know something about an OPTION.
+
+    ``what`` is "start", "duration" or "cutoff", as an unknown FACT about an OPTION is named.
+    Nobody can find the answer out before ``at``.
+    """
+
+    id: str
+    option: str
+    what: str
+    at: int
+
+
 type Fact = (
     Start
     | Duration
@@ -575,6 +589,7 @@ type Fact = (
     | CompleteNeedsRightFor
     | CompleteRightsFor
     | Now
+    | KnownFrom
 )
 type Decision = Lock | TripStart | TripEnd | Cap
 
@@ -642,6 +657,16 @@ class File:
     def now(self) -> Now | None:
         """The FACT that states the time now, if the FILE holds one."""
         return next((fact for fact in self.facts if isinstance(fact, Now)), None)
+
+    def known_from(self, option: str, what: str) -> KnownFrom | None:
+        """The FACT about when this can first be known about this OPTION, if the FILE has one.
+
+        ``what`` is "start", "duration" or "cutoff".
+        """
+        for fact in self.facts:
+            if isinstance(fact, KnownFrom) and (fact.option, fact.what) == (option, what):
+                return fact
+        return None
 
     def trip_start(self) -> TripStart | None:
         """The DECISION about when the TRIP starts, if the FILE holds one."""
@@ -1524,6 +1549,15 @@ def load(document: object) -> File:
     refused: set[tuple[str, str]] = set()  # each OPTION and OBJECT with a FACT about a refusal
     acted: set[tuple[str, str]] = set()  # each OPTION and OBJECT with a FACT about what it does
     ticketed: set[tuple[str, str]] = set()  # each OPTION and OBJECT with a FACT about a right
+    timed: set[tuple[str, str]] = set()  # each OPTION and what a FACT says can be known from when
+
+    def known_from(where: str, id: str, option: str, what: str, text: str) -> None:
+        """Notes a FACT about the first time at which something about an OPTION can be known."""
+        if (option, what) in timed:
+            problems.append(f"{where}: another FACT already states this about {option}")
+        timed.add((option, what))
+        facts.append(KnownFrom(id, option, what, when(where, text) or 0))
+
     # Where an OFFER is, its id, its OPTION and the OBJECTs it names.
     offered: list[tuple[str, str, str, tuple[str, ...]]] = []
     # Where a COMPLETE set of rights is, its OPTION, its OBJECT if it names one, and its OFFERs.
@@ -1769,6 +1803,15 @@ def load(document: object) -> File:
                 problems.append(f"{where}: another FACT already states this about {both}")
             acted.add((fact["option"], done["object"]))
             facts.append(WithObject(fact["id"], fact["option"], done["object"], done["does"]))
+            continue
+        if "start_known_from" in fact:
+            known_from(where, fact["id"], fact["option"], "start", fact["start_known_from"])
+            continue
+        if "duration_known_from" in fact:
+            known_from(where, fact["id"], fact["option"], "duration", fact["duration_known_from"])
+            continue
+        if "cutoff_known_from" in fact:
+            known_from(where, fact["id"], fact["option"], "cutoff", fact["cutoff_known_from"])
             continue
         if "starts_at" in fact:
             made = Start(fact["id"], fact["option"], when(where, fact["starts_at"]))
