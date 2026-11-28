@@ -1224,6 +1224,40 @@ def test_pointing_ties_an_option_to_the_calendar_and_the_report(chromium: Browse
         assert found["rows"][0].endswith(": Blue Line to O'Hare, Alex and Sam")
 
 
+def test_an_option_says_on_the_page_when_its_length_can_first_be_known(chromium: Browser) -> None:
+    """The programme of the Skydeck comes out on Friday at nine. Sam has to buy a place before
+    that, so the report warns of a BET."""
+    with opened(chromium, EXAMPLES / "a-ticket" / "the-length-comes-out-on-friday.json") as page:
+        page.locator("#report .row").first.wait_for()
+        skydeck = page.locator("#options .item", has_text="Skydeck visit")
+        assert "How long it takes can first be known at 9:00 am on Friday 14 May 2027." in (
+            skydeck.text_content() or ""
+        )
+        # The list of what is open has the BET under its case, in the report's lines, and
+        # what the report says of the BETs that it looks for after the case.
+        under = page.locator("#open .open-more span").all_text_contents()
+        assert [line.split(":")[0] for line in under] == [
+            "Skydeck visit is a BET for Sam",
+            "If Skydeck visit takes longer than 1 h 55 min, Sam cannot take part in both Skydeck"
+            " visit and Lunch in the park. This holds with nothing else found out, and with these"
+            " places bought by then and no other place of an OFFER that has expired",
+            "At STAKE",
+        ]
+        after = page.locator("#open .open-also").first.text_content() or ""
+        assert after.startswith("The report looks for one kind of BET: ")
+        assert after.endswith("Other BETs may exist.")
+        # The case is one thing to decide, however many lines the report puts under it.
+        assert page.text_content("#contents .to") == "To do and to decide1"
+        # The FACT about the programme is about the OPTION: the case lights up its card.
+        page.locator("#open .entry.asked").hover()
+        lit(page, options=["Skydeck visit"])
+    # At 360 pixels the lines of the BET are no wider than the window.
+    story = EXAMPLES / "a-ticket" / "the-length-comes-out-on-friday.json"
+    with opened(chromium, story, wide=360, tall=700) as page:
+        page.locator("#open .open-more span").first.wait_for()
+        assert page.evaluate("() => document.documentElement.scrollWidth") == 360
+
+
 def test_pointing_at_an_option_lights_up_no_other_that_its_case_names(
     chromium: Browser, tmp_path: Path
 ) -> None:

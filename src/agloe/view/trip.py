@@ -27,7 +27,9 @@ report writes it.
 
 The page is sent every OPTION of the FILE too, whether or not a LOCK names it or a plan uses
 it: where it is, when the FILE says it starts, how long it takes, how early people must be
-there, and whom a LOCK names for it. What the FILE does not say is sent as nothing.
+there, and whom a LOCK names for it. What the FILE does not say is sent as nothing. For
+each of the three it is sent the first time at which anybody can know it, where a FACT
+states that time.
 
 The page is sent each FACT about where a PERSON starts from. A PERSON with no such FACT has
 none here: nobody has said where they are before the TRIP.
@@ -84,6 +86,7 @@ from agloe.file import (
     Complete,
     Duration,
     File,
+    KnownFrom,
     Money,
     NeedsRight,
     Start,
@@ -152,9 +155,13 @@ _OPTION: _Shape = {
     "any_time": bool,
     "length": (dict, _NONE),
     "margin": (int, _NONE),
+    "known_from": dict,
     "locked": list,
     "records": list,
 }
+# What a FACT can say is first known at a time: when an OPTION starts, how long it takes, and
+# how early people must be there.
+_KNOWN_FROM: _Shape = {"start": (dict, _NONE), "duration": (dict, _NONE), "cutoff": (dict, _NONE)}
 _LENGTH: _Shape = {"shortest": int, "longest": int, "contingent": bool}
 _WANT: _Shape = {
     "id": str,
@@ -341,6 +348,8 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
     # So are the two ends of each span in which the FILE lists every way of some travel.
     listed = [fact for fact in file.facts if isinstance(fact, Complete)]
     times += [moment for fact in listed for moment in (fact.earliest, fact.latest)]
+    # And each time at which something about an OPTION can first be known.
+    times += [fact.at for fact in file.facts if isinstance(fact, KnownFrom)]
     held = [
         moment
         for step in steps
@@ -480,14 +489,19 @@ def _said_of(
     ``start`` is the time that the FILE states. ``any_time`` says that the FILE lets it start
     at any time, which is not a time. With neither, the FILE does not say when it starts.
     ``length`` is how long it takes. ``margin`` is how many seconds before its start people
-    must be there. Each is None where the FILE is silent.
+    must be there. Each is None where the FILE is silent. ``known_from`` holds, for each of
+    the three, the first time at which anybody can know it, where a FACT states that time.
     """
     margin = file.cutoff(option)
+    known = {what: file.known_from(option, what) for what in ("start", "duration", "cutoff")}
     return {
         "start": time(None if stated is None else stated.at),
         "any_time": stated is not None and stated.at is None,
         "length": _length(file.duration(option)),
         "margin": None if margin is None else margin.margin,
+        "known_from": {
+            what: time(None if fact is None else fact.at) for what, fact in known.items()
+        },
     }
 
 
@@ -1155,6 +1169,11 @@ def _the_options(
         ):
             return None
         if not _is_a_length(length):
+            return None
+        known = said["known_from"]
+        if not _fits(known, _KNOWN_FROM) or not all(
+            at is None or _is_a_time(at) for at in cast("dict[str, object]", known).values()
+        ):
             return None
         ids.append(said["id"])
     return _all_different(ids)
