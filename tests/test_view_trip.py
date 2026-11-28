@@ -1157,6 +1157,8 @@ def test_every_option_of_the_file_is_sent_with_what_the_file_says_of_it() -> Non
         "any_time": False,
         "length": {"shortest": HOUR, "longest": HOUR, "contingent": False},
         "margin": None,
+        # No FACT says when its start, its length or its cutoff can first be known.
+        "known_from": {"start": None, "duration": None, "cutoff": None},
         "locked": ["alex", "sam"],
         # The FACTs and DECISIONs of the FILE that are about it, in the FILE's order.
         "records": [
@@ -2019,6 +2021,7 @@ OPTION: dict[str, Any] = {
     "any_time": False,
     "length": {"shortest": 3600, "longest": 5400, "contingent": True},
     "margin": 600,
+    "known_from": {"start": None, "duration": None, "cutoff": None},
     "locked": ["alex"],
     "records": ["dinner-time", "lock-dinner"],
 }
@@ -2204,6 +2207,22 @@ def _offer(**other: object) -> Callable[[Trip], None]:
 def _term(**other: object) -> Trip:
     """A term of a BOOKING as it is sent: from when the BOOKING was made, at no cost."""
     return {"since": None, "costs": [], "refused": False, **other}
+
+
+def test_an_option_is_sent_with_when_its_length_can_first_be_known() -> None:
+    """The programme of the Skydeck comes out on Friday at nine, and says how long a visit takes."""
+    sent = drawn(EXAMPLES / "a-ticket" / "the-length-comes-out-on-friday.json")
+    known = {option["id"]: option["known_from"] for option in sent["options"]}
+    assert known["skydeck"] == {
+        "start": None,
+        "duration": time("2027-05-14T09:00:00"),
+        "cutoff": None,
+    }
+    assert known["lunch"] == {"start": None, "duration": None, "cutoff": None}
+    # The FACT is about the OPTION, and is among its records.
+    (skydeck,) = [option for option in sent["options"] if option["id"] == "skydeck"]
+    assert "skydeck-programme" in skydeck["records"]
+    assert holds(sent)
 
 
 def rooms_of(name: str) -> tuple[Trip, dict[str, Trip]]:
@@ -2612,6 +2631,22 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
     "a need for a right that is a number": _rights(needs={"needed": 1, "record": "r"}),
     "bookings that are no list": _rights(bookings={}),
     "a booking that is no record": _rights(bookings=["room"]),
+    "an option with no word on what can first be known": _drop("options", 0, "known_from"),
+    "an option that says so of one thing only": _set(
+        "options", 0, "known_from", to={"duration": None}
+    ),
+    "an option that says so of a fourth thing": _set(
+        "options",
+        0,
+        "known_from",
+        to={"start": None, "duration": None, "cutoff": None, "price": None},
+    ),
+    "an option whose length can first be known at no time": _set(
+        "options", 0, "known_from", "duration", to="Friday"
+    ),
+    "an option whose start can first be known at a time with no date": _set(
+        "options", 0, "known_from", "start", to={"at": "9:00 am", "offset": None}
+    ),
     "a booking with no id": _booking(id=""),
     "a booking that covers nobody": _booking(covers=[]),
     "a booking that covers an object twice": _booking(objects=["key", "key"]),
