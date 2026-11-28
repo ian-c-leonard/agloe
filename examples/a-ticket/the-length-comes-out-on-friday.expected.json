@@ -14,6 +14,7 @@
             "expires": "2027-05-13T17:00:00-05:00[America/Chicago]",
             "known_from": "skydeck-programme",
             "at": "2027-05-14T09:00:00-05:00[America/Chicago]",
+            "before": "2027-05-13T17:00:00-05:00[America/Chicago]",
             "longer_than": "PT1H55M",
             "clashes_with": {
               "lock": "lock-lunch",
@@ -22,7 +23,12 @@
             "bought_by_then": [
               {
                 "person": "sam",
-                "offer": "skydeck-tickets"
+                "offer": "skydeck-tickets",
+                "price": {
+                  "amount": "32.00",
+                  "currency": "USD"
+                },
+                "budget": "trip-money"
               }
             ],
             "if_a_right_is_needed": false,

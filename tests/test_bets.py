@@ -8,7 +8,7 @@ from typing import Any, cast
 import pytest
 
 from agloe import answers, compiler, report
-from agloe.answers import Answer, Bet, Report
+from agloe.answers import Answer, Bet, Cover, Report
 from agloe.file import (
     Booking,
     File,
@@ -202,6 +202,24 @@ def bets(file: File) -> list[Bet]:
     return [bet for enough in found.missing for needed in enough for bet in needed.bets]
 
 
+def held(*places: tuple[str, str]) -> tuple[Cover, ...]:
+    """Places that a plan has bought, each a PERSON and an OFFER: 10 dollars from the money.
+
+    The OFFER "boat-offer" is for the OPTION boat, and so on. Any other OFFER is for the visit.
+    """
+    return tuple(
+        Cover(
+            offer.removesuffix("-offer") if offer.endswith("-offer") else "visit",
+            person,
+            offer,
+            True,
+            TEN,
+            "money",
+        )
+        for person, offer in places
+    )
+
+
 def a_bet(**changed: Any) -> Bet:
     """Sam's place for the visit, bought on Thursday, with lunch at noon: the BET of the story."""
     usual = Bet(
@@ -212,9 +230,10 @@ def a_bet(**changed: Any) -> Bet:
         known="visit-duration-known",
         at=instant(FRIDAY),
         over=2 * 3600,
+        before=instant(THURSDAY),
         record="lock-lunch",
         whose="sam",
-        bought=(("sam", "visit-offer"),),
+        bought=held(("sam", "visit-offer")),
     )
     return replace(usual, **changed)
 
@@ -272,11 +291,13 @@ def test_a_person_who_can_wait_for_a_later_offer_has_no_bet() -> None:
     late = known_from("visit", "duration", FRIDAY)
     assert bets(a_visit(on_offer(), second, MONDAY, late)) == []
     # With no FACT about when, the first time at which Sam cannot wait is Friday evening.
-    assert bets(a_visit(on_offer(), second, MONDAY)) == [a_bet(known=None, at=instant(evening))]
+    assert bets(a_visit(on_offer(), second, MONDAY)) == [
+        a_bet(known=None, at=instant(evening), before=instant(evening))
+    ]
     # A second seller who closes before the length can be known is no help.
     early = on_offer(expires=WEDNESDAY, id="early")
     assert bets(a_visit(early, on_offer(), MONDAY, late)) == [
-        a_bet(offer="early", expires=instant(WEDNESDAY), bought=(("sam", "early"),))
+        a_bet(offer="early", expires=instant(WEDNESDAY), bought=held(("sam", "early")))
     ]
 
 
@@ -289,7 +310,7 @@ def test_another_place_of_the_same_offer_does_not_let_a_person_wait() -> None:
 def test_each_person_who_has_to_buy_has_a_bet() -> None:
     late = known_from("visit", "duration", FRIDAY)
     file = a_visit(on_offer(places=2), MONDAY, late, persons=("alex", "sam", "jo"))
-    both = (("sam", "visit-offer"), ("jo", "visit-offer"))
+    both = held(("sam", "visit-offer"), ("jo", "visit-offer"))
     assert bets(file) == [a_bet(bought=both), a_bet(person="jo", whose="jo", bought=both)]
 
 
@@ -418,9 +439,10 @@ def test_a_place_can_clash_with_what_the_trip_asks_of_another_person() -> None:
             known="briefing-duration-known",
             at=instant(FRIDAY),
             over=3600,
+            before=instant(THURSDAY),
             record="lock-briefing",
             whose="alex",
-            bought=(("sam", "boat-offer"),),
+            bought=held(("sam", "boat-offer")),
         )
     ]
 
@@ -439,7 +461,7 @@ def test_a_later_place_clashes_with_the_lock_on_the_option_whose_length_is_unkno
         [lock("visit", "sam"), lock("lunch", "sam"), lock("boat", "sam")],
         rights=True,
     )
-    both = (("sam", "visit-offer"), ("sam", "boat-offer"))
+    both = held(("sam", "visit-offer"), ("sam", "boat-offer"))
     assert bets(file) == [
         a_bet(bought=both),
         a_bet(option="boat", offer="boat-offer", over=5 * 3600, record="lock-visit", bought=both),
@@ -552,7 +574,7 @@ def test_a_place_that_can_wait_is_not_bought_by_then() -> None:
     # Where the tickets for dinner expire on Thursday, the plan has bought one by Friday.
     # Then the cap has nothing left for the 4:00 pm show. Dinner is a BET as well.
     early = [offer("meal", 1, expires=THURSDAY), offer("other-show", 1)]
-    both = (("sam", "visit-offer"), ("sam", "meal-offer"))
+    both = held(("sam", "visit-offer"), ("sam", "meal-offer"))
     dinner = a_bet(option="meal", offer="meal-offer", over=9 * 3600, record="lock-visit")
     assert bets(a_show_and_a_meal(*early, meal=19, show=16)) == [
         a_bet(over=4 * 3600, record="a-show", bought=both),
@@ -859,15 +881,16 @@ def test_a_world_can_keep_one_person_from_the_places_of_an_offer() -> None:
 
 LATE = known_from("visit", "duration", FRIDAY)
 A_BET = (
-    "visit is a BET for sam: as far as the FILE says, sam has to buy a place for it before"
-    " anybody can know how long visit takes, to keep that limit. This plan takes the place"
-    " from visit-offer, which expires at 5:00 pm on Thursday 13 May 2027. The length can first"
-    " be known at 9:00 am on Friday 14 May 2027: visit-duration-known states it."
+    "visit is a BET for sam: with nothing else found out, sam has to buy a place for it before"
+    " 5:00 pm on Thursday 13 May 2027 to keep that limit, and how long visit takes can first be"
+    " known at 9:00 am on Friday 14 May 2027: visit-duration-known states it. This plan takes"
+    " the place from visit-offer, which expires at 5:00 pm on Thursday 13 May 2027."
 )
-HOLDS = (
-    " This holds as far as the FILE says, and with the places bought by then that this plan"
-    " cannot buy later: one for sam from visit-offer."
+BOUGHT = (
+    " This holds with nothing else found out, and with these places bought by then and no other"
+    " place of an OFFER that has expired: "
 )
+HOLDS = f"{BOUGHT}one for sam from visit-offer for 10.00 USD from money."
 STAKE = "At STAKE: unknown. The FILE states no terms for cancelling a place of visit-offer."
 ONE_KIND = (
     "The report looks for one kind of BET: a place for a PERSON, from an OFFER that expires,"
@@ -879,9 +902,8 @@ ONE_KIND = (
 def clash(file: File) -> str:
     """The second line of the one BET of a report, without its last sentence."""
     lines = [line.strip() for line in said(file)]
-    holds = " This holds as far as the FILE says, and with the places bought by then"
-    (line,) = [line for line in lines if line.startswith("If ") and holds in line]
-    return line[: line.index(holds)]
+    (line,) = [line for line in lines if BOUGHT in line]
+    return line[: line.index(BOUGHT)]
 
 
 def test_a_bet_in_words() -> None:
@@ -900,19 +922,34 @@ def test_a_bet_in_words() -> None:
 def test_a_place_that_might_be_a_bet_in_words() -> None:
     assert said(a_visit(on_offer(), MONDAY))[3:6] == [
         "  visit might be a BET for sam: nobody has said when anybody can first know how long"
-        " visit takes. This plan takes a place for sam from visit-offer, which expires at 5:00 pm"
-        " on Thursday 13 May 2027. As far as the FILE says, sam has to buy a place for visit"
-        " before 5:00 pm on Thursday 13 May 2027 to keep that limit: it is no BET if the length"
-        " can be known before that time.",
-        "  If the length can first be known at that time and visit takes longer than 2 h, sam"
-        f" cannot take part in both visit and lunch.{HOLDS}",
+        " visit takes. If that is at 5:00 pm on Thursday 13 May 2027, it is one: with nothing"
+        " else found out, sam then has to buy a place for it before 5:00 pm on Thursday 13 May"
+        " 2027 to keep that limit. If the length can be known sooner, the report finds no BET."
+        " This plan takes the place from visit-offer, which expires at 5:00 pm on Thursday 13"
+        " May 2027.",
+        "  In that case, if visit takes longer than 2 h, sam cannot take part in both visit and"
+        f" lunch.{HOLDS}",
         f"  {STAKE}",
     ]
-    # The first time of a BET can be later than the time the OFFER of the place expires.
+    # A second seller is open until Friday evening: only then is it too late to wait.
     second = on_offer(expires=at(17, day=14), id="at-the-door")
     first = said(a_visit(on_offer(), second, MONDAY))[3]
+    assert "If that is at 5:00 pm on Friday 14 May 2027, it is one: with nothing" in first
+    assert "has to buy a place for it before 5:00 pm on Friday 14 May 2027 to keep" in first
     assert "from visit-offer, which expires at 5:00 pm on Thursday 13 May 2027." in first
-    assert "has to buy a place for visit before 5:00 pm on Friday 14 May 2027 to keep" in first
+
+
+def test_the_time_to_buy_before_is_not_the_time_of_the_clash() -> None:
+    """The early show's tickets expire on Friday evening, and the visit's on Thursday.
+
+    From Friday evening the visit clashes with the show. Sam has to buy the visit's place
+    before Thursday evening all the same: no OFFER for the visit is open after that.
+    """
+    tickets = [offer("meal", 1), offer("other-show", 1, expires=at(17, day=14))]
+    lines = said(a_show_and_a_meal(*tickets, meal=7, show=8, known=None))
+    (first,) = [line for line in lines if " might be a BET for " in line]
+    assert "If that is at 5:00 pm on Friday 14 May 2027, it is one: with nothing" in first
+    assert "has to buy a place for it before 5:00 pm on Thursday 13 May 2027 to keep" in first
 
 
 def test_a_bet_is_under_its_case_where_a_report_has_several() -> None:
@@ -982,11 +1019,11 @@ def test_a_bet_on_an_access_cutoff_in_words() -> None:
         lines[2] == "The trip works if people must be at park 20 min or less before lunch starts."
     )
     assert lines[3] == (
-        "  visit is a BET for sam: as far as the FILE says, sam has to buy a place for it before"
-        " anybody can know how long before lunch starts people must be at park, to keep that"
-        " limit. This plan takes the place from visit-offer, which expires at 5:00 pm on"
-        " Thursday 13 May 2027. The length can first be known at 9:00 am on Friday 14 May 2027:"
-        " lunch-cutoff-known states it."
+        "  visit is a BET for sam: with nothing else found out, sam has to buy a place for it"
+        " before 5:00 pm on Thursday 13 May 2027 to keep that limit, and how long before lunch"
+        " starts people must be at park can first be known at 9:00 am on Friday 14 May 2027:"
+        " lunch-cutoff-known states it. This plan takes the place from visit-offer, which"
+        " expires at 5:00 pm on Thursday 13 May 2027."
     )
     assert clash(a_walk_to_lunch()) == (
         "If people must be at park more than 20 min before lunch starts, sam cannot take part"
@@ -1006,7 +1043,10 @@ def test_the_one_line_about_other_bets_comes_once_and_only_with_a_bet() -> None:
     lines = said(three)
     assert lines.count(ONE_KIND) == 1
     # Each BET counts both places as bought by then, each with the PERSON it is for.
-    both = "cannot buy later: one for sam from visit-offer and one for jo from visit-offer."
+    both = (
+        f"{BOUGHT}one for sam from visit-offer for 10.00 USD from money and one for jo from"
+        " visit-offer for 10.00 USD from money."
+    )
     assert [line.endswith(both) for line in lines[3:9]] == [False, True, False] * 2
     assert [line[:24] for line in lines if " is a BET for " in line] == [
         "  visit is a BET for sam",
@@ -1045,9 +1085,17 @@ def test_a_bet_as_json() -> None:
                         "expires": THURSDAY,
                         "known_from": "visit-duration-known",
                         "at": FRIDAY,
+                        "before": THURSDAY,
                         "longer_than": "PT2H",
                         "clashes_with": {"lock": "lock-lunch", "person": "sam"},
-                        "bought_by_then": [{"person": "sam", "offer": "visit-offer"}],
+                        "bought_by_then": [
+                            {
+                                "person": "sam",
+                                "offer": "visit-offer",
+                                "price": {"amount": "10.00", "currency": "USD"},
+                                "budget": "money",
+                            }
+                        ],
                         "if_a_right_is_needed": False,
                         "since": None,
                         "stake": None,
@@ -1182,7 +1230,7 @@ def test_a_person_is_kept_only_from_the_offers_for_the_option_of_the_place() -> 
         rights=True,
     )
     boat = a_bet(option="boat", offer="boat-offer", over=5 * 3600, record="lock-visit")
-    assert bets(file) == [replace(boat, bought=(("sam", "visit-offer"), ("sam", "boat-offer")))]
+    assert bets(file) == [replace(boat, bought=held(("sam", "visit-offer"), ("sam", "boat-offer")))]
 
 
 def test_the_plan_is_the_one_at_the_limit() -> None:
@@ -1209,7 +1257,7 @@ def test_the_plan_is_the_one_at_the_limit() -> None:
     (needed,) = checked(file).missing[0]
     assert needed.at_most == 4 * 3600
     late_show = a_bet(option="late-show", offer="late-show-offer", over=4 * 3600)
-    bought = (("sam", "late-show-offer"),)
+    bought = held(("sam", "late-show-offer"))
     assert needed.bets == (replace(late_show, record="lock-visit", bought=bought),)
 
 
@@ -1274,8 +1322,8 @@ def test_a_bet_holds_from_the_start_of_its_stretch_in_a_file_with_no_time_now() 
     lines = said(a_discount())
     (first,) = [line for line in lines if " is a BET for " in line]
     assert first.endswith(
-        "visit-duration-known states it. This holds if it is 9:00 am on Wednesday 12 May 2027"
-        " or later."
+        "which expires at 5:00 pm on Thursday 13 May 2027. This holds if it is 9:00 am on"
+        " Wednesday 12 May 2027 or later."
     )
     as_json = report.as_json(a_discount(), found)
     in_json = [
@@ -1315,15 +1363,14 @@ def test_a_place_that_is_bought_only_if_the_option_needs_a_right_says_so() -> No
     known = open_to_all(a_visit(on_offer(), MONDAY, LATE))
     assert bets(known) == [a_bet()]
     assert said(known)[3].startswith(
-        "  visit is a BET for sam if it needs a right: as far as the FILE says, sam then has to"
-        " buy a place for it before anybody can know how long visit takes, to keep that limit."
-        " This plan takes"
+        "  visit is a BET for sam if it needs a right: with nothing else found out, sam then"
+        " has to buy a place for it before 5:00 pm on Thursday 13 May 2027 to keep that limit,"
+        " and how long visit takes"
     )
     might = open_to_all(a_visit(on_offer(), MONDAY))
     assert (
-        "sam has to buy a place for visit before 5:00 pm on Thursday 13 May 2027 to keep that"
-        " limit, if visit needs a right: it is no BET if the length can be known before that"
-        " time."
+        "If that is at 5:00 pm on Thursday 13 May 2027, it is one if it needs a right: with"
+        " nothing else found out, sam then has to buy a place for it before"
     ) in said(might)[3]
     as_json = cast(Any, report.as_json(known, checked(known))["missing"])[0][0]["bets"][0]
     assert as_json["if_a_right_is_needed"] is True
@@ -1344,8 +1391,11 @@ def test_the_places_bought_by_then_are_named_in_words_and_as_json() -> None:
         rights=True,
     )
     lines = said(file)
-    both = "one for sam from visit-offer and one for sam from boat-offer."
-    assert [line.endswith(f"cannot buy later: {both}") for line in lines[3:9]] == [
+    both = (
+        "one for sam from visit-offer for 10.00 USD from money and one for sam from boat-offer"
+        " for 10.00 USD from money."
+    )
+    assert [line.endswith(f"{BOUGHT}{both}") for line in lines[3:9]] == [
         False,
         True,
         False,
@@ -1354,8 +1404,8 @@ def test_the_places_bought_by_then_are_named_in_words_and_as_json() -> None:
         False,
     ]
     as_json = cast(Any, report.as_json(file, checked(file))["missing"])[0][0]["bets"]
-    assert [bet["bought_by_then"] for bet in as_json] == [
-        [{"person": "sam", "offer": "visit-offer"}, {"person": "sam", "offer": "boat-offer"}]
+    assert [[place["offer"] for place in bet["bought_by_then"]] for bet in as_json] == [
+        ["visit-offer", "boat-offer"]
     ] * 2
 
 
@@ -1384,7 +1434,7 @@ def test_an_offer_can_expire_at_the_very_start_of_1970() -> None:
         [lock("visit", "sam"), lock("lunch", "sam")],
         rights=True,
     )
-    assert bets(file) == [a_bet(expires=0, known=None, at=0)]
+    assert bets(file) == [a_bet(expires=0, known=None, at=0, before=0)]
 
 
 def test_the_start_of_a_stretch_is_the_expiry_just_before_it() -> None:

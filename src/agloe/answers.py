@@ -131,8 +131,12 @@ class Bet:
     can do what it asks, and not once the buyer also takes part in the OPTION of the
     place. None: the buyer cannot take part in that OPTION at all.
 
-    ``bought`` holds the places that the plan has bought by that time, each with its PERSON
-    and its OFFER: those whose OFFER has expired by then. The clash is worked out with
+    ``before`` is the time before which the PERSON has to buy a place for the OPTION, if
+    the length can first be known at ``at``: the last time at which an OFFER for the OPTION
+    expires that has expired by then.
+
+    ``bought`` holds the places that the plan has bought by that time: those whose OFFER
+    has expired by then, each as the plan takes and pays it. The clash is worked out with
     those places bought and no other place of such an OFFER.
 
     ``since`` comes with a FILE that states no time now. The BET is worked out in one
@@ -148,9 +152,10 @@ class Bet:
     known: str | None
     at: int
     over: int
+    before: int
     record: str | None = None
     whose: str | None = None
-    bought: tuple[tuple[str, str], ...] = ()
+    bought: tuple[Cover, ...] = ()
     since: int | None = None
 
 
@@ -1921,7 +1926,8 @@ def _bets(
     if limit is None or unknown.option is None or unknown.what not in ("duration", "cutoff"):
         return ()
     dated = file.dated_offers()
-    if not dated:
+    if all(offer.id in file.expired for offer in dated):
+        # No place can be bought from an OFFER that expires. This only saves a search.
         return ()
     world = with_this_long(file, unknown, limit)
     plan = shown(file, world)
@@ -1945,11 +1951,12 @@ def _bets(
             moments = [each for each in times if each >= closes]
         can_wait: dict[frozenset[tuple[str, str]], bool] = {}
         for moment in moments:
-            early = frozenset(
-                (offer.id, cover.person)
+            closed = [
+                offer
                 for offer in file.offers(cover.option)
                 if offer.expires is not None and offer.expires <= moment
-            )
+            ]
+            early = frozenset((offer.id, cover.person) for offer in closed)
             if early not in can_wait:
                 can_wait[early] = works(file, replace(world, payable=world.payable - early))
             if can_wait[early]:
@@ -1973,9 +1980,10 @@ def _bets(
                         None if known is None else known.id,
                         moment,
                         over,
+                        max(ends for offer in closed if (ends := offer.expires) is not None),
                         record,
                         whose,
-                        tuple((each.person or "", each.by) for each in by_then),
+                        tuple(by_then),
                     )
                 )
                 break
