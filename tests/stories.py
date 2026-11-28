@@ -197,6 +197,14 @@ def now(hour: int, minute: int = 0, day: int = 15) -> Document:
     return {"id": "today", "now": at(hour, minute, day)}
 
 
+def known_from(option: str, what: str, when: str) -> Document:
+    """A FACT about the first time at which something about an OPTION can be known.
+
+    ``what`` is "start", "duration" or "cutoff".
+    """
+    return {"id": f"{option}-{what}-known", "option": option, f"{what}_known_from": when}
+
+
 def budget(
     id: str, *persons: str, holds: Sequence[str] = ("USD",), objects: Sequence[str] = ()
 ) -> Document:

@@ -24,15 +24,18 @@ from agloe.file import (
     CompleteRights,
     CompleteRightsFor,
     CompleteTransfers,
+    Decision,
     Fact,
     File,
     Has,
+    KnownFrom,
     Lock,
     Money,
     NeedsRightFor,
     Now,
     ObjectStarts,
     Offer,
+    Payment,
     RefusesObject,
     Requires,
     RequiresObject,
@@ -111,6 +114,36 @@ class Cover:
 
 
 @dataclass(frozen=True)
+class Bet:
+    """A place that a PERSON has to buy before anybody can know a length of time, and that
+    clashes once the length is too long.
+
+    The ``person`` takes a place of the ``offer`` for the ``option`` in the plan of the case,
+    and the OFFER ``expires`` at that time. ``known`` is the FACT that says when the length
+    can first be known. None: no FACT says so, and the place only might be a BET.
+
+    ``at`` is the time that the TRIP is looked at. With such a FACT it is the time the FACT
+    states. Without one it is the earliest time at which the place is a BET if the length
+    can first be known then: if the length can be known before it, the place is none.
+
+    The clash is there once the length is longer than ``over`` seconds. ``record`` is the
+    LOCK or the WANT that the place clashes with, for the PERSON ``whose``: that PERSON
+    can do what it asks, and not once the buyer also takes part in the OPTION of the
+    place. None: the buyer cannot take part in that OPTION at all.
+    """
+
+    person: str
+    option: str
+    offer: str
+    expires: int
+    known: str | None
+    at: int
+    over: int
+    record: str | None = None
+    whose: str | None = None
+
+
+@dataclass(frozen=True)
 class Missing:
     """An unknown FACT the answer depends on.
 
@@ -130,6 +163,9 @@ class Missing:
     the OBJECT: without one, the OPTION might. Then comes whether the check already holds
     with what the FILE lists, in that plan. Nobody has worked out whether another transfer
     can make all of them hold: the set is not settled.
+
+    ``bets`` comes with a length of time of an OPTION that has a limit: each place of the
+    plan at that limit that is a BET on the length, or might be.
     """
 
     unknown: Unknown
@@ -137,6 +173,7 @@ class Missing:
     buys: tuple[Cover, ...] = ()
     of: str | None = None
     at_hand_for: tuple[tuple[str, str, bool, bool], ...] = ()
+    bets: tuple[Bet, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -771,6 +808,9 @@ def _relied_on(file: File, itinerary: Itinerary, fact: Fact, used: Set[str]) -> 
     """
     if isinstance(fact, Now):
         return any(offer.id in used for offer in file.dated_offers())
+    if isinstance(fact, KnownFrom):
+        # It asks nothing of a plan: it says when something else can be known.
+        return False
     if isinstance(fact, Has | Requires | CompleteRequires):
         return fact.id in used
     if isinstance(fact, ObjectStarts | RequiresObject | RefusesObject | WithObject):
@@ -1226,10 +1266,11 @@ def _missing(file: File, works: Works, shown: Shown) -> tuple[tuple[Missing, ...
                         tuple(
                             Missing(
                                 u,
-                                _limit(file, u, works) if alone else None,
+                                limit := _limit(file, u, works) if alone else None,
                                 bought,
                                 _most_required(file, u, works) if alone else None,
                                 _to_bring(file, some, u, shown),
+                                _bets(file, u, limit, works, shown),
                             )
                             for u, bought in zip(some, _bought(file, some, shown), strict=True)
                         )
@@ -1810,3 +1851,206 @@ def _limit(file: File, unknown: Unknown, works: Works) -> int | None:
         middle = (under + over) // 2
         under, over = (middle, over) if enough(middle) else (under, middle)
     return under
+
+
+def _bets(
+    file: File, unknown: Unknown, limit: int | None, works: Works, shown: Shown
+) -> tuple[Bet, ...]:
+    """Each place of the plan at the limit of a length of time that is a BET, or might be.
+
+    The length is how long an OPTION takes, or how long before its start people must be at
+    its PLACE, and the TRIP works only up to ``limit`` seconds of it. The plan is the
+    ITINERARY shown at that limit. A place that it takes for a PERSON, from an OFFER that
+    states when it expires, is a BET at a time where three things hold.
+
+    1. The time is too late. The OFFER has expired by then: at that time or before it.
+    2. The PERSON cannot wait. At the limit, as the FILE is now, no plan works in which the
+       PERSON takes no place for that OPTION from an OFFER that has expired by that time.
+       Everybody else buys as they like, and the PERSON can take a place of any other OFFER.
+    3. A longer length makes the place clash. ``_clash`` looks at the FILE as it is at that
+       time, once the places of the plan that could not wait are bought.
+
+    Where a FACT says when the length can first be known, that is the time. Where none
+    does, the times are tried in order: the time the OFFER expires, and each later time at
+    which an OFFER of the FILE expires. Between two of those times nothing changes. The
+    first time at which the three things hold is given, and the place only might be a BET.
+
+    A plan that takes a place for an OBJECT is not looked at: this says nothing about it.
+    """
+    if limit is None or unknown.option is None or unknown.what not in ("duration", "cutoff"):
+        return ()
+    now = file.now()
+    open_now = [offer for offer in file.dated_offers() if offer.id not in file.expired]
+    if now is None or not open_now:
+        return ()
+    world = with_this_long(file, unknown, limit)
+    plan = shown(file, world)
+    if plan is None:
+        raise AssertionError("the TRIP works at the limit of a length, and no ITINERARY is shown")
+    bought = [cover for cover in _covers(file, world, plan) if cover.to_buy]
+    if any(cover.person is None for cover in bought):
+        return ()
+    expires = {offer.id: offer.expires for offer in open_now}
+    known = file.known_from(unknown.option, unknown.what)
+    beyond = _beyond(file)
+    bets: list[Bet] = []
+    for cover in bought:
+        closes = expires.get(cover.by)
+        if cover.person is None or closes is None:
+            continue
+        if known is not None:
+            moments = [known.at] if known.at >= closes else []
+        else:
+            moments = sorted({each for each in expires.values() if each and each >= closes})
+        can_wait: dict[frozenset[tuple[str, str]], bool] = {}
+        for moment in moments:
+            early = frozenset(
+                (offer.id, cover.person)
+                for offer in file.offers(cover.option)
+                if offer.expires is not None and offer.expires <= moment
+            )
+            if early not in can_wait:
+                can_wait[early] = works(file, replace(world, payable=world.payable - early))
+            if can_wait[early]:
+                continue
+            later = _once_bought(file, bought, moment)
+            clash = _clash(later, unknown, limit, beyond, cover.option, cover.person, works)
+            if clash is not None:
+                over, asked = clash
+                record, whose = asked or (None, None)
+                bets.append(
+                    Bet(
+                        cover.person,
+                        cover.option,
+                        cover.by,
+                        closes,
+                        None if known is None else known.id,
+                        moment,
+                        over,
+                        record,
+                        whose,
+                    )
+                )
+                break
+    return tuple(bets)
+
+
+def _once_bought(file: File, bought: Sequence[Cover], moment: int) -> File:
+    """The FILE as it is at a later moment, once the places that could not wait are bought.
+
+    Those are the places of a plan whose OFFER has expired by that moment. Each is a
+    BOOKING there, with the price of the place as what it paid, from the BUDGET that the
+    plan took. Every other place of the plan is still on OFFER then. So the plan works at
+    that moment as it works now: it holds the same rights and charges each cap the same.
+    The id of such a BOOKING is one that no record of a FILE can have.
+    """
+    expires = {offer.id: offer.expires for offer in file.dated_offers()}
+    made: list[Fact] = []
+    for cover in bought:
+        closes = expires.get(cover.by)
+        if cover.person is None or closes is None or closes > moment:
+            continue
+        paid = None if cover.price is None else Payment(cover.price, cover.budget)
+        id = f"(the place of {cover.by} for {cover.person})"
+        made.append(Booking(id, cover.option, (cover.person,), paid))
+    later = file.as_of(moment)
+    return replace(later, facts=(*later.facts, *made))
+
+
+def asked_of(file: File) -> list[tuple[str, str]]:
+    """What the TRIP asks, one PERSON at a time: each LOCK and each must, with the PERSON.
+
+    They are in the FILE's order: the LOCKs with each of their PERSONs, and then the WANTs
+    with each PERSON for whom they are a must.
+    """
+    asked = [
+        (each.id, person)
+        for each in file.decisions
+        if isinstance(each, Lock)
+        for person in each.persons
+    ]
+    return [*asked, *((want.id, person) for want in file.wants for person in want.musts)]
+
+
+def asking(
+    file: File, kept: Container[tuple[str, str]], also: tuple[str, str] | None = None
+) -> File:
+    """The same FILE, asking only these things of ``asked_of``.
+
+    ``also`` is an OPTION and a PERSON: a LOCK more, that puts the PERSON in the OPTION.
+    Everything else stays: the times of the TRIP, the caps, and each WANT that is a
+    must-not. The id of the LOCK is one that no record of a FILE can have.
+    """
+    decisions: list[Decision] = []
+    for each in file.decisions:
+        if not isinstance(each, Lock):
+            decisions.append(each)
+            continue
+        persons = tuple(person for person in each.persons if (each.id, person) in kept)
+        if persons:
+            decisions.append(replace(each, persons=persons))
+    if also is not None:
+        decisions.append(Lock("(the place)", also[0], (also[1],)))
+    wants = tuple(
+        replace(want, musts=tuple(person for person in want.musts if (want.id, person) in kept))
+        for want in file.wants
+    )
+    return replace(file, decisions=tuple(decisions), wants=wants)
+
+
+def _clash(
+    file: File, unknown: Unknown, limit: int, beyond: int, option: str, person: str, works: Works
+) -> tuple[int, tuple[str, str] | None] | None:
+    """The longest length at which a place does not clash yet, and what it clashes with then.
+
+    The FILE holds the place as a BOOKING. At ``limit`` seconds the plan works, with the
+    PERSON in the OPTION of the place. For a longer length, the place clashes with one
+    thing that the TRIP asks where that thing works by itself, and does not work once the
+    PERSON also takes part in the OPTION. "By itself" is the FILE asking nothing else of
+    ``asked_of``. A LOCK that puts the PERSON in that OPTION is no other thing. The place
+    clashes with nothing at all where the PERSON cannot take part in the OPTION, whatever
+    else the TRIP asks.
+
+    Every other unknown FACT is at its worst throughout, and no place is bought that has
+    expired: so "does not work" says that what the FILE lists does not do.
+
+    A longer length never makes anything work that did not: it only takes plans away. So
+    each thing has one length from which it fails with the place, found by halving, and it
+    is asked by itself at that length alone. Where it fails there too, it failed with the
+    place because it fails by itself, at every longer length as well: no clash.
+
+    The answer is the clash that starts at the shortest length. Where several start at one
+    length, "at all" comes first, and then the first thing in the order of ``asked_of``.
+    A thing is asked only up to the length of the clash found so far: a later one counts
+    only where it starts sooner. None: nothing clashes, however long the length is.
+    """
+
+    def holds(kept: tuple[tuple[str, str], ...], seconds: int, with_it: bool = True) -> bool:
+        left = asking(file, kept, (option, person) if with_it else None)
+        return works(left, with_this_long(left, unknown, seconds))
+
+    def fails_from(kept: tuple[tuple[str, str], ...], most: int) -> int | None:
+        """The fewest seconds, over the limit and up to ``most``, at which this fails."""
+        if holds(kept, most):
+            return None
+        under, over = limit, most
+        while over - under > 1:
+            middle = (under + over) // 2
+            under, over = (middle, over) if holds(kept, middle) else (under, middle)
+        return over
+
+    own = {each.id for each in file.decisions if isinstance(each, Lock) and each.option == option}
+    found: tuple[int, tuple[str, str] | None] | None = None
+    at_all = fails_from((), beyond)
+    if at_all is not None:
+        found = (at_all, None)
+    for each in asked_of(file):
+        if each[0] in own and each[1] == person:
+            continue
+        most = beyond if found is None else found[0] - 1
+        if most <= limit:
+            break
+        seconds = fails_from((each,), most)
+        if seconds is not None and holds((each,), seconds, with_it=False):
+            found = (seconds, each)
+    return None if found is None else (found[0] - 1, found[1])

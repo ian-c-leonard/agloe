@@ -53,6 +53,7 @@ from agloe.file import (
     Duration,
     File,
     Has,
+    KnownFrom,
     Lock,
     Money,
     NeedsRight,
@@ -878,6 +879,17 @@ def as_text(file: File, report: Report) -> str:
                 )
     lines += _terms_in_words(file, clock)
     return "\n".join(lines) + "\n"
+
+
+def _known_from(file: File, clock: Clock, said: KnownFrom) -> str:
+    """A FACT about the first time at which something about an OPTION can be known, in words."""
+    name, place = _name(file, said.option), _starts_at(file, said.option)
+    what = {
+        "start": f"when {name} starts",
+        "duration": f"how long {name} takes",
+        "cutoff": f"how long before {name} starts people must be at {place}",
+    }[said.what]
+    return f"{what} can first be known at {clock.moment(said.at)}"
 
 
 def _terms_in_words(file: File, clock: Clock) -> list[str]:
@@ -2014,6 +2026,8 @@ def _record(file: File, clock: Clock, record: str) -> str:
         return f"of the OPTIONs in this FILE, only {_listed(which)} {needs} a right for {thing}"
     if isinstance(found, Now):
         return f"the time now is {clock.moment(found.at)}"
+    if isinstance(found, KnownFrom):
+        return _known_from(file, clock, found)
     name = _name(file, found.option)
     if isinstance(found, NeedsRightFor):
         needs = "needs a right" if found.needed else "needs no right"

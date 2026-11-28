@@ -52,7 +52,10 @@
           { "$ref": "#/$defs/needs_right_for_object" },
           { "$ref": "#/$defs/complete_rights_needed_for_an_object" },
           { "$ref": "#/$defs/complete_rights_for_an_object" },
-          { "$ref": "#/$defs/time_now" }
+          { "$ref": "#/$defs/time_now" },
+          { "$ref": "#/$defs/start_known_from" },
+          { "$ref": "#/$defs/duration_known_from" },
+          { "$ref": "#/$defs/cutoff_known_from" }
         ]
       }
     },
@@ -387,6 +390,42 @@
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
         "arrive_before_start": { "$ref": "#/$defs/length" }
+      }
+    },
+    "start_known_from": {
+      "title": "StartKnownFrom",
+      "description": "A FACT: the first time at which anybody can know when the OPTION starts. Nobody can find it out before this time. A FILE states it at most once for an OPTION.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "option", "start_known_from"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "option": { "$ref": "#/$defs/id" },
+        "start_known_from": { "$ref": "#/$defs/time" }
+      }
+    },
+    "duration_known_from": {
+      "title": "DurationKnownFrom",
+      "description": "A FACT: the first time at which anybody can know how long the OPTION takes. Nobody can find it out before this time. A FILE states it at most once for an OPTION.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "option", "duration_known_from"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "option": { "$ref": "#/$defs/id" },
+        "duration_known_from": { "$ref": "#/$defs/time" }
+      }
+    },
+    "cutoff_known_from": {
+      "title": "CutoffKnownFrom",
+      "description": "A FACT: the first time at which anybody can know how long before the OPTION starts each PERSON must reach its PLACE. Nobody can find it out before this time. A FILE states it at most once for an OPTION.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "option", "cutoff_known_from"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "option": { "$ref": "#/$defs/id" },
+        "cutoff_known_from": { "$ref": "#/$defs/time" }
       }
     },
     "complete_set": {
