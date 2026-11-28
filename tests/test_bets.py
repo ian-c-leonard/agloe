@@ -1140,3 +1140,74 @@ def test_a_place_is_paid_from_the_budget_of_the_plan() -> None:
         rights=True,
     )
     assert bets(file) == [a_bet()]
+
+
+def test_a_person_is_kept_only_from_the_offers_for_the_option_of_the_place() -> None:
+    """Sam also has a boat at 3:00 pm. For the visit a second seller is open until Friday.
+
+    Sam can wait with the visit, and still has to buy the boat on Thursday.
+    """
+    boat = [starts_at("boat", 15), lasts("boat", "PT1H"), cutoff("boat", "PT0S")]
+    boat += [needs_right("boat"), offer("boat", 1, expires=THURSDAY)]
+    second = on_offer(expires=at(17, day=14), id="at-the-door")
+    facts = [starts_at("visit", 10), cutoff("visit", "PT0S"), needs_right("visit"), on_offer()]
+    facts += [second, *at_noon("lunch"), *boat, MONDAY, LATE]
+    file = trip(
+        ["sam"],
+        ["tower"],
+        [stays("visit", "tower"), stays("lunch", "tower"), stays("boat", "tower")],
+        facts,
+        [lock("visit", "sam"), lock("lunch", "sam"), lock("boat", "sam")],
+        rights=True,
+    )
+    assert bets(file) == [
+        a_bet(option="boat", offer="boat-offer", over=5 * 3600, record="lock-visit")
+    ]
+
+
+def test_the_plan_is_the_one_at_the_limit() -> None:
+    """Sam holds a ticket for the visit. A free show is at 11:00 am, and one at 2:00 pm
+    needs a ticket.
+
+    A short visit leaves time for the free show. The limit is four hours, with the show
+    at 2:00 pm, and the plan at that limit buys its ticket.
+    """
+    facts = [starts_at("visit", 10), cutoff("visit", "PT0S"), needs_right("visit")]
+    facts += [booking("visit", "sam"), *at_noon("show", 11), satisfies("show", "a-show")]
+    facts += [starts_at("late-show", 14), lasts("late-show", "PT1H"), cutoff("late-show", "PT0S")]
+    facts += [needs_right("late-show"), offer("late-show", 1, expires=THURSDAY)]
+    facts += [satisfies("late-show", "a-show"), every("a-show"), MONDAY, LATE]
+    file = trip(
+        ["sam"],
+        ["tower"],
+        [stays("visit", "tower"), stays("show", "tower"), stays("late-show", "tower")],
+        facts,
+        [lock("visit", "sam")],
+        wants=[must("a-show", "sam")],
+        rights=True,
+    )
+    (needed,) = checked(file).missing[0]
+    assert needed.at_most == 4 * 3600
+    late_show = a_bet(option="late-show", offer="late-show-offer", over=4 * 3600)
+    assert needed.bets == (replace(late_show, record="lock-visit"),)
+
+
+def test_an_object_that_a_booking_covers_does_not_stop_the_look() -> None:
+    """Sam brings a bike to the visit, and a BOOKING covers the bike there."""
+    facts = [starts_at("visit", 10), cutoff("visit", "PT0S"), needs_right("visit"), on_offer()]
+    facts += [*at_noon("lunch"), MONDAY, LATE, has_object("sam", "bike")]
+    facts += [requires_object("visit", "bike"), needs_right_for("visit", "bike")]
+    facts += [every_use("bike"), every_transfer("bike")]
+    facts.append(booking("visit", "bike", id="bike-ticket"))
+    facts.append(needs_right_for("lunch", "bike", needed=False))
+    file = trip(
+        ["sam"],
+        ["tower"],
+        [stays("visit", "tower"), stays("lunch", "tower")],
+        facts,
+        [lock("visit", "sam"), lock("lunch", "sam")],
+        rights=True,
+        objects=["bike"],
+        object_rights=True,
+    )
+    assert bets(file) == [a_bet()]
