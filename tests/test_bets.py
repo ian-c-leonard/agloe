@@ -1005,6 +1005,9 @@ def test_the_one_line_about_other_bets_comes_once_and_only_with_a_bet() -> None:
     three = a_visit(on_offer(places=2), MONDAY, LATE, persons=("alex", "sam", "jo"))
     lines = said(three)
     assert lines.count(ONE_KIND) == 1
+    # Each BET counts both places as bought by then, each with the PERSON it is for.
+    both = "cannot buy later: one for sam from visit-offer and one for jo from visit-offer."
+    assert [line.endswith(both) for line in lines[3:9]] == [False, True, False] * 2
     assert [line[:24] for line in lines if " is a BET for " in line] == [
         "  visit is a BET for sam",
         "  visit is a BET for jo:",
@@ -1274,6 +1277,14 @@ def test_a_bet_holds_from_the_start_of_its_stretch_in_a_file_with_no_time_now() 
         "visit-duration-known states it. This holds if it is 9:00 am on Wednesday 12 May 2027"
         " or later."
     )
+    as_json = report.as_json(a_discount(), found)
+    in_json = [
+        bet["since"]
+        for enough in cast(Any, as_json["missing"])
+        for needed in enough
+        for bet in needed.get("bets", [])
+    ]
+    assert in_json == [WEDNESDAY]
     # With the time now stated, the BET is about that time and gives no other.
     on_wednesday = a_discount(now(12, day=12))
     assert [bet.since for bet in bets(on_wednesday)] == [None]
