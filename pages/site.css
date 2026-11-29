@@ -83,12 +83,11 @@ code { font-family: var(--mono); font-size: 0.9em; }
 /* The opening is short, so the trip below it starts on the first screen. */
 .hero { padding-block: clamp(30px, 4vw, 52px) clamp(52px, 7vw, 92px); }
 .hero-text { grid-template-columns: minmax(0, 1fr) auto; gap: 14px 48px; align-items: center; }
-.hero-text .label, .hero-text h1 { grid-column: 1 / -1; }
-.hero-text .lead { grid-column: 1; grid-row: 3; }
-.hero-text .small { grid-column: 1; grid-row: 4; }
-.hero-text .actions { grid-column: 2; grid-row: 3 / span 2; margin: 0; }
+.hero-text h1 { grid-column: 1 / -1; }
+.hero-text .lead { grid-column: 1; grid-row: 2; }
+.hero-text .actions { grid-column: 2; grid-row: 2; margin: 0; }
 .trip { margin-top: clamp(26px, 3.4vw, 40px); padding: clamp(18px, 2.6vw, 32px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
-.trip-head { display: grid; grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr) auto; gap: 14px 36px; align-items: start; }
+.trip-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; align-items: center; }
 .trip-head .stack { gap: 8px; }
 .trip h2 { font-size: clamp(1.6rem, 2.6vw, 2.1rem); }
 .story { color: var(--ink2); font-size: 0.97rem; line-height: 1.55; padding-top: 2px; display: grid; gap: 3px; }
@@ -168,6 +167,11 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .trip.playing .versions label:has(input:checked) { background-image: linear-gradient(var(--vermilion), var(--vermilion)); background-repeat: no-repeat; background-position: 0 100%; background-size: calc(var(--told, 0) * 100%) 3px; }
 .trip .versions { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .trip .versions label { font-size: 0.86rem; align-content: start; }
+/* The answer is inside the list of versions, under the one chosen. On a wide window it follows the whole row. */
+.trip .versions .answers-now { grid-column: 1 / -1; }
+@media (min-width: 901px) {
+  .trip .versions .answers-now { order: 1; }
+}
 .trip.own .answer[data-version] { visibility: hidden; opacity: 0; }
 .answer.live { display: none; }
 .trip.own .answer.live { display: grid; visibility: visible; opacity: 1; }
@@ -190,15 +194,9 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .trip .answer p + p { font-size: 0.86rem; }
 
 /* The three parts, as places along one road: the FILE, the COMPILER, and the OPTIMIZER to come. */
-.panes { --between: clamp(18px, 2.4vw, 30px); display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.38fr) minmax(0, 0.7fr); gap: var(--between); align-items: start; margin-top: 6px; }
+.panes { --between: clamp(18px, 2.4vw, 30px); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: var(--between); align-items: start; margin-top: 6px; }
 .pane { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.mile { display: flex; align-items: center; height: 26px; }
-.mile .town { width: 26px; height: 26px; flex: none; fill: var(--ink); }
-.mile i { flex: 1; height: 8px; margin: 0 calc(-1 * var(--between)) 0 3px; border-radius: 4px; background: var(--vermilion); box-shadow: inset 0 1px 1px rgba(60, 20, 0, 0.35), 0 1px 0 rgba(255, 253, 246, 0.8); }
-.pane:nth-child(2) .mile i { background: repeating-linear-gradient(90deg, var(--vermilion) 0 12px, transparent 12px 22px); box-shadow: none; opacity: 0.75; }
-.pane.unbuilt .mile .town { fill: none; stroke: var(--muted); stroke-width: 0.9; }
 .pane h3 { font-size: 1.45rem; }
-.release { font: 500 0.78rem var(--mono); font-style: normal; letter-spacing: 0.08em; color: var(--accent); margin-right: 6px; vertical-align: 0.2em; text-shadow: none; }
 .pane > p { font-size: 0.95rem; line-height: 1.5; color: var(--ink2); }
 .pane > p.small { font-size: 0.85rem; color: var(--muted); }
 .file-text { margin: 0; padding: 14px 0; max-height: 430px; overflow: auto; font: 0.7rem/1.7 var(--mono); white-space: pre; tab-size: 2;
@@ -227,18 +225,11 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .forms label:has(input:checked) { background: var(--ink); border-color: var(--ink); color: var(--surface); }
 .forms label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The OPTIMIZER is pressed into the sheet without ink: it is not built yet. */
-.pane.unbuilt h3, .pane.unbuilt > p { color: var(--muted); }
-.blind { display: grid; gap: 9px; padding: 14px; border-radius: 10px; box-shadow: inset 1px 1px 2px rgba(59, 42, 20, 0.28), inset -1px -1px 0 rgba(255, 253, 246, 0.9); }
-.blind i { height: 20px; border-radius: 6px; box-shadow: inset 1px 1px 1.5px rgba(59, 42, 20, 0.3), inset -1px -1px 0 rgba(255, 253, 246, 0.95); }
-.blind i:nth-child(2) { width: 76%; }
-.blind i:nth-child(3) { width: 52%; }
-.soon { font: 500 0.72rem var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
 
 @media (max-width: 900px) {
   .hero-text, .trip-head { grid-template-columns: minmax(0, 1fr); }
   .hero-text .lead, .hero-text .small, .hero-text .actions { grid-column: 1; grid-row: auto; }
   .panes { grid-template-columns: minmax(0, 1fr); gap: 30px; }
-  .mile i { margin-right: 0; }
   .trip .versions { grid-template-columns: minmax(0, 1fr); }
   .day .grip { cursor: ns-resize; }
 }
@@ -681,7 +672,7 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 .grows li:not(:last-child)::after { content: ""; position: absolute; left: 11.5px; top: 28px; bottom: -14px; border-left: 1.5px solid var(--line); }
 .grows .told { font-weight: 500; }
 .grows .story { font-size: 0.93rem; line-height: 1.5; color: var(--ink2); }
-.grows .record { font: 400 0.74rem/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.grows .record { margin: 0; font: 400 0.74rem/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; }
 /* The other things a FILE can say: what the travelers say, and what the format makes of it. */
 .also { grid-column: 1 / -1; display: grid; gap: 14px; }
 .also dl { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px clamp(22px, 3vw, 40px); }
@@ -728,6 +719,7 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 .counts td:first-child { text-align: left; padding-left: 0; }
 .counts .this td { color: var(--accent); font-weight: 600; }
 .scores thead th { vertical-align: bottom; width: 36%; }
+.scores thead td { border-bottom: 1.5px solid var(--ink); }
 .scores th[scope="row"] { text-align: left; font-weight: 500; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .scores tfoot th, .scores tfoot td { border-bottom: 0; border-top: 1.5px solid var(--ink); font-weight: 600; }
 /* Three ways further in, side by side, and the commands to check a trip. */
@@ -738,3 +730,15 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 @media (max-width: 900px) {
   .hows.three { grid-template-columns: minmax(0, 1fr); }
 }
+/* On a page of its own, the rows of a part start without a line above the first. */
+.whys.first { margin-top: 0; }
+.whys.first > .why:first-child { border-top: 0; padding-top: 0; }
+.hows.three.first { margin-top: 0; }
+/* The evening as a report plans it: a line for each traveler, and a bar for each thing they do. */
+.evening .hours { position: relative; height: 1.1rem; margin: 0 1.4rem 0 3.4rem; font: 500 0.64rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.evening .hours i { position: absolute; left: calc(var(--at) * 1%); transform: translateX(-50%); font-style: normal; white-space: nowrap; }
+.evening .lane { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: 4px 0; align-items: center; padding: 10px 1.4rem 0 0; border-top: 1px solid var(--line); }
+.evening .who { font-weight: 500; font-size: 0.95rem; }
+.evening .track { position: relative; height: 14px; border-radius: 4px; background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 20%), rgba(75, 70, 62, 0.06); }
+.evening .track b { position: absolute; top: 0; bottom: 0; left: calc(var(--from) * 1%); width: calc((var(--to) - var(--from)) * 1% - 2px); border-radius: 4px; background: var(--ink); }
+.evening .does { grid-column: 2; font-size: 0.86rem; line-height: 1.45; color: var(--ink2); }

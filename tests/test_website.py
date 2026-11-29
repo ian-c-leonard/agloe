@@ -147,8 +147,10 @@ SITE_PAGES = {name: read_page(name, written) for name, written in SITE_TEXT.item
 # The page with the trip that a reader can change.
 TRIP = "check-a-trip/index.html"
 PAGE = SITE_PAGES[TRIP]
-# The home page.
+# The home page, and the pages of the FILE and of the COMPILER.
 HOME = SITE_TEXT["index.html"]
+FILE_PAGE = SITE_TEXT["file/index.html"]
+COMPILER_PAGE = SITE_TEXT["compiler/index.html"]
 # The FILE that the figures of the home page are drawn from.
 THREE = "pages/files/three-travelers.json"
 PASSAGES = [
@@ -509,7 +511,7 @@ def says_at_least(later: Any, earlier: Any) -> bool:
 
 
 def test_the_file_that_grows_is_one_file_with_records_added() -> None:
-    """The home page shows one FILE at three moments, with the COMPILER's answer to each.
+    """The page of the FILE shows one FILE at three moments, with the COMPILER's answer to each.
 
     The first two are FILEs of the examples. The second holds every record of the first, and
     each still says what it said. In the third a PERSON has bought a place of an OFFER: the
@@ -517,7 +519,7 @@ def test_the_file_that_grows_is_one_file_with_records_added() -> None:
     whoever writes a FILE. Both checkers are asked, and the first line of each report on it
     is the line the page gives.
     """
-    figure = re.search(r'<figure class="grows" id="file-grows">(.*?)</figure>', HOME, re.S)
+    figure = re.search(r'<figure class="grows" id="file-grows">(.*?)</figure>', FILE_PAGE, re.S)
     assert figure is not None
     steps = re.findall(r"<li ([^>]+)>(.*?)</li>", figure.group(1), re.S)
     named = [dict(re.findall(r'data-([a-z-]+)="([^"]+)"', given)) for given, _ in steps]
@@ -552,6 +554,43 @@ def test_the_file_that_grows_is_one_file_with_records_added() -> None:
         assert reports_in.as_text(file, found).splitlines()[0] == html.unescape(said.group(1))
 
 
+def test_one_turn_of_an_agent_ends_as_the_page_says() -> None:
+    """The page of the COMPILER shows one turn of an agent: a report, one FACT added, a new answer.
+
+    The report is the expected report of an example, and the command above it names that
+    example. With the FACT that the page shows, both checkers give the lines that follow.
+    """
+    figure = re.search(
+        r'<figure class="grows" id="one-turn" data-file="([^"]+)">(.*?)</figure>',
+        COMPILER_PAGE,
+        re.S,
+    )
+    assert figure is not None
+    name, body = figure.groups()
+    assert f"uv run agloe check examples/{name}.json --json</p>" in body
+    assert f'data-from="examples/{name}.expected.json"' in body
+    added = re.search(r'<p class="record added">(.*?)</p>', body, re.S)
+    assert added is not None
+    document = json.loads((ROOT / "examples" / f"{name}.json").read_text())
+    fact = json.loads(html.unescape(added.group(1)))
+    # The FACT is the one the report asks for: the length of that OPTION, within what it allows.
+    (need,) = json.loads((ROOT / "examples" / f"{name}.expected.json").read_text())["missing"][0]
+    assert (need["what"], need["option"]) == ("duration", fact["option"])
+    document["facts"].append(fact)
+    file = load(document)
+    last = body[body.rindex("<li>") :]
+    wanted = [
+        html.unescape(line)
+        for line in re.findall(r'<p class="(?:answer-line|plan-line)">(.*?)</p>', last)
+    ]
+    assert len(wanted) == 2
+    for found in (answers.check(file), compiler.check(file)):
+        report = [line.strip() for line in reports_in.as_text(file, found).split("\n")]
+        assert report[0] == wanted[0]
+        assert wanted[1] in report
+    assert "The traveler says the cab takes 40 minutes." in body and fact["duration"] == "PT40M"
+
+
 def three_travelers() -> dict[str, Any]:
     """The FILE for three travelers, as JSON."""
     return json.loads((ROOT / THREE).read_text())
@@ -563,14 +602,16 @@ def named(records: list[dict[str, Any]]) -> dict[str, str]:
 
 
 def test_the_table_of_wants_is_what_the_file_holds() -> None:
-    """The home page shows who wants what in the FILE for three travelers, and what delivers it.
+    """The page of the FILE shows who wants what among three travelers, and what delivers it.
 
     Each WANT has a column. Each PERSON has a row that says must or must not under the WANTs
     they hold. Each OPTION has a row with its DEGREE OF SATISFACTION under each WANT. The FILE
     has a FACT for every pair of an OPTION and a WANT, so no cell is left to a guess.
     """
     figure = re.search(
-        r'<figure class="holds" id="who-wants-what" data-file="([^"]+)">(.*?)</figure>', HOME, re.S
+        r'<figure class="holds" id="who-wants-what" data-file="([^"]+)">(.*?)</figure>',
+        FILE_PAGE,
+        re.S,
     )
     assert figure is not None and figure.group(1) == THREE
     document, body = three_travelers(), figure.group(2)
@@ -603,15 +644,15 @@ def test_the_table_of_wants_is_what_the_file_holds() -> None:
         assert cells == "".join(
             f"<td>{degree}</td>" if degree else '<td class="none">0</td>' for degree in row
         ), option
-    assert document["decisions"] == [] and "five OPTIONs and no DECISION" in HOME
+    assert document["decisions"] == [] and "five OPTIONs and no DECISION" in FILE_PAGE
 
 
 def test_the_plan_for_three_travelers_is_what_both_checkers_show() -> None:
-    """The home page shows the first lines of the report on the FILE for three travelers."""
+    """The page of the COMPILER shows the first lines of the report on the three travelers."""
     shown = re.search(
         r'<div class="terminal" id="plan-for-three">.*?'
         r"uv run agloe check ([\w/.-]+)</p>\s*<pre>(.*?)</pre>",
-        HOME,
+        COMPILER_PAGE,
         re.S,
     )
     assert shown is not None and shown.group(1) == THREE
@@ -626,7 +667,7 @@ def test_the_plan_for_three_travelers_is_what_both_checkers_show() -> None:
 
 def test_the_choices_are_counted_as_the_page_says() -> None:
     """Each PERSON is in an OPTION or out of it: two choices for each pair of the two."""
-    figure = re.search(r'<figure class="counts" id="choices">(.*?)</figure>', HOME, re.S)
+    figure = re.search(r'<figure class="counts" id="choices">(.*?)</figure>', COMPILER_PAGE, re.S)
     assert figure is not None
     rows = re.findall(
         r'<tr data-travelers="(\d+)" data-options="(\d+)"(?: class="this")?>'
@@ -650,7 +691,114 @@ def test_the_choices_are_counted_as_the_page_says() -> None:
     )
     pairs = int(marked.group(1)) * int(marked.group(2))
     assert (
-        f"That makes {pairs} yes-or-no choices, and {marked.group(3)} ways to answer them." in HOME
+        f"That makes {pairs} yes-or-no choices, and {marked.group(3)} ways to answer them."
+        in COMPILER_PAGE
+    )
+
+
+def test_the_two_shows_of_the_home_page_are_as_the_file_holds_them() -> None:
+    """The home page shows two OPTIONs, two WANTs and two PERSONs of the three travelers."""
+    figure = re.search(
+        r'<figure class="holds" id="two-shows" data-file="([^"]+)">(.*?)</figure>', HOME, re.S
+    )
+    assert figure is not None and figure.group(1) == THREE
+    document, body = three_travelers(), figure.group(2)
+    wants = {want["id"]: want for want in document["wants"]}
+    columns = re.findall(r'<th scope="col" data-want="([\w-]+)">(.*?)</th>', body)
+    assert [want for want, _ in columns] == ["view", "blues"]
+    assert all(wants[want]["name"] == name for want, name in columns)
+    said = {10: '<td class="must">must</td>', -10: '<td class="must-not">must not</td>'}
+    persons = re.findall(r'<tr data-person="([\w-]+)"><th scope="row">(.*?)</th>(.*?)</tr>', body)
+    names = named(document["persons"])
+    assert [person for person, _, _ in persons] == ["sam", "jo"]
+    for person, name, cells in persons:
+        assert names[person] == name
+        held = [
+            {holder["person"]: holder["degree"] for holder in wants[want]["holders"]}.get(person)
+            for want, _ in columns
+        ]
+        assert cells == "".join(said[degree] if degree else "<td></td>" for degree in held), person
+    delivered = {
+        (fact["option"], fact["satisfies"]["want"]): fact["satisfies"]["degree"]
+        for fact in document["facts"]
+        if "satisfies" in fact
+    }
+    options = re.findall(r'<tr data-option="([\w-]+)"><th scope="row">(.*?)</th>(.*?)</tr>', body)
+    assert [option for option, _, _ in options] == ["rooftop-set", "blues-show"]
+    for option, name, cells in options:
+        assert named(document["options"])[option] == name
+        row = [delivered[option, want] for want, _ in columns]
+        assert cells == "".join(
+            f"<td>{degree}</td>" if degree else '<td class="none">0</td>' for degree in row
+        ), option
+    # What the words beside the figure say: nobody has chosen, and Jo cannot go to the rooftop.
+    assert document["decisions"] == [] and "Nobody has chosen yet." in HOME
+    jo = {holder["person"]: holder["degree"] for holder in wants["view"]["holders"]}["jo"]
+    assert jo == -10 and delivered["rooftop-set", "view"] > 0
+    assert "why Jo cannot go to the rooftop" in HOME
+
+
+def clock(moment: str) -> str:
+    """A time of the report as data, as the report in words writes it: 7:00 pm."""
+    hour, minute = int(moment[11:13]), moment[14:16]
+    return f"{(hour - 1) % 12 + 1}:{minute} {'am' if hour < 12 else 'pm'}"
+
+
+def test_the_evening_is_drawn_as_the_report_plans_it() -> None:
+    """The home page draws the plan for three travelers with a line for each PERSON.
+
+    Each step of the plan that both checkers show is a bar on the line of each PERSON in it.
+    The bar starts and ends where the step does, on a line from 6 pm to 11 pm, and the words
+    under the line give its times and its OPTION.
+    """
+    figure = re.search(
+        r'<figure class="evening" id="the-evening" data-file="([^"]+)" '
+        r'data-from-hour="(\d+)" data-to-hour="(\d+)">(.*?)</figure>',
+        HOME,
+        re.S,
+    )
+    assert figure is not None and figure.group(1) == THREE
+    first, last, body = int(figure.group(2)), int(figure.group(3)), figure.group(4)
+    document = three_travelers()
+    file = read(ROOT / THREE)
+    found = compiler.check(file)
+    steps = cast("list[dict[str, Any]]", reports_in.as_json(file, found)["itinerary"])
+    assert steps == reports_in.as_json(file, answers.check(file))["itinerary"]
+    options = named(document["options"])
+
+    def place(moment: str) -> str:
+        minutes = (int(moment[11:13]) - first) * 60 + int(moment[14:16])
+        return f"{minutes * 100 / ((last - first) * 60):g}"
+
+    lanes = re.findall(
+        r'<div class="lane" data-person="([\w-]+)"><span class="who">(.*?)</span>'
+        r'<span class="track">(.*?)</span><span class="does">(.*?)</span></div>',
+        body,
+    )
+    assert [(person, name) for person, name, _, _ in lanes] == list(
+        named(document["persons"]).items()
+    )
+    for person, _, track, does in lanes:
+        mine = [step for step in steps if "option" in step and person in step["persons"]]
+        assert mine
+        bars = re.findall(
+            r'<b style="--from: ([\d.]+); --to: ([\d.]+)" data-option="([\w-]+)"></b>', track
+        )
+        assert bars == [(place(step["start"]), place(step["end"]), step["option"]) for step in mine]
+        words = " ".join(
+            f"{clock(step['start'])} to {clock(step['end'])}, "
+            f"{options[step['option']][0].lower()}{options[step['option']][1:]}."
+            for step in mine
+        )
+        assert does == words, person
+    hours = re.findall(r'<i style="--at: ([\d.]+)">(\d+) pm</i>', body)
+    assert hours == [
+        (place(f"2027-05-15T{hour}:00"), str(hour - 12)) for hour in range(first, last + 1)
+    ]
+    ways = 2 ** (len(document["persons"]) * len(document["options"]))
+    assert (
+        f"Three travelers and five OPTIONs give {ways:,} ways to choose who takes part in what."
+        in HOME
     )
 
 

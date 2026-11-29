@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agloe: a standard format for trips, and a compiler that checks them</title>
-<meta name="description" content="Agloe is a standard format for trips, a compiler that checks them, and an optimizer that finds the best version. Open source.">
+<meta name="description" content="You or your agent can keep a trip in one FILE and check whether it works. Open source.">
 <meta name="theme-color" content="#FAF2E3">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -16,7 +16,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Agloe">
 <meta property="og:title" content="Agloe: a standard format for trips, and a compiler that checks them">
-<meta property="og:description" content="Agloe is a standard format for trips, a compiler that checks them, and an optimizer that finds the best version. Open source.">
+<meta property="og:description" content="You or your agent can keep a trip in one FILE and check whether it works. Open source.">
 <meta property="og:url" content="https://agloe.ai/">
 <meta property="og:image" content="https://agloe.ai/img/social-preview.jpg">
 <meta property="og:image:width" content="1200">
@@ -36,8 +36,8 @@
       <svg class="word" viewBox="64 -728 2584 927" role="img" aria-label="Agloe"><path fill="currentColor" transform="scale(1,-1)" d="M594 599 277 93C252 51 223 30 172 25L166 0H388L394 25C318 30 301 49 326 87L405 215H678L696 87C701 45 679 30 603 25L596 0H856L863 25C817 30 800 51 794 98L714 700H688C641 700 592 706 544 712C489 720 424 728 375 728C175 728 64 617 64 481C64 376 128 311 222 311C315 311 382 373 382 452C382 488 357 520 318 520C286 520 261 496 261 461C261 436 276 419 276 398C276 371 253 357 217 357C154 357 115 407 115 481C115 602 217 683 372 683C431 683 514 671 560 658C596 648 620 640 594 599ZM433 259 629 573 672 259ZM1049 -199C1195 -199 1290 -141 1290 -55C1290 13 1244 47 1101 52C965 56 935 62 935 95C935 116 956 135 1001 135C1060 135 1063 113 1133 113C1265 113 1350 204 1350 318C1350 352 1336 395 1296 425C1309 439 1331 455 1349 455C1373 455 1377 429 1405 429C1434 429 1450 452 1450 474C1450 499 1426 514 1395 514C1355 514 1304 496 1261 444C1241 457 1211 466 1172 466C1040 466 955 375 955 261C955 226 967 194 991 169C924 165 864 128 864 70C864 37 877 11 909 -5C865 -21 831 -52 831 -98C831 -176 920 -199 1049 -199ZM1134 152C1078 152 1043 180 1043 243C1043 327 1085 427 1171 427C1227 427 1261 400 1261 335C1261 252 1220 152 1134 152ZM1054 -160C956 -160 893 -137 893 -90C893 -59 911 -36 958 -23C989 -30 1027 -34 1075 -35C1174 -37 1206 -52 1206 -87C1206 -123 1162 -160 1054 -160ZM1354 0H1577L1583 25C1530 30 1521 41 1530 77L1688 715H1656L1511 637L1507 617H1543C1565 617 1571 608 1565 584L1440 77C1431 41 1416 30 1360 25ZM1881 440 1871 461C1775 425 1675 342 1675 190C1675 72 1758 -15 1888 -15C2049 -15 2160 109 2160 262C2160 383 2078 460 1982 460C1904 460 1847 399 1847 312C1847 248 1884 201 1930 203C1962 203 1980 224 1980 249C1980 272 1966 290 1937 295C1913 298 1896 313 1896 345C1896 386 1922 421 1973 421C2030 421 2069 383 2069 295C2069 194 2019 24 1890 24C1805 24 1767 78 1767 157C1767 272 1816 398 1881 440ZM2416 -15C2539 -15 2626 76 2626 151C2626 174 2614 199 2580 199C2554 199 2526 178 2526 143C2526 125 2537 113 2537 94C2537 66 2496 27 2428 27C2335 27 2299 87 2299 167C2299 180 2299 192 2301 209L2648 317C2648 423 2558 466 2469 466C2328 466 2205 359 2205 185C2205 73 2283 -15 2416 -15ZM2472 427C2530 427 2569 400 2567 335L2308 254C2325 339 2371 427 2472 427Z"/></svg>
     </a>
     <nav class="links" aria-label="Main">
-      <a href="/#file">FILE</a>
-      <a href="/#compiler">COMPILER</a>
+      <a href="/file/">FILE</a>
+      <a href="/compiler/">COMPILER</a>
       <a href="/#optimizer">OPTIMIZER</a>
       <a href="/examples/">Examples</a>
       <a href="https://github.com/ian-c-leonard/agloe">GitHub</a>
@@ -51,11 +51,10 @@
     <svg class="contours southeast" viewBox="430 700 824 554" aria-hidden="true"><path d="M469 1250C500 1159 520 1182 549 1124C573 1075 602 1075 632 1059C662 1044 678 1026 683 989C687 959 699 947 723 933C767 908 771 878 801 855C852 816 906 868 946 817C973 781 985 790 1014 785C1044 779 1055 758 1075 733C1123 673 1180 666 1244 675M532 1251C542 1187 562 1176 584 1158C613 1134 611 1109 661 1089C701 1074 721 1060 739 1012C757 962 781 936 822 913C900 870 963 907 1010 884C1055 863 1077 805 1114 768C1157 724 1193 716 1245 722M584 1250C590 1195 614 1189 638 1160C674 1112 702 1120 729 1114C762 1107 773 1086 781 1053C796 993 835 957 885 944C968 922 1025 969 1077 911C1093 893 1098 868 1120 841C1156 796 1199 784 1247 792M638 1250C659 1186 692 1158 747 1152C800 1148 815 1128 827 1081C841 1034 870 1006 908 992C958 973 1001 995 1051 977C1091 963 1110 940 1126 904C1150 852 1193 836 1243 841M708 1250C726 1196 758 1182 800 1178C842 1175 858 1157 872 1117C891 1062 937 1026 989 1023C1030 1020 1061 1028 1098 1011C1125 998 1139 977 1151 950C1169 910 1200 893 1244 891M856 1250C871 1195 907 1209 919 1155C926 1120 947 1099 982 1080C1034 1053 1071 1072 1110 1057C1135 1048 1148 1033 1161 1010C1183 974 1209 961 1241 956"/></svg>
     <div class="wrap">
 <div class="hero-text">
-        <span class="label">Open source</span>
         <h1>Compile your trips.</h1>
-        <p class="lead" data-from="README.md">Agloe is a standard format for trips, a compiler that checks them, and an optimizer that finds the best version.</p>
+        <p class="lead">You or your agent can keep a trip in one FILE and check whether it works.</p>
         <div class="actions">
-          <a class="button" href="/check-a-trip/">Check a trip in your browser</a>
+          <a class="button" href="/check-a-trip/">Try the Chicago trip</a>
           <a class="button quiet" href="https://github.com/ian-c-leonard/agloe">See the code on GitHub</a>
         </div>
       </div>
@@ -66,131 +65,35 @@
     <div class="wrap">
       <div class="stack" id="why">
         <h2 id="file-title">The FILE</h2>
-        <p class="lead">People have started to plan trips with AI agents, and the agent has to keep each trip somewhere. It could keep notes in a document. With the Agloe format, it knows what is worth recording and how each record relates to the rest.</p>
+        <p class="lead">Sam and Jo want live blues on Saturday night, and Jo keeps away from heights. Their agent has found a set on a rooftop and a show at a club. Nobody has chosen yet.</p>
       </div>
       <ol class="whys">
-        <li class="why" id="file-records">
+        <li class="why" id="file-evening">
           <div class="stack">
-            <h3>What to record, and how</h3>
-            <p data-from="spec/rules.md">A FILE lists PERSONs, PLACEs, OPTIONs, WAYs, WANTs, FACTs and DECISIONs. It can list BUDGETs, CAPABILITIES and OBJECTs too.</p>
-            <p>Each record has an id, and one record names another by its id. The FACT about the show names its OPTION, and the WANT names the PERSONs who hold it.</p>
-            <p class="small">The <a href="https://github.com/ian-c-leonard/agloe/blob/main/src/agloe/schema/file.schema.json">schema</a> defines the structure, and the <a href="https://github.com/ian-c-leonard/agloe/blob/main/spec/vocabulary.md">vocabulary</a> defines each term.</p>
+            <h3>An evening that nobody has settled</h3>
+            <p>The agent records both shows in a FILE, with what each traveler wants and how well each show delivers it. Tomorrow another agent, or Sam, can open the FILE and see why Jo cannot go to the rooftop.</p>
+            <p>A document could hold the same notes. With the Agloe format, the agent knows what is worth recording and how each record relates to the rest.</p>
+            <p class="actions"><a class="button" href="/file/">What an agent can record</a></p>
           </div>
-          <figure class="anatomy" id="one-of-each">
-            <figcaption>Records from the FILE for three travelers</figcaption>
-            <dl>
-              <div><dt>PERSON</dt><dd><span class="meaning">Jo, a traveler</span><span class="record" data-lines-from="pages/files/three-travelers.json">{ "id": "jo", "name": "Jo" }</span></dd></div>
-              <div><dt>PLACE</dt><dd><span class="meaning">The blues club</span><span class="record" data-lines-from="pages/files/three-travelers.json">{ "id": "blues-club", "name": "the blues club" }</span></dd></div>
-              <div><dt>OPTION</dt><dd><span class="meaning">Something that can happen: the show at the club</span><span class="record" data-lines-from="pages/files/three-travelers.json">{ "id": "blues-show", "name": "Blues show at the club", "place": "blues-club" }</span></dd></div>
-              <div><dt>WAY</dt><dd><span class="meaning">A way between two PLACEs: the walk to the club</span><span class="record" data-lines-from="pages/files/three-travelers.json">{ "id": "walk-to-club", "name": "the walk between River North and the blues club", "between": ["river-north", "blues-club"] }</span></dd></div>
-              <div><dt>WANT</dt><dd><span class="meaning">Live blues, a must for Sam and for Jo</span><span class="record" data-lines-from="pages/files/three-travelers.json">{ "id": "blues", "name": "live blues", "holders": [{ "person": "sam", "degree": 10 }, { "person": "jo", "degree": 10 }] }</span></dd></div>
-              <div><dt>FACT</dt><dd><span class="meaning">The show delivers live blues, 9 out of 10</span><span class="record" data-lines-from="pages/files/three-travelers.json">{ "id": "show-has-blues", "option": "blues-show", "satisfies": { "want": "blues", "degree": 9 } }</span></dd></div>
-              <div><dt>DECISION</dt><dd><span class="meaning">None yet: nobody has chosen</span><span class="record" data-lines-from="pages/files/three-travelers.json">"decisions": []</span></dd></div>
-            </dl>
-            <p class="small"><a href="/files/three-travelers.json">The whole FILE</a></p>
-          </figure>
-        </li>
-        <li class="why" id="file-half-planned">
-          <div class="stack">
-            <h3>A trip that is half planned</h3>
-            <p>People plan a trip in pieces. A traveler can book one part while another is open. An agent can record what is booked and what is only on offer. It can leave out what nobody knows yet, and the report names what is missing.</p>
-          </div>
-          <figure class="grows" id="file-grows">
-            <figcaption>A FILE of another trip, at three moments</figcaption>
-            <p class="story" data-from="spec/rules.md">The Skydeck sells tickets for a set time, and Alex bought one for 10:00 am before Sam decided to come. Both are LOCKed into the visit.</p>
-            <ol>
-              <li data-file="a-ticket/depends-on-a-ticket">
-                <p class="told" data-from="spec/rules.md">Only Alex has a BOOKING.</p>
-                <p class="answer-line unsure" data-lines-from="examples/a-ticket/depends-on-a-ticket.expected.txt">UNDETERMINED: the FILE does not say enough to tell.</p>
-                <p class="plan-line" data-lines-from="examples/a-ticket/depends-on-a-ticket.expected.txt">The trip works if a right to Skydeck visit is found for Sam.</p>
-              </li>
-              <li data-file="a-ticket/not-bought-yet">
-                <p class="told">An agent adds the seller's OFFER, the trip money and what Alex paid.</p>
-                <p class="answer-line" data-lines-from="examples/a-ticket/not-bought-yet.expected.txt">FEASIBLE, with a WARNING: this trip works, but not everything is booked yet.</p>
-                <p class="plan-line" data-lines-from="examples/a-ticket/not-bought-yet.expected.txt">! Sam still has to buy a right to this, from skydeck-tickets, for 32.00 USD from the trip money.</p>
-              </li>
-              <li data-buys-from="a-ticket/not-bought-yet" data-buyer="sam" data-offer="skydeck-tickets">
-                <p class="told">Sam buys a place. The agent records his BOOKING and lowers the OFFER to one place.</p>
-                <p class="answer-line">FEASIBLE: this trip works.</p>
-              </li>
-            </ol>
-            <p class="small"><a href="/examples/#a-ticket">Skydeck ticket examples</a></p>
-          </figure>
-        </li>
-        <li class="why" id="file-wants">
-          <div class="stack">
-            <h3>What each person wants, and what delivers it</h3>
-            <p>An agent records what each PERSON wants apart from the OPTIONs that could deliver it. A WANT can be a must for one PERSON and a must-not for another. For each OPTION, the agent records how well it delivers each WANT, from 0 to 10.</p>
-            <p>The agent can list each restaurant and show it finds, and choose none. This FILE has five OPTIONs and no DECISION.</p>
-            <p class="small">Today a WANT is a must or a must-not for each PERSON. Preferences in between are not in the format yet.</p>
-          </div>
-          <figure class="holds" id="who-wants-what" data-file="pages/files/three-travelers.json">
-            <figcaption>Three travelers, three WANTs and five OPTIONs</figcaption>
+          <figure class="holds" id="two-shows" data-file="pages/files/three-travelers.json">
+            <figcaption>Two shows and two WANTs, from the FILE for three travelers</figcaption>
             <table>
               <thead>
-                <tr><td></td><th scope="col" data-want="view">a view from high up</th><th scope="col" data-want="deep-dish">deep-dish pizza</th><th scope="col" data-want="blues">live blues</th></tr>
+                <tr><td></td><th scope="col" data-want="view">a view from high up</th><th scope="col" data-want="blues">live blues</th></tr>
               </thead>
               <tbody class="holders">
-                <tr><th scope="rowgroup" colspan="4">Who wants it</th></tr>
-                <tr data-person="alex"><th scope="row">Alex</th><td class="must">must</td><td class="must">must</td><td></td></tr>
-                <tr data-person="sam"><th scope="row">Sam</th><td></td><td class="must">must</td><td class="must">must</td></tr>
-                <tr data-person="jo"><th scope="row">Jo</th><td class="must-not">must not</td><td></td><td class="must">must</td></tr>
+                <tr><th scope="rowgroup" colspan="3">Who wants it</th></tr>
+                <tr data-person="sam"><th scope="row">Sam</th><td></td><td class="must">must</td></tr>
+                <tr data-person="jo"><th scope="row">Jo</th><td class="must-not">must not</td><td class="must">must</td></tr>
               </tbody>
               <tbody class="delivers">
-                <tr><th scope="rowgroup" colspan="4">What delivers it, out of 10</th></tr>
-                <tr data-option="skydeck"><th scope="row">Skydeck visit</th><td>10</td><td class="none">0</td><td class="none">0</td></tr>
-                <tr data-option="dinner-pizzeria"><th scope="row">Dinner at the deep-dish place</th><td class="none">0</td><td>9</td><td class="none">0</td></tr>
-                <tr data-option="dinner-tavern"><th scope="row">Dinner at the tavern</th><td class="none">0</td><td class="none">0</td><td>3</td></tr>
-                <tr data-option="rooftop-set"><th scope="row">Blues on the rooftop</th><td>6</td><td class="none">0</td><td>7</td></tr>
-                <tr data-option="blues-show"><th scope="row">Blues show at the club</th><td class="none">0</td><td class="none">0</td><td>9</td></tr>
+                <tr><th scope="rowgroup" colspan="3">What delivers it, out of 10</th></tr>
+                <tr data-option="rooftop-set"><th scope="row">Blues on the rooftop</th><td>6</td><td>7</td></tr>
+                <tr data-option="blues-show"><th scope="row">Blues show at the club</th><td class="none">0</td><td>9</td></tr>
               </tbody>
             </table>
-            <p class="small">A 0 means the OPTION does not deliver the WANT.</p>
+            <p class="small"><a href="/files/three-travelers.json">The whole FILE</a></p>
           </figure>
-        </li>
-        <li class="why" id="file-requirements">
-          <div class="stack">
-            <h3>What an OPTION requires</h3>
-            <p>An agent can record what an OPTION requires. In the examples, each visitor to the Skydeck needs a ticket, and bag drop for the flight closes 45 minutes before it leaves. One drive to the dunes needs somebody who can drive a manual car. Another needs the car itself.</p>
-          </div>
-          <figure class="asks">
-            <figcaption>Four requirements, as a report states them</figcaption>
-            <ul>
-              <li data-lines-from="examples/a-ticket/works.expected.txt">skydeck-needs-a-ticket: people need a right to take part in Skydeck visit</li>
-              <li data-lines-from="examples/flight-home/works.expected.txt">bag-drop: people must be at O'Hare 45 min before Flight home starts</li>
-              <li data-lines-from="examples/a-driver/works.expected.txt">drive-out-needs-a-driver: Drive to the dunes requires driving a manual car of one PERSON who takes part</li>
-              <li data-lines-from="examples/the-car/they-drive-it-there-and-back.expected.txt">drive-out-needs-the-car: Drive to the dunes requires the car</li>
-            </ul>
-          </figure>
-          <div class="also">
-            <h4>More that an agent can record</h4>
-            <dl>
-              <div>
-                <dt data-from="spec/rules.md">A cab is listed, but nobody has recorded how long it takes.</dt>
-                <dd>An agent can leave the travel time out. If Alex and Sam leave the museum at 3:30 pm, they have 45 minutes to reach O'Hare by cab.</dd>
-              </div>
-              <div>
-                <dt>From noon to 6:00 pm, only the Blue Line leaves straight for O'Hare.</dt>
-                <dd>An agent can mark the list of direct routes to O'Hare that afternoon as COMPLETE. Without that mark, a faster way might still exist.</dd>
-              </div>
-              <div>
-                <dt>The Blue Line can take up to 80 minutes.</dt>
-                <dd>An agent can record a range for a ride that the travelers do not control. If Alex and Sam leave at 3:00 pm and the ride takes 80 minutes, they reach O'Hare five minutes after bag drop closes.</dd>
-              </div>
-              <div>
-                <dt>Alex and Sam have decided to go up the Skydeck.</dt>
-                <dd>The agent records that DECISION as a LOCK. For the trip to work, Alex and Sam must both visit the Skydeck.</dd>
-              </div>
-              <div>
-                <dt>From 6:00 pm on Wednesday, cancelling the room costs 189 dollars.</dt>
-                <dd>An agent can record dated cancellation fees in the BOOKING. On Monday the report lists that DEADLINE, with 189 dollars at STAKE.</dd>
-              </div>
-              <div>
-                <dt>The trip money is capped at 200.00 USD.</dt>
-                <dd>An agent can record who may draw on a BUDGET, and a cap on it. The report adds up what is paid and what is still to buy.</dd>
-              </div>
-            </dl>
-          </div>
         </li>
       </ol>
     </div>
@@ -200,84 +103,25 @@
     <div class="wrap">
       <div class="stack">
         <h2 id="compiler-title">The COMPILER</h2>
-        <p class="lead">A plan for one traveler on one day fits in an agent's head. Each added traveler and OPTION multiplies the choices, so the agent hands the checking to the COMPILER.</p>
+        <p class="lead">The agent has to find out whether Saturday works for Sam, Jo and Alex, the third traveler. Each added traveler and OPTION multiplies the choices, so the agent hands the checking to the COMPILER.</p>
       </div>
       <ol class="whys">
-        <li class="why" id="compiler-growth">
-          <div class="stack">
-            <h3>How fast the choices grow</h3>
-            <p>The FILE for three travelers has five OPTIONs. Each traveler is in each OPTION or out of it. That makes 15 yes-or-no choices, and 32,768 ways to answer them. Each way still has to fit the times and the routes.</p>
-            <p>The COMPILER uses a solver for the search. It is deterministic: it gives the same answer for the same FILE each time.</p>
+        <li class="why" id="compiler-evening">
+          <div class="stack" id="run">
+            <h3>A plan that works for all three</h3>
+            <p>The COMPILER reads the FILE for the three travelers and shows a plan that works. Alex and Sam eat at the deep-dish place while Jo hears live blues over dinner at the tavern. Then Alex and Sam go to the blues set on the rooftop.</p>
+            <p>Three travelers and five OPTIONs give 32,768 ways to choose who takes part in what. The COMPILER gives the same answer for the same FILE each time.</p>
+            <p class="actions" id="how"><a class="button" href="/compiler/" id="what">What the COMPILER answers</a><a class="button quiet" href="/check-a-trip/" id="trip">Try the Chicago trip</a></p>
           </div>
-          <figure class="counts" id="choices">
-            <figcaption>Ways to choose who takes part in what</figcaption>
-            <table>
-              <thead><tr><th scope="col">Travelers</th><th scope="col">OPTIONs</th><th scope="col">Ways</th></tr></thead>
-              <tbody>
-                <tr data-travelers="1" data-options="1"><td>1</td><td>1</td><td>2</td></tr>
-                <tr data-travelers="3" data-options="1"><td>3</td><td>1</td><td>8</td></tr>
-                <tr data-travelers="3" data-options="5" class="this"><td>3</td><td>5</td><td>32,768</td></tr>
-                <tr data-travelers="3" data-options="10"><td>3</td><td>10</td><td>1,073,741,824</td></tr>
-              </tbody>
-            </table>
+          <figure class="evening" id="the-evening" data-file="pages/files/three-travelers.json" data-from-hour="18" data-to-hour="23">
+            <figcaption>Saturday evening, in the plan that the COMPILER shows</figcaption>
+            <div class="hours" aria-hidden="true"><i style="--at: 0">6 pm</i><i style="--at: 20">7 pm</i><i style="--at: 40">8 pm</i><i style="--at: 60">9 pm</i><i style="--at: 80">10 pm</i><i style="--at: 100">11 pm</i></div>
+            <div class="lane" data-person="alex"><span class="who">Alex</span><span class="track"><b style="--from: 20; --to: 50" data-option="dinner-pizzeria"></b><b style="--from: 60; --to: 100" data-option="rooftop-set"></b></span><span class="does">7:00 pm to 8:30 pm, dinner at the deep-dish place. 9:00 pm to 11:00 pm, blues on the rooftop.</span></div>
+            <div class="lane" data-person="sam"><span class="who">Sam</span><span class="track"><b style="--from: 20; --to: 50" data-option="dinner-pizzeria"></b><b style="--from: 60; --to: 100" data-option="rooftop-set"></b></span><span class="does">7:00 pm to 8:30 pm, dinner at the deep-dish place. 9:00 pm to 11:00 pm, blues on the rooftop.</span></div>
+            <div class="lane" data-person="jo"><span class="who">Jo</span><span class="track"><b style="--from: 20; --to: 40" data-option="dinner-tavern"></b></span><span class="does">7:00 pm to 8:00 pm, dinner at the tavern.</span></div>
           </figure>
         </li>
-        <li class="why" id="what">
-          <div class="stack">
-            <h3>What the COMPILER answers</h3>
-            <p><span data-from="README.md">Today the COMPILER reads a trip file and gives one of three answers, each with its evidence</span>.</p>
-            <ul class="key">
-              <li class="feasible" data-from="README.md"><strong>FEASIBLE:</strong> the trip works. The report shows a plan, and warns when the plan holds only if uncertain durations stay short.</li>
-              <li class="infeasible" data-from="README.md"><strong>INFEASIBLE:</strong> the trip cannot work. The report names the FACTs, WANTs and DECISIONs that clash.</li>
-              <li class="undetermined" data-from="README.md"><strong>UNDETERMINED:</strong> the file does not say enough to tell. The report names what it would have to say for the trip to work.</li>
-            </ul>
-            <p class="small" data-from="README.md">The <a href="https://github.com/ian-c-leonard/agloe/blob/main/spec/rules.md">rules</a> say exactly what it checks, and every trip under <a href="https://github.com/ian-c-leonard/agloe/tree/main/examples"><code>examples/</code></a> is one of its tests.</p>
-          </div>
-          <div class="terminal" id="plan-for-three">
-            <div class="report feasible shown">
-              <p class="command"><span aria-hidden="true">$ </span>uv run agloe check pages/files/three-travelers.json</p>
-              <pre>FEASIBLE: this trip works.
-
-Saturday 15 May 2027 (times in America/Chicago)
-  7:00 pm to 8:30 pm: Dinner at the deep-dish place, Alex and Sam
-  7:00 pm to 8:00 pm: Dinner at the tavern, Jo
-  9:00 pm to 11:00 pm: Blues on the rooftop, Alex and Sam
-</pre>
-            </div>
-          </div>
-        </li>
       </ol>
-      <ul class="hows three" id="how">
-        <li id="trip">
-          <a class="card preview" href="/check-a-trip/">
-            <strong>Check a trip in your browser</strong>
-            <span>At the start, bag drop closes at 4:15 pm. Change when Alex and Sam leave the museum or how long the train takes, and the reference checker answers for the new FILE.</span>
-          </a>
-        </li>
-        <li>
-          <a class="card preview" href="/how-a-rule-is-built/">
-            <strong>How a rule is built</strong>
-            <span>Each rule is a sentence on the rules page, then code in a slow checker, then code in a fast checker. The two checkers must give the same answers.</span>
-          </a>
-        </li>
-        <li>
-          <a class="card preview" href="/how-an-answer-is-decided/">
-            <strong>How an answer is decided</strong>
-            <span>A FILE can leave things out. The COMPILER looks for a plan that works in the worst case and, if it finds none, in the best case.</span>
-          </a>
-        </li>
-      </ul>
-      <div class="split run" id="run">
-        <div class="stack">
-          <h3>Check a trip yourself</h3>
-          <p>You can run the COMPILER from a copy of the repository. You need git and <a href="https://docs.astral.sh/uv/">uv</a>.</p>
-          <p class="small">Every example is on the <a href="/examples/">examples page</a>, with its report.</p>
-        </div>
-        <pre class="terminal plain" tabindex="0" aria-label="Commands to get Agloe and check two example trips">git clone https://github.com/ian-c-leonard/agloe.git
-cd agloe
-uv run agloe check examples/flight-home/works.json
-uv run agloe check examples/a-must/cannot-work.json</pre>
-      </div>
     </div>
   </section>
 
@@ -291,14 +135,14 @@ uv run agloe check examples/a-must/cannot-work.json</pre>
         <li class="why" id="optimizer-scores">
           <div class="stack">
             <h3>Two plans that both work</h3>
-            <p>The plan that the COMPILER shows for the three travelers works. Another plan works too: the Skydeck for Alex, dinner at the deep-dish place for Alex and Sam, and the show at the club for Sam and Jo. Jo keeps away from heights in both. Jo hears blues at the tavern, 3 out of 10, or at the club, 9 out of 10.</p>
+            <p>In the plan that the COMPILER shows, Jo hears blues at the tavern, 3 out of 10. In another plan that works, Jo hears blues at the club, 9 out of 10. Jo keeps away from heights in both.</p>
             <p>The OPTIMIZER will show each PERSON's SCORE beside the total. It will flag plans where one PERSON scores much lower than the others.</p>
             <p class="small" data-from="README.md">See the <a href="https://github.com/ian-c-leonard/agloe/blob/main/docs/ROADMAP.md">roadmap</a> for what each release contains.</p>
           </div>
           <figure class="scores" id="two-plans" data-file="pages/files/three-travelers.json">
             <figcaption>SCORE of each plan, worked by hand from the definition</figcaption>
             <table>
-              <thead><tr><td></td><th scope="col">The plan the COMPILER shows</th><th scope="col" data-plan='{"skydeck": ["alex"], "dinner-pizzeria": ["alex", "sam"], "blues-show": ["sam", "jo"]}'>The other plan</th></tr></thead>
+              <thead><tr><td></td><th scope="col">Tavern for Jo</th><th scope="col" data-plan='{"skydeck": ["alex"], "dinner-pizzeria": ["alex", "sam"], "blues-show": ["sam", "jo"]}'>Blues club for Jo</th></tr></thead>
               <tbody>
                 <tr data-person="alex"><th scope="row">Alex</th><td>150</td><td>190</td></tr>
                 <tr data-person="sam"><th scope="row">Sam</th><td>160</td><td>180</td></tr>
@@ -306,7 +150,7 @@ uv run agloe check examples/a-must/cannot-work.json</pre>
               </tbody>
               <tfoot><tr><th scope="row">Total</th><td>340</td><td>460</td></tr></tfoot>
             </table>
-            <p class="small" data-from="spec/vocabulary.md">A number for one FEASIBLE ITINERARY: for every PERSON and every WANT they hold, the DEGREE OF WANT times the DEGREE OF SATISFACTION the ITINERARY delivers, all added up.</p>
+            <p class="small"><a href="https://github.com/ian-c-leonard/agloe/blob/main/spec/vocabulary.md#score">How the vocabulary defines SCORE</a></p>
           </figure>
         </li>
       </ol>
