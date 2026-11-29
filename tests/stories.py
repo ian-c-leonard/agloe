@@ -41,6 +41,19 @@ def any_time(option: str) -> Document:
     return {"id": f"{option}-time", "option": option, "starts_any_time": True}
 
 
+def window(
+    earliest: str | None = None, latest: str | None = None, ends_by: str | None = None
+) -> Document:
+    """A window: an earliest start, a latest start or a latest end, or several of them."""
+    times = {"earliest_start": earliest, "latest_start": latest, "latest_end": ends_by}
+    return {key: moment for key, moment in times.items() if moment is not None}
+
+
+def within(option: str, *windows: Document) -> Document:
+    """A FACT: the planners choose when the OPTION starts, inside one of these windows."""
+    return {"id": f"{option}-time", "option": option, "starts_within": list(windows)}
+
+
 def lasts(option: str, duration: str) -> Document:
     return {"id": f"{option}-length", "option": option, "duration": duration}
 

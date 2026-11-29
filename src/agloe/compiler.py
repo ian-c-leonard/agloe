@@ -489,6 +489,7 @@ class _Search:
         for index in range(len(file.options)):
             lasts = None if self.endless[index] else self.lasts[index]
             self._keep_within_the_trip(self.start[index], lasts, self.used[index])
+            self._keep_within_a_window(index, lasts)
         self.follows: list[dict[tuple[int, int], cp_model.IntVar]] = []
         self.nothing: list[cp_model.IntVar] = []
         # For each PERSON, the routes between two OPTIONs in different PLACEs, each with the
@@ -635,6 +636,14 @@ class _Search:
         fixed = [each.fixed_start for each in terms if each.fixed_start is not None]
         spans = [moment for fact in self.facts for moment in (fact.earliest - 1, fact.latest + 1)]
         spans += [bound.at for bound in (self.file.trip_start(), self.file.trip_end()) if bound]
+        # A time of a window counts like a fixed time: a start can be held to it.
+        spans += [
+            moment
+            for each in terms
+            for window in each.windows
+            for moment in (window.earliest, window.latest, window.ends_by)
+            if moment is not None
+        ]
         self.zero = min([*fixed, *spans], default=0)
         room = sum(each.shortest for each in terms) + sum(each.margin or 0 for each in terms) + 1
         slowest = max([world.unlisted_takes, *(shortest for shortest, _ in world.takes.values())])
@@ -2057,6 +2066,31 @@ class _Search:
         if len(asked) > 1:
             self.model.add_bool_or([])
         return asked
+
+    def _keep_within_a_window(self, index: int, lasts: int | None) -> None:
+        """An OPTION that happens and has windows starts and ends inside one of them.
+
+        The solver chooses the window. ``lasts`` is None for an OPTION with no limit to how
+        long it takes: a window with a latest end cannot hold it.
+        """
+        model, option = self.model, self.file.options[index]
+        windows = self.terms[index].windows
+        if not windows:
+            return
+        inside = [
+            model.new_bool_var(f"window {number} of {option.id}") for number in range(len(windows))
+        ]
+        model.add(sum(inside) == self.used[index])
+        for window, chosen in zip(windows, inside, strict=True):
+            limits = reference.start_limits(window, lasts)
+            if limits is None:
+                model.add(chosen == 0)
+                continue
+            earliest, latest = limits
+            if earliest is not None:
+                _when(model.add(self.start[index] >= earliest - self.zero), chosen)
+            if latest is not None:
+                _when(model.add(self.start[index] <= latest - self.zero), chosen)
 
     def _keep_within_the_trip(
         self, begins: _Amount, lasts: int | None, happens: cp_model.IntVar

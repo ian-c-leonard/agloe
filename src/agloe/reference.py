@@ -34,7 +34,17 @@ from itertools import chain, combinations, groupby, pairwise, permutations, prod
 from math import inf
 from typing import Literal, NamedTuple
 
-from agloe.file import Booking, Complete, File, Offer, Satisfies, StartsFrom, Want, WithObject
+from agloe.file import (
+    Booking,
+    Complete,
+    File,
+    Offer,
+    Satisfies,
+    StartsFrom,
+    Want,
+    Window,
+    WithObject,
+)
 
 _MOST_PLANS_TO_CHECK = 4096  # ``needless`` checks every plan with something taken out
 
@@ -154,10 +164,11 @@ class Broken:
 class Terms:
     """What a world says about one OPTION.
 
-    With no ``fixed_start``, ``free_start`` says whether it can start at any time; if not, nobody
-    knows when it starts. ``longest`` is None when there is no limit to how long it can take.
-    ``margin`` is the access cutoff, and None when there is no limit to how early a PERSON must
-    arrive.
+    With no ``fixed_start``, ``free_start`` says whether the planners choose when it starts;
+    if not, nobody knows when it starts. With ``windows``, they choose a start that keeps
+    the OPTION inside one of them. ``longest`` is None when there is no limit to how long it
+    can take. ``margin`` is the access cutoff, and None when there is no limit to how early
+    a PERSON must arrive.
     """
 
     fixed_start: int | None
@@ -165,6 +176,7 @@ class Terms:
     shortest: int
     longest: int | None
     margin: int | None
+    windows: tuple[Window, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -820,8 +832,9 @@ def _world(
         start = file.start(option.id)
         duration = file.duration(option.id)
         cutoff = file.cutoff(option.id)
+        windows: tuple[Window, ...] = ()
         if start is not None:
-            fixed, free = start.at, start.at is None
+            fixed, free, windows = start.at, start.at is None, start.windows
         else:
             fixed, free = None, well(Unknown("start", option.id))
         if duration is not None:
@@ -831,7 +844,7 @@ def _world(
             most = value(Unknown("duration", option.id))
             least = most or 0
         margin = cutoff.margin if cutoff is not None else value(Unknown("cutoff", option.id))
-        terms[option.id] = Terms(fixed, free, least, most, margin)
+        terms[option.id] = Terms(fixed, free, least, most, margin, windows)
     takes: dict[str, tuple[int, int | None]] = {}
     for way in file.ways:
         duration = file.duration(way.id)
@@ -2021,16 +2034,43 @@ def _requirements(
 
 
 def _starts(world: World, itinerary: Itinerary) -> list[Broken]:
-    """Each OPTION starts when it can: at its fixed start, or at any time if a FACT says so."""
+    """Each OPTION starts when it can.
+
+    That is at its fixed start, or at any time if a FACT says so, or inside one of its
+    windows if a FACT states windows. An OPTION that starts when a window lets it, and ends
+    after the latest end of each such window, comes with how long after: the least of
+    them. An OPTION with no limit to how long it takes is over by no time at all.
+    """
     out: list[Broken] = []
     for step in itinerary:
         if step.option is None:
             continue
         terms = world.terms[step.option]
-        fits = terms.free_start if terms.fixed_start is None else step.start == terms.fixed_start
+        late: int | None = None
+        if terms.fixed_start is not None:
+            fits = step.start == terms.fixed_start
+        elif not terms.windows:
+            fits = terms.free_start
+        else:
+            started = [window for window in terms.windows if starts_inside(window, step.start)]
+            over = [None if step.end is None else over_by(window, step.end) for window in started]
+            fits = any(after == 0 for after in over)
+            known = [after for after in over if after is not None]
+            late = min(known) if known and not fits else None
         if not fits:
-            out.append(Broken(Constraint.START, step.option, step.persons))
+            out.append(Broken(Constraint.START, step.option, step.persons, late))
     return out
+
+
+def starts_inside(window: Window, start: int) -> bool:
+    """Whether a start is one that a window lets an OPTION take."""
+    early = window.earliest is not None and start < window.earliest
+    return not early and (window.latest is None or start <= window.latest)
+
+
+def over_by(window: Window, end: int) -> int:
+    """How long after the latest end of a window an OPTION ends: nothing where it is in time."""
+    return 0 if window.ends_by is None else max(end - window.ends_by, 0)
 
 
 def _durations(world: World, itinerary: Itinerary) -> list[Broken]:
@@ -4794,10 +4834,22 @@ def _timings(
             for node, spans in ruled_out
         ]
     nodes = [*(index for index in range(listed) if happens[index]), *range(listed, count)]
+    # Each OPTION that happens and has windows is timed inside one of them. A window is a
+    # limit on when the OPTION starts, like an opening, and it fixes no start either. Its
+    # latest end limits the start by how long the OPTION takes. A window with a latest end
+    # holds no OPTION that has no limit to how long it takes.
+    windowed = [
+        (index, [limits for window in windows for limits in [start_limits(window, takes(index))]])
+        for index in range(listed)
+        if happens[index]
+        for windows in [world.terms[file.options[index].id].windows]
+        if windows
+    ]
     # The steps as the rule times them with no order of an OBJECT, where the timing can fall
     # in one way only. Each is ranked as the listing of an ITINERARY ranks it.
     as_timed: dict[int, _StepOrder] | None = None
-    if not any_will_do and not ruled_out and _asked_about(file, world, who, empty)[1]:
+    one_way = not ruled_out and not windowed
+    if not any_will_do and one_way and _asked_about(file, world, who, empty)[1]:
         plain = _times(count, gaps, fixed, not_before, no_later)
         if plain is not None:
             as_timed = {node: _step_in_file_order(file, step(node, plain[node])) for node in nodes}
@@ -4839,8 +4891,20 @@ def _timings(
         all_gaps = [*gaps, *more] if more else gaps
         if more and _goes_round(count, all_gaps):
             continue
-        for choice in product(*openings):
+        # Every choice of a window for each such OPTION, in the FILE's order of OPTIONs with
+        # the last one changing first. With each, every choice of an opening for each WAY.
+        in_windows = product(*(limits for _, limits in windowed))
+        for inside, choice in product(in_windows, product(*openings)):
             earliest, latest = dict(not_before), dict(no_later)
+            if any(limits is None for limits in inside):
+                continue  # a window that cannot hold its OPTION, however it is timed
+            for (node, _), limits in zip(windowed, inside, strict=True):
+                if limits is None:
+                    continue
+                if limits[0] is not None:
+                    earliest[node] = max(limits[0], earliest.get(node, limits[0]))
+                if limits[1] is not None:
+                    latest[node] = min(limits[1], latest.get(node, limits[1]))
             for (node, spans), opening in zip(ruled_out, choice, strict=True):
                 if opening is None:
                     continue
@@ -4869,6 +4933,22 @@ def _timings(
             break  # this order is timed: the first way the timing can fall that works
     if first is not None:
         yield first[1]
+
+
+def start_limits(window: Window, lasts: int | None) -> tuple[int | None, int | None] | None:
+    """The earliest and the latest that an OPTION can start inside a window. None: no limit.
+
+    The latest start is the window's own, or the one that leaves the OPTION over by the
+    window's latest end, whichever is sooner. ``lasts`` is how long the OPTION takes. None:
+    there is no limit to that. Then a window with a latest end cannot hold it, and the
+    result is None.
+    """
+    if window.ends_by is None:
+        return (window.earliest, window.latest)
+    if lasts is None:
+        return None
+    over = window.ends_by - lasts
+    return (window.earliest, over if window.latest is None else min(window.latest, over))
 
 
 def _earliest_starts(
