@@ -12,7 +12,7 @@
 // Nothing here judges a TRIP. An OPTION that no LOCK names and no plan uses is shown like any
 // other: it is in the FILE.
 
-import { marksBy, optionsOf } from "./named.js";
+import { listed, marksBy, optionsOf, someone, whyOf } from "./named.js";
 import { clock, clocksOf, dateName, lasts, span } from "./times.js";
 import { needsARight, whoIsIn } from "./who.js";
 
@@ -65,7 +65,9 @@ function arriveOf(option) {
  * view sends none.
  *
  * Each OPTION has its name, `where` it is, `when` it starts, how long it `takes`, how early to
- * `arrive`, whether people need a `right` to take part, and whom a LOCK names (`lock`). `plan` says who takes part in it in the plan of
+ * `arrive`, whether people need a `right` to take part, and whom a LOCK names (`lock`).
+ * `undone` has a sentence for each LOCK for it that is undone: whom that LOCK named, and
+ * the reason, where one is stated. `plan` says who takes part in it in the plan of
  * the report, and is null where the report shows no plan. `step` is the step of the TRIP that
  * it is, where the calendar holds it. Where a row shows a time, `says` names the time zone
  * whose clocks show it.
@@ -83,8 +85,11 @@ export function options(trip, report = null, stated = null) {
   const who = whoIsIn(trip);
   const needs = needsARight(trip);
   const marked = marksBy(report, stated);
+  const person = new Map(trip.persons.map((each) => [each.id, each.name]));
   const shown = trip.options.map((option) => {
     const { step, lock, plan } = who(option.id);
+    // A LOCK that is undone names nobody for the OPTION: the report reads the FILE without it.
+    const undone = trip.undone.filter((each) => each.lock !== null && each.lock.option === option.id);
     return {
       id: option.id,
       name: option.name,
@@ -96,6 +101,7 @@ export function options(trip, report = null, stated = null) {
       arrive: arriveOf(option) + knownOf(option, "cutoff"),
       right: needs(option.id).says,
       lock,
+      undone: undone.map((each) => `A LOCK that named ${listed(each.lock.persons.map((id) => someone(person.get(id))))} is undone.${whyOf(each)}`),
       plan,
       step,
       ...marked(option.records, (need) => optionsOf(need).includes(option.id), "The report names this OPTION in what the FILE does not say."),

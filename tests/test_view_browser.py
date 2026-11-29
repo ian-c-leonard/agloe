@@ -1279,6 +1279,101 @@ def test_an_option_says_on_the_page_when_its_length_can_first_be_known(chromium:
         assert page.evaluate("() => document.documentElement.scrollWidth") == 360
 
 
+def test_the_page_shows_a_decision_that_is_undone_and_ties_its_line(chromium: Browser) -> None:
+    """Sam skips the visit: a DECISION undoes the LOCK for Alex and Sam. In another FILE a
+    DECISION undoes the cap of 50.00 USD."""
+    why = ' Why: "The 10:00 am visit is sold out, so Sam skips it."'
+    with opened(chromium, EXAMPLES / "a-ticket" / "sam-skips-the-visit.json") as page:
+        page.locator("#report .row").first.wait_for()
+        skydeck = page.locator("#options .item", has_text="Skydeck visit")
+        said = skydeck.locator(".item-said p").all_text_contents()
+        # The LOCK that holds, then the one that is undone with its reason, then the plan.
+        assert said[-3:] == [
+            "Alex is named by a LOCK.",
+            f"A LOCK that named Alex and Sam is undone.{why}",
+            "In the plan: Alex takes part.",
+        ]
+        # A DECISION that is undone is nothing to do or to decide.
+        assert (page.text_content("#open-says") or "").startswith("Nothing is open.")
+        # The report lists it last. Its line is a line of the visit.
+        last = page.locator("#report .row", has_text="sam-skips-skydeck undoes it.")
+        assert (last.text_content() or "").strip() == (
+            "lock-skydeck: Alex and Sam take part in Skydeck visit."
+            f" sam-skips-skydeck undoes it.{why}"
+        )
+        last.hover()
+        lit(page, marks=["Skydeck visit"], options=["Skydeck visit"])
+        # The other way round: the visit lights up that line with its other lines.
+        page.locator("#report-heading").hover()
+        lit(page, marks=[], options=[])
+        skydeck.hover()
+        found = lit(page, marks=["Skydeck visit"], options=["Skydeck visit"])
+        assert found["rows"][-1].strip().startswith("lock-skydeck: Alex and Sam take part in ")
+    with opened(chromium, EXAMPLES / "a-ticket" / "the-cap-is-raised.json") as page:
+        card = page.locator("#budgets .card")
+        card.wait_for()
+        page.locator("#report .row").first.wait_for()
+        # The cap that holds, the cap that is undone, and what Alex's BOOKING paid.
+        assert card.locator(".entry .entry-name").all_text_contents() == [
+            "higher-trip-cap",
+            "trip-cap",
+            "alex-skydeck-ticket",
+        ]
+        undone = card.locator(".entry.not")
+        assert undone.locator(".entry-says").text_content() == (
+            "the TRIP spends at most 50.00 USD from it"
+        )
+        assert undone.locator(".entry-takes").text_content() == "This cap is undone."
+        # It is a thing of its own: it lights up its one line of the report, and no step.
+        undone.hover()
+        found = lit(page, budgets=["trip-cap"], marks=[])
+        assert [row.strip() for row in found["rows"]] == [
+            "trip-cap: the TRIP spends at most 50.00 USD from the trip money."
+            " raise-the-cap undoes it."
+        ]
+    # At 360 pixels the reason is no wider than the window.
+    story = EXAMPLES / "a-ticket" / "sam-skips-the-visit.json"
+    with opened(chromium, story, wide=360, tall=700) as page:
+        page.locator("#report .row").first.wait_for()
+        assert page.evaluate("() => document.documentElement.scrollWidth") == 360
+
+
+def test_a_reason_is_shown_as_it_was_written_and_stays_in_its_room(
+    chromium: Browser, tmp_path: Path
+) -> None:
+    """A reason holds two spaces in a row, and a link that has no space in it. A LOCK, a cap
+    and a start of the TRIP are undone with it."""
+    # A line can break at a hyphen or after a slash. This link has 240 characters with neither.
+    link = "https://example.org/change?token=" + "A1b2C3d4" * 30
+    why = f"The airline asked us to correct VAN  DYKE to VAN DYKE. See {link}"
+    content = json.loads((EXAMPLES / "a-ticket" / "the-cap-is-raised.json").read_text())
+    next(each for each in content["decisions"] if each["id"] == "raise-the-cap")["why"] = why
+    content["decisions"] += [
+        {"id": "sam-too", "lock": "gallery-talk", "persons": ["sam"]},
+        {"id": "sam-stays", "undoes": "sam-too", "why": why},
+        {"id": "early-start", "trip_starts_at": "2027-05-15T08:00:00-05:00[America/Chicago]"},
+        {"id": "start-later", "undoes": "early-start", "why": why},
+    ]
+    path = written(tmp_path, content)
+    quoted = json.dumps(why)
+    sizes = """() => {
+      const box = document.querySelector('#drawings');
+      return [document.documentElement.scrollWidth, box.scrollWidth - box.clientWidth];
+    }"""
+    for wide in (360, 700, 1280, 1500):
+        with opened(chromium, path, wide=wide, tall=800) as page:
+            page.locator("#report .row").first.wait_for()
+            # What the page shows, as a reader sees it: the two spaces are two spaces.
+            said = page.locator("#calendar-says").inner_text()
+            assert f" is undone. Why: {quoted}" in said, wide
+            talk = page.locator("#options .item", has_text="Gallery talk")
+            assert f"A LOCK that named Sam is undone. Why: {quoted}" in talk.inner_text(), wide
+            cap = page.locator("#budgets .entry.not .entry-takes")
+            assert cap.inner_text() == f"This cap is undone. Why: {quoted}", wide
+            # Neither the page nor the drawings are wider than their room.
+            assert page.evaluate(sizes) == [wide, 0], wide
+
+
 def test_pointing_at_an_option_lights_up_no_other_that_its_case_names(
     chromium: Browser, tmp_path: Path
 ) -> None:

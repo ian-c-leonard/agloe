@@ -511,7 +511,7 @@ function drawOptions(shown) {
   box.replaceChildren();
   part("options-part").hidden = !shown.options.length;
   part("options-says").textContent = shown.says;
-  for (const option of shown.options) box.append(item(option, drawingOf(option, option.id), [[option.when, option.takes, option.arrive, option.right], [option.lock, option.plan]]));
+  for (const option of shown.options) box.append(item(option, drawingOf(option, option.id), [[option.when, option.takes, option.arrive, option.right], [option.lock, ...option.undone, option.plan]]));
 }
 
 /**
@@ -540,8 +540,8 @@ function drawRights(shown) {
 }
 
 /**
- * The BUDGETs of the FILE: a card for each, with the caps on it and what the BOOKINGs state
- * that they paid from it. A cap is a thing of its own. A payment is a drawing of its BOOKING.
+ * The BUDGETs of the FILE: a card for each, with the caps on it, the caps on it that are
+ * undone, and what the BOOKINGs state that they paid from it. A cap is a thing of its own. A payment is a drawing of its BOOKING.
  * The payments that name no BUDGET come last, on a card of their own.
  */
 function drawBudgets(shown) {
@@ -556,6 +556,8 @@ function drawBudgets(shown) {
     card.append(made("h3", "card-name", budget.name), made("p", "card-holds", budget.holds));
     const entries = made("ul", "card-options");
     for (const cap of budget.caps) entries.append(entry(cap, `cap:${cap.id}`, true, cap.plan));
+    // A cap that is undone is a thing of its own too, drawn as what does not hold.
+    for (const cap of budget.undone) entries.append(entry(cap, `cap:${cap.id}`, false, cap.undone));
     for (const booking of budget.payments) entries.append(paid(booking));
     if (entries.children.length) card.append(entries);
     if (budget.whole) card.append(made("p", "card-whole", budget.whole));
