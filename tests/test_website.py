@@ -705,12 +705,12 @@ def test_the_two_shows_of_the_home_page_are_as_the_file_holds_them() -> None:
     document, body = three_travelers(), figure.group(2)
     wants = {want["id"]: want for want in document["wants"]}
     columns = re.findall(r'<th scope="col" data-want="([\w-]+)">(.*?)</th>', body)
-    assert len(columns) == 2
+    assert [want for want, _ in columns] == ["view", "blues"]
     assert all(wants[want]["name"] == name for want, name in columns)
     said = {10: '<td class="must">must</td>', -10: '<td class="must-not">must not</td>'}
     persons = re.findall(r'<tr data-person="([\w-]+)"><th scope="row">(.*?)</th>(.*?)</tr>', body)
     names = named(document["persons"])
-    assert len(persons) == 2
+    assert [person for person, _, _ in persons] == ["sam", "jo"]
     for person, name, cells in persons:
         assert names[person] == name
         held = [
@@ -724,7 +724,7 @@ def test_the_two_shows_of_the_home_page_are_as_the_file_holds_them() -> None:
         if "satisfies" in fact
     }
     options = re.findall(r'<tr data-option="([\w-]+)"><th scope="row">(.*?)</th>(.*?)</tr>', body)
-    assert len(options) == 2
+    assert [option for option, _, _ in options] == ["rooftop-set", "blues-show"]
     for option, name, cells in options:
         assert named(document["options"])[option] == name
         row = [delivered[option, want] for want, _ in columns]
@@ -791,8 +791,10 @@ def test_the_evening_is_drawn_as_the_report_plans_it() -> None:
             for step in mine
         )
         assert does == words, person
-    hours = re.findall(r"<i>(\d+) pm</i>", body)
-    assert [int(hour) + 12 for hour in hours] == list(range(first, last + 1))
+    hours = re.findall(r'<i style="--at: ([\d.]+)">(\d+) pm</i>', body)
+    assert hours == [
+        (place(f"2027-05-15T{hour}:00"), str(hour - 12)) for hour in range(first, last + 1)
+    ]
     ways = 2 ** (len(document["persons"]) * len(document["options"]))
     assert (
         f"Three travelers and five OPTIONs give {ways:,} ways to choose who takes part in what."

@@ -735,9 +735,9 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 .whys.first > .why:first-child { border-top: 0; padding-top: 0; }
 .hows.three.first { margin-top: 0; }
 /* The evening as a report plans it: a line for each traveler, and a bar for each thing they do. */
-.evening .hours { display: flex; justify-content: space-between; margin-left: 3.4em; font: 500 0.64rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.evening .hours i { font-style: normal; }
-.evening .lane { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 4px 0; align-items: center; padding-top: 10px; border-top: 1px solid var(--line); }
+.evening .hours { position: relative; height: 1.1rem; margin: 0 1.4rem 0 3.4rem; font: 500 0.64rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.evening .hours i { position: absolute; left: calc(var(--at) * 1%); transform: translateX(-50%); font-style: normal; white-space: nowrap; }
+.evening .lane { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: 4px 0; align-items: center; padding: 10px 1.4rem 0 0; border-top: 1px solid var(--line); }
 .evening .who { font-weight: 500; font-size: 0.95rem; }
 .evening .track { position: relative; height: 14px; border-radius: 4px; background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 20%), rgba(75, 70, 62, 0.06); }
 .evening .track b { position: absolute; top: 0; bottom: 0; left: calc(var(--from) * 1%); width: calc((var(--to) - var(--from)) * 1% - 2px); border-radius: 4px; background: var(--ink); }
