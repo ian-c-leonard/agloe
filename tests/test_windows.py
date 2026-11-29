@@ -677,3 +677,39 @@ def test_a_step_with_no_end_is_over_by_no_latest_end() -> None:
     # A window with no latest end holds the same step.
     open_ended = a_day(cutoff("visit", "PT0S"), within("visit", window(at(10))), decisions=START)
     assert broken(open_ended, worst_case(open_ended), (step,)) == []
+
+
+def test_the_mark_names_one_window_where_only_one_lets_the_step_start_then() -> None:
+    """Open 10 to 12 and 2 to 5. The visit starts at 10:00 am and can take three hours."""
+    facts = [lasts_between("visit", "PT1H", "PT3H"), cutoff("visit", "PT0S")]
+    two = within("visit", window(at(10), at(10), ends_by=at(12)), window(at(14), ends_by=at(17)))
+    file = a_day(*facts, two, decisions=START)
+    found = checked(file)
+    assert found.robust is True  # the afternoon window holds three hours
+    morning_only = within(
+        "visit", window(at(10), at(10), ends_by=at(12)), window(at(14), ends_by=at(15))
+    )
+    file = a_day(*facts, morning_only, decisions=START)
+    found = checked(file)
+    assert (found.answer, found.robust) == (Answer.FEASIBLE, False)
+    lines = [line.strip() for line in report.as_text(file, found).splitlines()]
+    assert [line for line in lines if line.startswith("! ")] == [
+        "! This would end 1 h after the latest end of its window."
+    ]
+
+
+def test_a_start_tied_to_nothing_counts_from_a_trip_that_starts_before_1970() -> None:
+    eight_pm = "1969-12-31T20:00:00+00:00[UTC]"
+    file = a_day(
+        *ONE_HOUR, any_time("visit"), decisions=({"id": "trip-start", "trip_starts_at": eight_pm},)
+    )
+    assert times(file) == [("visit", -4 * 3600, -3 * 3600)]
+
+
+def test_the_page_is_sent_offsets_where_the_times_of_a_window_have_two() -> None:
+    """The window opens in May and closes in November, when the clocks have gone back."""
+    winter = "2027-11-15T09:00:00-06:00[America/Chicago]"
+    file = a_day(*ONE_HOUR, within("visit", window(at(10), ends_by=winter)))
+    sent = sent_for(file, checked(file))
+    (stated,) = next(option for option in sent["options"] if option["id"] == "visit")["windows"]
+    assert (stated["earliest"]["offset"], stated["ends_by"]["offset"]) == ("UTC-5", "UTC-6")
