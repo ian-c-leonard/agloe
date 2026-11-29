@@ -35,7 +35,7 @@ except ImportError:
         sys.modules[_name] = _module
 
 from agloe import answers, report
-from agloe.file import FileError, load
+from agloe.file import FileError, parse
 
 
 def check(text: str) -> str:
@@ -45,7 +45,7 @@ def check(text: str) -> str:
     """
     started = time.perf_counter()
     try:
-        file = load(json.loads(text))
+        file = parse(text)
     except FileError as refused:
         return json.dumps({"refused": list(refused.problems)})
     found = answers.check(file)

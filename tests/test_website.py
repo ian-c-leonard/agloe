@@ -53,7 +53,7 @@ import pytest
 
 from agloe import answers, compiler, reference
 from agloe import report as reports_in
-from agloe.file import load, read
+from agloe.file import FileError, load, parse, read
 from agloe.reference import Constraint, best_case, worst_case
 
 ROOT = Path(__file__).parent.parent
@@ -265,6 +265,19 @@ def test_the_page_checks_a_trip_as_the_examples_expect() -> None:
 def test_the_page_says_how_a_file_breaks_the_format() -> None:
     (report,) = checked_in_a_browser(['{"persons": 3}'])
     assert "/persons: 3 is not of type 'array'" in report["refused"]
+
+
+def test_the_page_reads_the_text_of_a_file_as_the_command_does() -> None:
+    """Text that the package's reader refuses is refused in the browser, in the same words."""
+    texts = [
+        '{"persons": [], "persons": []}',  # a member stated twice
+        '{"persons": [',  # not JSON
+        '{"persons": NaN}',  # not a JSON value
+    ]
+    for written, report in zip(texts, checked_in_a_browser(texts), strict=True):
+        with pytest.raises(FileError) as refused:
+            parse(written)
+        assert report == {"refused": list(refused.value.problems)}, written
 
 
 def test_each_thing_a_reader_can_add_gives_a_report() -> None:
