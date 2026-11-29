@@ -12,7 +12,7 @@ import pytest
 from agloe import answers, compiler, reference, report
 from agloe.answers import Answer, Report
 from agloe.file import File, FileError, Start, Window, instant, load
-from agloe.reference import Constraint, broken, in_world, worst_case
+from agloe.reference import Constraint, Step, broken, in_world, worst_case
 from tests.stories import (
     EXAMPLES,
     any_time,
@@ -652,8 +652,10 @@ def test_the_page_is_sent_the_offset_of_a_time_of_a_window_that_the_clocks_show_
         "latest": {"at": "2027-11-07T01:15:00", "offset": "UTC-6"},
         "ends_by": None,
     }
-    # The card then tells the two apart, as the report does.
+    # The card then tells the two apart, as the report does, and names the time zone: the
+    # window is the only time that the part shows.
     (shown,) = all_options([sent])
+    assert " Times are on the clocks of America/Chicago." in shown["says"]
     visit = next(option for option in shown["options"] if option["id"] == "visit")
     assert visit["when"] == (
         "Starts no earlier than 1:15 am (UTC-5) on Sunday 7 November 2027 and no later than"
@@ -663,3 +665,15 @@ def test_the_page_is_sent_the_offset_of_a_time_of_a_window_that_the_clocks_show_
         "visit starts no earlier than 1:15 am (UTC-5) on Sunday 7 November 2027 and no later"
         " than 1:15 am (UTC-6)"
     )
+
+
+def test_a_step_with_no_end_is_over_by_no_latest_end() -> None:
+    """Nobody has said how long the visit takes. In the worst case it has no end."""
+    closes = within("visit", window(at(10), ends_by=at(17)))
+    file = a_day(cutoff("visit", "PT0S"), closes, decisions=START)
+    step = Step("visit", "tower", "tower", ("sam",), hour(10), None)
+    found = broken(file, worst_case(file), (step,))
+    assert [(each.constraint, each.late) for each in found] == [(Constraint.START, None)]
+    # A window with no latest end holds the same step.
+    open_ended = a_day(cutoff("visit", "PT0S"), within("visit", window(at(10))), decisions=START)
+    assert broken(open_ended, worst_case(open_ended), (step,)) == []
