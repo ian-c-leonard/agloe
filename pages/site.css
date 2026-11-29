@@ -727,6 +727,7 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 .counts td:first-child { text-align: left; padding-left: 0; }
 .counts .this td { color: var(--accent); font-weight: 600; }
 .scores thead th { vertical-align: bottom; width: 36%; }
+.scores thead td { border-bottom: 1.5px solid var(--ink); }
 .scores th[scope="row"] { text-align: left; font-weight: 500; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .scores tfoot th, .scores tfoot td { border-bottom: 0; border-top: 1.5px solid var(--ink); font-weight: 600; }
 /* Three ways further in, side by side, and the commands to check a trip. */
