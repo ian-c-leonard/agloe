@@ -4678,6 +4678,11 @@ def _timings(
     unlisted WAY only within its span. So each unlisted WAY between the PLACEs of such a FACT
     is tried as it falls, then before the first span that rules it out, then after each one.
 
+    An OPTION with windows happens inside one of them. So the plan is timed once for each
+    choice of a window for each such OPTION, in the order of ``choices_of_windows``, and
+    with each choice the unlisted WAYs are tried as above. The first way the timing can
+    fall that works is the one given.
+
     ``falls`` says when each such WAY is started in a plan that is known to work. Then the
     WAY is tried only in the opening that holds its time. The opening leaves fixed starts,
     limits and gaps, and the plan's own times meet them all. So the rule for start times has
