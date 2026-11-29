@@ -224,6 +224,15 @@ def test_the_limits_on_decisions_count_only_those_that_hold() -> None:
     assert "another DECISION already caps money in USD" in refused(
         cap("money", "50.00 USD"), higher
     )
+    # The one that is undone can come after the one that holds.
+    file = a_morning(later, trip_starts(9), undoes("trip-start"))
+    start = file.trip_start()
+    assert start is not None and start.id == "later-start"
+    file = a_morning(sooner, trip_ends(18), undoes("trip-end"))
+    end = file.trip_end()
+    assert end is not None and end.id == "sooner-end"
+    file = a_morning(higher, cap("money", "50.00 USD"), undoes("money-cap"))
+    assert [each.id for each in file.caps.values()] == ["higher-cap"]
     # Two that are undone and one that holds.
     first = {"id": "first-start", "trip_starts_at": at(8)}
     file = a_morning(first, undoes("first-start"), trip_starts(9), undoes("trip-start"), later)
@@ -252,6 +261,11 @@ def test_the_time_of_a_decision_that_is_undone_does_not_choose_the_zone() -> Non
     assert zone(in_paris, undoes("paris-start"), trip_starts(9)) == "America/Chicago"
     # With no other time in the FILE, the zone is UTC.
     assert zone(in_paris, undoes("paris-start")) == "UTC"
+    # An end that is undone is the same.
+    paris_end = {"id": "paris-end", "trip_ends_at": "2027-05-15T23:00:00+02:00[Europe/Paris]"}
+    assert zone(paris_end, trip_starts(9)) == "Europe/Paris"
+    assert zone(paris_end, undoes("paris-end"), trip_starts(9)) == "America/Chicago"
+    assert zone(paris_end, undoes("paris-end")) == "UTC"
 
 
 # What the COMPILER reads.
