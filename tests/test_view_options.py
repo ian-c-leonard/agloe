@@ -199,6 +199,50 @@ def test_an_option_has_the_words_for_each_kind_of_start_and_length() -> None:
         assert (option["when"], option["takes"], option["arrive"]) == (when, takes, arrive)
 
 
+def test_an_option_says_when_something_about_it_can_first_be_known(tmp_path: Path) -> None:
+    """Nobody knows yet how long the Skydeck visit takes. Its programme comes out on Friday
+    at nine: nobody can know the length before that."""
+    story = EXAMPLES / "a-ticket" / "the-length-comes-out-on-friday.json"
+    said = {option["name"]: option for option in options_of(story)["options"]}
+    skydeck = said["Skydeck visit"]
+    assert skydeck["takes"] == (
+        "The FILE does not say how long it takes."
+        " How long it takes can first be known at 9:00 am on Friday 14 May 2027."
+    )
+    # The FILE says nothing of the kind about its start or about how early to be there.
+    assert skydeck["when"] == "Starts at 10:00 am on Saturday 15 May 2027."
+    assert skydeck["arrive"] == "The FILE does not say how early people must be there."
+    assert said["Lunch in the park"]["takes"] == "Takes 1 h."
+    # The other two kinds of that FACT, on a talk whose time nobody has stated.
+    content = json.loads(story.read_text())
+    content["facts"] = [fact for fact in content["facts"] if fact["id"] != "talk-time"]
+    content["facts"] += [
+        {
+            "id": "talk-timetable",
+            "option": "gallery-talk",
+            "start_known_from": "2027-05-13T12:00:00-05:00[America/Chicago]",
+        },
+        {
+            "id": "talk-doors",
+            "option": "gallery-talk",
+            "cutoff_known_from": "2027-05-14T18:30:00-05:00[America/Chicago]",
+        },
+    ]
+    path = tmp_path / "trip.json"
+    path.write_text(json.dumps(content))
+    talk = {option["name"]: option for option in options_of(path)["options"]}["Gallery talk"]
+    assert talk["when"] == (
+        "The FILE does not say when it starts."
+        " When it starts can first be known at 12:00 pm on Thursday 13 May 2027."
+    )
+    assert talk["arrive"] == (
+        "The FILE does not say how early people must be there."
+        " How early people must be there can first be known at 6:30 pm on Friday 14 May 2027."
+    )
+    # Each of those FACTs is about the OPTION: the card is tied to it.
+    assert {"talk-timetable", "talk-doors"} <= set(talk["records"])
+
+
 def test_a_range_with_two_ends_that_are_the_same_is_worded_as_the_report_words_it(
     tmp_path: Path,
 ) -> None:
@@ -247,6 +291,13 @@ def test_the_options_name_the_time_zone_only_where_a_row_shows_a_time() -> None:
         option["start"] = None
     (shown,) = all_options([sent])
     assert shown["says"] == SAYS
+    # A time at which something can first be known is a time that a row shows.
+    sent["options"][0]["known_from"]["duration"] = {"at": "2027-05-14T09:00:00", "offset": None}
+    (shown,) = all_options([sent])
+    assert shown["says"] == SAYS + CHICAGO
+    assert shown["options"][0]["takes"].endswith(
+        " How long it takes can first be known at 9:00 am on Friday 14 May 2027."
+    )
 
 
 def test_the_options_mark_what_the_report_names_as_ruling_out_every_plan() -> None:

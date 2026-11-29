@@ -365,9 +365,9 @@ An ITINERARY is RECOVERABLE when, for each BOOKING it relies on, a FEASIBLE ITIN
 
 ### BET
 
-An OPTION that must be committed, by LOCK or BOOKING, before a deadline that falls earlier than the time at which a FACT deciding whether it works becomes known. A BET never makes a TRIP INFEASIBLE. If the FACT becomes known before the deadline, there is no BET.
+An OPTION is a BET when it must be committed by LOCK or BOOKING before a DEADLINE and a FACT deciding whether it works can first be known at or after that DEADLINE. A BET never makes a TRIP INFEASIBLE. If the FACT can be known before the DEADLINE, there is no BET on that FACT.
 
-*Uses:* OPTION, LOCK, BOOKING, FACT, TRIP, INFEASIBLE.
+*Uses:* OPTION, LOCK, BOOKING, DEADLINE, FACT, TRIP, INFEASIBLE.
 
 ### STAKE
 

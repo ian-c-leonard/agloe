@@ -78,6 +78,10 @@ def test_the_rights_to_an_option_say_who_has_one_and_what_is_on_offer() -> None:
                 "a BOOKING that covers Alex; its payment: 32.00 USD, paid by Alex,"
                 " from the trip money"
             ),
+            # It states no terms for cancelling or for changing.
+            "terms": [],
+            # So the report says nothing of what holds now.
+            "now": [],
             # The report says which right each PERSON uses, and the page says the same.
             "uses": "In the plan: Alex uses it.",
             "records": ["alex-skydeck-ticket"],
@@ -489,6 +493,281 @@ def test_an_offer_that_expires_says_until_when_and_whether_it_has_expired() -> N
         if each["option"] == "skydeck"
     ]
     assert skydeck["whole"].endswith("or can get one, except from skydeck-tickets (expired).")
+
+
+def bookings_of(name: str) -> dict[str, Rights]:
+    """The BOOKINGs that the page shows for an example about the room, by their ids."""
+    shown = rights_of(f"the-room/{name}")
+    return {booking["id"]: booking for each in shown["rights"] for booking in each["bookings"]}
+
+
+WEDNESDAY = "6:00 pm (UTC-5) on Wednesday 12 May 2027"
+CHANGE = "The fee for a change, apart from any difference in price"
+
+
+def test_a_booking_says_what_cancelling_and_changing_cost_as_far_as_the_file_says() -> None:
+    """The room can be cancelled at no cost until Wednesday at six. The ticket cannot."""
+    bookings = bookings_of("on-monday")
+    # Each kind of terms is one sentence, with its terms in the order of time.
+    assert bookings["room"]["terms"] == [
+        f"What cancelling costs: at first, nothing; from {WEDNESDAY}, 189.00 USD."
+    ]
+    # One term that holds from when the BOOKING was made holds at any time.
+    assert bookings["skydeck-ticket"]["terms"] == ["What cancelling costs at any time: 32.00 USD."]
+    # The card still says what the BOOKING covers, and who uses it in the plan.
+    assert bookings["room"]["says"] == "a BOOKING that covers Alex"
+    assert bookings["room"]["uses"] == "In the plan: Alex uses it."
+    # A term that states no cost says that the FILE does not say.
+    assert bookings_of("free-until-wednesday")["room"]["terms"] == [
+        f"What cancelling costs: at first, nothing; from {WEDNESDAY}, the FILE does not say."
+    ]
+    # A cost in two currencies names both, and adds nothing up.
+    assert bookings_of("points-and-dollars")["room"]["terms"] == [
+        f"What cancelling costs: at first, nothing; from {WEDNESDAY}, 30000 hotel-points and"
+        " 25.00 USD."
+    ]
+    # A term can say that the seller accepts none.
+    assert bookings_of("the-ticket-cannot-be-cancelled")["skydeck-ticket"]["terms"] == [
+        "What cancelling costs at any time: the seller accepts no cancellation."
+    ]
+    # Terms for changing state a fee, apart from what the changed BOOKING costs more or less.
+    assert bookings_of("a-change")["room"]["terms"] == [
+        f"What cancelling costs: at first, nothing; from {WEDNESDAY}, 189.00 USD.",
+        f"{CHANGE}: at first, nothing; from 12:00 pm (UTC-5) on Tuesday 11 May 2027, 25.00 USD.",
+    ]
+    assert bookings_of("no-change-on-thursday")["room"]["terms"][1].endswith(
+        ", the seller accepts no change."
+    )
+    # A BOOKING that states one kind of terms says nothing of the other.
+    assert bookings_of("a-change")["skydeck-ticket"]["terms"] == [
+        "What cancelling costs at any time: 32.00 USD."
+    ]
+
+
+def test_a_term_that_starts_at_a_time_says_nothing_of_the_time_before(tmp_path: Path) -> None:
+    """The only term of the room starts on Wednesday at six. What cancelling costs before
+    that, the FILE does not say, and neither does the page: such a term holds at no other
+    time."""
+    content = json.loads((EXAMPLES / "the-room" / "on-monday.json").read_text())
+    room = next(fact for fact in content["facts"] if fact["id"] == "room")
+    room["booking"]["cancelling"] = room["booking"]["cancelling"][1:]
+    path = tmp_path / "trip.json"
+    path.write_text(json.dumps(content))
+    sent, found, text = in_words(path)
+    (shown,) = all_rights([sent], [found], [text])
+    bookings = {booking["id"]: booking for each in shown["rights"] for booking in each["bookings"]}
+    assert bookings["room"]["terms"] == [f"What cancelling costs: from {WEDNESDAY}, 189.00 USD."]
+    tickets = rights_of("a-ticket/works")["rights"][0]["bookings"]
+    assert [ticket["terms"] for ticket in tickets] == [[], []]
+
+
+def test_a_booking_with_dated_terms_says_what_the_report_says_holds_now(tmp_path: Path) -> None:
+    """Which term holds at the time now is for the COMPILER to say. The card says it where
+    the report does, in the report's words for the cost."""
+    # It is Monday, and the room can be cancelled at no cost until Wednesday at six.
+    bookings = bookings_of("on-monday")
+    assert bookings["room"]["now"] == ["The report says that cancelling costs nothing now."]
+    # One term that holds at any time says its cost already.
+    assert bookings["skydeck-ticket"]["now"] == []
+    # It is Wednesday at six: the later term holds.
+    assert bookings_of("at-six-on-wednesday")["room"]["now"] == [
+        "The report says that cancelling costs 189.00 USD now."
+    ]
+    # Both kinds of terms, each with what holds now.
+    assert bookings_of("a-change")["room"]["now"] == [
+        "The report says that cancelling costs nothing now.",
+        "The report says that the fee for a change is nothing now, apart from any difference in"
+        " price.",
+    ]
+    # On Thursday the seller accepts no change.
+    assert bookings_of("no-change-on-thursday")["room"]["now"] == [
+        "The report says that cancelling costs 189.00 USD now.",
+        "The report says that the seller accepts no change now.",
+    ]
+    # A FILE that states no time now has no report of what holds now.
+    assert bookings_of("nobody-said-what-time-it-is")["room"]["now"] == []
+    # The term that holds states no cost: the report says that the FILE does not say.
+    content = json.loads((EXAMPLES / "the-room" / "free-until-wednesday.json").read_text())
+    today = next(fact for fact in content["facts"] if "now" in fact)
+    today["now"] = "2027-05-13T09:00:00-05:00[America/Chicago]"
+    path = tmp_path / "trip.json"
+    path.write_text(json.dumps(content))
+    sent, found, words = in_words(path)
+    (shown,) = all_rights([sent], [found], [words])
+    (room,) = [b for each in shown["rights"] for b in each["bookings"] if b["id"] == "room"]
+    assert room["now"] == ["The report says that the FILE does not say what cancelling costs now."]
+    # Before the report comes, the card says the terms and nothing of what holds now.
+    (early,) = all_rights([sent])
+    (room,) = [b for each in early["rights"] for b in each["bookings"] if b["id"] == "room"]
+    assert (len(room["terms"]), room["now"]) == (1, [])
+
+
+def room_with(tmp_path: Path, change: Any) -> tuple[dict[str, Rights], dict[str, Any]]:
+    """The BOOKINGs that the page shows for the room on Monday, after a change to the FILE,
+    by their ids, and the report on that FILE as JSON."""
+    content = json.loads((EXAMPLES / "the-room" / "on-monday.json").read_text())
+    change(content)
+    path = tmp_path / "trip.json"
+    path.write_text(json.dumps(content))
+    sent, found, words = in_words(path)
+    (shown,) = all_rights([sent], [found], [words])
+    cards = {booking["id"]: booking for each in shown["rights"] for booking in each["bookings"]}
+    return cards, found
+
+
+def test_each_booking_says_what_holds_now_for_itself(tmp_path: Path) -> None:
+    """Two BOOKINGs have dated terms, and other costs hold for each on Monday."""
+    thursday = "2027-05-13T18:00:00-05:00[America/Chicago]"
+
+    def dated_ticket(content: Any) -> None:
+        ticket = next(fact for fact in content["facts"] if fact["id"] == "skydeck-ticket")
+        ticket["booking"]["cancelling"] = [
+            {"costs": [{"amount": "32.00", "currency": "USD"}]},
+            {"from": thursday, "costs": [{"amount": "50.00", "currency": "USD"}]},
+        ]
+
+    cards, _ = room_with(tmp_path, dated_ticket)
+    assert cards["room"]["now"] == ["The report says that cancelling costs nothing now."]
+    assert cards["skydeck-ticket"]["now"] == [
+        "The report says that cancelling costs 32.00 USD now."
+    ]
+
+
+def test_a_cost_that_holds_at_any_time_is_not_said_as_the_cost_now(tmp_path: Path) -> None:
+    """The room has two terms with one cost, and nobody has said what time it is. The report
+    states that cost for any time. The card says the two terms, and nothing of the time now."""
+
+    def one_cost_and_no_time_now(content: Any) -> None:
+        content["facts"] = [fact for fact in content["facts"] if "now" not in fact]
+        room = next(fact for fact in content["facts"] if fact["id"] == "room")
+        for term in room["booking"]["cancelling"]:
+            term["costs"] = [{"amount": "189.00", "currency": "USD"}]
+
+    cards, found = room_with(tmp_path, one_cost_and_no_time_now)
+    assert "room" in [row["booking"] for row in found["cancelling_at_any_time"]]
+    assert "cancelling_now" not in found
+    assert cards["room"]["terms"] == [
+        f"What cancelling costs: at first, 189.00 USD; from {WEDNESDAY}, 189.00 USD."
+    ]
+    assert cards["room"]["now"] == []
+
+
+def test_every_example_says_what_holds_now_in_the_words_of_its_report() -> None:
+    """For every BOOKING whose terms of a kind are dated, the card says what the report says
+    holds now, and nothing where the report has no row for it. The cost is in the words of
+    the report's row for that BOOKING, under its heading for the time now."""
+    heads = {
+        "cancelling": "What cancelling costs now:",
+        "changing": "The fee for a change now, apart from any difference in price:",
+    }
+
+    def sentence(kind: str, value: str) -> str:
+        """What the card says for one row of the report, from the words of that row."""
+        if value.startswith("the seller accepts no "):
+            return f"The report says that {value} now."
+        if value == "the FILE does not say" and kind == "cancelling":
+            return "The report says that the FILE does not say what cancelling costs now."
+        if value == "the FILE does not say":
+            return "The report says that the FILE does not state the fee for a change now."
+        if kind == "cancelling":
+            return f"The report says that cancelling costs {value} now."
+        apart = ", apart from any difference in price"
+        return f"The report says that the fee for a change is {value} now{apart}."
+
+    asked = [in_words(path) for path in FILES]
+    shown = all_rights(
+        [sent for sent, _, _ in asked],
+        [found for _, found, _ in asked],
+        [words for _, _, words in asked],
+    )
+    held: list[str] = []
+    for path, (sent, _, words), each in zip(FILES, asked, shown, strict=True):
+        name = f"{path.parent.name}/{path.stem}"
+        rows: dict[tuple[str, str], str] = {}
+        over = ""
+        for line in words.split("\n"):
+            if not line.startswith("  "):
+                over = line
+            elif ", the BOOKING for " in line and ": " in line:
+                rows[over, line.strip().split(",")[0]] = line.rsplit(": ", 1)[1]
+        terms = {
+            booking["id"]: booking["terms"]
+            for rights in sent["rights"]
+            for booking in rights["bookings"]
+        }
+        for booking in (booking for rights in each["rights"] for booking in rights["bookings"]):
+            expected: list[str] = []
+            for kind, heading in heads.items():
+                stated = terms[booking["id"]][kind]
+                dated = bool(stated) and not (len(stated) == 1 and stated[0]["since"] is None)
+                if dated and (heading, booking["id"]) in rows:
+                    expected.append(sentence(kind, rows[heading, booking["id"]]))
+                    held.append(rows[heading, booking["id"]])
+            assert booking["now"] == expected, (name, booking["id"])
+    assert {"nothing", "189.00 USD", "the seller accepts no change"} <= set(held), set(held)
+
+
+def test_the_part_says_the_time_now_that_the_file_states() -> None:
+    """Which term holds, and whether an OFFER has expired, turns on the time now."""
+    now = " The FILE states the time now: 9:00 am (UTC-5) on Monday 10 May 2027."
+    assert rights_of("the-room/on-monday")["says"] == SAYS + now
+    assert rights_of("a-ticket/the-offer-ends-on-thursday")["says"] == SAYS + now
+    # A FILE with terms or with an OFFER that expires, and no time now, says that it has none.
+    unsaid = " The FILE does not state the time now."
+    assert rights_of("the-room/nobody-said-what-time-it-is")["says"] == SAYS + unsaid
+    assert rights_of("a-ticket/nobody-said-whether-the-offer-has-expired")["says"].startswith(
+        SAYS + unsaid
+    )
+    # A FILE with neither says nothing of the time now.
+    assert rights_of("a-ticket/works")["says"] == SAYS
+
+
+def test_every_example_words_a_cost_as_its_report_does() -> None:
+    """Where a BOOKING has one term that holds at any time, the report states that cost in
+    its last part: for the time now, or for any time. The page says the same words."""
+    heads = {
+        "What cancelling costs": (
+            "What cancelling costs now:",
+            "What cancelling costs at any time:",
+        ),
+        f"{CHANGE.removesuffix(', apart from any difference in price')}": (
+            "The fee for a change now, apart from any difference in price:",
+            "The fee for a change at any time, apart from any difference in price:",
+        ),
+    }
+    asked = [in_words(path) for path in FILES]
+    shown = all_rights(
+        [sent for sent, _, _ in asked],
+        [found for _, found, _ in asked],
+        [words for _, _, words in asked],
+    )
+    held: list[str] = []
+    for path, (_, _, words), each in zip(FILES, asked, shown, strict=True):
+        name = f"{path.parent.name}/{path.stem}"
+        lines = words.split("\n")
+        # What the report says of each BOOKING under each of its headings about a cost.
+        rows: dict[tuple[str, str], str] = {}
+        over = ""
+        for line in lines:
+            if not line.startswith("  "):
+                over = line
+            elif ", the BOOKING for " in line and ": " in line:
+                rows[over, line.strip().split(",")[0]] = line.rsplit(": ", 1)[1]
+        for booking in (booking for rights in each["rights"] for booking in rights["bookings"]):
+            for sentence in booking["terms"]:
+                start, _, value = sentence.partition(": ")
+                for head, (now, always) in heads.items():
+                    if not start.startswith(f"{head} at any time"):
+                        continue
+                    # The report states the cost under one of its two headings: for the
+                    # time now where the FILE states it, and for any time where it does not.
+                    under = [each for each in (now, always) if (each, booking["id"]) in rows]
+                    assert len(under) == 1, (name, sentence)
+                    assert value == f"{rows[under[0], booking['id']]}.", (name, sentence)
+                    held.append(value)
+    # A cost in dollars, and a seller who accepts none.
+    assert len(held) >= 10
+    assert {"32.00 USD.", "the seller accepts no cancellation."} <= set(held), set(held)
 
 
 def test_every_example_shows_its_rights_in_the_words_of_the_report(tmp_path: Path) -> None:

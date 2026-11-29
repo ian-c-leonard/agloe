@@ -160,6 +160,24 @@ class AccessCutoff(TypedDict):
     arrive_before_start: Length
 
 
+class StartKnownFrom(TypedDict):
+    id: Id
+    option: Id
+    start_known_from: Time
+
+
+class DurationKnownFrom(TypedDict):
+    id: Id
+    option: Id
+    duration_known_from: Time
+
+
+class CutoffKnownFrom(TypedDict):
+    id: Id
+    option: Id
+    cutoff_known_from: Time
+
+
 class Span(TypedDict):
     earliest: Time
     latest: Time
@@ -455,5 +473,8 @@ class File(TypedDict):
         | CompleteRightsNeededForAnObject
         | CompleteRightsForAnObject
         | TimeNow
+        | StartKnownFrom
+        | DurationKnownFrom
+        | CutoffKnownFrom
     ]
     decisions: list[Lock | TripStart | TripEnd | Cap]

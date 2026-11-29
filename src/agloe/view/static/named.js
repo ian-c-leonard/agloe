@@ -133,6 +133,27 @@ export function withExpired(offers, expired) {
 export const KINDS_OF_TERMS = ["cancelling", "changing"];
 
 /**
+ * What a report says that cancelling and changing cost at the time now, for each kind of
+ * terms: the BOOKINGs by their ids, each with its `costs` (amounts, an empty list for
+ * nothing, null where the FILE states none) and whether the seller accepts none (`refused`).
+ * Only a report on a FILE that states the time now holds any. A list that is not of that
+ * shape is none.
+ */
+export function costsNowIn(report) {
+  const stated = report !== null && typeof report === "object" ? report : {};
+  const isRecord = (each) => each !== null && typeof each === "object" && !Array.isArray(each);
+  const isMoney = (each) => isRecord(each) && typeof each.amount === "string" && typeof each.currency === "string";
+  const isRow = (each) => isRecord(each) && typeof each.booking === "string" && (each.costs === null || (Array.isArray(each.costs) && each.costs.every(isMoney)));
+  return Object.fromEntries(
+    KINDS_OF_TERMS.map((kind) => {
+      const rows = stated[`${kind}_now`];
+      const read = Array.isArray(rows) && rows.every(isRow) ? rows : [];
+      return [kind, new Map(read.map((row) => [row.booking, { costs: row.costs, refused: row.accepted === false }]))];
+    }),
+  );
+}
+
+/**
  * What a report says in its last part, by BOOKING and by OFFER. `deadlines` holds each
  * DEADLINE in the report's order: the `booking` whose term starts, with the `kind` of the
  * term, "cancelling" or "changing", or the `offer` that expires. `now` and `always` hold,
@@ -169,6 +190,38 @@ export function boughtIn(report) {
   const isRecord = (each) => each !== null && typeof each === "object" && !Array.isArray(each);
   if (!plans.every((plan) => isRecord(plan) && Array.isArray(plan.buys) && plan.buys.every((buy) => isRecord(buy) && typeof buy.offer === "string"))) return [];
   return plans.map((plan) => [...new Set(plan.buys.map((buy) => buy.offer))]);
+}
+
+/**
+ * The BETs that a report warns of under each case in which the trip works: a list for each
+ * case, at the place of the case, in the report's order. A BET has the `option` whose length
+ * or cutoff it turns on, the OPTION that the place is for (`place`), the `offer` that the
+ * plan takes the place from, what a longer length keeps the PERSON from (`clash`: the id of
+ * a `lock` or of a `want`, or null for the OPTION alone), and the OFFERs of the places that
+ * the report counts as bought by then (`bought`). A list that is not of that shape is none.
+ */
+export function betsIn(report) {
+  const isRecord = (each) => each !== null && typeof each === "object" && !Array.isArray(each);
+  const isClash = (each) => each === null || (isRecord(each) && (typeof each.lock === "string") !== (typeof each.want === "string"));
+  const isBet = (each) =>
+    isRecord(each) &&
+    typeof each.option === "string" &&
+    typeof each.offer === "string" &&
+    isClash(each.clashes_with) &&
+    Array.isArray(each.bought_by_then) &&
+    each.bought_by_then.every((place) => isRecord(place) && typeof place.offer === "string");
+  return casesIn(report).map((needed) =>
+    needed.flatMap((entry) => {
+      const bets = isRecord(entry) && Array.isArray(entry.bets) && entry.bets.every(isBet) && typeof entry.option === "string" ? entry.bets : [];
+      return bets.map((bet) => ({
+        option: entry.option,
+        place: bet.option,
+        offer: bet.offer,
+        clash: bet.clashes_with === null ? null : typeof bet.clashes_with.lock === "string" ? { lock: bet.clashes_with.lock } : { want: bet.clashes_with.want },
+        bought: [...new Set(bet.bought_by_then.map((place) => place.offer))],
+      }));
+    }),
+  );
 }
 
 /**

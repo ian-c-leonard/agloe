@@ -1224,6 +1224,61 @@ def test_pointing_ties_an_option_to_the_calendar_and_the_report(chromium: Browse
         assert found["rows"][0].endswith(": Blue Line to O'Hare, Alex and Sam")
 
 
+def test_an_option_says_on_the_page_when_its_length_can_first_be_known(chromium: Browser) -> None:
+    """The programme of the Skydeck comes out on Friday at nine. Sam has to buy a place before
+    that, so the report warns of a BET."""
+    with opened(chromium, EXAMPLES / "a-ticket" / "the-length-comes-out-on-friday.json") as page:
+        page.locator("#report .row").first.wait_for()
+        skydeck = page.locator("#options .item", has_text="Skydeck visit")
+        assert "How long it takes can first be known at 9:00 am on Friday 14 May 2027." in (
+            skydeck.text_content() or ""
+        )
+        # The list of what is open has the BET under its case, in the report's lines, and
+        # what the report says of the BETs that it looks for after the case.
+        under = page.locator("#open .open-more span").all_text_contents()
+        assert [line.split(":")[0] for line in under] == [
+            "Skydeck visit is a BET for Sam",
+            "If Skydeck visit takes longer than 1 h 55 min, Sam cannot take part in both Skydeck"
+            " visit and Lunch in the park. This holds with nothing else found out, and with these"
+            " places bought by then and no other place of an OFFER that has expired",
+            "At STAKE",
+        ]
+        after = page.locator("#open .open-also").first.text_content() or ""
+        assert after.startswith("The report looks for one kind of BET: ")
+        assert after.endswith("Other BETs may exist.")
+        # The case is one thing to decide, however many lines the report puts under it.
+        assert page.text_content("#contents .to") == "To do and to decide1"
+        # The FACT about the programme is about the OPTION: the case lights up its card.
+        page.locator("#open .entry.asked").hover()
+        lit(page, options=["Skydeck visit"])
+        # The first line of the BET is of the OFFER that the place is from and of the visit.
+        # It lights up with the DEADLINE of that OFFER, which is in the list too.
+        lines = page.locator("#open .open-more span")
+        lines.nth(0).hover()
+        found = lit(page, rights=["skydeck-tickets"], marks=["Skydeck visit"])
+        assert any(
+            row.strip().startswith("Skydeck visit is a BET for Sam") for row in found["rows"]
+        )
+        assert page.locator("#open .entry.due.lit").count() == 1
+        # The second says what Sam then misses: lunch, which a LOCK names Sam for.
+        lines.nth(1).hover()
+        lit(page, rights=["skydeck-tickets"], marks=["Skydeck visit", "Lunch in the park"])
+        # The third is of the OFFER alone.
+        lines.nth(2).hover()
+        lit(page, rights=["skydeck-tickets"], marks=[])
+        # The other way round: the OFFER lights up the three lines of the BET.
+        page.locator("#report").hover()
+        page.locator("#rights .entry", has_text="skydeck-tickets").hover()
+        page.wait_for_function(
+            "() => document.querySelectorAll('#open .open-more span.lit').length === 3"
+        )
+    # At 360 pixels the lines of the BET are no wider than the window.
+    story = EXAMPLES / "a-ticket" / "the-length-comes-out-on-friday.json"
+    with opened(chromium, story, wide=360, tall=700) as page:
+        page.locator("#open .open-more span").first.wait_for()
+        assert page.evaluate("() => document.documentElement.scrollWidth") == 360
+
+
 def test_pointing_at_an_option_lights_up_no_other_that_its_case_names(
     chromium: Browser, tmp_path: Path
 ) -> None:
@@ -1387,6 +1442,43 @@ def test_pointing_ties_a_booking_and_an_offer_to_the_report(chromium: Browser) -
         entries.nth(1).hover()
         found = lit(page, rights=["skydeck-tickets"], marks=[])
         assert said in found["rows"]
+
+
+def test_a_booking_says_on_its_card_what_cancelling_and_changing_cost(chromium: Browser) -> None:
+    """The room can be cancelled at no cost until Wednesday at six, and changed at no fee
+    until Tuesday at noon. It is Monday at nine."""
+    with opened(chromium, EXAMPLES / "the-room" / "a-change.json") as page:
+        page.locator("#report .row").first.wait_for()
+        page.locator("#rights .entry").first.wait_for()
+        # The part says which time the FILE states as the time now.
+        assert (page.text_content("#rights-says") or "").endswith(
+            " The FILE states the time now: 9:00 am (UTC-5) on Monday 10 May 2027."
+        )
+        room = page.locator("#rights .entry", has_text="room").first
+        assert room.locator(".entry-takes").all_text_contents() == [
+            "What cancelling costs: at first, nothing; from 6:00 pm (UTC-5) on Wednesday 12 May"
+            " 2027, 189.00 USD.",
+            "The fee for a change, apart from any difference in price: at first, nothing; from"
+            " 12:00 pm (UTC-5) on Tuesday 11 May 2027, 25.00 USD.",
+            # Which term holds at the time now is the report's to say.
+            "The report says that cancelling costs nothing now.",
+            "The report says that the fee for a change is nothing now, apart from any difference"
+            " in price.",
+            "In the plan: Alex uses it.",
+        ]
+        # The card is the drawing of the BOOKING: a DEADLINE of the report lights it up.
+        page.locator("#report .row", has_text="a term for cancelling room").hover()
+        lit(page, rights=["room"])
+        # The other way round: the card lights up each line of the report about the BOOKING.
+        page.locator("#calendar").hover()
+        room.hover()
+        found = lit(page, rights=["room"])
+        assert any("a term for cancelling room" in row for row in found["rows"])
+        assert any("a term for changes to room" in row for row in found["rows"])
+    # At 360 pixels the card is no wider than the window.
+    with opened(chromium, EXAMPLES / "the-room" / "a-change.json", wide=360, tall=700) as page:
+        page.locator("#rights .entry").first.wait_for()
+        assert page.evaluate("() => document.documentElement.scrollWidth") == 360
 
 
 def test_the_rights_have_the_edges_of_what_the_report_names(chromium: Browser) -> None:
@@ -2958,10 +3050,50 @@ def test_the_page_lists_what_is_open_above_everything_that_it_draws(
         # The other way round: pointing at the OFFER lights up the item.
         page.locator("#rights .entry", has_text="skydeck-tickets").hover()
         page.wait_for_function("() => document.querySelectorAll('#open .entry.lit').length === 1")
-        # With the keyboard on the item, the same is lit.
+        # With the keyboard on the item, the same is lit. A key makes it the keyboard that
+        # the reader used last: until then the page lights what the pointer is on, each time
+        # it draws. Home goes to the first drawing of the list, which is this item.
         page.locator("#report").hover()
         page.locator("#open .entry").focus()
+        page.keyboard.press("Home")
+        assert page.evaluate("() => document.activeElement.classList.contains('warned')")
         lit(page, marks=["Skydeck visit"], rights=["skydeck-tickets"])
+    # A DEADLINE that the report lists is in the list, after what is open, under what the
+    # report says of its DEADLINEs. It is a drawing of its OFFER, like its line of the report.
+    with opened(chromium, EXAMPLES / "a-ticket" / "the-offer-ends-on-thursday.json") as page:
+        page.locator("#report .row").first.wait_for()
+        page.locator("#open .entry.due").wait_for()
+        ticket, expiry = page.evaluate(rows)
+        assert (ticket["mark"], expiry["mark"]) == ("warned", "due")
+        assert expiry["says"] == [
+            "5:00 pm on Thursday 13 May 2027: skydeck-tickets, the OFFER for Skydeck visit,"
+            " expires. The chance to buy up to 2 places at 32.00 USD each ends."
+        ]
+        over = page.locator("#open .open-kind").last.text_content() or ""
+        assert over.split("\n") == [
+            "This report uses 9:00 am on Monday 10 May 2027 as the time now (times in"
+            " America/Chicago). The FACT today states it.",
+            "DEADLINEs after that time, earliest first:",
+        ]
+        # The DEADLINE is no thing that is open: the purchase is, and the link counts it.
+        assert page.text_content("#contents .to") == "To do and to decide1"
+        # Pointing at it lights up the OFFER, its line of the report, and the purchase that
+        # is still to make from that OFFER.
+        page.locator("#open .entry.due").hover()
+        found = lit(page, rights=["skydeck-tickets"])
+        assert any(
+            row.strip().startswith("5:00 pm on Thursday 13 May 2027") for row in found["rows"]
+        )
+        assert page.locator("#open .entry.lit").count() == 2
+        # The other way round: pointing at the OFFER lights up its DEADLINE in the list.
+        page.locator("#report").hover()
+        page.locator("#rights .entry", has_text="skydeck-tickets").hover()
+        page.wait_for_function("() => document.querySelector('#open .entry.due.lit') !== null")
+        # The keyboard reaches the DEADLINE after the purchase, and lights up the same.
+        page.locator("#open .entry.warned").focus()
+        page.keyboard.press("ArrowDown")
+        assert page.evaluate("() => document.activeElement.classList.contains('due')")
+        lit(page, rights=["skydeck-tickets"])
     # Before the report comes, nothing says what is open, and the page has no such list.
     path = tmp_path / "trip.json"
     path.write_bytes((EXAMPLES / "flight-home" / "works.json").read_bytes())

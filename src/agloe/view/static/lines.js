@@ -13,7 +13,7 @@
 //
 // Nothing here judges a TRIP. It finds what the report already says, line by line.
 
-import { KINDS_OF_TERMS, boughtIn, cappedIn, casesIn, listed, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans } from "./named.js";
+import { KINDS_OF_TERMS, betsIn, boughtIn, cappedIn, casesIn, listed, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans } from "./named.js";
 
 /**
  * A line that shows one step of a plan: "  2:00 pm to 3:00 pm: Museum visit, Alex and Sam". A
@@ -67,6 +67,10 @@ const BUDGETS = " The BUDGETs of this FILE:";
 const MEETS = "Who meets the requirements:";
 /** How the line starts that is above the records that rule out every plan. */
 const CONFLICT = /^These .+ rule out every plan/;
+/** What the first line of a BET says after the name of its OPTION. */
+const A_BET = / (?:is|might be) a BET for /;
+/** How the second line of a BET starts: what a longer length does. */
+const THEN = /^(?:If|In that case, if) /;
 /** How a line starts that says what the lines marked "!" under the steps of a plan mean. */
 const EXPLAINS = "WARNING: ";
 /**
@@ -244,6 +248,58 @@ export function lines(text, report, trip) {
     }
     if (together.length === things.length && things.every((id) => known.has(id))) together.forEach((each, n) => (each.about = [`object:${things[n]}`]));
   });
+  // The BETs of a case come last under its line, three lines for each: who has to buy a
+  // place before the length can be known, what a longer length does, and the STAKE. The
+  // first names the OFFER that the plan takes the place from, and the third names it again.
+  // The second names the OFFER of each place that the report counts as bought. They are
+  // tied only where the lines under the case hold as many BETs as the report as JSON has
+  // for it, three lines for each, in its order, and each line names what the JSON names
+  // for its BET. The first two both name the OPTION that the place is for and the OPTION
+  // whose length the BET turns on, which can be two OPTIONs: each is about both. The first
+  // is also about the OFFER. The second is also about what the PERSON then misses, and
+  // about the OFFERs of the places counted as bought. The third is about the OFFER. An
+  // OPTION is the step that it is, or itself where the TRIP has no step for it.
+  const thingOf = (option) => {
+    const at = trip === null ? -1 : trip.steps.findIndex((each) => each.option === option);
+    return at < 0 ? `option:${option}` : String(at);
+  };
+  // What a LOCK names is the OPTION that has the LOCK among its records.
+  const missed = (clash) => {
+    if (clash === null) return [];
+    if (clash.want !== undefined) return [`want:${clash.want}`];
+    const locked = trip === null ? undefined : trip.options.find((each) => each.records.includes(clash.lock));
+    return locked === undefined ? [] : [thingOf(locked.id)];
+  };
+  const bets = betsIn(report);
+  found.forEach((line, at) => {
+    const mine = line.case === null ? [] : (bets[line.case] ?? []);
+    if (!mine.length) return;
+    const below = [];
+    for (let next = at + 1; next < found.length && found[next].under === line.case; next += 1) below.push(found[next]);
+    const last = below.slice(-3 * mine.length);
+    if (last.length !== 3 * mine.length || !last.every((each) => free(each) && !each.about.length)) return;
+    // No other line under the case starts a BET: the words have as many as the JSON.
+    if (below.filter((each) => A_BET.test(each.text)).length !== mine.length) return;
+    const words = last.map((each) => each.text.trimStart());
+    const named = mine.every((bet, n) => {
+      const [first, second, stake] = words.slice(3 * n, 3 * n + 3);
+      return (
+        A_BET.test(first) &&
+        first.includes(` This plan takes the place from ${bet.offer}, which expires at `) &&
+        THEN.test(second) &&
+        bet.bought.every((offer) => second.includes(` from ${offer}`)) &&
+        stake === `At STAKE: unknown. The FILE states no terms for cancelling a place of ${bet.offer}.`
+      );
+    });
+    if (!named) return;
+    mine.forEach((bet, n) => {
+      const [first, second, stake] = last.slice(3 * n, 3 * n + 3);
+      const both = [thingOf(bet.place), thingOf(bet.option)];
+      first.about = [...new Set([`offer:${bet.offer}`, ...both])];
+      second.about = [...new Set([...both, ...missed(bet.clash), ...bet.bought.map((offer) => `offer:${offer}`)])];
+      stake.about = [`offer:${bet.offer}`];
+    });
+  });
   // The money of a plan. One line names the BOOKINGs that state no payment: it is about each
   // of them. Under their heading, one line for each currency sums what the plan pays in it:
   // it is about each OFFER that the plan still buys a place of at a price in that currency.
@@ -410,6 +466,11 @@ export function lines(text, report, trip) {
  * and what cancelling costs. `also` holds all of that: each paragraph up to that part, or to
  * the end of a report that has none, as the list of its lines.
  *
+ * In `deadlines`: the DEADLINEs that the report lists in its last part, or null where it
+ * lists none. `over` holds what the report says above them, line by line: which time it
+ * takes as the time now, and the line over the list. Where the FILE does not state the time
+ * now, one line says both. `lines` holds the line of each DEADLINE.
+ *
  * A line that is said again is `says`, its words without the space around them, `about`,
  * what the line is about as the page names things, and `inset`, whether the report sets it
  * in. `whole` says that every line which looks like a warning is tied to its step. Where it
@@ -454,7 +515,13 @@ export function statedIn(tied) {
   }
   const whole = tied.every((line) => line.warns || !WARNING.test(line.text));
   const explains = tied.flatMap((line) => (line.text.startsWith(EXPLAINS) ? [line.text] : []));
-  return { heading: cases.length > 1 && heading !== undefined ? heading.text : null, cases, under, also, charged, records, conflict: over < 0 ? null : tied[over].text, warnings, explains, whole };
+  // The DEADLINEs are under their one heading in the last part of the report, set in. The
+  // line that opens that part says which time the report takes as the time now.
+  const heads = tied.flatMap((line, at) => (at >= ends && DEADLINES.test(line.text) ? [at] : []));
+  const due = [];
+  for (let at = heads[0] + 1; heads.length === 1 && at < tied.length && tied[at].text.startsWith("  "); at += 1) due.push(said(tied[at]));
+  const deadlines = heads.length === 1 ? { over: [...new Set([tied[ends].text, tied[heads[0]].text])], lines: due } : null;
+  return { heading: cases.length > 1 && heading !== undefined ? heading.text : null, cases, under, also, charged, records, conflict: over < 0 ? null : tied[over].text, warnings, explains, whole, deadlines };
 }
 
 /**

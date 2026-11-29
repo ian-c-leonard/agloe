@@ -3950,8 +3950,12 @@ def scheduled(
 
 
 def _who_takes_part(file: File, world: World) -> Iterator[tuple[tuple[str, ...], ...]]:
-    """Every choice of PERSONs for every OPTION that honors the LOCKs, fewest PERSONs first."""
-    people = [person.id for person in file.persons]
+    """Every choice of PERSONs for every OPTION that honors the LOCKs, fewest PERSONs first.
+
+    A PERSON whom ``stays_out`` names is in no choice.
+    """
+    left_out = stays_out(file)
+    people = [person.id for person in file.persons if person.id not in left_out]
     choices: list[list[tuple[str, ...]]] = []
     for option in file.options:
         must = {
@@ -3964,6 +3968,30 @@ def _who_takes_part(file: File, world: World) -> Iterator[tuple[tuple[str, ...],
             [group for group in groups if must.issubset(group) and (can_happen or not group)]
         )
     return _fewest_first(choices)
+
+
+def stays_out(file: File) -> frozenset[str]:
+    """The PERSONs who take part in nothing in any plan that a search has to look at.
+
+    They are the PERSONs of whom the TRIP asks nothing: no LOCK names them, and no WANT is
+    a must for them. In a FILE with no CAPABILITY and no OBJECT, such a PERSON helps nobody
+    by taking part. Take a plan that works and take the PERSON out of every OPTION and
+    every WAY. Everybody else does what they did, at the same times. No LOCK and no must is
+    about the PERSON, so each is honored as before. Each place they took is free, and what
+    they paid is not spent, so the rights and the caps hold as before. An OPTION that only
+    they were in does not happen, and nothing else needs it: only an OBJECT is moved by an
+    OPTION that nobody else is in. So the plan still works, with PERSONs taking part fewer
+    times. A search looks for a plan that works, and shows one in which PERSONs take part
+    the fewest times: it loses nothing by leaving the PERSON out.
+
+    With a CAPABILITY or an OBJECT in the FILE, nobody is named: a PERSON can drive for
+    the others, or bring them something.
+    """
+    if file.capabilities or file.objects:
+        return frozenset()
+    asked = {person for lock in file.locks for person in lock.persons}
+    asked.update(person for want in file.wants for person in want.musts)
+    return frozenset(person.id for person in file.persons if person.id not in asked)
 
 
 def _orders(

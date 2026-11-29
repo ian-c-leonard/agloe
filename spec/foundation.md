@@ -164,18 +164,18 @@ Starter WANTs are never hidden rules; they sit in the FILE like any other WANT. 
 
 Each rule below is followed by a formal sketch, a first step toward codifying it.
 
-**F1. BET.** An OPTION is a BET when it must be committed before the FACT that decides whether it works becomes known. The report names the DEADLINE, the missing FACT and the STAKE. A BET never makes a TRIP INFEASIBLE. If the FACT becomes known before the DEADLINE, there is no BET: wait.
+**F1. BET.** An OPTION is a BET when it must be committed before the FACT that decides whether it works becomes known. The report names the DEADLINE, the missing FACT and the STAKE. A BET never makes a TRIP INFEASIBLE. If the FACT can be known before the DEADLINE, there is no BET on that FACT.
 *Serves:* self-explaining, whole-lifecycle. *Source:* value of information (Howard, 1966), for further reading only: it assumes probabilities the FILE does not hold.
 
 ```
 BET exists when:
-  an OPTION must be committed by DEADLINE
-  AND a FACT deciding whether it works becomes known at ARRIVAL
-  AND ARRIVAL > DEADLINE
+  an OPTION must be committed before DEADLINE
+  AND a FACT deciding whether it works can first be known at ARRIVAL
+  AND ARRIVAL >= DEADLINE
 STAKE = what is lost if the FACT goes badly
         (from the OFFER or BOOKING terms; unknown if unstated)
 A BET never makes the TRIP INFEASIBLE.
-If ARRIVAL <= DEADLINE: no BET. Advice: wait.
+If ARRIVAL < DEADLINE: no BET on this FACT.
 ```
 
 **F2. ROBUST and RECOVERABLE.** An ITINERARY is ROBUST if every start time can be fixed now and it still works however long the CONTINGENT durations, such as traffic, turn out. It is RECOVERABLE if, when any one BOOKING it relies on fails, a FEASIBLE ITINERARY exists within a stated number of changes, set by a SETTING. The report warns when a FEASIBLE TRIP is not ROBUST or not RECOVERABLE.

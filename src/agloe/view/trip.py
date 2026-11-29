@@ -27,7 +27,9 @@ report writes it.
 
 The page is sent every OPTION of the FILE too, whether or not a LOCK names it or a plan uses
 it: where it is, when the FILE says it starts, how long it takes, how early people must be
-there, and whom a LOCK names for it. What the FILE does not say is sent as nothing.
+there, and whom a LOCK names for it. What the FILE does not say is sent as nothing. For
+each of the three it is sent the first time at which anybody can know it, where a FACT
+states that time.
 
 The page is sent each FACT about where a PERSON starts from. A PERSON with no such FACT has
 none here: nobody has said where they are before the TRIP.
@@ -37,8 +39,11 @@ take it in both directions, and how long it takes. It is sent each FACT that the
 every way of some travel: from which PLACE, to which, and within which span of time.
 
 The page is sent what the FILE says of the rights to each OPTION: whether a PERSON needs a
-right to take part, each BOOKING with the PERSONs it covers and what it paid, each OFFER with
-its places and the price of one, and the FACT that the FILE lists every right to the OPTION.
+right to take part, each BOOKING with the PERSONs it covers, what it paid and its terms for
+cancelling and for changing, each OFFER with its places and the price of one, and the FACT
+that the FILE lists every right to the OPTION. It is sent the time now, where a FACT states
+it: which term of a BOOKING holds, and whether an OFFER has expired, turns on it. Which
+DEADLINEs are still to come, and what cancelling costs now, is for the COMPILER to say.
 Who uses which right in a plan is for the COMPILER to say, and the page reads it from the
 report. The page is sent the BUDGETs of the FILE: the PERSONs who may draw on each, the
 currencies it holds, and each cap on what the TRIP spends from it.
@@ -76,11 +81,12 @@ from datetime import date, datetime, timedelta
 from typing import cast
 
 from agloe import report as reports
-from agloe.answers import Answer, Report
+from agloe.answers import KINDS_OF_TERMS, Answer, Report
 from agloe.file import (
     Complete,
     Duration,
     File,
+    KnownFrom,
     Money,
     NeedsRight,
     Start,
@@ -120,7 +126,9 @@ _TRIP: _Shape = {
     "budgets": list,
     "capabilities": list,
     "objects": list,
+    "now": (dict, _NONE),
 }
+_NOW: _Shape = {"record": str, "at": str}
 _WAY: _Shape = {
     "id": str,
     "name": str,
@@ -147,9 +155,13 @@ _OPTION: _Shape = {
     "any_time": bool,
     "length": (dict, _NONE),
     "margin": (int, _NONE),
+    "known_from": dict,
     "locked": list,
     "records": list,
 }
+# What a FACT can say is first known at a time: when an OPTION starts, how long it takes, and
+# how early people must be there.
+_KNOWN_FROM: _Shape = {"start": (dict, _NONE), "duration": (dict, _NONE), "cutoff": (dict, _NONE)}
 _LENGTH: _Shape = {"shortest": int, "longest": int, "contingent": bool}
 _WANT: _Shape = {
     "id": str,
@@ -176,7 +188,10 @@ _BOOKING: _Shape = {
     "objects": list,
     "names": dict,
     "paid": (dict, _NONE),
+    "terms": dict,
 }
+_TERMS: _Shape = {"cancelling": list, "changing": list}
+_TERM: _Shape = {"since": (str, _NONE), "costs": (list, _NONE), "refused": bool}
 _PAID: _Shape = {"amount": str, "currency": str, "budget": (str, _NONE), "by": (str, _NONE)}
 _BUDGET: _Shape = {
     "id": str,
@@ -333,6 +348,8 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
     # So are the two ends of each span in which the FILE lists every way of some travel.
     listed = [fact for fact in file.facts if isinstance(fact, Complete)]
     times += [moment for fact in listed for moment in (fact.earliest, fact.latest)]
+    # And each time at which something about an OPTION can first be known.
+    times += [fact.at for fact in file.facts if isinstance(fact, KnownFrom)]
     held = [
         moment
         for step in steps
@@ -456,6 +473,9 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
             "budgets": _budgets(file),
             "capabilities": _capabilities(file, names),
             "objects": _objects(file, names),
+            # The time now, where a FACT states it, in the words of a report and with its
+            # offset from UTC. It says which OFFERs have expired and which terms hold.
+            "now": _now(file),
         }
     except Unwritable:
         return None
@@ -469,14 +489,19 @@ def _said_of(
     ``start`` is the time that the FILE states. ``any_time`` says that the FILE lets it start
     at any time, which is not a time. With neither, the FILE does not say when it starts.
     ``length`` is how long it takes. ``margin`` is how many seconds before its start people
-    must be there. Each is None where the FILE is silent.
+    must be there. Each is None where the FILE is silent. ``known_from`` holds, for each of
+    the three, the first time at which anybody can know it, where a FACT states that time.
     """
     margin = file.cutoff(option)
+    known = {what: file.known_from(option, what) for what in ("start", "duration", "cutoff")}
     return {
         "start": time(None if stated is None else stated.at),
         "any_time": stated is not None and stated.at is None,
         "length": _length(file.duration(option)),
         "margin": None if margin is None else margin.margin,
+        "known_from": {
+            what: time(None if fact is None else fact.at) for what, fact in known.items()
+        },
     }
 
 
@@ -591,6 +616,27 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
                             **_money(booking.paid.money),
                             "budget": booking.paid.budget,
                             "by": booking.paid.by,
+                        },
+                        # Its terms for cancelling and for changing, each kind in the order
+                        # of time. A term holds from ``since``, in the words of a report and
+                        # with its offset from UTC. None: from when the BOOKING was made.
+                        # ``costs`` is what cancelling costs while it holds, or the fee for a
+                        # change: one amount for each currency. Empty: nothing. None: the
+                        # FILE does not say. ``refused``: the seller accepts none.
+                        "terms": {
+                            kind: [
+                                {
+                                    "since": None
+                                    if term.since is None
+                                    else reports.Clock(file.zone, True).moment(term.since),
+                                    "costs": None
+                                    if term.costs is None
+                                    else [_money(each) for each in term.costs],
+                                    "refused": term.refused,
+                                }
+                                for term in booking.terms(kind)
+                            ]
+                            for kind in KINDS_OF_TERMS
                         },
                     }
                     for booking in bookings
@@ -1032,6 +1078,14 @@ def _bound(file: File, at: int, days: list[_Day], closes: bool, offsets: bool) -
     return {**_time(file, at, offsets), "day": None, "second": None}
 
 
+def _now(file: File) -> Trip | None:
+    """The time now that a FACT of the FILE states, with that FACT, or None where none does."""
+    now = file.now()
+    if now is None:
+        return None
+    return {"record": now.id, "at": reports.Clock(file.zone, True).moment(now.at)}
+
+
 def holds(trip: object) -> bool:
     """Whether this is a TRIP as ``shown`` gives it: all that the page reads, and no more."""
     if not _fits(trip, _TRIP):
@@ -1075,7 +1129,18 @@ def holds(trip: object) -> bool:
         and _are_rights(sent["rights"], persons, options, budgets, _object_ids(sent["objects"]))
         and _are_capabilities(sent["capabilities"], persons, options)
         and _are_objects(sent["objects"], persons, places, options)
+        and _is_the_time_now(sent["now"])
     )
+
+
+def _is_the_time_now(now: object) -> bool:
+    """Whether this is the time now of such a TRIP: its FACT and the time in words, or None."""
+    if now is None:
+        return True
+    if not _fits(now, _NOW):
+        return False
+    said = cast("dict[str, str]", now)
+    return bool(said["record"].strip()) and bool(said["at"].strip())
 
 
 def _the_options(
@@ -1104,6 +1169,11 @@ def _the_options(
         ):
             return None
         if not _is_a_length(length):
+            return None
+        known = said["known_from"]
+        if not _fits(known, _KNOWN_FROM) or not all(
+            at is None or _is_a_time(at) for at in cast("dict[str, object]", known).values()
+        ):
             return None
         ids.append(said["id"])
     return _all_different(ids)
@@ -1297,6 +1367,8 @@ def _are_rights(
                 return False
             if not _is_a_payment(stated["paid"], persons, budgets):
                 return False
+            if not _are_terms(stated["terms"]):
+                return False
             ids.append(stated["id"])
         for offer in cast("list[object]", said["offers"]):
             if not _fits(offer, _OFFER):
@@ -1325,6 +1397,40 @@ def _are_rights(
         which.append(said["option"])
     found = _all_different(which)
     return found is not None and found <= options and _all_different(ids) is not None
+
+
+def _are_terms(terms: object) -> bool:
+    """Whether these are the terms of a BOOKING, of each kind, as such a TRIP holds them.
+
+    Only the first term of a kind can hold from when the BOOKING was made. A term states
+    what it costs as amounts of money, one for each currency and none of nothing, or states
+    no cost. A term that says that the seller accepts none states no cost.
+    """
+    if not _fits(terms, _TERMS):
+        return False
+    for of_a_kind in cast("dict[str, list[object]]", terms).values():
+        for place, term in enumerate(of_a_kind):
+            if not _fits(term, _TERM):
+                return False
+            said = cast("dict[str, object]", term)
+            since, costs = said["since"], cast("list[object] | None", said["costs"])
+            if (since is None and place > 0) or (
+                since is not None and not cast("str", since).strip()
+            ):
+                return False
+            if said["refused"] and costs is not None:
+                return False
+            if costs is not None:
+                if not all(each is not None and _is_money(each) for each in costs):
+                    return False
+                amounts = cast("list[dict[str, str]]", costs)
+                currencies = [each["currency"] for each in amounts]
+                if len(set(currencies)) != len(currencies):
+                    return False
+                # A cost of nothing is an empty list: no amount of nothing is among them.
+                if any(float(each["amount"]) == 0 for each in amounts):
+                    return False
+    return True
 
 
 def _is_money(money: object) -> bool:

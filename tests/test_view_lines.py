@@ -41,6 +41,7 @@ from tests.stories import (
     starts_from,
     trip,
 )
+from tests.test_bets import the_driver
 from tests.test_offers_for_objects import a_crossing, car_deck, two_trains
 
 FILES = sorted(
@@ -297,6 +298,206 @@ def test_a_line_that_says_who_buys_a_place_is_tied_to_the_offer() -> None:
     (late,) = lines_of([asked_of(EXAMPLES / "flight-home" / "works-but-risky.json")])
     assert any(line["warns"] for line in late)
     assert all(line["about"] == [] for line in late)
+
+
+def bet_lines(found: list[Line]) -> list[Line]:
+    """The lines that a report has for its BETs, three for each, in its order."""
+    starts = (" is a BET for ", " might be a BET for ")
+    at = [n for n, line in enumerate(found) if any(each in line["text"] for each in starts)]
+    return [line for n in at for line in found[n : n + 3]]
+
+
+def test_the_lines_of_a_bet_are_tied_to_the_offer_and_the_options_that_they_name() -> None:
+    """Sam has to buy a place for the Skydeck before anybody can know how long the visit
+    takes. If it takes long, Sam misses lunch, which a LOCK names Sam for."""
+    asked = asked_of(EXAMPLES / "a-ticket" / "the-length-comes-out-on-friday.json")
+    (found,) = lines_of([asked])
+    first, second, stake = bet_lines(found)
+    steps = [step["option"] for step in asked["trip"]["steps"]]
+    skydeck, lunch = str(steps.index("skydeck")), str(steps.index("lunch"))
+    # The first line names the OFFER that the plan takes the place from, and the OPTION
+    # that the place is for.
+    assert first["text"].lstrip().startswith("Skydeck visit is a BET for Sam: ")
+    assert first["about"] == ["offer:skydeck-tickets", skydeck]
+    # The second says what a longer visit does: Sam cannot be at lunch too. It names the
+    # places that the report counts as bought.
+    assert second["text"].lstrip().startswith("If Skydeck visit takes longer than 1 h 55 min, ")
+    assert second["about"] == [skydeck, lunch, "offer:skydeck-tickets"]
+    # The third is about what cancelling a place of that OFFER costs.
+    assert stake["text"].lstrip().startswith("At STAKE: unknown. ")
+    assert stake["about"] == ["offer:skydeck-tickets"]
+    # Each is a line under its case, and of no step and no record itself.
+    assert all(
+        (line["under"], line["step"], line["record"]) == (0, None, None)
+        for line in (first, second, stake)
+    )
+    # The case itself is tied as before, and the paragraph after the cases to nothing.
+    (case,) = [line for line in found if line["case"] == 0]
+    assert case["about"] == []
+    (looks,) = [line for line in found if line["text"].startswith("The report looks for one")]
+    assert (looks["about"], looks["under"]) == ([], None)
+    # A BET that only might be one is tied in the same way.
+    (found,) = lines_of(
+        [asked_of(EXAMPLES / "a-ticket" / "nobody-said-when-the-length-comes-out.json")]
+    )
+    first, second, stake = bet_lines(found)
+    assert first["text"].lstrip().startswith("Skydeck visit might be a BET for Sam: ")
+    assert [line["about"] for line in (first, second, stake)] == [
+        ["offer:skydeck-tickets", skydeck],
+        [skydeck, lunch, "offer:skydeck-tickets"],
+        ["offer:skydeck-tickets"],
+    ]
+
+
+def test_the_lines_of_a_bet_are_tied_only_where_the_words_and_the_json_agree() -> None:
+    """The ties come from the report as JSON. Where the words name another OFFER, or have
+    another number of lines, the lines stay as they are and are tied to nothing."""
+    asked = asked_of(EXAMPLES / "a-ticket" / "the-length-comes-out-on-friday.json")
+    bets = asked["report"]["missing"][0][0]["bets"]
+    assert len(bets) == 1
+
+    def with_bets(other: Any) -> dict[str, Any]:
+        entry = {**asked["report"]["missing"][0][0], "bets": other}
+        return {**asked, "report": {**asked["report"], "missing": [[entry]]}}
+
+    odd: list[Any] = [
+        # The JSON names another OFFER than the words.
+        [{**bets[0], "offer": "skydeck-desk"}],
+        # The JSON has two BETs, and the words have three lines.
+        [bets[0], bets[0]],
+        # The JSON has none, or something that is no BET.
+        [],
+        "skydeck-tickets",
+        [{"offer": "skydeck-tickets"}],
+        [{**bets[0], "clashes_with": "lunch"}],
+        [{**bets[0], "bought_by_then": "skydeck-tickets"}],
+    ]
+    for other in odd:
+        (found,) = lines_of([with_bets(other)])
+        assert [line["about"] for line in bet_lines(found)] == [[], [], []], other
+    # The words lose the line about the STAKE: two lines are no BET.
+    text = asked["text"]
+    stake = next(line for line in text.split("\n") if line.lstrip().startswith("At STAKE: "))
+    (found,) = lines_of([{**asked, "text": text.replace(stake + "\n", "")}])
+    assert all(line["about"] == [] for line in found if line["under"] == 0)
+    # Each thing that makes three lines the lines of this BET, changed alone: the first line
+    # does not say that it is a BET, it names another OFFER, or the third names another.
+    for was, now in (
+        (" is a BET for ", " is a risk for "),
+        (" takes the place from skydeck-tickets, which", " takes the place from the desk, which"),
+        (" a place of skydeck-tickets.", " a place of the desk."),
+    ):
+        assert text.count(was) == 1, was
+        (found,) = lines_of([{**asked, "text": text.replace(was, now)}])
+        under = [line for line in found if line["under"] == 0]
+        assert len(under) == 3 and all(line["about"] == [] for line in under), was
+    # The second line does not start as the line that says what a longer length does.
+    was = " If Skydeck visit takes longer than "
+    assert text.count(was) == 1
+    (found,) = lines_of(
+        [{**asked, "text": text.replace(was, " When Skydeck visit takes longer than ")}]
+    )
+    assert all(line["about"] == [] for line in found if line["under"] == 0)
+    # The words have two whole BETs under the case, where the JSON has one: one of them is a
+    # BET that the JSON does not name, and nothing says which.
+    said = text.split("\n")
+    at = next(n for n, line in enumerate(said) if " is a BET for " in line)
+    whole = "\n".join(said[at : at + 3]) + "\n"
+    assert whole.endswith(stake + "\n")
+    (found,) = lines_of([{**asked, "text": text.replace(whole, whole + whole)}])
+    under = [line for line in found if line["under"] == 0]
+    assert len(under) == 6 and all(line["about"] == [] for line in under)
+    # The line that says it is a BET is the second of the three, and not the first.
+    moved = text.replace(" is a BET for ", " is a risk for ").replace(
+        " If Skydeck visit takes longer than ",
+        " If Skydeck visit is a BET for now and takes longer than ",
+    )
+    (found,) = lines_of([{**asked, "text": moved}])
+    under = [line for line in found if line["under"] == 0]
+    assert len(under) == 3 and all(line["about"] == [] for line in under)
+    # The second line names another OFFER for the place that the report counts as bought.
+    was = " from skydeck-tickets for 32.00 USD"
+    assert text.count(was) == 1
+    (found,) = lines_of([{**asked, "text": text.replace(was, " from the desk for 32.00 USD")}])
+    assert all(line["about"] == [] for line in found if line["under"] == 0)
+    # What the PERSON then misses comes from the report as JSON: a must is that WANT, and
+    # nothing is the OPTION alone.
+    for clash, expected in (
+        ({"want": "see-the-view", "person": "sam"}, ["want:see-the-view"]),
+        (None, []),
+    ):
+        (found,) = lines_of([with_bets([{**bets[0], "clashes_with": clash}])])
+        second = bet_lines(found)[1]
+        assert second["about"] == [second["about"][0], *expected, "offer:skydeck-tickets"], clash
+
+
+def ties_of(asked: dict[str, Any]) -> list[list[str]]:
+    """What each line of each BET of a report is of, worked out from the report as JSON and
+    from the TRIP as the view sends it: three lists for each BET, in the report's order."""
+    trip = asked["trip"]
+    steps = [step["option"] for step in trip["steps"]]
+
+    def thing(option: str) -> str:
+        return str(steps.index(option)) if option in steps else f"option:{option}"
+
+    def once(things: list[str]) -> list[str]:
+        return list(dict.fromkeys(things))
+
+    expected: list[list[str]] = []
+    for case in asked["report"].get("missing", []):
+        for entry in case:
+            for bet in entry.get("bets", []):
+                offer, clash = f"offer:{bet['offer']}", bet["clashes_with"]
+                both = [thing(bet["option"]), thing(entry["option"])]
+                missed: list[str] = []
+                if clash is not None and "want" in clash:
+                    missed = [f"want:{clash['want']}"]
+                elif clash is not None:
+                    missed = [
+                        thing(option["id"])
+                        for option in trip["options"]
+                        if clash["lock"] in option["records"]
+                    ]
+                bought = [f"offer:{place['offer']}" for place in bet["bought_by_then"]]
+                expected += [once([offer, *both]), once([*both, *missed, *bought]), [offer]]
+    return expected
+
+
+def test_a_bet_about_two_options_is_tied_to_both_on_both_lines() -> None:
+    """Only Alex can drive Sam to the boat, and Alex has a briefing first, of unknown length.
+    Sam's place on the boat is the BET, and the length is the briefing's: both lines name
+    the boat and the briefing."""
+    asked = asked_about(the_driver())
+    (found,) = lines_of([asked])
+    first, second, stake = bet_lines(found)
+    assert first["text"].lstrip().startswith("boat is a BET for sam: ")
+    assert "how long briefing takes can first be known at" in first["text"]
+    assert second["text"].lstrip().startswith("If briefing takes longer than ")
+    steps = [step["option"] for step in asked["trip"]["steps"]]
+    boat, briefing = str(steps.index("boat")), str(steps.index("briefing"))
+    (offer,) = offers_of(stake)
+    assert first["about"] == [f"offer:{offer}", boat, briefing]
+    assert second["about"][:2] == [boat, briefing]
+    assert stake["about"] == [f"offer:{offer}"]
+    assert [line["about"] for line in (first, second, stake)] == ties_of(asked)
+
+
+def test_every_example_ties_the_lines_of_its_bets() -> None:
+    """For every example with a BET: three lines for each BET of the report as JSON, each of
+    exactly what the report as JSON names for that BET."""
+    seen = 0
+    for path in sorted(EXAMPLES.rglob("*.json")):
+        if path.name.endswith(".expected.json"):
+            continue
+        expected = json.loads(path.with_suffix("").with_suffix(".expected.json").read_text())
+        if not any(entry.get("bets") for case in expected.get("missing", []) for entry in case):
+            continue
+        asked = asked_of(path)
+        (found,) = lines_of([asked])
+        ties = ties_of(asked)
+        seen += len(ties) // 3
+        assert [line["about"] for line in bet_lines(found)] == ties, path.name
+    assert seen >= 2
 
 
 def test_a_line_about_who_buys_is_tied_whatever_the_travelers_are_called() -> None:
