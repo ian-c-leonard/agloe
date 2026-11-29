@@ -93,7 +93,7 @@ def reports(file: File, ahead: bool = True) -> Iterator[Answer | Report]:
         asked: _Asked = {}
         for report in answers.reports(
             file,
-            shown,
+            lambda left, world: shown(left, world, asked),
             lambda left, world: works(left, world, asked),
             lambda left: can_work(left, asked),
             ahead,
@@ -108,12 +108,23 @@ def reports(file: File, ahead: bool = True) -> Iterator[Answer | Report]:
         yield from rest
 
 
-def shown(file: File, world: World) -> Itinerary | None:
-    """The ITINERARY that "Which ITINERARY is shown" puts first in this world, or None."""
+def shown(file: File, world: World, asked: _Asked | None = None) -> Itinerary | None:
+    """The ITINERARY that "Which ITINERARY is shown" puts first in this world, or None.
+
+    Where an OPTION has windows, the plain question is asked first: does anything work?
+    A window makes that a matter of fitting OPTIONs into stretches of time, and the model
+    of the plain question says outright that no two OPTIONs of a PERSON overlap. So it
+    proves much sooner that nothing fits: ten sights of two hours, each open on three days
+    from 10:00 am to 5:00 pm, took a tenth of a second there and four minutes here. With
+    no window the question is not asked: it would be one more model for nothing.
+    ``asked`` is as for ``can_work``.
+    """
     world = _with_the_ways_that_can_start(file, world)
     if reference.passed_by_the_bookings(file, world):
         return None
     if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
+        return None
+    if any(terms.windows for terms in world.terms.values()) and not works(file, world, asked):
         return None
     learned: list[_Learned] = []
     while True:

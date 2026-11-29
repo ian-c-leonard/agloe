@@ -4898,20 +4898,32 @@ def _timings(
         all_gaps = [*gaps, *more] if more else gaps
         if more and _goes_round(count, all_gaps):
             continue
+
+        def inside(chosen: Sequence[_Limits]) -> tuple[dict[int, int], dict[int, int]]:
+            """The limits on each start with these windows for the first OPTIONs that have any."""
+            earliest, latest = dict(not_before), dict(no_later)
+            for (node, _), (first, last) in zip(windowed, chosen, strict=False):
+                if first is not None:
+                    earliest[node] = max(first, earliest.get(node, first))
+                if last is not None:
+                    latest[node] = min(last, latest.get(node, last))
+            return earliest, latest
+
+        def can_hold(
+            chosen: Sequence[_Limits], gaps: list[tuple[int, int, int]] = all_gaps
+        ) -> bool:
+            """Whether some start times keep the gaps of this order inside these windows."""
+            return _times(count, gaps, fixed, *inside(chosen)) is not None
+
         # Every choice of a window for each such OPTION, in the FILE's order of OPTIONs with
         # the last one changing first. With each, every choice of an opening for each WAY.
-        in_windows = product(*(limits for _, limits in windowed))
-        for inside, choice in product(in_windows, product(*openings)):
-            earliest, latest = dict(not_before), dict(no_later)
-            if any(limits is None for limits in inside):
-                continue  # a window that cannot hold its OPTION, however it is timed
-            for (node, _), limits in zip(windowed, inside, strict=True):
-                if limits is None:
-                    continue
-                if limits[0] is not None:
-                    earliest[node] = max(limits[0], earliest.get(node, limits[0]))
-                if limits[1] is not None:
-                    latest[node] = min(limits[1], latest.get(node, limits[1]))
+        in_turn_they_fall = (
+            (chosen, choice)
+            for chosen in choices_of_windows([limits for _, limits in windowed], can_hold)
+            for choice in product(*openings)
+        )
+        for chosen, choice in in_turn_they_fall:
+            earliest, latest = inside(chosen)
             for (node, spans), opening in zip(ruled_out, choice, strict=True):
                 if opening is None:
                     continue
@@ -4942,7 +4954,38 @@ def _timings(
         yield first[1]
 
 
-def start_limits(window: Window, lasts: int | None) -> tuple[int | None, int | None] | None:
+type _Limits = tuple[int | None, int | None]  # the earliest and the latest start in a window
+
+
+def choices_of_windows(
+    windows: Sequence[Sequence[_Limits | None]], can_hold: Callable[[Sequence[_Limits]], bool]
+) -> Iterator[tuple[_Limits, ...]]:
+    """One window for each OPTION that has windows, in every combination that can matter.
+
+    ``windows`` holds the windows of each such OPTION as limits on its start, in the FILE's
+    order of OPTIONs. None is a window that cannot hold its OPTION. The combinations come
+    in the order of the rule: the first window of each OPTION first, and the last OPTION
+    changing first.
+
+    A combination is left out where its first windows already leave no timing. ``can_hold``
+    says that of the windows chosen so far, with no limit from the windows of the OPTIONs
+    after them. A window more is one limit more, and a limit more never makes a timing. So
+    no combination that begins with those windows can be timed, and the rule would pass
+    over each of them. What is left comes in the same order.
+    """
+
+    def after(chosen: tuple[_Limits, ...]) -> Iterator[tuple[_Limits, ...]]:
+        if len(chosen) == len(windows):
+            yield chosen
+            return
+        for limits in windows[len(chosen)]:
+            if limits is not None and can_hold((*chosen, limits)):
+                yield from after((*chosen, limits))
+
+    return after(())
+
+
+def start_limits(window: Window, lasts: int | None) -> _Limits | None:
     """The earliest and the latest that an OPTION can start inside a window. None: no limit.
 
     The latest start is the window's own, or the one that leaves the OPTION over by the

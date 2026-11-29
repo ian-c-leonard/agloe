@@ -1,11 +1,13 @@
 """A start in a window: an OPTION happens inside one of the windows that a FACT states."""
 
+from collections.abc import Callable, Iterator, Sequence
+from itertools import product
 from random import Random
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
-from agloe import answers, compiler, report
+from agloe import answers, compiler, reference, report
 from agloe.answers import Answer, Report
 from agloe.file import File, FileError, Start, Window, instant
 from agloe.reference import Constraint, broken, in_world, worst_case
@@ -379,3 +381,83 @@ def test_an_option_with_no_limit_to_its_length_fits_a_window_with_no_latest_end(
     assert found.answer is Answer.UNDETERMINED
     ((needed,),) = found.missing
     assert (needed.unknown.what, needed.at_most) == ("duration", 9 * 3600)
+
+
+# The search skips work in two ways. Each is checked against a search that skips nothing.
+
+
+def every_combination(
+    windows: Sequence[Sequence[tuple[int | None, int | None] | None]],
+    can_hold: Callable[[Sequence[tuple[int | None, int | None]]], bool],
+) -> Iterator[tuple[tuple[int | None, int | None], ...]]:
+    """One window for each OPTION, in every combination, with nothing left out early."""
+    ASKED.append(len(windows))
+    for chosen in product(*windows):
+        if all(limits is not None for limits in chosen):
+            yield cast(tuple[tuple[int | None, int | None], ...], chosen)
+
+
+ASKED: list[int] = []
+
+
+def test_the_combinations_of_windows_come_in_the_order_of_the_rule() -> None:
+    """Two OPTIONs with two windows each. The last OPTION changes first."""
+    first, second = [(1, 2), (3, 4)], [(5, 6), None, (7, 8)]
+    found = list(reference.choices_of_windows([first, second], lambda chosen: True))
+    assert found == [((1, 2), (5, 6)), ((1, 2), (7, 8)), ((3, 4), (5, 6)), ((3, 4), (7, 8))]
+    # A first window that leaves no timing is passed over with every combination after it.
+    tried: list[tuple[tuple[int | None, int | None], ...]] = []
+
+    def not_the_first(chosen: Sequence[tuple[int | None, int | None]]) -> bool:
+        tried.append(tuple(chosen))
+        return chosen[0] != (1, 2)
+
+    found = list(reference.choices_of_windows([first, second], not_the_first))
+    assert found == [((3, 4), (5, 6)), ((3, 4), (7, 8))]
+    assert tried == [((1, 2),), ((3, 4),), ((3, 4), (5, 6)), ((3, 4), (7, 8))]
+    # With no OPTION that has windows there is one choice: nothing.
+    assert list(reference.choices_of_windows([], lambda chosen: False)) == [()]
+
+
+def test_leaving_combinations_out_early_changes_no_report(monkeypatch: pytest.MonkeyPatch) -> None:
+    rng = Random(83)
+    trips = [
+        random_trip(rng, 0.1, contingent=0.3, with_ways=0.4, with_times=0.5, with_windows=0.9)
+        for _ in range(150)
+    ]
+    quick = [answers.check(file) for file in trips]
+    with monkeypatch.context() as slow:
+        slow.setattr(reference, "choices_of_windows", every_combination)
+        assert [answers.check(file) for file in trips] == quick
+    assert ASKED  # the slow way did run
+    assert {found.answer for found in quick} == set(Answer)
+
+
+def a_weekend(sights: int) -> File:
+    """Sights of two hours for Alex and Sam, each open on three days from 10:00 am to 5:00 pm."""
+    people = ["alex", "sam"]
+    facts: list[Any] = []
+    for number in range(sights):
+        days = [window(at(10, day=day), ends_by=at(17, day=day)) for day in (15, 16, 17)]
+        name = f"sight-{number}"
+        facts += [within(name, *days), lasts(name, "PT2H"), cutoff(name, "PT0S")]
+    options = [stays(f"sight-{number}", "town") for number in range(sights)]
+    locks = [lock(f"sight-{number}", *people) for number in range(sights)]
+    return trip(people, ["town"], options, facts, [*locks, trip_starts(8)])
+
+
+def test_a_weekend_that_is_too_full_is_answered() -> None:
+    """Three sights fit on a day, so nine fit on the weekend and ten do not.
+
+    The model that looks for the first plan takes minutes to prove that ten do not fit.
+    The plain question is asked first where an OPTION has windows, and it says so at once.
+    """
+    nine = compiler.check(a_weekend(9))
+    assert nine.answer is Answer.FEASIBLE
+    days = [(step.start - hour(0)) // 86400 for step in nine.itinerary]
+    assert days == [0, 0, 0, 1, 1, 1, 2, 2, 2]
+    ten = compiler.check(a_weekend(10))
+    assert ten.answer is Answer.INFEASIBLE
+    # Every sight is part of why: its window, its length and its LOCK.
+    assert len(ten.conflict) == 30
+    assert compiler.shown(a_weekend(10), worst_case(a_weekend(10))) is None
