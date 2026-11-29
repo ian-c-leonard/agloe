@@ -164,7 +164,9 @@ def test_every_example_is_sent_as_a_trip_that_a_page_can_draw(path: Path) -> Non
         assert (option["from"], option["to"]) == (each.origin, each.destination)
         stated, length, margin = file.start(each.id), file.duration(each.id), file.cutoff(each.id)
         assert (option["start"] is not None) is (stated is not None and stated.at is not None)
-        assert option["any_time"] is (stated is not None and stated.at is None)
+        windows = () if stated is None else stated.windows
+        assert option["any_time"] is (stated is not None and stated.at is None and not windows)
+        assert len(option["windows"]) == len(windows)
         assert option["length"] == (
             None
             if length is None
@@ -1155,6 +1157,7 @@ def test_every_option_of_the_file_is_sent_with_what_the_file_says_of_it() -> Non
         "to": "art-institute",
         "start": time("2027-05-15T14:30:00"),
         "any_time": False,
+        "windows": [],
         "length": {"shortest": HOUR, "longest": HOUR, "contingent": False},
         "margin": None,
         # No FACT says when its start, its length or its cutoff can first be known.
@@ -2019,6 +2022,7 @@ OPTION: dict[str, Any] = {
     "to": "hotel",
     "start": {"at": "2027-05-15T19:00:00", "offset": None},
     "any_time": False,
+    "windows": [],
     "length": {"shortest": 3600, "longest": 5400, "contingent": True},
     "margin": 600,
     "known_from": {"start": None, "duration": None, "cutoff": None},
