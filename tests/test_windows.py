@@ -1,0 +1,382 @@
+"""A start in a window: an OPTION happens inside one of the windows that a FACT states."""
+
+from random import Random
+from typing import Any
+
+import pytest
+
+from agloe import answers, compiler, report
+from agloe.answers import Answer, Report
+from agloe.file import File, FileError, Start, Window, instant
+from agloe.reference import Constraint, broken, in_world, worst_case
+from tests.stories import (
+    at,
+    cutoff,
+    lasts,
+    lasts_between,
+    lock,
+    starts_at,
+    stays,
+    trip,
+    trip_ends,
+    trip_starts,
+    window,
+    within,
+)
+from tests.test_cross_check import every_length, random_trip, works_on_the_grid
+
+
+def a_day(
+    *facts: Any, decisions: tuple[Any, ...] = (), persons: tuple[str, ...] = ("sam",)
+) -> File:
+    """A visit and lunch at one PLACE. A LOCK puts everybody in the visit."""
+    options = [stays("visit", "tower"), stays("lunch", "tower")]
+    locks = [lock("visit", *persons), *decisions]
+    return trip(list(persons), ["tower"], options, list(facts), locks)
+
+
+ONE_HOUR = [lasts("visit", "PT1H"), cutoff("visit", "PT0S")]
+TWO_HOURS = [lasts("visit", "PT2H"), cutoff("visit", "PT0S")]
+LUNCH = [starts_at("lunch", 12), lasts("lunch", "PT1H"), cutoff("lunch", "PT0S")]
+WITH_LUNCH = (lock("lunch", "sam"),)
+
+
+def checked(file: File) -> Report:
+    """The report, which both checkers give alike."""
+    found = answers.check(file)
+    assert compiler.check(file) == found
+    return found
+
+
+def times(file: File) -> list[tuple[str | None, int, int | None]]:
+    """Each step of the plan shown: the OPTION, its start and its end."""
+    found = checked(file)
+    assert found.answer is Answer.FEASIBLE
+    return [(step.option, step.start, step.end) for step in found.itinerary]
+
+
+def hour(hours: int, minutes: int = 0) -> int:
+    return instant(at(hours, minutes))
+
+
+# The format.
+
+
+def test_a_fact_states_the_windows_of_an_option() -> None:
+    stated = within("visit", window(at(10), at(16), at(17)), window(ends_by=at(20)))
+    file = a_day(*ONE_HOUR, stated)
+    assert file.start("visit") == Start(
+        "visit-time",
+        "visit",
+        None,
+        (Window(hour(10), hour(16), hour(17)), Window(None, None, hour(20))),
+    )
+    assert file.start("visit").times() == [hour(10), hour(16), hour(17), hour(20)]  # pyright: ignore[reportOptionalMemberAccess]
+
+
+def test_a_window_states_at_least_one_time_and_a_fact_at_least_one_window() -> None:
+    with pytest.raises(FileError) as refused:
+        a_day(*ONE_HOUR, within("visit", {}))
+    assert "/facts/2: fits no known shape" in str(refused.value)
+    with pytest.raises(FileError) as refused:
+        a_day(*ONE_HOUR, within("visit"))
+    assert "/facts/2: fits no known shape" in str(refused.value)
+
+
+def test_the_times_of_a_window_come_in_order() -> None:
+    for stated, problem in (
+        (window(at(10), at(9)), "the latest start is before the earliest start"),
+        (window(at(10), ends_by=at(9)), "the latest end is before the earliest start"),
+        (window(latest=at(10), ends_by=at(9)), "the latest end is before the latest start"),
+    ):
+        with pytest.raises(FileError) as refused:
+            a_day(*ONE_HOUR, within("visit", stated))
+        assert f"/facts/2/starts_within/0: {problem}" in str(refused.value)
+    # The same time for all three is a window: a start at 10:00 am of an OPTION of no length.
+    a_day(*ONE_HOUR, within("visit", window(at(10), at(10), at(10))))
+
+
+def test_an_option_has_one_start_of_whatever_kind() -> None:
+    again = {"id": "again", "option": "visit", "starts_at": at(10)}
+    with pytest.raises(FileError) as refused:
+        a_day(*ONE_HOUR, within("visit", window(at(10))), again)
+    assert "/facts/3: another FACT already states this about visit" in str(refused.value)
+
+
+def test_a_time_of_a_window_is_a_real_time() -> None:
+    wrong = "2027-02-30T09:00:00-06:00[America/Chicago]"
+    with pytest.raises(FileError) as refused:
+        a_day(*ONE_HOUR, within("visit", window(wrong)))
+    assert f"/facts/2/starts_within/0: {wrong} is not a real date and time" in str(refused.value)
+
+
+# What a window asks.
+
+
+def test_an_option_starts_no_earlier_than_its_earliest_start() -> None:
+    """The TRIP starts at 8:00 am, and the visit opens at 10:00 am."""
+    file = a_day(*ONE_HOUR, within("visit", window(at(10))), decisions=(trip_starts(8),))
+    assert times(file) == [("visit", hour(10), hour(11))]
+    # With no window it starts with the TRIP.
+    from tests.stories import any_time
+
+    plain = a_day(*ONE_HOUR, any_time("visit"), decisions=(trip_starts(8),))
+    assert times(plain) == [("visit", hour(8), hour(9))]
+
+
+def test_an_option_starts_no_later_than_its_latest_start() -> None:
+    """Last entry is at 12:30 pm, and lunch is at noon: the visit comes before lunch."""
+    stated = within("visit", window(latest=at(12, 30)))
+    file = a_day(*ONE_HOUR, *LUNCH, stated, decisions=WITH_LUNCH)
+    assert times(file) == [("visit", hour(11), hour(12)), ("lunch", hour(12), hour(13))]
+    # Last entry at 9:00 am, and the TRIP starts at 9:30 am.
+    too_late = a_day(
+        *ONE_HOUR, within("visit", window(latest=at(9))), decisions=(trip_starts(9, 30),)
+    )
+    found = checked(too_late)
+    assert found.answer is Answer.INFEASIBLE
+    assert found.conflict == ("visit-time", "lock-visit", "trip-start")
+    # The very time of the latest start is in time.
+    just = a_day(
+        *ONE_HOUR, within("visit", window(latest=at(9, 30))), decisions=(trip_starts(9, 30),)
+    )
+    assert times(just) == [("visit", hour(9, 30), hour(10, 30))]
+
+
+def test_an_option_is_over_by_its_latest_end() -> None:
+    """The visit takes two hours and closes at 11:00 am."""
+    closes = within("visit", window(ends_by=at(11)))
+    found = checked(a_day(*TWO_HOURS, closes, decisions=(trip_starts(10),)))
+    assert found.answer is Answer.INFEASIBLE
+    assert found.conflict == ("visit-length", "visit-time", "lock-visit", "trip-start")
+    assert times(a_day(*TWO_HOURS, closes, decisions=(trip_starts(9),))) == [
+        ("visit", hour(9), hour(11))
+    ]
+
+
+def test_the_latest_start_and_the_latest_end_both_hold() -> None:
+    """Last entry at 10:30 am, closing at 11:00 am, and the TRIP starts at 10:15 am."""
+    stated = within("visit", window(latest=at(10, 30), ends_by=at(11)))
+    short = [lasts("visit", "PT30M"), cutoff("visit", "PT0S")]
+    assert times(a_day(*short, stated, decisions=(trip_starts(10, 15),))) == [
+        ("visit", hour(10, 15), hour(10, 45))
+    ]
+    assert checked(a_day(*ONE_HOUR, stated, decisions=(trip_starts(10, 15),))).answer is (
+        Answer.INFEASIBLE
+    )
+    assert checked(a_day(*short, stated, decisions=(trip_starts(10, 45),))).answer is (
+        Answer.INFEASIBLE
+    )
+
+
+def test_an_option_happens_inside_one_of_several_windows() -> None:
+    """Open 10 to 12 and 2 to 5. The TRIP starts at 10:30 am, and lunch is at noon."""
+    two = within("visit", window(at(10), ends_by=at(12)), window(at(14), ends_by=at(17)))
+    file = a_day(*TWO_HOURS, *LUNCH, two, decisions=(*WITH_LUNCH, trip_starts(10, 30)))
+    assert times(file) == [("lunch", hour(12), hour(13)), ("visit", hour(14), hour(16))]
+    # An hour fits in the morning window, and the first window that works is the one taken.
+    morning = a_day(*ONE_HOUR, *LUNCH, two, decisions=(*WITH_LUNCH, trip_starts(10, 30)))
+    assert times(morning) == [("visit", hour(11), hour(12)), ("lunch", hour(12), hour(13))]
+
+
+def test_the_windows_are_tried_in_the_order_the_fact_states_them() -> None:
+    """Both windows work. The one that the FACT states first is the one taken."""
+    morning, afternoon = window(at(10), ends_by=at(12)), window(at(14), ends_by=at(17))
+    late = a_day(*ONE_HOUR, within("visit", afternoon, morning), decisions=(trip_starts(10, 30),))
+    assert times(late) == [("visit", hour(14), hour(15))]
+    early = a_day(*ONE_HOUR, within("visit", morning, afternoon), decisions=(trip_starts(10, 30),))
+    assert times(early) == [("visit", hour(10, 30), hour(11, 30))]
+
+
+def test_the_order_of_what_a_person_does_is_chosen_before_the_windows() -> None:
+    """The visit is listed before lunch, so the plan with the visit first comes first.
+
+    The afternoon window is stated first, and with the visit before lunch it cannot work.
+    So the visit is in the morning window, though the afternoon would work after lunch.
+    """
+    two = within("visit", window(at(14), ends_by=at(17)), window(at(10), ends_by=at(12)))
+    file = a_day(*ONE_HOUR, *LUNCH, two, decisions=(*WITH_LUNCH, trip_starts(10, 30)))
+    assert times(file) == [("visit", hour(11), hour(12)), ("lunch", hour(12), hour(13))]
+
+
+def test_two_windows_can_overlap() -> None:
+    two = within("visit", window(at(10), at(11)), window(at(10, 30), at(12)))
+    file = a_day(*ONE_HOUR, two, decisions=(trip_starts(11, 30),))
+    assert times(file) == [("visit", hour(11, 30), hour(12, 30))]
+
+
+def test_an_unknown_length_has_the_limit_that_the_window_leaves() -> None:
+    """Open from 10:00 am, closing at noon, and nobody has said how long the visit takes."""
+    file = a_day(cutoff("visit", "PT0S"), within("visit", window(at(10), ends_by=at(12))))
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    ((needed,),) = found.missing
+    assert (needed.unknown.what, needed.unknown.option, needed.at_most) == (
+        "duration",
+        "visit",
+        7200,
+    )
+
+
+def test_a_fixed_start_is_as_it_was() -> None:
+    fixed = [starts_at("visit", 10), *ONE_HOUR]
+    assert times(a_day(*fixed)) == [("visit", hour(10), hour(11))]
+
+
+def test_the_trip_keeps_its_own_limits_beside_a_window() -> None:
+    """Open until 6:00 pm, and the TRIP ends at 11:00 am."""
+    stated = within("visit", window(at(9), ends_by=at(18)))
+    file = a_day(*TWO_HOURS, stated, decisions=(trip_starts(8), trip_ends(11)))
+    assert times(file) == [("visit", hour(9), hour(11))]
+    assert checked(
+        a_day(*TWO_HOURS, stated, decisions=(trip_starts(8), trip_ends(10, 59)))
+    ).answer is (Answer.INFEASIBLE)
+
+
+# ROBUST.
+
+
+def test_a_length_that_can_run_past_the_latest_end_is_not_robust() -> None:
+    """The visit takes one to three hours, starts at 10:00 am and closes at noon."""
+    facts = [lasts_between("visit", "PT1H", "PT3H"), cutoff("visit", "PT0S")]
+    file = a_day(*facts, within("visit", window(at(10), at(10), ends_by=at(12))))
+    found = checked(file)
+    assert (found.answer, found.robust) == (Answer.FEASIBLE, False)
+    (late,) = found.at_worst
+    assert (late.constraint, late.option, late.late) == (Constraint.START, "visit", 3600)
+    lines = [line.strip() for line in report.as_text(file, found).splitlines()]
+    marks = [line for line in lines if line.startswith("! ")]
+    assert marks == ["! This would end 1 h after the latest end of its window."]
+    # Two hours at most: over by noon whatever happens.
+    sure = [lasts_between("visit", "PT1H", "PT2H"), cutoff("visit", "PT0S")]
+    assert checked(a_day(*sure, within("visit", window(at(10), at(10), ends_by=at(12))))).robust
+
+
+def test_a_robust_plan_takes_the_window_that_holds_the_longest_length() -> None:
+    """One to three hours. The morning window has two hours, and the afternoon has three."""
+    facts = [lasts_between("visit", "PT1H", "PT3H"), cutoff("visit", "PT0S")]
+    two = within("visit", window(at(10), ends_by=at(12)), window(at(14), ends_by=at(17)))
+    found = checked(a_day(*facts, two))
+    assert (found.answer, found.robust) == (Answer.FEASIBLE, True)
+    assert [(step.option, step.start) for step in found.itinerary] == [("visit", hour(14))]
+
+
+# The words.
+
+
+def record(file: File) -> str:
+    found = checked(file)
+    clock = report.clock_for(file, found)
+    return report._record(file, clock, "visit-time")  # pyright: ignore[reportPrivateUsage]
+
+
+START = (trip_starts(8),)  # so that a plan with nothing fixed is timed on the day of the story
+
+
+def test_a_window_in_words() -> None:
+    day = "on Saturday 15 May 2027"
+    for stated, words in (
+        (window(at(10)), f"visit starts no earlier than 10:00 am {day}"),
+        (window(latest=at(16)), f"visit starts no later than 4:00 pm {day}"),
+        (window(ends_by=at(17)), f"visit is over by 5:00 pm {day}"),
+        (
+            window(at(10), at(16), at(17)),
+            f"visit starts no earlier than 10:00 am {day} and no later than 4:00 pm and is over"
+            " by 5:00 pm",
+        ),
+        (
+            window(at(10), ends_by=at(9, day=16)),
+            f"visit starts no earlier than 10:00 am {day} and is over by 9:00 am on 16 May",
+        ),
+    ):
+        assert record(a_day(*ONE_HOUR, within("visit", stated), decisions=START)) == words
+    two = within("visit", window(at(10), ends_by=at(12)), window(at(14), ends_by=at(17)))
+    assert record(a_day(*ONE_HOUR, two, decisions=START)) == (
+        f"visit happens inside one of 2 windows: it starts no earlier than 10:00 am {day} and is"
+        f" over by 12:00 pm; or it starts no earlier than 2:00 pm {day} and is over by 5:00 pm"
+    )
+
+
+def test_the_times_of_a_window_are_on_the_clock_of_the_report() -> None:
+    """The window closes in November, when the clocks have gone back."""
+    winter = "2027-11-15T09:00:00-06:00[America/Chicago]"
+    file = a_day(*ONE_HOUR, within("visit", window(at(10), ends_by=winter)))
+    assert record(file) == (
+        "visit starts no earlier than 10:00 am (UTC-5) on Saturday 15 May 2027 and is over by"
+        " 9:00 am (UTC-6) on 15 November"
+    )
+
+
+# Against a search that tries every start.
+
+
+def test_the_timing_finds_a_plan_whenever_some_start_on_the_grid_works() -> None:
+    rng = Random(20261129)
+    seen: set[bool] = set()
+    with_several = 0
+    for _ in range(300):
+        file = random_trip(rng, leave_out=0, with_windows=0.8)
+        found = answers.check(file)
+        feasible = found.answer is Answer.FEASIBLE
+        assert feasible == works_on_the_grid(file, [worst_case(file)])
+        if feasible:
+            assert broken(file, worst_case(file), found.itinerary) == []
+        seen.add(feasible)
+        with_several += any(
+            isinstance(fact, Start) and len(fact.windows) > 1 for fact in file.facts
+        )
+    assert seen == {True, False}
+    assert with_several > 40
+
+
+def test_the_longest_lengths_decide_robust_with_windows() -> None:
+    rng = Random(81)
+    seen: set[bool | None] = set()
+    for _ in range(250):
+        file = random_trip(rng, leave_out=0, contingent=0.6, with_windows=0.8)
+        found = answers.check(file)
+        feasible = found.answer is Answer.FEASIBLE
+        assert feasible == works_on_the_grid(file, [worst_case(file)])
+        if not feasible:
+            continue
+        lengths = every_length(file)
+        assert found.robust == works_on_the_grid(file, lengths)
+        assert bool(found.at_worst) != found.robust
+        if found.robust:
+            for world in lengths:
+                assert broken(file, world, in_world(world, found.itinerary)) == []
+        seen.add(found.robust)
+    assert seen == {True, False}
+
+
+def test_both_checkers_agree_on_trips_with_windows() -> None:
+    rng = Random(82)
+    answered: set[Answer] = set()
+    for number in range(300):
+        file = random_trip(
+            rng,
+            0.15,
+            contingent=0.3,
+            with_ways=0.5,
+            with_wants=0.4,
+            with_times=0.4,
+            with_ends=0.3,
+            with_rights=0.3 if number % 3 == 0 else 0,
+            with_windows=0.8,
+        )
+        found = answers.check(file)
+        assert compiler.check(file) == found
+        answered.add(found.answer)
+    assert answered == set(Answer)
+
+
+def test_an_option_with_no_limit_to_its_length_fits_a_window_with_no_latest_end() -> None:
+    """Last entry is at noon, and nobody has said how long the visit takes."""
+    file = a_day(cutoff("visit", "PT0S"), within("visit", window(latest=at(12))), decisions=START)
+    assert times(file) == [("visit", hour(8), None)]
+    # A latest end is another matter: the visit is over by no time that anybody knows.
+    closes = within("visit", window(latest=at(12), ends_by=at(17)))
+    found = checked(a_day(cutoff("visit", "PT0S"), closes, decisions=START))
+    assert found.answer is Answer.UNDETERMINED
+    ((needed,),) = found.missing
+    assert (needed.unknown.what, needed.at_most) == ("duration", 9 * 3600)

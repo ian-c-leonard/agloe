@@ -56,6 +56,8 @@ from tests.stories import (
     trip,
     way,
     way_between,
+    window,
+    within,
 )
 
 QUARTER = 900
@@ -76,6 +78,7 @@ def random_trip(
     with_times: float = 0,
     with_ends: float = 0,
     with_rights: float = 0,
+    with_windows: float = 0,
 ) -> File:
     """Two or three OPTIONs on a quarter-hour grid.
 
@@ -94,7 +97,8 @@ def random_trip(
     none, or the FILE says nothing, and an OPTION has up to two BOOKINGs and up to two OFFERs.
     An OFFER costs ten dollars, five euros or nothing, or states no price. One BUDGET pays in
     dollars for everybody, or for some, or in euros, or the FILE has none. When it is not set,
-    a FACT says that each OPTION needs no right.
+    a FACT says that each OPTION needs no right. ``with_windows`` is how often an OPTION
+    with no fixed start has a start in a window, with one or two windows on the grid.
     """
     count = count or rng.choice([2, 3])
     if persons is None:
@@ -115,6 +119,8 @@ def random_trip(
         else:
             start = any_time(id)
             free += 1
+            if with_windows and rng.random() < with_windows:
+                start = within(id, *(a_window(rng) for _ in range(rng.choice([1, 1, 2]))))
         length = lasts(id, f"PT{15 * rng.randrange(2)}M")
         if contingent and rng.random() < contingent:
             shortest = rng.randrange(2)
@@ -199,6 +205,20 @@ def random_trip(
         in_euros = [budget("money", *persons, holds=["EUR"])]
         budgets = rng.choice([None, None, None, [], [budget("money", *some)], in_euros])
     return trip(persons, PLACES, options, facts, decisions, ways, wants, bool(with_rights), budgets)
+
+
+def a_window(rng: Random) -> Document:
+    """A window on the grid: an earliest start, a latest start or a latest end, or several."""
+    first = rng.randrange(-2, 5)  # quarters of an hour from 9:00 am
+    spread = rng.randrange(3)
+    over = rng.randrange(spread, 5)
+    stated = {
+        "earliest": at_second(seconds(9) + QUARTER * first),
+        "latest": at_second(seconds(9) + QUARTER * (first + spread)),
+        "ends_by": at_second(seconds(9) + QUARTER * (first + over)),
+    }
+    kept = [key for key in stated if rng.random() < 0.6] or [rng.choice(sorted(stated))]
+    return window(**{key: stated[key] for key in kept})
 
 
 def at_the_start(rng: Random) -> Document:

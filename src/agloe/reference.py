@@ -2053,7 +2053,7 @@ def _starts(world: World, itinerary: Itinerary) -> list[Broken]:
             fits = terms.free_start
         else:
             started = [window for window in terms.windows if starts_inside(window, step.start)]
-            over = [None if step.end is None else over_by(window, step.end) for window in started]
+            over = [over_by(window, step.end) for window in started]
             fits = any(after == 0 for after in over)
             known = [after for after in over if after is not None]
             late = min(known) if known and not fits else None
@@ -2068,9 +2068,16 @@ def starts_inside(window: Window, start: int) -> bool:
     return not early and (window.latest is None or start <= window.latest)
 
 
-def over_by(window: Window, end: int) -> int:
-    """How long after the latest end of a window an OPTION ends: nothing where it is in time."""
-    return 0 if window.ends_by is None else max(end - window.ends_by, 0)
+def over_by(window: Window, end: int | None) -> int | None:
+    """How long after the latest end of a window an OPTION ends: nothing where it is in time.
+
+    ``end`` is None for an OPTION with no limit to how long it takes. A window with no
+    latest end holds it. One with a latest end does not, and nobody can say by how long:
+    then the result is None.
+    """
+    if window.ends_by is None:
+        return 0
+    return None if end is None else max(end - window.ends_by, 0)
 
 
 def _durations(world: World, itinerary: Itinerary) -> list[Broken]:
