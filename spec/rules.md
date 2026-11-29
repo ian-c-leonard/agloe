@@ -396,6 +396,17 @@ The trip home has a frame. The TRIP starts at noon on Saturday and ends at 7:30 
 | [depends on the flight](../examples/the-times-of-the-trip/depends-on-the-flight.json) | Nobody has recorded how long the flight takes. | UNDETERMINED. It works if the flight takes 2 hours 30 minutes or less. |
 | [works, but risky](../examples/the-times-of-the-trip/works-but-risky.json) | The flight can take up to three hours. | FEASIBLE, with a WARNING that no ITINERARY is ROBUST. At three hours the flight would end 30 minutes after the TRIP ends. |
 
+On another Friday the museum has no set time. Alex has breakfast at the hotel at 8:00 am and lunch in Millennium Park at 12:30 pm, and the museum visit takes two hours. The Art Institute is 10 minutes from the hotel and 5 minutes from the park, and a FACT says the FILE lists every way. The opening hours of the museum are a window.
+
+| FILE | What it says | Answer |
+|---|---|---|
+| [open from ten](../examples/opening-hours/open-from-ten.json) | The museum opens at 10:00 am and closes at 5:00 pm. | FEASIBLE. The visit is from 10:00 am to noon, before lunch. |
+| [open from eleven](../examples/opening-hours/open-from-eleven.json) | The museum opens at 11:00 am. | FEASIBLE. A visit before lunch would end too late, so the visit comes after lunch, from 1:35 pm to 3:35 pm. |
+| [last entry at one](../examples/opening-hours/last-entry-at-one.json) | As "open from eleven", and the last entry is at 1:00 pm. | INFEASIBLE. Six records conflict: the window, the length of the visit, when lunch starts and how long it takes, and the two LOCKs. |
+| [closed at midday](../examples/opening-hours/closed-at-midday.json) | The museum is open from 10:00 am to 11:30 am and from 1:00 pm to 5:00 pm: two windows. | FEASIBLE. Two hours do not fit in the first window, so the visit is in the second, from 1:35 pm to 3:35 pm. |
+| [nobody said how long the visit takes](../examples/opening-hours/nobody-said-how-long-the-visit-takes.json) | As "open from eleven", with no FACT about the length of the visit. | UNDETERMINED. It works if the visit takes 3 h 25 min or less: from 1:35 pm until the museum closes. |
+| [the visit can run long](../examples/opening-hours/the-visit-can-run-long.json) | As "open from eleven", and the visit takes between two and four hours. | FEASIBLE, with a WARNING that no ITINERARY is ROBUST. At four hours the visit would end 35 minutes after the museum closes. |
+
 The FILE can also say where the day begins and where it has to end. Alex and Sam start Saturday afternoon at the hotel, a 15 minute walk from the Art Institute, and ending the TRIP in Denver is a must for both. The TRIP runs from noon to 7:30 pm. Only the museum visit is LOCKed. The walk is in the plan because they start at the hotel. The Blue Line and the flight are in it because the must needs them.
 
 | FILE | What it says | Answer |

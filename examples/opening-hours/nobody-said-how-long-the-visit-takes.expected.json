@@ -1,0 +1,12 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "duration",
+        "option": "museum",
+        "at_most": "PT3H25M"
+      }
+    ]
+  ]
+}

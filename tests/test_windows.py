@@ -10,6 +10,7 @@ from agloe.answers import Answer, Report
 from agloe.file import File, FileError, Start, Window, instant
 from agloe.reference import Constraint, broken, in_world, worst_case
 from tests.stories import (
+    any_time,
     at,
     cutoff,
     lasts,
@@ -118,8 +119,6 @@ def test_an_option_starts_no_earlier_than_its_earliest_start() -> None:
     file = a_day(*ONE_HOUR, within("visit", window(at(10))), decisions=(trip_starts(8),))
     assert times(file) == [("visit", hour(10), hour(11))]
     # With no window it starts with the TRIP.
-    from tests.stories import any_time
-
     plain = a_day(*ONE_HOUR, any_time("visit"), decisions=(trip_starts(8),))
     assert times(plain) == [("visit", hour(8), hour(9))]
 
