@@ -193,6 +193,27 @@ export function boughtIn(report) {
 }
 
 /**
+ * The DECISIONs that a report as JSON lists as undone, in its order: the `decision` that is
+ * undone, the one that it is undone `by`, and `why`, the reason, which is null where none is
+ * stated. A list that holds anything but records is none. What a record holds is not
+ * checked here: lines.js compares it with the words of the report and with what the view sent.
+ */
+export function undoneIn(report) {
+  const isRecord = (each) => each !== null && typeof each === "object" && !Array.isArray(each);
+  const listed = isRecord(report) && Array.isArray(report.undone) ? report.undone : [];
+  return listed.every(isRecord) ? listed.map(({ decision, by, why }) => ({ decision, by, why })) : [];
+}
+
+/**
+ * The reason for which a DECISION is undone, as it follows a sentence that says so. It is
+ * what a person wrote, so it is in quotation marks, as JSON writes a string and as the report
+ * writes it: nothing in it reads as the page's own words. Nothing where none is stated.
+ */
+export function whyOf(undone) {
+  return undone.why === null ? "" : ` Why: ${JSON.stringify(undone.why)}`;
+}
+
+/**
  * The BETs that a report warns of under each case in which the trip works: a list for each
  * case, at the place of the case, in the report's order. A BET has the `option` whose length
  * or cutoff it turns on, the OPTION that the place is for (`place`), the `offer` that the

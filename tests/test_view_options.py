@@ -16,7 +16,7 @@ from typing import Any
 from agloe.answers import Answer, Report
 from agloe.file import read
 from agloe.reference import Step
-from tests.stories import EXAMPLES, lock, moves, seconds, starts_at, stays, trip
+from tests.stories import EXAMPLES, lock, moves, seconds, starts_at, stays, trip, undoes
 from tests.test_view_calendar import drawn, in_words, parts, sent_for, with_its_report
 
 STORY = EXAMPLES / "flight-home"
@@ -66,6 +66,8 @@ def test_an_option_says_what_the_file_says_of_it() -> None:
         # A FACT says that people need a right to the visit.
         "right": "People need a right to take part.",
         "lock": "Alex and Sam are each named by a LOCK.",
+        # No LOCK for it is undone.
+        "undone": [],
         # The report shows no plan, so the page says nothing of one.
         "plan": None,
         "step": 0,
@@ -150,6 +152,58 @@ def test_a_person_called_nobody_is_told_from_nobody() -> None:
         "lunch": ('In the plan: "nobody" and alex take part.', "No LOCK names it."),
         "van": ("In the plan, with nobody of the TRIP in it.", "No LOCK names it."),
     }
+
+
+def test_an_option_says_which_lock_for_it_is_undone_and_why() -> None:
+    """The visit is sold out. A DECISION undoes the LOCK for Alex and Sam, and Alex goes alone."""
+    shown = options_of(EXAMPLES / "a-ticket" / "sam-skips-the-visit.json")
+    visit, talk, lunch = shown["options"]
+    assert visit["lock"] == "Alex is named by a LOCK."
+    # The reason is what a person wrote. It is in quotation marks, as the report writes it.
+    assert visit["undone"] == [
+        "A LOCK that named Alex and Sam is undone."
+        ' Why: "The 10:00 am visit is sold out, so Sam skips it."'
+    ]
+    assert (talk["undone"], lunch["undone"]) == ([], [])
+    # A cap that is undone is no LOCK: the OPTIONs say nothing of it.
+    shown = options_of(EXAMPLES / "a-ticket" / "the-cap-is-raised.json")
+    assert [option["undone"] for option in shown["options"]] == [[], [], []]
+
+
+def test_each_lock_that_is_undone_has_a_sentence_of_its_own() -> None:
+    """Two LOCKs for the visit are undone, and no LOCK names anybody for it. One PERSON is
+    called nobody, and one reason holds a quotation mark."""
+    file = trip(
+        ["nobody", "alex"],
+        ["hall"],
+        [stays("visit", "hall"), stays("lunch", "hall")],
+        [starts_at("visit", 10)],
+        [
+            {"id": "both", "lock": "visit", "persons": ["alex", "nobody"]},
+            {"id": "one", "lock": "visit", "persons": ["alex"]},
+            undoes("one", "A slip.", "no-one"),
+            undoes("both", 'Alex said "no".', "no-both"),
+            lock("lunch", "alex"),
+        ],
+    )
+    sent = sent_for(file, Report(Answer.UNDETERMINED))
+    (shown,) = all_options([sent])
+    visit, lunch = shown["options"]
+    assert visit["lock"] == "No LOCK names it."
+    # In the order of the DECISIONs that undo, each PERSON by the name that the page shows.
+    assert visit["undone"] == [
+        'A LOCK that named alex is undone. Why: "A slip."',
+        'A LOCK that named "nobody" and alex is undone. Why: "Alex said \\"no\\"."',
+    ]
+    assert (lunch["lock"], lunch["undone"]) == ("alex is named by a LOCK.", [])
+    # A name that the view sends bare is told from nobody here too.
+    sent["persons"][0]["name"] = "nobody"
+    (shown,) = all_options([sent])
+    assert shown["options"][0]["undone"][1].startswith('A LOCK that named "nobody" and alex is')
+    # A TRIP that states no reason says none.
+    sent["undone"][0]["why"] = None
+    (shown,) = all_options([sent])
+    assert shown["options"][0]["undone"][0] == "A LOCK that named alex is undone."
 
 
 def test_an_option_has_the_words_for_each_kind_of_start_and_length() -> None:

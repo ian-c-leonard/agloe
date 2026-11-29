@@ -11,7 +11,7 @@
 // Nothing here judges a TRIP, and nothing here adds up money. Whether a cap holds is for the
 // COMPILER to say. What a plan charges to a cap is said in the report's own words.
 
-import { listed, marksBy } from "./named.js";
+import { listed, marksBy, whyOf } from "./named.js";
 import { amountOf, paidOf } from "./money.js";
 
 /**
@@ -22,9 +22,10 @@ import { amountOf, paidOf } from "./money.js";
  * the `payments` that BOOKINGs state from it. A cap is named by its id, and a payment by the
  * id of its BOOKING. Each has what the FILE says of it (`says`). A cap has in `plan` what the
  * report says its plan charges to the cap and what the cap has left, in the report's own
- * words, and null where the report says none. `whole` says that the FILE
- * sets no cap on the BUDGET, and is null where it sets one. `unnamed` holds the payments that
- * name no BUDGET.
+ * words, and null where the report says none. `undone` holds each cap on the BUDGET that
+ * is undone: what it said, and in `undone` that it is undone, with the reason where one is
+ * stated. `whole` says that no cap on the BUDGET holds, and is null where one does.
+ * `unnamed` holds the payments that name no BUDGET.
  *
  * `report` is the report as JSON, where the page has one. `clash` on a cap or on a payment
  * holds its `records` that the report names as ruling out every plan, and `finds` says so.
@@ -50,6 +51,8 @@ export function budgets(trip, report = null, stated = null) {
   const shown = trip.budgets.map((budget) => {
     // PERSONs and OBJECTs in one list, each by the name that the view sends for that list.
     const who = [...budget.persons, ...budget.objects].map((id) => budget.names[id]);
+    // A cap that is undone limits nothing: the report reads the FILE without it.
+    const undone = trip.undone.filter((each) => each.cap !== null && each.cap.budget === budget.id);
     return {
       id: budget.id,
       name: budget.name,
@@ -64,7 +67,14 @@ export function budgets(trip, report = null, stated = null) {
         ...marked([cap.id], () => false, ""),
       })),
       payments: bookings.filter((booking) => booking.paid.budget === budget.id).map(payment),
-      whole: budget.caps.length ? null : "The FILE sets no cap on what the TRIP spends from it.",
+      undone: undone.map((each) => ({
+        id: each.decision,
+        name: each.decision,
+        says: `the TRIP spends at most ${amountOf(each.cap.limit)} from it`,
+        undone: `This cap is undone.${whyOf(each)}`,
+        ...marked([each.decision], () => false, ""),
+      })),
+      whole: budget.caps.length ? null : undone.length ? "No cap holds on what the TRIP spends from it." : "The FILE sets no cap on what the TRIP spends from it.",
     };
   });
   const unnamed = bookings.filter((booking) => booking.paid.budget === null).map(payment);

@@ -14,7 +14,7 @@ The view writes nothing. To settle anything, the person tells the agent, and the
 
 A FACT is another matter. It says how the world is, and an agent finds it out.
 
-A person who decides with a click can also change their mind. The vocabulary says that a DECISION is never edited, and that changing your mind is a new DECISION that names the one it undoes. The format has no such DECISION.
+A person who decides with a click can also change their mind. The vocabulary says that a DECISION is never edited, and that changing your mind is a new DECISION that names the one it undoes. The format has that DECISION. One that undoes a LOCK states why: the foundation says that a LOCK is undone only deliberately, with a reason.
 
 ## Options considered
 
@@ -27,8 +27,8 @@ What the page writes:
 
 How the page takes a LOCK back:
 
-1. **The page adds the DECISION that undoes the LOCK.** The FILE keeps what was decided and what was taken back. The format has to hold that DECISION first, so the click waits for it.
-2. **The page removes the LOCK from the FILE.** That works with the format as it is. The vocabulary says that a DECISION is never edited, and the FILE would no longer show that the LOCK was made.
+1. **The page adds the DECISION that undoes the LOCK.** The FILE keeps what was decided, what was taken back and why.
+2. **The page removes the LOCK from the FILE.** That takes one click and no reason. The vocabulary says that a DECISION is never edited, and the FILE would no longer show that the LOCK was made.
 3. **The page offers the click and no way back.** A person who clicks by mistake has to ask the agent to take the LOCK out of the FILE, or take it out by hand.
 
 ## Decision
@@ -37,8 +37,10 @@ The view writes a DECISION that a person makes on the page, and writes nothing e
 
 - The first DECISION is a LOCK. Where a plan holds an OPTION with PERSONs in it whom no LOCK names, the page offers to decide it. One click adds one LOCK to the FILE: that OPTION, with those PERSONs.
 - A write adds a record. It changes no record and removes none.
-- The page takes a LOCK back by adding the DECISION that undoes it. That is one click too. The page offers it for every LOCK that stands, because the FILE does not say who wrote a LOCK.
-- The click that adds a LOCK and the click that takes one back come to the page together. The page offers neither until the format has the DECISION that undoes another.
+- The page takes a LOCK back by adding the DECISION that undoes it. That DECISION states why.
+- The page offers to take back every LOCK that holds, because the FILE does not say who wrote a LOCK.
+- A DECISION that undoes another cannot be undone itself. A person who takes a LOCK back and then changes their mind again decides anew, with a new LOCK.
+- The click that adds a LOCK and the way to take one back come to the page together.
 - The page offers a click only for what the FILE can hold. It never writes a FACT.
 - The page opens as a viewer. A switch at the top of the page says "Viewing" or "Editing", and it says "Viewing" each time the page opens. Only the person moves it. The page offers a click only while it says "Editing". So a page that somebody opened to look changes nothing, and nobody has to start the view again to decide something.
 - A write goes through the view. The page sends the DECISION with the number of the state of the FILE that it shows. The view writes only if the FILE is still in that state. It makes the new FILE, checks it with the reader that the COMPILER uses, writes it beside the FILE, and moves it into place in one step. Then it sees the change as it sees every change, and the COMPILER checks the new FILE. Where the FILE has changed in the meantime, the view writes nothing and says so, and the page shows the FILE as it is now.
@@ -48,8 +50,7 @@ The view writes a DECISION that a person makes on the page, and writes nothing e
 
 ## Consequences
 
-- A person settles a DECISION with one click and takes it back with one click. The agent sees both in the FILE the next time it reads the FILE.
-- Until the format has the DECISION that undoes another, the page stays a viewer, and the person tells the agent each DECISION in words.
+- A person settles a DECISION with one click, and takes it back on the page too. The agent sees both in the FILE the next time it reads the FILE.
 - The FILE keeps every LOCK that was made, and with it the DECISION that took it back where one did. It grows with each change of mind.
 - Two writers share one FILE. An agent that writes the FILE from a copy it read earlier can write over a DECISION that a person has made since. An agent has to read the FILE before it writes it. The view cannot keep an agent from doing otherwise.
 - The FILE does not say who made a DECISION, or when. The vocabulary calls a DECISION a dated choice by a PERSON, and the format has no place for either yet. A LOCK that the page writes looks like one that an agent wrote.

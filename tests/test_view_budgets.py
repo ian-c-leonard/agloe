@@ -117,6 +117,59 @@ def test_a_budget_with_no_cap_says_so() -> None:
     assert (money["caps"], money["whole"]) == ([], NO_CAP)
 
 
+def test_a_budget_shows_a_cap_that_is_undone() -> None:
+    """A DECISION undoes the cap of 50.00 USD, and a new cap is 100.00 USD."""
+    (money,) = budgets_of("a-ticket/the-cap-is-raised")["budgets"]
+    assert [(cap["id"], cap["says"]) for cap in money["caps"]] == [
+        ("higher-trip-cap", "the TRIP spends at most 100.00 USD from it")
+    ]
+    assert money["undone"] == [
+        {
+            "id": "trip-cap",
+            "name": "trip-cap",
+            # What the cap said, as a cap that holds says it, and under it that it is undone.
+            "says": "the TRIP spends at most 50.00 USD from it",
+            "undone": "This cap is undone.",
+            "records": ["trip-cap"],
+            "clash": [],
+            "finds": None,
+            "cases": [],
+            "asks": [],
+        }
+    ]
+    assert money["whole"] is None
+    # A LOCK that is undone is no cap: the card has nothing more for it.
+    sent, found, words = in_words(STORY / "the-cap-is-raised.json")
+    lock = {"option": "skydeck", "persons": ["sam"]}
+    sent["undone"].append(
+        {**sent["undone"][0], "decision": "x", "by": "y", "cap": None, "lock": lock}
+    )
+    (shown,) = all_budgets([sent], [found], [words])
+    assert [cap["id"] for cap in shown["budgets"][0]["undone"]] == ["trip-cap"]
+    # A BUDGET with no cap that is undone has none.
+    (money,) = budgets_of("a-ticket/within-the-cap")["budgets"]
+    assert money["undone"] == []
+
+
+def test_a_budget_whose_only_cap_is_undone_says_that_no_cap_holds() -> None:
+    """The cap of 50.00 USD is undone, with a reason, and the FILE sets no other."""
+    sent = drawn(STORY / "the-cap-is-raised.json")
+    (money,) = sent["budgets"]
+    money["caps"] = []
+    sent["undone"][0]["why"] = 'Sam said "more".'
+    (shown,) = all_budgets([sent])
+    (money,) = shown["budgets"]
+    assert money["caps"] == []
+    assert [(cap["id"], cap["undone"]) for cap in money["undone"]] == [
+        ("trip-cap", 'This cap is undone. Why: "Sam said \\"more\\"."')
+    ]
+    assert money["whole"] == "No cap holds on what the TRIP spends from it."
+    # A cap of another BUDGET that is undone is not on this card.
+    sent["undone"][0]["cap"]["budget"] = "other"
+    (shown,) = all_budgets([sent])
+    assert (shown["budgets"][0]["undone"], shown["budgets"][0]["whole"]) == ([], NO_CAP)
+
+
 def test_a_payment_that_names_no_budget_is_under_none() -> None:
     """Alex's BOOKING states what it paid, and not which BUDGET the money came from."""
     sent = drawn(STORY / "within-the-cap.json")

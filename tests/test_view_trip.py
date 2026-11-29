@@ -43,6 +43,7 @@ from tests.stories import (
     any_time,
     at,
     can,
+    cap,
     lasts,
     lasts_between,
     lock,
@@ -54,6 +55,7 @@ from tests.stories import (
     takes,
     takes_between,
     trip,
+    undoes,
     way_between,
 )
 
@@ -745,6 +747,136 @@ def test_the_budgets_of_the_file_are_sent_with_their_caps() -> None:
         "budget": None,
         "by": "alex",
     }
+
+
+def undone(decision: str, by: str, why: str | None = None, **said: object) -> Trip:
+    """A DECISION that is undone, as a page is sent it: what it said is a LOCK, a cap or a time."""
+    return {
+        "decision": decision,
+        "by": by,
+        "why": why,
+        **{"lock": None, "cap": None, "starts": None, "ends": None, **said},
+    }
+
+
+def test_each_decision_that_is_undone_is_sent_with_the_one_that_undoes_it() -> None:
+    """The visit is sold out: a DECISION undoes the LOCK for Alex and Sam, and says why."""
+    sent = drawn(EXAMPLES / "a-ticket" / "sam-skips-the-visit.json")
+    assert sent["undone"] == [
+        undone(
+            "lock-skydeck",
+            "sam-skips-skydeck",
+            "The 10:00 am visit is sold out, so Sam skips it.",
+            # What it said: its OPTION, and its PERSONs in the FILE's order of PERSONs.
+            lock={"option": "skydeck", "persons": ["alex", "sam"]},
+        )
+    ]
+    # The LOCK that is undone names nobody for the visit. The new LOCK names Alex.
+    visit = next(option for option in sent["options"] if option["id"] == "skydeck")
+    assert visit["locked"] == ["alex"]
+    assert "lock-skydeck" not in visit["records"]
+    # A cap that is undone, with no reason. It is none of the caps of its BUDGET.
+    sent = drawn(EXAMPLES / "a-ticket" / "the-cap-is-raised.json")
+    assert sent["undone"] == [
+        undone(
+            "trip-cap",
+            "raise-the-cap",
+            cap={"budget": "trip-money", "limit": {"amount": "50.00", "currency": "USD"}},
+        )
+    ]
+    (money,) = sent["budgets"]
+    assert money["caps"] == [
+        {"id": "higher-trip-cap", "limit": {"amount": "100.00", "currency": "USD"}}
+    ]
+    # A FILE that undoes nothing is sent none.
+    assert drawn(EXAMPLES / "flight-home" / "works.json")["undone"] == []
+
+
+def a_visit_with(*decisions: dict[str, Any]) -> File:
+    """Alex has a visit at 10:00 am, for an hour, and a LOCK names Alex for it."""
+    return trip(
+        ["alex", "sam"],
+        ["museum"],
+        [stays("visit", "museum")],
+        [starts_at("visit", 10), lasts("visit", "PT1H")],
+        [lock("visit", "alex"), *decisions],
+    )
+
+
+def test_a_time_of_the_trip_that_is_undone_is_sent_in_words_with_its_offset() -> None:
+    """The TRIP was to start at 8:00 am and to end at 6:00 pm. Both are undone."""
+    file = a_visit_with(
+        {"id": "early-start", "trip_starts_at": at(8)},
+        {"id": "early-end", "trip_ends_at": at(18)},
+        # The end is undone first: the list is in the order of the DECISIONs that undo.
+        undoes("early-end", id="no-early-end"),
+        undoes("early-start", "The museum opens at nine.", "start-later"),
+        {"id": "trip-start", "trip_starts_at": at(9)},
+    )
+    sent = sent_for(file, compiler.check(file))
+    assert sent["undone"] == [
+        undone("early-end", "no-early-end", ends="6:00 pm (UTC-5) on Saturday 15 May 2027"),
+        undone(
+            "early-start",
+            "start-later",
+            "The museum opens at nine.",
+            starts="8:00 am (UTC-5) on Saturday 15 May 2027",
+        ),
+    ]
+    # The TRIP starts when the DECISION that holds says, and nothing says when it ends.
+    assert (sent["starts"]["at"], sent["starts"]["record"]) == ("2027-05-15T09:00:00", "trip-start")
+    assert sent["ends"] is None
+
+
+def test_a_time_that_is_undone_is_no_time_of_the_trip() -> None:
+    """A start in January is undone. The TRIP is on one day in May, at one offset."""
+    winter = "2027-01-15T08:00:00-06:00[America/Chicago]"
+    file = a_visit_with(
+        {"id": "winter-start", "trip_starts_at": winter},
+        undoes("winter-start", id="no-winter-start"),
+    )
+    sent = sent_for(file, compiler.check(file))
+    assert sent["undone"] == [
+        undone(
+            "winter-start", "no-winter-start", starts="8:00 am (UTC-6) on Friday 15 January 2027"
+        )
+    ]
+    # The days hold the visit only, and no time gives its offset: the offsets are at one.
+    assert dates(sent) == ["2027-05-15"]
+    assert (sent["starts"], sent["until"]) == (None, None)
+    (visit,) = sent["steps"]
+    assert visit["start"] == time("2027-05-15T10:00:00")
+    # With no report yet, the page is sent the same.
+    assert shown(file)["undone"] == sent["undone"]  # type: ignore[index]
+
+
+def test_a_lock_and_a_cap_that_are_undone_are_sent_whatever_holds_beside_them() -> None:
+    """A LOCK for Sam is undone and no LOCK names Sam. A cap is undone and no cap holds."""
+    file = a_visit_with(
+        {"id": "sam-too", "lock": "visit", "persons": ["sam", "alex"]},
+        undoes("sam-too", 'Sam said "no".', "sam-stays"),
+        cap("money", "50.00 USD", "first-cap"),
+        undoes("first-cap", "It was too low.", "no-first-cap"),
+    )
+    sent = sent_for(file, compiler.check(file))
+    assert sent["undone"] == [
+        undone(
+            "sam-too",
+            "sam-stays",
+            'Sam said "no".',
+            # In the FILE's order of PERSONs, whatever the order in the LOCK.
+            lock={"option": "visit", "persons": ["alex", "sam"]},
+        ),
+        undone(
+            "first-cap",
+            "no-first-cap",
+            "It was too low.",
+            cap={"budget": "money", "limit": {"amount": "50.00", "currency": "USD"}},
+        ),
+    ]
+    (visit,) = sent["options"]
+    assert (visit["locked"], sent["budgets"][0]["caps"]) == (["alex"], [])
+    assert holds(sent)
 
 
 def test_the_objects_of_the_file_are_sent_with_what_the_file_says_of_each() -> None:
@@ -2191,6 +2323,52 @@ def test_a_trip_with_a_budget_and_a_payment_is_a_trip() -> None:
     assert holds(sent)
 
 
+UNDONE: dict[str, Any] = {
+    "decision": "first-lock",
+    "by": "no-first-lock",
+    "why": "Sam comes too.",
+    "lock": {"option": "night", "persons": ["alex"]},
+    "cap": None,
+    "starts": None,
+    "ends": None,
+}
+AT_EIGHT = "8:00 am (UTC-5) on Saturday 15 May 2027"
+FIFTY = {"amount": "50.00", "currency": "USD"}
+
+
+def _undone(**other: object) -> Callable[[Trip], None]:
+    """The TRIP gets one DECISION that is undone, which is good but for these parts."""
+    return _set("undone", to=[{**UNDONE, **other}])
+
+
+def _undone_too(**other: object) -> Callable[[Trip], None]:
+    """The TRIP gets two DECISIONs that are undone: a good one, and one that differs so."""
+    return _set("undone", to=[UNDONE, {**UNDONE, **other}])
+
+
+def test_a_trip_with_a_decision_that_is_undone_is_a_trip() -> None:
+    sent = good()
+    assert sent["undone"] == []
+    _undone()(sent)
+    assert holds(sent)
+    # One that names both PERSONs.
+    _undone(lock={"option": "night", "persons": ["alex", "sam"]})(sent)
+    assert holds(sent)
+    # A cap, a start and an end that are undone.
+    _undone(lock=None, cap={"budget": "money", "limit": FIFTY})(sent)
+    assert holds(sent)
+    _undone(lock=None, starts=AT_EIGHT)(sent)
+    assert holds(sent)
+    # A time or a cap can be undone with no reason. A LOCK cannot.
+    _undone(lock=None, starts=AT_EIGHT, why=None)(sent)
+    assert holds(sent)
+    _undone(lock=None, ends=AT_EIGHT)(sent)
+    assert holds(sent)
+    # Two of them, each with ids of its own.
+    _undone_too(decision="second-lock", by="no-second-lock")(sent)
+    assert holds(sent)
+
+
 def _rights(**other: object) -> Callable[[Trip], None]:
     """The TRIP says this of the rights to one OPTION, which is good but for these parts."""
     return _set("rights", to=[{**RIGHTS, **other}])
@@ -2884,6 +3062,65 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
     "a time now with one thing more": _set(
         "now", to={"record": "today", "at": "9:00 am on Monday 10 May 2027", "more": 1}
     ),
+    "no word on what is undone": _drop("undone"),
+    "undone decisions that are no list": _set("undone", to={}),
+    "an undone decision that is no record": _set("undone", to=["first-lock"]),
+    "an undone decision with one thing more": _undone(more=1),
+    "an undone decision with one thing less": _set(
+        "undone", to=[{key: value for key, value in UNDONE.items() if key != "ends"}]
+    ),
+    "an undone decision with no id": _undone(decision=""),
+    "an undone decision with a blank id": _undone(decision=" "),
+    "an undone decision whose id is a number": _undone(decision=1),
+    "an undone decision that nothing undoes": _undone(by=None),
+    "an undone decision that a blank id undoes": _undone(by=" "),
+    "a decision that undoes itself": _undone(by="first-lock"),
+    "two undone decisions with one id": _undone_too(by="no-second-lock"),
+    "one decision that undoes two": _undone_too(decision="second-lock"),
+    "a decision that undoes one that undoes": _undone_too(
+        decision="no-first-lock", by="no-second-lock"
+    ),
+    "a reason that shows nothing": _undone(why=" "),
+    "a reason of characters that a page shows nothing for": _undone(why="\u200b\u200d"),
+    "an undone lock with no reason": _undone(why=None),
+    "a reason with no words": _undone(why=""),
+    "a reason that is a number": _undone(why=1),
+    "an undone decision that said nothing": _undone(lock=None),
+    "an undone decision that said two things": _undone(starts=AT_EIGHT),
+    "an undone lock that is an option only": _undone(lock="night"),
+    "an undone lock with one thing more": _undone(
+        lock={"option": "night", "persons": ["alex"], "more": 1}
+    ),
+    "an undone lock for an option that the trip does not have": _undone(
+        lock={"option": "dinner", "persons": ["alex"]}
+    ),
+    "an undone lock that names nobody": _undone(lock={"option": "night", "persons": []}),
+    "an undone lock whose persons are one name": _undone(
+        lock={"option": "night", "persons": "alex"}
+    ),
+    "an undone lock for somebody that the trip does not have": _undone(
+        lock={"option": "night", "persons": ["jo"]}
+    ),
+    "an undone lock that names one person twice": _undone(
+        lock={"option": "night", "persons": ["alex", "alex"]}
+    ),
+    "an undone cap that is an amount only": _undone(lock=None, cap=FIFTY),
+    "an undone cap with one thing more": _undone(
+        lock=None, cap={"budget": "money", "limit": FIFTY, "more": 1}
+    ),
+    "an undone cap on a budget that the trip does not have": _undone(
+        lock=None, cap={"budget": "pot", "limit": FIFTY}
+    ),
+    "an undone cap with no currency": _undone(
+        lock=None, cap={"budget": "money", "limit": {"amount": "50.00"}}
+    ),
+    "an undone cap whose amount is in words": _undone(
+        lock=None, cap={"budget": "money", "limit": {"amount": "fifty", "currency": "USD"}}
+    ),
+    "an undone start at no time": _undone(lock=None, starts=" "),
+    "an undone start that is a record": _undone(lock=None, starts={"at": AT_EIGHT}),
+    "an undone end at no time": _undone(lock=None, ends=""),
+    "an undone end that is a number": _undone(lock=None, ends=8),
     "a last date that is no date": _set("until", to="soon"),
     "a last date that is a number": _set("until", to=20270916),
     "a start of the trip that is a time": _set("starts", to="2027-05-15T09:00:00"),
