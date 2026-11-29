@@ -752,7 +752,7 @@ function start() {
 
   const PACE = 5600; // how long each version of the story stays, in milliseconds
   // The story waits while the pointer is over the day, while the keyboard is in the day, in the
-  // versions or in the tools, and while the day is out of sight.
+  // versions or in the tools, and while the versions and the day are both out of sight.
   const story = { timer: 0, spent: 0, near: false, within: false, seen: true };
   /** Each report scrolls by itself. A report that has just come into view starts at its top left. */
   function toTop() {
@@ -765,6 +765,8 @@ function start() {
   }
   function tell(version, smooth = true) {
     stories[version].input.checked = true;
+    // The answer stands under the version it is for, so a choice and its answer are seen together.
+    stories[version].input.closest("label").after(answers);
     checker.waiting = null; // a FILE that waits to be checked is the reader's, and the reader has left it
     trip.classList.remove("checking", "slow");
     now = { version, file: structuredClone(stories[version].file), report: stories[version].report };
@@ -805,7 +807,15 @@ function start() {
     part.addEventListener("focusin", () => (story.within = true));
     part.addEventListener("focusout", () => (story.within = false));
   }
-  new IntersectionObserver((seen) => (story.seen = seen.some((entry) => entry.isIntersecting)), { threshold: 0.25 }).observe(day);
+  const inSight = new Set();
+  const sight = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) entry.isIntersecting ? inSight.add(entry.target) : inSight.delete(entry.target);
+      story.seen = inSight.size > 0;
+    },
+    { threshold: 0.25 },
+  );
+  for (const part of [day, trip.querySelector(".versions")]) sight.observe(part);
   playing.addEventListener("click", () => (story.timer ? stop() : play()));
   for (const version of versions) {
     stories[version].input.addEventListener("change", () => {

@@ -167,6 +167,11 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .trip.playing .versions label:has(input:checked) { background-image: linear-gradient(var(--vermilion), var(--vermilion)); background-repeat: no-repeat; background-position: 0 100%; background-size: calc(var(--told, 0) * 100%) 3px; }
 .trip .versions { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .trip .versions label { font-size: 0.86rem; align-content: start; }
+/* The answer is inside the list of versions, under the one chosen. On a wide window it follows the whole row. */
+.trip .versions .answers-now { grid-column: 1 / -1; }
+@media (min-width: 901px) {
+  .trip .versions .answers-now { order: 1; }
+}
 .trip.own .answer[data-version] { visibility: hidden; opacity: 0; }
 .answer.live { display: none; }
 .trip.own .answer.live { display: grid; visibility: visible; opacity: 1; }

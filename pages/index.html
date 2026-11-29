@@ -248,8 +248,8 @@ Saturday 15 May 2027 (times in America/Chicago)
         <li class="why" id="agent-turn">
           <div class="stack">
             <h3>How an agent uses a report</h3>
-            <p>An agent reads in the report what to find out. In this FILE nobody has recorded how long the cab takes. The traveler says 40 minutes, the agent adds one FACT, and the trip works.</p>
-            <p class="small">The first release will bring a published package and a tool for agents. Today you run the command from a copy of the repository.</p>
+            <p>An agent reads in the report what to find out. In this FILE nobody has recorded how long the cab takes.</p>
+            <p class="small">We plan to publish a Python package and an MCP tool in release 0.1. Today you run the command from a copy of the repository.</p>
           </div>
           <figure class="grows" id="one-turn" data-file="flight-home/depends-on-the-cab">
             <figcaption>One turn of an agent</figcaption>
@@ -272,11 +272,12 @@ Saturday 15 May 2027 (times in America/Chicago)
 </pre>
               </li>
               <li>
-                <p class="told">The traveler says the cab takes 40 minutes. The agent adds one FACT.</p>
+                <p class="told">The traveler says the cab takes 40 minutes. The agent adds one FACT to <code>facts</code>, as the <a href="https://github.com/ian-c-leonard/agloe/blob/main/src/agloe/schema/file.schema.json">schema</a> shapes it.</p>
                 <p class="record added">{ "id": "cab-length", "option": "cab", "duration": "PT40M" }</p>
               </li>
               <li>
-                <p class="told">The agent checks again.</p>
+                <p class="told">The agent checks again, this time for the report in words.</p>
+                <p class="record">uv run agloe check examples/flight-home/depends-on-the-cab.json</p>
                 <p class="answer-line">FEASIBLE: this trip works.</p>
                 <p class="plan-line">3:30 pm to 4:10 pm: Cab to O'Hare, Alex and Sam</p>
               </li>
@@ -328,7 +329,7 @@ uv run agloe check examples/a-must/cannot-work.json</pre>
         <li class="why" id="optimizer-scores">
           <div class="stack">
             <h3>Two plans that both work</h3>
-            <p>Two plans work for the three travelers. The COMPILER shows the first, where Jo hears blues at the tavern, 3 out of 10. In the other, Jo hears blues at the club, 9 out of 10. Jo keeps away from heights in both.</p>
+            <p>In the plan that the COMPILER shows, Jo hears blues at the tavern, 3 out of 10. In another plan that works, Jo hears blues at the club, 9 out of 10. Jo keeps away from heights in both.</p>
             <p>The OPTIMIZER will show each PERSON's SCORE beside the total. It will flag plans where one PERSON scores much lower than the others.</p>
             <p class="small" data-from="README.md">See the <a href="https://github.com/ian-c-leonard/agloe/blob/main/docs/ROADMAP.md">roadmap</a> for what each release contains.</p>
           </div>
