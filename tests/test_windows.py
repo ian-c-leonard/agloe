@@ -707,9 +707,17 @@ def test_a_start_tied_to_nothing_counts_from_a_trip_that_starts_before_1970() ->
 
 
 def test_the_page_is_sent_offsets_where_the_times_of_a_window_have_two() -> None:
-    """The window opens in May and closes in November, when the clocks have gone back."""
+    """The window opens in May and closes in November, when the clocks have gone back.
+
+    No LOCK names the visit, so the plan leaves it out and the report does not rely on its
+    window. The page is sent the window all the same, with the offset of each time.
+    """
     winter = "2027-11-15T09:00:00-06:00[America/Chicago]"
-    file = a_day(*ONE_HOUR, within("visit", window(at(10), ends_by=winter)))
-    sent = sent_for(file, checked(file))
+    facts = [*ONE_HOUR, within("visit", window(at(10), ends_by=winter)), *LUNCH]
+    options = [stays("visit", "tower"), stays("lunch", "tower")]
+    file = trip(["sam"], ["tower"], options, facts, [lock("lunch", "sam")])
+    found = checked(file)
+    assert [step.option for step in found.itinerary] == ["lunch"]
+    sent = sent_for(file, found)
     (stated,) = next(option for option in sent["options"] if option["id"] == "visit")["windows"]
     assert (stated["earliest"]["offset"], stated["ends_by"]["offset"]) == ("UTC-5", "UTC-6")
