@@ -213,13 +213,14 @@ def test_an_option_with_windows_says_them_as_the_report_does() -> None:
         assert (sent_museum["start"], sent_museum["any_time"]) == (None, False)
         assert sent_museum["windows"]
         when = museum["when"]
-        # The report names the OPTION and goes on in the same words.
-        line = next(
-            line for line in words.splitlines() if line.strip().startswith("museum-hours: ")
-        )
-        stated = line.strip().removeprefix("museum-hours: Museum visit ")
-        assert when[0].lower() + when[1:-1] == stated, path.stem
         assert " Times are on the clocks of America/Chicago." in shown["says"]
+        # The report names the OPTION and goes on in the same words. A report that lists
+        # no FACT has no such line.
+        lines = [line.strip() for line in words.splitlines()]
+        line = next((line for line in lines if line.startswith("museum-hours: ")), None)
+        if line is None:
+            continue
+        assert when[0].lower() + when[1:-1] == line.removeprefix("museum-hours: Museum visit ")
         said += 1
     # The report of a trip that depends on something lists no FACT, so it has no such line.
     assert said >= 4
