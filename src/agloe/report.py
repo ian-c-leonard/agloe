@@ -81,7 +81,15 @@ from agloe.file import (
     written,
 )
 from agloe.names import to_show as _names
-from agloe.reference import Broken, Constraint, Itinerary, Step, Unknown, Where
+from agloe.reference import (
+    Broken,
+    Constraint,
+    Itinerary,
+    Step,
+    Unknown,
+    Where,
+    starts_inside,
+)
 
 _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 _MONTHS = [
@@ -1793,7 +1801,15 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
         elif constraint is Constraint.WITHIN and late is not None:
             mark = f"This would end {_span(late)} after the trip ends."
         elif constraint is Constraint.START and late is not None:
-            mark = f"This would end {_span(late)} after the latest end of its window."
+            # The step would run past each window that lets it start at its time. Where
+            # that is one window, the mark names it. Where several do, it says so: the
+            # time is counted from the last of their latest ends.
+            step = lines[number][0]
+            stated = file.start(step.option or "")
+            holding = () if stated is None else stated.windows
+            several = sum(starts_inside(window, step.start) for window in holding) > 1
+            which = "every window that lets it start then" if several else "its window"
+            mark = f"This would end {_span(late)} after the latest end of {which}."
         else:
             mark = f'This would break the rule "{constraint.value}" for {who}.'
         marks.setdefault(number, []).append(mark)

@@ -1,6 +1,8 @@
 """A start in a window: an OPTION happens inside one of the windows that a FACT states."""
 
+import json
 from collections.abc import Callable, Iterator, Sequence
+from dataclasses import replace
 from itertools import product
 from random import Random
 from typing import Any, cast
@@ -9,9 +11,10 @@ import pytest
 
 from agloe import answers, compiler, reference, report
 from agloe.answers import Answer, Report
-from agloe.file import File, FileError, Start, Window, instant
+from agloe.file import File, FileError, Start, Window, instant, load
 from agloe.reference import Constraint, broken, in_world, worst_case
 from tests.stories import (
+    EXAMPLES,
     any_time,
     at,
     cutoff,
@@ -27,6 +30,9 @@ from tests.stories import (
     within,
 )
 from tests.test_cross_check import every_length, random_trip, works_on_the_grid
+from tests.test_objects import a_trip_with_objects, four_on_a_shuttle, with_objects
+from tests.test_view_calendar import sent_for
+from tests.test_view_options import all_options
 
 
 def a_day(
@@ -461,3 +467,199 @@ def test_a_weekend_that_is_too_full_is_answered() -> None:
     # Every sight is part of why: its window, its length and its LOCK.
     assert len(ten.conflict) == 30
     assert compiler.shown(a_weekend(10), worst_case(a_weekend(10))) is None
+
+
+def test_a_step_in_two_windows_is_late_by_the_lesser_of_the_two() -> None:
+    """Two windows hold the start at 10:00 am. One closes at noon, the other at 1:00 pm."""
+    facts = [lasts_between("visit", "PT1H", "PT4H"), cutoff("visit", "PT0S")]
+    two = within(
+        "visit", window(at(10), at(10), ends_by=at(12)), window(at(10), at(10), ends_by=at(13))
+    )
+    found = checked(a_day(*facts, two))
+    assert (found.answer, found.robust) == (Answer.FEASIBLE, False)
+    (late,) = found.at_worst
+    assert (late.constraint, late.late) == (Constraint.START, 3600)
+
+
+# After the review of the code.
+
+
+def test_a_start_tied_to_nothing_counts_from_1970_where_its_window_lets_it() -> None:
+    """One window from 11:00 pm on 31 December 1969 until 2:00 am, and no time for the TRIP.
+
+    The rule times the visit from the first second of 1970, not from the start of its
+    window. A window that closes before 1970 is another matter: the visit is as late as
+    that window lets it be.
+    """
+
+    def utc(day: str, hours: int) -> str:
+        return f"{day}T{hours:02d}:00:00+00:00[UTC]"
+
+    around = within("visit", window(utc("1969-12-31", 23), ends_by=utc("1970-01-01", 2)))
+    assert times(a_day(*ONE_HOUR, around)) == [("visit", 0, 3600)]
+    before = within("visit", window(utc("1969-12-31", 20), ends_by=utc("1969-12-31", 23)))
+    assert times(a_day(*ONE_HOUR, before)) == [("visit", -2 * 3600, -3600)]
+    # With a time for the TRIP, the visit counts from that time, and from its window's
+    # earliest start where that is later.
+    with_a_start = a_day(*ONE_HOUR, within("visit", window(at(10))), decisions=START)
+    assert times(with_a_start) == [("visit", hour(10), hour(11))]
+
+
+def test_a_step_that_several_windows_let_start_says_so_in_its_mark() -> None:
+    """Both windows let the visit start at 10:00 am. One closes at 11:00 am, the other at noon."""
+    facts = [lasts_between("visit", "PT1H", "PT3H"), cutoff("visit", "PT0S")]
+    two = within(
+        "visit", window(at(10), at(10), ends_by=at(11)), window(at(10), at(10), ends_by=at(12))
+    )
+    file = a_day(*facts, two)
+    found = checked(file)
+    lines = [line.strip() for line in report.as_text(file, found).splitlines()]
+    assert [line for line in lines if line.startswith("! ")] == [
+        "! This would end 1 h after the latest end of every window that lets it start then."
+    ]
+
+
+def with_opening_hours(file: File) -> File:
+    """The same FILE, with each start at any time inside 10:00 am to 5:00 pm on three days."""
+    days = tuple(
+        Window(instant(at(10, day=day)), None, instant(at(17, day=day))) for day in (15, 16, 17)
+    )
+    facts = tuple(
+        replace(fact, windows=days) if isinstance(fact, Start) and fact.at is None else fact
+        for fact in file.facts
+    )
+    return replace(file, facts=facts)
+
+
+def test_the_search_for_an_order_of_an_object_stops_early_with_windows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Four travelers, eleven sessions with opening hours, and a voucher that one requires.
+
+    Whichever window holds a session, it starts no earlier than the earliest of them. So
+    the search knows the earliest that each step can start, and stops at the first plan
+    that none can come before. Without that limit it timed the plan 831,636 times.
+    """
+    timed = [0]
+    plain = reference._times  # pyright: ignore[reportPrivateUsage]
+
+    def counted(*given: Any, **named: Any) -> list[int] | None:
+        timed[0] += 1
+        return plain(*given, **named)
+
+    monkeypatch.setattr(reference, "_times", counted)
+    found = compiler.check(with_opening_hours(four_on_a_shuttle()))
+    assert found.answer is Answer.FEASIBLE
+    assert timed[0] < 200
+    sessions = [step for step in found.itinerary if step.option not in (None, "shuttle")]
+    assert min(step.start for step in sessions) == hour(10)
+
+
+def with_windows_on_the_grid(rng: Random, file: File) -> File:
+    """The same FILE, with most starts at any time inside one or two windows on the grid."""
+
+    def one() -> Window:
+        first = hour(9) + 900 * rng.randrange(-4, 3)
+        latest = first + 900 * rng.randrange(0, 4)
+        ends_by = latest + 900 * rng.randrange(1, 8)
+        kept = [rng.random() < 0.6 for _ in range(3)]
+        if not any(kept):
+            kept[rng.randrange(3)] = True
+        return Window(
+            first if kept[0] else None, latest if kept[1] else None, ends_by if kept[2] else None
+        )
+
+    facts = tuple(
+        replace(fact, windows=tuple(one() for _ in range(rng.choice([1, 1, 2]))))
+        if isinstance(fact, Start) and fact.at is None and rng.random() < 0.7
+        else fact
+        for fact in file.facts
+    )
+    return replace(file, facts=facts)
+
+
+def test_both_checkers_agree_on_trips_with_windows_and_objects(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Also with every combination of windows tried, and nothing left out early."""
+    rng = Random(84)
+    trips = [
+        with_objects(
+            rng,
+            random_trip(rng, 0.1, ["alex", "sam"], with_ways=0.6, with_times=0.4, with_windows=0.8),
+        )
+        for _ in range(50)
+    ]
+    trips += [
+        with_windows_on_the_grid(rng, a_trip_with_objects(rng, leave_out=0.1)) for _ in range(80)
+    ]
+    quick = [answers.check(file) for file in trips]
+    assert [compiler.check(file) for file in trips] == quick
+    with monkeypatch.context() as slow:
+        slow.setattr(reference, "choices_of_windows", every_combination)
+        assert [answers.check(file) for file in trips] == quick
+    assert {found.answer for found in quick} == set(Answer)
+    with_a_window = [
+        found
+        for file, found in zip(trips, quick, strict=True)
+        if any(isinstance(fact, Start) and fact.windows for fact in file.facts)
+    ]
+    assert len(with_a_window) > 50
+    assert sum(bool(found.objects) for found in with_a_window) > 5
+
+
+def test_a_hand_over_is_inside_the_window_of_its_option() -> None:
+    """The story of the bags at the hotel: the desk hands them over from 2:50 pm to 3:30 pm.
+
+    Alex reaches the hotel at 2:45 pm and waits five minutes until the desk opens.
+    """
+    document = json.loads((EXAMPLES / "the-bags" / "they-collect-them.json").read_text())
+    desk = within("collect-bags", window(at(14, 50), ends_by=at(15, 30)))
+    document["facts"] = [
+        {**desk, "id": "collect-time"} if fact["id"] == "collect-time" else fact
+        for fact in document["facts"]
+    ]
+    file = load(document)
+    found = checked(file)
+    assert found.answer is Answer.FEASIBLE
+    (collect,) = [step for step in found.itinerary if step.option == "collect-bags"]
+    assert (collect.start, collect.handed) == (hour(14, 50), (("bags", "alex"),))
+    # A desk that opens at 3:00 pm is too late for the flight.
+    late = within("collect-bags", window(at(15), ends_by=at(15, 30)))
+    document["facts"] = [
+        {**late, "id": "collect-time"} if fact["id"] == "collect-time" else fact
+        for fact in document["facts"]
+    ]
+    assert checked(load(document)).answer is Answer.INFEASIBLE
+    # A desk that closes at 2:40 pm, before Alex can be there: the bags stay at the hotel.
+    closed = within("collect-bags", window(ends_by=at(14, 40)))
+    document["facts"] = [
+        {**closed, "id": "collect-time"} if fact["id"] == "collect-time" else fact
+        for fact in document["facts"]
+    ]
+    assert checked(load(document)).answer is not Answer.FEASIBLE
+
+
+def test_the_page_is_sent_the_offset_of_a_time_of_a_window_that_the_clocks_show_twice() -> None:
+    """A window from 1:15 am to 1:15 am on the night the clocks go back: an hour apart."""
+    first = "2027-11-07T01:15:00-05:00[America/Chicago]"
+    again = "2027-11-07T01:15:00-06:00[America/Chicago]"
+    file = a_day(*ONE_HOUR, within("visit", window(first, again)))
+    sent = sent_for(file, checked(file))
+    (stated,) = next(option for option in sent["options"] if option["id"] == "visit")["windows"]
+    assert stated == {
+        "earliest": {"at": "2027-11-07T01:15:00", "offset": "UTC-5"},
+        "latest": {"at": "2027-11-07T01:15:00", "offset": "UTC-6"},
+        "ends_by": None,
+    }
+    # The card then tells the two apart, as the report does.
+    (shown,) = all_options([sent])
+    visit = next(option for option in shown["options"] if option["id"] == "visit")
+    assert visit["when"] == (
+        "Starts no earlier than 1:15 am (UTC-5) on Sunday 7 November 2027 and no later than"
+        " 1:15 am (UTC-6)."
+    )
+    assert record(file) == (
+        "visit starts no earlier than 1:15 am (UTC-5) on Sunday 7 November 2027 and no later"
+        " than 1:15 am (UTC-6)"
+    )

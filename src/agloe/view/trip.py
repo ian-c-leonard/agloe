@@ -348,7 +348,7 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
     times += [bound.at for bound in (starts, ends) if bound is not None]
     # The time that the FILE states for an OPTION is sent too, whether or not it is a step.
     stated = {option.id: file.start(option.id) for option in file.options}
-    times += [start.at for start in stated.values() if start is not None and start.at is not None]
+    times += [moment for start in stated.values() if start is not None for moment in start.times()]
     # So are the two ends of each span in which the FILE lists every way of some travel.
     listed = [fact for fact in file.facts if isinstance(fact, Complete)]
     times += [moment for fact in listed for moment in (fact.earliest, fact.latest)]

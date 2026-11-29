@@ -4800,6 +4800,7 @@ def _timings(
     # starts, and a step with a known length starts early enough to be over when the TRIP ends.
     # An OPTION that does not happen is no step, and has no limit.
     trip_starts, trip_ends = file.trip_start(), file.trip_end()
+    counted_from = None if trip_starts is None else trip_starts.at
     not_before: dict[int, int] = {}
     no_later: dict[int, int] = {}
     for node in range(count):
@@ -4810,6 +4811,29 @@ def _timings(
             not_before[node] = trip_starts.at
         if trip_ends is not None and lasts is not None:
             no_later[node] = trip_ends.at - lasts
+    # Each OPTION that happens and has windows is timed inside one of them. A window is a
+    # limit on when the OPTION starts, like an opening, and it fixes no start either. Its
+    # latest end limits the start by how long the OPTION takes. A window with a latest end
+    # holds no OPTION that has no limit to how long it takes.
+    windowed = [
+        (index, [limits for window in windows for limits in [start_limits(window, takes(index))]])
+        for index in range(listed)
+        if happens[index]
+        for windows in [world.terms[file.options[index].id].windows]
+        if windows
+    ]
+    # Whichever window holds it, the OPTION starts no earlier than the earliest of their
+    # earliest starts and no later than the latest of their latest starts. So those two are
+    # limits on the start before any window is chosen, where every window has one.
+    for node, limits in windowed:
+        earliest_starts = [each[0] for each in limits if each is not None]
+        latest_starts = [each[1] for each in limits if each is not None]
+        opens = min((moment for moment in earliest_starts if moment is not None), default=None)
+        if opens is not None and None not in earliest_starts:
+            not_before[node] = max(opens, not_before.get(node, opens))
+        closes = max((moment for moment in latest_starts if moment is not None), default=None)
+        if closes is not None and None not in latest_starts:
+            no_later[node] = min(closes, no_later.get(node, closes))
 
     ruled_out = [
         (node, spans)
@@ -4846,23 +4870,12 @@ def _timings(
             for node, spans in ruled_out
         ]
     nodes = [*(index for index in range(listed) if happens[index]), *range(listed, count)]
-    # Each OPTION that happens and has windows is timed inside one of them. A window is a
-    # limit on when the OPTION starts, like an opening, and it fixes no start either. Its
-    # latest end limits the start by how long the OPTION takes. A window with a latest end
-    # holds no OPTION that has no limit to how long it takes.
-    windowed = [
-        (index, [limits for window in windows for limits in [start_limits(window, takes(index))]])
-        for index in range(listed)
-        if happens[index]
-        for windows in [world.terms[file.options[index].id].windows]
-        if windows
-    ]
     # The steps as the rule times them with no order of an OBJECT, where the timing can fall
     # in one way only. Each is ranked as the listing of an ITINERARY ranks it.
     as_timed: dict[int, _StepOrder] | None = None
     one_way = not ruled_out and not windowed
     if not any_will_do and one_way and _asked_about(file, world, who, empty)[1]:
-        plain = _times(count, gaps, fixed, not_before, no_later)
+        plain = _times(count, gaps, fixed, not_before, no_later, counted_from)
         if plain is not None:
             as_timed = {node: _step_in_file_order(file, step(node, plain[node])) for node in nodes}
     alike = _orders_differ_only_in_the_listing(
@@ -4938,7 +4951,7 @@ def _timings(
                 if opening < len(spans):
                     before = spans[opening][0] - 1
                     latest[node] = min(before, latest.get(node, before))
-            starts = _times(count, all_gaps, fixed, earliest, latest)
+            starts = _times(count, all_gaps, fixed, earliest, latest, counted_from)
             if starts is None:
                 continue
             steps = {node: step(node, starts[node], handed.get(node, ())) for node in nodes}
@@ -5262,13 +5275,15 @@ def _times(
     fixed: Mapping[int, int],
     not_before: Mapping[int, int],
     no_later: Mapping[int, int],
+    counted_from: int | None = None,
 ) -> list[int] | None:
     """Start times that keep every gap and every fixed start, or None when there are none.
 
     A start that comes after one already timed is as early as the gaps allow. Then a start that
     comes before one already timed is as late as they allow. Those two steps repeat until they
-    time nothing more. What is left is tied to no fixed start, and counts from its own limit, or
-    from zero.
+    time nothing more. What is left is tied to no fixed start. It counts from ``counted_from``,
+    the time the TRIP starts, or from zero where no DECISION says when: later where its own
+    earliest start is later, and earlier where its latest start comes sooner.
 
     ``not_before`` and ``no_later`` are limits on single starts: the times of the TRIP, and the
     opening in which an unlisted WAY leaves. They fix no start, so they time nothing by
@@ -5330,10 +5345,12 @@ def _times(
         if not _settle(gaps, times, still, late=False, limit=floor):
             return None
         if len(still) == len(untimed) and all(times[node] is None for node in still):
+            base = 0 if counted_from is None else counted_from
             for node in still:
-                # From its earliest start. With none, from zero, or from its latest start
-                # where that is before zero: then zero would be too late.
-                times[node] = floor.get(node, min(0, cap.get(node, 0)))
+                # From the time the TRIP starts, or from zero. Later where its own earliest
+                # start is later. Earlier where its latest start is: then that is too late.
+                soonest = max(base, floor.get(node, base))
+                times[node] = min(soonest, cap.get(node, soonest))
             if not _settle(gaps, times, still, late=False, limit=floor):
                 return None
     timed = [moment for moment in times if moment is not None]
