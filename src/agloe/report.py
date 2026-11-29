@@ -324,6 +324,12 @@ def as_json(file: File, report: Report) -> dict[str, object]:
             for each in file.budgets
         ]
     out.update(_terms_as_json(file))
+    if file.undone:
+        # The DECISIONs that the report reads the FILE without, in the order of those that undo.
+        out["undone"] = [
+            {"decision": each.decision.id, "by": each.by.id, "why": each.by.why}
+            for each in file.undone
+        ]
     return out
 
 
@@ -755,6 +761,10 @@ def clock_for(file: File, report: Report) -> Clock:
     # The time now and the DEADLINEs are shown with every report of a FILE that states them.
     now = file.now()
     moments += [each.at for each in every_deadline(file)] + ([] if now is None else [now.at])
+    # A report names the time of a DECISION that is undone, where it says that it is.
+    moments += [
+        each.decision.at for each in file.undone if isinstance(each.decision, TripStart | TripEnd)
+    ]
     # A BET names the time at which its length can first be known. The time at which its
     # OFFER expires is a DEADLINE, and so is the time it holds from.
     moments += [bet.at for bet in _bets_of(report)]
@@ -947,7 +957,25 @@ def as_text(file: File, report: Report) -> str:
                     " them. Different PERSONs can meet different requirements."
                 )
     lines += _terms_in_words(file, clock)
+    lines += _undone_in_words(file, clock)
     return "\n".join(lines) + "\n"
+
+
+def _undone_in_words(file: File, clock: Clock) -> list[str]:
+    """The DECISIONs that are undone, after everything else in a report.
+
+    Each has a line: what it said, the DECISION that undoes it, and the reason where one is
+    stated. The reason is what a person wrote. It comes last, after "Why:", so that the rest
+    of the line is the reason, whatever it says. A FILE with no such DECISION gets nothing.
+    """
+    if not file.undone:
+        return []
+    lines = ["", "DECISIONs that are undone. This report reads the FILE without them:"]
+    for each in file.undone:
+        said = _record(file, clock, each.decision.id)
+        why = "" if each.by.why is None else f" Why: {each.by.why}"
+        lines.append(f"  {each.decision.id}: {said}. {each.by.id} undoes it.{why}")
+    return lines
 
 
 def _what_is_known(file: File, option: str, what: str) -> str:
@@ -2068,8 +2096,8 @@ def _wanted(file: File, needed: Missing, alone: bool) -> str:
 
 
 def _record(file: File, clock: Clock, record: str) -> str:
-    """One FACT, WANT or DECISION in words."""
-    records = (*file.facts, *file.wants, *file.decisions)
+    """One FACT, WANT or DECISION in words. A DECISION that is undone has its words too."""
+    records = (*file.facts, *file.wants, *file.decisions, *(each.decision for each in file.undone))
     found = next(each for each in records if each.id == record)
     if isinstance(found, Want):
         said = [

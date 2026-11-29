@@ -104,6 +104,14 @@ def trip_ends(hour: int, minute: int = 0) -> Document:
     return {"id": "trip-end", "trip_ends_at": at(hour, minute)}
 
 
+def undoes(decision: str, why: str | None = None, id: str | None = None) -> Document:
+    """A DECISION that undoes another DECISION, with the reason where it states one."""
+    undoing: Document = {"id": id or f"no-{decision}", "undoes": decision}
+    if why is not None:
+        undoing["why"] = why
+    return undoing
+
+
 def every(want: str) -> Document:
     """A FACT that the FILE states every OPTION that SATISFIES this WANT."""
     return {"id": f"every-{want}", "complete": {"satisfies": want}}

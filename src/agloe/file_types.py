@@ -415,6 +415,12 @@ class Cap(TypedDict):
     spend_at_most: Money
 
 
+class Undoing(TypedDict):
+    id: Id
+    undoes: Id
+    why: NotRequired[Name]
+
+
 class Lock(TypedDict):
     id: Id
     lock: Id
@@ -477,4 +483,4 @@ class File(TypedDict):
         | DurationKnownFrom
         | CutoffKnownFrom
     ]
-    decisions: list[Lock | TripStart | TripEnd | Cap]
+    decisions: list[Lock | TripStart | TripEnd | Cap | Undoing]
