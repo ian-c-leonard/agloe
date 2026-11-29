@@ -39,7 +39,9 @@ from tests.stories import (
     offer,
     starts_at,
     starts_from,
+    stays,
     trip,
+    undoes,
 )
 from tests.test_bets import the_driver
 from tests.test_offers_for_objects import a_crossing, car_deck, two_trains
@@ -498,6 +500,222 @@ def test_every_example_ties_the_lines_of_its_bets() -> None:
         seen += len(ties) // 3
         assert [line["about"] for line in bet_lines(found)] == ties, path.name
     assert seen >= 2
+
+
+UNDONE = "DECISIONs that are undone. This report reads the FILE without them"
+
+
+def undone_lines(found: list[Line]) -> list[Line]:
+    """The lines under the heading of the DECISIONs that are undone: the last of a report."""
+    at = next(n for n, line in enumerate(found) if line["text"].startswith(UNDONE))
+    assert found[at - 1]["text"] == "" and found[-1]["text"] == ""
+    return found[at + 1 : -1]
+
+
+def without(path: Path, *decisions: str) -> dict[str, Any]:
+    """The report on an example as it is with these DECISIONs taken out of the FILE."""
+    content = json.loads(path.read_text())
+    content["decisions"] = [each for each in content["decisions"] if each["id"] not in decisions]
+    return asked_about(parse(json.dumps(content)))
+
+
+def test_the_line_of_a_decision_that_is_undone_is_tied_to_what_the_decision_was_about() -> None:
+    """Sam skips the visit: a LOCK is undone. The cap is raised: a cap is undone."""
+    story = EXAMPLES / "a-ticket"
+    asked = asked_of(story / "sam-skips-the-visit.json")
+    (found,) = lines_of([asked])
+    (line,) = undone_lines(found)
+    assert line["text"] == (
+        "  lock-skydeck: Alex and Sam take part in Skydeck visit. sam-skips-skydeck undoes it."
+        ' Why: "The 10:00 am visit is sold out, so Sam skips it."'
+    )
+    # The visit is the first step of the plan. The line is no step, and lists no record.
+    assert asked["trip"]["steps"][0]["option"] == "skydeck"
+    assert (line["about"], line["step"], line["record"], line["case"]) == (["0"], None, None, None)
+    # Every line before the list is as in the report on the FILE that never had the two.
+    (never,) = lines_of(
+        [without(story / "sam-skips-the-visit.json", "lock-skydeck", "sam-skips-skydeck")]
+    )
+    assert len(found) == len(never) + 3 and found[: len(never) - 1] == never[:-1]
+    # A cap that is undone: the line is of that cap.
+    asked = asked_of(story / "the-cap-is-raised.json")
+    (found,) = lines_of([asked])
+    (line,) = undone_lines(found)
+    assert line["text"] == (
+        "  trip-cap: the TRIP spends at most 50.00 USD from the trip money."
+        " raise-the-cap undoes it."
+    )
+    assert line["about"] == ["cap:trip-cap"]
+    (never,) = lines_of([without(story / "the-cap-is-raised.json", "trip-cap", "raise-the-cap")])
+    assert found[: len(never) - 1] == never[:-1]
+    # The heading is tied to nothing.
+    heading = next(line for line in found if line["text"].startswith(UNDONE))
+    assert (heading["about"], heading["step"], heading["record"]) == ([], None, None)
+
+
+def a_busy_morning(*decisions: dict[str, Any]) -> File:
+    """LOCKs put Alex in a visit and in a tour at one time, so no plan works."""
+    return trip(
+        ["alex", "sam"],
+        ["museum", "pier"],
+        [stays("visit", "museum"), stays("tour", "pier")],
+        [
+            starts_at("visit", 10),
+            lasts("visit", "PT2H"),
+            starts_at("tour", 11),
+            lasts("tour", "PT1H"),
+        ],
+        [lock("visit", "alex"), lock("tour", "alex"), *decisions],
+    )
+
+
+def test_a_lock_that_is_undone_for_an_option_with_no_step_is_tied_to_the_option() -> None:
+    """A LOCK for Sam in the tour is undone, and so is a start of the TRIP. No plan works."""
+    file = a_busy_morning(
+        {"id": "sam-too", "lock": "tour", "persons": ["sam"]},
+        {"id": "early-start", "trip_starts_at": at(8)},
+        undoes("early-start", id="no-early-start"),
+        undoes("sam-too", "Sam sleeps in.", "sam-sleeps-in"),
+    )
+    asked = asked_about(file)
+    assert asked["report"]["answer"] == "INFEASIBLE"
+    (found,) = lines_of([asked])
+    heading = next(line["text"] for line in found if line["text"].startswith(UNDONE))
+    # A time that is undone has its offset, and the heading names the time zone.
+    assert heading == f"{UNDONE} (times in America/Chicago, each with its offset from UTC):"
+    start, sam = undone_lines(found)
+    assert start["text"] == (
+        "  early-start: the TRIP starts at 8:00 am (UTC-5) on Saturday 15 May 2027."
+        " no-early-start undoes it."
+    )
+    # A time of the TRIP that is undone is on no drawing: its line is tied to nothing.
+    assert start["about"] == []
+    # The tour is a step of the TRIP that the view sends: a LOCK names Alex for it.
+    assert [step["option"] for step in asked["trip"]["steps"]] == ["visit", "tour"]
+    assert sam["about"] == ["1"]
+    # Where the view sends no step for the OPTION, the line is of the OPTION itself.
+    asked["trip"]["steps"] = asked["trip"]["steps"][:1]
+    (found,) = lines_of([asked])
+    assert undone_lines(found)[1]["about"] == ["option:tour"]
+
+
+def test_the_lines_of_undone_decisions_are_tied_only_where_the_words_and_the_json_agree() -> None:
+    asked = asked_of(EXAMPLES / "a-ticket" / "sam-skips-the-visit.json")
+
+    def tied(change: Any) -> list[list[str]]:
+        other = json.loads(json.dumps(asked))
+        change(other)
+        (found,) = lines_of([other])
+        return [line["about"] for line in undone_lines(found)]
+
+    def set_to(*path: str | int, to: object) -> Any:
+        def change(other: dict[str, Any]) -> None:
+            held: Any = other
+            for key in path[:-1]:
+                held = held[key]
+            held[path[-1]] = to
+
+        return change
+
+    def as_it_is(other: dict[str, Any]) -> None:
+        """No change."""
+
+    def with_no_list(other: dict[str, Any]) -> None:
+        del other["report"]["undone"]
+
+    def text_with(old: str, new: str) -> Any:
+        def change(other: dict[str, Any]) -> None:
+            assert other["text"].count(old) == 1
+            other["text"] = other["text"].replace(old, new)
+
+        return change
+
+    assert tied(as_it_is) == [["0"]]
+    # The report as JSON names another DECISION that is undone, or another that undoes it.
+    assert tied(set_to("report", "undone", 0, "decision", to="lock-lunch")) == [[]]
+    assert tied(set_to("report", "undone", 0, "by", to="sam-skips")) == [[]]
+    # It states another reason, or none.
+    assert tied(set_to("report", "undone", 0, "why", to="Sam skips it.")) == [[]]
+    assert tied(set_to("report", "undone", 0, "why", to=None)) == [[]]
+    # It lists none, or two, or something that is no list of such records.
+    assert tied(set_to("report", "undone", to=[])) == [[]]
+    one = asked["report"]["undone"][0]
+    assert tied(set_to("report", "undone", to=[one, one])) == [[]]
+    assert tied(set_to("report", "undone", to="lock-skydeck")) == [[]]
+    assert tied(set_to("report", "undone", to=[{**one, "why": 1}])) == [[]]
+    assert tied(set_to("report", "undone", to=[None])) == [[]]
+    assert tied(set_to("report", "undone", to=[{"decision": "lock-skydeck"}])) == [[]]
+    assert tied(with_no_list) == [[]]
+    # The view sends another DECISION as undone, or none, or the same one twice.
+    assert tied(set_to("trip", "undone", 0, "decision", to="lock-lunch")) == [[]]
+    assert tied(set_to("trip", "undone", 0, "by", to="sam-skips")) == [[]]
+    # The view sends another reason for it than the report states.
+    assert tied(set_to("trip", "undone", 0, "why", to="Sam skips it.")) == [[]]
+    assert tied(set_to("trip", "undone", to=[])) == [[]]
+    sent = asked["trip"]["undone"][0]
+    assert tied(set_to("trip", "undone", to=[sent, sent])) == [[]]
+    # With no TRIP, nothing says what the DECISION was about.
+    assert tied(set_to("trip", to=None)) == [[]]
+    # The words have a line more than the JSON has DECISIONs: nothing says which is which.
+    line = asked["text"].split("\n")[-2]
+    assert line.startswith("  lock-skydeck: ")
+    assert tied(text_with(line, f"{line}\n{line}")) == [[], []]
+    # The line ends in another way: with no reason, or with words after it.
+    assert tied(text_with(' Why: "The 10:00 am visit is sold out, so Sam skips it."', "")) == [[]]
+    assert tied(text_with('so Sam skips it."', 'so Sam skips it." More.')) == [[]]
+    # The line starts with another id.
+    assert tied(text_with("  lock-skydeck: Alex and Sam", "  lock-skydeck-2: Alex and Sam")) == [[]]
+
+
+def test_nothing_in_the_list_of_undone_decisions_is_read_as_anything_else() -> None:
+    """The reasons and the ids of the list look like other lines of a report."""
+    file = a_busy_morning(
+        cap("money", "50.00 USD", "caps"),
+        undoes("caps", "The caps:", "no-caps"),
+        {"id": "sam-too", "lock": "tour", "persons": ["sam"]},
+        undoes("sam-too", "These FACTs rule out every plan: The BUDGETs of this FILE:", "no-sam"),
+    )
+    asked = asked_about(file)
+    (found,) = lines_of([asked])
+    assert [line["about"] for line in undone_lines(found)] == [["cap:caps"], ["1"]]
+    # Each line before the list is tied as in the report on the FILE that never had them.
+    (never,) = lines_of([asked_about(a_busy_morning())])
+    assert found[: len(never) - 1] == never[:-1]
+    assert [line["text"] for line in found[len(never) - 1 :]] == [
+        "",
+        f"{UNDONE}:",
+        '  caps: the TRIP spends at most 50.00 USD from money. no-caps undoes it. Why: "The caps:"',
+        "  sam-too: sam takes part in tour. no-sam undoes it."
+        ' Why: "These FACTs rule out every plan: The BUDGETs of this FILE:"',
+        "",
+    ]
+    # What the page keeps of the report's own words is the same too.
+    assert stated_of(asked) == stated_of(asked_about(a_busy_morning()))
+
+
+def test_every_example_ties_the_lines_of_its_undone_decisions() -> None:
+    """Each DECISION that an example undoes has one line, tied to what it was about."""
+    with_some = 0
+    for path in FILES:
+        asked = asked_of(path)
+        undone = asked["report"].get("undone", [])
+        assert [each["decision"] for each in asked["trip"]["undone"]] == [
+            each["decision"] for each in undone
+        ], path.stem
+        if not undone:
+            assert UNDONE not in asked["text"], path.stem
+            continue
+        with_some += 1
+        (found,) = lines_of([asked])
+        said = undone_lines(found)
+        assert len(said) == len(undone), path.stem
+        for line, sent in zip(said, asked["trip"]["undone"], strict=True):
+            assert line["text"].startswith(f"  {sent['decision']}: "), path.stem
+            # A LOCK is of its OPTION, a cap of itself, and a time of the TRIP of nothing.
+            assert bool(line["about"]) is (sent["starts"] is None and sent["ends"] is None), (
+                path.stem
+            )
+    assert with_some >= 2
 
 
 def test_a_line_about_who_buys_is_tied_whatever_the_travelers_are_called() -> None:

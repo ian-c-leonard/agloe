@@ -565,6 +565,55 @@ def test_the_deadlines_of_a_report_are_no_part_of_a_case(tmp_path: Path) -> None
     assert [item["of"] for item in deadlines["items"]] == [["booking:room"]]
 
 
+def undo_a_start(document: dict[str, Any]) -> None:
+    """The FILE gets a time for the start of the TRIP that is undone, with the reason."""
+    document["decisions"] += [
+        {"id": "early-start", "trip_starts_at": "2027-05-10T08:00:00-05:00[America/Chicago]"},
+        {"id": "start-later", "undoes": "early-start", "why": "Nobody is up that early."},
+    ]
+
+
+UNDONE = (
+    "\n\nDECISIONs that are undone. This report reads the FILE without them (times in"
+    " America/Chicago, each with its offset from UTC):\n  early-start: the TRIP starts at"
+    " 8:00 am (UTC-5) on Monday 10 May 2027. start-later undoes it."
+    ' Why: "Nobody is up that early."\n'
+)
+
+
+def test_a_decision_that_is_undone_is_no_part_of_what_rules_out_every_plan(
+    tmp_path: Path,
+) -> None:
+    """The night ends after breakfast starts. An earlier start of the TRIP is undone."""
+    before = open_of("the-room/cannot-work")
+    listed, text = changed(tmp_path, "the-room/cannot-work", undo_a_start)
+    assert text.endswith(UNDONE)
+    # The list is as it is for the FILE that never had the two DECISIONs.
+    assert listed == before
+    assert [group["kind"] for group in listed["groups"]] == ["conflict", "deadlines"]
+
+
+def test_a_decision_that_is_undone_is_no_part_of_a_case(tmp_path: Path) -> None:
+    """Nobody has said how long the night lasts. An earlier start of the TRIP is undone."""
+    before = open_of("several-days/depends-on-the-night")
+    listed, text = changed(tmp_path, "several-days/depends-on-the-night", undo_a_start)
+    assert text.endswith(UNDONE)
+    assert listed == before
+    assert listed["groups"][0]["kind"] == "cases"
+
+
+def test_a_decision_that_is_undone_is_nothing_to_do(tmp_path: Path) -> None:
+    """Sam skips the visit, and every step of the plan is decided: nothing is open."""
+    listed = open_of("a-ticket/sam-skips-the-visit")
+    assert listed["says"].startswith("Nothing is open.")
+    assert (listed["count"], listed["groups"]) == (0, [])
+    # A plan with something open has the same open with a DECISION that is undone.
+    before = open_of("a-ticket/not-bought-yet")
+    listed, text = changed(tmp_path, "a-ticket/not-bought-yet", undo_a_start)
+    assert "start-later undoes it." in text
+    assert listed == before and listed["count"] > 0
+
+
 def test_a_deadline_is_no_step_of_the_plan(tmp_path: Path) -> None:
     """A DEADLINE has a line that starts with a time and names the ferry "to Muskegon"."""
 

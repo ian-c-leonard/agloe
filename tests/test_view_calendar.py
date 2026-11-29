@@ -49,6 +49,7 @@ from tests.stories import (
     stays,
     takes,
     trip,
+    undoes,
     way_between,
 )
 
@@ -701,6 +702,40 @@ def in_words(path: Path) -> tuple[Trip, dict[str, Any], str]:
     file = read(path)
     found = compiler.check(file)
     return sent_for(file, found), report.as_json(file, found), report.as_text(file, found)
+
+
+def test_the_calendar_says_which_time_of_the_trip_is_undone() -> None:
+    """The TRIP was to start at 8:00 am and to end at 6:00 pm. Both are undone."""
+    file = trip(
+        ["alex"],
+        ["museum"],
+        [stays("visit", "museum")],
+        [starts_at("visit", 10), lasts("visit", "PT1H")],
+        [
+            lock("visit", "alex"),
+            {"id": "early-start", "trip_starts_at": at(8)},
+            {"id": "early-end", "trip_ends_at": at(18)},
+            undoes("early-end", id="no-early-end"),
+            undoes("early-start", "The museum opens at nine.", "start-later"),
+        ],
+    )
+    found = compiler.check(file)
+    sent = sent_for(file, found)
+    laid = calendar(sent, report.as_json(file, found), report.as_text(file, found))
+    # In the order of the DECISIONs that undo. Each time has its offset, as in the report.
+    assert laid["says"] == (
+        f"The ITINERARY of the report.{CHICAGO}"
+        " A DECISION that the TRIP ends at 6:00 pm (UTC-5) on Saturday 15 May 2027 is undone."
+        " A DECISION that the TRIP starts at 8:00 am (UTC-5) on Saturday 15 May 2027 is undone."
+        ' Why: "The museum opens at nine."'
+    )
+    # No line of the calendar is for a time that is undone.
+    assert [day["bounds"] for day in laid["days"]] == [[]]
+    # A LOCK or a cap that is undone is no time of the TRIP: the calendar says nothing of it.
+    sent, found_as_json, words = in_words(EXAMPLES / "a-ticket" / "sam-skips-the-visit.json")
+    assert calendar(sent, found_as_json, words)["says"] == f"The ITINERARY of the report.{CHICAGO}"
+    sent, found_as_json, words = in_words(EXAMPLES / "a-ticket" / "the-cap-is-raised.json")
+    assert sent["undone"] and "undone" not in calendar(sent, found_as_json, words)["says"]
 
 
 def test_the_calendar_says_the_time_now_that_the_file_states(tmp_path: Path) -> None:
@@ -1786,6 +1821,7 @@ def made(times: list[tuple[str, str | None]]) -> Trip:
         "capabilities": [],
         "objects": [],
         "now": None,
+        "undone": [],
         "steps": [
             {
                 "option": "stay",
@@ -1911,6 +1947,7 @@ def some_trip(chosen: random.Random) -> Trip:
         "capabilities": [],
         "objects": [],
         "now": None,
+        "undone": [],
         "starts": bound("trip-start"),
         "ends": bound("trip-end"),
         "steps": steps,

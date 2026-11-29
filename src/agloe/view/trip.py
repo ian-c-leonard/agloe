@@ -83,17 +83,21 @@ from typing import cast
 from agloe import report as reports
 from agloe.answers import KINDS_OF_TERMS, Answer, Report
 from agloe.file import (
+    Cap,
     Complete,
     Duration,
     File,
     KnownFrom,
+    Lock,
     Money,
     NeedsRight,
     Start,
+    TripStart,
     Unwritable,
     comes_twice,
     local,
 )
+from agloe.names import seen_as
 from agloe.names import to_show as _names
 
 type Trip = dict[str, object]
@@ -127,8 +131,22 @@ _TRIP: _Shape = {
     "capabilities": list,
     "objects": list,
     "now": (dict, _NONE),
+    "undone": list,
 }
 _NOW: _Shape = {"record": str, "at": str}
+# A DECISION that is undone, with the one that undoes it and the reason, where one is stated.
+# What it said is one of four: a LOCK, a cap, or a time at which the TRIP starts or ends.
+_UNDONE: _Shape = {
+    "decision": str,
+    "by": str,
+    "why": (str, _NONE),
+    "lock": (dict, _NONE),
+    "cap": (dict, _NONE),
+    "starts": (str, _NONE),
+    "ends": (str, _NONE),
+}
+_UNDONE_LOCK: _Shape = {"option": str, "persons": list}
+_UNDONE_CAP: _Shape = {"budget": str, "limit": dict}
 _WAY: _Shape = {
     "id": str,
     "name": str,
@@ -476,6 +494,9 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
             # The time now, where a FACT states it, in the words of a report and with its
             # offset from UTC. It says which OFFERs have expired and which terms hold.
             "now": _now(file),
+            # Each DECISION that is undone, in the FILE's order of the DECISIONs that undo.
+            # The report reads the FILE without them, and so does everything above.
+            "undone": _undone(file),
         }
     except Unwritable:
         return None
@@ -1086,6 +1107,32 @@ def _now(file: File) -> Trip | None:
     return {"record": now.id, "at": reports.Clock(file.zone, True).moment(now.at)}
 
 
+def _undone(file: File) -> list[Trip]:
+    """Each DECISION of the FILE that is undone: what it said, the one that undoes it, and why.
+
+    In the FILE's order of the DECISIONs that undo, as a report lists them. ``why`` is the
+    reason, or None where none is stated. One of four says what the DECISION said. ``lock``:
+    the OPTION and the PERSONs that a LOCK named, in the FILE's order of PERSONs. ``cap``: the
+    BUDGET and the most that the TRIP was to spend from it. ``starts`` or ``ends``: the time at
+    which the TRIP was to start or end, in the words of a report. That time is no time of the
+    TRIP, so it is always written with its offset from UTC, as the report writes it.
+    """
+    clock = reports.Clock(file.zone, True)
+    undone: list[Trip] = []
+    for each in file.undone:
+        made = each.decision
+        said: Trip = {"lock": None, "cap": None, "starts": None, "ends": None}
+        if isinstance(made, Lock):
+            named = [person.id for person in file.persons if person.id in made.persons]
+            said["lock"] = {"option": made.option, "persons": named}
+        elif isinstance(made, Cap):
+            said["cap"] = {"budget": made.budget, "limit": _money(made.limit)}
+        else:
+            said["starts" if isinstance(made, TripStart) else "ends"] = clock.moment(made.at)
+        undone.append({"decision": made.id, "by": each.by.id, "why": each.by.why, **said})
+    return undone
+
+
 def holds(trip: object) -> bool:
     """Whether this is a TRIP as ``shown`` gives it: all that the page reads, and no more."""
     if not _fits(trip, _TRIP):
@@ -1130,6 +1177,7 @@ def holds(trip: object) -> bool:
         and _are_capabilities(sent["capabilities"], persons, options)
         and _are_objects(sent["objects"], persons, places, options)
         and _is_the_time_now(sent["now"])
+        and _are_undone(sent["undone"], persons, options, budgets)
     )
 
 
@@ -1141,6 +1189,49 @@ def _is_the_time_now(now: object) -> bool:
         return False
     said = cast("dict[str, str]", now)
     return bool(said["record"].strip()) and bool(said["at"].strip())
+
+
+def _are_undone(
+    undone: object, persons: frozenset[str], options: frozenset[str], budgets: frozenset[str]
+) -> bool:
+    """Whether these are the DECISIONs of such a TRIP that are undone.
+
+    Each has an id, and so has the DECISION that undoes it: no two of all those ids are the
+    same. A reason is words that show something, and a LOCK that is undone has one. What a
+    DECISION said is one thing: a LOCK
+    for an OPTION and PERSONs of the TRIP, a cap on a BUDGET of the TRIP, or a time in words.
+    """
+    ids: list[object] = []
+    for each in cast("list[object]", undone):
+        if not _fits(each, _UNDONE):
+            return False
+        said = cast("dict[str, object]", each)
+        why, lock, cap = said["why"], said["lock"], said["cap"]
+        times = [said[which] for which in ("starts", "ends") if said[which] is not None]
+        if (
+            not cast("str", said["decision"]).strip()
+            or not cast("str", said["by"]).strip()
+            # A reason is for a person to read, and a LOCK is undone only with one.
+            or not (seen_as(cast("str", why)) if why is not None else lock is None)
+            or sum(what is not None for what in (lock, cap, *times)) != 1
+            or not all(cast("str", time).strip() for time in times)
+        ):
+            return False
+        if lock is not None:
+            if not _fits(lock, _UNDONE_LOCK):
+                return False
+            locked = cast("dict[str, object]", lock)
+            named = _all_different(locked["persons"])
+            if locked["option"] not in options or not named or not named <= persons:
+                return False
+        if cap is not None:
+            if not _fits(cap, _UNDONE_CAP):
+                return False
+            capped = cast("dict[str, object]", cap)
+            if capped["budget"] not in budgets or not _is_money(capped["limit"]):
+                return False
+        ids += [said["decision"], said["by"]]
+    return _all_different(ids) is not None
 
 
 def _the_options(

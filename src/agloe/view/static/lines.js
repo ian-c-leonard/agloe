@@ -11,9 +11,13 @@
 // step it shows or is about, to the record it names, or to the case it states, and to nothing
 // else.
 //
+// Last in a report comes the list of the DECISIONs that are undone. The report reads the FILE
+// without them, so everything before the list is as in the report of a FILE that never had
+// them. The list is read by itself, and nothing else is looked for in it.
+//
 // Nothing here judges a TRIP. It finds what the report already says, line by line.
 
-import { KINDS_OF_TERMS, betsIn, boughtIn, cappedIn, casesIn, listed, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans } from "./named.js";
+import { KINDS_OF_TERMS, betsIn, boughtIn, cappedIn, casesIn, listed, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans, undoneIn, whyOf } from "./named.js";
 
 /**
  * A line that shows one step of a plan: "  2:00 pm to 3:00 pm: Museum visit, Alex and Sam". A
@@ -89,6 +93,34 @@ const STARTS = { cancelling: "a term for cancelling ", changing: "a term for cha
 const COSTS_NOW = { cancelling: "What cancelling costs now:", changing: "The fee for a change now, apart from any difference in price:" };
 const COSTS_AT_ANY_TIME = { cancelling: "What cancelling costs at any time:", changing: "The fee for a change at any time, apart from any difference in price:" };
 
+/**
+ * The line above the DECISIONs that are undone. It names the time zone where one of them is a
+ * time of the TRIP.
+ */
+const UNDONE = /^DECISIONs that are undone\. This report reads the FILE without them(?: \(times in .+, each with its offset from UTC\))?:$/;
+
+/**
+ * Where the list of the DECISIONs that are undone starts among the lines of a report: at its
+ * heading, or how many lines there are where the report has no such list. The list is the
+ * last thing in a report. So every line after its heading is set in, up to the end of the
+ * words, and the heading is the last line that is not.
+ */
+const undoneFrom = (texts) => {
+  let at = texts.length - 1;
+  if (at >= 0 && texts[at] === "") at -= 1;
+  while (at >= 0 && texts[at].startsWith("  ")) at -= 1;
+  return at >= 0 && UNDONE.test(texts[at]) ? at : texts.length;
+};
+
+/** A line of a report that is tied to nothing yet, or to the step that it shows. */
+const one = (text, at = null, warns = false) => ({ text, step: at, warns, record: null, case: null, under: null, meets: null, about: [] });
+
+/** An OPTION as the page names it: the step that it is, or itself where the TRIP has no step for it. */
+const drawnAs = (trip, option) => {
+  const at = trip === null ? -1 : trip.steps.findIndex((each) => each.option === option);
+  return at < 0 ? `option:${option}` : String(at);
+};
+
 /** Where the last part of a report starts among its lines, or how many lines there are. */
 const termsFrom = (texts) => {
   const at = texts.findIndex((text) => TERMS.test(text));
@@ -141,9 +173,35 @@ function listsOf(report) {
  * hold one line for each requirement of the report as JSON. A line that says who buys a place
  * is tied to the OFFER only where the report as JSON names that OFFER for the same step, or
  * for the same case.
+ *
+ * The lines of the DECISIONs that are undone are the last of a report, under their heading.
+ * Each is tied to what its DECISION was about: a LOCK to its OPTION, as the page names it, and
+ * a cap to itself, `cap:ID`. A time of the TRIP that is undone is on no drawing, so its line
+ * is tied to nothing. They are tied only where the words hold one line for each DECISION that
+ * the report as JSON lists as undone, the view sent the same ones in the same order, and each
+ * line starts with the id of its DECISION and ends with the one that undoes it and the reason.
+ * No other line is looked for from the heading of that list on.
  */
 export function lines(text, report, trip) {
   const all = text.split("\n");
+  const from = undoneFrom(all);
+  const found = [...before(all.slice(0, from), report, trip), ...all.slice(from).map((line) => one(line))];
+  const listed = undoneIn(report);
+  const sent = trip === null ? [] : trip.undone;
+  const rows = found.slice(from + 1).filter((line) => line.text.startsWith("  "));
+  const names = (line, each, told) =>
+    told.decision === each.decision && told.by === each.by && told.why === each.why && line.text.startsWith(`  ${each.decision}: `) && line.text.endsWith(`. ${each.by} undoes it.${whyOf(each)}`);
+  if (rows.length === listed.length && sent.length === listed.length && rows.every((line, n) => names(line, listed[n], sent[n]))) {
+    rows.forEach((line, n) => {
+      if (sent[n].lock !== null) line.about = [drawnAs(trip, sent[n].lock.option)];
+      else if (sent[n].cap !== null) line.about = [`cap:${sent[n].decision}`];
+    });
+  }
+  return found;
+}
+
+/** The lines of a report before the list of the DECISIONs that are undone, each tied to what it is about. */
+function before(all, report, trip) {
   // A step is a line before the last part of the report: a DEADLINE there is none.
   const ends = termsFrom(all);
   const isStep = (line, n) => n < ends && STEP.test(line);
@@ -151,7 +209,6 @@ export function lines(text, report, trip) {
   const tied = trip !== null && trip.itinerary && plan === trip.steps.length;
   let step = -1;
   let under = false; // whether this line can still be a warning under the step above it
-  const one = (text, at = null, warns = false) => ({ text, step: at, warns, record: null, case: null, under: null, meets: null, about: [] });
   const found = all.map((line, n) => {
     if (tied && isStep(line, n)) {
       step += 1;
@@ -259,10 +316,7 @@ export function lines(text, report, trip) {
   // is also about the OFFER. The second is also about what the PERSON then misses, and
   // about the OFFERs of the places counted as bought. The third is about the OFFER. An
   // OPTION is the step that it is, or itself where the TRIP has no step for it.
-  const thingOf = (option) => {
-    const at = trip === null ? -1 : trip.steps.findIndex((each) => each.option === option);
-    return at < 0 ? `option:${option}` : String(at);
-  };
+  const thingOf = (option) => drawnAs(trip, option);
   // What a LOCK names is the OPTION that has the LOCK among its records.
   const missed = (clash) => {
     if (clash === null) return [];
@@ -475,8 +529,12 @@ export function lines(text, report, trip) {
  * what the line is about as the page names things, and `inset`, whether the report sets it
  * in. `whole` says that every line which looks like a warning is tied to its step. Where it
  * is false, the warnings here are not all of them.
+ *
+ * The list of the DECISIONs that are undone is no part of any of this: the report reads the
+ * FILE without them, and says of a plan, a case or a conflict what it would say without them.
  */
-export function statedIn(tied) {
+export function statedIn(all) {
+  const tied = all.slice(0, undoneFrom(all.map((line) => line.text)));
   const cases = [];
   const under = [];
   const charged = {};

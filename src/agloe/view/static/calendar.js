@@ -20,7 +20,7 @@
 // moment is on: the view says. This lays out what it is sent: how far down its day a part
 // starts, how tall it is, whose columns it spans, and what its words are.
 
-import { casesAbout, casesIn, findsOf, listed, optionsOf, ruledOut, saidOf, someone } from "./named.js";
+import { casesAbout, casesIn, findsOf, listed, optionsOf, ruledOut, saidOf, someone, whyOf } from "./named.js";
 import { clock, clocksOf, dateName } from "./times.js";
 
 const DAY = 24 * 60 * 60; // seconds
@@ -209,7 +209,12 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
   // A report can name that FACT among what rules out every plan: an OFFER has expired by then.
   const named = trip.now !== null && ruled.has(trip.now.record) ? " The report names that FACT among what rules out every plan." : "";
   const now = trip.now === null ? "" : ` The FILE states the time now: ${trip.now.at}.${named}`;
-  const says = saysOf(trip, steps.length - untimed.length) + now + rulesOut(ruled.size, marked.size) + warns + asks;
+  // A time at which the TRIP was to start or end, and that is undone, is no time of the
+  // TRIP: the calendar has no line for it, and says it in words, as the report words it.
+  const undone = trip.undone
+    .flatMap((each) => [["starts", each.starts], ["ends", each.ends]].filter(([, at]) => at !== null).map(([word, at]) => ` A DECISION that the TRIP ${word} at ${at} is undone.${whyOf(each)}`))
+    .join("");
+  const says = saysOf(trip, steps.length - untimed.length) + now + undone + rulesOut(ruled.size, marked.size) + warns + asks;
   if (!trip.days.length) return { ...none, says, zone: trip.zone, itinerary: trip.itinerary, clash: marked.size > 0, asked, persons: trip.persons, untimed };
 
   // ---- the hours that every day shows: from the earliest start of a step on any day to the
