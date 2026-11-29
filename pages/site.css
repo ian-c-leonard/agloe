@@ -194,15 +194,9 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .trip .answer p + p { font-size: 0.86rem; }
 
 /* The three parts, as places along one road: the FILE, the COMPILER, and the OPTIMIZER to come. */
-.panes { --between: clamp(18px, 2.4vw, 30px); display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.38fr) minmax(0, 0.7fr); gap: var(--between); align-items: start; margin-top: 6px; }
+.panes { --between: clamp(18px, 2.4vw, 30px); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: var(--between); align-items: start; margin-top: 6px; }
 .pane { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.mile { display: flex; align-items: center; height: 26px; }
-.mile .town { width: 26px; height: 26px; flex: none; fill: var(--ink); }
-.mile i { flex: 1; height: 8px; margin: 0 calc(-1 * var(--between)) 0 3px; border-radius: 4px; background: var(--vermilion); box-shadow: inset 0 1px 1px rgba(60, 20, 0, 0.35), 0 1px 0 rgba(255, 253, 246, 0.8); }
-.pane:nth-child(2) .mile i { background: repeating-linear-gradient(90deg, var(--vermilion) 0 12px, transparent 12px 22px); box-shadow: none; opacity: 0.75; }
-.pane.unbuilt .mile .town { fill: none; stroke: var(--muted); stroke-width: 0.9; }
 .pane h3 { font-size: 1.45rem; }
-.release { font: 500 0.78rem var(--mono); font-style: normal; letter-spacing: 0.08em; color: var(--accent); margin-right: 6px; vertical-align: 0.2em; text-shadow: none; }
 .pane > p { font-size: 0.95rem; line-height: 1.5; color: var(--ink2); }
 .pane > p.small { font-size: 0.85rem; color: var(--muted); }
 .file-text { margin: 0; padding: 14px 0; max-height: 430px; overflow: auto; font: 0.7rem/1.7 var(--mono); white-space: pre; tab-size: 2;
@@ -231,18 +225,11 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .forms label:has(input:checked) { background: var(--ink); border-color: var(--ink); color: var(--surface); }
 .forms label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The OPTIMIZER is pressed into the sheet without ink: it is not built yet. */
-.pane.unbuilt h3, .pane.unbuilt > p { color: var(--muted); }
-.blind { display: grid; gap: 9px; padding: 14px; border-radius: 10px; box-shadow: inset 1px 1px 2px rgba(59, 42, 20, 0.28), inset -1px -1px 0 rgba(255, 253, 246, 0.9); }
-.blind i { height: 20px; border-radius: 6px; box-shadow: inset 1px 1px 1.5px rgba(59, 42, 20, 0.3), inset -1px -1px 0 rgba(255, 253, 246, 0.95); }
-.blind i:nth-child(2) { width: 76%; }
-.blind i:nth-child(3) { width: 52%; }
-.soon { font: 500 0.72rem var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
 
 @media (max-width: 900px) {
   .hero-text, .trip-head { grid-template-columns: minmax(0, 1fr); }
   .hero-text .lead, .hero-text .small, .hero-text .actions { grid-column: 1; grid-row: auto; }
   .panes { grid-template-columns: minmax(0, 1fr); gap: 30px; }
-  .mile i { margin-right: 0; }
   .trip .versions { grid-template-columns: minmax(0, 1fr); }
   .day .grip { cursor: ns-resize; }
 }

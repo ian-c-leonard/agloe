@@ -85,9 +85,8 @@
         </div>
         <div class="panes">
           <section class="pane" aria-labelledby="pane-file">
-            <div class="mile" aria-hidden="true"><svg class="town" viewBox="0 0 24 24" aria-hidden="true"><circle cx="20.40" cy="12.00" r="1.7"/><circle cx="19.27" cy="16.20" r="1.7"/><circle cx="16.20" cy="19.27" r="1.7"/><circle cx="12.00" cy="20.40" r="1.7"/><circle cx="7.80" cy="19.27" r="1.7"/><circle cx="4.73" cy="16.20" r="1.7"/><circle cx="3.60" cy="12.00" r="1.7"/><circle cx="4.73" cy="7.80" r="1.7"/><circle cx="7.80" cy="4.73" r="1.7"/><circle cx="12.00" cy="3.60" r="1.7"/><circle cx="16.20" cy="4.73" r="1.7"/><circle cx="19.27" cy="7.80" r="1.7"/></svg><i></i></div>
-            <h3 id="pane-file"><span class="release">0.0</span> The FILE</h3>
-            <p data-from="docs/VISION.md"><strong>A standard format</strong> that represents a trip and all its nuances, readable by people and machines. It is the lasting record.</p>
+            <h3 id="pane-file">The FILE</h3>
+            <p>An agent records each FACT of the afternoon, such as when the museum visit starts. When you change the drawing, the FILE changes with it.</p>
             <p class="small"><span data-from="spec/rules.md">A FILE lists PERSONs, PLACEs, OPTIONs, WAYs, WANTs, FACTs and DECISIONs.</span> The <a href="https://github.com/ian-c-leonard/agloe/blob/main/spec/vocabulary.md">vocabulary</a> says what each term in capitals means.</p>
           <pre class="file-text" tabindex="0" aria-label="The FILE for this version of the trip" data-version="works" data-from="examples/flight-home/works.json">{
   "persons": [
@@ -264,8 +263,7 @@
             <p class="small marks-key">Tinted lines differ from the first version. Red lines are the records that rule out every plan.</p>
           </section>
           <section class="pane" aria-labelledby="pane-compiler">
-            <div class="mile" aria-hidden="true"><svg class="town" viewBox="0 0 24 24" aria-hidden="true"><circle cx="20.40" cy="12.00" r="1.7"/><circle cx="19.27" cy="16.20" r="1.7"/><circle cx="16.20" cy="19.27" r="1.7"/><circle cx="12.00" cy="20.40" r="1.7"/><circle cx="7.80" cy="19.27" r="1.7"/><circle cx="4.73" cy="16.20" r="1.7"/><circle cx="3.60" cy="12.00" r="1.7"/><circle cx="4.73" cy="7.80" r="1.7"/><circle cx="7.80" cy="4.73" r="1.7"/><circle cx="12.00" cy="3.60" r="1.7"/><circle cx="16.20" cy="4.73" r="1.7"/><circle cx="19.27" cy="7.80" r="1.7"/></svg><i></i></div>
-            <h3 id="pane-compiler"><span class="release">0.1</span> The COMPILER</h3>
+            <h3 id="pane-compiler">The report</h3>
             <p>The COMPILER checks the whole plan. If no plan works, the report names one set of records that rules every plan out.</p>
             <p class="small"><strong>The report is made for an AI agent that plans the trip</strong>, more than for a person. Its evidence is a plan, or the records that rule out every plan, or what the FILE would have to say. As data, it names each record by its id. The agent changes the FILE and checks again.</p>
             <p class="small">The first release will be tested by an agent that plans a trip alone. <span data-from="docs/ROADMAP.md">It writes the FILE, reads the COMPILER's reports, and ends with a FEASIBLE TRIP, with no other help.</span></p>
@@ -517,15 +515,8 @@ The plan relies on these FACTs and DECISIONs:
               </div>
             </div>
           </section>
-          <section class="pane unbuilt" aria-labelledby="pane-optimizer">
-            <div class="mile" aria-hidden="true"><svg class="town" viewBox="0 0 24 24" aria-hidden="true"><circle cx="20.40" cy="12.00" r="1.7"/><circle cx="19.27" cy="16.20" r="1.7"/><circle cx="16.20" cy="19.27" r="1.7"/><circle cx="12.00" cy="20.40" r="1.7"/><circle cx="7.80" cy="19.27" r="1.7"/><circle cx="4.73" cy="16.20" r="1.7"/><circle cx="3.60" cy="12.00" r="1.7"/><circle cx="4.73" cy="7.80" r="1.7"/><circle cx="7.80" cy="4.73" r="1.7"/><circle cx="12.00" cy="3.60" r="1.7"/><circle cx="16.20" cy="4.73" r="1.7"/><circle cx="19.27" cy="7.80" r="1.7"/></svg></div>
-            <h3 id="pane-optimizer"><span class="release">0.2</span> The OPTIMIZER</h3>
-            <p data-from="docs/VISION.md"><strong>An optimizer</strong> that finds the best version for the priorities people set.</p>
-            <p class="small" data-from="docs/ROADMAP.md">The OPTIMIZER: ranking FEASIBLE ITINERARIES by SCORE, with each PERSON's SCORE shown beside the total.</p>
-            <div class="blind" aria-hidden="true"><i></i><i></i><i></i></div>
-            <p class="small soon">It is not built yet.</p>
-          </section>
         </div>
+        <p class="small">We plan the OPTIMIZER for release 0.2. It will rank the plans that work. See the <a href="https://github.com/ian-c-leonard/agloe/blob/main/docs/ROADMAP.md">roadmap</a>.</p>
       </section>
     </div>
   </section>
