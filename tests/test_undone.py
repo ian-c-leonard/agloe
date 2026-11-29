@@ -2,6 +2,7 @@
 
 import json
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -528,3 +529,13 @@ def test_the_decisions_that_are_undone_as_json() -> None:
         {"decision": "money-cap", "by": "no-money-cap", "why": None},
         {"decision": "lock-boat", "by": "no-lock-boat", "why": SEASICK},
     ]
+
+
+def test_the_schema_by_itself_asks_a_reason_to_be_text_for_people() -> None:
+    """A program that checks a FILE with the published schema alone refuses the same reasons."""
+    root = Path(__file__).parent.parent
+    schema = json.loads((root / "src" / "agloe" / "schema" / "file.schema.json").read_text())
+    undoing = schema["$defs"]["undoing"]
+    assert undoing["properties"]["why"] == {"$ref": "#/$defs/name"}
+    assert undoing["required"] == ["id", "undoes"]
+    assert undoing["additionalProperties"] is False
