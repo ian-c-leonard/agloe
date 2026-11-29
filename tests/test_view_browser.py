@@ -1251,6 +1251,27 @@ def test_an_option_says_on_the_page_when_its_length_can_first_be_known(chromium:
         # The FACT about the programme is about the OPTION: the case lights up its card.
         page.locator("#open .entry.asked").hover()
         lit(page, options=["Skydeck visit"])
+        # The first line of the BET is of the OFFER that the place is from and of the visit.
+        # It lights up with the DEADLINE of that OFFER, which is in the list too.
+        lines = page.locator("#open .open-more span")
+        lines.nth(0).hover()
+        found = lit(page, rights=["skydeck-tickets"], marks=["Skydeck visit"])
+        assert any(
+            row.strip().startswith("Skydeck visit is a BET for Sam") for row in found["rows"]
+        )
+        assert page.locator("#open .entry.due.lit").count() == 1
+        # The second says what Sam then misses: lunch, which a LOCK names Sam for.
+        lines.nth(1).hover()
+        lit(page, rights=["skydeck-tickets"], marks=["Skydeck visit", "Lunch in the park"])
+        # The third is of the OFFER alone.
+        lines.nth(2).hover()
+        lit(page, rights=["skydeck-tickets"], marks=[])
+        # The other way round: the OFFER lights up the three lines of the BET.
+        page.locator("#report").hover()
+        page.locator("#rights .entry", has_text="skydeck-tickets").hover()
+        page.wait_for_function(
+            "() => document.querySelectorAll('#open .open-more span.lit').length === 3"
+        )
     # At 360 pixels the lines of the BET are no wider than the window.
     story = EXAMPLES / "a-ticket" / "the-length-comes-out-on-friday.json"
     with opened(chromium, story, wide=360, tall=700) as page:
@@ -3029,9 +3050,13 @@ def test_the_page_lists_what_is_open_above_everything_that_it_draws(
         # The other way round: pointing at the OFFER lights up the item.
         page.locator("#rights .entry", has_text="skydeck-tickets").hover()
         page.wait_for_function("() => document.querySelectorAll('#open .entry.lit').length === 1")
-        # With the keyboard on the item, the same is lit.
+        # With the keyboard on the item, the same is lit. A key makes it the keyboard that
+        # the reader used last: until then the page lights what the pointer is on, each time
+        # it draws. Home goes to the first drawing of the list, which is this item.
         page.locator("#report").hover()
         page.locator("#open .entry").focus()
+        page.keyboard.press("Home")
+        assert page.evaluate("() => document.activeElement.classList.contains('warned')")
         lit(page, marks=["Skydeck visit"], rights=["skydeck-tickets"])
     # A DEADLINE that the report lists is in the list, after what is open, under what the
     # report says of its DEADLINEs. It is a drawing of its OFFER, like its line of the report.

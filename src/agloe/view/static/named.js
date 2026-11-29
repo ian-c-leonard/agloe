@@ -193,6 +193,38 @@ export function boughtIn(report) {
 }
 
 /**
+ * The BETs that a report warns of under each case in which the trip works: a list for each
+ * case, at the place of the case, in the report's order. A BET has the `option` whose length
+ * or cutoff it turns on, the OPTION that the place is for (`place`), the `offer` that the
+ * plan takes the place from, what a longer length keeps the PERSON from (`clash`: the id of
+ * a `lock` or of a `want`, or null for the OPTION alone), and the OFFERs of the places that
+ * the report counts as bought by then (`bought`). A list that is not of that shape is none.
+ */
+export function betsIn(report) {
+  const isRecord = (each) => each !== null && typeof each === "object" && !Array.isArray(each);
+  const isClash = (each) => each === null || (isRecord(each) && (typeof each.lock === "string") !== (typeof each.want === "string"));
+  const isBet = (each) =>
+    isRecord(each) &&
+    typeof each.option === "string" &&
+    typeof each.offer === "string" &&
+    isClash(each.clashes_with) &&
+    Array.isArray(each.bought_by_then) &&
+    each.bought_by_then.every((place) => isRecord(place) && typeof place.offer === "string");
+  return casesIn(report).map((needed) =>
+    needed.flatMap((entry) => {
+      const bets = isRecord(entry) && Array.isArray(entry.bets) && entry.bets.every(isBet) && typeof entry.option === "string" ? entry.bets : [];
+      return bets.map((bet) => ({
+        option: entry.option,
+        place: bet.option,
+        offer: bet.offer,
+        clash: bet.clashes_with === null ? null : typeof bet.clashes_with.lock === "string" ? { lock: bet.clashes_with.lock } : { want: bet.clashes_with.want },
+        bought: [...new Set(bet.bought_by_then.map((place) => place.offer))],
+      }));
+    }),
+  );
+}
+
+/**
  * The caps that a report states under the one plan that it gives for each case in which the
  * trip works: a list of their ids for each case, at the place of the case. Only a report with
  * one plan for each of its cases holds any.
