@@ -3050,9 +3050,13 @@ def test_the_page_lists_what_is_open_above_everything_that_it_draws(
         # The other way round: pointing at the OFFER lights up the item.
         page.locator("#rights .entry", has_text="skydeck-tickets").hover()
         page.wait_for_function("() => document.querySelectorAll('#open .entry.lit').length === 1")
-        # With the keyboard on the item, the same is lit.
+        # With the keyboard on the item, the same is lit. A key makes it the keyboard that
+        # the reader used last: until then the page lights what the pointer is on, each time
+        # it draws. Home goes to the first drawing of the list, which is this item.
         page.locator("#report").hover()
         page.locator("#open .entry").focus()
+        page.keyboard.press("Home")
+        assert page.evaluate("() => document.activeElement.classList.contains('warned')")
         lit(page, marks=["Skydeck visit"], rights=["skydeck-tickets"])
     # A DEADLINE that the report lists is in the list, after what is open, under what the
     # report says of its DEADLINEs. It is a drawing of its OFFER, like its line of the report.
