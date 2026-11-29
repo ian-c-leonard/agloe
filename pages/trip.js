@@ -748,7 +748,7 @@ function start() {
     mine((file) => (event.target.checked ? change.add(file, pieces.complete) : change.remove(file, pieces.complete)));
   });
 
-  // ------------------------------------------------------------ the story that plays by itself
+  // ------------------------------------------------------------ the story, which a reader can play
 
   const PACE = 5600; // how long each version of the story stays, in milliseconds
   // The story waits while the pointer is over the day, while the keyboard is in the day, in the
@@ -830,7 +830,7 @@ function start() {
   new ResizeObserver(() => draw(scene(now.file, reported()))).observe(day);
   if (document.fonts) document.fonts.ready.then(() => draw(scene(now.file, reported())));
   show();
-  if (!still) play();
+  label();
 }
 
 if (trip) start();

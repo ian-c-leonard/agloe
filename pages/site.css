@@ -83,12 +83,11 @@ code { font-family: var(--mono); font-size: 0.9em; }
 /* The opening is short, so the trip below it starts on the first screen. */
 .hero { padding-block: clamp(30px, 4vw, 52px) clamp(52px, 7vw, 92px); }
 .hero-text { grid-template-columns: minmax(0, 1fr) auto; gap: 14px 48px; align-items: center; }
-.hero-text .label, .hero-text h1 { grid-column: 1 / -1; }
-.hero-text .lead { grid-column: 1; grid-row: 3; }
-.hero-text .small { grid-column: 1; grid-row: 4; }
-.hero-text .actions { grid-column: 2; grid-row: 3 / span 2; margin: 0; }
+.hero-text h1 { grid-column: 1 / -1; }
+.hero-text .lead { grid-column: 1; grid-row: 2; }
+.hero-text .actions { grid-column: 2; grid-row: 2; margin: 0; }
 .trip { margin-top: clamp(26px, 3.4vw, 40px); padding: clamp(18px, 2.6vw, 32px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
-.trip-head { display: grid; grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr) auto; gap: 14px 36px; align-items: start; }
+.trip-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; align-items: center; }
 .trip-head .stack { gap: 8px; }
 .trip h2 { font-size: clamp(1.6rem, 2.6vw, 2.1rem); }
 .story { color: var(--ink2); font-size: 0.97rem; line-height: 1.55; padding-top: 2px; display: grid; gap: 3px; }
@@ -681,7 +680,7 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 .grows li:not(:last-child)::after { content: ""; position: absolute; left: 11.5px; top: 28px; bottom: -14px; border-left: 1.5px solid var(--line); }
 .grows .told { font-weight: 500; }
 .grows .story { font-size: 0.93rem; line-height: 1.5; color: var(--ink2); }
-.grows .record { font: 400 0.74rem/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.grows .record { margin: 0; font: 400 0.74rem/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; }
 /* The other things a FILE can say: what the travelers say, and what the format makes of it. */
 .also { grid-column: 1 / -1; display: grid; gap: 14px; }
 .also dl { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px clamp(22px, 3vw, 40px); }

@@ -49,20 +49,22 @@
   <section class="hero built">
     <div class="wrap">
       <div class="stack">
-        <h1>Check a trip in your browser</h1>
-        <p class="lead">At the start, bag drop closes at 4:15 pm. Change when Alex and Sam leave the museum or how long the train takes, and the reference checker answers for the new FILE.</p>
+        <h1 id="trip-title">Can Alex and Sam make their flight?</h1>
+        <p class="lead" data-from="spec/rules.md">Alex and Sam spend their last afternoon in Chicago at the Art Institute, then fly home from O'Hare. The flight leaves at 5:00 pm, and bag drop closes 45 minutes earlier. The Blue Line takes an hour from the museum to the terminal.</p>
       </div>
     </div>
     <div class="wrap">
       <section class="trip card" id="trip" aria-labelledby="trip-title">
         <div class="trip-head">
-          <div class="stack">
-            <h2 id="trip-title">Can Alex and Sam make their flight?</h2>
-          </div>
-          <div class="story"><span class="story-word">How the story starts</span><p data-from="spec/rules.md">Alex and Sam spend their last afternoon in Chicago at the Art Institute, then fly home from O'Hare. The flight leaves at 5:00 pm, and bag drop closes 45 minutes earlier. The Blue Line takes an hour from the museum to the terminal.</p></div>
+          <span class="story-word">Four versions of the afternoon</span>
           <button class="button quiet" id="playing" type="button" aria-pressed="false">Play the story</button>
         </div>
-        <div class="day" id="day"><noscript><p class="small">The drawing of the day needs JavaScript. The four versions, their FILEs and their reports are below.</p></noscript></div>
+        <fieldset class="versions" aria-labelledby="trip-title">
+          <label><input type="radio" name="version" value="works" checked><span data-from="spec/rules.md">They leave the museum at 3:00 pm.</span></label>
+          <label><input type="radio" name="version" value="cannot-work"><span data-from="spec/rules.md">They leave at 3:30 pm, and a FACT says the Blue Line is the only way to O'Hare.</span></label>
+          <label><input type="radio" name="version" value="depends-on-the-cab"><span data-from="spec/rules.md">They leave at 3:30 pm. A cab is listed, but nobody has recorded how long it takes.</span></label>
+          <label><input type="radio" name="version" value="works-but-risky"><span data-from="spec/rules.md">They leave at 3:00 pm, and the Blue Line can take up to 80 minutes.</span></label>
+        </fieldset>
         <div class="answers-now" aria-live="polite">
           <div class="answer feasible" data-version="works"><p data-lines-from="examples/flight-home/works.expected.txt">FEASIBLE: this trip works.</p></div>
           <div class="answer infeasible" data-version="cannot-work"><p data-lines-from="examples/flight-home/cannot-work.expected.txt">INFEASIBLE: this trip cannot work.</p><p class="page-words">The records marked in red rule out every plan together.</p></div>
@@ -70,6 +72,7 @@
           <div class="answer risky" data-version="works-but-risky"><p data-lines-from="examples/flight-home/works-but-risky.expected.txt">FEASIBLE, with a WARNING: this trip can work, but no plan is sure to hold.</p><p data-lines-from="examples/flight-home/works-but-risky.expected.txt">5:00 pm to 7:30 pm: Flight home, Alex and Sam</p><p class="inset" data-lines-from="examples/flight-home/works-but-risky.expected.txt">! Alex and Sam would be 5 min too late for this.</p></div>
           <div class="answer live" id="answer-live"><p></p></div>
         </div>
+        <div class="day" id="day"><noscript><p class="small">The drawing of the day needs JavaScript. The four versions, their FILEs and their reports are below.</p></noscript></div>
         <div class="tools" id="tools" hidden>
           <p class="hint">Drag a block, the end of a block, the end of a road, or the time to be there. The small brass mark by the end of a road says how late that ride may run. The FILE changes with each move, and the checker runs again.</p>
           <div class="add" role="group" aria-label="Add to the day">
@@ -80,12 +83,6 @@
             <label class="switch"><input type="checkbox" id="complete"><span>A FACT says every way straight to O'Hare that leaves from noon to 6:00 pm is listed</span></label>
           </div>
         </div>
-        <fieldset class="versions" aria-labelledby="trip-title">
-          <label><input type="radio" name="version" value="works" checked><span data-from="spec/rules.md">They leave the museum at 3:00 pm.</span></label>
-          <label><input type="radio" name="version" value="cannot-work"><span data-from="spec/rules.md">They leave at 3:30 pm, and a FACT says the Blue Line is the only way to O'Hare.</span></label>
-          <label><input type="radio" name="version" value="depends-on-the-cab"><span data-from="spec/rules.md">They leave at 3:30 pm. A cab is listed, but nobody has recorded how long it takes.</span></label>
-          <label><input type="radio" name="version" value="works-but-risky"><span data-from="spec/rules.md">They leave at 3:00 pm, and the Blue Line can take up to 80 minutes.</span></label>
-        </fieldset>
         <div class="panes">
           <section class="pane" aria-labelledby="pane-file">
             <div class="mile" aria-hidden="true"><svg class="town" viewBox="0 0 24 24" aria-hidden="true"><circle cx="20.40" cy="12.00" r="1.7"/><circle cx="19.27" cy="16.20" r="1.7"/><circle cx="16.20" cy="19.27" r="1.7"/><circle cx="12.00" cy="20.40" r="1.7"/><circle cx="7.80" cy="19.27" r="1.7"/><circle cx="4.73" cy="16.20" r="1.7"/><circle cx="3.60" cy="12.00" r="1.7"/><circle cx="4.73" cy="7.80" r="1.7"/><circle cx="7.80" cy="4.73" r="1.7"/><circle cx="12.00" cy="3.60" r="1.7"/><circle cx="16.20" cy="4.73" r="1.7"/><circle cx="19.27" cy="7.80" r="1.7"/></svg><i></i></div>

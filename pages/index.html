@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agloe: a standard format for trips, and a compiler that checks them</title>
-<meta name="description" content="Agloe is a standard format for trips, a compiler that checks them, and an optimizer that finds the best version. Open source.">
+<meta name="description" content="You or your agent can keep a trip in one FILE and check whether it works. Open source.">
 <meta name="theme-color" content="#FAF2E3">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -16,7 +16,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Agloe">
 <meta property="og:title" content="Agloe: a standard format for trips, and a compiler that checks them">
-<meta property="og:description" content="Agloe is a standard format for trips, a compiler that checks them, and an optimizer that finds the best version. Open source.">
+<meta property="og:description" content="You or your agent can keep a trip in one FILE and check whether it works. Open source.">
 <meta property="og:url" content="https://agloe.ai/">
 <meta property="og:image" content="https://agloe.ai/img/social-preview.jpg">
 <meta property="og:image:width" content="1200">
@@ -51,11 +51,10 @@
     <svg class="contours southeast" viewBox="430 700 824 554" aria-hidden="true"><path d="M469 1250C500 1159 520 1182 549 1124C573 1075 602 1075 632 1059C662 1044 678 1026 683 989C687 959 699 947 723 933C767 908 771 878 801 855C852 816 906 868 946 817C973 781 985 790 1014 785C1044 779 1055 758 1075 733C1123 673 1180 666 1244 675M532 1251C542 1187 562 1176 584 1158C613 1134 611 1109 661 1089C701 1074 721 1060 739 1012C757 962 781 936 822 913C900 870 963 907 1010 884C1055 863 1077 805 1114 768C1157 724 1193 716 1245 722M584 1250C590 1195 614 1189 638 1160C674 1112 702 1120 729 1114C762 1107 773 1086 781 1053C796 993 835 957 885 944C968 922 1025 969 1077 911C1093 893 1098 868 1120 841C1156 796 1199 784 1247 792M638 1250C659 1186 692 1158 747 1152C800 1148 815 1128 827 1081C841 1034 870 1006 908 992C958 973 1001 995 1051 977C1091 963 1110 940 1126 904C1150 852 1193 836 1243 841M708 1250C726 1196 758 1182 800 1178C842 1175 858 1157 872 1117C891 1062 937 1026 989 1023C1030 1020 1061 1028 1098 1011C1125 998 1139 977 1151 950C1169 910 1200 893 1244 891M856 1250C871 1195 907 1209 919 1155C926 1120 947 1099 982 1080C1034 1053 1071 1072 1110 1057C1135 1048 1148 1033 1161 1010C1183 974 1209 961 1241 956"/></svg>
     <div class="wrap">
 <div class="hero-text">
-        <span class="label">Open source</span>
         <h1>Compile your trips.</h1>
-        <p class="lead" data-from="README.md">Agloe is a standard format for trips, a compiler that checks them, and an optimizer that finds the best version.</p>
+        <p class="lead">You or your agent can keep a trip in one FILE and check whether it works.</p>
         <div class="actions">
-          <a class="button" href="/check-a-trip/">Check a trip in your browser</a>
+          <a class="button" href="/check-a-trip/">Try the Chicago trip</a>
           <a class="button quiet" href="https://github.com/ian-c-leonard/agloe">See the code on GitHub</a>
         </div>
       </div>
@@ -246,12 +245,50 @@ Saturday 15 May 2027 (times in America/Chicago)
             </div>
           </div>
         </li>
+        <li class="why" id="agent-turn">
+          <div class="stack">
+            <h3>How an agent uses a report</h3>
+            <p>The report tells an agent what to find out. In this FILE nobody has recorded how long the cab takes. The traveler says 40 minutes, the agent adds one FACT, and the trip works.</p>
+            <p class="small">A published package and a tool for agents are planned for the first release. Today the command runs from a copy of the repository.</p>
+          </div>
+          <figure class="grows" id="one-turn" data-file="flight-home/depends-on-the-cab">
+            <figcaption>One turn of an agent</figcaption>
+            <ol>
+              <li>
+                <p class="told">The agent checks the FILE and asks for the report as data.</p>
+                <p class="record">uv run agloe check examples/flight-home/depends-on-the-cab.json --json</p>
+                <pre class="record" data-from="examples/flight-home/depends-on-the-cab.expected.json">{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "duration",
+        "option": "cab",
+        "at_most": "PT45M"
+      }
+    ]
+  ]
+}
+</pre>
+              </li>
+              <li>
+                <p class="told">The traveler says the cab takes 40 minutes. The agent adds one FACT.</p>
+                <p class="record added">{ "id": "cab-length", "option": "cab", "duration": "PT40M" }</p>
+              </li>
+              <li>
+                <p class="told">The agent checks again.</p>
+                <p class="answer-line">FEASIBLE: this trip works.</p>
+                <p class="plan-line">3:30 pm to 4:10 pm: Cab to O'Hare, Alex and Sam</p>
+              </li>
+            </ol>
+          </figure>
+        </li>
       </ol>
       <ul class="hows three" id="how">
         <li id="trip">
           <a class="card preview" href="/check-a-trip/">
-            <strong>Check a trip in your browser</strong>
-            <span>At the start, bag drop closes at 4:15 pm. Change when Alex and Sam leave the museum or how long the train takes, and the reference checker answers for the new FILE.</span>
+            <strong>Can Alex and Sam make their flight?</strong>
+            <span>At the start, bag drop closes at 4:15 pm. Change when they leave the museum or how long the train takes, and the reference checker answers for the new FILE.</span>
           </a>
         </li>
         <li>
@@ -291,14 +328,14 @@ uv run agloe check examples/a-must/cannot-work.json</pre>
         <li class="why" id="optimizer-scores">
           <div class="stack">
             <h3>Two plans that both work</h3>
-            <p>The plan that the COMPILER shows for the three travelers works. Another plan works too: the Skydeck for Alex, dinner at the deep-dish place for Alex and Sam, and the show at the club for Sam and Jo. Jo keeps away from heights in both. Jo hears blues at the tavern, 3 out of 10, or at the club, 9 out of 10.</p>
+            <p>Two plans work for the three travelers. The COMPILER shows the first, where Jo hears blues at the tavern, 3 out of 10. In the other, Jo hears blues at the club, 9 out of 10. Jo keeps away from heights in both.</p>
             <p>The OPTIMIZER will show each PERSON's SCORE beside the total. It will flag plans where one PERSON scores much lower than the others.</p>
             <p class="small" data-from="README.md">See the <a href="https://github.com/ian-c-leonard/agloe/blob/main/docs/ROADMAP.md">roadmap</a> for what each release contains.</p>
           </div>
           <figure class="scores" id="two-plans" data-file="pages/files/three-travelers.json">
             <figcaption>SCORE of each plan, worked by hand from the definition</figcaption>
             <table>
-              <thead><tr><td></td><th scope="col">The plan the COMPILER shows</th><th scope="col" data-plan='{"skydeck": ["alex"], "dinner-pizzeria": ["alex", "sam"], "blues-show": ["sam", "jo"]}'>The other plan</th></tr></thead>
+              <thead><tr><td></td><th scope="col">Tavern for Jo</th><th scope="col" data-plan='{"skydeck": ["alex"], "dinner-pizzeria": ["alex", "sam"], "blues-show": ["sam", "jo"]}'>Blues club for Jo</th></tr></thead>
               <tbody>
                 <tr data-person="alex"><th scope="row">Alex</th><td>150</td><td>190</td></tr>
                 <tr data-person="sam"><th scope="row">Sam</th><td>160</td><td>180</td></tr>
@@ -306,7 +343,7 @@ uv run agloe check examples/a-must/cannot-work.json</pre>
               </tbody>
               <tfoot><tr><th scope="row">Total</th><td>340</td><td>460</td></tr></tfoot>
             </table>
-            <p class="small" data-from="spec/vocabulary.md">A number for one FEASIBLE ITINERARY: for every PERSON and every WANT they hold, the DEGREE OF WANT times the DEGREE OF SATISFACTION the ITINERARY delivers, all added up.</p>
+            <p class="small"><a href="https://github.com/ian-c-leonard/agloe/blob/main/spec/vocabulary.md#score">How the vocabulary defines SCORE</a></p>
           </figure>
         </li>
       </ol>

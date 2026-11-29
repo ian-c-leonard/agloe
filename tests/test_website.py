@@ -552,6 +552,41 @@ def test_the_file_that_grows_is_one_file_with_records_added() -> None:
         assert reports_in.as_text(file, found).splitlines()[0] == html.unescape(said.group(1))
 
 
+def test_one_turn_of_an_agent_ends_as_the_page_says() -> None:
+    """The home page shows one turn of an agent: a report as data, one FACT added, a new answer.
+
+    The report is the expected report of an example, and the command above it names that
+    example. With the FACT that the page shows, both checkers give the lines that follow.
+    """
+    figure = re.search(
+        r'<figure class="grows" id="one-turn" data-file="([^"]+)">(.*?)</figure>', HOME, re.S
+    )
+    assert figure is not None
+    name, body = figure.groups()
+    assert f"uv run agloe check examples/{name}.json --json</p>" in body
+    assert f'data-from="examples/{name}.expected.json"' in body
+    added = re.search(r'<p class="record added">(.*?)</p>', body, re.S)
+    assert added is not None
+    document = json.loads((ROOT / "examples" / f"{name}.json").read_text())
+    fact = json.loads(html.unescape(added.group(1)))
+    # The FACT is the one the report asks for: the length of that OPTION, within what it allows.
+    (need,) = json.loads((ROOT / "examples" / f"{name}.expected.json").read_text())["missing"][0]
+    assert (need["what"], need["option"]) == ("duration", fact["option"])
+    document["facts"].append(fact)
+    file = load(document)
+    last = body[body.rindex("<li>") :]
+    wanted = [
+        html.unescape(line)
+        for line in re.findall(r'<p class="(?:answer-line|plan-line)">(.*?)</p>', last)
+    ]
+    assert len(wanted) == 2
+    for found in (answers.check(file), compiler.check(file)):
+        report = [line.strip() for line in reports_in.as_text(file, found).split("\n")]
+        assert report[0] == wanted[0]
+        assert wanted[1] in report
+    assert "The traveler says the cab takes 40 minutes." in body and fact["duration"] == "PT40M"
+
+
 def three_travelers() -> dict[str, Any]:
     """The FILE for three travelers, as JSON."""
     return json.loads((ROOT / THREE).read_text())
