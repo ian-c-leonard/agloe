@@ -26,4 +26,4 @@ The plan relies on these FACTs and DECISIONs:
   lock-skydeck-for-alex: Alex takes part in Skydeck visit
 
 DECISIONs that are undone. This report reads the FILE without them:
-  lock-skydeck: Alex and Sam take part in Skydeck visit. sam-skips-skydeck undoes it. Why: The 10:00 am visit is sold out, so Sam skips it.
+  lock-skydeck: Alex and Sam take part in Skydeck visit. sam-skips-skydeck undoes it. Why: "The 10:00 am visit is sold out, so Sam skips it."

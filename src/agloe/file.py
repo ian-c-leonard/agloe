@@ -23,6 +23,8 @@ from zoneinfo import ZoneInfo
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
+from agloe.names import seen_as
+
 if TYPE_CHECKING:
     from agloe import file_types as shape
 
@@ -1905,6 +1907,9 @@ def load(document: object) -> File:
         undoings[target] = Undoing(decision["id"], target, decision.get("why"))
         if "why" not in decision:
             reasons_owed[target] = where
+        elif not seen_as(decision["why"]):
+            # A reason is for a person to read: a text of characters that show nothing is none.
+            problems.append(f"{where}: the reason shows nothing")
 
     decisions: list[Decision] = []
     undone: dict[str, Undone] = {}  # by the id of the DECISION that undoes

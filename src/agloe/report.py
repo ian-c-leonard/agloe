@@ -10,6 +10,7 @@ What a plan would break at the longest durations is printed under the line of th
 about. So the words never have to describe which step they mean.
 """
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
@@ -761,10 +762,6 @@ def clock_for(file: File, report: Report) -> Clock:
     # The time now and the DEADLINEs are shown with every report of a FILE that states them.
     now = file.now()
     moments += [each.at for each in every_deadline(file)] + ([] if now is None else [now.at])
-    # A report names the time of a DECISION that is undone, where it says that it is.
-    moments += [
-        each.decision.at for each in file.undone if isinstance(each.decision, TripStart | TripEnd)
-    ]
     # A BET names the time at which its length can first be known. The time at which its
     # OFFER expires is a DEADLINE, and so is the time it holds from.
     moments += [bet.at for bet in _bets_of(report)]
@@ -965,15 +962,24 @@ def _undone_in_words(file: File, clock: Clock) -> list[str]:
     """The DECISIONs that are undone, after everything else in a report.
 
     Each has a line: what it said, the DECISION that undoes it, and the reason where one is
-    stated. The reason is what a person wrote. It comes last, after "Why:", so that the rest
-    of the line is the reason, whatever it says. A FILE with no such DECISION gets nothing.
+    stated. The reason is what a person wrote. It comes last, after "Why:", written as JSON
+    writes a string: in quotation marks, so that nothing in it reads as the report's own
+    words. A FILE with no such DECISION gets nothing.
+
+    The time of such a DECISION is no time of the report: the rest of the report is as it
+    would be without it. So these lines have a clock of their own. It gives each time with
+    its offset from UTC, and the heading names the time zone.
     """
     if not file.undone:
         return []
-    lines = ["", "DECISIONs that are undone. This report reads the FILE without them:"]
+    heading = "DECISIONs that are undone. This report reads the FILE without them"
+    if any(isinstance(each.decision, TripStart | TripEnd) for each in file.undone):
+        heading += f" (times in {clock.zone}, each with its offset from UTC)"
+    lines = ["", f"{heading}:"]
+    own = Clock(clock.zone, offsets=True)
     for each in file.undone:
-        said = _record(file, clock, each.decision.id)
-        why = "" if each.by.why is None else f" Why: {each.by.why}"
+        said = _record(file, own, each.decision.id)
+        why = "" if each.by.why is None else f" Why: {json.dumps(each.by.why, ensure_ascii=False)}"
         lines.append(f"  {each.decision.id}: {said}. {each.by.id} undoes it.{why}")
     return lines
 
