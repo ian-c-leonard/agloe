@@ -10,6 +10,7 @@ What a plan would break at the longest durations is printed under the line of th
 about. So the words never have to describe which step they mean.
 """
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
@@ -324,6 +325,12 @@ def as_json(file: File, report: Report) -> dict[str, object]:
             for each in file.budgets
         ]
     out.update(_terms_as_json(file))
+    if file.undone:
+        # The DECISIONs that the report reads the FILE without, in the order of those that undo.
+        out["undone"] = [
+            {"decision": each.decision.id, "by": each.by.id, "why": each.by.why}
+            for each in file.undone
+        ]
     return out
 
 
@@ -947,7 +954,34 @@ def as_text(file: File, report: Report) -> str:
                     " them. Different PERSONs can meet different requirements."
                 )
     lines += _terms_in_words(file, clock)
+    lines += _undone_in_words(file, clock)
     return "\n".join(lines) + "\n"
+
+
+def _undone_in_words(file: File, clock: Clock) -> list[str]:
+    """The DECISIONs that are undone, after everything else in a report.
+
+    Each has a line: what it said, the DECISION that undoes it, and the reason where one is
+    stated. The reason is what a person wrote. It comes last, after "Why:", written as JSON
+    writes a string: in quotation marks, so that nothing in it reads as the report's own
+    words. A FILE with no such DECISION gets nothing.
+
+    The time of such a DECISION is no time of the report: the rest of the report is as it
+    would be without it. So these lines have a clock of their own. It gives each time with
+    its offset from UTC, and the heading names the time zone.
+    """
+    if not file.undone:
+        return []
+    heading = "DECISIONs that are undone. This report reads the FILE without them"
+    if any(isinstance(each.decision, TripStart | TripEnd) for each in file.undone):
+        heading += f" (times in {clock.zone}, each with its offset from UTC)"
+    lines = ["", f"{heading}:"]
+    own = Clock(clock.zone, offsets=True)
+    for each in file.undone:
+        said = _record(file, own, each.decision.id)
+        why = "" if each.by.why is None else f" Why: {json.dumps(each.by.why, ensure_ascii=False)}"
+        lines.append(f"  {each.decision.id}: {said}. {each.by.id} undoes it.{why}")
+    return lines
 
 
 def _what_is_known(file: File, option: str, what: str) -> str:
@@ -2068,8 +2102,8 @@ def _wanted(file: File, needed: Missing, alone: bool) -> str:
 
 
 def _record(file: File, clock: Clock, record: str) -> str:
-    """One FACT, WANT or DECISION in words."""
-    records = (*file.facts, *file.wants, *file.decisions)
+    """One FACT, WANT or DECISION in words. A DECISION that is undone has its words too."""
+    records = (*file.facts, *file.wants, *file.decisions, *(each.decision for each in file.undone))
     found = next(each for each in records if each.id == record)
     if isinstance(found, Want):
         said = [

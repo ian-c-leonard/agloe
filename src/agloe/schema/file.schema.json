@@ -66,7 +66,8 @@
           { "$ref": "#/$defs/lock" },
           { "$ref": "#/$defs/trip_start" },
           { "$ref": "#/$defs/trip_end" },
-          { "$ref": "#/$defs/cap" }
+          { "$ref": "#/$defs/cap" },
+          { "$ref": "#/$defs/undoing" }
         ]
       }
     }
@@ -972,6 +973,18 @@
         "id": { "$ref": "#/$defs/id" },
         "budget": { "$ref": "#/$defs/id" },
         "spend_at_most": { "$ref": "#/$defs/money" }
+      }
+    },
+    "undoing": {
+      "title": "Undoing",
+      "description": "A DECISION: it undoes another DECISION of the FILE, which stays in the FILE. The COMPILER reads the FILE as if the DECISION that is undone had never been made. `undoes` names a LOCK, a time at which the TRIP starts or ends, or a cap. `why` is the reason, in words: a DECISION that undoes a LOCK states it. A FILE undoes a DECISION at most once.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "undoes"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "undoes": { "$ref": "#/$defs/id" },
+        "why": { "$ref": "#/$defs/name" }
       }
     },
     "lock": {

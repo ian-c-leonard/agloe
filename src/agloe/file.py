@@ -23,6 +23,8 @@ from zoneinfo import ZoneInfo
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
+from agloe.names import seen_as
+
 if TYPE_CHECKING:
     from agloe import file_types as shape
 
@@ -595,6 +597,26 @@ type Decision = Lock | TripStart | TripEnd | Cap
 
 
 @dataclass(frozen=True)
+class Undoing:
+    """A DECISION: it undoes another DECISION of the FILE, by its id.
+
+    ``why`` is the reason, in words. None: it states none. One that undoes a LOCK states it.
+    """
+
+    id: str
+    undoes: str
+    why: str | None = None
+
+
+@dataclass(frozen=True)
+class Undone:
+    """A DECISION that is undone, with the DECISION that undoes it. Both stay in the FILE."""
+
+    decision: Decision
+    by: Undoing
+
+
+@dataclass(frozen=True)
 class File:
     """One TRIP as the FILE records it. Every tuple keeps the FILE's order."""
 
@@ -604,6 +626,8 @@ class File:
     ways: tuple[Way, ...]
     wants: tuple[Want, ...]
     facts: tuple[Fact, ...]
+    # The DECISIONs that hold: those that no DECISION undoes. A FILE is read as if a DECISION
+    # that is undone had never been made, so everything that asks what was decided reads these.
     decisions: tuple[Decision, ...]
     # The time zone that reports show times in: that of the first time in the FILE, leaving
     # out the time now unless the FILE states no other time.
@@ -611,6 +635,8 @@ class File:
     budgets: tuple[Budget, ...] = ()
     capabilities: tuple[Capability, ...] = ()
     objects: tuple[Object, ...] = ()
+    # Each DECISION that is undone, with the one that undoes it, in the order of those that undo.
+    undone: tuple[Undone, ...] = ()
 
     @property
     def locks(self) -> tuple[Lock, ...]:
@@ -1419,8 +1445,12 @@ def load(document: object) -> File:
     zones: list[str] = []
     clocks: list[str] = []  # the time zone of the time now: it decides nothing where others do
 
-    def when(where: str, text: str, of_the_trip: bool = True) -> int | None:
-        """The moment a time states. None, with the problem noted, where it is no real time."""
+    def when(where: str, text: str, of_the_trip: bool = True, counts: bool = True) -> int | None:
+        """The moment a time states. None, with the problem noted, where it is no real time.
+
+        ``counts`` is False for the time of a DECISION that is undone: it is checked like
+        any time, and it does not choose the zone of a report.
+        """
         try:
             moment = instant(text)
         except ValueError:
@@ -1430,7 +1460,8 @@ def load(document: object) -> File:
         if disagreement is not None:
             problems.append(f"{where}: {disagreement}")
             return None
-        (zones if of_the_trip else clocks).append(text[text.index("[") + 1 : -1])
+        if counts:
+            (zones if of_the_trip else clocks).append(text[text.index("[") + 1 : -1])
         return moment
 
     def terms_stated(
@@ -1853,16 +1884,59 @@ def load(document: object) -> File:
                 said = f"the rights to {whose} are COMPLETE, and that FACT does not name this OFFER"
                 problems.append(f"{at}: {said}")
 
+    # The DECISIONs that undo another come first: what the rest is checked for turns on
+    # whether a DECISION holds. A DECISION that undoes names one that is none of these.
+    decision_ids = {decision["id"] for decision in raw["decisions"]}
+    undoing_ids = {decision["id"] for decision in raw["decisions"] if "undoes" in decision}
+    undoings: dict[str, Undoing] = {}  # by the id of the DECISION that each one undoes
+    reasons_owed: dict[str, str] = {}  # where the one that undoes a DECISION states no reason
+    for index, decision in enumerate(raw["decisions"]):
+        if "undoes" not in decision:
+            continue
+        where, target = f"/decisions/{index}", decision["undoes"]
+        if not known(where, target, "DECISION", decision_ids):
+            continue
+        if target in undoing_ids:
+            problems.append(
+                f"{where}: {target} undoes another DECISION, and no DECISION undoes one that does"
+            )
+            continue
+        if target in undoings:
+            problems.append(f"{where}: another DECISION already undoes {target}")
+            continue
+        undoings[target] = Undoing(decision["id"], target, decision.get("why"))
+        if "why" not in decision:
+            reasons_owed[target] = where
+        elif not seen_as(decision["why"]):
+            # A reason is for a person to read: a text of characters that show nothing is none.
+            problems.append(f"{where}: the reason shows nothing")
+
     decisions: list[Decision] = []
+    undone: dict[str, Undone] = {}  # by the id of the DECISION that undoes
     capped: set[tuple[str, str]] = set()
+
+    def decided(made: Decision) -> None:
+        """Keep a DECISION with those that hold, or with those that are undone."""
+        by = undoings.get(made.id)
+        if by is None:
+            decisions.append(made)
+        else:
+            undone[by.id] = Undone(made, by)
+
     for index, decision in enumerate(raw["decisions"]):
         where = f"/decisions/{index}"
         claim(where, decision["id"])
+        if "undoes" in decision:
+            continue
+        holds = decision["id"] not in undoings
         if "lock" in decision:
             known(where, decision["lock"], "OPTION", option_ids)
             for person in decision["persons"]:
                 known(where, person, "PERSON", person_ids)
-            decisions.append(Lock(decision["id"], decision["lock"], tuple(decision["persons"])))
+            if decision["id"] in reasons_owed:
+                owed = reasons_owed[decision["id"]]
+                problems.append(f"{owed}: a DECISION that undoes a LOCK states why")
+            decided(Lock(decision["id"], decision["lock"], tuple(decision["persons"])))
             continue
         if "spend_at_most" in decision:
             source = decision["budget"]
@@ -1871,22 +1945,24 @@ def load(document: object) -> File:
             if known(where, source, "BUDGET", budget_ids):
                 if limit.currency not in held[source]:
                     problems.append(f"{where}: {source} holds no {limit.currency}")
-                if (source, limit.currency) in capped:
+                if holds and (source, limit.currency) in capped:
                     problems.append(
                         f"{where}: another DECISION already caps {source} in {limit.currency}"
                     )
-                capped.add((source, limit.currency))
-            decisions.append(Cap(decision["id"], source, limit))
+                if holds:
+                    capped.add((source, limit.currency))
+            decided(Cap(decision["id"], source, limit))
             continue
         if "trip_starts_at" in decision:
-            kind, at = TripStart, when(where, decision["trip_starts_at"])
+            kind, at = TripStart, when(where, decision["trip_starts_at"], counts=holds)
         else:
-            kind, at = TripEnd, when(where, decision["trip_ends_at"])
-        if ("the TRIP", kind) in stated:
+            kind, at = TripEnd, when(where, decision["trip_ends_at"], counts=holds)
+        if holds and ("the TRIP", kind) in stated:
             problems.append(f"{where}: another DECISION already states this about the TRIP")
-        stated.add(("the TRIP", kind))
+        if holds:
+            stated.add(("the TRIP", kind))
         if at is not None:
-            decisions.append(kind(decision["id"], at))
+            decided(kind(decision["id"], at))
 
     starts = next((each.at for each in decisions if isinstance(each, TripStart)), None)
     ends = next((each.at for each in decisions if isinstance(each, TripEnd)), None)
@@ -1907,6 +1983,8 @@ def load(document: object) -> File:
         tuple(budgets),
         capabilities,
         objects,
+        # In the order of the DECISIONs that undo, as the FILE lists them.
+        tuple(undone[each["id"]] for each in raw["decisions"] if each["id"] in undone),
     )
 
 
