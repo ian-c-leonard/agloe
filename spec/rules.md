@@ -98,9 +98,9 @@ A DECISION that is undone asks nothing of an ITINERARY, and neither does the one
 
 A FACT that the FILE does not state is unknown, unless a COMPLETE set settles it. The COMPILER never fills one in.
 
-- With no stated start, and no fixed end that gives one, an OPTION might start only at some time nobody has recorded.
-- With no stated duration, and no fixed end that gives one, an OPTION might take any length of time. So might a WAY with no stated duration.
-- A fixed end gives a start or a duration that no other FACT states. An OPTION with a fixed end and an exact duration starts at its end less its duration. An OPTION with a fixed end and a fixed start takes the time from its start to its end. So a start is unknown only where no FACT states it and no fixed end gives it, and so is a duration. A fixed end counts only together with the other FACT of the two. Where that FACT is taken away, the fixed end has nothing to say: the start and the duration are both unknown.
+- With no stated start, an OPTION might start only at some time nobody has recorded.
+- With no stated duration, an OPTION or a WAY might take any length of time.
+- A fixed end is the exception to both: it gives a start or a duration that no other FACT states. An OPTION with a fixed end and an exact duration starts at its end less its duration. An OPTION with a fixed end and a fixed start takes the time from its start to its end. So a start is unknown only where no FACT states it and no fixed end gives it, and so is a duration. A fixed end counts only together with the other FACT of the two. Where that FACT is taken away, the fixed end has nothing to say: the start and the duration are both unknown.
 - With no stated access cutoff, an OPTION might need any margin.
 - Travel that the FILE does not list might exist between any two PLACEs, and take any length of time. The rules call it an unlisted WAY. It stands for a WAY, or for an OPTION that leaves at some time, so it can be there at one time and not at another. Where it stands for an OPTION, nobody knows which WANTs it SATISFIES, except that it SATISFIES no WANT whose set is COMPLETE and no WANT about the whole ITINERARY. A COMPLETE set of travel says that none goes straight from its first PLACE to its second within its span.
 - With no FACT about an OPTION and a WANT that an OPTION can deliver, nobody knows whether the OPTION SATISFIES the WANT, unless a FACT says that the WANT's set is COMPLETE.
