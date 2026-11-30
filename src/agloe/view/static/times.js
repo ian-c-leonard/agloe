@@ -54,7 +54,8 @@ export function clocksOf(zone) {
  * How long an OPTION or a WAY takes, as far as the FILE says. A length that the world decides
  * in a range is worded as a range, as the report words it, also where the two ends are the
  * same. So is one that the planners choose, and it names only the ends that set a limit: a
- * shortest value of no time sets none, and nor does a longest value that is left out.
+ * shortest value of no time sets none, and nor does a longest value that is left out. Nothing
+ * is less than no time, so a longest value of no time is the only length.
  */
 export function lasts(length) {
   if (length === null) return "The FILE does not say how long it takes.";
@@ -65,7 +66,7 @@ export function lasts(length) {
   if (longest === null) {
     return shortest === 0 ? "Takes as long as the planners choose." : `Takes ${span(shortest)} or longer, as the planners choose.`;
   }
-  if (shortest === 0) return `Takes ${span(longest)} or less, as the planners choose.`;
+  if (shortest === 0) return longest === 0 ? "Takes no time, as the planners choose." : `Takes ${span(longest)} or less, as the planners choose.`;
   return `Takes between ${span(shortest)} and ${span(longest)}, as the planners choose.`;
 }
 

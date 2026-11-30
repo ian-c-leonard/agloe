@@ -282,6 +282,13 @@ def test_an_option_has_the_words_for_each_kind_of_start_and_length() -> None:
             UNSAID,
         ),
         (
+            # Nothing is less than no time.
+            {"length": {"shortest": 0, "longest": 0, **CHOSEN}},
+            "Starts at 2:00 pm on Saturday 15 May 2027.",
+            "Takes no time, as the planners choose.",
+            UNSAID,
+        ),
+        (
             {"length": {"shortest": 3600, "longest": 3600, **CHOSEN}},
             "Starts at 2:00 pm on Saturday 15 May 2027.",
             "Takes between 1 h and 1 h, as the planners choose.",

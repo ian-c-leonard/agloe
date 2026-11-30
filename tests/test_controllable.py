@@ -1,6 +1,6 @@
 """A CONTROLLABLE duration: the planners choose how long an OPTION takes, within a range."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from itertools import product
 from random import Random
@@ -10,14 +10,34 @@ import pytest
 
 from agloe import answers, compiler, report
 from agloe.answers import Answer
-from agloe.file import Duration, File, FileError
+from agloe.file import Duration, File, FileError, read
+from agloe.reference import (
+    Constraint,
+    Itinerary,
+    Step,
+    World,
+    broken,
+    broken_as_listed,
+    in_world,
+    longest_case,
+    worst_case,
+)
 from tests.stories import (
+    EXAMPLES,
     any_time,
     at,
+    carries,
     cutoff,
+    every_transfer,
+    every_use,
+    hands_over,
     lasts,
     lasts_as_chosen,
     lasts_between,
+    lies_at,
+    lock,
+    moves,
+    seconds,
     starts_at,
     stays,
     takes,
@@ -199,9 +219,15 @@ def at_every_length(file: File) -> Iterator[File]:
         )
 
 
-def no_longer_value_helps(file: File, some: Random | None = None) -> tuple[Answer, int, int]:
+def buys(file: File, found: answers.Report) -> bool:
+    """Whether the plan of a FEASIBLE report takes a place of an OFFER."""
+    return bool(report._to_buy(file, found))  # pyright: ignore[reportPrivateUsage]
+
+
+def no_longer_value_helps(file: File, some: Random | None = None) -> tuple[Answer, int, int, int]:
     """Checks one FILE against itself with every exact length, and says what it found:
-    the answer, how many longer choices it checked, and how many of them answer worse.
+    the answer, how many longer choices it checked, how many of them answer worse, and how
+    many have a plan that takes a place of an OFFER.
 
     The report is the one of the FILE with each shortest value stated exactly. No longer
     value gives a better answer, or a ROBUST plan where the shortest gives none. With
@@ -214,25 +240,31 @@ def no_longer_value_helps(file: File, some: Random | None = None) -> tuple[Answe
     assert answers.check(shortest) == found
     if some is not None and len(longer) > 6:
         longer = [longer[-1], *some.sample(longer[:-1], 5)]
-    worse = 0
+    worse = bought = 0
     for other in longer:
         at_that = answers.check(other)
         assert RANK[at_that.answer] <= RANK[found.answer]
-        if at_that.answer is Answer.FEASIBLE and at_that.robust:
-            assert found.robust
+        if at_that.answer is Answer.FEASIBLE:
+            # The first three rules for the plan shown: a ROBUST plan that takes no place
+            # of an OFFER, then a ROBUST one, then one that takes no place.
+            if at_that.robust:
+                assert found.robust
+            if not buys(other, at_that):
+                assert not buys(file, found) or (found.robust and not at_that.robust)
+            bought += buys(other, at_that)
         worse += at_that.answer is not found.answer or at_that.robust != found.robust
     if found.answer is Answer.FEASIBLE:
         for step in found.itinerary:
             length = None if step.option is None else file.duration(step.option)
             if length is not None and length.controllable:
                 assert step.end == step.start + length.shortest
-    return found.answer, len(longer), worse
+    return found.answer, len(longer), worse, bought
 
 
 def test_no_longer_value_makes_a_trip_work() -> None:
     rng = Random(20261130)
     answered: set[Answer] = set()
-    compared = worse = 0
+    compared = worse = bought = 0
     for number in range(260):
         plain = random_trip(
             rng,
@@ -241,16 +273,30 @@ def test_no_longer_value_makes_a_trip_work() -> None:
             with_ways=0.6,
             with_wants=0.4 if number % 2 else 0,
             with_times=0.5,
+            with_rights=0.6 if number % 3 == 0 else 0,
             with_windows=0.5,
         )
-        answer, others, harder = no_longer_value_helps(with_chosen_lengths(rng, plain))
-        answered.add(answer)
-        compared += others
-        worse += harder
+        found = no_longer_value_helps(with_chosen_lengths(rng, plain))
+        answered.add(found[0])
+        compared, worse, bought = compared + found[1], worse + found[2], bought + found[3]
     assert answered == set(Answer)
-    # The lengths matter in these trips: 87 of the 788 longer choices answer worse.
+    # The lengths matter in these trips: 111 of the 869 longer choices answer worse.
     assert compared > 700
-    assert worse > 60
+    assert worse > 80
+
+
+def test_no_longer_value_saves_a_place_of_an_offer() -> None:
+    """The first three rules for the plan shown, in trips where OPTIONs need rights."""
+    rng = Random(20261133)
+    compared = worse = bought = 0
+    for _ in range(300):
+        plain = random_trip(rng, 0, contingent=0.3, with_ways=0.4, with_rights=1)
+        found = no_longer_value_helps(with_chosen_lengths(rng, plain))
+        compared, worse, bought = compared + found[1], worse + found[2], bought + found[3]
+    # Of 1,238 longer choices, 76 answer worse and 80 have a plan that takes a place.
+    assert compared > 1000
+    assert worse > 50
+    assert bought > 60
 
 
 def test_no_longer_value_makes_a_trip_with_objects_work() -> None:
@@ -261,7 +307,7 @@ def test_no_longer_value_makes_a_trip_with_objects_work() -> None:
     compared = worse = 0
     for _ in range(100):
         file = with_chosen_lengths(rng, a_trip_with_objects(rng, leave_out=0.1))
-        answer, others, harder = no_longer_value_helps(file, some)
+        answer, others, harder, _ = no_longer_value_helps(file, some)
         answered.add(answer)
         compared += others
         worse += harder
@@ -269,6 +315,190 @@ def test_no_longer_value_makes_a_trip_with_objects_work() -> None:
     # Here 24 of the 346 longer choices answer worse.
     assert compared > 300
     assert worse > 15
+
+
+# The check of an ITINERARY that chooses a length.
+
+
+def with_length(itinerary: Itinerary, option: str, length: int | None) -> Itinerary:
+    """The same ITINERARY, where one OPTION takes this long, or has no end."""
+    return tuple(
+        replace(step, end=None if length is None else step.start + length)
+        if step.option == option
+        else step
+        for step in itinerary
+    )
+
+
+def breaks(file: File, itinerary: Itinerary) -> list[Constraint]:
+    """The CONSTRAINTs that an ITINERARY breaks in the worst case, however it is asked."""
+    found = broken(file, worst_case(file), itinerary)
+    assert broken_as_listed(file, worst_case(file), itinerary) == found
+    return [each.constraint for each in found]
+
+
+def test_an_itinerary_can_choose_any_length_in_the_range() -> None:
+    """The visit takes between one and three hours, as the planners choose."""
+    file = a_day(chosen("PT1H", "PT3H"), starts_at("visit", 10), ENTRY)
+    plan = checked(file).itinerary
+    for length, fits in ((3599, False), (3600, True), (7200, True), (10800, True), (10801, False)):
+        assert breaks(file, with_length(plan, "visit", length)) == (
+            [] if fits else [Constraint.DURATION]
+        )
+    # The ITINERARY has to say how long: the planners choose a length, and no end is none.
+    assert breaks(file, with_length(plan, "visit", None)) == [Constraint.DURATION]
+
+
+def test_a_range_with_one_end_limits_the_length_on_that_side_only() -> None:
+    at_least = a_day(chosen("PT1H"), starts_at("visit", 10), ENTRY)
+    plan = checked(at_least).itinerary
+    assert breaks(at_least, with_length(plan, "visit", 3599)) == [Constraint.DURATION]
+    assert breaks(at_least, with_length(plan, "visit", 100 * 3600)) == []
+    at_most = a_day(chosen(longest="PT3H"), starts_at("visit", 10), ENTRY)
+    plan = checked(at_most).itinerary
+    assert breaks(at_most, plan) == []
+    assert breaks(at_most, with_length(plan, "visit", 10800)) == []
+    assert breaks(at_most, with_length(plan, "visit", 10801)) == [Constraint.DURATION]
+
+
+def test_the_published_lunch_can_take_half_an_hour() -> None:
+    """Lunch takes an hour at most, and the plan shown gives it no time. A plan that gives
+    it half an hour or the whole hour works too."""
+    file = read(EXAMPLES / "opening-hours" / "lunch-takes-an-hour-at-most.json")
+    plan = checked(file).itinerary
+    for length in (0, 1800, 3600):
+        assert breaks(file, with_length(plan, "lunch", length)) == []
+    assert breaks(file, with_length(plan, "lunch", 3601)) == [Constraint.DURATION]
+
+
+def test_no_world_changes_a_length_that_the_itinerary_chooses() -> None:
+    """The visit takes two hours in this plan, and lunch between one and two as the world
+    decides. With everything at its longest, lunch runs to 2:00 pm and the visit is as it
+    was."""
+    lunch = [starts_at("lunch", 12), lasts_between("lunch", "PT1H", "PT2H")]
+    file = a_day(
+        chosen("PT1H", "PT3H"), starts_at("visit", 10), ENTRY, *lunch, decisions=WITH_LUNCH
+    )
+    plan = with_length(checked(file).itinerary, "visit", 7200)
+    for world, lunch_ends in ((worst_case(file), 13), (longest_case(file), 14)):
+        there = in_world(world, plan)
+        assert [(step.option, step.end) for step in there] == [
+            ("visit", hour(12)),
+            ("lunch", hour(lunch_ends)),
+        ]
+        assert broken(file, world, there) == []
+
+
+def test_a_longer_length_counts_for_what_comes_after() -> None:
+    """The visit starts at 10:00 am and lunch at noon. A visit of two hours is over as
+    lunch starts. With one second more, Sam is still in the visit then."""
+    file = a_day(
+        chosen("PT1H", "PT3H"), starts_at("visit", 10), ENTRY, *LUNCH, decisions=WITH_LUNCH
+    )
+    plan = checked(file).itinerary
+    assert breaks(file, with_length(plan, "visit", 7200)) == []
+    late = breaks(file, with_length(plan, "visit", 7201))
+    assert late and Constraint.DURATION not in late
+
+
+def test_what_an_option_carries_arrives_when_the_itinerary_has_it_end() -> None:
+    """A van carries the bag from A to B and takes between half an hour and two hours, as
+    the planners choose. A pickup at B hands the bag to Jo at 10:00 am. A van that leaves
+    at 9:00 am and takes an hour brings the bag in time. One second more is too late."""
+    options = [moves("van", "a", "b"), stays("pickup", "b")]
+    facts = [starts_at("van", 9), lasts_as_chosen("van", "PT30M", "PT2H"), cutoff("van", "PT0S")]
+    facts += [starts_at("pickup", 10), lasts("pickup", "PT30M"), cutoff("pickup", "PT0S")]
+    facts += [lies_at("bag", "a"), carries("van", "bag"), hands_over("pickup", "bag")]
+    facts += [every_use("bag"), every_transfer("bag")]
+    file = trip(["jo"], ["a", "b"], options, facts, [lock("pickup", "jo")], objects=["bag"])
+    world = worst_case(file)
+    van = Step("van", "a", "b", (), seconds(9), seconds(9, 30), carried=("bag",))
+    pickup = Step("pickup", "b", "b", ("jo",), seconds(10), seconds(10, 30))
+    handed = replace(pickup, handed=(("bag", "jo"),))
+    for length, in_time in ((1800, True), (3600, True), (3601, False), (7200, False)):
+        found = broken_as_listed(file, world, (replace(van, end=van.start + length), handed))
+        assert [(each.constraint, each.option) for each in found] == (
+            [] if in_time else [(Constraint.AT_HAND, "pickup")]
+        )
+
+
+def stated_exactly(file: File, lengths: Mapping[str, int]) -> File:
+    """The FILE with the lengths of these OPTIONs stated as exact values."""
+    return replace(
+        file,
+        facts=tuple(
+            replace(
+                fact,
+                shortest=lengths[fact.option],
+                longest=lengths[fact.option],
+                controllable=False,
+            )
+            if isinstance(fact, Duration) and fact.controllable and fact.option in lengths
+            else fact
+            for fact in file.facts
+        ),
+    )
+
+
+def checks_as_the_exact_lengths_do(rng: Random, file: File) -> tuple[bool, bool] | None:
+    """Gives the plan of a FILE other lengths, and checks it against the FILE that states them.
+
+    Each OPTION of the plan whose length the planners choose takes up to half an hour more
+    than its shortest value. That can leave the range, or run into what comes after. Both
+    FILEs break the same CONSTRAINTs, in the worst case and with every CONTINGENT duration at
+    its longest. A length above the range breaks the third CONSTRAINT as well, and only in
+    the FILE with the range. The result says whether any length left its range and whether
+    the plan broke anything. None: the FILE has no plan, or no such OPTION in it.
+    """
+    found = answers.check(file)
+    ranges = {
+        fact.option: fact for fact in file.facts if isinstance(fact, Duration) and fact.controllable
+    }
+    lengths = {
+        step.option: ranges[step.option].shortest + QUARTER * rng.randrange(3)
+        for step in found.itinerary
+        if step.option in ranges
+    }
+    if found.answer is not Answer.FEASIBLE or not lengths:
+        return None
+    plan = tuple(
+        replace(step, end=step.start + lengths[step.option]) if step.option in lengths else step
+        for step in found.itinerary
+    )
+    over = {
+        option
+        for option, length in lengths.items()
+        if (longest := ranges[option].longest) is not None and length > longest
+    }
+    exact = stated_exactly(file, lengths)
+    broke = False
+    worlds: tuple[Callable[[File], World], ...] = (worst_case, longest_case)
+    for world_of in worlds:
+        mine = broken(file, world_of(file), in_world(world_of(file), plan))
+        theirs = broken(exact, world_of(exact), in_world(world_of(exact), plan))
+        too_long = [each for each in mine if each.constraint is Constraint.DURATION]
+        assert {each.option for each in too_long} == over
+        assert [each for each in mine if each not in too_long] == theirs
+        broke = broke or bool(theirs)
+    return bool(over), broke
+
+
+def test_the_check_of_a_chosen_length_is_the_check_of_that_length_stated_exactly() -> None:
+    rng = Random(20261132)
+    seen: list[tuple[bool, bool]] = []
+    for number in range(400):
+        if number % 4:
+            plain = random_trip(rng, 0, contingent=0.3, with_ways=0.6, with_times=0.5)
+        else:
+            plain = a_trip_with_objects(rng, leave_out=0)
+        found = checks_as_the_exact_lengths_do(rng, with_chosen_lengths(rng, plain))
+        if found is not None:
+            seen.append(found)
+    # Of 175 plans, 93 stay in their ranges and break nothing, 31 stay in them and run into
+    # something, 28 leave a range and break nothing else, and 23 do both.
+    assert len(seen) > 150
+    for kind in ((False, False), (False, True), (True, False), (True, True)):
+        assert seen.count(kind) > 15
 
 
 # The words.
@@ -290,6 +520,8 @@ def test_a_controllable_duration_in_words() -> None:
         (chosen(longest="PT3H"), "visit takes 3 h or less, as the planners choose"),
         (chosen("PT0S", "PT3H"), "visit takes 3 h or less, as the planners choose"),
         (chosen("PT0S"), "visit takes as long as the planners choose"),
+        (chosen("PT0S", "PT0S"), "visit takes no time, as the planners choose"),
+        (chosen(longest="PT0S"), "visit takes no time, as the planners choose"),
         (chosen("PT1H", "PT1H"), "visit takes between 1 h and 1 h, as the planners choose"),
     ):
         assert record(a_day(stated, *WHENEVER, decisions=START)) == words
@@ -299,37 +531,50 @@ def test_a_controllable_duration_in_words() -> None:
     assert record(a_day(ranged, *WHENEVER, decisions=START)) == "visit takes between 1 h and 2 h"
 
 
-SHOWS = "This plan shows the shortest length that the FILE allows"
-
-
 def said_of_the_plan(file: File) -> tuple[list[str], object]:
-    """The report's sentence about lengths that the planners choose, and the JSON's list."""
+    """The part of the report about lengths that the planners choose, and the JSON's list."""
     found = checked(file)
-    lines = [line for line in report.as_text(file, found).splitlines() if SHOWS in line]
-    return lines, report.as_json(file, found).get("controllable")
+    lines = report.as_text(file, found).splitlines()
+    heads = [n for n, line in enumerate(lines) if line.startswith("The planners choose ")]
+    said: list[str] = []
+    for head in heads:
+        said.append(lines[head])
+        for line in lines[head + 1 :]:
+            if not line.startswith("  "):
+                break
+            said.append(line)
+    return said, report.as_json(file, found).get("controllable")
 
 
-def test_the_report_says_that_the_plan_shows_the_shortest_length() -> None:
+def test_the_report_says_which_length_the_plan_shows() -> None:
     file = a_day(chosen("PT1H", "PT3H"), *WHENEVER, decisions=START)
     assert said_of_the_plan(file) == (
-        [f"The planners choose how long visit takes. {SHOWS}."],
+        [
+            "The planners choose this length. The plan shows the shortest that the FILE allows:",
+            "  visit: 1 h",
+        ],
         ["visit"],
     )
 
 
-def test_the_report_names_each_option_whose_length_the_planners_choose() -> None:
-    """Lunch comes first in the plan, and the visit first in the FILE."""
+def test_the_report_lists_each_option_whose_length_the_planners_choose() -> None:
+    """Lunch comes first in the plan, and the visit first in the FILE. The visit has no
+    shortest length, so the plan gives it no time."""
     lunch = [starts_at("lunch", 12), lasts_as_chosen("lunch", "PT1H", "PT2H")]
+    after_two = (within("visit", window(at(14))), ENTRY)
     file = a_day(
-        chosen(longest="PT3H"), *WHENEVER, *lunch, cutoff("lunch", "PT0S"), decisions=WITH_LUNCH
+        chosen(longest="PT3H"), *after_two, *lunch, cutoff("lunch", "PT0S"), decisions=WITH_LUNCH
     )
     assert said_of_the_plan(file) == (
         [
-            f"The planners choose how long visit and lunch take. {SHOWS} for each."
-            " For visit, that is no time at all."
+            "The planners choose these lengths. The plan shows the shortest that the FILE"
+            " allows for each:",
+            "  visit: no time",
+            "  lunch: 1 h",
         ],
         ["visit", "lunch"],
     )
+    assert [option for option, _, _ in times(file)] == ["lunch", "visit"]
 
 
 def test_the_report_says_nothing_of_a_length_that_is_not_in_the_plan() -> None:

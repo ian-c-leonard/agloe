@@ -7,7 +7,8 @@ Friday 14 May 2027 (times in America/Chicago)
   12:00 pm to 12:05 pm: the walk between the Art Institute and Millennium Park, Alex
   12:30 pm to 12:30 pm: Lunch in the park, Alex
 
-The planners choose how long Lunch in the park takes. This plan shows the shortest length that the FILE allows. For Lunch in the park, that is no time at all.
+The planners choose this length. The plan shows the shortest that the FILE allows:
+  Lunch in the park: no time
 
 The plan relies on these FACTs and DECISIONs:
   breakfast-time: Breakfast starts at 8:00 am on Friday 14 May 2027

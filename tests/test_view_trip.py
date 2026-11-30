@@ -2175,6 +2175,14 @@ OPTION: dict[str, Any] = {
 }
 
 
+# The night of the good TRIP, with a length that the planners choose in the same range.
+NIGHT_AS_CHOSEN: dict[str, Any] = {
+    "shortest": 8 * 3600,
+    "longest": 9 * 3600,
+    "contingent": False,
+    "controllable": True,
+}
+
 START: dict[str, Any] = {"person": "alex", "place": "museum", "record": "alex-start"}
 
 
@@ -2684,6 +2692,13 @@ def test_a_trip_with_one_more_option_is_a_trip() -> None:
         chosen = {"shortest": shortest, "longest": longest}
         _option(length={**chosen, "contingent": False, "controllable": True})(sent)
         assert holds(sent)
+    # The night of the TRIP can end an hour later, because the world decides how long it
+    # takes. Where the planners choose that, its step has no later end.
+    sent = good()
+    assert sent["steps"][1]["latest"] is not None
+    _set("options", 0, "length", to=NIGHT_AS_CHOSEN)(sent)
+    _set("steps", 1, "latest", to=None)(sent)
+    assert holds(sent)
 
 
 def _want(**other: object) -> Callable[[Trip], None]:
@@ -3187,6 +3202,9 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
     "an end of the trip with no record": _drop("ends", "record"),
     "an end of the trip whose record is no text": _set("ends", "record", to=7),
     "an end of the trip whose record has no id": _set("ends", "record", to=""),
+    "a step that can end later by a length that the planners choose": _set(
+        "options", 0, "length", to=NIGHT_AS_CHOSEN
+    ),
     "steps that are no list": _set("steps", to=None),
     "a step that is no record": _set("steps", 0, to=[]),
     "a step with no start": _drop("steps", 0, "start"),

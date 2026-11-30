@@ -1189,10 +1189,12 @@ def holds(trip: object) -> bool:
             _is_a_step(step, persons, places, days, planned, until is not None) for step in steps
         )
         # Each step that is an OPTION is one of the OPTIONs of the FILE, and each that is a
-        # WAY which the FILE lists is one of its WAYs.
+        # WAY which the FILE lists is one of its WAYs. A step can end later than it is drawn
+        # only where the world decides its length: not where the planners choose it.
         and all(
             (step["option"] is None or step["option"] in options)
             and (step["way"] is None or step["way"] in ways)
+            and (step["latest"] is None or step["option"] not in _chosen_lengths(sent["options"]))
             for step in cast("list[dict[str, object]]", steps)
         )
         and _are_wants(sent["wants"], persons, places, options)
@@ -1322,6 +1324,15 @@ def _is_a_length(length: object) -> bool:
     if longest is None:
         return controllable
     return shortest <= longest and (shortest == longest or contingent or controllable)
+
+
+def _chosen_lengths(options: object) -> frozenset[object]:
+    """The ids of the OPTIONs, which have the shape of OPTIONs, whose length the planners choose."""
+    return frozenset(
+        option["id"]
+        for option in cast("list[dict[str, object]]", options)
+        if _the_planners_choose(option["length"])
+    )
 
 
 def _the_planners_choose(length: object) -> bool:

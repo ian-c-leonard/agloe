@@ -1499,15 +1499,12 @@ def _feasible(file: File, clock: Clock, report: Report) -> list[str]:
     if not report.itinerary:
         lines += ["", "Nobody has to do anything."]
     if chosen := _chosen(file, report):
-        names = [_name(file, option) for option, _ in chosen]
-        take, each = ("take", " for each") if len(chosen) > 1 else ("takes", "")
-        says = (
-            f"The planners choose how long {_listed(names)} {take}."
-            f" This plan shows the shortest length that the FILE allows{each}."
-        )
-        if none := [_name(file, option) for option, least in chosen if least == 0]:
-            says += f" For {_listed(none)}, that is no time at all."
-        lines += ["", says]
+        these, each = ("these lengths", " for each") if len(chosen) > 1 else ("this length", "")
+        lines += [
+            "",
+            f"The planners choose {these}. The plan shows the shortest that the FILE allows{each}:",
+            *(f"  {_name(file, option)}: {_span(least)}" for option, least in chosen),
+        ]
     relied_on = [fact for fact in file.facts if fact.id in report.relies_on]
     if not report.robust:
         lines += [
@@ -2541,6 +2538,7 @@ def _takes(found: Duration) -> str:
 
     A CONTROLLABLE range says that the planners choose, and names only the ends that set a
     limit: a shortest value of no time sets none, and nor does a longest value left out.
+    Nothing is less than no time, so a longest value of no time is the only length.
     """
     if found.longest is None:
         if found.shortest == 0:
@@ -2551,7 +2549,7 @@ def _takes(found: Duration) -> str:
             return f"takes between {_span(found.shortest)} and {_span(found.longest)}"
         return f"takes {_span(found.shortest)}"
     if found.shortest == 0:
-        return f"takes {_span(found.longest)} or less, as the planners choose"
+        return f"takes {_at_most(found.longest)}, as the planners choose"
     both = f"between {_span(found.shortest)} and {_span(found.longest)}"
     return f"takes {both}, as the planners choose"
 
