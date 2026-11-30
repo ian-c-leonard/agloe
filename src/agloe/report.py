@@ -53,6 +53,7 @@ from agloe.file import (
     CompleteTransfers,
     Cutoff,
     Duration,
+    End,
     File,
     Has,
     KnownFrom,
@@ -524,16 +525,37 @@ def _to_buy(file: File, report: Report) -> dict[tuple[str, str, str | None, bool
     return buyers
 
 
+def _ends_with_their_other_fact(file: File, records: tuple[str, ...]) -> list[tuple[str, str]]:
+    """Each fixed end among the records of a conflict, with the other FACT of the two.
+
+    The other FACT is the fixed start or the exact duration that the FILE states with the
+    end. It is in the conflict too: without it the end has nothing to say, so the end alone
+    is never a record that rules a plan out. They come in the FILE's order of the ends.
+    """
+    pairs: list[tuple[str, str]] = []
+    for fact in file.facts:
+        if not isinstance(fact, End) or fact.id not in records:
+            continue
+        other = file.start(fact.option) or file.duration(fact.option)
+        if other is not None:
+            pairs.append((fact.id, other.id))
+    return pairs
+
+
 def _chosen(file: File, report: Report) -> list[tuple[str, int]]:
     """The OPTIONs of the plan shown with a CONTROLLABLE duration, in the FILE's order.
 
-    Each comes with the shortest value of its range, which is how long it takes in the plan.
+    Each comes with how long it takes in the plan: the shortest that the FILE allows.
     """
-    shown = {step.option for step in report.itinerary}
+    took = {
+        step.option: step.end - step.start
+        for step in report.itinerary
+        if step.option is not None and step.end is not None
+    }
     return [
-        (option.id, found.shortest)
+        (option.id, took[option.id])
         for option in file.options
-        if option.id in shown
+        if option.id in took
         and (found := file.duration(option.id)) is not None
         and found.controllable
     ]
@@ -773,7 +795,7 @@ def _times_stated(file: File, records: tuple[str, ...]) -> list[int]:
         found = stated.get(record)
         if isinstance(found, Start):
             times += found.times()
-        elif isinstance(found, (TripStart, TripEnd)):
+        elif isinstance(found, (End, TripStart, TripEnd)):
             times += [found.at]
         elif isinstance(found, Complete):
             times += [found.earliest, found.latest]
@@ -822,6 +844,17 @@ def as_text(file: File, report: Report) -> str:
                 "",
                 "Only a PERSON of this FILE can meet a requirement of one PERSON. The FILE"
                 f" lists {everybody}.",
+            ]
+        pairs = _ends_with_their_other_fact(file, report.conflict)
+        if pairs:
+            taken = [
+                f"taking {other} away leaves {end} with nothing to say" for end, other in pairs
+            ]
+            said = _listed(taken)
+            lines += [
+                "",
+                "A fixed end counts only together with the fixed start or the exact duration"
+                f" that the FILE states with it. So {said}.",
             ]
         if report.given_budgets:
             lines += ["", *_budgets(file)]
@@ -2293,6 +2326,8 @@ def _record(file: File, clock: Clock, record: str) -> str:
         return f"{name} starts at {clock.moment(found.at)}"
     if isinstance(found, Duration):
         return f"{name} {_takes(found)}"
+    if isinstance(found, End):
+        return f"{name} ends at {clock.moment(found.at)}"
     if isinstance(found, Satisfies):
         if not found.degree:
             return f"{name} does not SATISFY {_want(file, found.want)}"

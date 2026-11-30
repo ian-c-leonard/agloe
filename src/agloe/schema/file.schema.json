@@ -27,6 +27,7 @@
           { "$ref": "#/$defs/fixed_start" },
           { "$ref": "#/$defs/free_start" },
           { "$ref": "#/$defs/start_in_a_window" },
+          { "$ref": "#/$defs/fixed_end" },
           { "$ref": "#/$defs/exact_duration" },
           { "$ref": "#/$defs/contingent_duration" },
           { "$ref": "#/$defs/controllable_duration" },
@@ -332,6 +333,18 @@
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
         "starts_at": { "$ref": "#/$defs/time" }
+      }
+    },
+    "fixed_end": {
+      "title": "FixedEnd",
+      "description": "A FACT: the OPTION ends at exactly this time. Of the start and the duration of that OPTION, the FILE states exactly one with it: a fixed start (starts_at), and then the OPTION takes the time from its start to its end, or an exact duration (duration), and then the OPTION starts that long before its end. The OPTION has no start at any time, no start in a window, no range of durations, and never both a fixed start and a duration. Its other FACTs are as for any OPTION.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "option", "ends_at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "option": { "$ref": "#/$defs/id" },
+        "ends_at": { "$ref": "#/$defs/time" }
       }
     },
     "free_start": {
