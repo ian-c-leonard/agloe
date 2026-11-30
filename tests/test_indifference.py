@@ -17,6 +17,7 @@ from tests.stories import (
     lock,
     must,
     must_not,
+    satisfies,
     starts_at,
     stays,
     trip,
@@ -165,6 +166,19 @@ def test_a_report_asks_about_an_option_and_a_want_that_nobody_must_have() -> Non
     assert checked(plain).answer is Answer.FEASIBLE
 
 
+def test_a_plan_relies_on_the_complete_set_of_a_want_that_nobody_must_have() -> None:
+    """Sam is in two museums and in lunch. Only the FACT that the FILE states every museum
+    says that lunch is no third one."""
+    wants = (SAM_DOES_NOT_MIND, SAM_AT_MOST_TWO)
+    found = checked(a_day(*EVERY, locks=in_each("sam", "art", "science", "lunch"), wants=wants))
+    assert found.answer is Answer.FEASIBLE
+    assert "every-museum" in found.relies_on
+    # With one museum and lunch it would be two at most, and the plan holds without that FACT.
+    found = checked(a_day(*EVERY, locks=in_each("sam", "art", "lunch"), wants=wants))
+    assert found.answer is Answer.FEASIBLE
+    assert "every-museum" not in found.relies_on
+
+
 def test_a_limit_limits_nobody_who_holds_it_at_zero() -> None:
     limit = only_at_zero(at_most(2, "museum"), "sam")
     file = a_day(*EVERY, locks=in_each("sam", *MUSEUMS), wants=(SAM_DOES_NOT_MIND, limit))
@@ -197,6 +211,51 @@ def test_an_end_of_the_trip_asks_nothing_of_a_holder_at_zero() -> None:
 
     assert answered(ends_at("river", "sam")) is Answer.UNDETERMINED
     assert answered(only_at_zero(ends_at("river"), "sam")) is Answer.FEASIBLE
+
+
+def test_a_report_says_nothing_of_a_limit_that_limits_nobody() -> None:
+    """Other WAYs and another OPTION count toward a limit that is a must for somebody. A
+    limit whose holders are all at 0 changes no word of a report."""
+    nobody = only_at_zero(at_most(2, "museum"), "sam")
+    # Sam is LOCKed into a museum in town and a boat on the river, and the FILE lists no way
+    # between the two.
+    options = [stays("art", "town"), stays("boat", "river")]
+    timed = [starts_at("art", 9), lasts("art", "PT1H"), cutoff("art", "PT0S")]
+    timed += [starts_at("boat", 14), lasts("boat", "PT1H"), cutoff("boat", "PT0S")]
+    facts = [*timed, satisfies("art", "museum"), satisfies("boat", "museum", 0)]
+    locks = [lock("art", "sam"), lock("boat", "sam")]
+
+    def by_other_ways(*wants: Any) -> str:
+        file = trip(["sam", "alex"], ["town", "river"], options, facts, locks, wants=list(wants))
+        found = checked(file)
+        assert found.answer is Answer.UNDETERMINED
+        return report.as_text(file, found)
+
+    helps = (
+        "Other WAYs help only if they can be taken when the plan needs them, with a right"
+        " where they need one"
+    )
+    assert f"{helps}." in by_other_ways(SAM_DOES_NOT_MIND, nobody)
+    assert by_other_ways(SAM_DOES_NOT_MIND, nobody) == by_other_ways(SAM_DOES_NOT_MIND)
+    over = f"{helps}, and only if they put no PERSON who takes them over a limit."
+    assert over in by_other_ways(SAM_DOES_NOT_MIND, SAM_AT_MOST_TWO)
+
+    # A museum is a must for Alex, and no listed OPTION is one: another OPTION has to be found.
+    none = [satisfies(name, "museum", 0) for name in (*MUSEUMS, "lunch")]
+
+    def by_another_option(*wants: Any) -> str:
+        file = a_day(*none, locks=in_each("alex", "art"), wants=wants)
+        found = checked(file)
+        assert [[each.unknown for each in case] for case in found.missing] == [
+            [Unknown("another option", want="museum", person="alex")]
+        ]
+        return report.as_text(file, found)
+
+    alex = must("museum", "alex", indifferent=("sam",))
+    counts = "It counts toward each limit of theirs on what it SATISFIES."
+    assert counts in by_another_option(alex, at_most(1, "museum", "alex"))
+    assert counts not in by_another_option(alex, nobody)
+    assert by_another_option(alex, nobody) == by_another_option(alex)
 
 
 # Against a check that tries everything.
@@ -333,7 +392,9 @@ def test_the_page_is_sent_who_does_not_mind_and_says_so() -> None:
     assert few["indifferent"] == []
     # The PERSONs come in the order of the FILE, which is Sam and then Alex.
     other = a_day(*EVERY, wants=(does_not_mind("museum", "alex", "sam"),))
-    assert sent_for(other, checked(other))["wants"][0]["indifferent"] == ["sam", "alex"]
+    both = sent_for(other, checked(other))
+    assert both["wants"][0]["indifferent"] == ["sam", "alex"]
+    assert all_wants([both])[0]["wants"][0]["holds"] == "sam and alex do not mind."
 
     def said() -> list[str]:
         assert holds(sent)

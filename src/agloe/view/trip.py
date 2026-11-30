@@ -14,10 +14,10 @@ Each step names the FACTs and DECISIONs of the FILE that are about its OPTION or
 report names FACTs and DECISIONs too. So the page can mark the steps that a report is about,
 and judges nothing by itself.
 
-The page is also sent the WANTs of the FILE: for whom each is a must or a must-not, the PLACE
-where a WANT has its holders end the TRIP, and each OPTION that a FACT says SATISFIES the WANT
-or does not, with its DEGREE OF SATISFACTION. Whether an ITINERARY SATISFIES a WANT is for the
-COMPILER to say, and the page is not told.
+The page is also sent the WANTs of the FILE: for whom each is a must or a must-not, who does
+not mind it, the PLACE where a WANT has those for whom it is a must end the TRIP, and each
+OPTION that a FACT says SATISFIES the WANT or does not, with its DEGREE OF SATISFACTION.
+Whether an ITINERARY SATISFIES a WANT is for the COMPILER to say, and the page is not told.
 
 Every time is on the clocks that the report shows times on: those of the FILE's time zone. A
 time is written as those clocks show it, such as 2027-05-15T14:00:00. Each time comes with its
@@ -1776,7 +1776,7 @@ def _are_wants(
     A WANT is a must for some of the PERSONs and a must-not for others, and some hold it at 0:
     they do not mind. It names nobody twice, and somebody holds it. No OPTION delivers a WANT
     about the whole ITINERARY, and it is a must-not for nobody: one about where the TRIP ends,
-    and one that sets a limit.
+    and one that sets a limit. So no FACT states every OPTION that SATISFIES such a WANT.
     A limit is of one time or more, and it counts another WANT of the TRIP, one that an
     OPTION can deliver.
     It names each OPTION once, an OPTION of the TRIP, with a DEGREE OF SATISFACTION from 0 to 10.
@@ -1822,7 +1822,12 @@ def _are_wants(
             or not holders <= persons
             or not (
                 ends_at is None
-                or (ends_at in places and not said["options"] and not said["must_nots"])
+                or (
+                    ends_at in places
+                    and not said["options"]
+                    and not said["must_nots"]
+                    and said["complete"] is None
+                )
             )
         ):
             return False

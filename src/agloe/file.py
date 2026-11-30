@@ -148,7 +148,8 @@ class Way:
 class AtMost:
     """What a WANT with a limit asks: at most ``times`` OPTIONs that SATISFY the WANT ``of``.
 
-    Each holder takes part in no more of them. ``of`` is a WANT that an OPTION can deliver.
+    Each PERSON for whom the WANT is a must takes part in no more of them. ``of`` is a WANT
+    that an OPTION can deliver.
     """
 
     times: int
@@ -163,8 +164,8 @@ class Want:
     name: str
     musts: tuple[str, ...]  # the PERSONs for whom it is a must: a DEGREE OF WANT of +10
     must_nots: tuple[str, ...] = ()  # those for whom it is a must-not: a DEGREE OF WANT of -10
-    # The PLACE where each holder ends the TRIP, for a WANT that asks that. Such a WANT is about
-    # the whole ITINERARY, and no OPTION delivers it.
+    # The PLACE where each PERSON for whom it is a must ends the TRIP, for a WANT that asks
+    # that. Such a WANT is about the whole ITINERARY, and no OPTION delivers it.
     ends_at: str | None = None
     # The limit that a WANT sets, for one that sets one. It is about the whole ITINERARY too.
     at_most: AtMost | None = None

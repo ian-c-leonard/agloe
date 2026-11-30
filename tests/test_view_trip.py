@@ -2814,6 +2814,9 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
     "a want whose musts are no list": _want(musts="alex"),
     "a want that ends at a place the trip does not have": _want(ends_at="denver", options=[]),
     "a want about where the trip ends that an option delivers": _want(ends_at="hotel"),
+    "a want about where the trip ends with a complete set of its own": _want(
+        ends_at="hotel", must_nots=[], options=[]
+    ),
     "a want whose complete set is no id": _want(complete=7),
     "a want whose options are no list": _want(options={}),
     "an option of a want that is no record": _want(options=["night"]),

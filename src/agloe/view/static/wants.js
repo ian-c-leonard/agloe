@@ -2,8 +2,8 @@
 // as it is.
 //
 // The view sends the WANTs with each report: for whom each is a must or a must-not, who does
-// not mind it, the PLACE where a WANT has its holders end the TRIP, and each OPTION that a
-// FACT says SATISFIES the WANT or does not. This puts them in words. Beside each of those OPTIONs it says who takes
+// not mind it, the PLACE where a WANT has those for whom it is a must end the TRIP, and each
+// OPTION that a FACT says SATISFIES the WANT or does not. This puts them in words. Beside each of those OPTIONs it says who takes
 // part in it in the plan of the report, or whom a LOCK names for it where the report shows no
 // plan, as the calendar does. It marks what the report names: the records that rule out every
 // plan, and the cases in which a trip that depends on something works.

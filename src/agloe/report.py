@@ -977,7 +977,7 @@ def as_text(file: File, report: Report) -> str:
             lines += ["", f"{helps}."]
             # A WAY that is found can stand for an OPTION, and that OPTION can SATISFY a WANT:
             # then it counts toward a limit on that WANT like any other.
-            limited = any(want.at_most is not None for want in file.wants)
+            limited = _limits_somebody(file)
             if any(want.must_nots for want in file.wants):
                 over = ", and put them over no limit" if limited else ""
                 lines[-1] = (
@@ -1015,7 +1015,7 @@ def as_text(file: File, report: Report) -> str:
                 "Another OPTION helps only if the PERSON it is for can take part in it and still"
                 " do everything else the trip asks of them.",
             ]
-            if any(want.at_most is not None for want in file.wants):
+            if _limits_somebody(file):
                 lines[-1] += " It counts toward each limit of theirs on what it SATISFIES."
             most = max(
                 sum(needed.unknown.what == "another option" for needed in enough)
@@ -2575,6 +2575,14 @@ def _name(file: File, id: str | None, joins: str | None = None) -> str:
 def _want(file: File, id: str | None) -> str:
     """The name of a WANT."""
     return _names(file.wants)[id or ""]
+
+
+def _limits_somebody(file: File) -> bool:
+    """Whether a WANT of the FILE sets a limit that is a must for somebody.
+
+    A limit whose holders are all at 0 limits nobody, and a report says nothing of it.
+    """
+    return any(want.at_most is not None and want.musts for want in file.wants)
 
 
 def _people(file: File, persons: tuple[str, ...]) -> str:
