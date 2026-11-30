@@ -1,5 +1,6 @@
 """A fixed end: a FACT states when an OPTION ends, and the end gives its start or its duration."""
 
+import json
 from dataclasses import replace
 from random import Random
 from typing import Any, cast
@@ -70,6 +71,38 @@ def test_a_fixed_end_is_a_real_time() -> None:
     with pytest.raises(FileError) as refused:
         a_day({"id": "visit-time", "option": "visit", "starts_at": wrong}, NOON)
     assert refused.value.problems == (f"/facts/0: {wrong} is not a real date and time",)
+
+
+def test_a_mistake_in_another_fact_is_no_problem_of_the_fixed_end() -> None:
+    """The reader holds a fixed end against the first FACT about the start of its OPTION
+    and the first about its duration, as the FILE states them for an OPTION."""
+    # A FACT about a WAY that names the visit says nothing of how long the visit takes.
+    of_a_way = {"id": "walk-length", "way": "visit", "duration": "PT5M"}
+    with pytest.raises(FileError) as refused:
+        a_day(starts_at("visit", 10), NOON, of_a_way)
+    assert len(refused.value.problems) == 1
+    assert "fixed end" not in refused.value.problems[0]
+    # It does not stand in for the FACT that the end needs either.
+    with pytest.raises(FileError) as refused:
+        a_day(NOON, of_a_way)
+    assert any("/facts/0: visit has a fixed end" in each for each in refused.value.problems)
+    # A second FACT about the start is a problem, and the first is still the one compared.
+    again = {"id": "again", "option": "visit", "starts_at": at(9)}
+    with pytest.raises(FileError) as refused:
+        a_day(starts_at("visit", 13), again, NOON)
+    assert refused.value.problems == (
+        "/facts/1: another FACT already states this about visit",
+        "/facts/2: the fixed end is before the fixed start",
+    )
+    # Whether the start is a fixed one is read off the first FACT too.
+    with pytest.raises(FileError) as refused:
+        a_day(any_time("visit"), {**starts_at("visit", 10), "id": "again"}, NOON)
+    assert refused.value.problems[0] == "/facts/1: another FACT already states this about visit"
+    assert refused.value.problems[1].startswith("/facts/2: visit has a fixed end, so it has")
+    # A fixed end of no OPTION of the FILE has that one problem.
+    with pytest.raises(FileError) as refused:
+        a_day({"id": "show-end", "option": "show", "ends_at": at(12)})
+    assert refused.value.problems == ("/facts/0: show is not an OPTION in this FILE",)
 
 
 def test_a_fixed_end_comes_with_a_fixed_start_or_an_exact_duration() -> None:
@@ -243,6 +276,15 @@ def test_a_conflict_says_what_taking_away_the_other_fact_of_a_fixed_end_does() -
     assert "A fixed end counts" not in report.as_text(plain, checked(plain))
 
 
+def test_the_check_of_a_conflict_notices_a_record_that_is_missing_or_to_spare() -> None:
+    """The check that the tests below rely on, held against a conflict that is known."""
+    file = a_day(starts_at("visit", 10), NOON, ENTRY, decisions=(trip_ends(11, 30),))
+    conflict = ("visit-time", "visit-end", "lock-visit", "trip-end")
+    assert is_one_conflict(file, conflict)
+    assert not is_one_conflict(file, conflict[:-1])
+    assert not is_one_conflict(file, (*conflict, "visit-cutoff"))
+
+
 def cannot_work(left: Remaining) -> bool:
     """Whether nothing works in any best case of what is left of a FILE, by trying everything."""
     return not any(itineraries(left.file, world) for world in best_cases(left))
@@ -254,7 +296,7 @@ def is_one_conflict(file: File, conflict: tuple[str, ...]) -> bool:
     Each record that is taken away leaves what it said unknown, as a report takes it away.
     """
     alone = Remaining(file)
-    for record in (*file.facts, *file.decisions):
+    for record in (*file.facts, *file.wants, *file.decisions):
         if record.id not in conflict:
             alone = alone.without(record.id)
     return cannot_work(alone) and not any(cannot_work(alone.without(each)) for each in conflict)
@@ -305,6 +347,7 @@ def test_a_fixed_end_in_place_of_a_start_or_a_duration_changes_no_plan() -> None
             assert before.answer is Answer.INFEASIBLE
             if has_an_end and not file.objects:
                 assert is_one_conflict(file, found.conflict)
+                assert is_one_conflict(plain, before.conflict)
                 conflicts += 1
         else:
             assert found == before
@@ -322,7 +365,7 @@ def test_every_conflict_with_a_fixed_end_is_enough_and_has_no_record_to_spare() 
     rng = Random(20261137)
     conflicts = with_both = 0
     for _ in range(300):
-        plain = random_trip(rng, 0, with_ways=0.5, with_times=0.8, with_windows=0.3)
+        plain = random_trip(rng, 0, with_ways=0.5, with_wants=0.4, with_times=0.8, with_windows=0.3)
         file = with_fixed_ends(rng, plain, how_often=1)
         found = answers.check(file)
         if found.answer is not Answer.INFEASIBLE:
@@ -533,6 +576,62 @@ def test_the_page_counts_the_seconds_to_a_fixed_end_across_a_change_of_the_clock
     assert holds(sent)
     visit["end"] = {"at": "2027-11-07T01:15:00", "offset": "UTC-5"}
     assert not holds(sent)
+    # The clocks show 1:15 am twice that night. With no offset, nobody can say which one
+    # the end is, also where the first of the two would fit a start at 12:45 am.
+    half_an_hour = {"shortest": 1800, "longest": 1800, "contingent": False, "controllable": False}
+    visit.update(
+        start={"at": "2027-11-07T00:45:00", "offset": "UTC-5"},
+        end={"at": "2027-11-07T01:15:00", "offset": "UTC-5"},
+        length=half_an_hour,
+    )
+    sent["steps"] = []
+    sent["itinerary"] = False
+    assert holds(sent)
+    twice = cast("dict[str, Any]", json.loads(json.dumps(sent)))
+    for time in (twice["options"][0]["start"], twice["options"][0]["end"]):
+        time["offset"] = None
+    assert not holds(twice)
+
+
+def test_the_page_counts_the_seconds_by_the_clocks_of_the_zone_where_no_offset_is_sent() -> None:
+    """The night the clocks go forward in Chicago: 2:00 am becomes 3:00 am. A visit from
+    1:30 am to 3:30 am takes one hour."""
+    first = {
+        "id": "visit-time",
+        "option": "visit",
+        "starts_at": "2027-03-14T01:30:00-06:00[America/Chicago]",
+    }
+    again = {
+        "id": "visit-end",
+        "option": "visit",
+        "ends_at": "2027-03-14T03:30:00-05:00[America/Chicago]",
+    }
+    file = a_day(first, again, ENTRY)
+
+    def changed(**parts: object) -> bool:
+        sent = sent_for(file, checked(file))
+        sent["options"][0].update(parts)
+        return holds(sent)
+
+    sent = sent_for(file, checked(file))
+    assert sent["options"][0]["length"]["shortest"] == 3600
+    assert sent["options"][0]["start"] == {"at": "2027-03-14T01:30:00", "offset": "UTC-6"}
+    assert changed()
+    # With both offsets left out, the clocks of the zone still tell the hour.
+    bare = {
+        "start": {"at": "2027-03-14T01:30:00", "offset": None},
+        "end": {"at": "2027-03-14T03:30:00", "offset": None},
+    }
+    two_hours = {"shortest": 7200, "longest": 7200, "contingent": False, "controllable": False}
+    assert not changed(**bare, length=two_hours)
+    # An offset has to be one that the clocks have at that time.
+    assert not changed(end={"at": "2027-03-14T03:30:00", "offset": "UTC+99"})
+    assert not changed(end={"at": "2027-03-14T03:30:00", "offset": "UTC-6"})
+    # The clocks never show 2:30 am on that night. With the later offset it would be the
+    # moment of the start, and so a visit of no time.
+    no_time = {"shortest": 0, "longest": 0, "contingent": False, "controllable": False}
+    assert not changed(end={"at": "2027-03-14T02:30:00", "offset": "UTC-5"})
+    assert not changed(end={"at": "2027-03-14T02:30:00", "offset": "UTC-5"}, length=no_time)
 
 
 def test_the_page_refuses_a_fixed_end_that_is_no_time() -> None:

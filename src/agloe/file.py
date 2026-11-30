@@ -1675,9 +1675,14 @@ def load(document: object) -> File:
         timed.add((option, what))
         facts.append(KnownFrom(id, option, what, when(where, text) or 0))
 
-    # Where each fixed end is, and whether its time is a real one. The OPTIONs with a fixed
-    # start, whatever its time: a time that is no real time is a problem of its own.
+    # Where each fixed end is, and whether its time is a real one. The first FACT about the
+    # start of each OPTION and the first about its duration: a second one is a problem of
+    # its own, and so is a FACT about a WAY that names an OPTION. The OPTIONs whose first
+    # FACT about the start states a fixed start, whatever its time: a time that is no real
+    # time is a problem of its own too.
     fixed_ends: list[tuple[str, End, bool]] = []
+    first_start: dict[str, Start] = {}
+    first_length: dict[str, Duration] = {}
     fixed_starts: set[str] = set()
     # Where an OFFER is, its id, its OPTION and the OBJECTs it names.
     offered: list[tuple[str, str, str, tuple[str, ...]]] = []
@@ -1936,7 +1941,8 @@ def load(document: object) -> File:
             continue
         if "starts_at" in fact:
             made = Start(fact["id"], fact["option"], when(where, fact["starts_at"]))
-            fixed_starts.add(fact["option"])
+            if fact["option"] not in first_start:
+                fixed_starts.add(fact["option"])
         elif "starts_any_time" in fact:
             made = Start(fact["id"], fact["option"], None)
         elif "starts_within" in fact:
@@ -1985,13 +1991,17 @@ def load(document: object) -> File:
         if (fact["option"], type(made)) in stated:
             problems.append(f"{where}: another FACT already states this about {fact['option']}")
         stated.add((fact["option"], type(made)))
+        if isinstance(made, Start):
+            first_start.setdefault(fact["option"], made)
+        elif isinstance(made, Duration):
+            first_length.setdefault(fact["option"], made)
         facts.append(made)
     # An OPTION ends at its start plus its duration. So a fixed end stands in for one of
     # the two: the FILE states a fixed start with it, or an exact duration, and not both.
-    starts = {fact.option: fact for fact in facts if isinstance(fact, Start)}
-    lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
     for where, end, real in fixed_ends:
-        start, lasts = starts.get(end.option), lengths.get(end.option)
+        if end.option not in option_ids:
+            continue  # a FACT about no OPTION of the FILE is a problem already
+        start, lasts = first_start.get(end.option), first_length.get(end.option)
         fixed = end.option in fixed_starts
         exact = lasts is not None and not lasts.contingent and not lasts.controllable
         if not (fixed and lasts is None) and not (exact and start is None):

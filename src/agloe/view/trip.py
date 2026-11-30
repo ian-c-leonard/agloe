@@ -1184,7 +1184,7 @@ def holds(trip: object) -> bool:
     ):
         return False
     planned = sent["itinerary"] is True
-    options = _the_options(sent["options"], persons, places)
+    options = _the_options(sent["options"], persons, places, cast("str", sent["zone"]))
     ways = _the_ways(sent["ways"], places)
     budgets = _the_budgets(sent["budgets"], persons, _object_ids(sent["objects"]))
     steps = cast("list[object]", sent["steps"])
@@ -1274,9 +1274,12 @@ def _are_undone(
 
 
 def _the_options(
-    options: object, persons: frozenset[str], places: frozenset[str]
+    options: object, persons: frozenset[str], places: frozenset[str], zone: str
 ) -> frozenset[str] | None:
     """The ids of the OPTIONs of such a TRIP, or None where these are not its OPTIONs.
+
+    ``zone`` is the time zone of the TRIP: its clocks tell how long an OPTION with a fixed
+    start and a fixed end takes.
 
     Each has an id of its own. It has a time or can start at any time, and never both.
     """
@@ -1316,7 +1319,7 @@ def _the_options(
                 return None
             if exact["contingent"] or exact["controllable"]:
                 return None
-            if exact["shortest"] != _seconds_between(start, end):
+            if exact["shortest"] != _seconds_between(start, end, zone):
                 return None
         known = said["known_from"]
         if not _fits(known, _KNOWN_FROM) or not all(
@@ -1327,28 +1330,43 @@ def _the_options(
     return _all_different(ids)
 
 
-def _seconds_between(first: object, then: object) -> int | None:
-    """The seconds from one time to a later one, both as ``shown`` writes them.
+def _seconds_between(first: object, then: object, zone: str) -> int | None:
+    """The seconds from one time of a TRIP to another, by the clocks of its time zone.
 
-    The times of a TRIP all give their offsets from UTC or none does. With none, they are
-    all at one offset, and the clocks tell the seconds. None where only one of the two
-    gives its offset: no TRIP has such times.
+    The times of a TRIP all give their offsets from UTC or none does. None where only one
+    of the two gives its offset, and where either is no time that those clocks show so.
     """
     start, end = cast("dict[str, str | None]", first), cast("dict[str, str | None]", then)
     if (start["offset"] is None) is not (end["offset"] is None):
         return None
+    moments = [_moment_of(start, zone), _moment_of(end, zone)]
+    if moments[0] is None or moments[1] is None:
+        return None
+    return moments[1] - moments[0]
 
-    def instant(time: dict[str, str | None]) -> int:
-        there = datetime.strptime(cast("str", time["at"]), "%Y-%m-%dT%H:%M:%S")
-        offset = time["offset"]
-        ahead = 0
-        if offset is not None:
-            parts = [int(part) for part in offset[4:].split(":")]
-            hours, minutes, seconds = (*parts, 0, 0)[:3]
-            ahead = (-1 if offset[3] == "-" else 1) * (hours * 3600 + minutes * 60 + seconds)
-        return round((there - datetime(1, 1, 1)).total_seconds()) - ahead
 
-    return instant(end) - instant(start)
+def _moment_of(time: dict[str, str | None], zone: str) -> int | None:
+    """The moment at which the clocks of a time zone show a time, as ``shown`` writes one.
+
+    None where they never show it, as in the hour that they skip when they go forward.
+    None where they show it twice and the time does not give its offset from UTC, and
+    where the offset that it gives is not one that the clocks have at that time.
+    """
+    there = datetime.strptime(cast("str", time["at"]), "%Y-%m-%dT%H:%M:%S")
+    as_utc = round((there - datetime(1970, 1, 1)).total_seconds())
+    moments: dict[str, int] = {}
+    try:
+        # The offset of the clocks changes by less than a day, so one of these has it.
+        for near in (as_utc - 86400, as_utc, as_utc + 86400):
+            ahead = local(near, zone).utcoffset() or timedelta()
+            moment = as_utc - round(ahead.total_seconds())
+            if local(moment, zone).replace(tzinfo=None) == there:
+                moments[reports.offset_from_utc(ahead)] = moment
+    except KeyError, OverflowError, ValueError:
+        return None  # no such time zone, or a time that no clock can show
+    if time["offset"] is not None:
+        return moments.get(time["offset"])
+    return next(iter(moments.values())) if len(moments) == 1 else None
 
 
 def _is_a_length(length: object) -> bool:
