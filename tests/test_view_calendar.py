@@ -630,6 +630,21 @@ def test_a_locked_step_names_no_later_end_that_the_trip_rules_out() -> None:
     )
     assert (tour["name"], tour["when"], tour["late"]) == ("tour", "11:00 am to 12:00 pm", None)
     assert "1:00 pm" not in json.dumps(laid)
+    assert "drawn at its shortest length" in laid["says"]
+    # With no time for the visit, the calendar does not draw it, and its caption says nothing
+    # of how such a step is drawn.
+    file = trip(
+        ["alex"],
+        ["museum"],
+        [stays("visit", "museum"), stays("tour", "museum")],
+        [lasts_as_chosen("visit", "PT1H", "PT3H"), starts_at("tour", 11), lasts("tour", "PT1H")],
+        [lock("visit", "alex"), lock("tour", "alex")],
+    )
+    sent = shown(file)
+    assert sent is not None
+    laid = calendar(cast("Trip", sent))
+    assert [mark["name"] for mark in laid["days"][0]["marks"]] == ["tour"]
+    assert "shortest length" not in laid["says"]
 
 
 def test_a_step_of_a_plan_has_the_length_that_the_plan_chose() -> None:
