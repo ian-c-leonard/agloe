@@ -253,6 +253,33 @@ def test_an_option_has_the_words_for_each_kind_of_start_and_length() -> None:
         assert (option["when"], option["takes"], option["arrive"]) == (when, takes, arrive)
 
 
+def test_an_option_with_windows_says_them_as_the_report_does() -> None:
+    """Each example about opening hours: the card has the report's words for the window."""
+    folder = EXAMPLES / "opening-hours"
+    said = 0
+    for path in sorted(folder.glob("*.json")):
+        if path.name.endswith(".expected.json"):
+            continue
+        sent, found, words = in_words(path)
+        (shown,) = all_options([sent], [found], [words])
+        museum = next(option for option in shown["options"] if option["id"] == "museum")
+        sent_museum = next(option for option in sent["options"] if option["id"] == "museum")
+        assert (sent_museum["start"], sent_museum["any_time"]) == (None, False)
+        assert sent_museum["windows"]
+        when = museum["when"]
+        assert " Times are on the clocks of America/Chicago." in shown["says"]
+        # The report names the OPTION and goes on in the same words. A report that lists
+        # no FACT has no such line.
+        lines = [line.strip() for line in words.splitlines()]
+        line = next((line for line in lines if line.startswith("museum-hours: ")), None)
+        if line is None:
+            continue
+        assert when[0].lower() + when[1:-1] == line.removeprefix("museum-hours: Museum visit ")
+        said += 1
+    # The report of a trip that depends on something lists no FACT, so it has no such line.
+    assert said >= 4
+
+
 def test_an_option_says_when_something_about_it_can_first_be_known(tmp_path: Path) -> None:
     """Nobody knows yet how long the Skydeck visit takes. Its programme comes out on Friday
     at nine: nobody can know the length before that."""

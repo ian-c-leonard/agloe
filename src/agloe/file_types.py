@@ -130,6 +130,12 @@ class FreeStart(TypedDict):
     starts_any_time: Literal[True]
 
 
+class Window(TypedDict):
+    earliest_start: NotRequired[Time]
+    latest_start: NotRequired[Time]
+    latest_end: NotRequired[Time]
+
+
 class ExactDuration(TypedDict):
     id: Id
     option: Id
@@ -427,6 +433,12 @@ class Lock(TypedDict):
     persons: list[Id]
 
 
+class StartInAWindow(TypedDict):
+    id: Id
+    option: Id
+    starts_within: list[Window]
+
+
 class Booking(TypedDict):
     option: Id
     covers: list[Id]
@@ -452,6 +464,7 @@ class File(TypedDict):
     facts: list[
         FixedStart
         | FreeStart
+        | StartInAWindow
         | ExactDuration
         | ContingentDuration
         | AccessCutoff

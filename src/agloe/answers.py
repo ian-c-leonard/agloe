@@ -1848,9 +1848,9 @@ def _beyond(file: File) -> int:
 
     Only two fixed times can limit a length of time: it must fit between them. So a length
     longer than the time between the earliest and the latest fixed time has no limit. The
-    times the TRIP starts and ends are fixed times too.
+    times the TRIP starts and ends are fixed times too, and so are the times of a window.
     """
-    fixed = [fact.at for fact in file.facts if isinstance(fact, Start) and fact.at is not None]
+    fixed = [moment for fact in file.facts if isinstance(fact, Start) for moment in fact.times()]
     fixed += [bound.at for bound in (file.trip_start(), file.trip_end()) if bound is not None]
     for fact in file.facts:
         if isinstance(fact, Complete):

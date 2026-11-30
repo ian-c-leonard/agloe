@@ -1,0 +1,64 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "breakfast",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T08:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T08:45:00-05:00[America/Chicago]"
+    },
+    {
+      "way": "walk-to-museum",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T08:45:00-05:00[America/Chicago]",
+      "end": "2027-05-14T08:55:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "museum",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T10:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T12:00:00-05:00[America/Chicago]"
+    },
+    {
+      "way": "walk-to-park",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T12:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T12:05:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "lunch",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T12:30:00-05:00[America/Chicago]",
+      "end": "2027-05-14T13:30:00-05:00[America/Chicago]"
+    }
+  ],
+  "relies_on": [
+    "breakfast-time",
+    "breakfast-length",
+    "breakfast-is-walk-up",
+    "museum-hours",
+    "museum-length",
+    "museum-entry",
+    "museum-is-walk-up",
+    "lunch-time",
+    "lunch-length",
+    "lunch-table",
+    "lunch-is-walk-up",
+    "walk-to-museum-length",
+    "walk-to-park-length",
+    "lock-breakfast",
+    "lock-museum",
+    "lock-lunch"
+  ],
+  "robust": true
+}

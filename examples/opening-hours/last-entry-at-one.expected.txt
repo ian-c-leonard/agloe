@@ -1,0 +1,9 @@
+INFEASIBLE: this trip cannot work.
+
+These FACTs and DECISIONs rule out every plan by themselves. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
+  museum-hours: Museum visit starts no earlier than 11:00 am on Friday 14 May 2027 and no later than 1:00 pm and is over by 5:00 pm
+  museum-length: Museum visit takes 2 h
+  lunch-time: Lunch in the park starts at 12:30 pm on Friday 14 May 2027
+  lunch-length: Lunch in the park takes 1 h
+  lock-museum: Alex takes part in Museum visit
+  lock-lunch: Alex takes part in Lunch in the park

@@ -2494,10 +2494,11 @@ def test_a_refusal_orders_only_the_options_of_those_who_can_have_the_object(
         fixed: dict[int, int],
         not_before: dict[int, int],
         no_later: dict[int, int],
+        counted_from: int | None = None,
     ) -> list[int] | None:
         nonlocal timed
         timed += 1
-        return its_own(count, gaps, fixed, not_before, no_later)
+        return its_own(count, gaps, fixed, not_before, no_later, counted_from)
 
     monkeypatch.setattr(reference, "_times", counted)
     found = compiler.check(file)
@@ -4377,10 +4378,11 @@ def test_whether_anything_works_is_settled_by_the_first_plan_found(
         fixed: dict[int, int],
         not_before: dict[int, int],
         no_later: dict[int, int],
+        counted_from: int | None = None,
     ) -> list[int] | None:
         nonlocal timed
         timed += 1
-        return its_own(count, gaps, fixed, not_before, no_later)
+        return its_own(count, gaps, fixed, not_before, no_later, counted_from)
 
     monkeypatch.setattr(reference, "_times", counted)
     assert reference.any_works(file, world)
@@ -4516,10 +4518,11 @@ def test_a_way_is_tried_only_in_the_openings_that_the_times_of_the_trip_leave(
         fixed: dict[int, int],
         not_before: dict[int, int],
         no_later: dict[int, int],
+        counted_from: int | None = None,
     ) -> list[int] | None:
         nonlocal timed
         timed += 1
-        return its_own(count, gaps, fixed, not_before, no_later)
+        return its_own(count, gaps, fixed, not_before, no_later, counted_from)
 
     monkeypatch.setattr(reference, "_times", counted)
     assert reference.any_works(file, world)
@@ -4673,10 +4676,11 @@ def test_the_first_orders_that_go_together_answer_whether_anything_works(
         fixed: dict[int, int],
         not_before: dict[int, int],
         no_later: dict[int, int],
+        counted_from: int | None = None,
     ) -> list[int] | None:
         nonlocal timed
         timed += 1
-        return its_own(count, gaps, fixed, not_before, no_later)
+        return its_own(count, gaps, fixed, not_before, no_later, counted_from)
 
     monkeypatch.setattr(reference, "_times", counted)
     assert reference.any_works(file, worst_case(file))
@@ -5123,10 +5127,11 @@ def test_eight_checks_of_a_key_that_nothing_moves_are_timed_once(
         fixed: dict[int, int],
         not_before: dict[int, int],
         no_later: dict[int, int],
+        counted_from: int | None = None,
     ) -> list[int] | None:
         nonlocal timed
         timed += 1
-        return its_own(count, gaps, fixed, not_before, no_later)
+        return its_own(count, gaps, fixed, not_before, no_later, counted_from)
 
     monkeypatch.setattr(reference, "_times", counted)
     assert answers.check(file).answer is Answer.FEASIBLE
@@ -5736,10 +5741,11 @@ def test_an_object_that_nobody_can_have_puts_no_option_in_an_order(
         fixed: dict[int, int],
         not_before: dict[int, int],
         no_later: dict[int, int],
+        counted_from: int | None = None,
     ) -> list[int] | None:
         nonlocal timed
         timed += 1
-        return its_own(count, gaps, fixed, not_before, no_later)
+        return its_own(count, gaps, fixed, not_before, no_later, counted_from)
 
     monkeypatch.setattr(reference, "_times", counted)
     stated = answers.check(a_voucher_on_the_desk(every_transfer("voucher")))

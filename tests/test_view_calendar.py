@@ -1759,6 +1759,7 @@ def an_option(id: str, name: str, place: str) -> dict[str, Any]:
         "to": place,
         "start": None,
         "any_time": False,
+        "windows": [],
         "length": None,
         "margin": None,
         "known_from": {"start": None, "duration": None, "cutoff": None},
