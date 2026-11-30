@@ -189,11 +189,13 @@ def test_no_option_delivers_the_want_to_end_at_a_place() -> None:
     }
 
 
-def test_a_want_about_the_whole_itinerary_says_where_it_ends() -> None:
+def test_a_want_about_the_whole_itinerary_says_what_it_asks() -> None:
+    """Where the TRIP ends, or a limit. One that says neither fits neither shape."""
     nowhere = ends_at("cottage", "alex")
     del nowhere["itinerary"]["ends_at"]
     assert problems(day_out(wants=[nowhere])) == (
-        "/wants/0/itinerary: 'ends_at' is a required property"
+        "/wants/0/itinerary: fits no known shape; the closest miss: 'ends_at' is a required"
+        " property"
     )
 
 
