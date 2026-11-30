@@ -98,16 +98,27 @@ def lock(option: str, *persons: str) -> Document:
     return {"id": f"lock-{option}", "lock": option, "persons": list(persons)}
 
 
-def must(id: str, *persons: str, never: Sequence[str] = ()) -> Document:
-    """A WANT that is a must for these PERSONs, and a must-not for those in ``never``."""
+def must(
+    id: str, *persons: str, never: Sequence[str] = (), indifferent: Sequence[str] = ()
+) -> Document:
+    """A WANT that is a must for these PERSONs, and a must-not for those in ``never``.
+
+    Those in ``indifferent`` are holders at 0: they said that they do not mind.
+    """
     holders = [{"person": person, "degree": 10} for person in persons]
     holders += [{"person": person, "degree": -10} for person in never]
+    holders += [{"person": person, "degree": 0} for person in indifferent]
     return {"id": id, "name": id, "holders": holders}
 
 
 def must_not(id: str, *persons: str) -> Document:
     """A WANT that is a must-not for these PERSONs."""
     return must(id, never=persons)
+
+
+def does_not_mind(id: str, *persons: str) -> Document:
+    """A WANT that these PERSONs do not mind: each is a holder at 0."""
+    return must(id, indifferent=persons)
 
 
 def starts_from(person: str, place: str) -> Document:

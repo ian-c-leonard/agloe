@@ -260,14 +260,14 @@
     },
     "want": {
       "title": "Want",
-      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, or a limit on how often its holders take part in what another WANT describes. Each holder is a PERSON with their own DEGREE OF WANT, and a WANT names each PERSON at most once. A WANT about the whole ITINERARY is a must for each holder.",
+      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, or a limit on how often its holders take part in what another WANT describes. Each holder is a PERSON with their own DEGREE OF WANT, and a WANT names each PERSON at most once. A WANT about the whole ITINERARY is a must for a holder or is at 0 for them.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name", "holders"],
       "if": { "required": ["itinerary"] },
       "then": {
         "properties": {
-          "holders": { "items": { "properties": { "degree": { "const": 10 } } } }
+          "holders": { "items": { "properties": { "degree": { "enum": [10, 0] } } } }
         }
       },
       "properties": {
@@ -291,8 +291,8 @@
             "properties": {
               "person": { "$ref": "#/$defs/id" },
               "degree": {
-                "description": "The DEGREE OF WANT. 10 makes the WANT a must for this PERSON, and -10 makes it a must-not.",
-                "enum": [10, -10]
+                "description": "The DEGREE OF WANT. 10 makes the WANT a must for this PERSON, and -10 makes it a must-not. 0 says that this PERSON does not mind: the WANT asks nothing of them. It is for a PERSON who said so, never for one who has not been asked.",
+                "enum": [10, 0, -10]
               }
             }
           }

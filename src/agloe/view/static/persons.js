@@ -32,7 +32,7 @@ export function persons(trip, report = null, stated = null) {
   const places = new Map(trip.places.map((each) => [each.id, each.name]));
   const start = new Map(trip.starts_from.map((fact) => [fact.person, fact]));
   const marked = marksBy(report, stated);
-  // A WANT about where the TRIP ends is a must for each PERSON who holds it.
+  // A WANT about where the TRIP ends asks it of each PERSON for whom it is a must.
   const endsOf = (id) =>
     trip.wants.flatMap((want) => {
       if (want.ends_at === null) return [];

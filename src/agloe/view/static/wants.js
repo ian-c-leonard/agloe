@@ -1,9 +1,9 @@
 // The WANTs of a FILE, as the page shows them. There is no page in here, so the tests run this
 // as it is.
 //
-// The view sends the WANTs with each report: for whom each is a must or a must-not, the PLACE
-// where a WANT has its holders end the TRIP, and each OPTION that a FACT says SATISFIES the
-// WANT or does not. This puts them in words. Beside each of those OPTIONs it says who takes
+// The view sends the WANTs with each report: for whom each is a must or a must-not, who does
+// not mind it, the PLACE where a WANT has its holders end the TRIP, and each OPTION that a
+// FACT says SATISFIES the WANT or does not. This puts them in words. Beside each of those OPTIONs it says who takes
 // part in it in the plan of the report, or whom a LOCK names for it where the report shows no
 // plan, as the calendar does. It marks what the report names: the records that rule out every
 // plan, and the cases in which a trip that depends on something works.
@@ -15,20 +15,29 @@ import { listed, marksBy } from "./named.js";
 import { whoIsIn } from "./who.js";
 
 /**
- * For whom a WANT is a must, and for whom a must-not. A WANT about where the TRIP ends says
- * what it asks of its holders: another WANT can ask other PERSONs to end somewhere else. It
- * is a must for each of them. So is a WANT that sets a limit: it says how many OPTIONs at
- * most, and names the WANT that it counts, as the report does.
+ * For whom a WANT is a must, for whom a must-not, and who does not mind it: its holders at 0.
+ * A WANT about where the TRIP ends says what it asks of those for whom it is a must: another
+ * WANT can ask other PERSONs to end somewhere else. So does a WANT that sets a limit: it says
+ * how many OPTIONs at most, and names the WANT that it counts, as the report does. Where such
+ * a WANT is a must for nobody, this says what it is about, and then who does not mind.
  */
 function holdsOf(want, name, place, called) {
-  if (want.ends_at !== null) return `${listed(want.musts.map(name))} must end the TRIP at ${place(want.ends_at)}.`;
+  const free = want.indifferent.length ? `${listed(want.indifferent.map(name))} ${want.indifferent.length > 1 ? "do" : "does"} not mind.` : null;
+  const after = (said) => (free === null ? said : `${said} ${free}`);
+  if (want.ends_at !== null) {
+    if (!want.musts.length) return `To end the TRIP at ${place(want.ends_at)}: ${free}`;
+    return after(`${listed(want.musts.map(name))} must end the TRIP at ${place(want.ends_at)}.`);
+  }
   if (want.at_most !== null) {
     const options = want.at_most.times === 1 ? "1 OPTION that SATISFIES" : `${want.at_most.times} OPTIONs that SATISFY`;
-    return `${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}take part in at most ${options} ${called(want.at_most.of)}.`;
+    const most = `take part in at most ${options} ${called(want.at_most.of)}`;
+    if (!want.musts.length) return `To ${most}: ${free}`;
+    return after(`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${most}.`);
   }
   const said = [];
   if (want.musts.length) said.push(`A must for ${listed(want.musts.map(name))}.`);
   if (want.must_nots.length) said.push(`A must-not for ${listed(want.must_nots.map(name))}.`);
+  if (free !== null) said.push(free);
   return said.join(" ");
 }
 

@@ -168,6 +168,9 @@ class Want:
     ends_at: str | None = None
     # The limit that a WANT sets, for one that sets one. It is about the whole ITINERARY too.
     at_most: AtMost | None = None
+    # The holders at 0: the PERSONs who said that they do not mind. The WANT asks nothing of
+    # them, so nothing that checks a TRIP reads this.
+    indifferent: tuple[str, ...] = ()
 
     @property
     def delivered(self) -> bool:
@@ -1692,6 +1695,7 @@ def load(document: object) -> File:
             problems.append(f"{where}: {person} is a holder more than once")
         musts = tuple(each["person"] for each in want["holders"] if each["degree"] == 10)
         must_nots = tuple(each["person"] for each in want["holders"] if each["degree"] == -10)
+        indifferent = tuple(each["person"] for each in want["holders"] if each["degree"] == 0)
         asks = want.get("itinerary", {})
         ends_at = asks.get("ends_at")
         if ends_at is not None:
@@ -1699,7 +1703,9 @@ def load(document: object) -> File:
         limit = asks.get("at_most")
         # A whole number can come as 2.0 from a document that is no text: it is the number 2.
         at_most = None if limit is None else AtMost(int(limit["times"]), limit["of"])
-        wants.append(Want(want["id"], want["name"], musts, must_nots, ends_at, at_most))
+        wants.append(
+            Want(want["id"], want["name"], musts, must_nots, ends_at, at_most, indifferent)
+        )
     want_ids = {want.id for want in wants}
     not_delivered = {want.id for want in wants if not want.delivered}
     # A limit names a WANT of the FILE that an OPTION can deliver.

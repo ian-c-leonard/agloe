@@ -169,10 +169,12 @@ def test_a_start_and_an_end_name_a_person_and_a_place_of_the_file() -> None:
     )
 
 
-def test_a_file_states_the_want_to_end_at_a_place_only_as_a_must() -> None:
+def test_a_file_states_the_want_to_end_at_a_place_as_a_must_not_for_nobody() -> None:
     never = ends_at("cottage", "alex")
     never["holders"][0]["degree"] = -10
-    assert problems(day_out(wants=[never])) == "/wants/0/holders/0/degree: 10 was expected"
+    assert problems(day_out(wants=[never])) == (
+        "/wants/0/holders/0/degree: -10 is not one of [10, 0]"
+    )
 
 
 def test_no_option_delivers_the_want_to_end_at_a_place() -> None:

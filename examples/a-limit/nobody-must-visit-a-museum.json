@@ -1,0 +1,51 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "art-institute", "name": "the Art Institute" },
+    { "id": "field-museum", "name": "the Field Museum" },
+    { "id": "planetarium", "name": "the Adler Planetarium" }
+  ],
+  "options": [
+    { "id": "art", "name": "Art Institute visit", "place": "art-institute" },
+    { "id": "field", "name": "Field Museum visit", "place": "field-museum" },
+    { "id": "adler", "name": "Adler Planetarium visit", "place": "planetarium" }
+  ],
+  "ways": [
+    { "id": "bus", "name": "the bus between the Art Institute and the Field Museum", "between": ["art-institute", "field-museum"] },
+    { "id": "walk", "name": "the walk between the Field Museum and the Adler Planetarium", "between": ["field-museum", "planetarium"] }
+  ],
+  "wants": [
+    { "id": "museum", "name": "a museum visit", "holders": [{ "person": "alex", "degree": 0 }, { "person": "sam", "degree": 0 }] },
+    { "id": "two-museums", "name": "at most two museum visits", "itinerary": { "at_most": { "times": 2, "of": "museum" } }, "holders": [{ "person": "sam", "degree": 10 }] }
+  ],
+  "facts": [
+    { "id": "art-time", "option": "art", "starts_at": "2027-05-15T10:00:00-05:00[America/Chicago]" },
+    { "id": "art-length", "option": "art", "duration": "PT2H" },
+    { "id": "art-entry", "option": "art", "arrive_before_start": "PT0S" },
+    { "id": "art-is-a-museum", "option": "art", "satisfies": { "want": "museum", "degree": 8 } },
+    { "id": "art-needs-a-ticket", "option": "art", "needs_right": true },
+    { "id": "art-tickets", "booking": { "option": "art", "covers": ["alex", "sam"] } },
+    { "id": "field-time", "option": "field", "starts_at": "2027-05-15T13:00:00-05:00[America/Chicago]" },
+    { "id": "field-length", "option": "field", "duration": "PT2H" },
+    { "id": "field-entry", "option": "field", "arrive_before_start": "PT0S" },
+    { "id": "field-is-a-museum", "option": "field", "satisfies": { "want": "museum", "degree": 8 } },
+    { "id": "field-needs-a-ticket", "option": "field", "needs_right": true },
+    { "id": "field-tickets", "booking": { "option": "field", "covers": ["alex", "sam"] } },
+    { "id": "adler-time", "option": "adler", "starts_at": "2027-05-15T15:30:00-05:00[America/Chicago]" },
+    { "id": "adler-length", "option": "adler", "duration": "PT1H30M" },
+    { "id": "adler-entry", "option": "adler", "arrive_before_start": "PT0S" },
+    { "id": "adler-is-a-museum", "option": "adler", "satisfies": { "want": "museum", "degree": 8 } },
+    { "id": "adler-needs-a-ticket", "option": "adler", "needs_right": true },
+    { "id": "adler-tickets", "booking": { "option": "adler", "covers": ["alex", "sam"] } },
+    { "id": "bus-length", "way": "bus", "duration": "PT20M" },
+    { "id": "walk-length", "way": "walk", "duration": "PT10M" }
+  ],
+  "decisions": [
+    { "id": "lock-art", "lock": "art", "persons": ["alex", "sam"] },
+    { "id": "lock-field", "lock": "field", "persons": ["alex", "sam"] },
+    { "id": "lock-adler", "lock": "adler", "persons": ["alex", "sam"] }
+  ]
+}

@@ -57,8 +57,9 @@ export function places(trip, report = null, stated = null) {
     const holds = [
       ...(from.length ? [`${listed(from)} ${from.length === 1 ? "starts" : "start"} from here.`] : []),
       ...things.map((thing) => `The TRIP starts with ${thing.name} here.`),
-      // A WANT about where the TRIP ends is a must for each PERSON who holds it.
-      ...ends.map((want) => `${listed(want.musts.map((person) => people.get(person)))} must end the TRIP here.`),
+      // A WANT about where the TRIP ends says so of each PERSON for whom it is a must. It
+      // asks nothing of a holder at 0, who does not mind.
+      ...ends.filter((want) => want.musts.length).map((want) => `${listed(want.musts.map((person) => people.get(person)))} must end the TRIP here.`),
     ];
     const options = trip.options
       .filter((option) => option.from === id || option.to === id)
