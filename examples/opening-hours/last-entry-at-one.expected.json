@@ -1,0 +1,11 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "museum-hours",
+    "museum-length",
+    "lunch-time",
+    "lunch-length",
+    "lock-museum",
+    "lock-lunch"
+  ]
+}

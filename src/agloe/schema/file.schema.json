@@ -26,6 +26,7 @@
         "oneOf": [
           { "$ref": "#/$defs/fixed_start" },
           { "$ref": "#/$defs/free_start" },
+          { "$ref": "#/$defs/start_in_a_window" },
           { "$ref": "#/$defs/exact_duration" },
           { "$ref": "#/$defs/contingent_duration" },
           { "$ref": "#/$defs/access_cutoff" },
@@ -331,6 +332,34 @@
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
         "starts_any_time": { "const": true }
+      }
+    },
+    "start_in_a_window": {
+      "title": "StartInAWindow",
+      "description": "A FACT: the planners choose when the OPTION starts, inside one of these windows. The OPTION happens inside one window, from its start to its end.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "option", "starts_within"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "option": { "$ref": "#/$defs/id" },
+        "starts_within": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/window" }
+        }
+      }
+    },
+    "window": {
+      "title": "Window",
+      "description": "A stretch of time in which an OPTION can happen. It states at least one of three times. The OPTION starts no earlier than `earliest_start` and no later than `latest_start`, and it is over by `latest_end`. A time that is left out sets no limit.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "earliest_start": { "$ref": "#/$defs/time" },
+        "latest_start": { "$ref": "#/$defs/time" },
+        "latest_end": { "$ref": "#/$defs/time" }
       }
     },
     "exact_duration": {

@@ -158,12 +158,36 @@ class Want:
 
 
 @dataclass(frozen=True)
+class Window:
+    """A stretch of time in which an OPTION can happen.
+
+    The OPTION starts no earlier than ``earliest`` and no later than ``latest``, and it is
+    over by ``ends_by``. None: the window sets no such limit. It states at least one of them.
+    """
+
+    earliest: int | None = None
+    latest: int | None = None
+    ends_by: int | None = None
+
+
+@dataclass(frozen=True)
 class Start:
-    """A FACT: when an OPTION can start."""
+    """A FACT: when an OPTION can start.
+
+    ``at`` is its fixed start. None: the planners choose when it starts. With ``windows``,
+    they choose it so that the OPTION happens inside one of them, and the FILE's order of
+    the windows is kept.
+    """
 
     id: str
     option: str
-    at: int | None  # None: at any time the planners choose
+    at: int | None  # None: at a time the planners choose
+    windows: tuple[Window, ...] = ()
+
+    def times(self) -> list[int]:
+        """Every time that this FACT states, in its order."""
+        stated = [self.at, *(t for w in self.windows for t in (w.earliest, w.latest, w.ends_by))]
+        return [moment for moment in stated if moment is not None]
 
 
 @dataclass(frozen=True)
@@ -1848,6 +1872,23 @@ def load(document: object) -> File:
             made = Start(fact["id"], fact["option"], when(where, fact["starts_at"]))
         elif "starts_any_time" in fact:
             made = Start(fact["id"], fact["option"], None)
+        elif "starts_within" in fact:
+            windows: list[Window] = []
+            for place, window in enumerate(fact["starts_within"]):
+                at = f"{where}/starts_within/{place}"
+                earliest = (
+                    when(at, window["earliest_start"]) if "earliest_start" in window else None
+                )
+                latest = when(at, window["latest_start"]) if "latest_start" in window else None
+                ends_by = when(at, window["latest_end"]) if "latest_end" in window else None
+                if earliest is not None and latest is not None and latest < earliest:
+                    problems.append(f"{at}: the latest start is before the earliest start")
+                if earliest is not None and ends_by is not None and ends_by < earliest:
+                    problems.append(f"{at}: the latest end is before the earliest start")
+                if latest is not None and ends_by is not None and ends_by < latest:
+                    problems.append(f"{at}: the latest end is before the latest start")
+                windows.append(Window(earliest, latest, ends_by))
+            made = Start(fact["id"], fact["option"], None, tuple(windows))
         elif "duration" in fact:
             exact = length(fact["duration"])
             made = Duration(fact["id"], fact["option"], exact, exact, contingent=False)

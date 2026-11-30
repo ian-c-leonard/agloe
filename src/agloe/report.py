@@ -73,6 +73,7 @@ from agloe.file import (
     TripEnd,
     TripStart,
     Want,
+    Window,
     WithObject,
     comes_twice,
     length_written,
@@ -80,7 +81,15 @@ from agloe.file import (
     written,
 )
 from agloe.names import to_show as _names
-from agloe.reference import Broken, Constraint, Itinerary, Step, Unknown, Where
+from agloe.reference import (
+    Broken,
+    Constraint,
+    Itinerary,
+    Step,
+    Unknown,
+    Where,
+    starts_inside,
+)
 
 _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 _MONTHS = [
@@ -745,8 +754,10 @@ def _times_stated(file: File, records: tuple[str, ...]) -> list[int]:
     times: list[int] = []
     for record in records:
         found = stated.get(record)
-        if isinstance(found, (Start, TripStart, TripEnd)):
-            times += [] if found.at is None else [found.at]
+        if isinstance(found, Start):
+            times += found.times()
+        elif isinstance(found, (TripStart, TripEnd)):
+            times += [found.at]
         elif isinstance(found, Complete):
             times += [found.earliest, found.latest]
         elif isinstance(found, Offer):
@@ -1789,6 +1800,16 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
             mark = f"{who} would not be free when this starts."
         elif constraint is Constraint.WITHIN and late is not None:
             mark = f"This would end {_span(late)} after the trip ends."
+        elif constraint is Constraint.START and late is not None:
+            # The step would run past each window that lets it start at its time. Where
+            # that is one window, the mark names it. Where several do, it says so: the
+            # time is counted from the last of their latest ends.
+            step = lines[number][0]
+            stated = file.start(step.option or "")
+            holding = () if stated is None else stated.windows
+            several = sum(starts_inside(window, step.start) for window in holding) > 1
+            which = "every window that lets it start then" if several else "its window"
+            mark = f"This would end {_span(late)} after the latest end of {which}."
         else:
             mark = f'This would break the rule "{constraint.value}" for {who}.'
         marks.setdefault(number, []).append(mark)
@@ -2241,6 +2262,8 @@ def _record(file: File, clock: Clock, record: str) -> str:
         verb = "takes" if len(found.persons) == 1 else "take"
         return f"{_people(file, found.persons)} {verb} part in {name}"
     if isinstance(found, Start):
+        if found.windows:
+            return _windows(clock, name, found)
         if found.at is None:
             return f"{name} can start at any time"
         return f"{name} starts at {clock.moment(found.at)}"
@@ -2303,6 +2326,32 @@ def _record(file: File, clock: Clock, record: str) -> str:
             closed += f", except from {_listed(_with_expired(file, found.offers))}"
         return f"the FILE lists every right to {name} that covers {thing}: {closed}"
     return _cutoff(file, name, found)
+
+
+def _windows(clock: Clock, name: str, found: Start) -> str:
+    """A start in a window, in words. Each window gives its day once, with its first time."""
+
+    def window(stated: Window) -> str:
+        times = [
+            ("no earlier than", stated.earliest),
+            ("no later than", stated.latest),
+            ("over by", stated.ends_by),
+        ]
+        day = clock.day(next(moment for _, moment in times if moment is not None))
+        said: list[str] = []
+        for words, moment in times:
+            if moment is not None:
+                when = clock.time(moment, day) if said else clock.moment(moment)
+                said.append(f"{words} {when}")
+        starts = [each for each in said if not each.startswith("over by")]
+        parts = [f"starts {' and '.join(starts)}"] if starts else []
+        parts += [f"is {each}" for each in said if each.startswith("over by")]
+        return " and ".join(parts)
+
+    if len(found.windows) == 1:
+        return f"{name} {window(found.windows[0])}"
+    each = "; or it ".join(window(stated) for stated in found.windows)
+    return f"{name} happens inside one of {len(found.windows)} windows: it {each}"
 
 
 def _cap_in_words(file: File, row: CapRow, rights: Sequence[Cover] = ()) -> str:

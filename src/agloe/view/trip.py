@@ -171,12 +171,16 @@ _OPTION: _Shape = {
     "to": str,
     "start": (dict, _NONE),
     "any_time": bool,
+    "windows": list,
     "length": (dict, _NONE),
     "margin": (int, _NONE),
     "known_from": dict,
     "locked": list,
     "records": list,
 }
+# A window in which an OPTION can happen: its earliest start, its latest start and its latest
+# end. Each is a time, or None where the window sets no such limit.
+_WINDOW: _Shape = {"earliest": (dict, _NONE), "latest": (dict, _NONE), "ends_by": (dict, _NONE)}
 # What a FACT can say is first known at a time: when an OPTION starts, how long it takes, and
 # how early people must be there.
 _KNOWN_FROM: _Shape = {"start": (dict, _NONE), "duration": (dict, _NONE), "cutoff": (dict, _NONE)}
@@ -362,7 +366,7 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
     times += [bound.at for bound in (starts, ends) if bound is not None]
     # The time that the FILE states for an OPTION is sent too, whether or not it is a step.
     stated = {option.id: file.start(option.id) for option in file.options}
-    times += [start.at for start in stated.values() if start is not None and start.at is not None]
+    times += [moment for start in stated.values() if start is not None for moment in start.times()]
     # So are the two ends of each span in which the FILE lists every way of some travel.
     listed = [fact for fact in file.facts if isinstance(fact, Complete)]
     times += [moment for fact in listed for moment in (fact.earliest, fact.latest)]
@@ -508,7 +512,9 @@ def _said_of(
     """What the FILE says of when an OPTION starts, how long it takes, and how early to be there.
 
     ``start`` is the time that the FILE states. ``any_time`` says that the FILE lets it start
-    at any time, which is not a time. With neither, the FILE does not say when it starts.
+    at any time, which is not a time. ``windows`` holds the windows that the FILE states for
+    it, each with its earliest start, its latest start and its latest end, or None for one
+    that it leaves out. With none of the three, the FILE does not say when it starts.
     ``length`` is how long it takes. ``margin`` is how many seconds before its start people
     must be there. Each is None where the FILE is silent. ``known_from`` holds, for each of
     the three, the first time at which anybody can know it, where a FACT states that time.
@@ -517,7 +523,15 @@ def _said_of(
     known = {what: file.known_from(option, what) for what in ("start", "duration", "cutoff")}
     return {
         "start": time(None if stated is None else stated.at),
-        "any_time": stated is not None and stated.at is None,
+        "any_time": stated is not None and stated.at is None and not stated.windows,
+        "windows": [
+            {
+                "earliest": time(each.earliest),
+                "latest": time(each.latest),
+                "ends_by": time(each.ends_by),
+            }
+            for each in (() if stated is None else stated.windows)
+        ],
         "length": _length(file.duration(option)),
         "margin": None if margin is None else margin.margin,
         "known_from": {
@@ -1259,6 +1273,14 @@ def _the_options(
             or not (margin is None or cast("int", margin) >= 0)
         ):
             return None
+        windows = cast("list[object]", said["windows"])
+        if windows and (start is not None or said["any_time"] is not False):
+            return None  # an OPTION has one kind of start
+        for window in windows:
+            times = cast("dict[str, object]", window).values() if _fits(window, _WINDOW) else [0]
+            stated = [at for at in times if at is not None]
+            if not stated or not all(_is_a_time(at) for at in stated):
+                return None
         if not _is_a_length(length):
             return None
         known = said["known_from"]

@@ -34,7 +34,17 @@ from itertools import chain, combinations, groupby, pairwise, permutations, prod
 from math import inf
 from typing import Literal, NamedTuple
 
-from agloe.file import Booking, Complete, File, Offer, Satisfies, StartsFrom, Want, WithObject
+from agloe.file import (
+    Booking,
+    Complete,
+    File,
+    Offer,
+    Satisfies,
+    StartsFrom,
+    Want,
+    Window,
+    WithObject,
+)
 
 _MOST_PLANS_TO_CHECK = 4096  # ``needless`` checks every plan with something taken out
 
@@ -154,10 +164,11 @@ class Broken:
 class Terms:
     """What a world says about one OPTION.
 
-    With no ``fixed_start``, ``free_start`` says whether it can start at any time; if not, nobody
-    knows when it starts. ``longest`` is None when there is no limit to how long it can take.
-    ``margin`` is the access cutoff, and None when there is no limit to how early a PERSON must
-    arrive.
+    With no ``fixed_start``, ``free_start`` says whether the planners choose when it starts;
+    if not, nobody knows when it starts. With ``windows``, they choose a start that keeps
+    the OPTION inside one of them. ``longest`` is None when there is no limit to how long it
+    can take. ``margin`` is the access cutoff, and None when there is no limit to how early
+    a PERSON must arrive.
     """
 
     fixed_start: int | None
@@ -165,6 +176,7 @@ class Terms:
     shortest: int
     longest: int | None
     margin: int | None
+    windows: tuple[Window, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -820,8 +832,9 @@ def _world(
         start = file.start(option.id)
         duration = file.duration(option.id)
         cutoff = file.cutoff(option.id)
+        windows: tuple[Window, ...] = ()
         if start is not None:
-            fixed, free = start.at, start.at is None
+            fixed, free, windows = start.at, start.at is None, start.windows
         else:
             fixed, free = None, well(Unknown("start", option.id))
         if duration is not None:
@@ -831,7 +844,7 @@ def _world(
             most = value(Unknown("duration", option.id))
             least = most or 0
         margin = cutoff.margin if cutoff is not None else value(Unknown("cutoff", option.id))
-        terms[option.id] = Terms(fixed, free, least, most, margin)
+        terms[option.id] = Terms(fixed, free, least, most, margin, windows)
     takes: dict[str, tuple[int, int | None]] = {}
     for way in file.ways:
         duration = file.duration(way.id)
@@ -2021,16 +2034,50 @@ def _requirements(
 
 
 def _starts(world: World, itinerary: Itinerary) -> list[Broken]:
-    """Each OPTION starts when it can: at its fixed start, or at any time if a FACT says so."""
+    """Each OPTION starts when it can.
+
+    That is at its fixed start, or at any time if a FACT says so, or inside one of its
+    windows if a FACT states windows. An OPTION that starts when a window lets it, and ends
+    after the latest end of each such window, comes with how long after: the least of
+    them. An OPTION with no limit to how long it takes is over by no time at all.
+    """
     out: list[Broken] = []
     for step in itinerary:
         if step.option is None:
             continue
         terms = world.terms[step.option]
-        fits = terms.free_start if terms.fixed_start is None else step.start == terms.fixed_start
+        late: int | None = None
+        if terms.fixed_start is not None:
+            fits = step.start == terms.fixed_start
+        elif not terms.windows:
+            fits = terms.free_start
+        else:
+            started = [window for window in terms.windows if starts_inside(window, step.start)]
+            over = [over_by(window, step.end) for window in started]
+            fits = any(after == 0 for after in over)
+            known = [after for after in over if after is not None]
+            late = min(known) if known and not fits else None
         if not fits:
-            out.append(Broken(Constraint.START, step.option, step.persons))
+            out.append(Broken(Constraint.START, step.option, step.persons, late))
     return out
+
+
+def starts_inside(window: Window, start: int) -> bool:
+    """Whether a start is one that a window lets an OPTION take."""
+    early = window.earliest is not None and start < window.earliest
+    return not early and (window.latest is None or start <= window.latest)
+
+
+def over_by(window: Window, end: int | None) -> int | None:
+    """How long after the latest end of a window an OPTION ends: nothing where it is in time.
+
+    ``end`` is None for an OPTION with no limit to how long it takes. A window with no
+    latest end holds it. One with a latest end does not, and nobody can say by how long:
+    then the result is None.
+    """
+    if window.ends_by is None:
+        return 0
+    return None if end is None else max(end - window.ends_by, 0)
 
 
 def _durations(world: World, itinerary: Itinerary) -> list[Broken]:
@@ -4631,6 +4678,11 @@ def _timings(
     unlisted WAY only within its span. So each unlisted WAY between the PLACEs of such a FACT
     is tried as it falls, then before the first span that rules it out, then after each one.
 
+    An OPTION with windows happens inside one of them. So the plan is timed once for each
+    choice of a window for each such OPTION, in the order of ``choices_of_windows``, and
+    with each choice the unlisted WAYs are tried as above. The first way the timing can
+    fall that works is the one given.
+
     ``falls`` says when each such WAY is started in a plan that is known to work. Then the
     WAY is tried only in the opening that holds its time. The opening leaves fixed starts,
     limits and gaps, and the plan's own times meet them all. So the rule for start times has
@@ -4748,6 +4800,7 @@ def _timings(
     # starts, and a step with a known length starts early enough to be over when the TRIP ends.
     # An OPTION that does not happen is no step, and has no limit.
     trip_starts, trip_ends = file.trip_start(), file.trip_end()
+    counted_from = None if trip_starts is None else trip_starts.at
     not_before: dict[int, int] = {}
     no_later: dict[int, int] = {}
     for node in range(count):
@@ -4758,6 +4811,29 @@ def _timings(
             not_before[node] = trip_starts.at
         if trip_ends is not None and lasts is not None:
             no_later[node] = trip_ends.at - lasts
+    # Each OPTION that happens and has windows is timed inside one of them. A window is a
+    # limit on when the OPTION starts, like an opening, and it fixes no start either. Its
+    # latest end limits the start by how long the OPTION takes. A window with a latest end
+    # holds no OPTION that has no limit to how long it takes.
+    windowed = [
+        (index, [limits for window in windows for limits in [start_limits(window, takes(index))]])
+        for index in range(listed)
+        if happens[index]
+        for windows in [world.terms[file.options[index].id].windows]
+        if windows
+    ]
+    # Whichever window holds it, the OPTION starts no earlier than the earliest of their
+    # earliest starts and no later than the latest of their latest starts. So those two are
+    # limits on the start before any window is chosen, where every window has one.
+    for node, limits in windowed:
+        earliest_starts = [each[0] for each in limits if each is not None]
+        latest_starts = [each[1] for each in limits if each is not None]
+        opens = min((moment for moment in earliest_starts if moment is not None), default=None)
+        if opens is not None and None not in earliest_starts:
+            not_before[node] = max(opens, not_before.get(node, opens))
+        closes = max((moment for moment in latest_starts if moment is not None), default=None)
+        if closes is not None and None not in latest_starts:
+            no_later[node] = min(closes, no_later.get(node, closes))
 
     ruled_out = [
         (node, spans)
@@ -4797,8 +4873,9 @@ def _timings(
     # The steps as the rule times them with no order of an OBJECT, where the timing can fall
     # in one way only. Each is ranked as the listing of an ITINERARY ranks it.
     as_timed: dict[int, _StepOrder] | None = None
-    if not any_will_do and not ruled_out and _asked_about(file, world, who, empty)[1]:
-        plain = _times(count, gaps, fixed, not_before, no_later)
+    one_way = not ruled_out and not windowed
+    if not any_will_do and one_way and _asked_about(file, world, who, empty)[1]:
+        plain = _times(count, gaps, fixed, not_before, no_later, counted_from)
         if plain is not None:
             as_timed = {node: _step_in_file_order(file, step(node, plain[node])) for node in nodes}
     alike = _orders_differ_only_in_the_listing(
@@ -4839,8 +4916,32 @@ def _timings(
         all_gaps = [*gaps, *more] if more else gaps
         if more and _goes_round(count, all_gaps):
             continue
-        for choice in product(*openings):
+
+        def inside(chosen: Sequence[_Limits]) -> tuple[dict[int, int], dict[int, int]]:
+            """The limits on each start with these windows for the first OPTIONs that have any."""
             earliest, latest = dict(not_before), dict(no_later)
+            for (node, _), (first, last) in zip(windowed, chosen, strict=False):
+                if first is not None:
+                    earliest[node] = max(first, earliest.get(node, first))
+                if last is not None:
+                    latest[node] = min(last, latest.get(node, last))
+            return earliest, latest
+
+        def can_hold(
+            chosen: Sequence[_Limits], gaps: list[tuple[int, int, int]] = all_gaps
+        ) -> bool:
+            """Whether some start times keep the gaps of this order inside these windows."""
+            return _times(count, gaps, fixed, *inside(chosen)) is not None
+
+        # Every choice of a window for each such OPTION, in the FILE's order of OPTIONs with
+        # the last one changing first. With each, every choice of an opening for each WAY.
+        in_turn_they_fall = (
+            (chosen, choice)
+            for chosen in choices_of_windows([limits for _, limits in windowed], can_hold)
+            for choice in product(*openings)
+        )
+        for chosen, choice in in_turn_they_fall:
+            earliest, latest = inside(chosen)
             for (node, spans), opening in zip(ruled_out, choice, strict=True):
                 if opening is None:
                     continue
@@ -4850,7 +4951,7 @@ def _timings(
                 if opening < len(spans):
                     before = spans[opening][0] - 1
                     latest[node] = min(before, latest.get(node, before))
-            starts = _times(count, all_gaps, fixed, earliest, latest)
+            starts = _times(count, all_gaps, fixed, earliest, latest, counted_from)
             if starts is None:
                 continue
             steps = {node: step(node, starts[node], handed.get(node, ())) for node in nodes}
@@ -4869,6 +4970,53 @@ def _timings(
             break  # this order is timed: the first way the timing can fall that works
     if first is not None:
         yield first[1]
+
+
+type _Limits = tuple[int | None, int | None]  # the earliest and the latest start in a window
+
+
+def choices_of_windows(
+    windows: Sequence[Sequence[_Limits | None]], can_hold: Callable[[Sequence[_Limits]], bool]
+) -> Iterator[tuple[_Limits, ...]]:
+    """One window for each OPTION that has windows, in every combination that can matter.
+
+    ``windows`` holds the windows of each such OPTION as limits on its start, in the FILE's
+    order of OPTIONs. None is a window that cannot hold its OPTION. The combinations come
+    in the order of the rule: the first window of each OPTION first, and the last OPTION
+    changing first.
+
+    A combination is left out where its first windows already leave no timing. ``can_hold``
+    says that of the windows chosen so far, with no limit from the windows of the OPTIONs
+    after them. A window more is one limit more, and a limit more never makes a timing. So
+    no combination that begins with those windows can be timed, and the rule would pass
+    over each of them. What is left comes in the same order.
+    """
+
+    def after(chosen: tuple[_Limits, ...]) -> Iterator[tuple[_Limits, ...]]:
+        if len(chosen) == len(windows):
+            yield chosen
+            return
+        for limits in windows[len(chosen)]:
+            if limits is not None and can_hold((*chosen, limits)):
+                yield from after((*chosen, limits))
+
+    return after(())
+
+
+def start_limits(window: Window, lasts: int | None) -> _Limits | None:
+    """The earliest and the latest that an OPTION can start inside a window. None: no limit.
+
+    The latest start is the window's own, or the one that leaves the OPTION over by the
+    window's latest end, whichever is sooner. ``lasts`` is how long the OPTION takes. None:
+    there is no limit to that. Then a window with a latest end cannot hold it, and the
+    result is None.
+    """
+    if window.ends_by is None:
+        return (window.earliest, window.latest)
+    if lasts is None:
+        return None
+    over = window.ends_by - lasts
+    return (window.earliest, over if window.latest is None else min(window.latest, over))
 
 
 def _earliest_starts(
@@ -5127,13 +5275,15 @@ def _times(
     fixed: Mapping[int, int],
     not_before: Mapping[int, int],
     no_later: Mapping[int, int],
+    counted_from: int | None = None,
 ) -> list[int] | None:
     """Start times that keep every gap and every fixed start, or None when there are none.
 
     A start that comes after one already timed is as early as the gaps allow. Then a start that
     comes before one already timed is as late as they allow. Those two steps repeat until they
-    time nothing more. What is left is tied to no fixed start, and counts from its own limit, or
-    from zero.
+    time nothing more. What is left is tied to no fixed start. It counts from ``counted_from``,
+    the time the TRIP starts, or from zero where no DECISION says when: later where its own
+    earliest start is later, and earlier where its latest start comes sooner.
 
     ``not_before`` and ``no_later`` are limits on single starts: the times of the TRIP, and the
     opening in which an unlisted WAY leaves. They fix no start, so they time nothing by
@@ -5195,10 +5345,12 @@ def _times(
         if not _settle(gaps, times, still, late=False, limit=floor):
             return None
         if len(still) == len(untimed) and all(times[node] is None for node in still):
+            base = 0 if counted_from is None else counted_from
             for node in still:
-                # From its earliest start. With none, from zero, or from its latest start
-                # where that is before zero: then zero would be too late.
-                times[node] = floor.get(node, min(0, cap.get(node, 0)))
+                # From the time the TRIP starts, or from zero. Later where its own earliest
+                # start is later. Earlier where its latest start is: then that is too late.
+                soonest = max(base, floor.get(node, base))
+                times[node] = min(soonest, cap.get(node, soonest))
             if not _settle(gaps, times, still, late=False, limit=floor):
                 return None
     timed = [moment for moment in times if moment is not None]
