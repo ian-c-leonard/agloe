@@ -433,6 +433,14 @@ On Saturday morning a view from high up is a must for Alex and a must-not for Jo
 | [cannot work](../examples/a-must-not/cannot-work.json) | A LOCK names all three in the Skydeck visit. | INFEASIBLE. Three records conflict: the FACT about the Skydeck, the WANT and the LOCK. |
 | [depends on the lunch](../examples/a-must-not/depends-on-the-lunch.json) | Lunch is on a rooftop, and nobody has recorded whether that SATISFIES the WANT. | UNDETERMINED. It works if lunch on the rooftop does not SATISFY a view from high up. |
 
+On another Saturday a museum visit is a must for Alex, and at most two museum visits is a must for Sam. FACTs say that the visits to the Art Institute, the Field Museum and the Adler Planetarium each SATISFY the WANT for a museum visit. Alex is LOCKed into all three.
+
+| FILE | What it says | Answer |
+|---|---|---|
+| [works](../examples/a-limit/works.json) | LOCKs name Sam in the Art Institute visit and the Field Museum visit. | FEASIBLE. Sam visits two museums, and Alex goes on to the planetarium alone. |
+| [cannot work](../examples/a-limit/cannot-work.json) | A LOCK names Sam in the Adler Planetarium visit too. | INFEASIBLE. Seven records conflict: the three FACTs that a visit SATISFIES the WANT, the limit and the three LOCKs. |
+| [depends on the boat tour](../examples/a-limit/depends-on-the-boat-tour.json) | As "works", and Sam is LOCKed into an architecture boat tour at 4:00 pm. Nobody has recorded whether it SATISFIES the WANT for a museum visit. | UNDETERMINED. It works if the boat tour does not SATISFY a museum visit. |
+
 The Skydeck sells tickets for a set time, and Alex bought one for 10:00 am before Sam decided to come. Both are LOCKed into the visit. The rest of Saturday morning is as before: Jo's gallery talk, and lunch for all three.
 
 | FILE | What it says | Answer |

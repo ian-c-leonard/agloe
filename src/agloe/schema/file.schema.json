@@ -276,34 +276,8 @@
         "itinerary": {
           "description": "What the WANT asks of the whole ITINERARY: one of the two. `ends_at`: the holder ends the TRIP at this PLACE. `at_most`: the holder takes part in at most so many OPTIONs that SATISFY another WANT.",
           "oneOf": [
-            {
-              "title": "Ending",
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["ends_at"],
-              "properties": {
-                "ends_at": { "$ref": "#/$defs/id" }
-              }
-            },
-            {
-              "title": "Limiting",
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["at_most"],
-              "properties": {
-                "at_most": {
-                  "title": "Limit",
-                  "description": "A limit: the holder takes part in at most `times` OPTIONs that SATISFY the WANT `of`. That WANT is one of the FILE that an OPTION can deliver. At most no times is a must-not, so `times` is at least 1.",
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": ["times", "of"],
-                  "properties": {
-                    "times": { "type": "integer", "minimum": 1, "maximum": 999999999 },
-                    "of": { "$ref": "#/$defs/id" }
-                  }
-                }
-              }
-            }
+            { "$ref": "#/$defs/ending" },
+            { "$ref": "#/$defs/limiting" }
           ]
         },
         "holders": {
@@ -333,6 +307,35 @@
       "properties": {
         "shortest": { "$ref": "#/$defs/length" },
         "longest": { "$ref": "#/$defs/length" }
+      }
+    },
+    "ending": {
+      "title": "Ending",
+      "description": "What a WANT about where the TRIP ends asks: the holder ends the TRIP at this PLACE.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ends_at"],
+      "properties": {
+        "ends_at": { "$ref": "#/$defs/id" }
+      }
+    },
+    "limiting": {
+      "title": "Limiting",
+      "description": "What a WANT with a limit asks: the holder takes part in at most `times` OPTIONs that SATISFY the WANT `of`. That WANT is one of the FILE that an OPTION can deliver. At most no times is a must-not, so `times` is at least 1.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at_most"],
+      "properties": {
+        "at_most": {
+          "title": "Limit",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["times", "of"],
+          "properties": {
+            "times": { "type": "integer", "minimum": 1, "maximum": 999999999 },
+            "of": { "$ref": "#/$defs/id" }
+          }
+        }
       }
     },
     "range_with_an_end": {
