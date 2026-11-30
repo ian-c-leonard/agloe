@@ -52,6 +52,8 @@ from tests.stories import (
     trip,
     undoes,
     way_between,
+    window,
+    within,
 )
 
 STORY = EXAMPLES / "flight-home"
@@ -676,6 +678,36 @@ def test_a_locked_step_names_no_later_end_that_the_trip_rules_out() -> None:
     laid = calendar(cast("Trip", sent))
     assert [mark["name"] for mark in laid["days"][0]["marks"]] == ["tour"]
     assert "shortest length" not in laid["says"]
+
+
+def test_a_locked_option_with_a_window_for_its_start_has_no_fixed_start() -> None:
+    """A LOCK names Alex for a visit. The FILE states a window for its start, or says that the
+    planners choose the start, or says nothing of it. In each case the FILE states no fixed
+    start, and the calendar says that: it does not say that the FILE gives the visit no time."""
+    ten = starts_at("visit", 10)["starts_at"]
+    for when in (
+        [within("visit", window(ten, ten))],
+        [within("visit", window(ten, None, starts_at("visit", 17)["starts_at"]))],
+        [any_time("visit")],
+        [],
+    ):
+        file = trip(
+            ["alex"],
+            ["museum"],
+            [stays("visit", "museum")],
+            [*when, lasts("visit", "PT1H")],
+            [lock("visit", "alex")],
+        )
+        sent = shown(file)
+        assert sent is not None
+        laid = calendar(cast("Trip", sent))
+        assert laid["days"] == []
+        assert [step["name"] for step in laid["untimed"]] == ["visit"]
+        assert laid["says"].startswith(
+            "The page has no report on this FILE yet, and the FILE states no fixed start for the"
+            " OPTIONs that a LOCK names."
+        ), when
+        assert "no time" not in laid["says"]
 
 
 def test_a_step_of_a_plan_has_the_length_that_the_plan_chose() -> None:
@@ -1827,16 +1859,16 @@ def test_a_calendar_with_nothing_on_it_says_why() -> None:
         "The report shows no ITINERARY, and no LOCK names an OPTION. So the calendar is empty."
     )
     assert untimed["says"] == (
-        "The report shows no ITINERARY, and the FILE gives no time to the OPTIONs that a LOCK"
-        " names. So the calendar is empty."
+        "The report shows no ITINERARY, and the FILE states no fixed start for the OPTIONs that"
+        " a LOCK names. So the calendar is empty."
     )
     # Before the COMPILER has reported, each says that instead.
     early = calendars([cast("Trip", shown(nothing_locked)), cast("Trip", shown(no_time))])
     assert [each["says"] for each in early] == [
         "The page has no report on this FILE yet, and no LOCK names an OPTION. So the calendar"
         " is empty.",
-        "The page has no report on this FILE yet, and the FILE gives no time to the OPTIONs that"
-        " a LOCK names. So the calendar is empty.",
+        "The page has no report on this FILE yet, and the FILE states no fixed start for the"
+        " OPTIONs that a LOCK names. So the calendar is empty.",
     ]
     assert untimed["untimed"] == [
         {

@@ -103,7 +103,9 @@ function saysOf(trip, timed, ranged) {
   // for itself: the COMPILER may have reported, and the page not have heard of it.
   const why = trip.itinerary === null ? "The page has no report on this FILE yet" : "The report shows no ITINERARY";
   if (!trip.steps.length) return `${why}, and no LOCK names an OPTION.${empty}`;
-  if (!timed) return `${why}, and the FILE gives no time to the OPTIONs that a LOCK names.${empty}`;
+  // The FILE can say more of when such an OPTION starts: in a window, or as the planners
+  // choose. The card of the OPTION says that.
+  if (!timed) return `${why}, and the FILE states no fixed start for the OPTIONs that a LOCK names.${empty}`;
   // The FILE states a range for the length of a step: the world decides in it, or the
   // planners choose in it. A step of unknown length is drawn too, and has no shortest one.
   const shortest = ranged ? " Where the FILE states a range for how long a step takes, the calendar draws its shortest length." : "";
@@ -123,7 +125,7 @@ function saysOf(trip, timed, ranged) {
  * more column, after those of the PERSONs, and each such step has its marks there, with
  * `nobody` on them. `begins` and `ends`
  * say whether the part holds the start and the end of its step. A bound is where the TRIP starts
- * or ends. `untimed` names the steps that have no time. `itinerary` says whether the steps are
+ * or ends. `untimed` names the steps that have no fixed start. `itinerary` says whether the steps are
  * the ITINERARY of the report.
  *
  * `report` is the report as JSON, where the page has one. `clash` on a mark holds the records
