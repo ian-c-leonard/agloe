@@ -816,7 +816,9 @@ def _world(
     """A world in which the unknowns in ``kind`` turn out well and the rest badly.
 
     With ``kind`` None, every unknown turns out well. ``longest`` gives every CONTINGENT duration
-    its longest value. ``pinned`` gives one unknown an exact value.
+    its longest value. A CONTROLLABLE duration has its shortest value either way: the planners
+    choose it, and whatever works with a longer value works with the shortest.
+    ``pinned`` gives one unknown an exact value.
     """
 
     def well(unknown: Unknown) -> bool:
@@ -838,8 +840,8 @@ def _world(
         else:
             fixed, free = None, well(Unknown("start", option.id))
         if duration is not None:
-            most: int | None = duration.longest
-            least = duration.longest if longest else duration.shortest
+            least, most = duration.in_a_plan()
+            least = most if longest else least
         else:
             most = value(Unknown("duration", option.id))
             least = most or 0
@@ -849,7 +851,8 @@ def _world(
     for way in file.ways:
         duration = file.duration(way.id)
         if duration is not None:
-            takes[way.id] = (duration.longest if longest else duration.shortest, duration.longest)
+            least, most = duration.in_a_plan()
+            takes[way.id] = (most if longest else least, most)
         else:
             most = value(Unknown("duration", way=way.id))
             takes[way.id] = (most or 0, most)

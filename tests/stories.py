@@ -63,6 +63,15 @@ def lasts_between(option: str, shortest: str, longest: str) -> Document:
     return {"id": f"{option}-length", "option": option, "contingent_duration": span}
 
 
+def lasts_as_chosen(
+    option: str, shortest: str | None = None, longest: str | None = None
+) -> Document:
+    """A CONTROLLABLE duration: the planners choose how long the OPTION takes."""
+    ends = {"shortest": shortest, "longest": longest}
+    span = {end: value for end, value in ends.items() if value is not None}
+    return {"id": f"{option}-length", "option": option, "controllable_duration": span}
+
+
 def cutoff(option: str, margin: str) -> Document:
     return {"id": f"{option}-cutoff", "option": option, "arrive_before_start": margin}
 

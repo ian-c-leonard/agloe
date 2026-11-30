@@ -53,12 +53,20 @@ export function clocksOf(zone) {
 /**
  * How long an OPTION or a WAY takes, as far as the FILE says. A length that the world decides
  * in a range is worded as a range, as the report words it, also where the two ends are the
- * same.
+ * same. So is one that the planners choose, and it names only the ends that set a limit: a
+ * shortest value of no time sets none, and nor does a longest value that is left out.
  */
 export function lasts(length) {
   if (length === null) return "The FILE does not say how long it takes.";
-  const { shortest, longest, contingent } = length;
-  return contingent ? `Takes between ${span(shortest)} and ${span(longest)}.` : `Takes ${span(shortest)}.`;
+  const { shortest, longest, contingent, controllable } = length;
+  if (!controllable) {
+    return contingent ? `Takes between ${span(shortest)} and ${span(longest)}.` : `Takes ${span(shortest)}.`;
+  }
+  if (longest === null) {
+    return shortest === 0 ? "Takes as long as the planners choose." : `Takes ${span(shortest)} or longer, as the planners choose.`;
+  }
+  if (shortest === 0) return `Takes ${span(longest)} or less, as the planners choose.`;
+  return `Takes between ${span(shortest)} and ${span(longest)}, as the planners choose.`;
 }
 
 /** A length of time as the report writes it: 45 min, 1 h, 2 h 30 min. */
