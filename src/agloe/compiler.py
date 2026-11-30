@@ -658,9 +658,10 @@ class _Search:
         self.zero = min([*fixed, *spans], default=0)
         room = sum(each.shortest for each in terms) + sum(each.margin or 0 for each in terms) + 1
         slowest = max([world.unlisted_takes, *(shortest for shortest, _ in world.takes.values())])
-        # Travel after each OPTION, and at each end of a path that the FILE gives an end.
+        # Travel after each OPTION, and at each end of a path that the FILE gives an end. A
+        # WANT gives a path an end only for a PERSON for whom it is a must.
         ends = any(isinstance(fact, StartsFrom) for fact in self.file.facts)
-        ends += any(want.ends_at is not None for want in self.file.wants)
+        ends += any(want.ends_at is not None and want.musts for want in self.file.wants)
         room += (len(options) + ends) * max(len(self.file.places), 1) * slowest
         self.room = room
         self.earliest, self.latest = -room, max([*fixed, *spans], default=0) - self.zero + room
@@ -1780,15 +1781,17 @@ class _Search:
         return meets
 
     def _keep_to_the_limits(self) -> None:
-        """Every limit is kept: no holder takes part in more OPTIONs that SATISFY the named WANT.
+        """Every limit is kept: nobody for whom it is a must takes part in more OPTIONs that
+        SATISFY the named WANT.
 
         An OPTION counts where it SATISFIES that WANT or nobody knows. An OPTION of an open
         pair counts where the solver chooses that it SATISFIES the WANT. Another OPTION for
-        the WANT, outside the FILE, is not counted: it is at most the holder's one.
+        the WANT, outside the FILE, is not counted: it is at most that PERSON's one.
         """
         model, file, world = self.model, self.file, self.world
         for want in file.wants:
-            if want.at_most is None:
+            # A limit that is a must for nobody limits nobody.
+            if want.at_most is None or not want.musts:
                 continue
             counted = want.at_most.of
             options = list(enumerate(file.options))
@@ -2105,9 +2108,9 @@ class _Search:
     def _has_to_end_at(self, person: str) -> list[str]:
         """Each PLACE where a PERSON's path has to end.
 
-        A WANT can ask its holders to end the TRIP at a PLACE. No path ends at two PLACEs, so
-        nothing works where two WANTs name different ones for a PERSON. A PERSON who does
-        nothing, with no FACT about where they start from, is where they have to end.
+        A WANT can ask those for whom it is a must to end the TRIP at a PLACE. No path ends at
+        two PLACEs, so nothing works where two WANTs name different ones for a PERSON. A PERSON
+        who does nothing, with no FACT about where they start from, is where they have to end.
         """
         wants = reference.has_to_end_at(self.file, person)
         asked = list(dict.fromkeys(want.ends_at or "" for want in wants))

@@ -343,8 +343,9 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
     """Every FACT the FILE leaves out that could help, in the order of the rules page.
 
     That an OPTION SATISFIES a WANT can help only where the WANT is a must for some PERSON,
-    and that it does not only where the WANT is a must-not for some PERSON. So only those are
-    listed. Where a FACT says a WANT's set is COMPLETE, nothing about the WANT is unknown.
+    and that it does not only where the WANT is a must-not for some PERSON or a limit that
+    is a must for some PERSON names it. So only those are listed. Where a FACT says a WANT's
+    set is COMPLETE, nothing about the WANT is unknown.
     That a PERSON has a CAPABILITY can help only where some OPTION requires it or might.
     A price and who pays can help only where somebody might have to pay for a place. So a
     price is listed only for an OFFER that ``for_sale`` gives, and who pays only for a PERSON
@@ -902,10 +903,13 @@ def _world(
     # counts for a must only where ``kind`` says it does, and against a must-not unless
     # ``kind`` says it does not. In the best case it does not: another OPTION meets every must
     # on a WANT whose set is not COMPLETE, and a COMPLETE set leaves nothing unknown.
+    # No OPTION delivers a WANT about the whole ITINERARY: no FACT says that one SATISFIES it,
+    # and nothing about that is unknown. So only the other WANTs are looked at.
     satisfies: set[tuple[str, str]] = set()
     might_satisfy: set[tuple[str, str]] = set()
+    delivered = [want for want in file.wants if want.delivered]
     for option in file.options:
-        for want in file.wants:
+        for want in delivered:
             pair = (option.id, want.id)
             said = file.says(*pair)
             if said is not None:
@@ -2030,10 +2034,11 @@ def _musts(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]])
 
 
 def _limits(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]]) -> list[Broken]:
-    """Every limit is kept: no holder takes part in more OPTIONs that SATISFY the named WANT.
+    """Every limit is kept: nobody for whom it is a must takes part in more OPTIONs that
+    SATISFY the named WANT.
 
     Where nobody knows whether an OPTION SATISFIES that WANT, it counts. Each OPTION counts
-    once, and only for a holder who takes part in it. Another OPTION for the named WANT,
+    once, and only for such a PERSON who takes part in it. Another OPTION for the named WANT,
     outside the FILE, is not counted: a PERSON takes part in it only where no listed OPTION
     meets their must, and then it is their one, which every limit allows. One Broken for
     each WANT with a limit, naming every holder who is over it in the FILE's order.

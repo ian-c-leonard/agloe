@@ -260,21 +260,21 @@
     },
     "want": {
       "title": "Want",
-      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, or a limit on how often its holders take part in what another WANT describes. Each holder is a PERSON with their own DEGREE OF WANT, and a WANT names each PERSON at most once. A WANT about the whole ITINERARY is a must for each holder.",
+      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, or a limit on how often the PERSONs for whom it is a must take part in what another WANT describes. Each holder is a PERSON with their own DEGREE OF WANT, and a WANT names each PERSON at most once. A WANT about the whole ITINERARY is a must for a holder or is at 0 for them.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name", "holders"],
       "if": { "required": ["itinerary"] },
       "then": {
         "properties": {
-          "holders": { "items": { "properties": { "degree": { "const": 10 } } } }
+          "holders": { "items": { "properties": { "degree": { "enum": [10, 0] } } } }
         }
       },
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "name": { "$ref": "#/$defs/name" },
         "itinerary": {
-          "description": "What the WANT asks of the whole ITINERARY: one of the two. `ends_at`: the holder ends the TRIP at this PLACE. `at_most`: the holder takes part in at most so many OPTIONs that SATISFY another WANT.",
+          "description": "What the WANT asks of the whole ITINERARY: one of the two. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT.",
           "oneOf": [
             { "$ref": "#/$defs/ending" },
             { "$ref": "#/$defs/limiting" }
@@ -291,8 +291,8 @@
             "properties": {
               "person": { "$ref": "#/$defs/id" },
               "degree": {
-                "description": "The DEGREE OF WANT. 10 makes the WANT a must for this PERSON, and -10 makes it a must-not.",
-                "enum": [10, -10]
+                "description": "The DEGREE OF WANT. 10 makes the WANT a must for this PERSON, and -10 makes it a must-not. 0 says that this PERSON does not mind: the WANT asks nothing of them. It is for a PERSON who said so, never for one who has not been asked.",
+                "enum": [10, 0, -10]
               }
             }
           }
@@ -311,7 +311,7 @@
     },
     "ending": {
       "title": "Ending",
-      "description": "What a WANT about where the TRIP ends asks: the holder ends the TRIP at this PLACE.",
+      "description": "What a WANT about where the TRIP ends asks: each PERSON for whom it is a must ends the TRIP at this PLACE.",
       "type": "object",
       "additionalProperties": false,
       "required": ["ends_at"],
@@ -321,7 +321,7 @@
     },
     "limiting": {
       "title": "Limiting",
-      "description": "What a WANT with a limit asks: the holder takes part in at most `times` OPTIONs that SATISFY the WANT `of`. That WANT is one of the FILE that an OPTION can deliver. At most no times is a must-not, so `times` is at least 1.",
+      "description": "What a WANT with a limit asks: each PERSON for whom it is a must takes part in at most `times` OPTIONs that SATISFY the WANT `of`. That WANT is one of the FILE that an OPTION can deliver. At most no times is a must-not, so `times` is at least 1.",
       "type": "object",
       "additionalProperties": false,
       "required": ["at_most"],

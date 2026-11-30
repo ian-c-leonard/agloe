@@ -99,7 +99,7 @@ class WayBothWays(TypedDict):
 
 class Holder(TypedDict):
     person: Id
-    degree: Literal[10, -10]
+    degree: Literal[10, 0, -10]
 
 
 class Range(TypedDict):

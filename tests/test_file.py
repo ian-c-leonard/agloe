@@ -473,8 +473,8 @@ def test_a_want_has_a_holder() -> None:
     assert problems(document).startswith("/wants/0/holders:")
 
 
-@pytest.mark.parametrize("degree", [9, 0, -9, 11, 10.5, "10", None, True])
-def test_a_degree_of_want_in_a_file_is_ten_or_minus_ten(degree: object) -> None:
+@pytest.mark.parametrize("degree", [9, 1, -1, -9, 11, 10.5, 0.5, "10", "0", None, True, False])
+def test_a_degree_of_want_in_a_file_is_ten_zero_or_minus_ten(degree: object) -> None:
     document = with_a_window_seat()
     document["wants"][0]["holders"][0]["degree"] = degree
     assert problems(document).startswith("/wants/0/holders/0/degree:")
@@ -576,6 +576,18 @@ def test_minus_ten_can_be_written_in_any_way_that_is_exactly_it(
     tmp_path: Path, degree: str
 ) -> None:
     assert read(written_with(tmp_path, degree, of="want")).wants[0].must_nots == ("alex",)
+
+
+@pytest.mark.parametrize("degree", ["0", "0.0", "-0.0", "0e5", "-0", "0E-7"])
+def test_zero_can_be_written_in_any_way_that_is_exactly_zero(tmp_path: Path, degree: str) -> None:
+    (want,) = read(written_with(tmp_path, degree, of="want")).wants
+    assert (want.musts, want.must_nots, want.indifferent) == ((), (), ("alex",))
+
+
+@pytest.mark.parametrize("degree", ["1e-400", "-1e-400", "0.0000000000000000000001"])
+def test_a_degree_of_want_is_not_rounded_to_zero(tmp_path: Path, degree: str) -> None:
+    with pytest.raises(FileError, match=r"/wants/0/holders/0/degree: .* is not one of"):
+        read(written_with(tmp_path, degree, of="want"))
 
 
 @pytest.mark.parametrize(
