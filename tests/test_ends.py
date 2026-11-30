@@ -12,6 +12,7 @@ from agloe.file import Duration, End, File, FileError, Start
 from agloe.reference import (
     Constraint,
     Itinerary,
+    Unknown,
     broken,
     broken_as_listed,
     worst_case,
@@ -302,6 +303,24 @@ def test_a_start_that_a_fixed_end_gives_is_a_fixed_time_for_a_limit() -> None:
     file = a_day(ENTRY, ends("lunch", 12), lasts("lunch", "PT4H"), decisions=(trip_ends(13),))
     beyond = answers._beyond(file)  # pyright: ignore[reportPrivateUsage]
     assert beyond == 5 * 3600 + 1
+    # The end itself is a fixed time too: here it is the latest, after a start at 8:00 am
+    # and a TRIP that starts at 7:00 am.
+    file = a_day(ENTRY, starts_at("lunch", 8), ends("lunch", 12), decisions=(trip_starts(7),))
+    assert answers._beyond(file) == 5 * 3600 + 1  # pyright: ignore[reportPrivateUsage]
+
+
+def test_no_report_asks_for_a_start_that_a_fixed_end_gives() -> None:
+    """Sam is LOCKed into lunch at 9:00 am, and nobody said how long it takes. The visit is
+    LOCKed too. It ends at noon and takes an hour, so its start is known, and the report
+    asks only about lunch."""
+    lunch = (starts_at("lunch", 9), cutoff("lunch", "PT0S"))
+    file = a_day(lasts("visit", "PT1H"), NOON, ENTRY, *lunch, decisions=WITH_LUNCH)
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    assert [[each.unknown for each in case] for case in found.missing] == [
+        [Unknown("duration", "lunch")]
+    ]
+    assert "The trip works if lunch takes 2 h or less." in report.as_text(file, found)
 
 
 # The page.
