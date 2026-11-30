@@ -1147,10 +1147,12 @@ def _carried(
 def _settles(file: File, itinerary: Itinerary, whole: CompleteFor) -> bool:
     """Whether this ITINERARY relies on the FACT that a WANT's set is COMPLETE.
 
-    It does where a PERSON for whom the WANT is a must-not takes part in an OPTION with no FACT
-    about the WANT. Only the COMPLETE set says that such an OPTION does not SATISFY it.
+    It does where a PERSON for whom the WANT is a must-not, or who has a limit on it, takes
+    part in an OPTION with no FACT about the WANT. Only the COMPLETE set says that such an
+    OPTION does not SATISFY it.
     """
     held_back = next(set(want.must_nots) for want in file.wants if want.id == whole.want)
+    held_back.update(person for limit in file.limits_on(whole.want) for person in limit.musts)
     return any(
         step.option is not None
         and file.satisfies(step.option, whole.want) is None

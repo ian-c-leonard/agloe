@@ -121,6 +121,15 @@ def ends_at(place: str, *persons: str, id: str = "ending") -> Document:
     return {"id": id, "name": id, "itinerary": {"ends_at": place}, "holders": holders}
 
 
+def at_most(times: int, of: str, *persons: str, id: str | None = None) -> Document:
+    """A WANT with a limit, as a must for these PERSONs: at most so many OPTIONs that
+    SATISFY another WANT."""
+    holders = [{"person": person, "degree": 10} for person in persons]
+    limit = {"at_most": {"times": times, "of": of}}
+    name = id or f"few-{of}"
+    return {"id": name, "name": name, "itinerary": limit, "holders": holders}
+
+
 def trip_starts(hour: int, minute: int = 0) -> Document:
     """A DECISION about when the TRIP starts."""
     return {"id": "trip-start", "trip_starts_at": at(hour, minute)}

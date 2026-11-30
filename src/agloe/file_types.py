@@ -101,6 +101,15 @@ class Ending(TypedDict):
     ends_at: Id
 
 
+class Limit(TypedDict):
+    times: int
+    of: Id
+
+
+class Limiting(TypedDict):
+    at_most: Limit
+
+
 class Holder(TypedDict):
     person: Id
     degree: Literal[10, -10]
@@ -109,7 +118,7 @@ class Holder(TypedDict):
 class Want(TypedDict):
     id: Id
     name: Name
-    itinerary: NotRequired[Ending]
+    itinerary: NotRequired[Ending | Limiting]
     holders: list[Holder]
 
 

@@ -41,6 +41,7 @@ from agloe.answers import (
     with_no_terms,
 )
 from agloe.file import (
+    AtMost,
     Booking,
     Cap,
     Complete,
@@ -523,6 +524,14 @@ def _to_buy(file: File, report: Report) -> dict[tuple[str, str, str | None, bool
             if_needed = right_needed(file, cover) is None
             buyers.setdefault((cover.option, cover.by, cover.budget, if_needed), []).append(cover)
     return buyers
+
+
+def _limit(file: File, limit: AtMost) -> str:
+    """What a limit allows, in words: at most 2 OPTIONs that SATISFY a museum visit."""
+    options = (
+        "1 OPTION that SATISFIES" if limit.times == 1 else f"{limit.times} OPTIONs that SATISFY"
+    )
+    return f"at most {options} {_want(file, limit.of)}"
 
 
 def _ends_with_their_other_fact(file: File, records: tuple[str, ...]) -> list[tuple[str, str]]:
@@ -1148,7 +1157,9 @@ def _clash(file: File, bet: Bet) -> str:
         does = f"take part in {_name(file, lock.option)}"
     else:
         want = next(each for each in file.wants if each.id == bet.record)
-        if want.ends_at is None:
+        if want.at_most is not None:
+            does = f"keep to {_limit(file, want.at_most)}"
+        elif want.ends_at is None:
             does = f"take part in an OPTION that SATISFIES {_want(file, want.id)}"
         else:
             does = f"end the TRIP at {_names(file.places)[want.ends_at]}"
@@ -2190,6 +2201,8 @@ def _record(file: File, clock: Clock, record: str) -> str:
             if persons
         ]
         asked = f"{_want(file, found.id)} is {' and '.join(said)}"
+        if found.at_most is not None:
+            return f"{asked}: to take part in {_limit(file, found.at_most)}"
         if found.ends_at is None:
             return asked
         return f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"
