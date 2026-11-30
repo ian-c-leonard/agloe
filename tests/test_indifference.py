@@ -288,7 +288,7 @@ def with_some_at_zero(rng: Random, file: File) -> File:
         )
     limits: list[Want] = []
     for want in wants:
-        if want.delivered and rng.random() < 0.8:
+        if want.delivered and rng.random() < 0.8 and people:
             holders = tuple(rng.sample(people, rng.randrange(1, len(people) + 1)))
             others = tuple(
                 person for person in people if person not in holders and rng.random() < 0.5
@@ -298,7 +298,7 @@ def with_some_at_zero(rng: Random, file: File) -> File:
             if rng.random() < 0.2:
                 holders, others = (), holders
             limits.append(Want(name, name, holders, (), None, limit, others))
-    if rng.random() < 0.5:
+    if rng.random() < 0.5 and file.places and people:
         place = rng.choice(file.places).id
         some = tuple(rng.sample(people, rng.randrange(1, len(people) + 1)))
         limits.append(Want("idle-end", "idle-end", (), (), place, None, some))
@@ -309,7 +309,8 @@ def with_nobody_at_zero(file: File) -> File:
     """The same FILE with each holder at 0 left out.
 
     A WANT about the whole ITINERARY that is then a must for nobody is left out with them:
-    no FACT and no other WANT names it.
+    no FACT and no other WANT names it. A WANT that an OPTION can deliver stays, with no
+    holder where all were at 0, as a WANT that a report has taken away does.
     """
     kept = [want for want in file.wants if want.delivered or want.musts]
     return replace(file, wants=tuple(replace(want, indifferent=()) for want in kept))
@@ -318,7 +319,7 @@ def with_nobody_at_zero(file: File) -> File:
 def test_both_checkers_agree_on_trips_with_holders_at_zero() -> None:
     rng = Random(20261141)
     answered: set[Answer] = set()
-    at_zero = nobody_must = counted = conflicts = idle = 0
+    at_zero = nobody_must = counted = conflicts = idle_limits = idle_ends = 0
     for number in range(1000):
         plain = random_trip(
             rng,
@@ -337,7 +338,9 @@ def test_both_checkers_agree_on_trips_with_holders_at_zero() -> None:
         without = with_nobody_at_zero(file)
         assert answers.check(without) == found
         assert compiler.check(without) == found
-        idle += len(without.wants) < len(file.wants)
+        gone = [want for want in file.wants if want not in without.wants and not want.musts]
+        idle_limits += any(want.at_most is not None for want in gone)
+        idle_ends += any(want.ends_at is not None for want in gone)
         answered.add(found.answer)
         at_zero += any(want.indifferent for want in file.wants)
         free = {
@@ -359,13 +362,14 @@ def test_both_checkers_agree_on_trips_with_holders_at_zero() -> None:
             conflicts += 1
     assert answered == set(Answer)
     # Of the 1,000 trips, 823 have a holder at 0. In 206 nobody must have some WANT or must
-    # not have it, in 127 a limit counts such a WANT, and 6 conflicts hold such a limit. 600
-    # have a WANT about the whole ITINERARY that is a must for nobody.
+    # not have it, in 127 a limit counts such a WANT, and 6 conflicts hold such a limit. 198
+    # have a limit that is a must for nobody, and 502 an end of the TRIP that is.
     assert at_zero > 750
     assert nobody_must > 170
     assert counted > 100
     assert conflicts > 3
-    assert idle > 500
+    assert idle_limits > 150
+    assert idle_ends > 420
 
 
 # The words.

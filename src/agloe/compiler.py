@@ -1790,7 +1790,8 @@ class _Search:
         """
         model, file, world = self.model, self.file, self.world
         for want in file.wants:
-            if want.at_most is None:
+            # A limit that is a must for nobody limits nobody.
+            if want.at_most is None or not want.musts:
                 continue
             counted = want.at_most.of
             options = list(enumerate(file.options))

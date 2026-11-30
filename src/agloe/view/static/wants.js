@@ -58,8 +58,8 @@ function wholeOf(want) {
  * view sends none.
  *
  * Each WANT has its name, for whom it is a must or a must-not and who does not mind it
- * (`holds`), what it says of the end of the TRIP (`ends`), and whether its OPTIONs are all
- * that SATISFY it (`whole`). Each of
+ * (`holds`), a sentence that says so where it is about the whole ITINERARY (`ends`), and
+ * whether its OPTIONs are all that SATISFY it (`whole`). Each of
  * its `options` has its name, what the FILE says of it (`says`), who takes part (`takes`), and
  * the `step` of the TRIP that it is, where the calendar holds it.
  *
