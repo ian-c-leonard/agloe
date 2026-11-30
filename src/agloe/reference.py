@@ -381,9 +381,10 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
     ]
     out: list[Unknown] = []
     for option in file.options:
-        if file.start(option.id) is None:
+        # A fixed end gives the start or the duration that no FACT of that kind states.
+        if file.start_given(option.id) is None:
             out.append(Unknown("start", option.id))
-        if file.duration(option.id) is None:
+        if file.duration_given(option.id) is None:
             out.append(Unknown("duration", option.id))
         if file.cutoff(option.id) is None:
             out.append(Unknown("cutoff", option.id))
@@ -839,8 +840,10 @@ def _world(
 
     terms: dict[str, Terms] = {}
     for option in file.options:
-        start = file.start(option.id)
-        duration = file.duration(option.id)
+        # A fixed end gives the start or the duration that no FACT of that kind states:
+        # the one follows from the end and the other.
+        start = file.start_given(option.id)
+        duration = file.duration_given(option.id)
         cutoff = file.cutoff(option.id)
         windows: tuple[Window, ...] = ()
         chosen = None

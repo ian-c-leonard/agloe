@@ -323,10 +323,14 @@ def test_an_option_with_windows_says_them_as_the_report_does() -> None:
         (shown,) = all_options([sent], [found], [words])
         museum = next(option for option in shown["options"] if option["id"] == "museum")
         sent_museum = next(option for option in sent["options"] if option["id"] == "museum")
-        assert (sent_museum["start"], sent_museum["any_time"]) == (None, False)
-        assert sent_museum["windows"]
-        when = museum["when"]
         assert " Times are on the clocks of America/Chicago." in shown["says"]
+        # Some of these FILEs state when the visit ends, and no window.
+        if not sent_museum["windows"]:
+            continue
+        assert (sent_museum["start"], sent_museum["any_time"]) == (None, False)
+        # A fixed end comes after the window, in a sentence of its own.
+        when = museum["when"].split(" Ends at ")[0]
+        assert (when == museum["when"]) is (sent_museum["end"] is None)
         # The report names the OPTION and goes on in the same words. A report that lists
         # no FACT has no such line.
         lines = [line.strip() for line in words.splitlines()]
@@ -474,7 +478,7 @@ def test_every_example_shows_its_options_in_the_words_of_the_report() -> None:
         [found for _, found, _ in asked],
         [words for _, _, words in asked],
     )
-    starts = lengths = margins = 0
+    starts = lengths = margins = ends = 0
     for path, (sent, _, words), each in zip(FILES, asked, shown, strict=True):
         file = read(path)
         name = f"{path.parent.name}/{path.stem}"
@@ -487,9 +491,14 @@ def test_every_example_shows_its_options_in_the_words_of_the_report() -> None:
             # Where the report has a line about this OPTION's start, its length or how early
             # to be there, the page says the same of it.
             called = option["name"]
+            # A fixed end has a sentence of its own, after what the card says of the start.
+            when, _, ended = option["when"].partition(" Ends at ")
             if f": {called} starts at " in words:
                 starts += 1
-                assert f": {called} s{option['when'][1:-1]}" in words, name
+                assert f": {called} s{when[1:-1]}" in words, name
+            if f": {called} ends at " in words:
+                ends += 1
+                assert f": {called} ends at {ended.split('. ')[0].removesuffix('.')}" in words, name
             if f": {called} takes " in words and option["takes"].startswith("Takes"):
                 lengths += 1
                 assert f": {called} t{option['takes'][1:-1]}" in words, name
@@ -502,3 +511,5 @@ def test_every_example_shows_its_options_in_the_words_of_the_report() -> None:
                 else:
                     assert ": nobody has to be at " in words, name
     assert min(starts, lengths, margins) > 20
+    # Two examples state a fixed end.
+    assert ends >= 2
