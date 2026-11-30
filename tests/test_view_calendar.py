@@ -36,6 +36,7 @@ from tests.stories import (
     every_transfer,
     every_use,
     lasts,
+    lasts_as_chosen,
     lasts_between,
     lies_at,
     lock,
@@ -546,6 +547,70 @@ def test_a_trip_with_no_report_has_a_calendar_of_what_is_locked_and_says_so() ->
     with_none = calendar(sent_for(file, Report(Answer.INFEASIBLE)))
     assert with_none["says"] == ONLY_LOCKS + CHICAGO
     assert laid["days"] == with_none["days"]
+
+
+def test_a_locked_step_says_that_the_planners_choose_how_late_it_ends() -> None:
+    """A LOCK names Alex for a visit at 10:00 am, and the planners choose how long it takes.
+    Before a report, the calendar draws the visit at its shortest length. Its mark says how
+    late the visit can end, and that this is the planners' choice. Where the FILE states no
+    longest length, it says that the visit can end later, with no time. A length that the
+    world decides is worded as before."""
+
+    def mark_of(length: dict[str, Any]) -> tuple[str, str | None]:
+        file = trip(
+            ["alex"],
+            ["museum"],
+            [stays("visit", "museum")],
+            [starts_at("visit", 10), length],
+            [lock("visit", "alex")],
+        )
+        sent = shown(file)
+        assert sent is not None
+        laid = calendar(cast("Trip", sent))
+        assert laid["itinerary"] is None
+        (mark,) = laid["days"][0]["marks"]
+        # A mark that can end later has a dashed edge at its end.
+        assert mark["ends"] is (mark["late"] is None)
+        return mark["when"], mark["late"]
+
+    chosen = "as the planners choose"
+    assert mark_of(lasts_as_chosen("visit", "PT1H", "PT3H")) == (
+        "10:00 am to 11:00 am",
+        f"or as late as 1:00 pm, {chosen}",
+    )
+    assert mark_of(lasts_as_chosen("visit", "PT1H")) == (
+        "10:00 am to 11:00 am",
+        f"or later, {chosen}",
+    )
+    assert mark_of(lasts_as_chosen("visit", None, "PT3H")) == (
+        "10:00 am to 10:00 am",
+        f"or as late as 1:00 pm, {chosen}",
+    )
+    # A shortest length of no time sets no limit: the visit takes as long as they choose.
+    assert mark_of(lasts_as_chosen("visit", "PT0S")) == (
+        "10:00 am to 10:00 am",
+        f"or later, {chosen}",
+    )
+    # One length is no choice, and a range in which the world decides is not the planners'.
+    assert mark_of(lasts_as_chosen("visit", "PT1H", "PT1H")) == ("10:00 am to 11:00 am", None)
+    assert mark_of(lasts("visit", "PT1H")) == ("10:00 am to 11:00 am", None)
+    assert mark_of(lasts_between("visit", "PT1H", "PT3H")) == (
+        "10:00 am to 11:00 am",
+        "or as late as 1:00 pm",
+    )
+
+
+def test_a_step_of_a_plan_has_the_length_that_the_plan_chose() -> None:
+    """The museum visit takes between one hour and three, as the planners choose, and the plan
+    has it take one hour. Its mark says no more than that: the plan has chosen."""
+    sent, found = with_its_report(EXAMPLES / "opening-hours" / "one-to-three-hours.json")
+    assert found["controllable"] == ["museum"]
+    laid = calendar(sent, found)
+    assert laid["itinerary"] is True
+    (mark,) = [
+        each for day in laid["days"] for each in day["marks"] if each["name"] == "Museum visit"
+    ]
+    assert (mark["when"], mark["late"], mark["ends"]) == ("11:00 am to 12:00 pm", None, True)
 
 
 def test_a_calendar_with_no_day_says_that_it_marks_a_step_with_no_time(tmp_path: Path) -> None:

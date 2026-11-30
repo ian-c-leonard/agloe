@@ -154,6 +154,18 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
   const needed = casesIn(report);
 
   // ---- each step in words
+  // How a step can end later than the calendar draws it. Where the world decides how long
+  // it takes, it can end as late as its longest length has it. So can a step that a LOCK
+  // names and whose length the planners choose: the words say that it is their choice,
+  // and where the FILE states no longest length, that it can end later with no limit. A
+  // step of a plan has the length that the plan chose.
+  const lengthOf = new Map(trip.options.map((each) => [each.id, each.length]));
+  const later = (step, at) => {
+    const length = step.option === null ? null : (lengthOf.get(step.option) ?? null);
+    const theirs = length !== null && length.controllable;
+    if (step.latest !== null) return `or as late as ${clock(step.latest, at)}${theirs ? ", as the planners choose" : ""}`;
+    return theirs && !trip.itinerary && step.end !== null && length.longest === null ? "or later, as the planners choose" : null;
+  };
   const steps = trip.steps.map((step, n) => {
     // A WAY always has somebody on it. An OPTION of a plan can have nobody of the TRIP in it.
     const nobody = step.option !== null && !step.persons.length;
@@ -177,13 +189,13 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
       who: names(columns),
       where: step.from === step.to ? place.get(step.from) : `${place.get(step.from)} to ${place.get(step.to)}`,
       when: step.start === null ? null : `${clock(step.start)} to ${step.end === null ? "an unknown time" : clock(step.end, step.start)}`,
-      late: step.latest === null ? null : `or as late as ${clock(step.latest, step.start)}`,
+      late: later(step, step.start),
       // The same times as the column of one date reads them: a time has its date where that
       // is not the date of the column. On the day a step starts, these are the words above,
       // which are the report's. On a later day, the mark says when the step started.
       on: (date) => ({
         when: `${clock(step.start, { at: date })} to ${step.end === null ? "an unknown time" : clock(step.end, { at: date })}`,
-        late: step.latest === null ? null : `or as late as ${clock(step.latest, { at: date })}`,
+        late: later(step, { at: date }),
       }),
       stateOf: (at) => (step.option === null ? "way" : locked.has(at) ? "locked" : "planned"),
     };
