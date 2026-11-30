@@ -21,7 +21,7 @@
 // starts, how tall it is, whose columns it spans, and what its words are.
 
 import { casesAbout, casesIn, findsOf, listed, optionsOf, ruledOut, saidOf, someone, whyOf } from "./named.js";
-import { clock, clocksOf, dateName, lasts } from "./times.js";
+import { clock, clocksOf, dateName, takes } from "./times.js";
 
 const DAY = 24 * 60 * 60; // seconds
 const ROOM = 20 * 60; // seconds of room above the first step of a day and below the last
@@ -104,9 +104,9 @@ function saysOf(trip, timed, ranged) {
   const why = trip.itinerary === null ? "The page has no report on this FILE yet" : "The report shows no ITINERARY";
   if (!trip.steps.length) return `${why}, and no LOCK names an OPTION.${empty}`;
   if (!timed) return `${why}, and the FILE gives no time to the OPTIONs that a LOCK names.${empty}`;
-  // A step that can take longer than the calendar draws it: the world decides its length,
-  // or the planners choose it.
-  const shortest = ranged ? " A step that can take longer is drawn at its shortest length." : "";
+  // The FILE states a range for the length of a step: the world decides in it, or the
+  // planners choose in it. A step of unknown length is drawn too, and has no shortest one.
+  const shortest = ranged ? " Where the FILE states a range for how long a step takes, the calendar draws its shortest length." : "";
   return `${why}. The calendar holds only the OPTIONs that a LOCK names, at the times the FILE states.${shortest}${more}`;
 }
 
@@ -168,7 +168,7 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
   const later = (step, at) => {
     const length = step.option === null ? null : (lengthOf.get(step.option) ?? null);
     if (length === null || !length.controllable) return step.latest === null ? null : `or as late as ${clock(step.latest, at)}`;
-    return trip.itinerary || length.longest === length.shortest ? null : `at its shortest length. ${lasts(length)}`;
+    return trip.itinerary || length.longest === length.shortest ? null : `at its shortest length: it ${takes(length)}`;
   };
   const steps = trip.steps.map((step, n) => {
     // A WAY always has somebody on it. An OPTION of a plan can have nobody of the TRIP in it.

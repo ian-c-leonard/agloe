@@ -556,7 +556,10 @@ def test_a_locked_step_whose_length_the_planners_choose_is_drawn_at_its_shortest
     end: whether a longer visit fits the TRIP is for the COMPILER to say. The caption says
     that such a step is drawn at its shortest length. A length that the world decides is
     worded as before."""
-    drawn_so = " A step that can take longer is drawn at its shortest length."
+    drawn_so = (
+        " Where the FILE states a range for how long a step takes, the calendar draws its"
+        " shortest length."
+    )
 
     def mark_of(length: dict[str, Any]) -> tuple[str, str | None]:
         file = trip(
@@ -576,23 +579,23 @@ def test_a_locked_step_whose_length_the_planners_choose_is_drawn_at_its_shortest
         assert (drawn_so in laid["says"]) is (mark["late"] is not None)
         return mark["when"], mark["late"]
 
-    at_least = "at its shortest length. "
+    at_least = "at its shortest length: it "
     assert mark_of(lasts_as_chosen("visit", "PT1H", "PT3H")) == (
         "10:00 am to 11:00 am",
-        f"{at_least}Takes between 1 h and 3 h, as the planners choose.",
+        f"{at_least}takes between 1 h and 3 h, as the planners choose",
     )
     assert mark_of(lasts_as_chosen("visit", "PT1H")) == (
         "10:00 am to 11:00 am",
-        f"{at_least}Takes 1 h or longer, as the planners choose.",
+        f"{at_least}takes 1 h or longer, as the planners choose",
     )
     assert mark_of(lasts_as_chosen("visit", None, "PT3H")) == (
         "10:00 am to 10:00 am",
-        f"{at_least}Takes 3 h or less, as the planners choose.",
+        f"{at_least}takes 3 h or less, as the planners choose",
     )
     # A shortest length of no time sets no limit: the visit takes as long as they choose.
     assert mark_of(lasts_as_chosen("visit", "PT0S")) == (
         "10:00 am to 10:00 am",
-        f"{at_least}Takes as long as the planners choose.",
+        f"{at_least}takes as long as the planners choose",
     )
     # One length is no choice, and a range in which the world decides is not the planners'.
     assert mark_of(lasts_as_chosen("visit", "PT1H", "PT1H")) == ("10:00 am to 11:00 am", None)
@@ -626,11 +629,39 @@ def test_a_locked_step_names_no_later_end_that_the_trip_rules_out() -> None:
     assert (visit["name"], visit["when"]) == ("visit", "10:00 am to 11:00 am")
     assert (
         visit["late"]
-        == "at its shortest length. Takes between 1 h and 3 h, as the planners choose."
+        == "at its shortest length: it takes between 1 h and 3 h, as the planners choose"
     )
     assert (tour["name"], tour["when"], tour["late"]) == ("tour", "11:00 am to 12:00 pm", None)
     assert "1:00 pm" not in json.dumps(laid)
-    assert "drawn at its shortest length" in laid["says"]
+    assert "the calendar draws its shortest length" in laid["says"]
+    # The tour has no length in the FILE. The calendar draws it too, half an hour tall, and
+    # the caption speaks only of a range that the FILE states: the visit's.
+    file = trip(
+        ["alex"],
+        ["museum"],
+        [stays("visit", "museum"), stays("tour", "museum")],
+        [starts_at("visit", 10), lasts_as_chosen("visit", "PT1H", "PT3H"), starts_at("tour", 11)],
+        [lock("visit", "alex"), lock("tour", "alex")],
+    )
+    sent = shown(file)
+    assert sent is not None
+    laid = calendar(cast("Trip", sent))
+    visit, tour = laid["days"][0]["marks"]
+    assert (tour["when"], tour["late"]) == ("11:00 am to an unknown time", None)
+    assert visit["late"] is not None
+    assert "Where the FILE states a range for how long a step takes" in laid["says"]
+    assert "can take longer" not in laid["says"]
+    # With no range in the FILE, the caption says nothing of it.
+    file = trip(
+        ["alex"],
+        ["museum"],
+        [stays("tour", "museum")],
+        [starts_at("tour", 11)],
+        [lock("tour", "alex")],
+    )
+    sent = shown(file)
+    assert sent is not None
+    assert "shortest length" not in calendar(cast("Trip", sent))["says"]
     # With no time for the visit, the calendar does not draw it, and its caption says nothing
     # of how such a step is drawn.
     file = trip(
