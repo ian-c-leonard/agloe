@@ -561,12 +561,22 @@ const shownAs = (lock, option) => ({ view: state.view, option: option.id, name: 
 /** Whether these two are one LOCK, shown in one way. */
 const sameLock = (one, other) => ["view", "option", "name", "id", "says"].every((each) => one[each] === other[each]);
 
-/** Put the question away where the page no longer shows its LOCK as it was, and say so. */
-function unask() {
+/**
+ * Put the question away: the page asks no more, and the box closes, in one step. A
+ * question that is asked again at once is a new one. The keyboard goes back to the button
+ * of that LOCK, where the page still draws it. This gives the id of the LOCK.
+ */
+function putAway() {
   const { id } = asking;
   asking = null;
   part("back").close();
-  tell(`The page no longer shows LOCK ${id} as it was. Nothing was sent.`, state.view);
+  lockOf(id)?.querySelector("button").focus();
+  return id;
+}
+
+/** Put the question away where the page no longer shows its LOCK as it was, and say so. */
+function unask() {
+  tell(`The page no longer shows LOCK ${putAway()} as it was. Nothing was sent.`, state.view);
 }
 
 /** A box for what the page offers to decide: it is there only while the page says "Editing". */
@@ -1187,27 +1197,24 @@ document.querySelector("main").addEventListener("click", (event) => {
 // nothing. The question closes as it is sent. "Keep it" and the Escape key close it, and
 // nothing is sent.
 part("back-why").addEventListener("input", offer);
-// A reason that was kept for this LOCK goes with its question.
-const forget = () => {
-  if (kept !== null && asking !== null && sameLock(kept, asking)) kept = null;
+// The person puts the question away. A reason that was kept for this LOCK goes with it.
+const dismiss = () => {
+  if (asking === null) return;
+  if (kept !== null && sameLock(kept, asking)) kept = null;
+  putAway();
 };
-part("back-keep").addEventListener("click", () => {
-  forget();
-  part("back").close();
+part("back-keep").addEventListener("click", dismiss);
+// The Escape key. The page closes the box itself, so that it asks no more from that moment.
+part("back").addEventListener("cancel", (event) => {
+  event.preventDefault();
+  dismiss();
 });
-part("back").addEventListener("cancel", forget);
 part("back-send").addEventListener("click", () => {
   if (asking === null) return;
   const decision = { undoes: asking.id, why: part("back-why").value };
   kept = { ...asking, why: decision.why };
-  part("back").close();
+  putAway();
   send(decision);
-});
-part("back").addEventListener("close", () => {
-  const was = asking;
-  asking = null;
-  // The keyboard goes back to the button of that LOCK, where the page still draws it.
-  if (was !== null) lockOf(was.id)?.querySelector("button").focus();
 });
 
 const view = new EventSource("events");

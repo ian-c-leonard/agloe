@@ -3064,6 +3064,15 @@ def test_a_person_adds_a_lock_on_the_page_and_takes_it_back(
         assert box.is_hidden()
         ask.click()
         assert why.input_value() == ""
+        # A question that is put away and asked again in one moment is a new question:
+        # the box is open, and its button sends.
+        page.evaluate(
+            """() => {
+              document.getElementById("back-keep").click();
+              document.querySelector('[aria-label="Take it back: lock-blue-line"]').click();
+            }"""
+        )
+        assert box.is_visible()
         why.fill('We take a cab  instead: the "L" is closed.')
         assert lacks.text_content() == ""
         # Enter in the field sends nothing: only the button that says so takes the LOCK back.
