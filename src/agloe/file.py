@@ -1376,6 +1376,11 @@ def _zone_names() -> frozenset[str]:
 
 
 @cache
+def is_a_time_zone(name: str) -> bool:
+    """Whether this is the name of a time zone in the time-zone database pinned with Agloe."""
+    return name in _zone_names()
+
+
 def _zone(name: str) -> ZoneInfo:
     with resources.files("tzdata.zoneinfo").joinpath(*name.split("/")).open("rb") as data:
         return ZoneInfo.from_file(data, key=name)
@@ -2009,7 +2014,8 @@ def load(document: object) -> File:
                 f"{where}: {end.option} has a fixed end, so it has a fixed start and no FACT"
                 " about its duration, or an exact duration and no FACT about its start"
             )
-        elif real and start is not None and start.at is not None and end.at < start.at:
+        # A problem of its own, whatever else the FILE states of the OPTION.
+        if real and start is not None and start.at is not None and end.at < start.at:
             problems.append(f"{where}: the fixed end is before the fixed start")
     # A COMPLETE set of rights and the OFFERs for its OPTION have to say the same thing. A
     # set for the PERSONs names the OFFERs for PERSONs, and a set for an OBJECT names the

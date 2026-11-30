@@ -95,6 +95,7 @@ from agloe.file import (
     TripStart,
     Unwritable,
     comes_twice,
+    is_a_time_zone,
     local,
 )
 from agloe.names import seen_as
@@ -1350,20 +1351,25 @@ def _moment_of(time: dict[str, str | None], zone: str) -> int | None:
 
     None where they never show it, as in the hour that they skip when they go forward.
     None where they show it twice and the time does not give its offset from UTC, and
-    where the offset that it gives is not one that the clocks have at that time.
+    where the offset that it gives is not one that the clocks have at that time. None for
+    a time zone that the time-zone database pinned with Agloe does not have.
     """
+    if not is_a_time_zone(zone):
+        return None
     there = datetime.strptime(cast("str", time["at"]), "%Y-%m-%dT%H:%M:%S")
     as_utc = round((there - datetime(1970, 1, 1)).total_seconds())
     moments: dict[str, int] = {}
-    try:
-        # The offset of the clocks changes by less than a day, so one of these has it.
-        for near in (as_utc - 86400, as_utc, as_utc + 86400):
+    # The offset of the clocks changes by less than a day, so one of these has it. Each is
+    # tried by itself: at either end of the years that can be written, one of them is no
+    # time at all.
+    for near in (as_utc - 86400, as_utc, as_utc + 86400):
+        try:
             ahead = local(near, zone).utcoffset() or timedelta()
             moment = as_utc - round(ahead.total_seconds())
             if local(moment, zone).replace(tzinfo=None) == there:
                 moments[reports.offset_from_utc(ahead)] = moment
-    except KeyError, OverflowError, ValueError:
-        return None  # no such time zone, or a time that no clock can show
+        except Unwritable:
+            continue
     if time["offset"] is not None:
         return moments.get(time["offset"])
     return next(iter(moments.values())) if len(moments) == 1 else None

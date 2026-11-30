@@ -21,15 +21,21 @@ from agloe.reference import (
     itineraries,
     worst_case,
 )
+from agloe.view import trip as trip_py
 from tests.stories import (
     any_time,
     at,
     cutoff,
     ends,
+    every,
     lasts,
     lasts_as_chosen,
     lasts_between,
+    must,
+    satisfies,
     starts_at,
+    stays,
+    trip,
     trip_ends,
     trip_starts,
     window,
@@ -99,6 +105,11 @@ def test_a_mistake_in_another_fact_is_no_problem_of_the_fixed_end() -> None:
         a_day(any_time("visit"), {**starts_at("visit", 10), "id": "again"}, NOON)
     assert refused.value.problems[0] == "/facts/1: another FACT already states this about visit"
     assert refused.value.problems[1].startswith("/facts/2: visit has a fixed end, so it has")
+    # An end before the start is a problem of its own, whatever else is wrong.
+    with pytest.raises(FileError) as refused:
+        a_day(starts_at("visit", 13), lasts("visit", "PT1H"), NOON)
+    assert len(refused.value.problems) == 2
+    assert refused.value.problems[1] == "/facts/2: the fixed end is before the fixed start"
     # A fixed end of no OPTION of the FILE has that one problem.
     with pytest.raises(FileError) as refused:
         a_day({"id": "show-end", "option": "show", "ends_at": at(12)})
@@ -283,6 +294,22 @@ def test_the_check_of_a_conflict_notices_a_record_that_is_missing_or_to_spare() 
     assert is_one_conflict(file, conflict)
     assert not is_one_conflict(file, conflict[:-1])
     assert not is_one_conflict(file, (*conflict, "visit-cutoff"))
+    # A WANT is a record of a conflict too. Seeing the tower is a must for Sam, only the
+    # visit delivers it, and the visit ends after the TRIP.
+    facts = [starts_at("visit", 10), NOON, ENTRY, satisfies("visit", "see"), every("see")]
+    needed = trip(
+        ["sam"],
+        ["tower"],
+        [stays("visit", "tower")],
+        facts,
+        [trip_ends(11, 30)],
+        wants=[must("see", "sam")],
+    )
+    found = checked(needed)
+    assert found.answer is Answer.INFEASIBLE
+    assert "see" in found.conflict
+    assert is_one_conflict(needed, found.conflict)
+    assert not is_one_conflict(needed, tuple(each for each in found.conflict if each != "see"))
 
 
 def cannot_work(left: Remaining) -> bool:
@@ -363,7 +390,7 @@ def test_every_conflict_with_a_fixed_end_is_enough_and_has_no_record_to_spare() 
     A record that is taken away leaves a fixed end with nothing to say where it was the
     other FACT of the two."""
     rng = Random(20261137)
-    conflicts = with_both = 0
+    conflicts = 0
     for _ in range(300):
         plain = random_trip(rng, 0, with_ways=0.5, with_wants=0.4, with_times=0.8, with_windows=0.3)
         file = with_fixed_ends(rng, plain, how_often=1)
@@ -376,13 +403,16 @@ def test_every_conflict_with_a_fixed_end_is_enough_and_has_no_record_to_spare() 
             fact for fact in file.facts if isinstance(fact, End) and fact.id in found.conflict
         ]
         conflicts += bool(ends_in_it)
-        both = report._ends_with_their_other_fact(file, found.conflict)  # pyright: ignore[reportPrivateUsage]
-        with_both += bool(both)
-        assert ("A fixed end counts only together" in report.as_text(file, found)) is bool(both)
-    # Here 33 conflicts hold a fixed end. Each holds the other FACT of that end too: alone,
-    # the end has nothing to say, so it is never one of the records that rule a plan out.
+        # The other FACT of each such end is in the conflict too: alone, the end has nothing
+        # to say, so it is never one of the records that rule a plan out.
+        for end in ends_in_it:
+            other = file.start(end.option) or file.duration(end.option)
+            assert other is not None and other.id in found.conflict
+        assert ("A fixed end counts only together" in report.as_text(file, found)) is bool(
+            ends_in_it
+        )
+    # Here 34 conflicts hold a fixed end.
     assert conflicts > 25
-    assert with_both == conflicts
 
 
 # The words.
@@ -632,6 +662,32 @@ def test_the_page_counts_the_seconds_by_the_clocks_of_the_zone_where_no_offset_i
     no_time = {"shortest": 0, "longest": 0, "contingent": False, "controllable": False}
     assert not changed(end={"at": "2027-03-14T02:30:00", "offset": "UTC-5"})
     assert not changed(end={"at": "2027-03-14T02:30:00", "offset": "UTC-5"}, length=no_time)
+
+
+def test_the_page_counts_the_seconds_at_either_end_of_the_years_that_can_be_written() -> None:
+    """A visit from 10:00 am to 11:00 am in UTC, on the first day of the year 0001 and on
+    the last day of the year 9999. A day earlier or a day later is no time at all."""
+    for day in ("0001-01-01", "9999-12-31"):
+        facts = [
+            {"id": "visit-time", "option": "visit", "starts_at": f"{day}T10:00:00+00:00[UTC]"},
+            {"id": "visit-end", "option": "visit", "ends_at": f"{day}T11:00:00+00:00[UTC]"},
+            ENTRY,
+        ]
+        file = a_day(*facts)
+        start = {"at": f"{day}T10:00:00", "offset": None}
+        end = {"at": f"{day}T11:00:00", "offset": None}
+        assert trip_py._seconds_between(start, end, "UTC") == 3600  # pyright: ignore[reportPrivateUsage]
+        sent = shown(file, checked(file))
+        assert sent is not None
+        assert holds(cast("dict[str, Any]", sent))
+
+
+def test_the_page_reads_no_time_in_a_time_zone_that_agloe_does_not_have() -> None:
+    noon = {"at": "2027-05-15T12:00:00", "offset": None}
+    one = {"at": "2027-05-15T13:00:00", "offset": None}
+    assert trip_py._seconds_between(noon, one, "America/Chicago") == 3600  # pyright: ignore[reportPrivateUsage]
+    for zone in ("No/Such_Zone", "utc", "", "America"):
+        assert trip_py._seconds_between(noon, one, zone) is None  # pyright: ignore[reportPrivateUsage]
 
 
 def test_the_page_refuses_a_fixed_end_that_is_no_time() -> None:
