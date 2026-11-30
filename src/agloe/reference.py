@@ -15,7 +15,7 @@ section "Which ITINERARY is shown". The sections "The three answers", "ROBUST" a
 are in ``answers``, which works them out from this module's search or from a faster one.
 """
 
-from collections import deque
+from collections import Counter, deque
 from collections.abc import (
     Callable,
     Collection,
@@ -41,9 +41,12 @@ from agloe.file import (
     Offer,
     Satisfies,
     StartsFrom,
+    Unwritable,
     Want,
     Window,
     WithObject,
+    date_changes,
+    day_of,
 )
 
 _MOST_PLANS_TO_CHECK = 4096  # ``needless`` checks every plan with something taken out
@@ -1262,13 +1265,14 @@ def _each_alone(
     together, as for ``way_to_pay``.
     """
     taking_part = {step.option: step.persons for step in itinerary if step.option is not None}
+    starts = {step.option: step.start for step in itinerary if step.option is not None}
     moved, more = _where_a_transfer_brings_it(file, world, itinerary)
     return [
         *_locks(file, itinerary),
         *_starts(world, itinerary),
         *_durations(world, itinerary),
         *_musts(file, world, taking_part),
-        *_limits(file, world, taking_part),
+        *_limits(file, world, taking_part, starts),
         *_must_nots(file, world, taking_part),
         *_requirements(file, world, taking_part),
         *_within(file, itinerary),
@@ -2033,7 +2037,12 @@ def _musts(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]])
     return out
 
 
-def _limits(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]]) -> list[Broken]:
+def _limits(
+    file: File,
+    world: World,
+    taking_part: Mapping[str, tuple[str, ...]],
+    starts: Mapping[str, int],
+) -> list[Broken]:
     """Every limit is kept: nobody for whom it is a must takes part in more OPTIONs that
     SATISFY the named WANT.
 
@@ -2042,22 +2051,69 @@ def _limits(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]]
     outside the FILE, is not counted: a PERSON takes part in it only where no listed OPTION
     meets their must, and then it is their one, which every limit allows. One Broken for
     each WANT with a limit, naming every holder who is over it in the FILE's order.
+
+    A limit for each day counts the OPTIONs that start on one day. ``starts`` gives the
+    start of each OPTION that has one. An OPTION with no start there is on no day yet, and
+    such a limit does not count it.
     """
     out: list[Broken] = []
     for want in file.wants:
-        if want.at_most is None:
-            continue
-        counted = want.at_most.of
-        over: list[str] = []
-        for person in want.musts:
-            taken = [option for option, persons in taking_part.items() if person in persons]
-            times = sum((option, counted) in world.might_satisfy for option in taken)
-            if times > want.at_most.times:
-                over.append(person)
-        if over:
-            who = _in_file_order_of_persons(file, over)
-            out.append(Broken(Constraint.MUST, None, who, want=want.id))
+        if want.at_most is not None:
+            over = _over_the_limit(file, world, want, taking_part, starts)
+            if over:
+                who = _in_file_order_of_persons(file, over)
+                out.append(Broken(Constraint.MUST, None, who, want=want.id))
     return out
+
+
+def _over_the_limit(
+    file: File,
+    world: World,
+    limit: Want,
+    taking_part: Mapping[str, tuple[str, ...]],
+    starts: Mapping[str, int],
+) -> list[str]:
+    """The PERSONs whom a plan puts over one limit, as ``_limits`` counts."""
+    if limit.at_most is None:
+        return []
+    over: list[str] = []
+    for person in limit.musts:
+        taken = [
+            option
+            for option, persons in taking_part.items()
+            if person in persons and (option, limit.at_most.of) in world.might_satisfy
+        ]
+        most = len(taken)
+        if limit.at_most.each_day:
+            days = Counter(_day(file, starts[option]) for option in taken if option in starts)
+            most = max(days.values(), default=0)
+        if most > limit.at_most.times:
+            over.append(person)
+    return over
+
+
+def _day(file: File, moment: int) -> int:
+    """The day that a time falls on, on the clocks that a report shows times on.
+
+    A time outside the years 0001 to 9999 is on no date. Such times fall on days of 24 hours
+    each, with numbers that no date has.
+    """
+    try:
+        return day_of(moment, file.zone)
+    except Unwritable:
+        return moment // 86_400 + (-(10**9) if moment < 0 else 10**9)
+
+
+def _over_a_day(file: File, world: World, itinerary: Itinerary) -> bool:
+    """Whether this ITINERARY puts a PERSON over a limit for each day."""
+    taking_part = {step.option: step.persons for step in itinerary if step.option is not None}
+    starts = {step.option: step.start for step in itinerary if step.option is not None}
+    return any(
+        want.at_most is not None
+        and want.at_most.each_day
+        and _over_the_limit(file, world, want, taking_part, starts)
+        for want in file.wants
+    )
 
 
 def _must_nots(
@@ -3934,15 +3990,22 @@ def _that_work(
     best: list[tuple[_Shown, Itinerary]] = []
     fewest: int | None = None
     known = known or Routes(file, world)
+    fixed_starts = {
+        option: terms.fixed_start
+        for option, terms in world.terms.items()
+        if terms.fixed_start is not None
+    }
     for who in _who_takes_part(file, world):
         if fewest is not None and sum(len(persons) for persons in who) > fewest:
             break
         happening = {
             option.id: persons for option, persons in zip(file.options, who, strict=True) if persons
         }
+        # A limit for each day counts here only the OPTIONs with a fixed start: the day of
+        # another OPTION is chosen with its start.
         wanted = (
             _musts(file, world, happening)
-            or _limits(file, world, happening)
+            or _limits(file, world, happening, fixed_starts)
             or _must_nots(file, world, happening)
         )
         if wanted or _requirements(file, world, happening) or _rights(file, world, happening):
@@ -4956,6 +5019,95 @@ def _timings(
             for node, spans in ruled_out
         ]
     nodes = [*(index for index in range(listed) if happens[index]), *range(listed, count)]
+    # The OPTIONs of the plan that a limit for each day counts, each with those limits: it
+    # might SATISFY the WANT that the limit names, and somebody for whom the limit is a must
+    # takes part. Where the planners choose the start of such an OPTION, they choose its day.
+    daily = {
+        index: limits
+        for index in range(listed)
+        if happens[index]
+        for limits in [
+            [
+                want
+                for want in file.wants
+                if want.at_most is not None
+                and want.at_most.each_day
+                and (file.options[index].id, want.at_most.of) in world.might_satisfy
+                and not set(want.musts).isdisjoint(who[index])
+            ]
+        ]
+        if limits
+    }
+    movable = [index for index in daily if index not in fixed]
+
+    def over_on(days: Mapping[int, int]) -> bool:
+        """Whether these OPTIONs on these days put a PERSON over a limit for each day."""
+        each: Counter[tuple[str, str, int]] = Counter()
+        for index, day in days.items():
+            for want in daily[index]:
+                for person in want.musts:
+                    if person in who[index]:
+                        each[want.id, person, day] += 1
+        most = {
+            want.id: want.at_most.times
+            for limits in daily.values()
+            for want in limits
+            if want.at_most is not None
+        }
+        return any(times > most[want] for (want, _, _), times in each.items())
+
+    def held_to_days(
+        all_gaps: list[tuple[int, int, int]],
+        earliest: Mapping[int, int],
+        latest: Mapping[int, int],
+        handed: Mapping[int, _Taken],
+    ) -> Itinerary | None:
+        """The first timing that works with each such OPTION held to one day, or None.
+
+        The stretch in which each of them can start is cut wherever the date changes, and
+        each piece is one more limit on its start, like a window. The choices come as those
+        of windows do: the pieces of an OPTION in their order, the OPTIONs in the FILE's
+        order, the last one changing first. A choice is passed over where the days chosen
+        so far, with those of the fixed starts, already put a PERSON over a limit: no
+        choice for the OPTIONs after them changes those days.
+        """
+        soonest_here = _earliest_starts(count, all_gaps, fixed, earliest)
+        latest_here = _latest_starts(count, all_gaps, fixed, latest)
+        most = _MOST_DAYS_ON * len(daily) + _MOST_DAYS_ON
+        pieces = [
+            _days_to_start_on(
+                file.zone, soonest_here.get(node), latest_here.get(node), counted_from, most
+            )
+            for node in movable
+        ]
+        on_fixed = {index: _day(file, fixed[index]) for index in daily if index in fixed}
+
+        def within(chosen: Sequence[_Limits]) -> tuple[dict[int, int], dict[int, int]]:
+            first, last = dict(earliest), dict(latest)
+            for node, (opens, closes) in zip(movable, chosen, strict=False):
+                if opens is not None:
+                    first[node] = max(opens, first.get(node, opens))
+                if closes is not None:
+                    last[node] = min(closes, last.get(node, closes))
+            return first, last
+
+        def can_hold(chosen: Sequence[_Limits]) -> bool:
+            days = dict(on_fixed)
+            for node, (opens, _) in zip(movable, chosen, strict=False):
+                if opens is not None:
+                    days[node] = _day(file, opens)
+            return not over_on(days) and _times(count, all_gaps, fixed, *within(chosen)) is not None
+
+        for chosen in choices_of_windows(pieces, can_hold):
+            starts = _times(count, all_gaps, fixed, *within(chosen), counted_from)
+            if starts is None:
+                continue
+            steps = {node: step(node, starts[node], handed.get(node, ())) for node in nodes}
+            itinerary = _in_the_order_they_happen(file, steps, all_gaps)
+            if works_as_listed(file, world, itinerary):
+                return itinerary
+        return None
+
     # The steps as the rule times them with no order of an OBJECT, where the timing can fall
     # in one way only. Each is ranked as the listing of an ITINERARY ranks it.
     as_timed: dict[int, _StepOrder] | None = None
@@ -5043,7 +5195,15 @@ def _timings(
             steps = {node: step(node, starts[node], handed.get(node, ())) for node in nodes}
             itinerary = _in_the_order_they_happen(file, steps, all_gaps)
             if not works_as_listed(file, world, itinerary):
-                continue
+                # The planners choose the day of an OPTION whose start they choose. So where
+                # this timing puts a PERSON over a limit for each day, each such OPTION is
+                # held to one day, in every way that can matter.
+                held = None
+                if movable and _over_a_day(file, world, itinerary):
+                    held = held_to_days(all_gaps, earliest, latest, handed)
+                if held is None:
+                    continue
+                itinerary = held
             if in_turn:
                 yield itinerary
                 continue
@@ -5059,6 +5219,61 @@ def _timings(
 
 
 type _Limits = tuple[int | None, int | None]  # the earliest and the latest start in a window
+
+# How many days on an OPTION is tried for each OPTION that a limit for each day counts, and
+# for the plan as a whole, where nothing says how late it can start, or how early.
+_MOST_DAYS_ON = 3
+
+
+def _days_to_start_on(
+    zone: str, earliest: int | None, latest: int | None, counted_from: int | None, most: int
+) -> list[_Limits]:
+    """The stretch in which an OPTION can start, cut wherever the date changes.
+
+    Each piece is the first and the last second of the stretch that lie on one day, on the
+    clocks of ``zone``. ``earliest`` and ``latest`` are the ends of the stretch. None: the
+    stretch has no end there. The pieces come in the order of time. Where the stretch has
+    no beginning and has an end, they come the other way round, back from the last. A
+    stretch with neither counts from ``counted_from``, as the rule for start times does:
+    the time the TRIP starts, or the first second of 1970.
+
+    A stretch with no end has no last piece. Then ``most`` pieces are given. More cannot
+    matter where ``most`` is large enough: an OPTION moves on from a day only because that
+    day is full, or because an OPTION before it moved on. A day is full with OPTIONs that
+    the limit counts, so an OPTION and those before it pass no more full days than the
+    plan has such OPTIONs. An OPTION that moves on by so many days starts at the first
+    second of its day, so what comes after it moves on by no more days than it, and by at
+    most one more where the clocks are moved.
+    """
+    if earliest is None and latest is None:
+        earliest = counted_from or 0
+    forward = earliest is not None
+    marks: list[int] = []
+    try:
+        if forward:
+            assert earliest is not None
+            upto = earliest
+            while len(marks) < most and (latest is None or upto < latest):
+                since, upto = upto + 1, upto + 40 * 86_400
+                if latest is not None:
+                    upto = min(upto, latest)
+                marks += date_changes(zone, since, upto)
+            starts = [earliest, *marks][:most]
+            ends = [*(mark - 1 for mark in marks), latest][: len(starts)]
+            return [(first, last) for first, last in zip(starts, ends, strict=True)]
+        assert latest is not None
+        since = latest
+        while len(marks) < most:
+            upto, since = since, since - 40 * 86_400
+            marks = [*date_changes(zone, since + 1, upto), *marks]
+        marks = marks[-most:]
+        pieces: list[_Limits] = [
+            (first, last - 1) for first, last in pairwise([*marks, latest + 1])
+        ]
+        return pieces[::-1]
+    except Unwritable:
+        # Past the years that have dates, the days are no longer told apart.
+        return [(earliest, latest)]
 
 
 def choices_of_windows(
@@ -5131,6 +5346,32 @@ def _earliest_starts(
         if not moved:
             break
     return soonest
+
+
+def _latest_starts(
+    count: int,
+    gaps: list[tuple[int, int, int]],
+    fixed: Mapping[int, int],
+    no_later: Mapping[int, int],
+) -> dict[int, int]:
+    """The latest each start can be, as ``_earliest_starts`` gives the earliest.
+
+    A fixed start is where it is. Another start is no later than its own limit, and no
+    later than a start after it less the gap between them. A start with nothing to count
+    back from is left out.
+    """
+    last = {**no_later, **fixed}
+    for _ in range(count + 1):
+        moved = False
+        for before, after, gap in gaps:
+            if after not in last or before in fixed:
+                continue
+            if before not in last or last[after] - gap < last[before]:
+                last[before] = last[after] - gap
+                moved = True
+        if not moved:
+            break
+    return last
 
 
 def _nothing_comes_before(

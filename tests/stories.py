@@ -132,11 +132,15 @@ def ends_at(place: str, *persons: str, id: str = "ending") -> Document:
     return {"id": id, "name": id, "itinerary": {"ends_at": place}, "holders": holders}
 
 
-def at_most(times: int, of: str, *persons: str, id: str | None = None) -> Document:
+def at_most(
+    times: int, of: str, *persons: str, id: str | None = None, each_day: bool = False
+) -> Document:
     """A WANT with a limit, as a must for these PERSONs: at most so many OPTIONs that
-    SATISFY another WANT."""
+    SATISFY another WANT. With ``each_day``, so many that start on any one day."""
     holders = [{"person": person, "degree": 10} for person in persons]
-    limit = {"at_most": {"times": times, "of": of}}
+    limit: Document = {"at_most": {"times": times, "of": of}}
+    if each_day:
+        limit["at_most"]["per"] = "day"
     name = id or f"few-{of}"
     return {"id": name, "name": name, "itinerary": limit, "holders": holders}
 
