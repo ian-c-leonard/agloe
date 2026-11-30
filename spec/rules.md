@@ -444,6 +444,14 @@ On another Saturday a museum visit is a must for Alex, and at most two museum vi
 | [depends on the boat tour](../examples/a-limit/depends-on-the-boat-tour.json) | As "works", and Sam is LOCKed into an architecture boat tour at 4:00 pm. Nobody has recorded whether it SATISFIES the WANT for a museum visit. | UNDETERMINED. It works if the boat tour does not SATISFY a museum visit. |
 | [nobody must visit a museum](../examples/a-limit/nobody-must-visit-a-museum.json) | As "cannot work", and the museum visit is a must for nobody: Alex and Sam each said that they do not mind one. | INFEASIBLE. The same seven records conflict: a limit counts the visits that SATISFY a WANT that nobody must have. |
 
+On Friday and Saturday Alex wants one restaurant dinner a day at most. Sam and Alex do not mind how many dinners they have. Both are LOCKed into dinner at the deep-dish place at 7:00 pm on Friday and into dinner at the steakhouse. A FACT says that these two are the only restaurant dinners.
+
+| FILE | What it says | Answer |
+|---|---|---|
+| [works](../examples/one-dinner-a-day/works.json) | The steakhouse dinner is at 7:00 pm on Saturday. | FEASIBLE. One dinner each evening. |
+| [cannot work](../examples/one-dinner-a-day/cannot-work.json) | The steakhouse dinner is at 9:00 pm on Friday. | INFEASIBLE. Seven records conflict: the two start times, the two FACTs that a dinner SATISFIES the WANT, the limit and the two LOCKs. |
+| [the planners choose the day](../examples/one-dinner-a-day/the-planners-choose-the-day.json) | The steakhouse dinner can start between 5:00 pm and 9:00 pm on Friday or on Saturday. | FEASIBLE. It is on Saturday at 5:00 pm: Friday already has a dinner. |
+
 The Skydeck sells tickets for a set time, and Alex bought one for 10:00 am before Sam decided to come. Both are LOCKed into the visit. The rest of Saturday morning is as before: Jo's gallery talk, and lunch for all three.
 
 | FILE | What it says | Answer |

@@ -1,0 +1,146 @@
+{
+  "persons": [
+    {
+      "id": "alex",
+      "name": "Alex"
+    },
+    {
+      "id": "sam",
+      "name": "Sam"
+    }
+  ],
+  "places": [
+    {
+      "id": "river-north",
+      "name": "River North"
+    }
+  ],
+  "options": [
+    {
+      "id": "pizza",
+      "name": "Dinner at the deep-dish place",
+      "place": "river-north"
+    },
+    {
+      "id": "steak",
+      "name": "Dinner at the steakhouse",
+      "place": "river-north"
+    }
+  ],
+  "ways": [],
+  "wants": [
+    {
+      "id": "dinner",
+      "name": "a restaurant dinner",
+      "holders": [
+        {
+          "person": "alex",
+          "degree": 0
+        },
+        {
+          "person": "sam",
+          "degree": 0
+        }
+      ]
+    },
+    {
+      "id": "one-a-day",
+      "name": "one restaurant dinner a day",
+      "itinerary": {
+        "at_most": {
+          "times": 1,
+          "of": "dinner",
+          "per": "day"
+        }
+      },
+      "holders": [
+        {
+          "person": "alex",
+          "degree": 10
+        }
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "id": "pizza-time",
+      "option": "pizza",
+      "starts_at": "2027-05-14T19:00:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "pizza-length",
+      "option": "pizza",
+      "duration": "PT1H30M"
+    },
+    {
+      "id": "pizza-entry",
+      "option": "pizza",
+      "arrive_before_start": "PT0S"
+    },
+    {
+      "id": "pizza-is-dinner",
+      "option": "pizza",
+      "satisfies": {
+        "want": "dinner",
+        "degree": 9
+      }
+    },
+    {
+      "id": "pizza-is-walk-up",
+      "option": "pizza",
+      "needs_right": false
+    },
+    {
+      "id": "steak-time",
+      "option": "steak",
+      "starts_at": "2027-05-15T19:00:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "steak-length",
+      "option": "steak",
+      "duration": "PT2H"
+    },
+    {
+      "id": "steak-entry",
+      "option": "steak",
+      "arrive_before_start": "PT0S"
+    },
+    {
+      "id": "steak-is-dinner",
+      "option": "steak",
+      "satisfies": {
+        "want": "dinner",
+        "degree": 8
+      }
+    },
+    {
+      "id": "steak-is-walk-up",
+      "option": "steak",
+      "needs_right": false
+    },
+    {
+      "id": "every-dinner",
+      "complete": {
+        "satisfies": "dinner"
+      }
+    }
+  ],
+  "decisions": [
+    {
+      "id": "lock-pizza",
+      "lock": "pizza",
+      "persons": [
+        "alex",
+        "sam"
+      ]
+    },
+    {
+      "id": "lock-steak",
+      "lock": "steak",
+      "persons": [
+        "alex",
+        "sam"
+      ]
+    }
+  ]
+}
