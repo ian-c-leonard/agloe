@@ -118,6 +118,11 @@ class Range(TypedDict):
     longest: Length
 
 
+class RangeWithAnEnd(TypedDict):
+    shortest: NotRequired[Length]
+    longest: NotRequired[Length]
+
+
 class FixedStart(TypedDict):
     id: Id
     option: Id
@@ -140,6 +145,12 @@ class ExactDuration(TypedDict):
     id: Id
     option: Id
     duration: Length
+
+
+class ControllableDuration(TypedDict):
+    id: Id
+    option: Id
+    controllable_duration: RangeWithAnEnd
 
 
 class ContingentDuration(TypedDict):
@@ -467,6 +478,7 @@ class File(TypedDict):
         | StartInAWindow
         | ExactDuration
         | ContingentDuration
+        | ControllableDuration
         | AccessCutoff
         | WayDuration
         | WayContingentDuration

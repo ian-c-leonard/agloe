@@ -192,16 +192,31 @@ class Start:
 
 @dataclass(frozen=True)
 class Duration:
-    """A FACT: how long an OPTION or a WAY takes. CONTINGENT means the world decides in the range.
+    """A FACT: how long an OPTION or a WAY takes.
 
-    ``option`` holds the id of the OPTION or of the WAY. Ids are unique across the FILE.
+    CONTINGENT means the world decides in the range. CONTROLLABLE means the planners choose
+    in the range. Only a CONTROLLABLE range can leave an end out: then ``shortest`` is 0, or
+    ``longest`` is None. ``option`` holds the id of the OPTION or of the WAY. Ids are unique
+    across the FILE.
     """
 
     id: str
     option: str
     shortest: int
-    longest: int
+    longest: int | None
     contingent: bool
+    controllable: bool = False
+
+    def in_a_plan(self) -> tuple[int, int]:
+        """The least and the most that a plan has to hold with.
+
+        The planners choose a CONTROLLABLE duration, and a plan takes its shortest value: a
+        shorter duration is never harder. So both are that value. The world chooses in a
+        CONTINGENT range, so a plan has to hold from its shortest value to its longest.
+        """
+        if self.controllable or self.longest is None:
+            return self.shortest, self.shortest
+        return self.shortest, self.longest
 
 
 @dataclass(frozen=True)
@@ -1898,6 +1913,15 @@ def load(document: object) -> File:
             if shortest > longest:
                 problems.append(f"{where}: the shortest duration is longer than the longest")
             made = Duration(fact["id"], fact["option"], shortest, longest, contingent=True)
+        elif "controllable_duration" in fact:
+            chosen = fact["controllable_duration"]
+            least = length(chosen["shortest"]) if "shortest" in chosen else 0
+            most = length(chosen["longest"]) if "longest" in chosen else None
+            if most is not None and least > most:
+                problems.append(f"{where}: the shortest duration is longer than the longest")
+            made = Duration(
+                fact["id"], fact["option"], least, most, contingent=False, controllable=True
+            )
         elif "needs_right" in fact:
             made = NeedsRight(fact["id"], fact["option"], fact["needs_right"])
         else:

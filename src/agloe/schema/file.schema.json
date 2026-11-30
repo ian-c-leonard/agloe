@@ -29,6 +29,7 @@
           { "$ref": "#/$defs/start_in_a_window" },
           { "$ref": "#/$defs/exact_duration" },
           { "$ref": "#/$defs/contingent_duration" },
+          { "$ref": "#/$defs/controllable_duration" },
           { "$ref": "#/$defs/access_cutoff" },
           { "$ref": "#/$defs/way_duration" },
           { "$ref": "#/$defs/way_contingent_duration" },
@@ -310,6 +311,17 @@
         "longest": { "$ref": "#/$defs/length" }
       }
     },
+    "range_with_an_end": {
+      "title": "RangeWithAnEnd",
+      "description": "A range of lengths of time that states its shortest value, its longest value or both.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "shortest": { "$ref": "#/$defs/length" },
+        "longest": { "$ref": "#/$defs/length" }
+      }
+    },
     "fixed_start": {
       "title": "FixedStart",
       "description": "A FACT: the OPTION can start only at this time.",
@@ -372,6 +384,18 @@
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
         "duration": { "$ref": "#/$defs/length" }
+      }
+    },
+    "controllable_duration": {
+      "title": "ControllableDuration",
+      "description": "A FACT: the planners choose how long the OPTION takes, within this range.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "option", "controllable_duration"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "option": { "$ref": "#/$defs/id" },
+        "controllable_duration": { "$ref": "#/$defs/range_with_an_end" }
       }
     },
     "contingent_duration": {

@@ -184,7 +184,12 @@ _WINDOW: _Shape = {"earliest": (dict, _NONE), "latest": (dict, _NONE), "ends_by"
 # What a FACT can say is first known at a time: when an OPTION starts, how long it takes, and
 # how early people must be there.
 _KNOWN_FROM: _Shape = {"start": (dict, _NONE), "duration": (dict, _NONE), "cutoff": (dict, _NONE)}
-_LENGTH: _Shape = {"shortest": int, "longest": int, "contingent": bool}
+_LENGTH: _Shape = {
+    "shortest": int,
+    "longest": (int, _NONE),
+    "contingent": bool,
+    "controllable": bool,
+}
 _WANT: _Shape = {
     "id": str,
     "name": str,
@@ -544,7 +549,9 @@ def _length(stated: Duration | None) -> Trip | None:
     """How long an OPTION or a WAY takes, as the FILE states it, or None where it does not.
 
     In seconds, from the shortest to the longest. It is ``contingent`` where the FILE states it
-    as a range, in which the world decides.
+    as a range in which the world decides, and ``controllable`` where the planners choose in
+    the range. Such a range can leave an end out: then the shortest is 0, or the longest is
+    None.
     """
     if stated is None:
         return None
@@ -552,6 +559,7 @@ def _length(stated: Duration | None) -> Trip | None:
         "shortest": stated.shortest,
         "longest": stated.longest,
         "contingent": stated.contingent,
+        "controllable": stated.controllable,
     }
 
 
@@ -887,9 +895,10 @@ def _capabilities(file: File, names: Mapping[str, str]) -> list[Trip]:
 def _in_the_itinerary(file: File, report: Report) -> list[_Step]:
     """The steps of the report's ITINERARY, as the report in words shows them, in its order.
 
-    PERSONs who take a WAY together are one step. Where the FILE gives a duration as a range,
-    a plan ends the step after the least time or after the most. The step says how late it can
-    end, where that is later than the plan has it end.
+    PERSONs who take a WAY together are one step. Where the FILE gives a duration as a range
+    in which the world decides, a plan ends the step after the least time or after the most.
+    The step says how late it can end, where that is later than the plan has it end. A length
+    that the planners choose gives no later end: the plan has it at its shortest.
     """
     steps: list[_Step] = []
     for found in reports.together(report.itinerary):
@@ -897,7 +906,7 @@ def _in_the_itinerary(file: File, report: Report) -> list[_Step]:
         length = file.duration(found.option or way or "")
         latest = None
         if length is not None and found.end is not None:
-            most = found.start + length.longest
+            most = found.start + length.in_a_plan()[1]
             latest = most if most > found.end else None
         steps.append(
             _Step(
@@ -918,8 +927,10 @@ def _named_by_a_lock(file: File) -> list[_Step]:
     """The OPTIONs that a LOCK names, each with the PERSONs that its LOCKs name.
 
     Each is at the time the FILE states, and ends after the least time it can take, as a step
-    of an ITINERARY does. Those with a time come first, in the order of their starts. Those
-    with none follow. OPTIONs that are level keep the FILE's order.
+    of an ITINERARY does. It says how late it can end where the FILE states a longer value
+    too: the longest of a range in which the world decides, or in which the planners choose.
+    Those with a time come first, in the order of their starts. Those with none follow.
+    OPTIONs that are level keep the FILE's order.
     """
     persons: dict[str, set[str]] = {}
     for lock in file.locks:
@@ -932,8 +943,10 @@ def _named_by_a_lock(file: File) -> list[_Step]:
         start = None if stated is None else stated.at
         end = latest = None
         if start is not None and length is not None:
-            end = start + length.shortest
-            latest = start + length.longest if length.longest > length.shortest else None
+            least = length.shortest
+            most = least if length.longest is None else length.longest
+            end = start + least
+            latest = start + most if most > least else None
         takers = tuple(persons[option.id])
         steps.append(
             _Step(option.id, None, option.origin, option.destination, takers, start, end, latest)
@@ -1167,6 +1180,7 @@ def holds(trip: object) -> bool:
     ways = _the_ways(sent["ways"], places)
     budgets = _the_budgets(sent["budgets"], persons, _object_ids(sent["objects"]))
     steps = cast("list[object]", sent["steps"])
+    chosen = frozenset[object]() if options is None else _chosen_lengths(sent["options"])
     return (
         options is not None
         and ways is not None
@@ -1179,10 +1193,13 @@ def holds(trip: object) -> bool:
             _is_a_step(step, persons, places, days, planned, until is not None) for step in steps
         )
         # Each step that is an OPTION is one of the OPTIONs of the FILE, and each that is a
-        # WAY which the FILE lists is one of its WAYs.
+        # WAY which the FILE lists is one of its WAYs. A step of an ITINERARY can end later
+        # than it is drawn only where the world decides its length: where the planners
+        # choose it, the ITINERARY has chosen.
         and all(
             (step["option"] is None or step["option"] in options)
             and (step["way"] is None or step["way"] in ways)
+            and (step["latest"] is None or step["option"] not in chosen or not planned)
             for step in cast("list[dict[str, object]]", steps)
         )
         and _are_wants(sent["wants"], persons, places, options)
@@ -1295,17 +1312,40 @@ def _the_options(
 def _is_a_length(length: object) -> bool:
     """Whether this is how long an OPTION or a WAY takes, or None where the FILE does not say.
 
-    It takes no less than no time, and no longer at its shortest than at its longest. Only a
-    length that the world decides in a range has two ends that differ.
+    It takes no less than no time, and no longer at its shortest than at its longest. A range
+    is one in which the world decides or one in which the planners choose, never both. Only a
+    range has two ends that differ, and only one in which the planners choose can leave its
+    longest end out.
     """
     if length is None:
         return True
     if not _fits(length, _LENGTH):
         return False
-    span = cast("dict[str, int]", length)
-    return 0 <= span["shortest"] <= span["longest"] and (
-        span["shortest"] == span["longest"] or bool(span["contingent"])
+    span = cast("dict[str, int | None]", length)
+    shortest, longest = cast("int", span["shortest"]), span["longest"]
+    contingent, controllable = bool(span["contingent"]), bool(span["controllable"])
+    if shortest < 0 or (contingent and controllable):
+        return False
+    if longest is None:
+        return controllable
+    return shortest <= longest and (shortest == longest or contingent or controllable)
+
+
+def _chosen_lengths(options: object) -> frozenset[object]:
+    """The ids of the OPTIONs, which have the shape of OPTIONs, whose length the planners choose."""
+    return frozenset(
+        option["id"]
+        for option in cast("list[dict[str, object]]", options)
+        if _the_planners_choose(option["length"])
     )
+
+
+def _the_planners_choose(length: object) -> bool:
+    """Whether this length, which has the shape of one, is a range in which the planners choose.
+
+    Only an OPTION can have one. How long a WAY takes is an exact value, or the world decides.
+    """
+    return length is not None and bool(cast("dict[str, object]", length)["controllable"])
 
 
 def _the_ways(ways: object, places: frozenset[str]) -> frozenset[str] | None:
@@ -1321,6 +1361,7 @@ def _the_ways(ways: object, places: frozenset[str]) -> frozenset[str] | None:
             or said["to"] not in places
             or _all_different(said["records"]) is None
             or not _is_a_length(said["length"])
+            or _the_planners_choose(said["length"])
         ):
             return None
         ids.append(said["id"])

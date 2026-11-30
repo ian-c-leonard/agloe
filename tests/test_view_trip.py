@@ -176,6 +176,7 @@ def test_every_example_is_sent_as_a_trip_that_a_page_can_draw(path: Path) -> Non
                 "shortest": length.shortest,
                 "longest": length.longest,
                 "contingent": length.contingent,
+                "controllable": length.controllable,
             }
         )
         assert option["margin"] == (None if margin is None else margin.margin)
@@ -616,7 +617,12 @@ def test_every_way_of_the_file_is_sent_with_what_the_file_says_of_it() -> None:
             "from": "willis-tower",
             "to": "park",
             "both_ways": True,
-            "length": {"shortest": 20 * 60, "longest": 20 * 60, "contingent": False},
+            "length": {
+                "shortest": 20 * 60,
+                "longest": 20 * 60,
+                "contingent": False,
+                "controllable": False,
+            },
             # The FACTs of the FILE that are about it.
             "records": ["walk-from-tower-length"],
         }
@@ -636,7 +642,12 @@ def test_every_way_of_the_file_is_sent_with_what_the_file_says_of_it() -> None:
     )
     ferry, path = sent_for(file, Report(Answer.UNDETERMINED))["ways"]
     assert (ferry["from"], ferry["to"], ferry["both_ways"]) == ("hotel", "pier", False)
-    assert ferry["length"] == {"shortest": 20 * 60, "longest": 40 * 60, "contingent": True}
+    assert ferry["length"] == {
+        "shortest": 20 * 60,
+        "longest": 40 * 60,
+        "contingent": True,
+        "controllable": False,
+    }
     assert (path["both_ways"], path["length"], path["records"]) == (True, None, [])
 
 
@@ -1290,7 +1301,7 @@ def test_every_option_of_the_file_is_sent_with_what_the_file_says_of_it() -> Non
         "start": time("2027-05-15T14:30:00"),
         "any_time": False,
         "windows": [],
-        "length": {"shortest": HOUR, "longest": HOUR, "contingent": False},
+        "length": {"shortest": HOUR, "longest": HOUR, "contingent": False, "controllable": False},
         "margin": None,
         # No FACT says when its start, its length or its cutoff can first be known.
         "known_from": {"start": None, "duration": None, "cutoff": None},
@@ -1310,7 +1321,7 @@ def test_every_option_of_the_file_is_sent_with_what_the_file_says_of_it() -> Non
     # People must be at the airport 45 minutes before the flight.
     assert (flight["margin"], flight["length"]) == (
         45 * 60,
-        {"shortest": 9000, "longest": 9000, "contingent": False},
+        {"shortest": 9000, "longest": 9000, "contingent": False, "controllable": False},
     )
     # The FILE does not say how long the cab takes.
     assert (cab["name"], cab["any_time"], cab["length"], cab["locked"]) == (
@@ -1334,6 +1345,7 @@ def test_an_option_with_no_word_about_its_start_has_none() -> None:
         "shortest": 20 * 60,
         "longest": 50 * 60,
         "contingent": True,
+        "controllable": False,
     }
     # Several LOCKs name the visit. Each PERSON they name is there once, in the FILE's order.
     assert by_id["visit"]["locked"] == ["alex", "jo"]
@@ -2155,13 +2167,21 @@ OPTION: dict[str, Any] = {
     "start": {"at": "2027-05-15T19:00:00", "offset": None},
     "any_time": False,
     "windows": [],
-    "length": {"shortest": 3600, "longest": 5400, "contingent": True},
+    "length": {"shortest": 3600, "longest": 5400, "contingent": True, "controllable": False},
     "margin": 600,
     "known_from": {"start": None, "duration": None, "cutoff": None},
     "locked": ["alex"],
     "records": ["dinner-time", "lock-dinner"],
 }
 
+
+# The night of the good TRIP, with a length that the planners choose in the same range.
+NIGHT_AS_CHOSEN: dict[str, Any] = {
+    "shortest": 8 * 3600,
+    "longest": 9 * 3600,
+    "contingent": False,
+    "controllable": True,
+}
 
 START: dict[str, Any] = {"person": "alex", "place": "museum", "record": "alex-start"}
 
@@ -2186,7 +2206,7 @@ WAY: dict[str, Any] = {
     "from": "museum",
     "to": "hotel",
     "both_ways": False,
-    "length": {"shortest": 1200, "longest": 2400, "contingent": True},
+    "length": {"shortest": 1200, "longest": 2400, "contingent": True, "controllable": False},
     "records": ["ferry-length"],
 }
 TRAVEL: dict[str, Any] = {
@@ -2656,12 +2676,28 @@ def test_a_trip_with_one_more_option_is_a_trip() -> None:
     assert holds(sent)
     # One that can start at any time, and takes no time.
     sent = good()
-    still = {"shortest": 0, "longest": 0, "contingent": False}
+    still = {"shortest": 0, "longest": 0, "contingent": False, "controllable": False}
     _option(start=None, any_time=True, length=still, margin=0)(sent)
     assert holds(sent)
     # A range that the world decides in can have two ends that are the same.
     sent = good()
-    _option(length={"shortest": 3600, "longest": 3600, "contingent": True})(sent)
+    _option(length={"shortest": 3600, "longest": 3600, "contingent": True, "controllable": False})(
+        sent
+    )
+    assert holds(sent)
+    # A range that the planners choose in has both ends, or leaves either out: no shortest
+    # value is a shortest of no time, and no longest value is none.
+    for shortest, longest in ((3600, 7200), (3600, 3600), (0, 7200), (3600, None), (0, None)):
+        sent = good()
+        chosen = {"shortest": shortest, "longest": longest}
+        _option(length={**chosen, "contingent": False, "controllable": True})(sent)
+        assert holds(sent)
+    # The night of the TRIP can end an hour later, because the world decides how long it
+    # takes. Where the planners choose that, its step has no later end.
+    sent = good()
+    assert sent["steps"][1]["latest"] is not None
+    _set("options", 0, "length", to=NIGHT_AS_CHOSEN)(sent)
+    _set("steps", 1, "latest", to=None)(sent)
     assert holds(sent)
 
 
@@ -2707,22 +2743,43 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
     "an option whose any time is no yes or no": _option(start=None, any_time=1),
     "an option with a length that is a number": _option(length=3600),
     "an option that takes less than no time": _option(
-        length={"shortest": -1, "longest": 60, "contingent": True}
+        length={"shortest": -1, "longest": 60, "contingent": True, "controllable": False}
     ),
     "an option whose longest is under its shortest": _option(
-        length={"shortest": 90, "longest": 60, "contingent": True}
+        length={"shortest": 90, "longest": 60, "contingent": True, "controllable": False}
     ),
     "an option with a length in words": _option(
-        length={"shortest": "1 h", "longest": "1 h", "contingent": False}
+        length={"shortest": "1 h", "longest": "1 h", "contingent": False, "controllable": False}
     ),
     "an option with a range that the world does not decide": _option(
-        length={"shortest": 60, "longest": 90, "contingent": False}
+        length={"shortest": 60, "longest": 90, "contingent": False, "controllable": False}
     ),
     "an option with a length that does not say whether the world decides": _option(
-        length={"shortest": 60, "longest": 60}
+        length={"shortest": 60, "longest": 60, "controllable": False}
+    ),
+    "an option with a length that does not say whether the planners choose": _option(
+        length={"shortest": 60, "longest": 60, "contingent": False}
+    ),
+    "an option with a length that the planners choose as a number": _option(
+        length={"shortest": 60, "longest": 60, "contingent": False, "controllable": 1}
+    ),
+    "an option with a range that the world decides and the planners choose": _option(
+        length={"shortest": 60, "longest": 90, "contingent": True, "controllable": True}
+    ),
+    "an option whose longest is under its shortest, as the planners choose": _option(
+        length={"shortest": 90, "longest": 60, "contingent": False, "controllable": True}
+    ),
+    "an option that takes less than no time, as the planners choose": _option(
+        length={"shortest": -1, "longest": None, "contingent": False, "controllable": True}
+    ),
+    "an option with no longest length that the planners do not choose": _option(
+        length={"shortest": 60, "longest": None, "contingent": False, "controllable": False}
+    ),
+    "an option with no longest length that the world decides": _option(
+        length={"shortest": 60, "longest": None, "contingent": True, "controllable": False}
     ),
     "an option with a length that the world decides as a number": _option(
-        length={"shortest": 60, "longest": 60, "contingent": 1}
+        length={"shortest": 60, "longest": 60, "contingent": 1, "controllable": False}
     ),
     "an option with a margin below nothing": _option(margin=-1),
     "an option with a margin that is a yes": _option(margin=True),
@@ -2783,10 +2840,13 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
     "a way whose both ways is a number": _way(both_ways=1),
     "a way with a length that is a number": _way(length=1200),
     "a way whose longest is under its shortest": _way(
-        length={"shortest": 90, "longest": 60, "contingent": True}
+        length={"shortest": 90, "longest": 60, "contingent": True, "controllable": False}
     ),
     "a way with a range that the world does not decide": _way(
-        length={"shortest": 60, "longest": 90, "contingent": False}
+        length={"shortest": 60, "longest": 90, "contingent": False, "controllable": False}
+    ),
+    "a way with a length that the planners choose": _way(
+        length={"shortest": 60, "longest": 90, "contingent": False, "controllable": True}
     ),
     "a way that names a record twice": _way(records=["ferry-length", "ferry-length"]),
     "no travel listed in full": _drop("complete_travel"),
@@ -3142,6 +3202,9 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
     "an end of the trip with no record": _drop("ends", "record"),
     "an end of the trip whose record is no text": _set("ends", "record", to=7),
     "an end of the trip whose record has no id": _set("ends", "record", to=""),
+    "a step that can end later by a length that the planners choose": _set(
+        "options", 0, "length", to=NIGHT_AS_CHOSEN
+    ),
     "steps that are no list": _set("steps", to=None),
     "a step that is no record": _set("steps", 0, to=[]),
     "a step with no start": _drop("steps", 0, "start"),

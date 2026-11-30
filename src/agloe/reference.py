@@ -169,6 +169,13 @@ class Terms:
     the OPTION inside one of them. ``longest`` is None when there is no limit to how long it
     can take. ``margin`` is the access cutoff, and None when there is no limit to how early
     a PERSON must arrive.
+
+    ``chosen`` is set where the planners choose how long the OPTION takes. It holds the
+    shortest value of the range and the longest, which is None where the FACT states none.
+    ``shortest`` and ``longest`` are then one value: the shortest of the range, which is what
+    a search plans with. The check of an ITINERARY reads the length that each step has: the
+    third CONSTRAINT holds it against ``chosen``, and every other CONSTRAINT counts with the
+    end of the step.
     """
 
     fixed_start: int | None
@@ -177,6 +184,7 @@ class Terms:
     longest: int | None
     margin: int | None
     windows: tuple[Window, ...] = ()
+    chosen: tuple[int, int | None] | None = None
 
 
 @dataclass(frozen=True)
@@ -816,7 +824,9 @@ def _world(
     """A world in which the unknowns in ``kind`` turn out well and the rest badly.
 
     With ``kind`` None, every unknown turns out well. ``longest`` gives every CONTINGENT duration
-    its longest value. ``pinned`` gives one unknown an exact value.
+    its longest value. A CONTROLLABLE duration has its shortest value either way: the planners
+    choose it, and whatever works with a longer value works with the shortest.
+    ``pinned`` gives one unknown an exact value.
     """
 
     def well(unknown: Unknown) -> bool:
@@ -833,23 +843,27 @@ def _world(
         duration = file.duration(option.id)
         cutoff = file.cutoff(option.id)
         windows: tuple[Window, ...] = ()
+        chosen = None
         if start is not None:
             fixed, free, windows = start.at, start.at is None, start.windows
         else:
             fixed, free = None, well(Unknown("start", option.id))
         if duration is not None:
-            most: int | None = duration.longest
-            least = duration.longest if longest else duration.shortest
+            least, most = duration.in_a_plan()
+            least = most if longest else least
+            if duration.controllable:
+                chosen = (duration.shortest, duration.longest)
         else:
             most = value(Unknown("duration", option.id))
             least = most or 0
         margin = cutoff.margin if cutoff is not None else value(Unknown("cutoff", option.id))
-        terms[option.id] = Terms(fixed, free, least, most, margin, windows)
+        terms[option.id] = Terms(fixed, free, least, most, margin, windows, chosen)
     takes: dict[str, tuple[int, int | None]] = {}
     for way in file.ways:
         duration = file.duration(way.id)
         if duration is not None:
-            takes[way.id] = (duration.longest if longest else duration.shortest, duration.longest)
+            least, most = duration.in_a_plan()
+            takes[way.id] = (most if longest else least, most)
         else:
             most = value(Unknown("duration", way=way.id))
             takes[way.id] = (most or 0, most)
@@ -1121,12 +1135,16 @@ def _world(
 def in_world(world: World, itinerary: Itinerary) -> Itinerary:
     """The same OPTIONs, PERSONs, WAYs and start times, with each end as this world makes it.
 
-    An end is None when the world sets no limit to how long the step takes.
+    An end is None when the world sets no limit to how long the step takes. A length that
+    the planners choose is a choice of the ITINERARY too, so no world changes it: such a
+    step keeps its end, and one that states none still states none.
     """
 
     def end(step: Step) -> int | None:
         if step.option is not None:
             terms = world.terms[step.option]
+            if terms.chosen is not None:
+                return step.end
             return None if terms.longest is None else step.start + terms.shortest
         if step.way is None:
             return step.start + world.unlisted_takes
@@ -2081,9 +2099,14 @@ def over_by(window: Window, end: int | None) -> int | None:
 
 
 def _durations(world: World, itinerary: Itinerary) -> list[Broken]:
-    """Each OPTION and WAY takes as long as it takes: it ends after a duration the FACTs allow."""
+    """Each OPTION and WAY takes as long as it takes: it ends after a duration the FACTs allow.
+
+    Where the planners choose how long an OPTION takes, the ITINERARY states a length, and
+    it is within each end of the range that the FACT states.
+    """
     out: list[Broken] = []
     for position, step in enumerate(itinerary):
+        chosen = None if step.option is None else world.terms[step.option].chosen
         if step.option is not None:
             terms = world.terms[step.option]
             shortest, longest = terms.shortest, terms.longest
@@ -2091,7 +2114,11 @@ def _durations(world: World, itinerary: Itinerary) -> list[Broken]:
             shortest, longest = world.takes[step.way]
         else:
             shortest = longest = world.unlisted_takes
-        if longest is None or step.end is None:
+        if chosen is not None:
+            least, most = chosen
+            took = None if step.end is None else step.end - step.start
+            fits = took is not None and least <= took and (most is None or took <= most)
+        elif longest is None or step.end is None:
             fits = longest is None and step.end is None
         else:
             fits = shortest <= step.end - step.start <= longest

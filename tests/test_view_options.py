@@ -206,12 +206,23 @@ def test_each_lock_that_is_undone_has_a_sentence_of_its_own() -> None:
     assert shown["options"][0]["undone"][0] == "A LOCK that named alex is undone."
 
 
+CHOSEN = {"contingent": False, "controllable": True}  # a length that the planners choose
+
+
 def test_an_option_has_the_words_for_each_kind_of_start_and_length() -> None:
     sent = drawn(STORY / "works.json")
     first = sent["options"][0]
     kinds: list[tuple[dict[str, Any], str, str, str]] = [
         (
-            {"length": {"shortest": 1200, "longest": 2700, "contingent": True}, "margin": 0},
+            {
+                "length": {
+                    "shortest": 1200,
+                    "longest": 2700,
+                    "contingent": True,
+                    "controllable": False,
+                },
+                "margin": 0,
+            },
             first["start"] and "Starts at 2:00 pm on Saturday 15 May 2027.",
             "Takes between 20 min and 45 min.",
             "Nobody has to be there before it starts.",
@@ -223,16 +234,64 @@ def test_an_option_has_the_words_for_each_kind_of_start_and_length() -> None:
             UNSAID,
         ),
         (
-            {"length": {"shortest": 0, "longest": 0, "contingent": False}, "margin": 3661},
+            {
+                "length": {"shortest": 0, "longest": 0, "contingent": False, "controllable": False},
+                "margin": 3661,
+            },
             "Starts at 2:00 pm on Saturday 15 May 2027.",
             "Takes no time.",
             "People must be there 1 h 1 min 1 s before it starts.",
         ),
         (
             # A range that the world decides in, whose two ends are the same.
-            {"length": {"shortest": 3600, "longest": 3600, "contingent": True}},
+            {
+                "length": {
+                    "shortest": 3600,
+                    "longest": 3600,
+                    "contingent": True,
+                    "controllable": False,
+                }
+            },
             "Starts at 2:00 pm on Saturday 15 May 2027.",
             "Takes between 1 h and 1 h.",
+            UNSAID,
+        ),
+        (
+            # A range that the planners choose in, with both ends, or with one of them.
+            {"length": {"shortest": 5400, "longest": 10800, **CHOSEN}},
+            "Starts at 2:00 pm on Saturday 15 May 2027.",
+            "Takes between 1 h 30 min and 3 h, as the planners choose.",
+            UNSAID,
+        ),
+        (
+            {"length": {"shortest": 5400, "longest": None, **CHOSEN}},
+            "Starts at 2:00 pm on Saturday 15 May 2027.",
+            "Takes 1 h 30 min or longer, as the planners choose.",
+            UNSAID,
+        ),
+        (
+            {"length": {"shortest": 0, "longest": 10800, **CHOSEN}},
+            "Starts at 2:00 pm on Saturday 15 May 2027.",
+            "Takes 3 h or less, as the planners choose.",
+            UNSAID,
+        ),
+        (
+            {"length": {"shortest": 0, "longest": None, **CHOSEN}},
+            "Starts at 2:00 pm on Saturday 15 May 2027.",
+            "Takes as long as the planners choose.",
+            UNSAID,
+        ),
+        (
+            # Nothing is less than no time.
+            {"length": {"shortest": 0, "longest": 0, **CHOSEN}},
+            "Starts at 2:00 pm on Saturday 15 May 2027.",
+            "Takes no time, as the planners choose.",
+            UNSAID,
+        ),
+        (
+            {"length": {"shortest": 3600, "longest": 3600, **CHOSEN}},
+            "Starts at 2:00 pm on Saturday 15 May 2027.",
+            "Takes between 1 h and 1 h, as the planners choose.",
             UNSAID,
         ),
         (
