@@ -911,7 +911,7 @@ def _in_the_itinerary(file: File, report: Report) -> list[_Step]:
     steps: list[_Step] = []
     for found in reports.together(report.itinerary):
         way = None if found.option is not None else found.way
-        length = file.duration_given(found.option or way or "")
+        length = file.duration(found.option or way or "")
         latest = None
         if length is not None and found.end is not None:
             most = found.start + length.in_a_plan()[1]

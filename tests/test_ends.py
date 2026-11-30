@@ -581,6 +581,20 @@ def test_a_fixed_end_in_words() -> None:
     assert record(file) == "visit ends at 12:00 pm on Saturday 15 May 2027"
 
 
+WINTER = {
+    "id": "visit-end",
+    "option": "visit",
+    "ends_at": "2027-11-15T09:00:00-06:00[America/Chicago]",
+}
+
+
+def test_the_time_of_a_fixed_end_is_on_the_clock_of_the_report() -> None:
+    """The visit starts in May and ends in November, when the clocks have gone back."""
+    file = a_day(starts_at("visit", 10), WINTER, ENTRY)
+    assert record(file) == "visit ends at 9:00 am (UTC-6) on Monday 15 November 2027"
+    assert record(file, "visit-time") == "visit starts at 10:00 am (UTC-5) on Saturday 15 May 2027"
+
+
 def test_the_report_lists_a_length_that_follows_a_start_that_the_planners_choose() -> None:
     file = a_day(within("visit", window(at(9), at(10, 30))), NOON, ENTRY)
     found = checked(file)
@@ -628,6 +642,16 @@ def test_the_page_is_sent_the_fixed_end_and_what_follows_from_it() -> None:
     assert back["takes"] == "Takes 1 h 30 min."
 
 
+def test_the_page_is_sent_the_offset_of_a_fixed_end_where_the_clocks_change() -> None:
+    both = card(a_day(starts_at("visit", 10), WINTER, ENTRY))
+    assert both["start"] == {"at": "2027-05-15T10:00:00", "offset": "UTC-5"}
+    assert both["end"] == {"at": "2027-11-15T09:00:00", "offset": "UTC-6"}
+    assert both["when"] == (
+        "Starts at 10:00 am (UTC-5) on Saturday 15 May 2027."
+        " Ends at 9:00 am (UTC-6) on Monday 15 November 2027."
+    )
+
+
 def test_the_card_says_who_chooses_the_start_of_an_option_with_a_fixed_end() -> None:
     theirs = {"shortest": 0, "longest": None, "contingent": False, "controllable": True}
     whenever = card(a_day(any_time("visit"), NOON, ENTRY))
@@ -650,6 +674,12 @@ def test_the_card_of_a_fixed_end_alone_says_what_the_file_does_not_say() -> None
     words = next(option for option in said["options"] if option["id"] == "visit")
     assert words["when"] == f"The FILE does not say when it starts. Ends at 12:00 pm {DAY}."
     assert words["takes"] == "The FILE does not say how long it takes."
+    # The end is the only time that the cards show, so they name the time zone for it.
+    alone = cast("dict[str, Any]", shown(a_day(NOON, ENTRY)))
+    (said,) = all_options([alone])
+    assert said["says"].endswith(" Times are on the clocks of America/Chicago.")
+    (said,) = all_options([cast("dict[str, Any]", shown(a_day(ENTRY)))])
+    assert "Times are on the clocks" not in said["says"]
 
 
 def test_before_a_report_a_locked_option_is_drawn_at_the_times_that_follow() -> None:
