@@ -45,15 +45,13 @@ let toldBy = null; // the view that what the page says of a DECISION is about
 // the FILE may have changed by it: the page offers nothing more for that state, and
 // waits to draw the next one.
 const spent = new Map();
-// The LOCK that the page asks the reason for taking back: the view that the page heard,
-// the OPTION, the id of the LOCK and the page's words for it. It is null where the page
-// asks for no reason. The question is in a box of its own, outside every part that is
-// drawn again: an agent can write the FILE while the person types.
+// The LOCK that the page asks the reason for taking back, as `shownAs` gives it. It is
+// null where the page asks for no reason. The question is in a box of its own, outside
+// every part that is drawn again: an agent can write the FILE while the person types.
 let asking = null;
 // What the page asked when the person last sent a reason, with that reason. Where the
 // DECISION was not written, the reason is there again when the person asks again of the
-// same LOCK: of that view, for that OPTION, in those words. It goes when the person puts
-// a question away.
+// same LOCK. It goes when the person puts the question of that LOCK away.
 let kept = null;
 // The keys that only change what other keys do: the modifier keys of the standard for the
 // keys of a keyboard, which lists these and no others.
@@ -549,14 +547,26 @@ function drawOptions(shown) {
     box.append(row);
   }
   if (on !== null) lockOf(on)?.querySelector("button").focus();
-  // The page asks the reason for taking back a LOCK as it drew it: of that view, for that
-  // OPTION, in those words. Where it no longer draws the LOCK so, it no longer asks.
-  const still = asking !== null && asking.view === state.view && shown.options.some((option) => option.id === asking.option && option.locks.some((lock) => lock.id === asking.id && lock.says === asking.says));
-  if (asking !== null && !still) {
-    const { id } = asking;
-    part("back").close();
-    tell(`The page no longer shows LOCK ${id} as it was. Nothing was sent.`, state.view);
-  }
+  // The page asks the reason for taking back a LOCK as it drew it. Where it no longer
+  // draws the LOCK so, it no longer asks.
+  if (asking !== null && !shown.options.some((option) => option.locks.some((lock) => sameLock(shownAs(lock, option), asking)))) unask();
+}
+
+/**
+ * A LOCK as the page shows it: the view that the page hears, the OPTION by its id and its
+ * name, the id of the LOCK, and the page's words for it, which name its PERSONs.
+ */
+const shownAs = (lock, option) => ({ view: state.view, option: option.id, name: option.name, id: lock.id, says: lock.says });
+
+/** Whether these two are one LOCK, shown in one way. */
+const sameLock = (one, other) => ["view", "option", "name", "id", "says"].every((each) => one[each] === other[each]);
+
+/** Put the question away where the page no longer shows its LOCK as it was, and say so. */
+function unask() {
+  const { id } = asking;
+  asking = null;
+  part("back").close();
+  tell(`The page no longer shows LOCK ${id} as it was. Nothing was sent.`, state.view);
 }
 
 /** A box for what the page offers to decide: it is there only while the page says "Editing". */
@@ -595,10 +605,10 @@ function heldLock(lock, option) {
 /** Ask why this LOCK is taken back, in the box that holds the question. */
 function askWhy(lock, option) {
   if (!editing || decides === null) return;
-  asking = { view: decides.view, option: option.id, id: lock.id, says: lock.says };
+  asking = shownAs(lock, option);
   part("back-of").textContent = option.name;
   part("back-says").textContent = lock.says;
-  const again = kept !== null && kept.view === asking.view && kept.option === asking.option && kept.id === asking.id && kept.says === asking.says;
+  const again = kept !== null && sameLock(kept, asking);
   const why = part("back-why");
   why.value = again ? kept.why : "";
   offer();
@@ -624,7 +634,9 @@ function offer() {
   const used = decides !== null && spent.get(decides.view) === decides.revision;
   const why =
     decides === null
-      ? "The page does not show the FILE as it is now."
+      ? state.lost
+        ? "The view is not answering. The page sends nothing until it hears the view again."
+        : "The page does not show the FILE as it is now."
       : pending.has(decides.view)
         ? "A DECISION is on its way to the view."
         : used
@@ -1077,7 +1089,9 @@ function showParts() {
   const said = says(state);
   decides = said.decides;
   // What the page said of a DECISION was about the FILE of the view that it heard then.
+  // So was a question that it asks: it goes at once, whatever the new view has to draw.
   if (toldBy !== null && state.view !== toldBy) tell("");
+  if (asking !== null && asking.view !== state.view) unask();
   // The row of links says why a part is pale: the page has lost the view, or the FILE changed.
   part("contents").dataset.lost = said.mark === "lost" ? "yes" : "";
   document.title = said.name ? `${said.name}: Agloe` : "Agloe";
@@ -1173,13 +1187,15 @@ document.querySelector("main").addEventListener("click", (event) => {
 // nothing. The question closes as it is sent. "Keep it" and the Escape key close it, and
 // nothing is sent.
 part("back-why").addEventListener("input", offer);
+// A reason that was kept for this LOCK goes with its question.
+const forget = () => {
+  if (kept !== null && asking !== null && sameLock(kept, asking)) kept = null;
+};
 part("back-keep").addEventListener("click", () => {
-  kept = null;
+  forget();
   part("back").close();
 });
-part("back").addEventListener("cancel", () => {
-  kept = null;
-});
+part("back").addEventListener("cancel", forget);
 part("back-send").addEventListener("click", () => {
   if (asking === null) return;
   const decision = { undoes: asking.id, why: part("back-why").value };
