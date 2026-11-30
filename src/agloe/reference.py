@@ -5040,6 +5040,18 @@ def _timings(
         if limits
     }
     movable = [index for index in daily if index not in fixed]
+    # A limit can move an OPTION only where it can bite: somebody for whom it is a must takes
+    # part in more OPTIONs that it counts than it allows on the whole TRIP.
+    can_bite = any(
+        sum(person in who[index] and want in limits for index, limits in daily.items())
+        > want.at_most.times
+        for limits in daily.values()
+        for want in limits
+        if want.at_most is not None
+        for person in want.musts
+    )
+    if not can_bite:
+        movable = []
     # Every time that the FILE states which the timing keeps to.
     stated_times = [
         *fixed.values(),
@@ -5099,6 +5111,8 @@ def _timings(
         soonest_here = _earliest_starts(count, all_gaps, fixed, earliest)
         latest_here = _latest_starts(count, all_gaps, fixed, latest)
         most = most_days_on(len(daily))
+        # The whole length of the plan: every gap that ties one start to another.
+        span = sum(gap for _, _, gap in all_gaps)
         zones = sorted(
             {
                 want.at_most.zone or "UTC"
@@ -5115,6 +5129,7 @@ def _timings(
                 plain[node],
                 stated_times,
                 most,
+                span,
             )
             for node in movable
         ]
@@ -5280,6 +5295,7 @@ def _days_to_start_on(
     plain: int,
     stated: Sequence[int],
     most: int,
+    span: int = 0,
 ) -> list[_Limits]:
     """The stretch in which an OPTION can start, cut wherever the date changes.
 
@@ -5289,18 +5305,15 @@ def _days_to_start_on(
     gives the OPTION where no day is chosen. The piece that holds it comes first, then the
     pieces after it in the order of time, then the pieces before it, back from the nearest.
 
-    Pieces are given only within ``most`` days of ``plain`` or of a time in ``stated``: the
-    times that the FILE states for the timing. More cannot matter where ``most`` is large
-    enough. Far from those times, nothing that the FILE states tells one day from the next:
-    only the OPTIONs of the plan can fill a day. An OPTION moves away from a day only
-    because that day is full, or because an OPTION that it is tied to moved. A day is full
-    with OPTIONs that a limit counts, so an OPTION and those it is tied to pass no more
-    full days than the plan has such OPTIONs before they come near a stated time or are
-    free. An OPTION that moves by so many days starts at the first second of its day, or
-    the last, so what it is tied to moves by no more days than it, and by at most one more
-    where the clocks are moved.
+    Pieces are given only near ``plain`` or a time in ``stated``: the times that the FILE
+    states for the timing. Near is within ``span``, the whole length of the plan, and
+    ``most`` days more, and two days for clocks that move. More cannot matter. A time that
+    the FILE states can matter to an OPTION only through a chain of steps between the two,
+    and the chain is no longer than the plan. Each step of it can also wait for a day that
+    is full of OPTIONs that a limit counts, and the plan has no more such days than such
+    OPTIONs. Further away, nothing that the FILE states tells one day from the next.
     """
-    reach = (most + 2) * 86_400
+    reach = span + (most + 2) * 86_400
     ranges: list[list[int]] = []
     for moment in sorted({plain, *stated}):
         if ranges and moment - reach <= ranges[-1][1]:

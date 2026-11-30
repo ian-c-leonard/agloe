@@ -1886,6 +1886,9 @@ class _Search:
             first = max(first, starts.at)
         if ends is not None:
             last = min(last, ends.at)
+        # A date lasts at least a few hours, so this many days can only give more stretches.
+        if (last - first) // 86_400 >= _MOST_DAYS:
+            raise DoesNotFit("the times this TRIP can reach are on too many days")
         try:
             marks = sorted(
                 {mark for zone in self._day_zones() for mark in date_changes(zone, first + 1, last)}

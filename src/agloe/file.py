@@ -1414,20 +1414,19 @@ def date_changes(zone: str, first: int, last: int) -> list[int]:
         return []
     found: set[int] = set()
     day = timedelta(days=1)
-    # A time within a day of the end of the years 0001 to 9999 can be outside them on the
-    # clocks of a zone. Such times have no date to compare, so the search keeps clear of
-    # them, and raises Unwritable only where nothing is left.
-    first, last = max(first, _SAFE_FIRST), min(last, _SAFE_LAST)
+    # A time near the end of the years 0001 to 9999 can be outside them on the clocks of a
+    # zone. It has no date, so it is no date change, and its offset is not compared.
+    first, last = max(first, _FIRST_TIME), min(last, _LAST_TIME)
     if last < first:
         raise Unwritable("these times are outside the years 0001 to 9999")
     # Every time that either offset places at the first second of a date in the range, and
     # of the dates around it.
     here = _EPOCH + timedelta(seconds=first)
     there = _EPOCH + timedelta(seconds=last)
-    dates = [here.date() - day]
-    while dates[-1] < min(there.date() + day, date.max - day):
+    dates = [max(here.date(), date.min + day) - day]
+    while dates[-1] < min(there.date(), date.max - day) + day:
         dates.append(dates[-1] + day)
-    marks: set[int] = {max(first - 1, _SAFE_FIRST), last}
+    marks: set[int] = {first, last}
     for each in dates:
         for fold in (0, 1):
             midnight = datetime(each.year, each.month, each.day, tzinfo=_zone(zone), fold=fold)
@@ -1435,7 +1434,7 @@ def date_changes(zone: str, first: int, last: int) -> list[int]:
                 moment = round((midnight - _EPOCH).total_seconds())
             except OverflowError:
                 continue
-            if _SAFE_FIRST <= moment <= _SAFE_LAST:
+            if first <= moment <= last:
                 marks.add(moment)
     ordered = sorted(marks)
     # Between two of those times the date changes at most where the clocks move: the time
@@ -1451,25 +1450,37 @@ def date_changes(zone: str, first: int, last: int) -> list[int]:
                     high = middle
             marks.add(high)
     for moment in sorted(marks):
-        if first <= moment <= last and day_of(moment, zone) != day_of(moment - 1, zone):
+        now = _date(moment, zone)
+        before = _date(moment - 1, zone)
+        if first <= moment <= last and None not in (now, before) and now != before:
             found.add(moment)
     return sorted(found)
 
 
-# The first and the last time that falls in the years 0001 to 9999 on the clocks of every
-# time zone: a day inside the range in UTC, which no offset of a zone reaches past.
-_SAFE_FIRST = round(
-    (datetime(1, 1, 2, tzinfo=UTC) - datetime(1970, 1, 1, tzinfo=UTC)).total_seconds()
+# The first and the last second of the years 0001 to 9999 in UTC.
+_FIRST_TIME = round(
+    (datetime(1, 1, 1, tzinfo=UTC) - datetime(1970, 1, 1, tzinfo=UTC)).total_seconds()
 )
-_SAFE_LAST = round(
+_LAST_TIME = round(
     (
-        datetime(9999, 12, 30, 23, 59, 59, tzinfo=UTC) - datetime(1970, 1, 1, tzinfo=UTC)
+        datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC) - datetime(1970, 1, 1, tzinfo=UTC)
     ).total_seconds()
 )
 
 
+def _date(moment: int, zone: str) -> int | None:
+    """The day of a time on the clocks of a zone, or None where those clocks show no date."""
+    try:
+        return day_of(moment, zone)
+    except Unwritable:
+        return None
+
+
 def _offset(moment: int, zone: str) -> timedelta | None:
-    return local(moment, zone).utcoffset()
+    try:
+        return local(moment, zone).utcoffset()
+    except Unwritable:
+        return None
 
 
 def length_written(seconds: int) -> str:

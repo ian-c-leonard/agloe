@@ -11,7 +11,7 @@ import pytest
 from agloe import answers, compiler, reference, report
 from agloe.answers import Answer, Report
 from agloe.file import AtMost, File, FileError, date_changes, day_of, instant, local
-from agloe.reference import broken, worst_case
+from agloe.reference import Remaining, best_cases, broken, worst_case
 from tests.stories import (
     any_time,
     at,
@@ -20,9 +20,15 @@ from tests.stories import (
     does_not_mind,
     ends_at,
     every,
+    every_transfer,
+    every_use,
+    hands_over,
     lasts,
     lasts_between,
+    lies_at,
     lock,
+    moves,
+    requires_object,
     satisfies,
     stays,
     takes,
@@ -385,13 +391,14 @@ def works_by_trying_every_day(file: File) -> bool:
     before the first fixed start to a week after the last. In each day a dinner starts as
     early as the dinner before it allows.
     """
-    limit = next(want.at_most for want in file.wants if want.at_most is not None)
-    zone = file.zone
+    limits = [want.at_most for want in file.wants if want.at_most is not None]
+    zones = sorted({limit.zone or "UTC" for limit in limits})
     terms = worst_case(file).terms
     fixed = [terms[option.id].fixed_start for option in file.options]
     known = [moment for moment in fixed if moment is not None] or [instant(at(12))]
     first, last = min(known) - 7 * 86_400, max(known) + 7 * 86_400
-    marks = [first, *date_changes(zone, first + 1, last), last + 1]
+    changes = {mark for zone in zones for mark in date_changes(zone, first + 1, last)}
+    marks = [first, *sorted(changes), last + 1]
     days = list(pairwise(marks))
     lengths = [terms[option.id].shortest for option in file.options]
     free = [index for index, moment in enumerate(fixed) if moment is None]
@@ -414,8 +421,12 @@ def works_by_trying_every_day(file: File) -> bool:
                 starts[index] = start
                 clock = start + lengths[index]
             else:
-                each = [day_of(starts[index], zone) for index in range(len(fixed))]
-                if max(each.count(day) for day in each) <= limit.times:
+                kept = True
+                for limit in limits:
+                    zone = limit.zone or "UTC"
+                    each = [day_of(starts[index], zone) for index in range(len(fixed))]
+                    kept = kept and max(each.count(day) for day in each) <= limit.times
+                if kept:
                     return True
     return False
 
@@ -433,7 +444,12 @@ def test_the_search_finds_a_day_whenever_trying_every_day_does() -> None:
             else:
                 starts.append(any_time(name))
         limit = at_most(rng.choice([1, 1, 2]), "dinner", "sam", each_day=True)
-        file = dinners(*starts, length=rng.choice(["PT1H", "PT3H"]), wants=(NOBODY_MUST, limit))
+        wants: list[Any] = [NOBODY_MUST, limit]
+        if rng.random() < 0.3:
+            utc = at_most(rng.choice([1, 2]), "dinner", "sam", each_day=True, id="few-utc")
+            utc["itinerary"]["at_most"]["time_zone"] = rng.choice(["UTC", "Asia/Tokyo"])
+            wants.append(utc)
+        file = dinners(*starts, length=rng.choice(["PT1H", "PT3H"]), wants=tuple(wants))
         found = checked(file)
         works = works_by_trying_every_day(file)
         assert (found.answer is Answer.FEASIBLE) == works
@@ -571,6 +587,95 @@ def test_days_are_tried_near_every_time_that_the_file_states(
 
     monkeypatch.setattr(reference, "most_days_on", far)
     assert [answers.check(file) for file in files] == usual
+
+
+def test_a_long_stay_ties_a_dinner_to_a_time_far_away() -> None:
+    """Nobody crosses to the shore until 10 June. Before the crossing Sam stays two weeks in
+    town, and before that has a second dinner at any time. The first dinner is on 10 May.
+    In the world in which a crossing is found, the second dinner moves to the first day on
+    which the stay ends after the crossing opens again."""
+    starts = (on("pizza", 10, 18), any_time("steak"))
+    closed = {
+        "id": "no-crossing",
+        "complete": {
+            "from": "town",
+            "to": "shore",
+            "leaving": {
+                "earliest": at(0, 0, 10),
+                "latest": "2027-06-10T23:59:59-05:00[America/Chicago]",
+            },
+        },
+    }
+    trek = [any_time("trek"), lasts("trek", "PT336H"), cutoff("trek", "PT0S")]
+    trek.append(satisfies("trek", "dinner", 0))
+    file = trip(
+        ["sam"],
+        ["town", "shore"],
+        [stays("pizza", "town"), stays("steak", "town"), stays("trek", "town")],
+        [*_facts_of(starts), *trek, closed],
+        [
+            *(lock(name, "sam") for name in ("pizza", "steak", "trek")),
+            {"id": "trip-start", "trip_starts_at": at(0, 0, 10)},
+            {"id": "trip-end", "trip_ends_at": "2027-06-15T23:59:59-05:00[America/Chicago]"},
+        ],
+        wants=[NOBODY_MUST, ONE_A_DAY, ends_at("shore", "sam")],
+    )
+    assert checked(file).answer is Answer.UNDETERMINED
+    world = next(iter(best_cases(Remaining(file))))
+    plan = reference.first_shown(file, world)
+    assert plan is not None
+    when = {step.option: local(step.start, "America/Chicago") for step in plan}
+    assert (when["steak"].month, when["steak"].day, when["trek"].day) == (5, 28, 28)
+
+
+def test_a_day_in_the_first_year() -> None:
+    """Two dinners on 1 January of the year 1, by the clocks of UTC+1. The second one can
+    start late enough to be on the next day there."""
+    first = "0001-01-01T21:00:00+00:00[UTC]"
+    late = within(
+        "diner", window("0001-01-01T22:00:00+00:00[UTC]", "0001-01-02T00:00:00+00:00[UTC]")
+    )
+    limit = at_most(1, "dinner", "sam", each_day=True)
+    limit["itinerary"]["at_most"]["time_zone"] = "Etc/GMT-1"
+    starts = ({"id": "tavern-time", "option": "tavern", "starts_at": first}, late)
+    found = checked(dinners(*starts, wants=(NOBODY_MUST, limit)))
+    assert found.answer is Answer.FEASIBLE
+    assert found.itinerary[1].start - found.itinerary[0].start == 2 * 3600
+
+
+def test_an_order_that_a_limit_changes_is_listed_by_the_rule() -> None:
+    """Alex's second dinner moves to midnight, when Sam's visit starts too. The visit comes
+    first in the listing: it is free at that instant and ranks before the dinner."""
+    chicago = "2027-05-{}T{}:00-05:00[America/Chicago]".format
+    limit = at_most(1, "dinner", "alex", each_day=True)
+    facts: list[Any] = [
+        {"id": "a-time", "option": "a", "starts_at": chicago("16", "00:00")},
+        {"id": "b-time", "option": "b", "starts_at": chicago("16", "00:00")},
+        any_time("n"),
+        lasts("n", "PT0S"),
+        on("d", 15, 22),
+        lasts("d", "PT30M"),
+        lies_at("k", "town"),
+        requires_object("a", "k"),
+        requires_object("b", "k"),
+        every_use("k"),
+        every_transfer("k"),
+        satisfies("n", "dinner"),
+        satisfies("d", "dinner"),
+        every("dinner"),
+        hands_over("d", "k"),
+    ]
+    file = trip(
+        ["alex", "sam"],
+        ["town", "hill"],
+        [stays("d", "town"), moves("a", "town", "hill"), stays("b", "town"), stays("n", "town")],
+        facts,
+        [lock("a", "alex"), lock("b", "sam"), lock("n", "alex"), lock("d", "alex")],
+        wants=[does_not_mind("dinner", "alex"), limit],
+        objects=["k"],
+    )
+    found = checked(file)
+    assert [step.option for step in found.itinerary] == ["d", "b", "n", "a"]
 
 
 # Where the date changes.
