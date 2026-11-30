@@ -1,0 +1,415 @@
+"""A limit for each day: at most so many OPTIONs that SATISFY a WANT and start on one day."""
+
+from dataclasses import replace
+from itertools import pairwise, permutations, product
+from random import Random
+from typing import Any
+
+import pytest
+
+from agloe import answers, compiler, reference, report
+from agloe.answers import Answer, Report
+from agloe.file import AtMost, File, FileError, date_changes, day_of, instant
+from agloe.reference import broken, worst_case
+from tests.stories import (
+    any_time,
+    at,
+    at_most,
+    cutoff,
+    does_not_mind,
+    every,
+    lasts,
+    lock,
+    satisfies,
+    stays,
+    trip,
+    window,
+    within,
+)
+from tests.test_limits import is_one_conflict
+from tests.test_view_calendar import sent_for
+from tests.test_view_trip import holds
+from tests.test_view_wants import all_wants
+
+ONE_A_DAY = at_most(1, "dinner", "sam", each_day=True)
+NOBODY_MUST = does_not_mind("dinner", "sam")
+
+
+def on(option: str, day: int, hour: int, minute: int = 0) -> Any:
+    """A FACT: the OPTION starts at this time on this day of May 2027, in Chicago."""
+    return {"id": f"{option}-time", "option": option, "starts_at": at(hour, minute, day)}
+
+
+def dinners(
+    *starts: Any,
+    length: str = "PT1H",
+    decisions: tuple[Any, ...] = (),
+    wants: tuple[Any, ...] = (NOBODY_MUST, ONE_A_DAY),
+    persons: tuple[str, ...] = ("sam",),
+    unlocked: tuple[str, ...] = (),
+    more: tuple[Any, ...] = (),
+) -> File:
+    """Dinners in one town, each an hour long, with Sam LOCKed into each.
+
+    ``starts`` holds the FACT about when each starts, and the dinner is named by it. A FACT
+    says of each that it SATISFIES the WANT for a dinner, and that these are all that do.
+    """
+    names = [fact["option"] for fact in starts]
+    options = [stays(name, "town") for name in names]
+    facts: list[Any] = []
+    for name, start in zip(names, starts, strict=True):
+        facts += [start, lasts(name, length), cutoff(name, "PT0S"), satisfies(name, "dinner")]
+    locks = [lock(name, *persons) for name in names if name not in unlocked]
+    return trip(
+        list(persons),
+        ["town"],
+        options,
+        [*facts, every("dinner"), *more],
+        [*locks, *decisions],
+        wants=list(wants),
+    )
+
+
+def checked(file: File) -> Report:
+    """The report, which both checkers give alike."""
+    found = answers.check(file)
+    assert compiler.check(file) == found
+    return found
+
+
+def shown(found: Report) -> list[tuple[str | None, str]]:
+    """Each step of the plan with the time it starts at, as a FILE writes it."""
+    return [
+        (step.option, at_local(step.start)) for step in found.itinerary if step.option is not None
+    ]
+
+
+def at_local(moment: int) -> str:
+    """A time in May 2027 on the clocks of Chicago: the day, the hour and the minute."""
+    for day, hour, minute in product(range(10, 22), range(24), (0, 15, 30, 45, 59)):
+        if instant(at(hour, minute, day)) == moment:
+            return f"{day} {hour:02d}:{minute:02d}"
+    return f"second {moment}"
+
+
+# The format.
+
+
+def test_a_limit_can_be_for_each_day() -> None:
+    file = dinners(on("tavern", 15, 19), on("diner", 16, 19))
+    assert file.wants[1].at_most == AtMost(1, "dinner", each_day=True)
+    whole = dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, at_most(1, "dinner", "sam")))
+    assert whole.wants[1].at_most == AtMost(1, "dinner", each_day=False)
+
+
+@pytest.mark.parametrize("per", ["trip", "night", "", 1, None, True, ["day"]])
+def test_a_limit_is_for_each_day_or_for_the_whole_trip(per: object) -> None:
+    limit = at_most(1, "dinner", "sam", each_day=True)
+    limit["itinerary"]["at_most"]["per"] = per
+    with pytest.raises(FileError) as said:
+        dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, limit))
+    assert "/wants/1/itinerary" in str(said.value)
+
+
+# What it means, where a FACT fixes each start.
+
+
+def test_a_limit_for_each_day_counts_the_options_that_start_on_one_day() -> None:
+    one_day = dinners(on("tavern", 15, 12), on("diner", 15, 20))
+    found = checked(one_day)
+    assert found.answer is Answer.INFEASIBLE
+    # The day of an OPTION comes from the FACT about its start, so the conflict holds both.
+    assert found.conflict == (
+        "tavern-time",
+        "tavern-gives-dinner",
+        "diner-time",
+        "diner-gives-dinner",
+        "few-dinner",
+        "lock-tavern",
+        "lock-diner",
+    )
+    assert is_one_conflict(one_day, found.conflict)
+    two_days = checked(dinners(on("tavern", 15, 20), on("diner", 16, 20)))
+    assert two_days.answer is Answer.FEASIBLE
+    assert "few-dinner" in two_days.relies_on
+    # The same two dinners are one too many for a limit on the whole TRIP.
+    whole = (NOBODY_MUST, at_most(1, "dinner", "sam"))
+    assert checked(dinners(on("tavern", 15, 20), on("diner", 16, 20), wants=whole)).answer is (
+        Answer.INFEASIBLE
+    )
+
+
+def test_a_day_ends_at_midnight_on_the_clocks_of_the_report() -> None:
+    """11:45 pm and 12:15 am are half an hour apart and on two days."""
+    apart = dinners(on("tavern", 15, 23, 45), on("diner", 16, 0, 15), length="PT15M")
+    assert checked(apart).answer is Answer.FEASIBLE
+    # Midnight in Chicago is 5:00 am in UTC: these two are on one day there, and on two here.
+    assert checked(dinners(on("tavern", 15, 23), on("diner", 16, 1))).answer is Answer.FEASIBLE
+    # And these two are on two days in UTC, and on one day here.
+    assert checked(dinners(on("tavern", 15, 18), on("diner", 15, 20))).answer is (Answer.INFEASIBLE)
+
+
+def test_an_option_counts_on_the_day_on_which_it_starts() -> None:
+    """A dinner from 11:00 pm to 2:00 am counts on its first day and not on its second."""
+    late = on("tavern", 15, 23)
+    assert checked(dinners(late, on("diner", 16, 20), length="PT3H")).answer is Answer.FEASIBLE
+    assert checked(dinners(on("grill", 15, 12), late, length="PT3H")).answer is Answer.INFEASIBLE
+
+
+def test_a_limit_for_each_day_can_allow_several() -> None:
+    two = (NOBODY_MUST, at_most(2, "dinner", "sam", each_day=True))
+    starts = (on("tavern", 15, 12), on("diner", 15, 16), on("grill", 15, 20))
+    assert checked(dinners(*starts, wants=two)).answer is Answer.INFEASIBLE
+    assert checked(dinners(*starts[:2], on("grill", 16, 20), wants=two)).answer is Answer.FEASIBLE
+
+
+def test_a_limit_for_each_day_stops_nobody_but_those_for_whom_it_is_a_must() -> None:
+    wants = [does_not_mind("dinner", "sam", "alex"), ONE_A_DAY]
+    starts = (on("tavern", 15, 12), on("diner", 15, 20))
+    options = [stays("tavern", "town"), stays("diner", "town")]
+    alone = [lock("tavern", "alex"), lock("diner", "alex")]
+    file = trip(["sam", "alex"], ["town"], options, _facts_of(starts), alone, wants=wants)
+    found = checked(file)
+    assert found.answer is Answer.FEASIBLE
+    assert [step.persons for step in found.itinerary] == [("alex",), ("alex",)]
+
+
+def _facts_of(starts: tuple[Any, ...]) -> list[Any]:
+    facts: list[Any] = []
+    for start in starts:
+        name = start["option"]
+        facts += [start, lasts(name, "PT1H"), cutoff(name, "PT0S"), satisfies(name, "dinner")]
+    return [*facts, every("dinner")]
+
+
+# Where the planners choose the start, they choose the day.
+
+
+def test_an_option_at_any_time_moves_to_a_day_that_has_room() -> None:
+    """Two dinners at any time after a show at 5:00 pm. The second one starts the next day."""
+    show = [on("show", 15, 17), lasts("show", "PT2H"), cutoff("show", "PT0S")]
+    options = [stays(name, "town") for name in ("show", "tavern", "diner")]
+    facts = [*show, satisfies("show", "dinner", 0)]
+    for name in ("tavern", "diner"):
+        facts += [any_time(name), lasts(name, "PT1H"), cutoff(name, "PT0S")]
+        facts.append(satisfies(name, "dinner"))
+    locks = [lock(name, "sam") for name in ("show", "tavern", "diner")]
+
+    def planned(*wants: Any, decisions: tuple[Any, ...] = ()) -> Report:
+        stated = [*facts, every("dinner")]
+        return checked(
+            trip(["sam"], ["town"], options, stated, [*locks, *decisions], wants=list(wants))
+        )
+
+    plain = planned(NOBODY_MUST)
+    assert shown(plain) == [("show", "15 17:00"), ("tavern", "15 19:00"), ("diner", "15 20:00")]
+    daily = planned(NOBODY_MUST, ONE_A_DAY)
+    assert daily.answer is Answer.FEASIBLE
+    assert shown(daily) == [("show", "15 17:00"), ("tavern", "15 19:00"), ("diner", "16 00:00")]
+    # A limit that the plan keeps anyway changes no time of it.
+    roomy = planned(NOBODY_MUST, at_most(2, "dinner", "sam", each_day=True))
+    assert roomy.itinerary == plain.itinerary
+    # Where the TRIP ends at midnight, a dinner moves to the day before the show.
+    ends = {"id": "trip-end", "trip_ends_at": at(23, 59, 15)}
+    early = planned(NOBODY_MUST, ONE_A_DAY, decisions=(ends,))
+    assert early.answer is Answer.FEASIBLE
+    assert [step.option for step in early.itinerary] == ["tavern", "show", "diner"]
+    assert day_of(early.itinerary[0].start, "America/Chicago") == (
+        day_of(early.itinerary[1].start, "America/Chicago") - 1
+    )
+    # Where the TRIP also starts that morning, there is one day and two dinners.
+    starts = {"id": "trip-start", "trip_starts_at": at(9, 0, 15)}
+    none = planned(NOBODY_MUST, ONE_A_DAY, decisions=(starts, ends))
+    assert none.answer is Answer.INFEASIBLE
+    assert {"few-dinner", "trip-start", "trip-end"} <= set(none.conflict)
+
+
+def test_a_window_is_cut_at_midnight() -> None:
+    """One dinner is at 8:00 pm. The other can start from 10:00 pm to 2:00 am."""
+    across = within("diner", window(at(22, 0, 15), at(2, 0, 16)))
+    found = checked(dinners(on("tavern", 15, 20), across))
+    assert found.answer is Answer.FEASIBLE
+    assert shown(found) == [("tavern", "15 20:00"), ("diner", "16 00:00")]
+    # A window that ends before midnight leaves the second dinner no other day.
+    before = within("diner", window(at(22, 0, 15), at(23, 0, 15)))
+    assert checked(dinners(on("tavern", 15, 20), before)).answer is Answer.INFEASIBLE
+
+
+def test_an_option_with_windows_on_two_days_takes_the_day_that_has_room() -> None:
+    either = within(
+        "diner", window(at(18, 0, 15), at(21, 0, 15)), window(at(18, 0, 16), at(21, 0, 16))
+    )
+    found = checked(dinners(on("tavern", 15, 19), either))
+    assert found.answer is Answer.FEASIBLE
+    assert shown(found) == [("tavern", "15 19:00"), ("diner", "16 18:00")]
+    free = checked(dinners(on("tavern", 14, 19), either))
+    assert shown(free) == [("tavern", "14 19:00"), ("diner", "15 18:00")]
+
+
+# Against a search that tries every day.
+
+
+def a_few_days(rng: Random) -> File:
+    """Three to five dinners for Sam on a few days, in one town.
+
+    A dinner starts at a fixed time on one of two days, or at any time, or in one or two
+    windows, of which some run past midnight. Sam is LOCKed into most of them. A FACT says
+    of most that they SATISFY the WANT for a dinner. The TRIP has a start or an end half
+    the time. Sam takes part in at most one or two dinners that start on one day.
+    """
+    names = [f"dinner-{number}" for number in range(rng.choice([3, 3, 4, 5]))]
+    facts: list[Any] = []
+    locks: list[Any] = []
+    for name in names:
+        kind = rng.random()
+        if kind < 0.45:
+            facts.append(on(name, rng.choice([15, 15, 16]), rng.choice([0, 12, 20, 23])))
+        elif kind < 0.75:
+            facts.append(any_time(name))
+        else:
+            windows = []
+            for _ in range(rng.choice([1, 1, 2])):
+                day, hour = rng.choice([15, 16]), rng.choice([12, 22])
+                windows.append(window(at(hour, 0, day), at((hour + 4) % 24, 0, day + (hour > 19))))
+            facts.append(within(name, *windows))
+        facts += [lasts(name, rng.choice(["PT1H", "PT1H", "PT3H"])), cutoff(name, "PT0S")]
+        degree = rng.choice([10, 10, 10, 0, None])
+        if degree is not None:
+            facts.append(satisfies(name, "dinner", degree))
+        if rng.random() < 0.85:
+            locks.append(lock(name, "sam"))
+    if rng.random() < 0.7:
+        facts.append(every("dinner"))
+    decisions = list(locks)
+    if rng.random() < 0.3:
+        decisions.append({"id": "trip-start", "trip_starts_at": at(rng.choice([0, 12]), 0, 15)})
+    if rng.random() < 0.3:
+        decisions.append({"id": "trip-end", "trip_ends_at": at(rng.choice([6, 23]), 59, 16)})
+    limit = at_most(rng.choice([1, 1, 2]), "dinner", "sam", each_day=True)
+    options = [stays(name, "town") for name in names]
+    return trip(["sam"], ["town"], options, facts, decisions, wants=[NOBODY_MUST, limit])
+
+
+def test_both_checkers_agree_on_trips_with_a_limit_for_each_day() -> None:
+    rng = Random(20261142)
+    answered: set[Answer] = set()
+    moved = conflicts = 0
+    for _ in range(250):
+        file = a_few_days(rng)
+        found = answers.check(file)
+        assert compiler.check(file) == found
+        answered.add(found.answer)
+        if found.answer is Answer.FEASIBLE:
+            assert broken(file, worst_case(file), found.itinerary) == []
+            # The day of some dinner is another than with no limit.
+            plain = answers.check(replace(file, wants=file.wants[:1]))
+            moved += plain.itinerary != found.itinerary
+        if found.answer is Answer.INFEASIBLE and "few-dinner" in found.conflict:
+            assert is_one_conflict(file, found.conflict)
+            conflicts += 1
+    assert answered == set(Answer)
+    assert moved > 20
+    assert conflicts > 10
+
+
+def test_more_days_to_try_change_no_report(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The search tries so many days on for an OPTION with no latest start, and no more.
+
+    With five times as many days, the reports are the same.
+    """
+    rng = Random(20261143)
+    files = [a_few_days(rng) for _ in range(120)]
+    usual = [answers.check(file) for file in files]
+    monkeypatch.setattr(reference, "most_days_on", lambda counted: 15 * counted + 15)
+    assert [answers.check(file) for file in files] == usual
+
+
+def works_by_trying_every_day(file: File) -> bool:
+    """Whether Sam can do every dinner he is LOCKed into, by trying every order and day.
+
+    This is for a FILE of ``dinners`` with a fixed start or a start at any time for each,
+    and Sam LOCKed into all. It knows nothing of the rule for start times. It goes through
+    every order of the dinners and, for each dinner at any time, every day from a week
+    before the first fixed start to a week after the last. In each day a dinner starts as
+    early as the dinner before it allows.
+    """
+    limit = next(want.at_most for want in file.wants if want.at_most is not None)
+    zone = file.zone
+    terms = worst_case(file).terms
+    fixed = [terms[option.id].fixed_start for option in file.options]
+    known = [moment for moment in fixed if moment is not None] or [instant(at(12))]
+    first, last = min(known) - 7 * 86_400, max(known) + 7 * 86_400
+    marks = [first, *date_changes(zone, first + 1, last), last + 1]
+    days = list(pairwise(marks))
+    lengths = [terms[option.id].shortest for option in file.options]
+    free = [index for index, moment in enumerate(fixed) if moment is None]
+    for order in permutations(range(len(fixed))):
+        for chosen in product(days, repeat=len(free)):
+            held = dict(zip(free, chosen, strict=True))
+            clock = -(10**18)
+            starts: dict[int, int] = {}
+            for index in order:
+                at_fixed = fixed[index]
+                if at_fixed is not None:
+                    start = at_fixed
+                    if start < clock:
+                        break
+                else:
+                    opens, closes = held[index]
+                    start = max(clock, opens)
+                    if start >= closes:
+                        break
+                starts[index] = start
+                clock = start + lengths[index]
+            else:
+                each = [day_of(starts[index], zone) for index in range(len(fixed))]
+                if max(each.count(day) for day in each) <= limit.times:
+                    return True
+    return False
+
+
+def test_the_search_finds_a_day_whenever_trying_every_day_does() -> None:
+    rng = Random(20261144)
+    feasible = 0
+    for _ in range(150):
+        count = rng.choice([2, 3, 3, 4])
+        starts = []
+        for number in range(count):
+            name = f"dinner-{number}"
+            if rng.random() < 0.5:
+                starts.append(on(name, rng.choice([15, 15, 16]), rng.choice([0, 12, 20, 23])))
+            else:
+                starts.append(any_time(name))
+        limit = at_most(rng.choice([1, 1, 2]), "dinner", "sam", each_day=True)
+        file = dinners(*starts, length=rng.choice(["PT1H", "PT3H"]), wants=(NOBODY_MUST, limit))
+        found = checked(file)
+        works = works_by_trying_every_day(file)
+        assert (found.answer is Answer.FEASIBLE) == works
+        feasible += works
+    assert 30 < feasible < 140
+
+
+# The words.
+
+
+def test_a_limit_for_each_day_in_words() -> None:
+    file = dinners(on("tavern", 15, 20), on("diner", 16, 20))
+    said = report.as_text(file, checked(file))
+    assert (
+        "  few-dinner: few-dinner is a must for sam: to take part in at most 1 OPTION that"
+        " SATISFIES dinner on any one day"
+    ) in said
+
+
+# The page.
+
+
+def test_the_page_is_sent_that_a_limit_is_for_each_day() -> None:
+    file = dinners(on("tavern", 15, 20), on("diner", 16, 20))
+    sent = sent_for(file, checked(file))
+    assert holds(sent)
+    assert sent["wants"][1]["at_most"] == {"times": 1, "of": "dinner", "each_day": True}
+    (shown_wants,) = all_wants([sent])
+    assert shown_wants["wants"][1]["holds"] == (
+        "sam must take part in at most 1 OPTION that SATISFIES dinner on any one day."
+    )
