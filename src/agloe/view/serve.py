@@ -1,15 +1,30 @@
 """The program behind ``agloe view FILE``: it serves the page and checks the FILE as it changes.
 
 It listens on this machine only, and serves the page, the page's own files, and what the page
-is to show. It writes nothing. It answers a browser that asks for this machine by its own
-address. Its owner can give it one more name to answer under: the name of a gateway of their
-own, which passes requests on to it. The view has no sign-in, so such a gateway needs one.
+is to show. It writes one thing: a DECISION that a person makes on its page, into the FILE.
+It answers a browser that asks for this machine by its own address. Its owner can give it one
+more name to answer under: the name of a gateway of their own, which passes requests on to
+it. The view has no sign-in, so such a gateway needs one.
 
 A state of the FILE is its content at one look. Each new state gets a number, its revision, and
 every event that a page is sent names the revision it is about. So a page can never take an
 answer on one state of the FILE for an answer on another. The COMPILER checks each state in a
 process of its own, from the content that was seen, and a check that is still running when the
 FILE changes is ended.
+
+A page sends a DECISION with the name of the view that it hears and the revision that it shows.
+The view adds it only where that revision is the current one, where the regular file that the
+view opens by the FILE's name holds the content of that state when the view reads it for the
+last time, and where the reader that the COMPILER uses takes the FILE with the DECISION. Then
+it sees the change as it sees every change.
+
+The view takes such a request only where the request says that it comes from the view's own
+site. A browser says that of every page truthfully, so a page of another site cannot make the
+view write. Under the name of a gateway, every page that the gateway serves under that name
+counts as the view's. Another program on this machine can say what it likes, and the view has
+no sign-in. The view writes with the rights of whoever started it: on a machine that several
+people use, another of them can add a DECISION through it, as they can read the FILE through
+it.
 """
 
 import contextlib
@@ -25,6 +40,7 @@ import stat
 import subprocess
 import sys
 import threading
+import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
@@ -32,6 +48,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from agloe.view.trip import holds
+from agloe.view.write import Changed, Damaged, Faulty, Refused, put_into, with_the_decision
 
 if TYPE_CHECKING:
     # Only the name of the type is needed here. The check itself runs in a process of its own.
@@ -65,6 +82,26 @@ KINDS = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}
 LOOK = 0.1  # seconds between two looks at the FILE, and at whether the view is closed
 QUIET = 15.0  # seconds after which a page with nothing new is told that the view is still there
 LONGEST = 1e9  # seconds: no check takes this long, and a page can still write the number
+MOST = 64 * 1024  # bytes: no request to add a DECISION is longer
+LINGER = 1.0  # seconds that the view still listens to a request that it has answered
+PATIENCE = 10.0  # seconds that the view waits for the whole of such a request
+AT_ONCE = 8  # such requests that the view has in hand at one time
+# What the view says where a page sends a DECISION for a state of the FILE that is no more.
+CHANGED = "the FILE is no longer as the page shows it"
+STOPPED = "the view has stopped"
+BUSY = "the view is busy with other requests"
+NO_REQUEST = "this is no request to add a DECISION"
+NOT_JSON = "a request to add a DECISION is sent as JSON"
+NO_LENGTH = "a request to add a DECISION says how long it is"
+TOO_LONG = "the request is too long"
+NOWHERE_ELSE = "the view takes a DECISION at /decisions, and nowhere else"
+# The lines that a request says once at most: where it goes, where it comes from, what it is.
+_ONCE = (
+    *("Host", "Origin", "Sec-Fetch-Site", "Sec-Fetch-Mode", "Sec-Fetch-Dest"),
+    *("Sec-Purpose", "Purpose"),
+)
+# What a request to add a DECISION says once at most about what it sends.
+_ONCE_MORE = ("Content-Type", "Content-Length")
 # The name of a host, with a port or without, as a browser sends it: parts of letters, digits
 # and hyphens with dots between them, and no part that starts or ends with a hyphen. A name
 # can end in a dot, and a browser then sends it with the dot.
@@ -122,6 +159,14 @@ def _static() -> dict[str, tuple[str, bytes]]:
         parts[f"/{name}"] = (f"{KINDS[Path(name).suffix]}; charset=utf-8", content)
     parts["/"] = parts.pop("/index.html")
     return parts
+
+
+def _stated_once(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """One record of a request as JSON. A name that is there twice is no request."""
+    record = dict(pairs)
+    if len(record) != len(pairs):
+        raise ValueError("a name is there twice")
+    return record
 
 
 def _no_number(name: str) -> object:
@@ -266,9 +311,18 @@ class View:
         self.static = _static()
         self.changed = threading.Condition()
         self.revision = 0  # counts the states of the FILE that have been seen
+        # The FILE at the last look: its content, or why it could not be read.
+        self.seen: bytes | str | None = None
         self.events: list[Event] = []  # what a page is told about the FILE as it is now
         self.pages: set[socket.socket] = set()  # the connections that are open
         self.closed = False
+        self._deciding = threading.Lock()  # one DECISION is made ready at a time
+        # Held while the view writes the FILE, while it looks at it, and while it stops. So
+        # the view never reads half of what it writes itself, no state comes between its
+        # last check and its write, and a view that has stopped writes nothing more.
+        self._writing = threading.Lock()
+        # The requests to add a DECISION that the view has in hand: a few, and no more.
+        self.in_hand = threading.BoundedSemaphore(AT_ONCE)
         self._serving = False
         self._check: subprocess.Popen[bytes] | None = None
 
@@ -322,6 +376,9 @@ class View:
             self._end_the_check()
             pages = list(self.pages)
             self.changed.notify_all()
+        # From here on no write starts. One that is under way is done before the view lets go.
+        with self._writing:
+            pass
         for page in pages:
             # A page that is slow to read, or that has sent half a request, holds a thread.
             with contextlib.suppress(OSError):
@@ -373,25 +430,89 @@ class View:
         A new state is announced to the pages in the same step that makes it the current one,
         so no page is ever told of a state with nothing said about which FILE it is.
         """
-        seen: bytes | str | None = None
         while True:
-            now = self._look()
+            # What a look finds is made known before a write can start: a DECISION is never
+            # written for a state that the view has already seen go by.
+            with self._writing:
+                now = self._look()
+                with self.changed:
+                    if self.closed:
+                        return
+                    if now != self.seen:
+                        self.seen = now
+                        self.revision += 1
+                        self._end_the_check()
+                        self.events = [self._about("file", name=self.path.name, view=self.id)]
+                        if isinstance(now, str):
+                            self.events.append(self._about("unreadable", problem=now))
+                        else:
+                            check = threading.Thread(target=self._run, args=(self.revision, now))
+                            check.daemon = True
+                            check.start()
+                        self.changed.notify_all()
             with self.changed:
                 if self.closed:
                     return
-                if now != seen:
-                    seen = now
-                    self.revision += 1
-                    self._end_the_check()
-                    self.events = [self._about("file", name=self.path.name, view=self.id)]
-                    if isinstance(now, str):
-                        self.events.append(self._about("unreadable", problem=now))
-                    else:
-                        check = threading.Thread(target=self._run, args=(self.revision, now))
-                        check.daemon = True
-                        check.start()
-                    self.changed.notify_all()
                 self.changed.wait(LOOK)
+
+    def decide(self, view: object, revision: object, sent: object) -> tuple[int, dict[str, object]]:
+        """Add a DECISION that a page sends to the FILE, where the FILE is as that page shows it.
+
+        ``view`` is the name of the view that the page hears, ``revision`` is the state of the
+        FILE that the page shows, and ``sent`` is the DECISION: a LOCK, or one that undoes
+        another. Gives the status for the answer and what to say: the id that the DECISION
+        got, or the problems for which nothing was written, or, where a write failed halfway
+        and could not be undone, what is ``damaged``.
+
+        The DECISION is written only where the page hears this view and shows the current
+        state of the FILE. A view that served the same address before has states with the
+        same numbers, and its page is the page of another FILE. The new content is made from
+        the content of that state: the old with one record more, checked by the reader that
+        the COMPILER uses. Then the view takes the lock that it holds for every look at the
+        FILE, so that no new state can come in between. It checks that it is still open and
+        that the state is still the current one, and writes into the file that the FILE's
+        name leads to, where that file holds the content of the state. The pages are not
+        held up while the new content is made, or while the disk works. The view sees the
+        change at its next look.
+        """
+        with self._deciding:
+            with self.changed:
+                if self.closed:
+                    return HTTPStatus.SERVICE_UNAVAILABLE, {"problems": [STOPPED]}
+                was = self.seen
+                if view != self.id or revision != self.revision or was is None:
+                    return HTTPStatus.CONFLICT, {"problems": [CHANGED]}
+            if isinstance(was, str):
+                return HTTPStatus.CONFLICT, {"problems": [f"the FILE cannot be read: {was}"]}
+            try:
+                after, given = with_the_decision(was, sent)
+                with self._writing:
+                    with self.changed:
+                        if self.closed:
+                            return HTTPStatus.SERVICE_UNAVAILABLE, {"problems": [STOPPED]}
+                        if revision != self.revision:
+                            return HTTPStatus.CONFLICT, {"problems": [CHANGED]}
+                    put_into(self.path, was, after)
+            except Refused as refused:
+                status = (
+                    HTTPStatus.UNPROCESSABLE_CONTENT
+                    if refused.by_the_format
+                    else HTTPStatus.BAD_REQUEST
+                )
+                return status, {"problems": list(refused.problems)}
+            except Changed:
+                return HTTPStatus.CONFLICT, {"problems": [CHANGED]}
+            except Faulty:
+                wrong = "the view made a mistake and wrote nothing"
+                return HTTPStatus.INTERNAL_SERVER_ERROR, {"problems": [wrong]}
+            except Damaged as problem:
+                # The one answer that does not say that nothing was written.
+                return HTTPStatus.INTERNAL_SERVER_ERROR, {"damaged": [str(problem)]}
+            except OSError as problem:
+                why = problem.strerror or str(problem)
+                wrong = f"the FILE could not be written: {why}"
+                return HTTPStatus.INTERNAL_SERVER_ERROR, {"problems": [wrong]}
+            return HTTPStatus.OK, {"id": given}
 
     def _about(self, kind: str, **said: object) -> Event:
         """An event about the state of the FILE that is the current one."""
@@ -516,9 +637,7 @@ class _Asked(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         view = self.server.view
         # A request that names two hosts, or says twice where it comes from, is no request.
-        once = ("Host", "Origin", "Sec-Fetch-Site", "Sec-Fetch-Mode", "Sec-Fetch-Dest")
-        once += ("Sec-Purpose", "Purpose")
-        if any(len(self.headers.get_all(name) or []) > 1 for name in once):
+        if any(len(self.headers.get_all(name) or []) > 1 for name in _ONCE):
             self.send_error(HTTPStatus.BAD_REQUEST)
             return
         path = self.path.split("?", 1)[0]
@@ -533,6 +652,150 @@ class _Asked(BaseHTTPRequestHandler):
             self.wfile.write(content)
         else:
             self.send_error(HTTPStatus.NOT_FOUND)
+
+    def do_POST(self) -> None:
+        """A DECISION that a page of this view sends, to be added to the FILE.
+
+        It is sent as JSON: the name of the view that the page hears, the state of the FILE
+        that the page shows, by its number, and the DECISION. The answer is JSON too: the id
+        that the DECISION got, or the problems for which nothing was written, or what is
+        damaged where a write failed halfway and could not be undone.
+        """
+        try:
+            self._take(self.server.view)
+        finally:
+            self._let_go()
+
+    def _let_go(self) -> None:
+        """End a request that sent something, so that its answer arrives.
+
+        The view answers some requests before it has read all that they sent. A system that
+        closes a connection with bytes still unread tells the other side that the connection
+        broke, and the answer can be lost on the way. So the view says that it has no more to
+        send, and reads what still comes for a moment, before it closes.
+        """
+        with contextlib.suppress(OSError):
+            self.wfile.flush()
+            self.connection.shutdown(socket.SHUT_WR)
+            late, left = time.monotonic() + LINGER, 2 * MOST
+            while left > 0 and (wait := late - time.monotonic()) > 0:
+                self.connection.settimeout(wait)
+                came = self.connection.recv(left)
+                if not came:
+                    break
+                left -= len(came)
+
+    def _take(self, view: View) -> None:
+        """Answer a request to add a DECISION."""
+        if any(len(self.headers.get_all(name) or []) > 1 for name in _ONCE):
+            self.send_error(HTTPStatus.BAD_REQUEST)
+            return
+        if not self._from_the_page(view):
+            self.send_error(HTTPStatus.FORBIDDEN)
+            return
+        if self.path.split("?", 1)[0] != "/decisions":
+            return self._answer(HTTPStatus.NOT_FOUND, {"problems": [NOWHERE_ELSE]})
+        if any(len(self.headers.get_all(name) or []) > 1 for name in _ONCE_MORE):
+            return self._answer(HTTPStatus.BAD_REQUEST, {"problems": [NO_REQUEST]})
+        if self.headers.get_content_type() != "application/json":
+            return self._answer(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"problems": [NOT_JSON]})
+        length = (self.headers.get("Content-Length") or "").strip(" \t")
+        if not (length.isascii() and length.isdigit()):
+            return self._answer(HTTPStatus.LENGTH_REQUIRED, {"problems": [NO_LENGTH]})
+        # A length can be written with zeros before it. One of many digits is too long.
+        length = length.lstrip("0") or "0"
+        if len(length) > len(str(MOST)) or int(length) > MOST:
+            return self._answer(HTTPStatus.CONTENT_TOO_LARGE, {"problems": [TOO_LONG]})
+        # A request is in hand from here until it has its answer: while it is read, while
+        # it waits for the one before it, while its DECISION is written, and while the
+        # answer is sent.
+        # A view that stops lets go of its pages. A request to add a DECISION is no page: it
+        # is told what became of its DECISION, also by a view that has just stopped, and also
+        # where the view does not take it in hand. So it is taken from the pages in the step
+        # in which the view takes it in hand, or does not.
+        with view.changed:
+            stopped = view.closed
+            taken = view.in_hand.acquire(blocking=False)
+            view.pages.discard(self.connection)
+        if not taken:
+            why = STOPPED if stopped else BUSY
+            return self._answer(HTTPStatus.SERVICE_UNAVAILABLE, {"problems": [why]})
+        try:
+            self._answer(*self._decided(view, self._body(int(length))))
+        finally:
+            view.in_hand.release()
+
+    def _decided(self, view: View, body: bytes | None) -> tuple[int, dict[str, object]]:
+        """What the view answers to a request to add a DECISION that sent this."""
+        try:
+            if body is None:
+                raise ValueError("the request did not come whole in time")
+            asked: object = json.loads(body.decode("utf-8"), object_pairs_hook=_stated_once)
+        except ValueError, RecursionError:
+            return HTTPStatus.BAD_REQUEST, {"problems": [NO_REQUEST]}
+        said = cast("dict[object, object]", asked) if isinstance(asked, dict) else {}
+        revision = said.get("revision")
+        if set(said) != {"view", "revision", "decision"} or type(revision) is not int:
+            return HTTPStatus.BAD_REQUEST, {"problems": [NO_REQUEST]}
+        return view.decide(said["view"], revision, said["decision"])
+
+    def _body(self, length: int) -> bytes | None:
+        """What a request sends after its lines: exactly this many bytes, or None.
+
+        The whole of it has to come within a time. A request that sends a byte now and then
+        is given up like one that sends nothing, and so is one that ends before its length.
+        """
+        late = time.monotonic() + PATIENCE
+        parts: list[bytes] = []
+        try:
+            while length:
+                left = late - time.monotonic()
+                if left <= 0:
+                    return None
+                self.connection.settimeout(left)
+                part = self.rfile.read1(length)
+                if not part:
+                    return None
+                parts.append(part)
+                length -= len(part)
+        except OSError:
+            return None
+        finally:
+            with contextlib.suppress(OSError):
+                self.connection.settimeout(PATIENCE)
+        return b"".join(parts)
+
+    def _answer(self, status: int, said: dict[str, object]) -> None:
+        """Answer a request to add a DECISION, as JSON."""
+        # Plain ASCII, so that whatever a problem quotes from the FILE can be sent.
+        content = json.dumps(said).encode("ascii")
+        with contextlib.suppress(OSError):  # the page may have gone
+            self._begin("application/json", len(content), status)
+            self.wfile.write(content)
+
+    def _said(self, name: str) -> str | None:
+        """What a request says in the line of this name, without the blanks around it."""
+        value = self.headers.get(name)
+        return None if value is None else value.strip(" \t")
+
+    def _from_the_page(self, view: View) -> bool:
+        """Whether the page of this view makes the request, as far as a request can say.
+
+        It is made to the view under one of its names, and it says that it comes from the site
+        of that name. A browser says so of every request that a page makes to send something.
+        One that says nothing of where it comes from is refused, and so is one that a page of
+        another site makes, whatever it sends. A browser that says of what kind a request is
+        says that the page asks its own site.
+        """
+        if self._said("Sec-Purpose") is not None:
+            return False
+        if (self._said("Purpose") or "").lower() == "prefetch":
+            return False
+        sites = view.sites().get((self._said("Host") or "").lower())
+        origin = self._said("Origin")
+        if sites is None or origin is None or origin.lower() not in sites:
+            return False
+        return self._said("Sec-Fetch-Site") in {None, "same-origin"}
 
     def _for_the_view(self, view: View, path: str) -> bool:
         """Whether the request is made to the view under one of its names, and does not say
@@ -550,10 +813,7 @@ class _Asked(BaseHTTPRequestHandler):
         of it.
         """
 
-        def said(name: str) -> str | None:
-            value = self.headers.get(name)
-            return None if value is None else value.strip(" \t")
-
+        said = self._said
         if said("Sec-Purpose") is not None or (said("Purpose") or "").lower() == "prefetch":
             return False
         sites = view.sites().get((said("Host") or "").lower())
@@ -569,8 +829,8 @@ class _Asked(BaseHTTPRequestHandler):
             "document",
         )
 
-    def _begin(self, kind: str, length: int | None = None) -> None:
-        self.send_response(HTTPStatus.OK)
+    def _begin(self, kind: str, length: int | None = None, status: int = HTTPStatus.OK) -> None:
+        self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
