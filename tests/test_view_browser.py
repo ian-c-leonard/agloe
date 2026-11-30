@@ -964,13 +964,16 @@ def test_the_keyboard_lights_up_what_the_pointer_does(chromium: Browser, tmp_pat
         assert page.evaluate(on) == ["rights-part", "Museum visit"]
         page.keyboard.press("Shift+Tab")
         assert page.evaluate(on) == ["options-part", "Blue Line to O'Hare"]
-    # The steps that the FILE gives no time for are under the calendar. They are of the
+    # The steps that the FILE gives no fixed start are under the calendar. They are of the
     # calendar's part: one stop for Tab, and the arrow keys go from the calendar to them.
     untimed = json.loads((EXAMPLES / "a-driver" / "depends-on-the-car.json").read_text())
     untimed["facts"] = [each for each in untimed["facts"] if each["id"] != "drive-back-time"]
     with opened(chromium, written(tmp_path, untimed)) as page:
         page.locator("#calendar .mark").first.wait_for()
         page.locator("#calendar-untimed span").first.wait_for()
+        assert (page.text_content("#calendar-untimed") or "").startswith(
+            "The FILE states no fixed start for these LOCKed OPTIONs: "
+        )
         page.locator("#persons .item").first.wait_for()
         page.locator("#report .row").first.wait_for()
         inside = "(box) => document.activeElement.closest(box) !== null"

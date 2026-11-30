@@ -263,14 +263,14 @@ function draw(laid) {
   part("calendar-key").classList.toggle("with-asks", laid.asked);
   part("calendar-key").classList.toggle("with-nobody", laid.nobody);
   part("calendar-says").textContent = laid.says;
-  // The steps with no time, each marked where the report names what is about it.
+  // The steps with no fixed start, each marked where the report names what is about it.
   const untimed = laid.untimed.flatMap((step, n) => {
     const name = Object.assign(made("span", `${step.clash.length ? "clash" : ""}${step.asks.length ? " asked" : ""}`, `${step.name} (${step.who})`), { title: [...(step.finds ? [step.finds] : []), ...step.asks].join("\n") });
     // It is a step of the TRIP: pointing at it lights up that step, and no other.
     Object.assign(name.dataset, { of: step.step, records: tiesOf(step).join(" ") });
     return n ? [", ", name] : [name];
   });
-  part("calendar-untimed").replaceChildren("The FILE gives no time for these LOCKed OPTIONs: ", ...untimed, ".");
+  part("calendar-untimed").replaceChildren("The FILE states no fixed start for these LOCKed OPTIONs: ", ...untimed, ".");
   part("calendar-untimed").hidden = !laid.untimed.length;
 }
 

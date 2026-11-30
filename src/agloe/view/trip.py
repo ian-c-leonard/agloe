@@ -307,7 +307,7 @@ _PART: _Shape = {"day": int, "from": int, "to": int, "begins": bool, "ends": boo
 class _Step:
     """One step to draw: an OPTION, or a WAY that PERSONs take. A WAY may have no id.
 
-    ``start`` is None for an OPTION that the FILE gives no time. ``end`` is None where nobody
+    ``start`` is None for an OPTION that the FILE gives no fixed start. ``end`` is None where nobody
     knows how long the step takes. ``latest`` is when the step ends if it takes the longest
     that the FILE says it can, where that is later than ``end``.
     """
