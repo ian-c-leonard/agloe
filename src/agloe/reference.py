@@ -2085,14 +2085,14 @@ def _over_the_limit(
         ]
         most = len(taken)
         if limit.at_most.each_day:
-            days = Counter(_day(file, starts[option]) for option in taken if option in starts)
+            days = Counter(day_on(file, starts[option]) for option in taken if option in starts)
             most = max(days.values(), default=0)
         if most > limit.at_most.times:
             over.append(person)
     return over
 
 
-def _day(file: File, moment: int) -> int:
+def day_on(file: File, moment: int) -> int:
     """The day that a time falls on, on the clocks that a report shows times on.
 
     A time outside the years 0001 to 9999 is on no date. Such times fall on days of 24 hours
@@ -5073,14 +5073,14 @@ def _timings(
         """
         soonest_here = _earliest_starts(count, all_gaps, fixed, earliest)
         latest_here = _latest_starts(count, all_gaps, fixed, latest)
-        most = _MOST_DAYS_ON * len(daily) + _MOST_DAYS_ON
+        most = most_days_on(len(daily))
         pieces = [
             _days_to_start_on(
                 file.zone, soonest_here.get(node), latest_here.get(node), counted_from, most
             )
             for node in movable
         ]
-        on_fixed = {index: _day(file, fixed[index]) for index in daily if index in fixed}
+        on_fixed = {index: day_on(file, fixed[index]) for index in daily if index in fixed}
 
         def within(chosen: Sequence[_Limits]) -> tuple[dict[int, int], dict[int, int]]:
             first, last = dict(earliest), dict(latest)
@@ -5095,7 +5095,7 @@ def _timings(
             days = dict(on_fixed)
             for node, (opens, _) in zip(movable, chosen, strict=False):
                 if opens is not None:
-                    days[node] = _day(file, opens)
+                    days[node] = day_on(file, opens)
             return not over_on(days) and _times(count, all_gaps, fixed, *within(chosen)) is not None
 
         for chosen in choices_of_windows(pieces, can_hold):
@@ -5220,9 +5220,14 @@ def _timings(
 
 type _Limits = tuple[int | None, int | None]  # the earliest and the latest start in a window
 
-# How many days on an OPTION is tried for each OPTION that a limit for each day counts, and
-# for the plan as a whole, where nothing says how late it can start, or how early.
-_MOST_DAYS_ON = 3
+
+def most_days_on(counted: int) -> int:
+    """How many days an OPTION is tried on where nothing says how late it can start, or how
+    early: three for each OPTION that a limit for each day counts, and three more.
+
+    ``_days_to_start_on`` says why more cannot matter.
+    """
+    return 3 * counted + 3
 
 
 def _days_to_start_on(
