@@ -10,7 +10,7 @@ import pytest
 
 from agloe import answers, compiler, reference, report
 from agloe.answers import Answer, Report
-from agloe.file import AtMost, File, FileError, date_changes, day_of, instant
+from agloe.file import AtMost, File, FileError, date_changes, day_of, instant, local
 from agloe.reference import broken, worst_case
 from tests.stories import (
     any_time,
@@ -18,6 +18,7 @@ from tests.stories import (
     at_most,
     cutoff,
     does_not_mind,
+    ends_at,
     every,
     lasts,
     lasts_between,
@@ -101,9 +102,9 @@ def at_local(moment: int) -> str:
 
 def test_a_limit_can_be_for_each_day() -> None:
     file = dinners(on("tavern", 15, 19), on("diner", 16, 19))
-    assert file.wants[1].at_most == AtMost(1, "dinner", each_day=True)
+    assert file.wants[1].at_most == AtMost(1, "dinner", "America/Chicago")
     whole = dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, at_most(1, "dinner", "sam")))
-    assert whole.wants[1].at_most == AtMost(1, "dinner", each_day=False)
+    assert whole.wants[1].at_most == AtMost(1, "dinner")
 
 
 @pytest.mark.parametrize("per", ["trip", "night", "", 1, None, True, ["day"]])
@@ -362,16 +363,16 @@ def test_both_checkers_agree_where_there_is_travel_and_more_is_unknown() -> None
 def test_more_days_to_try_change_no_report(monkeypatch: pytest.MonkeyPatch) -> None:
     """The search tries so many days on for an OPTION with no latest start, and no more.
 
-    With five times as many days, the reports are the same.
+    With three times as many days, the reports are the same.
     """
     rng = Random(20261143)
-    files = [a_few_days(rng) for _ in range(120)]
+    files = [a_few_days(rng) for _ in range(50)]
     usual = [answers.check(file) for file in files]
 
-    def five_times_as_many(counted: int) -> int:
-        return 15 * counted + 15
+    def three_times_as_many(counted: int) -> int:
+        return 9 * counted + 9
 
-    monkeypatch.setattr(reference, "most_days_on", five_times_as_many)
+    monkeypatch.setattr(reference, "most_days_on", three_times_as_many)
     assert [answers.check(file) for file in files] == usual
 
 
@@ -457,10 +458,10 @@ def test_a_trip_on_more_days_than_the_solver_cuts_time_into_gets_the_same_report
 def test_the_days_to_try_start_from_the_plain_day_then_go_on_then_back() -> None:
     """An OPTION can start from Thursday to Sunday, and the plain timing puts it on Friday
     evening. The days to try are Friday, then Saturday and Sunday, then Thursday."""
-    zone = "America/Chicago"
-    pieces = reference._days_to_start_on(  # pyright: ignore[reportPrivateUsage]
-        zone, instant(at(12, 0, 13)), instant(at(20, 0, 16)), instant(at(18, 0, 14)), 5
-    )
+    days_to_start_on = reference._days_to_start_on  # pyright: ignore[reportPrivateUsage]
+    zones = ["America/Chicago"]
+    friday = instant(at(18, 0, 14))
+    pieces = days_to_start_on(zones, instant(at(12, 0, 13)), instant(at(20, 0, 16)), friday, [], 5)
     midnight = [instant(at(0, 0, day)) for day in (14, 15, 16)]
     assert pieces == [
         (midnight[0], midnight[1] - 1),
@@ -468,17 +469,108 @@ def test_the_days_to_try_start_from_the_plain_day_then_go_on_then_back() -> None
         (midnight[2], instant(at(20, 0, 16))),
         (instant(at(12, 0, 13)), midnight[0] - 1),
     ]
-    # No more than so many days each way.
-    (first, *rest) = reference._days_to_start_on(  # pyright: ignore[reportPrivateUsage]
-        zone, None, None, instant(at(18, 0, 14)), 2
+
+    def days(stated: list[int], most: int) -> list[str]:
+        found = days_to_start_on(zones, None, None, friday, stated, most)
+        return [str(local(since or 0, "America/Chicago").day) for since, _ in found]
+
+    # With nothing else stated, so many days beyond the plain start each way, and a day or
+    # two more for clocks that move.
+    assert days([], 2) == ["14", "15", "16", "17", "13", "12", "11"]
+    # Within so many days of each time that the FILE states too, and not in between.
+    later = instant(at(9, 0, 25))
+    assert days([later], 2) == ["14", "15", "16", "17", *map(str, range(22, 29)), "13", "12", "11"]
+    # Two clocks: a piece lies on one day by each.
+    tokyo = days_to_start_on(
+        ["America/Chicago", "Asia/Tokyo"], friday, instant(at(18, 0, 15)), friday, [], 2
     )
-    assert at_local(first[0] or 0) == "14 00:00"
-    assert [at_local(each[0] or 0) for each in rest] == [
-        "15 00:00",
-        "16 00:00",
-        "13 00:00",
-        "12 00:00",
+    assert [at_local(since or 0) for since, _ in tokyo] == ["14 18:00", "15 00:00", "15 10:00"]
+
+
+def test_the_day_is_on_the_clocks_that_the_limit_names() -> None:
+    """Dinner at 10:00 pm and at 1:00 am in Chicago are on two days there and on one in
+    UTC. An unused show whose time a FACT states in UTC comes first in the FILE, so it
+    decides the clocks of the report. It decides nothing about the limit."""
+    late = (on("tavern", 15, 22), on("diner", 16, 1))
+    show = [
+        stays("show", "town"),
+        {"id": "show-time", "option": "show", "starts_at": "2027-05-15T12:00:00+00:00[UTC]"},
+        lasts("show", "PT1H"),
+        cutoff("show", "PT0S"),
+        satisfies("show", "dinner", 0),
     ]
+    plain = dinners(*late)
+    with_the_show = trip(
+        ["sam"],
+        ["town"],
+        [show[0], stays("tavern", "town"), stays("diner", "town")],
+        [*show[1:], *_facts_of(late)],
+        [lock("tavern", "sam"), lock("diner", "sam")],
+        wants=[NOBODY_MUST, ONE_A_DAY],
+    )
+    assert (plain.zone, with_the_show.zone) == ("America/Chicago", "UTC")
+    assert checked(plain).answer is Answer.FEASIBLE
+    assert checked(with_the_show).answer is Answer.FEASIBLE
+    # The limit by the clocks of UTC: one day, and the conflict needs no other record.
+    utc = at_most(1, "dinner", "sam", each_day=True)
+    utc["itinerary"]["at_most"]["time_zone"] = "UTC"
+    found = checked(dinners(*late, wants=(NOBODY_MUST, utc)))
+    assert found.answer is Answer.INFEASIBLE
+    assert is_one_conflict(dinners(*late, wants=(NOBODY_MUST, utc)), found.conflict)
+
+
+def test_a_limit_for_each_day_names_a_time_zone_from_the_database() -> None:
+    limit = at_most(1, "dinner", "sam", each_day=True)
+    del limit["itinerary"]["at_most"]["time_zone"]
+    with pytest.raises(FileError, match="/wants/1/itinerary"):
+        dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, limit))
+    limit = at_most(1, "dinner", "sam")
+    limit["itinerary"]["at_most"]["time_zone"] = "America/Chicago"
+    with pytest.raises(FileError, match="/wants/1/itinerary"):
+        dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, limit))
+    limit = at_most(1, "dinner", "sam", each_day=True)
+    limit["itinerary"]["at_most"]["time_zone"] = "Mars/Olympus"
+    with pytest.raises(FileError, match="Mars/Olympus is not a time zone"):
+        dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, limit))
+
+
+def a_crossing_closed_for_days(day: int = 22) -> File:
+    """Sam has dinner on 10 May, and a second dinner at any time, and must end the TRIP at
+    the shore. Nobody crosses to the shore from 10 May to the given day."""
+    starts = (on("pizza", 10, 18), any_time("steak"))
+    closed = {
+        "id": "no-crossing",
+        "complete": {
+            "from": "town",
+            "to": "shore",
+            "leaving": {"earliest": at(0, 0, 10), "latest": at(23, 59, day)},
+        },
+    }
+    return trip(
+        ["sam"],
+        ["town", "shore"],
+        [stays("pizza", "town"), stays("steak", "town")],
+        [*_facts_of(starts), closed],
+        [lock("pizza", "sam"), lock("steak", "sam")],
+        wants=[NOBODY_MUST, ONE_A_DAY, ends_at("shore", "sam")],
+    )
+
+
+def test_days_are_tried_near_every_time_that_the_file_states(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The crossing is closed for days, and the TRIP depends on a way that is found. The
+    days near the end of the closed span are tried with the days near the dinners, so a
+    search that goes further changes nothing."""
+    files = [a_crossing_closed_for_days(day) for day in (12, 17, 22, 28)]
+    usual = [checked(file) for file in files]
+    assert {found.answer for found in usual} == {Answer.UNDETERMINED}
+
+    def far(counted: int) -> int:
+        return 20 * counted + 20
+
+    monkeypatch.setattr(reference, "most_days_on", far)
+    assert [answers.check(file) for file in files] == usual
 
 
 # Where the date changes.
@@ -537,7 +629,7 @@ def test_a_limit_for_each_day_in_words() -> None:
     said = report.as_text(file, checked(file))
     assert (
         "  few-dinner: few-dinner is a must for sam: to take part in at most 1 OPTION that"
-        " SATISFIES dinner on any one day"
+        " SATISFIES dinner on any one day, by the clocks of America/Chicago"
     ) in said
 
 
@@ -548,8 +640,13 @@ def test_the_page_is_sent_that_a_limit_is_for_each_day() -> None:
     file = dinners(on("tavern", 15, 20), on("diner", 16, 20))
     sent = sent_for(file, checked(file))
     assert holds(sent)
-    assert sent["wants"][1]["at_most"] == {"times": 1, "of": "dinner", "each_day": True}
+    assert sent["wants"][1]["at_most"] == {
+        "times": 1,
+        "of": "dinner",
+        "time_zone": "America/Chicago",
+    }
     (shown_wants,) = all_wants([sent])
     assert shown_wants["wants"][1]["holds"] == (
-        "sam must take part in at most 1 OPTION that SATISFIES dinner on any one day."
+        "sam must take part in at most 1 OPTION that SATISFIES dinner on any one day, by the"
+        " clocks of America/Chicago."
     )

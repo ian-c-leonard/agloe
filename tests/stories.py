@@ -136,11 +136,11 @@ def at_most(
     times: int, of: str, *persons: str, id: str | None = None, each_day: bool = False
 ) -> Document:
     """A WANT with a limit, as a must for these PERSONs: at most so many OPTIONs that
-    SATISFY another WANT. With ``each_day``, so many that start on any one day."""
+    SATISFY another WANT. With ``each_day``, so many that start on any one day in Chicago."""
     holders = [{"person": person, "degree": 10} for person in persons]
     limit: Document = {"at_most": {"times": times, "of": of}}
     if each_day:
-        limit["at_most"]["per"] = "day"
+        limit["at_most"].update(per="day", time_zone="America/Chicago")
     name = id or f"few-{of}"
     return {"id": name, "name": name, "itinerary": limit, "holders": holders}
 

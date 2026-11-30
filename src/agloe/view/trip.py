@@ -204,7 +204,7 @@ _WANT: _Shape = {
     "options": list,
 }
 # The limit that a WANT sets: at most so many OPTIONs that SATISFY another WANT, by its id.
-_LIMIT: _Shape = {"times": int, "of": str, "each_day": bool}
+_LIMIT: _Shape = {"times": int, "of": str, "time_zone": (str, _NONE)}
 _MOST_TIMES = 999_999_999  # the most times that the format takes for a limit
 _DELIVERY: _Shape = {"option": str, "name": str, "degree": int, "record": str}
 _RIGHTS: _Shape = {
@@ -584,8 +584,8 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     FILE's order of OPTIONs, with the FACT. A DEGREE OF SATISFACTION of zero says that the
     OPTION does not. ``complete`` is the FACT that the FILE states every OPTION that SATISFIES
     the WANT, where it holds one. ``at_most`` is the limit that the WANT sets, where it sets
-    one: how many times at most, the id of the WANT that it counts, and whether the limit is
-    for each day. ``indifferent`` holds
+    one: how many times at most, the id of the WANT that it counts, and for a limit for each
+    day the time zone whose clocks tell the days apart. ``indifferent`` holds
     the PERSONs who said that they do not mind the WANT: its holders at 0.
     """
     wants: list[Trip] = []
@@ -608,7 +608,7 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 else {
                     "times": want.at_most.times,
                     "of": want.at_most.of,
-                    "each_day": want.at_most.each_day,
+                    "time_zone": want.at_most.zone,
                 },
                 "complete": None if complete is None else complete.id,
                 "options": [
@@ -1805,6 +1805,9 @@ def _are_wants(
             if (
                 not _fits(limit, _LIMIT)
                 or not 1 <= cast("int", counts["times"]) <= _MOST_TIMES
+                or not (
+                    counts["time_zone"] is None or is_a_time_zone(cast("str", counts["time_zone"]))
+                )
                 or counts["of"] not in delivered_wants
                 or said["ends_at"] is not None
                 or said["complete"] is not None

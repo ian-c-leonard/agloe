@@ -490,7 +490,7 @@ def test_the_page_is_sent_the_limit_and_says_it_as_the_report_does() -> None:
     assert holds(sent)
     museum, few = sent["wants"]
     assert museum["at_most"] is None
-    assert few["at_most"] == {"times": 2, "of": "museum", "each_day": False}
+    assert few["at_most"] == {"times": 2, "of": "museum", "time_zone": None}
     assert (few["musts"], few["must_nots"], few["options"], few["ends_at"]) == (
         ["sam"],
         [],
@@ -523,14 +523,14 @@ def test_the_page_refuses_a_limit_that_counts_nothing_it_can_count() -> None:
         return holds(sent)
 
     assert changed()
-    whole = {"each_day": False}
+    whole = {"time_zone": None}
     assert changed(at_most={"times": 1, "of": "museum", **whole})
-    assert changed(at_most={"times": 1, "of": "museum", "each_day": True})
+    assert changed(at_most={"times": 1, "of": "museum", "time_zone": "Asia/Tokyo"})
     assert not changed(at_most={"times": 0, "of": "museum", **whole})
     assert changed(at_most={"times": 999_999_999, "of": "museum", **whole})
     assert not changed(at_most={"times": 1_000_000_000, "of": "museum", **whole})
     assert not changed(at_most={"times": 1, "of": "museum"})
-    assert not changed(at_most={"times": 1, "of": "museum", "each_day": "day"})
+    assert not changed(at_most={"times": 1, "of": "museum", "time_zone": "Mars/Olympus"})
     assert not changed(complete="every-museum")
     assert not changed(at_most={"times": 2, "of": "nothing", **whole})
     assert not changed(at_most={"times": 2, "of": "few-museum", **whole})

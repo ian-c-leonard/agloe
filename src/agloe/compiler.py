@@ -502,7 +502,7 @@ class _Search:
         }
         self.turned_out: frozenset[tuple[str, str]] = frozenset()
         # For each OPTION that a limit for each day counts, the choice of its day.
-        self._days: dict[int, dict[int, cp_model.IntVar]] = {}
+        self._days: dict[int, list[tuple[int, cp_model.IntVar]]] = {}
         self._read_the_world()
         self._count_time()
         self._choose_who_takes_part()
@@ -1852,46 +1852,68 @@ class _Search:
             )
         ]
 
-    def _on_each_day(self, index: int) -> dict[int, cp_model.IntVar]:
-        """For each day on which an OPTION can start, the choice that it starts on that day.
+    def _day_zones(self) -> list[str]:
+        """The time zones of the limits for each day that are a must for somebody."""
+        return sorted(
+            {
+                want.at_most.zone
+                for want in self.file.wants
+                if want.at_most is not None and want.at_most.zone is not None and want.musts
+            }
+        )
 
-        A day is a date on the clocks that a report shows times on. An OPTION with a fixed
-        start is on its day wherever it happens. For another, the times of the model are
-        cut wherever the date changes, and the solver chooses the stretch that holds the
-        start, as it chooses a window.
+    def _stretches(self, index: int) -> list[tuple[int, cp_model.IntVar]]:
+        """The stretches of time in which an OPTION can start, each with the choice that it
+        starts in that one, and a time in it.
+
+        Each stretch lies on one day by the clocks of every limit for each day. An OPTION
+        with a fixed start has one stretch, its start. For another, the times of the model
+        are cut wherever the date changes by one of those clocks, and the solver chooses
+        the stretch that holds the start, as it chooses a window. The times of the model
+        are cut no earlier than the TRIP starts and no later than it ends, where a DECISION
+        says when: no OPTION starts outside them.
         """
         if index in self._days:
             return self._days[index]
         model, file, option = self.model, self.file, self.file.options[index]
         at = self.terms[index].fixed_start
         if at is not None:
-            self._days[index] = {reference.day_on(file, at): self.used[index]}
+            self._days[index] = [(at, self.used[index])]
             return self._days[index]
         first, last = self.zero + self.earliest, self.zero + self.latest
+        starts, ends = file.trip_start(), file.trip_end()
+        if starts is not None:
+            first = max(first, starts.at)
+        if ends is not None:
+            last = min(last, ends.at)
         try:
-            marks = date_changes(file.zone, first + 1, last)
+            marks = sorted(
+                {mark for zone in self._day_zones() for mark in date_changes(zone, first + 1, last)}
+            )
         except Unwritable:
             raise DoesNotFit("the times this TRIP can reach have no dates") from None
         if len(marks) >= _MOST_DAYS:
             raise DoesNotFit("the times this TRIP can reach are on too many days")
-        stretches: dict[int, list[cp_model.IntVar]] = {}
+        stretches: list[tuple[int, cp_model.IntVar]] = []
         opens = [first, *marks]
         closes = [*(mark - 1 for mark in marks), last]
         for number, (since, until) in enumerate(zip(opens, closes, strict=True)):
             chosen = model.new_bool_var(f"{option.id} starts in stretch {number}")
             _when(model.add(self.start[index] >= since - self.zero), chosen)
             _when(model.add(self.start[index] <= until - self.zero), chosen)
-            stretches.setdefault(reference.day_on(file, since), []).append(chosen)
-        model.add(sum(each for found in stretches.values() for each in found) == self.used[index])
-        days: dict[int, cp_model.IntVar] = {}
-        for day, found in stretches.items():
-            # The clocks can show a date twice: then two stretches are one day.
-            days[day] = found[0]
-            if len(found) > 1:
-                days[day] = model.new_bool_var(f"{option.id} starts on day {day}")
-                model.add(sum(found) == days[day])
-        self._days[index] = days
-        return days
+            stretches.append((since, chosen))
+        model.add(sum(chosen for _, chosen in stretches) == self.used[index])
+        self._days[index] = stretches
+        return stretches
+
+    def _on_each_day(self, index: int, zone: str) -> dict[int, cp_model.LinearExprT]:
+        """For each day on which an OPTION can start, by the clocks of a time zone, whether
+        it starts on that day. The clocks can show a date twice: then two stretches are one
+        day."""
+        days: dict[int, list[cp_model.IntVar]] = {}
+        for since, chosen in self._stretches(index):
+            days.setdefault(reference.day_in(zone, since), []).append(chosen)
+        return {day: sum(found) for day, found in days.items()}
 
     def _keep_to_a_limit_each_day(
         self, want: Want, might: Sequence[int], open_here: Sequence[tuple[int, cp_model.IntVar]]
@@ -1906,7 +1928,9 @@ class _Search:
         if want.at_most is None:
             return
         counted = [(index, None) for index in might] + [(index, does) for index, does in open_here]
-        days = sorted({day for index, _ in counted for day in self._on_each_day(index)})
+        zone = want.at_most.zone or "UTC"
+        on_days = {index: self._on_each_day(index, zone) for index, _ in counted}
+        days = sorted({day for found in on_days.values() for day in found})
         for number, person in enumerate(file.persons):
             if person.id not in want.musts:
                 continue
@@ -1914,15 +1938,16 @@ class _Search:
             for day in days:
                 times: list[cp_model.IntVar] = []
                 for index, does in counted:
-                    on = self._on_each_day(index).get(day)
+                    on = on_days[index].get(day)
                     if on is None:
                         continue
                     name = f"{person.id} counts {index} on day {day} toward {want.id}"
                     both = model.new_bool_var(name)
-                    unless = [takes[index].negated(), on.negated()]
-                    if does is not None:
-                        unless.append(does.negated())
-                    model.add_bool_or([*unless, both])
+                    # It counts where the PERSON takes part, it starts on the day, and it
+                    # SATISFIES the WANT where the solver chooses that.
+                    parts = [takes[index], does] if does is not None else [takes[index]]
+                    counted_here: list[cp_model.LinearExprT] = [*parts, on]
+                    model.add(both >= sum(counted_here) - len(parts))
                     times.append(both)
                 if len(times) > want.at_most.times:
                     model.add(sum(times) <= want.at_most.times)

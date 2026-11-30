@@ -331,12 +331,18 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["times", "of"],
+          "dependentRequired": { "per": ["time_zone"], "time_zone": ["per"] },
           "properties": {
             "times": { "type": "integer", "minimum": 1, "maximum": 999999999 },
             "of": { "$ref": "#/$defs/id" },
             "per": {
-              "description": "With `day`, the limit is for each day: it counts the OPTIONs that start on any one day, by the clocks that a report shows times on. Without it, the limit is for the whole TRIP.",
+              "description": "With `day`, the limit is for each day: it counts the OPTIONs that start on any one day, by the clocks of `time_zone`. Without it, the limit is for the whole TRIP.",
               "const": "day"
+            },
+            "time_zone": {
+              "description": "The time zone whose clocks say on which day an OPTION starts, for a limit for each day: a name from the time-zone database, such as America/Chicago.",
+              "type": "string",
+              "minLength": 1
             }
           }
         }

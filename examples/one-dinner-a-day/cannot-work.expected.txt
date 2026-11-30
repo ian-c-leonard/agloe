@@ -5,6 +5,6 @@ These FACTs, WANTs and DECISIONs rule out every plan by themselves. Take any one
   pizza-is-dinner: Dinner at the deep-dish place SATISFIES a restaurant dinner, 9 out of 10
   steak-time: Dinner at the steakhouse starts at 9:00 pm on Friday 14 May 2027
   steak-is-dinner: Dinner at the steakhouse SATISFIES a restaurant dinner, 8 out of 10
-  one-a-day: one restaurant dinner a day is a must for Alex: to take part in at most 1 OPTION that SATISFIES a restaurant dinner on any one day
+  one-a-day: one restaurant dinner a day is a must for Alex: to take part in at most 1 OPTION that SATISFIES a restaurant dinner on any one day, by the clocks of America/Chicago
   lock-pizza: Alex and Sam take part in Dinner at the deep-dish place
   lock-steak: Alex and Sam take part in Dinner at the steakhouse

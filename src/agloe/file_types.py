@@ -115,6 +115,7 @@ class Limit(TypedDict):
     times: int
     of: Id
     per: NotRequired[Literal["day"]]
+    time_zone: NotRequired[str]
 
 
 class Limiting(TypedDict):
