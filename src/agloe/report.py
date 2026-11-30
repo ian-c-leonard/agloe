@@ -527,11 +527,15 @@ def _to_buy(file: File, report: Report) -> dict[tuple[str, str, str | None, bool
 
 
 def _limit(file: File, limit: AtMost) -> str:
-    """What a limit allows, in words: at most 2 OPTIONs that SATISFY a museum visit."""
+    """What a limit allows, in words: at most 2 OPTIONs that SATISFY a museum visit.
+
+    A limit for each day says so: at most 1 OPTION that SATISFIES dinner on any one day.
+    """
     options = (
         "1 OPTION that SATISFIES" if limit.times == 1 else f"{limit.times} OPTIONs that SATISFY"
     )
-    return f"at most {options} {_want(file, limit.of)}"
+    each_day = " on any one day" if limit.each_day else ""
+    return f"at most {options} {_want(file, limit.of)}{each_day}"
 
 
 def _ends_with_their_other_fact(file: File, records: tuple[str, ...]) -> list[tuple[str, str]]:

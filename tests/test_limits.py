@@ -490,7 +490,7 @@ def test_the_page_is_sent_the_limit_and_says_it_as_the_report_does() -> None:
     assert holds(sent)
     museum, few = sent["wants"]
     assert museum["at_most"] is None
-    assert few["at_most"] == {"times": 2, "of": "museum"}
+    assert few["at_most"] == {"times": 2, "of": "museum", "each_day": False}
     assert (few["musts"], few["must_nots"], few["options"], few["ends_at"]) == (
         ["sam"],
         [],
@@ -523,15 +523,19 @@ def test_the_page_refuses_a_limit_that_counts_nothing_it_can_count() -> None:
         return holds(sent)
 
     assert changed()
-    assert changed(at_most={"times": 1, "of": "museum"})
-    assert not changed(at_most={"times": 0, "of": "museum"})
-    assert changed(at_most={"times": 999_999_999, "of": "museum"})
-    assert not changed(at_most={"times": 1_000_000_000, "of": "museum"})
+    whole = {"each_day": False}
+    assert changed(at_most={"times": 1, "of": "museum", **whole})
+    assert changed(at_most={"times": 1, "of": "museum", "each_day": True})
+    assert not changed(at_most={"times": 0, "of": "museum", **whole})
+    assert changed(at_most={"times": 999_999_999, "of": "museum", **whole})
+    assert not changed(at_most={"times": 1_000_000_000, "of": "museum", **whole})
+    assert not changed(at_most={"times": 1, "of": "museum"})
+    assert not changed(at_most={"times": 1, "of": "museum", "each_day": "day"})
     assert not changed(complete="every-museum")
-    assert not changed(at_most={"times": 2, "of": "nothing"})
-    assert not changed(at_most={"times": 2, "of": "few-museum"})
-    assert not changed(at_most={"times": 2})
-    assert not changed(at_most={"times": "2", "of": "museum"})
+    assert not changed(at_most={"times": 2, "of": "nothing", **whole})
+    assert not changed(at_most={"times": 2, "of": "few-museum", **whole})
+    assert not changed(at_most={"times": 2, **whole})
+    assert not changed(at_most={"times": "2", "of": "museum", **whole})
     assert not changed(at_most="museum")
     assert not changed(ends_at="town")
     assert not changed(must_nots=["alex"])
