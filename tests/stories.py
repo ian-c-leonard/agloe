@@ -54,6 +54,11 @@ def within(option: str, *windows: Document) -> Document:
     return {"id": f"{option}-time", "option": option, "starts_within": list(windows)}
 
 
+def ends(option: str, hour: int, minute: int = 0) -> Document:
+    """A FACT: the OPTION ends at exactly this time."""
+    return {"id": f"{option}-end", "option": option, "ends_at": at(hour, minute)}
+
+
 def lasts(option: str, duration: str) -> Document:
     return {"id": f"{option}-length", "option": option, "duration": duration}
 

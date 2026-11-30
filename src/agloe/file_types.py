@@ -129,6 +129,12 @@ class FixedStart(TypedDict):
     starts_at: Time
 
 
+class FixedEnd(TypedDict):
+    id: Id
+    option: Id
+    ends_at: Time
+
+
 class FreeStart(TypedDict):
     id: Id
     option: Id
@@ -476,6 +482,7 @@ class File(TypedDict):
         FixedStart
         | FreeStart
         | StartInAWindow
+        | FixedEnd
         | ExactDuration
         | ContingentDuration
         | ControllableDuration

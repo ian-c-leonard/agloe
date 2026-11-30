@@ -173,6 +173,7 @@ _OPTION: _Shape = {
     "any_time": bool,
     "windows": list,
     "length": (dict, _NONE),
+    "end": (dict, _NONE),
     "margin": (int, _NONE),
     "known_from": dict,
     "locked": list,
@@ -369,9 +370,11 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
         if moment is not None
     ]
     times += [bound.at for bound in (starts, ends) if bound is not None]
-    # The time that the FILE states for an OPTION is sent too, whether or not it is a step.
-    stated = {option.id: file.start(option.id) for option in file.options}
+    # The time that the FILE gives for an OPTION is sent too, whether or not it is a step:
+    # the start that it states or that follows from a fixed end, and that end.
+    stated = {option.id: file.start_given(option.id) for option in file.options}
     times += [moment for start in stated.values() if start is not None for moment in start.times()]
+    times += [end.at for option in file.options if (end := file.end(option.id)) is not None]
     # So are the two ends of each span in which the FILE lists every way of some travel.
     listed = [fact for fact in file.facts if isinstance(fact, Complete)]
     times += [moment for fact in listed for moment in (fact.earliest, fact.latest)]
@@ -520,11 +523,15 @@ def _said_of(
     at any time, which is not a time. ``windows`` holds the windows that the FILE states for
     it, each with its earliest start, its latest start and its latest end, or None for one
     that it leaves out. With none of the three, the FILE does not say when it starts.
-    ``length`` is how long it takes. ``margin`` is how many seconds before its start people
+    ``length`` is how long it takes. ``end`` is the fixed end that the FILE states. With a
+    fixed end, the start or the length can follow from it and the other: then ``stated``
+    and ``length`` are as the reader of the format works them out, and the FACT about the
+    end states them. ``margin`` is how many seconds before its start people
     must be there. Each is None where the FILE is silent. ``known_from`` holds, for each of
     the three, the first time at which anybody can know it, where a FACT states that time.
     """
     margin = file.cutoff(option)
+    end = file.end(option)
     known = {what: file.known_from(option, what) for what in ("start", "duration", "cutoff")}
     return {
         "start": time(None if stated is None else stated.at),
@@ -537,7 +544,8 @@ def _said_of(
             }
             for each in (() if stated is None else stated.windows)
         ],
-        "length": _length(file.duration(option)),
+        "length": _length(file.duration_given(option)),
+        "end": time(None if end is None else end.at),
         "margin": None if margin is None else margin.margin,
         "known_from": {
             what: time(None if fact is None else fact.at) for what, fact in known.items()
@@ -903,7 +911,7 @@ def _in_the_itinerary(file: File, report: Report) -> list[_Step]:
     steps: list[_Step] = []
     for found in reports.together(report.itinerary):
         way = None if found.option is not None else found.way
-        length = file.duration(found.option or way or "")
+        length = file.duration_given(found.option or way or "")
         latest = None
         if length is not None and found.end is not None:
             most = found.start + length.in_a_plan()[1]
@@ -939,7 +947,7 @@ def _named_by_a_lock(file: File) -> list[_Step]:
     for option in file.options:
         if option.id not in persons:
             continue
-        stated, length = file.start(option.id), file.duration(option.id)
+        stated, length = file.start_given(option.id), file.duration_given(option.id)
         start = None if stated is None else stated.at
         end = latest = None
         if start is not None and length is not None:
@@ -1299,6 +1307,8 @@ def _the_options(
             if not stated or not all(_is_a_time(at) for at in stated):
                 return None
         if not _is_a_length(length):
+            return None
+        if said["end"] is not None and not _is_a_time(said["end"]):
             return None
         known = said["known_from"]
         if not _fits(known, _KNOWN_FROM) or not all(

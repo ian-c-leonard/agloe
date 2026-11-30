@@ -53,6 +53,7 @@ from agloe.file import (
     CompleteTransfers,
     Cutoff,
     Duration,
+    End,
     File,
     Has,
     KnownFrom,
@@ -525,16 +526,21 @@ def _to_buy(file: File, report: Report) -> dict[tuple[str, str, str | None, bool
 
 
 def _chosen(file: File, report: Report) -> list[tuple[str, int]]:
-    """The OPTIONs of the plan shown with a CONTROLLABLE duration, in the FILE's order.
+    """The OPTIONs of the plan shown whose duration the planners choose, in the FILE's order.
 
-    Each comes with the shortest value of its range, which is how long it takes in the plan.
+    That is one with a CONTROLLABLE duration, and one with a fixed end whose start they
+    choose. Each comes with how long it takes in the plan: the shortest that the FILE allows.
     """
-    shown = {step.option for step in report.itinerary}
+    took = {
+        step.option: step.end - step.start
+        for step in report.itinerary
+        if step.option is not None and step.end is not None
+    }
     return [
-        (option.id, found.shortest)
+        (option.id, took[option.id])
         for option in file.options
-        if option.id in shown
-        and (found := file.duration(option.id)) is not None
+        if option.id in took
+        and (found := file.duration_given(option.id)) is not None
         and found.controllable
     ]
 
@@ -773,7 +779,7 @@ def _times_stated(file: File, records: tuple[str, ...]) -> list[int]:
         found = stated.get(record)
         if isinstance(found, Start):
             times += found.times()
-        elif isinstance(found, (TripStart, TripEnd)):
+        elif isinstance(found, (End, TripStart, TripEnd)):
             times += [found.at]
         elif isinstance(found, Complete):
             times += [found.earliest, found.latest]
@@ -2293,6 +2299,8 @@ def _record(file: File, clock: Clock, record: str) -> str:
         return f"{name} starts at {clock.moment(found.at)}"
     if isinstance(found, Duration):
         return f"{name} {_takes(found)}"
+    if isinstance(found, End):
+        return f"{name} ends at {clock.moment(found.at)}"
     if isinstance(found, Satisfies):
         if not found.degree:
             return f"{name} does not SATISFY {_want(file, found.want)}"

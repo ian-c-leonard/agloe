@@ -27,6 +27,7 @@
           { "$ref": "#/$defs/fixed_start" },
           { "$ref": "#/$defs/free_start" },
           { "$ref": "#/$defs/start_in_a_window" },
+          { "$ref": "#/$defs/fixed_end" },
           { "$ref": "#/$defs/exact_duration" },
           { "$ref": "#/$defs/contingent_duration" },
           { "$ref": "#/$defs/controllable_duration" },
@@ -332,6 +333,18 @@
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
         "starts_at": { "$ref": "#/$defs/time" }
+      }
+    },
+    "fixed_end": {
+      "title": "FixedEnd",
+      "description": "A FACT: the OPTION ends at exactly this time. It ends at its start plus its duration, so a FILE states one of the two with it at most, and the other follows.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "option", "ends_at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "option": { "$ref": "#/$defs/id" },
+        "ends_at": { "$ref": "#/$defs/time" }
       }
     },
     "free_start": {

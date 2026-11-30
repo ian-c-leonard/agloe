@@ -164,7 +164,10 @@ def test_every_example_is_sent_as_a_trip_that_a_page_can_draw(path: Path) -> Non
     assert [option["id"] for option in sent["options"]] == [each.id for each in file.options]
     for option, each in zip(sent["options"], file.options, strict=True):
         assert (option["from"], option["to"]) == (each.origin, each.destination)
-        stated, length, margin = file.start(each.id), file.duration(each.id), file.cutoff(each.id)
+        # With a fixed end, the start or the length can follow from it and the other.
+        stated, length = file.start_given(each.id), file.duration_given(each.id)
+        margin = file.cutoff(each.id)
+        assert (option["end"] is not None) is (file.end(each.id) is not None)
         assert (option["start"] is not None) is (stated is not None and stated.at is not None)
         windows = () if stated is None else stated.windows
         assert option["any_time"] is (stated is not None and stated.at is None and not windows)
@@ -1302,6 +1305,7 @@ def test_every_option_of_the_file_is_sent_with_what_the_file_says_of_it() -> Non
         "any_time": False,
         "windows": [],
         "length": {"shortest": HOUR, "longest": HOUR, "contingent": False, "controllable": False},
+        "end": None,
         "margin": None,
         # No FACT says when its start, its length or its cutoff can first be known.
         "known_from": {"start": None, "duration": None, "cutoff": None},
@@ -2168,6 +2172,7 @@ OPTION: dict[str, Any] = {
     "any_time": False,
     "windows": [],
     "length": {"shortest": 3600, "longest": 5400, "contingent": True, "controllable": False},
+    "end": None,
     "margin": 600,
     "known_from": {"start": None, "duration": None, "cutoff": None},
     "locked": ["alex"],

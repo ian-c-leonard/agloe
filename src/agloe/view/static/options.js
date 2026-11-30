@@ -38,7 +38,14 @@ function whenOf(option) {
     return `${said[0].toUpperCase()}${said.slice(1)}.`;
   }
   if (option.windows.length) return `Happens inside one of ${option.windows.length} windows: it ${option.windows.map(windowOf).join("; or it ")}.`;
-  return option.any_time ? "Can start at any time." : "The FILE does not say when it starts.";
+  if (option.any_time) return "Can start at any time.";
+  // With a fixed end and a length that the planners choose, they choose the start with it.
+  return option.end !== null && option.length !== null ? "Starts when the planners choose." : "The FILE does not say when it starts.";
+}
+
+/** The fixed end of an OPTION, where the FILE states one, in the report's words. It follows the start, after a space. */
+function endOf(option) {
+  return option.end === null ? "" : ` Ends at ${clock(option.end)} on ${dateName(option.end.at)}.`;
 }
 
 /** What a FACT can say is first known at a time, about an OPTION: how a sentence that says so starts. */
@@ -96,7 +103,7 @@ export function options(trip, report = null, stated = null) {
       where: option.from === option.to ? place.get(option.from) : `${place.get(option.from)} to ${place.get(option.to)}`,
       // What the FILE says of when it starts, how long it takes and how early to be there,
       // each with the first time at which it can be known, where a FACT states one.
-      when: whenOf(option) + knownOf(option, "start"),
+      when: whenOf(option) + endOf(option) + knownOf(option, "start"),
       takes: lasts(option.length) + knownOf(option, "duration"),
       arrive: arriveOf(option) + knownOf(option, "cutoff"),
       right: needs(option.id).says,
@@ -111,7 +118,7 @@ export function options(trip, report = null, stated = null) {
   const asked = shown.some((each) => each.cases.length > 0);
   const says =
     "Every OPTION of the FILE, with what the FILE says of it." +
-    (trip.options.some((option) => option.start !== null || option.windows.length > 0 || Object.values(option.known_from).some((at) => at !== null)) ? clocksOf(trip.zone) : "") +
+    (trip.options.some((option) => option.start !== null || option.end !== null || option.windows.length > 0 || Object.values(option.known_from).some((at) => at !== null)) ? clocksOf(trip.zone) : "") +
     (clash ? " A red edge marks what the report names among what rules out every plan." : "") +
     (asked ? " A yellow edge marks what the report names in what the FILE does not say." : "");
   return { says, clash, asked, options: shown };

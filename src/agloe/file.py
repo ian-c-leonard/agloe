@@ -220,6 +220,19 @@ class Duration:
 
 
 @dataclass(frozen=True)
+class End:
+    """A FACT: the OPTION ends at exactly this time.
+
+    An OPTION ends at its start plus its duration. So a FILE states the start or the
+    duration with a fixed end, or neither, and never both: either one gives the other.
+    """
+
+    id: str
+    option: str
+    at: int
+
+
+@dataclass(frozen=True)
 class Cutoff:
     """A FACT: how long before an OPTION starts each PERSON must reach its PLACE."""
 
@@ -608,6 +621,7 @@ class KnownFrom:
 type Fact = (
     Start
     | Duration
+    | End
     | Cutoff
     | Complete
     | Satisfies
@@ -694,6 +708,38 @@ class File:
     def duration(self, option: str) -> Duration | None:
         return self._duration_of.get(option)
 
+    def end(self, option: str) -> End | None:
+        """The fixed end of this OPTION, if the FILE states one."""
+        return self._end_of.get(option)
+
+    def start_given(self, option: str) -> Start | None:
+        """The start of this OPTION as the FILE gives it, or None where it gives none.
+
+        That is the FACT about its start, where the FILE states one. An OPTION ends at its
+        start plus its duration. So with a fixed end and an exact duration, it starts at
+        its end less that duration: a fixed start, which the FACT about the end states.
+        """
+        start, duration, end = self.start(option), self.duration(option), self.end(option)
+        exact = duration is not None and not duration.controllable and not duration.contingent
+        if start is None and end is not None and duration is not None and exact:
+            return Start(end.id, option, end.at - duration.shortest)
+        return start
+
+    def duration_given(self, option: str) -> Duration | None:
+        """How long this OPTION or WAY takes as the FILE gives it, or None where it gives none.
+
+        That is the FACT about its duration, where the FILE states one. With a fixed end
+        and a fixed start, an OPTION takes the time from one to the other. With a fixed end
+        and a start that the planners choose, they choose its duration with it. Either is
+        a duration that the FACT about the end states.
+        """
+        start, duration, end = self.start(option), self.duration(option), self.end(option)
+        if duration is None and end is not None and start is not None:
+            if start.at is None:
+                return Duration(end.id, option, 0, None, contingent=False, controllable=True)
+            return Duration(end.id, option, end.at - start.at, end.at - start.at, contingent=False)
+        return duration
+
     def cutoff(self, option: str) -> Cutoff | None:
         return self._cutoff_of.get(option)
 
@@ -706,6 +752,11 @@ class File:
     def _duration_of(self) -> dict[str, Duration]:
         """How long each OPTION and WAY takes, where the FILE says, looked up once."""
         return {fact.option: fact for fact in self.facts if isinstance(fact, Duration)}
+
+    @cached_property
+    def _end_of(self) -> dict[str, End]:
+        """The fixed end of each OPTION that has one stated, looked up once."""
+        return {fact.option: fact for fact in self.facts if isinstance(fact, End)}
 
     @cached_property
     def _cutoff_of(self) -> dict[str, Cutoff]:
@@ -1628,6 +1679,8 @@ def load(document: object) -> File:
         timed.add((option, what))
         facts.append(KnownFrom(id, option, what, when(where, text) or 0))
 
+    # Where each fixed end is.
+    fixed_ends: list[tuple[str, End]] = []
     # Where an OFFER is, its id, its OPTION and the OBJECTs it names.
     offered: list[tuple[str, str, str, tuple[str, ...]]] = []
     # Where a COMPLETE set of rights is, its OPTION, its OBJECT if it names one, and its OFFERs.
@@ -1904,6 +1957,10 @@ def load(document: object) -> File:
                     problems.append(f"{at}: the latest end is before the latest start")
                 windows.append(Window(earliest, latest, ends_by))
             made = Start(fact["id"], fact["option"], None, tuple(windows))
+        elif "ends_at" in fact:
+            ended = when(where, fact["ends_at"])
+            made = End(fact["id"], fact["option"], 0 if ended is None else ended)
+            fixed_ends.append((where, made))
         elif "duration" in fact:
             exact = length(fact["duration"])
             made = Duration(fact["id"], fact["option"], exact, exact, contingent=False)
@@ -1930,6 +1987,24 @@ def load(document: object) -> File:
             problems.append(f"{where}: another FACT already states this about {fact['option']}")
         stated.add((fact["option"], type(made)))
         facts.append(made)
+    # An OPTION ends at its start plus its duration. So with a fixed end the FILE states
+    # one of the two at most, and the world decides neither.
+    starts = {fact.option: fact for fact in facts if isinstance(fact, Start)}
+    lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
+    for where, end in fixed_ends:
+        start, lasts = starts.get(end.option), lengths.get(end.option)
+        if start is not None and lasts is not None:
+            problems.append(
+                f"{where}: {end.option} has a fixed end, so the FILE states its start or its"
+                " duration and not both"
+            )
+        elif lasts is not None and lasts.contingent:
+            problems.append(
+                f"{where}: {end.option} has a fixed end and a CONTINGENT duration, so nobody"
+                " could say when it starts"
+            )
+        elif start is not None and start.at is not None and end.at < start.at:
+            problems.append(f"{where}: the fixed end is before the fixed start")
     # A COMPLETE set of rights and the OFFERs for its OPTION have to say the same thing. A
     # set for the PERSONs names the OFFERs for PERSONs, and a set for an OBJECT names the
     # OFFERs that name the OBJECT.
