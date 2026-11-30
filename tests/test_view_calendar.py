@@ -611,6 +611,22 @@ def test_a_step_of_a_plan_has_the_length_that_the_plan_chose() -> None:
         each for day in laid["days"] for each in day["marks"] if each["name"] == "Museum visit"
     ]
     assert (mark["when"], mark["late"], mark["ends"]) == ("11:00 am to 12:00 pm", None, True)
+    # So it is where the FILE states no longest length: an hour or longer.
+    content = json.loads((EXAMPLES / "opening-hours" / "one-to-three-hours.json").read_text())
+    content["facts"] = [
+        lasts_as_chosen("museum", "PT1H") | {"id": fact["id"]}
+        if fact["id"] == "museum-length"
+        else fact
+        for fact in content["facts"]
+    ]
+    file = parse(json.dumps(content))
+    plan = compiler.check(file)
+    assert plan.answer is Answer.FEASIBLE
+    laid = calendar(sent_for(file, plan), report.as_json(file, plan))
+    (mark,) = [
+        each for day in laid["days"] for each in day["marks"] if each["name"] == "Museum visit"
+    ]
+    assert (mark["when"], mark["late"], mark["ends"]) == ("11:00 am to 12:00 pm", None, True)
 
 
 def test_a_calendar_with_no_day_says_that_it_marks_a_step_with_no_time(tmp_path: Path) -> None:

@@ -216,11 +216,11 @@ export function whyOf(undone) {
 /**
  * The OPTIONs of the plan that a report shows whose length the planners choose, by their
  * ids, in the report's order. The plan has each take the shortest length that the FILE
- * allows. A list that holds anything but ids is none.
+ * allows. What the list holds is not checked here: lines.js looks each one up among the
+ * OPTIONs that the view sent.
  */
 export function chosenIn(report) {
-  const listed = report !== null && typeof report === "object" && Array.isArray(report.controllable) ? report.controllable : [];
-  return listed.every((id) => typeof id === "string") ? listed : [];
+  return report !== null && typeof report === "object" && Array.isArray(report.controllable) ? report.controllable : [];
 }
 
 /**

@@ -164,7 +164,7 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
     const length = step.option === null ? null : (lengthOf.get(step.option) ?? null);
     const theirs = length !== null && length.controllable;
     if (step.latest !== null) return `or as late as ${clock(step.latest, at)}${theirs ? ", as the planners choose" : ""}`;
-    return theirs && !trip.itinerary && step.end !== null && length.longest === null ? "or later, as the planners choose" : null;
+    return theirs && !trip.itinerary && length.longest === null ? "or later, as the planners choose" : null;
   };
   const steps = trip.steps.map((step, n) => {
     // A WAY always has somebody on it. An OPTION of a plan can have nobody of the TRIP in it.
