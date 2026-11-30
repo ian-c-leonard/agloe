@@ -526,17 +526,18 @@ def _to_buy(file: File, report: Report) -> dict[tuple[str, str, str | None, bool
 
 
 def _ends_with_their_other_fact(file: File, records: tuple[str, ...]) -> list[tuple[str, str]]:
-    """Each fixed end among these records whose other FACT is among them too, with that FACT.
+    """Each fixed end among the records of a conflict, with the other FACT of the two.
 
     The other FACT is the fixed start or the exact duration that the FILE states with the
-    end. They come in the FILE's order of the ends.
+    end. It is in the conflict too: without it the end has nothing to say, so the end alone
+    is never a record that rules a plan out. They come in the FILE's order of the ends.
     """
     pairs: list[tuple[str, str]] = []
     for fact in file.facts:
         if not isinstance(fact, End) or fact.id not in records:
             continue
         other = file.start(fact.option) or file.duration(fact.option)
-        if other is not None and other.id in records:
+        if other is not None:
             pairs.append((fact.id, other.id))
     return pairs
 
