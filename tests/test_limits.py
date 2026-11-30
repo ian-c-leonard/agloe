@@ -290,6 +290,23 @@ def test_another_option_for_the_named_want_puts_nobody_over_a_limit() -> None:
     assert "It counts toward each limit of theirs on what it SATISFIES." in said
 
 
+def test_an_option_that_might_count_and_another_option_are_one_visit_and_not_two() -> None:
+    """Alex is LOCKed into the art museum, and nobody said whether it SATISFIES the WANT.
+    Another museum is there for Alex if the art museum is none. Whichever way it turns out,
+    Alex visits one museum: the plan holds with a limit of one."""
+    wants = (ALEX_WANTS_ONE, at_most(1, "museum", "alex"))
+    file = a_day(locks=in_each("alex", "art"), wants=wants)
+    other = Unknown("another option", want="museum", person="alex")
+    world = reference.with_these_at_best(file, [other])
+    assert ("museum", "alex") in world.another_option
+    assert ("art", "museum") in world.might_satisfy
+    assert ("art", "museum") not in world.satisfies
+    (plan,) = itineraries(file, world)
+    assert [step.option for step in plan] == ["art"]
+    assert broken(file, world, plan) == []
+    assert compiler.shown(file, world) == plan
+
+
 def test_a_whole_number_of_times_can_come_as_a_number_with_a_point() -> None:
     """A document that is no text can hold 2.0 for 2. Both checkers take it as 2."""
     wants = (ALEX_WANTS_ONE, at_most(cast("int", 2.0), "museum", "sam"))
@@ -309,6 +326,10 @@ def test_a_limit_that_nobody_holds_limits_nobody() -> None:
     reopened = Remaining(file).without("art-gives-museum")
     assert reference.best_case_left(reopened)[1] == [("art", "museum")]
     assert reference.best_case_left(reopened.without("few-museum"))[1] == []
+    # A limit that allows every OPTION that could SATISFY the WANT is in nobody's way: three
+    # museums and a limit of three. Then the FACT that is taken away can only help.
+    roomy = a_day(*EVERY, wants=(ALEX_WANTS_ONE, at_most(3, "museum", "sam")))
+    assert reference.best_case_left(Remaining(roomy).without("art-gives-museum"))[1] == []
     # Two limits on one WANT, each with its own holder.
     both = (ALEX_WANTS_ONE, SAM_AT_MOST_TWO, at_most(1, "museum", "alex", id="fewer"))
     file = a_day(*EVERY, wants=both)

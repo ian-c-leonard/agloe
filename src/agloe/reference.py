@@ -647,11 +647,11 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
 
     An OPTION and a WANT that are reopened are different: nobody knows, and no other OPTION can
     stand in. Where the WANT is a must for some PERSON and a must-not for nobody, and nobody
-    holds a limit on it, the best case is that the OPTION SATISFIES it. Where it is only a
-    must-not, or only counted by a limit, the best case is that it does not. Where it is
-    both, a must may need what a must-not fears or what a limit counts, so the pair is left
-    open: it can turn out either way. The world returned says that an open pair does not
-    SATISFY, and the pairs come with it, each an OPTION and a WANT.
+    holds a limit on it that can be passed, the best case is that the OPTION SATISFIES it.
+    Where it is only a must-not, or only counted by a limit, the best case is that it does
+    not. Where it is both, a must may need what a must-not fears or what a limit counts, so
+    the pair is left open: it can turn out either way. The world returned says that an open
+    pair does not SATISFY, and the pairs come with it, each an OPTION and a WANT.
 
     An OPTION and an OBJECT that are reopened are in the world itself: the OPTION does
     whichever of the four things suits the plan.
@@ -659,10 +659,26 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
     file = remaining.file
     best = best_case(file)
     wants = {want.id: want for want in file.wants}
-    reopened = [pair for pair in remaining.reopened() if wants[pair[1]].musts]
+    unsaid = remaining.reopened()
+    reopened = [pair for pair in unsaid if wants[pair[1]].musts]
+
+    def can_be_passed(want: str) -> bool:
+        """Whether a limit on this WANT allows fewer OPTIONs than could SATISFY it.
+
+        Those are the OPTIONs that a FACT says SATISFY it, and the ones that are reopened.
+        A limit that allows them all is in nobody's way, however they turn out.
+        """
+        most = sum(file.says(option.id, want) is True for option in file.options)
+        most += sum(pair[1] == want for pair in unsaid)
+        return any(
+            limit.at_most is not None and most > limit.at_most.times
+            for limit in file.limits_on(want)
+        )
+
     # That an OPTION SATISFIES a WANT helps a must on it. It hurts a must-not, and it counts
-    # toward a limit: where the WANT has either, it can turn out one way or the other.
-    hurts = {want.id for want in file.wants if want.must_nots or file.limits_on(want.id)}
+    # toward a limit that can be passed: where the WANT has either, it can turn out one way
+    # or the other.
+    hurts = {want.id for want in file.wants if want.must_nots or can_be_passed(want.id)}
     helps = {pair for pair in reopened if pair[1] not in hurts}
     either = [pair for pair in reopened if pair[1] in hurts]
     world = replace(
