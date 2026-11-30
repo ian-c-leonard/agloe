@@ -8,7 +8,7 @@ Friday 14 May 2027 (times in America/Chicago)
   12:30 pm to 1:30 pm: Lunch in the park, Alex
 
 The planners choose this length. The plan shows the shortest that the FILE allows:
-  Museum visit: 1 h
+  1 h for Museum visit
 
 The plan relies on these FACTs and DECISIONs:
   breakfast-time: Breakfast starts at 8:00 am on Friday 14 May 2027

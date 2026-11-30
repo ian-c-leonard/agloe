@@ -927,8 +927,9 @@ def _named_by_a_lock(file: File) -> list[_Step]:
     """The OPTIONs that a LOCK names, each with the PERSONs that its LOCKs name.
 
     Each is at the time the FILE states, and ends after the least time it can take, as a step
-    of an ITINERARY does. Those with a time come first, in the order of their starts. Those
-    with none follow. OPTIONs that are level keep the FILE's order.
+    of an ITINERARY does. Where the planners choose how long it takes, the FILE states no
+    end, unless the range leaves one length only. Those with a time come first, in the order
+    of their starts. Those with none follow. OPTIONs that are level keep the FILE's order.
     """
     persons: dict[str, set[str]] = {}
     for lock in file.locks:
@@ -940,7 +941,8 @@ def _named_by_a_lock(file: File) -> list[_Step]:
         stated, length = file.start(option.id), file.duration(option.id)
         start = None if stated is None else stated.at
         end = latest = None
-        if start is not None and length is not None:
+        open_end = length is not None and length.controllable and length.longest != length.shortest
+        if start is not None and length is not None and not open_end:
             least, most = length.in_a_plan()
             end = start + least
             latest = start + most if most > least else None
@@ -1177,6 +1179,7 @@ def holds(trip: object) -> bool:
     ways = _the_ways(sent["ways"], places)
     budgets = _the_budgets(sent["budgets"], persons, _object_ids(sent["objects"]))
     steps = cast("list[object]", sent["steps"])
+    chosen = frozenset[object]() if options is None else _chosen_lengths(sent["options"])
     return (
         options is not None
         and ways is not None
@@ -1194,7 +1197,7 @@ def holds(trip: object) -> bool:
         and all(
             (step["option"] is None or step["option"] in options)
             and (step["way"] is None or step["way"] in ways)
-            and (step["latest"] is None or step["option"] not in _chosen_lengths(sent["options"]))
+            and (step["latest"] is None or step["option"] not in chosen)
             for step in cast("list[dict[str, object]]", steps)
         )
         and _are_wants(sent["wants"], persons, places, options)

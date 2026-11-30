@@ -173,8 +173,9 @@ class Terms:
     ``chosen`` is set where the planners choose how long the OPTION takes. It holds the
     shortest value of the range and the longest, which is None where the FACT states none.
     ``shortest`` and ``longest`` are then one value: the shortest of the range, which is what
-    a search plans with. The check of an ITINERARY puts the length that the ITINERARY has
-    in their place.
+    a search plans with. The check of an ITINERARY reads the length that each step has: the
+    third CONSTRAINT holds it against ``chosen``, and every other CONSTRAINT counts with the
+    end of the step.
     """
 
     fixed_start: int | None
@@ -1135,13 +1136,14 @@ def in_world(world: World, itinerary: Itinerary) -> Itinerary:
     """The same OPTIONs, PERSONs, WAYs and start times, with each end as this world makes it.
 
     An end is None when the world sets no limit to how long the step takes. A length that
-    the planners choose is a choice of the ITINERARY too, so no world changes it.
+    the planners choose is a choice of the ITINERARY too, so no world changes it: such a
+    step keeps its end, and one that states none still states none.
     """
 
     def end(step: Step) -> int | None:
         if step.option is not None:
             terms = world.terms[step.option]
-            if terms.chosen is not None and step.end is not None:
+            if terms.chosen is not None:
                 return step.end
             return None if terms.longest is None else step.start + terms.shortest
         if step.way is None:
@@ -1167,7 +1169,6 @@ def broken(file: File, world: World, itinerary: Itinerary) -> list[Broken]:
     if file.objects:
         return broken_as_listed(file, world, itinerary)
     _well_formed(file, itinerary)
-    world = _with_the_lengths_chosen(world, itinerary)
     fewest: list[Broken] | None = None
     for order in _in_each_order(itinerary):
         found = _in_this_order(file, world, itinerary, order)
@@ -1185,7 +1186,6 @@ def broken_as_listed(file: File, world: World, itinerary: Itinerary) -> list[Bro
     in another order, and that would describe a different plan.
     """
     _well_formed(file, itinerary)
-    world = _with_the_lengths_chosen(world, itinerary)
     placed = list(enumerate(itinerary))
     found, taking, together = _objects(file, world, placed)
     return [
@@ -1193,29 +1193,6 @@ def broken_as_listed(file: File, world: World, itinerary: Itinerary) -> list[Bro
         *_along_each_path(file, world, itinerary, placed),
         *found,
     ]
-
-
-def _with_the_lengths_chosen(world: World, itinerary: Itinerary) -> World:
-    """The world with each length that the planners choose as this ITINERARY has it.
-
-    A search plans with the shortest value of each such range, and then this is the world as
-    it was. An ITINERARY can choose a longer value. Every CONSTRAINT then counts with the
-    length that the ITINERARY has: when its OPTION is over, when what it carries arrives.
-    The third CONSTRAINT says whether that length is in the range.
-    """
-    lengths: dict[str, int] = {}
-    for step in itinerary:
-        if step.option is None or step.end is None or step.end < step.start:
-            continue
-        terms = world.terms[step.option]
-        if terms.chosen is not None and step.end - step.start != terms.shortest:
-            lengths[step.option] = step.end - step.start
-    if not lengths:
-        return world
-    terms_of = dict(world.terms)
-    for option, length in lengths.items():
-        terms_of[option] = replace(terms_of[option], shortest=length, longest=length)
-    return replace(world, terms=terms_of)
 
 
 def works_as_listed(file: File, world: World, itinerary: Itinerary) -> bool:

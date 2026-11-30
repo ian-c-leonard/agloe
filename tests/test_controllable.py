@@ -389,6 +389,33 @@ def test_no_world_changes_a_length_that_the_itinerary_chooses() -> None:
         assert broken(file, world, there) == []
 
 
+def test_a_step_with_no_end_has_none_in_any_world() -> None:
+    """The planners choose a length, so a step that states no end breaks the third
+    CONSTRAINT. No world gives it one."""
+    file = a_day(chosen("PT1H", "PT3H"), starts_at("visit", 10), ENTRY)
+    no_end = with_length(checked(file).itinerary, "visit", None)
+    for world in (worst_case(file), longest_case(file)):
+        assert in_world(world, no_end) == no_end
+        found = broken(file, world, in_world(world, no_end))
+        assert [each.constraint for each in found] == [Constraint.DURATION]
+
+
+def test_a_chosen_length_that_ends_at_the_first_second_of_1970_is_kept() -> None:
+    """The visit starts at 4:00 pm in Chicago on the last day of 1969. Two hours later it
+    is midnight in UTC, which is second zero."""
+    eve = {
+        "id": "visit-time",
+        "option": "visit",
+        "starts_at": "1969-12-31T16:00:00-06:00[America/Chicago]",
+    }
+    file = a_day(chosen("PT1H", "PT3H"), eve, ENTRY)
+    plan = with_length(checked(file).itinerary, "visit", 7200)
+    assert [step.end for step in plan] == [0]
+    for world in (worst_case(file), longest_case(file)):
+        assert in_world(world, plan) == plan
+        assert broken(file, world, plan) == []
+
+
 def test_a_longer_length_counts_for_what_comes_after() -> None:
     """The visit starts at 10:00 am and lunch at noon. A visit of two hours is over as
     lunch starts. With one second more, Sam is still in the visit then."""
@@ -551,7 +578,7 @@ def test_the_report_says_which_length_the_plan_shows() -> None:
     assert said_of_the_plan(file) == (
         [
             "The planners choose this length. The plan shows the shortest that the FILE allows:",
-            "  visit: 1 h",
+            "  1 h for visit",
         ],
         ["visit"],
     )
@@ -569,8 +596,8 @@ def test_the_report_lists_each_option_whose_length_the_planners_choose() -> None
         [
             "The planners choose these lengths. The plan shows the shortest that the FILE"
             " allows for each:",
-            "  visit: no time",
-            "  lunch: 1 h",
+            "  no time for visit",
+            "  1 h for lunch",
         ],
         ["visit", "lunch"],
     )
@@ -612,16 +639,36 @@ def test_a_step_of_a_length_that_the_planners_choose_has_no_later_end() -> None:
     of one to three hours, the visit can end as late as 1:00 pm. Where the planners choose,
     it ends when the plan says."""
 
-    def later_ends(*length: Any, reported: bool = True) -> dict[str, object]:
+    def ends(*length: Any, reported: bool = True) -> dict[str, tuple[object, object]]:
         file = a_day(*length, starts_at("visit", 10), ENTRY, *LUNCH, decisions=WITH_LUNCH)
         sent = cast("dict[str, Any]", shown(file, checked(file) if reported else None))
-        return {step["option"]: step["latest"] for step in sent["steps"]}
+        return {step["option"]: (step["end"], step["latest"]) for step in sent["steps"]}
 
+    def on_the_day(hours: int) -> dict[str, object]:
+        return {"at": f"2027-05-15T{hours}:00:00", "offset": None}
+
+    lunch = (on_the_day(13), None)
     for stated in (chosen("PT1H", "PT3H"), chosen("PT1H")):
-        assert later_ends(stated) == {"visit": None, "lunch": None}
-        # The page draws the OPTIONs that a LOCK names before any report.
-        assert later_ends(stated, reported=False) == {"visit": None, "lunch": None}
-    one_o_clock = {"at": "2027-05-15T13:00:00", "offset": None}
+        assert ends(stated) == {"visit": (on_the_day(11), None), "lunch": lunch}
     for reported in (True, False):
-        left_to_the_world = later_ends(lasts_between("visit", "PT1H", "PT3H"), reported=reported)
-        assert left_to_the_world == {"visit": one_o_clock, "lunch": None}
+        left_to_the_world = ends(lasts_between("visit", "PT1H", "PT3H"), reported=reported)
+        assert left_to_the_world == {"visit": (on_the_day(11), on_the_day(13)), "lunch": lunch}
+
+
+def test_before_a_report_a_step_has_no_end_where_the_planners_choose_its_length() -> None:
+    """The page draws the OPTIONs that a LOCK names before any report, at the times the FILE
+    states. The FILE states the start of the visit and leaves its length to the planners,
+    so it states no end. A range that leaves one length only states the end."""
+
+    def end_of_the_visit(stated: Any) -> object:
+        file = a_day(stated, starts_at("visit", 10), ENTRY)
+        sent = cast("dict[str, Any]", shown(file))
+        (step,) = sent["steps"]
+        assert (step["option"], step["latest"]) == ("visit", None)
+        return step["end"]
+
+    for stated in (chosen("PT1H", "PT3H"), chosen("PT1H"), chosen(longest="PT3H")):
+        assert end_of_the_visit(stated) is None
+    eleven = {"at": "2027-05-15T11:00:00", "offset": None}
+    assert end_of_the_visit(chosen("PT1H", "PT1H")) == eleven
+    assert end_of_the_visit(lasts("visit", "PT1H")) == eleven

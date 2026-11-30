@@ -1503,7 +1503,7 @@ def _feasible(file: File, clock: Clock, report: Report) -> list[str]:
         lines += [
             "",
             f"The planners choose {these}. The plan shows the shortest that the FILE allows{each}:",
-            *(f"  {_name(file, option)}: {_span(least)}" for option, least in chosen),
+            *(f"  {_span(least)} for {_name(file, option)}" for option, least in chosen),
         ]
     relied_on = [fact for fact in file.facts if fact.id in report.relies_on]
     if not report.robust:
