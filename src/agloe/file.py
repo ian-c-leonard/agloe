@@ -16,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from functools import cache, cached_property
 from importlib import resources
+from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
 from zoneinfo import ZoneInfo
@@ -149,11 +150,13 @@ class AtMost:
     """What a WANT with a limit asks: at most ``times`` OPTIONs that SATISFY the WANT ``of``.
 
     Each PERSON for whom the WANT is a must takes part in no more of them. ``of`` is a WANT
-    that an OPTION can deliver.
+    that an OPTION can deliver. With ``each_day``, the limit is for each day: it counts the
+    OPTIONs that start on any one day, by the clocks that a report shows times on.
     """
 
     times: int
     of: str
+    each_day: bool = False
 
 
 @dataclass(frozen=True)
@@ -1383,6 +1386,64 @@ def local(moment: int, zone: str) -> datetime:
         raise Unwritable(message) from None
 
 
+def day_of(moment: int, zone: str) -> int:
+    """The day that a time falls on, on the clocks of a time zone: its date, as a number.
+
+    The number of one date is one more than that of the date before it.
+    """
+    return local(moment, zone).date().toordinal()
+
+
+def date_changes(zone: str, first: int, last: int) -> list[int]:
+    """Each time from ``first`` to ``last`` at which the date on the clocks of a zone changes.
+
+    The date at such a time is another one than a second before it. That is midnight on
+    most days. Where the clocks are moved, it can be another time, and a date can come back:
+    clocks that go back an hour just after midnight show the day before once more.
+
+    The clocks of a zone move by less than a day at a time, and the times at which they do
+    lie more than a day apart. So between the midnights of two dates, as each offset of the
+    zone places them, the date changes at those midnights and at most where the clocks move.
+    """
+    if last < first:
+        return []
+    found: set[int] = set()
+    day = timedelta(days=1)
+    # Every time that either offset places at the first second of a date in the range, and
+    # of the dates around it.
+    here = _EPOCH + timedelta(seconds=first)
+    there = _EPOCH + timedelta(seconds=last)
+    dates = [here.date() - 2 * day]
+    while dates[-1] <= there.date() + 2 * day:
+        dates.append(dates[-1] + day)
+    marks: set[int] = {first - 1, last}
+    for date in dates:
+        for fold in (0, 1):
+            midnight = datetime(date.year, date.month, date.day, tzinfo=_zone(zone), fold=fold)
+            marks.add(round((midnight - _EPOCH).total_seconds()))
+    ordered = sorted(marks)
+    # Between two of those times the date changes at most where the clocks move: the time
+    # at which the offset changes is found by halving the stretch.
+    for before, after in pairwise(ordered):
+        low, high = before, after
+        if _offset(low, zone) != _offset(high, zone):
+            while high - low > 1:
+                middle = (low + high) // 2
+                if _offset(middle, zone) == _offset(before, zone):
+                    low = middle
+                else:
+                    high = middle
+            marks.add(high)
+    for moment in sorted(marks):
+        if first <= moment <= last and day_of(moment, zone) != day_of(moment - 1, zone):
+            found.add(moment)
+    return sorted(found)
+
+
+def _offset(moment: int, zone: str) -> timedelta | None:
+    return local(moment, zone).utcoffset()
+
+
 def length_written(seconds: int) -> str:
     """A length of time as a FILE writes it, such as PT2H30M."""
     hours, rest = divmod(seconds, 3600)
@@ -1705,7 +1766,9 @@ def load(document: object) -> File:
             known(where, ends_at, "PLACE", place_ids)
         limit = asks.get("at_most")
         # A whole number can come as 2.0 from a document that is no text: it is the number 2.
-        at_most = None if limit is None else AtMost(int(limit["times"]), limit["of"])
+        at_most = None
+        if limit is not None:
+            at_most = AtMost(int(limit["times"]), limit["of"], limit.get("per") == "day")
         wants.append(
             Want(want["id"], want["name"], musts, must_nots, ends_at, at_most, indifferent)
         )

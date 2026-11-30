@@ -321,7 +321,7 @@
     },
     "limiting": {
       "title": "Limiting",
-      "description": "What a WANT with a limit asks: each PERSON for whom it is a must takes part in at most `times` OPTIONs that SATISFY the WANT `of`. That WANT is one of the FILE that an OPTION can deliver. At most no times is a must-not, so `times` is at least 1.",
+      "description": "What a WANT with a limit asks: each PERSON for whom it is a must takes part in at most `times` OPTIONs that SATISFY the WANT `of`, on the whole TRIP or, with `per`, on each day. That WANT is one of the FILE that an OPTION can deliver. At most no times is a must-not, so `times` is at least 1.",
       "type": "object",
       "additionalProperties": false,
       "required": ["at_most"],
@@ -333,7 +333,11 @@
           "required": ["times", "of"],
           "properties": {
             "times": { "type": "integer", "minimum": 1, "maximum": 999999999 },
-            "of": { "$ref": "#/$defs/id" }
+            "of": { "$ref": "#/$defs/id" },
+            "per": {
+              "description": "With `day`, the limit is for each day: it counts the OPTIONs that start on any one day, by the clocks that a report shows times on. Without it, the limit is for the whole TRIP.",
+              "const": "day"
+            }
           }
         }
       }

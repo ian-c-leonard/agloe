@@ -114,6 +114,7 @@ class Ending(TypedDict):
 class Limit(TypedDict):
     times: int
     of: Id
+    per: NotRequired[Literal["day"]]
 
 
 class Limiting(TypedDict):
