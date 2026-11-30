@@ -1,6 +1,7 @@
 """A limit for each day: at most so many OPTIONs that SATISFY a WANT and start on one day."""
 
 from dataclasses import replace
+from datetime import UTC, datetime
 from itertools import pairwise, permutations, product
 from random import Random
 from typing import Any
@@ -339,18 +340,23 @@ def test_both_checkers_agree_on_trips_with_a_limit_for_each_day() -> None:
 def test_both_checkers_agree_where_there_is_travel_and_more_is_unknown() -> None:
     rng = Random(20261145)
     answered: set[Answer] = set()
-    warned = limited = 0
+    rides = starts = conflicts = 0
     for _ in range(150):
         file = a_few_days(rng, plain=False)
         found = answers.check(file)
         assert compiler.check(file) == found
         answered.add(found.answer)
-        warned += found.answer is Answer.FEASIBLE and not found.robust
-        limited += any(each.want in ("few-dinner", "alex-few") for each in found.at_worst)
+        rides += any(step.way is not None for step in found.itinerary)
+        starts += any(each.unknown.what == "start" for case in found.missing for each in case)
+        conflicts += any(want in found.conflict for want in ("few-dinner", "alex-few"))
         if found.answer is Answer.FEASIBLE and found.robust:
             assert broken(file, worst_case(file), found.itinerary) == []
     assert answered == set(Answer)
-    print("COUNTS", warned, limited)
+    # Of the 150 trips, 47 have a plan with the ride in it, 35 depend on a start that nobody
+    # stated, and 8 have a conflict that holds a limit.
+    assert rides > 35
+    assert starts > 25
+    assert conflicts > 4
 
 
 def test_more_days_to_try_change_no_report(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -432,6 +438,68 @@ def test_the_search_finds_a_day_whenever_trying_every_day_does() -> None:
         assert (found.answer is Answer.FEASIBLE) == works
         feasible += works
     assert 30 < feasible < 140
+
+
+def test_a_trip_on_more_days_than_the_solver_cuts_time_into_gets_the_same_report() -> None:
+    """A dinner can start in May 2027 or in May 2037. That is more days than the solver
+    tells apart, so its search hands the TRIP to the reference checker's."""
+    later = "2037-05-15T18:00:00-05:00[America/Chicago]"
+    either = within("diner", window(at(18, 0, 15), at(21, 0, 15)), window(later, later))
+    file = dinners(on("tavern", 15, 19), either)
+    with pytest.raises(compiler.DoesNotFit):
+        compiler.works(file, worst_case(file))
+    found = checked(file)
+    assert found.answer is Answer.FEASIBLE
+    assert [step.option for step in found.itinerary] == ["tavern", "diner"]
+    assert found.itinerary[1].start == instant(later)
+
+
+# Where the date changes.
+
+ODD_CLOCKS = [
+    ("UTC", (2027, 5, 14)),
+    ("America/Chicago", (2027, 3, 12)),  # the clocks go forward at 2:00 am
+    ("America/Chicago", (2027, 11, 5)),  # and back
+    ("America/St_Johns", (2006, 10, 27)),  # back at 12:01 am: a date comes twice
+    ("America/St_Johns", (2006, 3, 31)),  # forward at 12:01 am
+    ("Pacific/Apia", (2011, 12, 28)),  # a date that never was
+    ("America/Sao_Paulo", (2017, 10, 13)),  # forward at midnight
+    ("America/Sao_Paulo", (2018, 2, 16)),  # back at midnight
+    ("America/Havana", (2022, 11, 4)),  # back at 1:00 am
+    ("Australia/Lord_Howe", (2027, 4, 2)),  # back by half an hour
+]
+
+
+@pytest.mark.parametrize(("zone", "day"), ODD_CLOCKS)
+def test_the_date_changes_where_a_look_at_every_minute_says(
+    zone: str, day: tuple[int, int, int]
+) -> None:
+    first = int(datetime(*day, tzinfo=UTC).timestamp())
+    last = first + 4 * 86_400
+    # Every offset in these years is one of whole minutes, and so is every time at which
+    # the clocks move. So the date changes at whole minutes only.
+    seen = [
+        moment
+        for moment in range(first, last + 1, 60)
+        if day_of(moment, zone) != day_of(moment - 1, zone)
+    ]
+    assert date_changes(zone, first, last) == seen
+    assert len(seen) >= 3
+
+
+def test_a_date_can_come_twice_and_a_date_can_be_left_out() -> None:
+    first = int(datetime(2006, 10, 28, 12, tzinfo=UTC).timestamp())
+    changes = date_changes("America/St_Johns", first, first + 86_400)
+    days = [day_of(moment, "America/St_Johns") for moment in changes]
+    # 29 October starts, a minute later the clocks show 28 October again, and an hour on
+    # 29 October starts once more.
+    assert [day - days[0] for day in days] == [0, -1, 0]
+    assert [after - before for before, after in pairwise(changes)] == [60, 3540]
+    first = int(datetime(2011, 12, 30, tzinfo=UTC).timestamp())
+    (change,) = date_changes("Pacific/Apia", first, first + 86_400)
+    assert day_of(change, "Pacific/Apia") - day_of(change - 1, "Pacific/Apia") == 2
+    assert date_changes("UTC", first + 1, first + 86_399) == []
+    assert date_changes("UTC", first, first - 1) == []
 
 
 # The words.
