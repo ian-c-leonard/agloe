@@ -3215,8 +3215,19 @@ def test_a_decision_goes_with_the_view_and_the_state_that_the_page_draws(
         page.locator("#open .decide button").click()
         said.filter(has_text=WRITTEN.format("lock-blue-line")).wait_for()
         assert decisions_in(path)[-1] == THE_TRAIN
-        # The view stops. The page no longer hears it, and offers nothing.
+        # The agent leaves the FILE half written. The page draws the FILE as it was, and
+        # offers nothing: each button says why.
         page.locator("#open-says", has_text="Nothing is open.").wait_for()
+        whole = path.read_bytes()
+        put(path, whole[: len(whole) // 2])
+        page.locator("#options-part.old").wait_for()
+        held = page.locator(".decide button:visible")
+        assert held.count() == 3
+        assert held.evaluate_all("(all) => all.every((each) => each.disabled)")
+        assert held.first.get_attribute("title") == "The page does not show the FILE as it is now."
+        put(path, whole)
+        page.wait_for_function("() => !document.querySelector('.old')")
+        # The view stops. The page no longer hears it, and offers nothing.
         cut_off(view)
         view.close()
         page.locator("#answer.lost").wait_for()
@@ -3397,8 +3408,10 @@ def test_the_question_stays_while_the_file_holds_its_lock(
         assert why.evaluate("(field) => field === document.activeElement")
         assert take.is_enabled()
         assert lacks.text_content() == ""
-        # "Keep it" puts the question away, and the reason with it. The keyboard is on the
-        # button of that LOCK, as the page draws it now.
+        # The agent writes the FILE once more, and the page draws its OPTIONs again under
+        # the box. "Keep it" puts the question away, and the reason with it. The keyboard is
+        # on the button of that LOCK, as the page draws it now.
+        changed(page, start + b"    ")
         box.get_by_role("button", name="Keep it").click()
         assert ask.evaluate("(button) => button === document.activeElement")
         ask.click()
@@ -3454,7 +3467,23 @@ def test_the_question_stays_while_the_file_holds_its_lock(
         changed(page, json.dumps(document).encode())
         assert box.is_hidden()
         assert said.text_content() == NO_LONGER.format("lock-flight")
-        # The agent undoes the LOCK of the flight while the page asks about it.
+        # The agent gives the LOCK of the flight to the train, and gives the train the name
+        # that the flight had. The page shows a LOCK of that id for those PERSONs under
+        # that name. It is for another OPTION all the same, and the question goes.
+        flight.click()
+        page.keyboard.type("We drive home")
+        (the_train,) = [each for each in document["options"] if each["id"] == "blue-line"]
+        the_train["name"], the_flight["name"] = "Evening flight", "Flight home"
+        document["decisions"][1] = {
+            "id": "lock-flight",
+            "lock": "blue-line",
+            "persons": ["alex", "sam"],
+        }
+        said.evaluate("(line) => { line.textContent = ''; }")
+        changed(page, json.dumps(document).encode())
+        assert box.is_hidden()
+        assert said.text_content() == NO_LONGER.format("lock-flight")
+        # The agent undoes that LOCK while the page asks about it.
         flight.click()
         assert box.locator("#back-of").text_content() == "Evening flight"
         page.keyboard.type("We drive home")
@@ -3667,9 +3696,21 @@ def test_a_question_is_about_the_lock_of_the_view_that_the_page_heard(
     with opened(chromium, path, views=views) as page:
         page.locator("#report .row").first.wait_for()
         page.get_by_label("Editing").check()
-        page.get_by_role("button", name="Take it back: lock-visit").click()
+        ask = page.get_by_role("button", name="Take it back: lock-visit")
+        ask.click()
         box = page.get_by_role("dialog", name="Take a LOCK back")
+        why = box.get_by_label("Why?")
         page.keyboard.type("The museum is closed")
+        # The view says that the FILE has changed, so the page keeps the reason for this
+        # LOCK: it is there when the person asks again.
+        stale = {"problems": ["the FILE is no longer as the page shows it"]}
+        page.route("**/decisions", lambda route: route.fulfill(status=409, json=stale))
+        box.get_by_role("button", name="Take the LOCK back").click()
+        page.locator("#decided", has_text="Nothing was written").wait_for()
+        page.unroute("**/decisions")
+        put(path, path.read_bytes() + b" ")
+        ask.click()
+        assert why.input_value() == "The museum is closed"
         with another_view(views[0], other, page):
             page.wait_for_function("() => document.title.startsWith('second-trip')", timeout=30_000)
             # The format refuses the FILE of this view: the page draws no TRIP of it.
@@ -3679,8 +3720,9 @@ def test_a_question_is_about_the_lock_of_the_view_that_the_page_heard(
             # The FILE becomes the same trip, with a LOCK of the same id.
             put(other, path.read_bytes())
             page.locator("#open-says", has_text="1 thing is open.").wait_for()
-            page.get_by_role("button", name="Take it back: lock-visit").click()
-            assert box.get_by_label("Why?").input_value() == ""
+            # The reason that the page kept was for the LOCK of the first view.
+            ask.click()
+            assert why.input_value() == ""
             assert decisions_in(other) == decisions_in(path) == before
 
 

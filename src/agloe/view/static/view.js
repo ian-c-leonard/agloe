@@ -558,8 +558,8 @@ function drawOptions(shown) {
  */
 const shownAs = (lock, option) => ({ view: state.view, option: option.id, name: option.name, id: lock.id, says: lock.says });
 
-/** Whether these two are one LOCK, shown in one way. */
-const sameLock = (one, other) => ["view", "option", "name", "id", "says"].every((each) => one[each] === other[each]);
+/** Whether these two are one LOCK, shown in one way. The page's words for a LOCK hold its id. */
+const sameLock = (one, other) => ["view", "option", "name", "says"].every((each) => one[each] === other[each]);
 
 /**
  * Put the question away: the page asks no more, and the box closes, in one step. A
