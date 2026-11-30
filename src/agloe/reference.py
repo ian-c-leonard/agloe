@@ -5061,22 +5061,24 @@ def _timings(
         earliest: Mapping[int, int],
         latest: Mapping[int, int],
         handed: Mapping[int, _Taken],
+        plain: Sequence[int],
     ) -> Itinerary | None:
         """The first timing that works with each such OPTION held to one day, or None.
 
-        The stretch in which each of them can start is cut wherever the date changes, and
-        each piece is one more limit on its start, like a window. The choices come as those
-        of windows do: the pieces of an OPTION in their order, the OPTIONs in the FILE's
-        order, the last one changing first. A choice is passed over where the days chosen
-        so far, with those of the fixed starts, already put a PERSON over a limit: no
-        choice for the OPTIONs after them changes those days.
+        ``plain`` holds the starts that the rule gives with no day chosen. The stretch in
+        which each of those OPTIONs can start is cut wherever the date changes, and each
+        piece is one more limit on its start, like a window. The choices come as those of
+        windows do: the pieces of an OPTION in the order of ``_days_to_start_on``, the
+        OPTIONs in the FILE's order, the last one changing first. A choice is passed over
+        where the days chosen so far, with those of the fixed starts, already put a PERSON
+        over a limit: no choice for the OPTIONs after them changes those days.
         """
         soonest_here = _earliest_starts(count, all_gaps, fixed, earliest)
         latest_here = _latest_starts(count, all_gaps, fixed, latest)
         most = most_days_on(len(daily))
         pieces = [
             _days_to_start_on(
-                file.zone, soonest_here.get(node), latest_here.get(node), counted_from, most
+                file.zone, soonest_here.get(node), latest_here.get(node), plain[node], most
             )
             for node in movable
         ]
@@ -5200,7 +5202,7 @@ def _timings(
                 # held to one day, in every way that can matter.
                 held = None
                 if movable and _over_a_day(file, world, itinerary):
-                    held = held_to_days(all_gaps, earliest, latest, handed)
+                    held = held_to_days(all_gaps, earliest, latest, handed, starts)
                 if held is None:
                     continue
                 itinerary = held
@@ -5222,8 +5224,8 @@ type _Limits = tuple[int | None, int | None]  # the earliest and the latest star
 
 
 def most_days_on(counted: int) -> int:
-    """How many days an OPTION is tried on where nothing says how late it can start, or how
-    early: three for each OPTION that a limit for each day counts, and three more.
+    """How many days on from the day that the rule gives it an OPTION is tried, and how many
+    days back: three for each OPTION that a limit for each day counts, and three more.
 
     ``_days_to_start_on`` says why more cannot matter.
     """
@@ -5231,54 +5233,62 @@ def most_days_on(counted: int) -> int:
 
 
 def _days_to_start_on(
-    zone: str, earliest: int | None, latest: int | None, counted_from: int | None, most: int
+    zone: str, earliest: int | None, latest: int | None, plain: int, most: int
 ) -> list[_Limits]:
     """The stretch in which an OPTION can start, cut wherever the date changes.
 
     Each piece is the first and the last second of the stretch that lie on one day, on the
     clocks of ``zone``. ``earliest`` and ``latest`` are the ends of the stretch. None: the
-    stretch has no end there. The pieces come in the order of time. Where the stretch has
-    no beginning and has an end, they come the other way round, back from the last. A
-    stretch with neither counts from ``counted_from``, as the rule for start times does:
-    the time the TRIP starts, or the first second of 1970.
+    stretch has no end there. ``plain`` is the start that the rule for start times gives the
+    OPTION where no day is chosen. The piece that holds it comes first, then the pieces
+    after it in the order of time, then the pieces before it, back from the nearest.
 
-    A stretch with no end has no last piece. Then ``most`` pieces are given. More cannot
-    matter where ``most`` is large enough: an OPTION moves on from a day only because that
-    day is full, or because an OPTION before it moved on. A day is full with OPTIONs that
-    the limit counts, so an OPTION and those before it pass no more full days than the
-    plan has such OPTIONs. An OPTION that moves on by so many days starts at the first
-    second of its day, so what comes after it moves on by no more days than it, and by at
-    most one more where the clocks are moved.
+    No more than ``most`` pieces are given after the first, and no more before it. More
+    cannot matter where ``most`` is large enough: an OPTION moves away from a day only
+    because that day is full, or because an OPTION that it comes after or before moved. A
+    day is full with OPTIONs that the limit counts, so an OPTION and those it is tied to
+    pass no more full days than the plan has such OPTIONs. An OPTION that moves on by so
+    many days starts at the first second of its day, so what comes after it moves on by
+    no more days than it, and by at most one more where the clocks are moved. The same
+    holds the other way round.
     """
-    if earliest is None and latest is None:
-        earliest = counted_from or 0
-    forward = earliest is not None
-    marks: list[int] = []
     try:
-        if forward:
-            assert earliest is not None
-            upto = earliest
-            while len(marks) < most and (latest is None or upto < latest):
-                since, upto = upto + 1, upto + 40 * 86_400
-                if latest is not None:
-                    upto = min(upto, latest)
-                marks += date_changes(zone, since, upto)
-            starts = [earliest, *marks][:most]
-            ends = [*(mark - 1 for mark in marks), latest][: len(starts)]
-            return [(first, last) for first, last in zip(starts, ends, strict=True)]
-        assert latest is not None
-        since = latest
-        while len(marks) < most:
+        after: list[int] = []  # the times after ``plain`` at which the date changes
+        upto = plain
+        while len(after) <= most and (latest is None or upto < latest):
+            since, upto = upto + 1, upto + 40 * 86_400
+            if latest is not None:
+                upto = min(upto, latest)
+            after += date_changes(zone, since, upto)
+        to_the_end = len(after) <= most
+        before: list[int] = []  # those up to ``plain``, the earliest first
+        since = plain
+        while len(before) <= most and (earliest is None or since > earliest):
             upto, since = since, since - 40 * 86_400
-            marks = [*date_changes(zone, since + 1, upto), *marks]
-        marks = marks[-most:]
-        pieces: list[_Limits] = [
-            (first, last - 1) for first, last in pairwise([*marks, latest + 1])
-        ]
-        return pieces[::-1]
+            if earliest is not None:
+                since = max(since, earliest)
+            before = [*date_changes(zone, since + 1, upto), *before]
+        from_the_start = len(before) <= most
     except Unwritable:
         # Past the years that have dates, the days are no longer told apart.
         return [(earliest, latest)]
+    marks = [*before[-(most + 1) :], *after[: most + 1]]
+    pieces: list[_Limits] = [(first, last - 1) for first, last in pairwise(marks)]
+    if not marks:
+        pieces = [(earliest, latest)]
+    else:
+        if from_the_start:
+            pieces.insert(0, (earliest, marks[0] - 1))
+        if to_the_end:
+            pieces.append((marks[-1], latest))
+    held = next(
+        index
+        for index, (first, last) in enumerate(pieces)
+        if (first is None or first <= plain) and (last is None or plain <= last)
+    )
+    later = pieces[held + 1 : held + 1 + most]
+    sooner = pieces[max(held - most, 0) : held][::-1]
+    return [pieces[held], *later, *sooner]
 
 
 def choices_of_windows(

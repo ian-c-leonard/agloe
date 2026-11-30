@@ -19,10 +19,13 @@ from tests.stories import (
     does_not_mind,
     every,
     lasts,
+    lasts_between,
     lock,
     satisfies,
     stays,
+    takes,
     trip,
+    way_between,
     window,
     within,
 )
@@ -249,20 +252,27 @@ def test_an_option_with_windows_on_two_days_takes_the_day_that_has_room() -> Non
 # Against a search that tries every day.
 
 
-def a_few_days(rng: Random) -> File:
+def a_few_days(rng: Random, plain: bool = True) -> File:
     """Three to five dinners for Sam on a few days, in one town.
 
     A dinner starts at a fixed time on one of two days, or at any time, or in one or two
     windows, of which some run past midnight. Sam is LOCKed into most of them. A FACT says
     of most that they SATISFY the WANT for a dinner. The TRIP has a start or an end half
     the time. Sam takes part in at most one or two dinners that start on one day.
+
+    Without ``plain`` there is more: three or four dinners in two towns with a ride of an
+    hour between them, Alex beside Sam with a limit of his own, a dinner whose start nobody
+    stated, and a dinner that takes between one hour and three.
     """
-    names = [f"dinner-{number}" for number in range(rng.choice([3, 3, 4, 5]))]
+    most = [3, 3, 4, 5] if plain else [3, 3, 4]
+    names = [f"dinner-{number}" for number in range(rng.choice(most))]
     facts: list[Any] = []
     locks: list[Any] = []
     for name in names:
         kind = rng.random()
-        if kind < 0.45:
+        if not plain and kind < 0.1:
+            pass  # nobody stated when it starts
+        elif kind < 0.45:
             facts.append(on(name, rng.choice([15, 15, 16]), rng.choice([0, 12, 20, 23])))
         elif kind < 0.75:
             facts.append(any_time(name))
@@ -272,12 +282,16 @@ def a_few_days(rng: Random) -> File:
                 day, hour = rng.choice([15, 16]), rng.choice([12, 22])
                 windows.append(window(at(hour, 0, day), at((hour + 4) % 24, 0, day + (hour > 19))))
             facts.append(within(name, *windows))
-        facts += [lasts(name, rng.choice(["PT1H", "PT1H", "PT3H"])), cutoff(name, "PT0S")]
+        length = lasts(name, rng.choice(["PT1H", "PT1H", "PT3H"]))
+        if not plain and rng.random() < 0.2:
+            length = lasts_between(name, "PT1H", "PT3H")
+        facts += [length, cutoff(name, "PT0S")]
         degree = rng.choice([10, 10, 10, 0, None])
         if degree is not None:
             facts.append(satisfies(name, "dinner", degree))
         if rng.random() < 0.85:
-            locks.append(lock(name, "sam"))
+            who = ["sam"] if plain else rng.choice([["sam"], ["sam"], ["alex"], ["sam", "alex"]])
+            locks.append(lock(name, *who))
     if rng.random() < 0.7:
         facts.append(every("dinner"))
     decisions = list(locks)
@@ -286,8 +300,18 @@ def a_few_days(rng: Random) -> File:
     if rng.random() < 0.3:
         decisions.append({"id": "trip-end", "trip_ends_at": at(rng.choice([6, 23]), 59, 16)})
     limit = at_most(rng.choice([1, 1, 2]), "dinner", "sam", each_day=True)
-    options = [stays(name, "town") for name in names]
-    return trip(["sam"], ["town"], options, facts, decisions, wants=[NOBODY_MUST, limit])
+    if plain:
+        options = [stays(name, "town") for name in names]
+        return trip(["sam"], ["town"], options, facts, decisions, wants=[NOBODY_MUST, limit])
+    options = [stays(name, rng.choice(["town", "town", "shore"])) for name in names]
+    wants = [does_not_mind("dinner", "sam", "alex"), limit]
+    if rng.random() < 0.5:
+        wants.append(at_most(1, "dinner", "alex", id="alex-few", each_day=True))
+    ride = way_between("ride", "town", "shore")
+    facts.append(takes("ride", "PT1H"))
+    return trip(
+        ["sam", "alex"], ["town", "shore"], options, facts, decisions, ways=[ride], wants=wants
+    )
 
 
 def test_both_checkers_agree_on_trips_with_a_limit_for_each_day() -> None:
@@ -310,6 +334,23 @@ def test_both_checkers_agree_on_trips_with_a_limit_for_each_day() -> None:
     assert answered == set(Answer)
     assert moved > 20
     assert conflicts > 10
+
+
+def test_both_checkers_agree_where_there_is_travel_and_more_is_unknown() -> None:
+    rng = Random(20261145)
+    answered: set[Answer] = set()
+    warned = limited = 0
+    for _ in range(150):
+        file = a_few_days(rng, plain=False)
+        found = answers.check(file)
+        assert compiler.check(file) == found
+        answered.add(found.answer)
+        warned += found.answer is Answer.FEASIBLE and not found.robust
+        limited += any(each.want in ("few-dinner", "alex-few") for each in found.at_worst)
+        if found.answer is Answer.FEASIBLE and found.robust:
+            assert broken(file, worst_case(file), found.itinerary) == []
+    assert answered == set(Answer)
+    print("COUNTS", warned, limited)
 
 
 def test_more_days_to_try_change_no_report(monkeypatch: pytest.MonkeyPatch) -> None:
