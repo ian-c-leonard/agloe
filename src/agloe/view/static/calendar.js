@@ -21,7 +21,7 @@
 // starts, how tall it is, whose columns it spans, and what its words are.
 
 import { casesAbout, casesIn, findsOf, listed, optionsOf, ruledOut, saidOf, someone, whyOf } from "./named.js";
-import { clock, clocksOf, dateName } from "./times.js";
+import { clock, clocksOf, dateName, takes } from "./times.js";
 
 const DAY = 24 * 60 * 60; // seconds
 const ROOM = 20 * 60; // seconds of room above the first step of a day and below the last
@@ -89,7 +89,7 @@ function rulesOut(named, marked) {
 }
 
 /** What the calendar holds, in words. */
-function saysOf(trip, timed) {
+function saysOf(trip, timed, ranged) {
   const clocks = clocksOf(trip.zone);
   const changes = trip.days.some((day) => day.offset !== null) ? " A column that names its offset from UTC starts or ends with a change of those clocks." : "";
   const cut = trip.until === null ? "" : ` The calendar shows the first ${trip.days.length} columns. It leaves out what comes after them, up to ${dateName(trip.until)}.`;
@@ -104,7 +104,10 @@ function saysOf(trip, timed) {
   const why = trip.itinerary === null ? "The page has no report on this FILE yet" : "The report shows no ITINERARY";
   if (!trip.steps.length) return `${why}, and no LOCK names an OPTION.${empty}`;
   if (!timed) return `${why}, and the FILE gives no time to the OPTIONs that a LOCK names.${empty}`;
-  return `${why}. The calendar holds only the OPTIONs that a LOCK names, at the times the FILE states.${more}`;
+  // The FILE states a range for the length of a step: the world decides in it, or the
+  // planners choose in it. A step of unknown length is drawn too, and has no shortest one.
+  const shortest = ranged ? " Where the FILE states a range for how long a step takes, the calendar draws its shortest length." : "";
+  return `${why}. The calendar holds only the OPTIONs that a LOCK names, at the times the FILE states.${shortest}${more}`;
 }
 
 /**
@@ -154,6 +157,19 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
   const needed = casesIn(report);
 
   // ---- each step in words
+  // What a mark says of its end, beside its times. Where the world decides how long a step
+  // takes, the step can end as late as its longest length has it. Where the planners
+  // choose the length of a step that a LOCK names, the calendar draws its shortest length
+  // before a report. The mark says so, and says what the FILE states of the length, in
+  // the report's words. It names no later end: whether a longer length fits the TRIP is
+  // for the COMPILER to say. A range that holds one length is no choice, and a step of a
+  // plan has the length that the plan chose.
+  const lengthOf = new Map(trip.options.map((each) => [each.id, each.length]));
+  const later = (step, at) => {
+    const length = step.option === null ? null : (lengthOf.get(step.option) ?? null);
+    if (length === null || !length.controllable) return step.latest === null ? null : `or as late as ${clock(step.latest, at)}`;
+    return trip.itinerary || length.longest === length.shortest ? null : `at its shortest length: it ${takes(length)}`;
+  };
   const steps = trip.steps.map((step, n) => {
     // A WAY always has somebody on it. An OPTION of a plan can have nobody of the TRIP in it.
     const nobody = step.option !== null && !step.persons.length;
@@ -177,13 +193,13 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
       who: names(columns),
       where: step.from === step.to ? place.get(step.from) : `${place.get(step.from)} to ${place.get(step.to)}`,
       when: step.start === null ? null : `${clock(step.start)} to ${step.end === null ? "an unknown time" : clock(step.end, step.start)}`,
-      late: step.latest === null ? null : `or as late as ${clock(step.latest, step.start)}`,
+      late: later(step, step.start),
       // The same times as the column of one date reads them: a time has its date where that
       // is not the date of the column. On the day a step starts, these are the words above,
       // which are the report's. On a later day, the mark says when the step started.
       on: (date) => ({
         when: `${clock(step.start, { at: date })} to ${step.end === null ? "an unknown time" : clock(step.end, { at: date })}`,
-        late: step.latest === null ? null : `or as late as ${clock(step.latest, { at: date })}`,
+        late: later(step, { at: date }),
       }),
       stateOf: (at) => (step.option === null ? "way" : locked.has(at) ? "locked" : "planned"),
     };
@@ -214,7 +230,7 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
   const undone = trip.undone
     .flatMap((each) => [["starts", each.starts], ["ends", each.ends]].filter(([, at]) => at !== null).map(([word, at]) => ` A DECISION that the TRIP ${word} at ${at} is undone.${whyOf(each)}`))
     .join("");
-  const says = saysOf(trip, steps.length - untimed.length) + now + undone + rulesOut(ruled.size, marked.size) + warns + asks;
+  const says = saysOf(trip, steps.length - untimed.length, steps.some((step) => step.parts.length > 0 && step.late !== null)) + now + undone + rulesOut(ruled.size, marked.size) + warns + asks;
   if (!trip.days.length) return { ...none, says, zone: trip.zone, itinerary: trip.itinerary, clash: marked.size > 0, asked, persons: trip.persons, untimed };
 
   // ---- the hours that every day shows: from the earliest start of a step on any day to the

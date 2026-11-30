@@ -17,7 +17,8 @@
 //
 // Nothing here judges a TRIP. It finds what the report already says, line by line.
 
-import { KINDS_OF_TERMS, betsIn, boughtIn, cappedIn, casesIn, listed, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans, undoneIn, whyOf } from "./named.js";
+import { KINDS_OF_TERMS, betsIn, boughtIn, cappedIn, casesIn, chosenIn, listed, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans, undoneIn, whyOf } from "./named.js";
+import { span } from "./times.js";
 
 /**
  * A line that shows one step of a plan: "  2:00 pm to 3:00 pm: Museum visit, Alex and Sam". A
@@ -93,6 +94,9 @@ const STARTS = { cancelling: "a term for cancelling ", changing: "a term for cha
 const COSTS_NOW = { cancelling: "What cancelling costs now:", changing: "The fee for a change now, apart from any difference in price:" };
 const COSTS_AT_ANY_TIME = { cancelling: "What cancelling costs at any time:", changing: "The fee for a change at any time, apart from any difference in price:" };
 
+/** The line over the lengths that the planners choose, for this many of them. */
+const chosenOver = (many) => `The planners choose ${many > 1 ? "these lengths" : "this length"}. The plan shows the shortest that the FILE allows${many > 1 ? " for each" : ""}:`;
+
 /**
  * The line above the DECISIONs that are undone. It names the time zone where one of them is a
  * time of the TRIP.
@@ -161,7 +165,8 @@ function listsOf(report) {
  * the line states, `offer:ID` too for an OFFER whose expiry or lack of one the line states,
  * and `object:ID` for an OBJECT that the line is
  * about. A line about an OBJECT at a step of the plan holds that step
- * too, by its number, as the page names a step.
+ * too, by its number, as the page names a step. A line that says how long the plan has an
+ * OPTION take, where the planners choose its length, holds the step that the OPTION is.
  *
  * The lines of a plan are tied to steps only where there is one line for each step that the
  * view sent, in the same order: then the two are the same plan. Lines are tied to records only
@@ -456,6 +461,23 @@ function before(all, report, trip) {
     if (under.length === met.length && steps.every((step) => step >= 0) && under.every((at) => free(found[at]))) {
       under.forEach((at, n) => Object.assign(found[at], { step: steps[n], meets: n }));
     }
+  }
+  // The lengths that the planners choose. Under their heading, one line for each OPTION of
+  // the plan whose length the planners choose, in the order of the report as JSON, says
+  // how long the plan has it take: the shortest length that the FILE allows. Each is about
+  // the step that its OPTION is. They are tied only where the heading speaks of as many
+  // lengths as the report as JSON holds, the words hold one line for each, the view sent
+  // each OPTION with a length that the planners choose, and each line is the shortest
+  // length of its OPTION and its name. The report and the view name an OPTION alike.
+  const chosen = chosenIn(report);
+  const overLengths = found.flatMap((line, at) => (line.text === chosenOver(chosen.length) ? [at] : []));
+  if (trip !== null && chosen.length && overLengths.length === 1) {
+    const rows = [];
+    for (let at = overLengths[0] + 1; at < found.length && found[at].text.startsWith("  "); at += 1) rows.push(found[at]);
+    const options = chosen.map((id) => trip.options.find((each) => each.id === id) ?? null);
+    const shows = (line, option) =>
+      free(line) && !line.about.length && option !== null && option.length !== null && option.length.controllable === true && line.text === `  ${span(option.length.shortest)} for ${option.name}`;
+    if (rows.length === chosen.length && rows.every((line, n) => shows(line, options[n]))) rows.forEach((line, n) => (line.about = [thingOf(chosen[n])]));
   }
   // The last part of a report. Under the heading of the DEADLINEs, a line for each one
   // names its BOOKING or its OFFER right after its time, in the order of the report as

@@ -1279,6 +1279,33 @@ def test_an_option_says_on_the_page_when_its_length_can_first_be_known(chromium:
         assert page.evaluate("() => document.documentElement.scrollWidth") == 360
 
 
+def test_the_line_of_a_length_that_the_planners_choose_is_a_line_of_its_step(
+    chromium: Browser,
+) -> None:
+    """The museum visit takes between one hour and three, as the planners choose. The report
+    says on a line of its own how long the plan has it take. That line is a line of the visit."""
+    with opened(chromium, EXAMPLES / "opening-hours" / "one-to-three-hours.json") as page:
+        page.locator("#report .row").first.wait_for()
+        visit = page.locator("#options .item", has_text="Museum visit")
+        assert "Takes between 1 h and 3 h, as the planners choose." in (visit.text_content() or "")
+        line = page.locator("#report .row", has_text="1 h for Museum visit")
+        assert (line.text_content() or "").strip() == "1 h for Museum visit"
+        line.hover()
+        lit(page, marks=["Museum visit"], options=["Museum visit"])
+        # The other way round: the visit lights up that line with its other lines.
+        page.locator("#report-heading").hover()
+        lit(page, marks=[], options=[])
+        visit.hover()
+        found = lit(page, marks=["Museum visit"], options=["Museum visit"])
+        assert "1 h for Museum visit" in [row.strip() for row in found["rows"]]
+        # So does the mark of the visit on the calendar.
+        page.locator("#report-heading").hover()
+        lit(page, marks=[], options=[])
+        page.locator("#calendar .mark", has_text="Museum visit").hover()
+        found = lit(page, marks=["Museum visit"], options=["Museum visit"])
+        assert "1 h for Museum visit" in [row.strip() for row in found["rows"]]
+
+
 def test_the_page_shows_a_decision_that_is_undone_and_ties_its_line(chromium: Browser) -> None:
     """Sam skips the visit: a DECISION undoes the LOCK for Alex and Sam. In another FILE a
     DECISION undoes the cap of 50.00 USD."""
