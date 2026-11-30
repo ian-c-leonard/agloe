@@ -24,7 +24,7 @@ import pytest
 from agloe.view import View, serve
 from agloe.view.write import NEITHER, NO_REASON, Damaged, with_the_decision
 from tests.stories import EXAMPLES
-from tests.test_view import Sent, asked, kinds, port_of, serving
+from tests.test_view import Sent, asked, kinds, port_of, put, serving
 
 STORY = EXAMPLES / "flight-home"
 # Nobody has decided that Alex and Sam take the train.
@@ -90,6 +90,13 @@ def decided(view: View, revision: int, decision: object) -> tuple[int, Said | No
 
 def beside(path: Path) -> list[str]:
     return sorted(each.name for each in path.parent.iterdir())
+
+
+def led_to(path: Path, target: Path) -> None:
+    """Make a link lead to another file in one step: the name always leads to a file."""
+    new = path.with_name(f"{path.name}.new")
+    new.symlink_to(target)
+    os.replace(new, path)
 
 
 def looked(view: View, path: Path, revision: int) -> None:
@@ -253,7 +260,7 @@ def test_an_edit_that_somebody_makes_while_the_view_works_is_not_lost(
 
     def and_meanwhile(content: bytes, sent: object) -> tuple[bytes, str]:
         new = made(content, sent)
-        path.write_bytes(theirs)
+        put(path, theirs)
         return new
 
     monkeypatch.setattr(serve, "with_the_decision", and_meanwhile)
@@ -403,7 +410,7 @@ def test_a_state_that_the_view_has_seen_go_by_gets_no_decision(
     def and_back(self: View) -> bytes | str:
         now = look(self)
         if now == theirs and not waited:
-            path.write_bytes(before)
+            put(path, before)
             sending = threading.Thread(target=lambda: answers.append(self.decide(self.id, 1, LOCK)))
             sending.start()
             sending.join(0.5)
@@ -426,8 +433,8 @@ def test_a_state_that_the_view_has_seen_go_by_gets_no_decision(
     with serving(path) as view:
         page = Sent(view)
         page.until("report")
-        path.write_bytes(theirs)
-        while page.until("report")[-1]["revision"] != 3:
+        put(path, theirs)
+        while page.until("report")[-1]["revision"] < 3:
             pass
         assert waited == [True]
         assert answers == [(409, CHANGED)]
@@ -454,8 +461,7 @@ def test_a_decision_goes_into_the_file_that_the_name_leads_to(
 
     def and_led_elsewhere(content: bytes, sent: object) -> tuple[bytes, str]:
         new = made(content, sent)
-        path.unlink()
-        path.symlink_to(second)
+        led_to(path, second)
         return new
 
     monkeypatch.setattr(serve, "with_the_decision", and_led_elsewhere)
@@ -470,8 +476,7 @@ def test_a_decision_goes_into_the_file_that_the_name_leads_to(
         # for the state that the page shows is written into it.
         def and_led_back(content: bytes, sent: object) -> tuple[bytes, str]:
             new = made(content, sent)
-            path.unlink()
-            path.symlink_to(first)
+            led_to(path, first)
             return new
 
         monkeypatch.setattr(serve, "with_the_decision", and_led_back)
