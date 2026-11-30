@@ -211,15 +211,26 @@ def test_an_option_that_might_satisfy_the_want_counts_until_a_fact_says_otherwis
     assert "every-museum" in whole.relies_on
 
 
-def test_a_plan_relies_on_the_complete_set_only_where_a_holder_is_in_an_option_with_no_fact() -> (
-    None
-):
+def test_a_plan_relies_on_the_complete_set_only_where_it_keeps_a_holder_to_the_limit() -> None:
     wants = (ALEX_WANTS_ONE, SAM_AT_MOST_TWO)
     found = checked(a_day(*EVERY, locks=in_each("sam", "art", "science"), wants=wants))
     assert "every-museum" not in found.relies_on
     # Alex has no limit, so lunch with no FACT about museums is nothing the plan relies on.
     found = checked(a_day(*EVERY, locks=in_each("alex", "art", "lunch"), wants=wants))
     assert "every-museum" not in found.relies_on
+    # Sam is in one museum and in lunch. If lunch were a museum, that would be two: no more
+    # than the limit, so the plan holds without the FACT that the FILE states every museum.
+    found = checked(a_day(*EVERY, locks=in_each("sam", "art", "lunch"), wants=wants))
+    assert "every-museum" not in found.relies_on
+    without = checked(a_day(*SATISFY, locks=in_each("sam", "art", "lunch"), wants=wants))
+    assert without.answer is Answer.FEASIBLE
+    # With two museums and lunch it would be three, and only that FACT says it is not.
+    found = checked(a_day(*EVERY, locks=in_each("sam", "art", "science", "lunch"), wants=wants))
+    assert "every-museum" in found.relies_on
+    # A second limit has its own holder: Alex, at most one, in a museum and in lunch.
+    more = (*wants, at_most(1, "museum", "alex", id="fewer"))
+    found = checked(a_day(*EVERY, locks=in_each("alex", "art", "lunch"), wants=more))
+    assert "every-museum" in found.relies_on
 
 
 def test_what_is_unknown_about_a_want_that_a_limit_names() -> None:
@@ -256,14 +267,15 @@ def test_the_smaller_of_two_limits_holds() -> None:
     assert "few-museum" not in found.conflict
 
 
-def test_another_option_that_meets_a_must_counts_toward_the_limit() -> None:
+def test_another_option_for_the_named_want_puts_nobody_over_a_limit() -> None:
     """A museum is a must for Alex, and at most one. Alex is LOCKed into the art museum, and
-    nobody said whether it SATISFIES the WANT. If it does, that is the one. If another
-    museum is found for Alex in its place, the art museum still might be one: that is two."""
+    nobody said whether it SATISFIES the WANT. If it does, it is the one. If it does not,
+    another museum that is found is the one. Either way Alex visits one."""
     wants = (ALEX_WANTS_ONE, at_most(1, "museum", "alex"))
     file = a_day(locks=in_each("alex", "art"), wants=wants)
     found = checked(file)
     assert found.answer is Answer.UNDETERMINED
+    # A report lists the cases that ask for nothing new first.
     assert [[each.unknown for each in case] for case in found.missing] == [
         [Unknown("satisfies", "art", want="museum")]
     ]
@@ -274,6 +286,33 @@ def test_another_option_that_meets_a_must_counts_toward_the_limit() -> None:
     assert [[each.unknown for each in case] for case in found.missing] == [
         [Unknown("another option", want="museum", person="alex")]
     ]
+    said = report.as_text(file, found)
+    assert "It counts toward each limit of theirs on what it SATISFIES." in said
+
+
+def test_a_whole_number_of_times_can_come_as_a_number_with_a_point() -> None:
+    """A document that is no text can hold 2.0 for 2. Both checkers take it as 2."""
+    wants = (ALEX_WANTS_ONE, at_most(cast("int", 2.0), "museum", "sam"))
+    file = a_day(*EVERY, locks=in_each("sam", *MUSEUMS), wants=wants)
+    limit = file.wants[1].at_most
+    assert limit == AtMost(2, "museum")
+    assert limit is not None and type(limit.times) is int
+    assert checked(file).answer is Answer.INFEASIBLE
+
+
+def test_a_limit_that_nobody_holds_limits_nobody() -> None:
+    """A report takes a WANT away by leaving it with no holder. Then it is no limit on the
+    WANT that it names, and a FACT taken away about that WANT can only help."""
+    file = a_day(*EVERY, wants=(ALEX_WANTS_ONE, SAM_AT_MOST_TWO))
+    assert [want.id for want in file.limits_on("museum")] == ["few-museum"]
+    assert file.without("few-museum").limits_on("museum") == ()
+    reopened = Remaining(file).without("art-gives-museum")
+    assert reference.best_case_left(reopened)[1] == [("art", "museum")]
+    assert reference.best_case_left(reopened.without("few-museum"))[1] == []
+    # Two limits on one WANT, each with its own holder.
+    both = (ALEX_WANTS_ONE, SAM_AT_MOST_TWO, at_most(1, "museum", "alex", id="fewer"))
+    file = a_day(*EVERY, wants=both)
+    assert [want.id for want in file.limits_on("museum")] == ["few-museum", "fewer"]
 
 
 def test_the_check_of_an_itinerary_names_the_limit_and_who_is_over_it() -> None:
@@ -384,9 +423,38 @@ def test_a_limit_in_words() -> None:
     one = a_day(*EVERY, wants=(ALEX_WANTS_ONE, at_most(1, "museum", "alex", "sam")))
     said = report.as_text(one, checked(one))
     assert (
-        "  few-museum: few-museum is a must for sam and alex: to take part in at most 1 OPTION"
-        " that SATISFIES museum"
+        "  few-museum: few-museum is a must for sam and alex: each to take part in at most 1"
+        " OPTION that SATISFIES museum"
     ) in said
+
+
+def test_the_report_says_that_other_ways_can_count_toward_a_limit() -> None:
+    """Sam is LOCKed into a museum in town and a boat on the river, and the FILE lists no
+    way between the two. A way that is found can be a museum of its own."""
+    options = [stays("art", "town"), stays("boat", "river")]
+    timed = [starts_at("art", 9), lasts("art", "PT1H"), cutoff("art", "PT0S")]
+    timed += [starts_at("boat", 14), lasts("boat", "PT1H"), cutoff("boat", "PT0S")]
+    facts = [*timed, satisfies("art", "museum"), satisfies("boat", "museum", 0)]
+    locks = [lock("art", "sam"), lock("boat", "sam")]
+
+    def said(*wants: Any) -> str:
+        file = trip(["sam", "alex"], ["town", "river"], options, facts, locks, wants=list(wants))
+        found = checked(file)
+        assert found.answer is Answer.UNDETERMINED
+        return report.as_text(file, found)
+
+    helps = (
+        "Other WAYs help only if they can be taken when the plan needs them, with a right"
+        " where they need one"
+    )
+    assert f"{helps}." in said(ALEX_WANTS_ONE)
+    over = f"{helps}, and only if they put no PERSON who takes them over a limit."
+    assert over in said(ALEX_WANTS_ONE, SAM_AT_MOST_TWO)
+    both = said(must("museum", "sam", never=("alex",)), SAM_AT_MOST_TWO)
+    assert (
+        f"{helps}, and only if they SATISFY nothing that is a must-not for a PERSON who takes"
+        " them, and put them over no limit."
+    ) in both
 
 
 # The page.
@@ -409,6 +477,14 @@ def test_the_page_is_sent_the_limit_and_says_it_as_the_report_does() -> None:
     (shown,) = all_wants([sent])
     card = shown["wants"][1]
     assert card["holds"] == "sam must take part in at most 2 OPTIONs that SATISFY museum."
+    # Several holders have the limit each, and one OPTION is worded as one.
+    few["musts"] = ["sam", "alex"]
+    few["at_most"]["times"] = 1
+    assert holds(sent)
+    (again,) = all_wants([sent])
+    assert again["wants"][1]["holds"] == (
+        "sam and alex must each take part in at most 1 OPTION that SATISFIES museum."
+    )
     assert card["ends"] == "It is about the whole ITINERARY: no OPTION delivers it."
     assert card["whole"] is None
     assert shown["wants"][0]["ends"] is None
@@ -426,6 +502,9 @@ def test_the_page_refuses_a_limit_that_counts_nothing_it_can_count() -> None:
     assert changed()
     assert changed(at_most={"times": 1, "of": "museum"})
     assert not changed(at_most={"times": 0, "of": "museum"})
+    assert changed(at_most={"times": 999_999_999, "of": "museum"})
+    assert not changed(at_most={"times": 1_000_000_000, "of": "museum"})
+    assert not changed(complete="every-museum")
     assert not changed(at_most={"times": 2, "of": "nothing"})
     assert not changed(at_most={"times": 2, "of": "few-museum"})
     assert not changed(at_most={"times": 2})
@@ -437,4 +516,8 @@ def test_the_page_refuses_a_limit_that_counts_nothing_it_can_count() -> None:
     assert not changed(options=[delivery])
     sent = sent_for(file, checked(file))
     del sent["wants"][1]["at_most"]
+    assert not holds(sent)
+    # A WANT whose id is no text is refused, and the check does not stop on it.
+    sent = sent_for(file, checked(file))
+    sent["wants"][0]["id"] = []
     assert not holds(sent)

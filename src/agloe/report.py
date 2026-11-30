@@ -975,18 +975,17 @@ def as_text(file: File, report: Report) -> str:
                 " right where they need one"
             )
             lines += ["", f"{helps}."]
+            # A WAY that is found can stand for an OPTION, and that OPTION can SATISFY a WANT:
+            # then it counts toward a limit on that WANT like any other.
             limited = any(want.at_most is not None for want in file.wants)
             if any(want.must_nots for want in file.wants):
-                counts = " and nothing that a limit of theirs counts" if limited else ""
+                over = ", and put them over no limit" if limited else ""
                 lines[-1] = (
                     f"{helps}, and only if they SATISFY nothing that is a must-not for a PERSON"
-                    f" who takes them{counts}."
+                    f" who takes them{over}."
                 )
             elif limited:
-                lines[-1] = (
-                    f"{helps}, and only if they SATISFY nothing that a limit of a PERSON who"
-                    " takes them counts."
-                )
+                lines[-1] = f"{helps}, and only if they put no PERSON who takes them over a limit."
             if file.capabilities:
                 lines[-1] += " The PERSONs who take them have to meet whatever they require."
         if report.plans:
@@ -1016,6 +1015,8 @@ def as_text(file: File, report: Report) -> str:
                 "Another OPTION helps only if the PERSON it is for can take part in it and still"
                 " do everything else the trip asks of them.",
             ]
+            if any(want.at_most is not None for want in file.wants):
+                lines[-1] += " It counts toward each limit of theirs on what it SATISFIES."
             most = max(
                 sum(needed.unknown.what == "another option" for needed in enough)
                 for enough in report.missing
@@ -2209,7 +2210,8 @@ def _record(file: File, clock: Clock, record: str) -> str:
         ]
         asked = f"{_want(file, found.id)} is {' and '.join(said)}"
         if found.at_most is not None:
-            return f"{asked}: to take part in {_limit(file, found.at_most)}"
+            each = "each " if len(found.musts) > 1 else ""
+            return f"{asked}: {each}to take part in {_limit(file, found.at_most)}"
         if found.ends_at is None:
             return asked
         return f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"

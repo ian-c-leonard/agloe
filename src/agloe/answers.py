@@ -1147,18 +1147,24 @@ def _carried(
 def _settles(file: File, itinerary: Itinerary, whole: CompleteFor) -> bool:
     """Whether this ITINERARY relies on the FACT that a WANT's set is COMPLETE.
 
-    It does where a PERSON for whom the WANT is a must-not, or who has a limit on it, takes
-    part in an OPTION with no FACT about the WANT. Only the COMPLETE set says that such an
-    OPTION does not SATISFY it.
+    It does where a PERSON for whom the WANT is a must-not takes part in an OPTION with no FACT
+    about the WANT. Only the COMPLETE set says that such an OPTION does not SATISFY it. It
+    does too where a PERSON with a limit on the WANT takes part in such OPTIONs, and they
+    would put the PERSON over the limit if they SATISFIED the WANT.
     """
     held_back = next(set(want.must_nots) for want in file.wants if want.id == whole.want)
-    held_back.update(person for limit in file.limits_on(whole.want) for person in limit.musts)
-    return any(
-        step.option is not None
-        and file.satisfies(step.option, whole.want) is None
-        and held_back.intersection(step.persons)
-        for step in itinerary
-    )
+    taken = [step for step in itinerary if step.option is not None]
+    stated = {step.option: file.satisfies(step.option or "", whole.want) for step in taken}
+    if any(stated[step.option] is None and held_back.intersection(step.persons) for step in taken):
+        return True
+    for limit in file.limits_on(whole.want):
+        for person in limit.musts:
+            theirs = [stated[step.option] for step in taken if person in step.persons]
+            unsaid = sum(fact is None for fact in theirs)
+            sure = sum(fact is not None and fact.degree > 0 for fact in theirs)
+            if unsaid and limit.at_most is not None and sure + unsaid > limit.at_most.times:
+                return True
+    return False
 
 
 def _conflict(whole: Remaining, can_work: CanWork) -> tuple[tuple[str, ...], bool]:

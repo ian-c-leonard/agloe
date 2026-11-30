@@ -204,6 +204,7 @@ _WANT: _Shape = {
 }
 # The limit that a WANT sets: at most so many OPTIONs that SATISFY another WANT, by its id.
 _LIMIT: _Shape = {"times": int, "of": str}
+_MOST_TIMES = 999_999_999  # the most times that the format takes for a limit
 _DELIVERY: _Shape = {"option": str, "name": str, "degree": int, "record": str}
 _RIGHTS: _Shape = {
     "option": str,
@@ -1781,7 +1782,8 @@ def _are_wants(
     for each in cast("list[object]", wants):
         if isinstance(each, dict):
             parts = cast("dict[str, object]", each)
-            if parts.get("ends_at") is None and parts.get("at_most") is None:
+            delivers = parts.get("ends_at") is None and parts.get("at_most") is None
+            if delivers and isinstance(parts.get("id"), str):
                 delivered_wants.add(parts.get("id"))
     for want in cast("list[object]", wants):
         if not _fits(want, _WANT):
@@ -1792,9 +1794,10 @@ def _are_wants(
             counts = cast("dict[str, object]", limit)
             if (
                 not _fits(limit, _LIMIT)
-                or cast("int", counts["times"]) < 1
+                or not 1 <= cast("int", counts["times"]) <= _MOST_TIMES
                 or counts["of"] not in delivered_wants
                 or said["ends_at"] is not None
+                or said["complete"] is not None
                 or said["options"]
                 or said["must_nots"]
             ):

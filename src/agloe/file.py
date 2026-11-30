@@ -1041,15 +1041,19 @@ class File:
         return {fact.option: fact for fact in self.facts if isinstance(fact, CompleteRights)}
 
     def limits_on(self, want: str) -> tuple[Want, ...]:
-        """The WANTs with a limit that names this WANT, in the FILE's order."""
+        """The WANTs with a limit that names this WANT and that somebody holds, in the FILE's order.
+
+        A WANT that a report has taken away stays in the FILE with no holder. It limits
+        nobody, so it is not one of these.
+        """
         return self._limits_on.get(want, ())
 
     @cached_property
     def _limits_on(self) -> dict[str, tuple[Want, ...]]:
-        """The WANTs with a limit on each WANT that one names, looked up once."""
+        """The limits that somebody holds on each WANT that one names, looked up once."""
         named: dict[str, tuple[Want, ...]] = {}
         for want in self.wants:
-            if want.at_most is not None:
+            if want.at_most is not None and want.musts:
                 named[want.at_most.of] = (*named.get(want.at_most.of, ()), want)
         return named
 
@@ -1693,7 +1697,8 @@ def load(document: object) -> File:
         if ends_at is not None:
             known(where, ends_at, "PLACE", place_ids)
         limit = asks.get("at_most")
-        at_most = None if limit is None else AtMost(limit["times"], limit["of"])
+        # A whole number can come as 2.0 from a document that is no text: it is the number 2.
+        at_most = None if limit is None else AtMost(int(limit["times"]), limit["of"])
         wants.append(Want(want["id"], want["name"], musts, must_nots, ends_at, at_most))
     want_ids = {want.id for want in wants}
     not_delivered = {want.id for want in wants if not want.delivered}

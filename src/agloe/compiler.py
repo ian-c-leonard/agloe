@@ -177,8 +177,9 @@ def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
     """Whether any ITINERARY works in some best case of what is left of a FILE.
 
     The best cases differ only in the pairs that are left open: whether an OPTION SATISFIES a
-    WANT that is a must for one PERSON and a must-not for another. The solver chooses that
-    for each pair, with the plan. So one question takes one model at most, however many
+    WANT that is a must for one PERSON and a must-not for another, or that a limit counts.
+    The solver chooses that for each pair, with the plan. So one question takes one model
+    at most, however many
     pairs are open. The reference checker then checks the plan in the best case the solver
     chose.
 
@@ -1782,9 +1783,8 @@ class _Search:
         """Every limit is kept: no holder takes part in more OPTIONs that SATISFY the named WANT.
 
         An OPTION counts where it SATISFIES that WANT or nobody knows. An OPTION of an open
-        pair counts where the solver chooses that it SATISFIES the WANT. Where the holder's
-        must on that WANT is met by another OPTION, outside the FILE, that one counts too,
-        unless the holder takes part in a listed OPTION that SATISFIES the WANT.
+        pair counts where the solver chooses that it SATISFIES the WANT. Another OPTION for
+        the WANT, outside the FILE, is not counted: it is at most the holder's one.
         """
         model, file, world = self.model, self.file, self.world
         for want in file.wants:
@@ -1795,7 +1795,6 @@ class _Search:
             might = [
                 index for index, option in options if (option.id, counted) in world.might_satisfy
             ]
-            would = [index for index, option in options if (option.id, counted) in world.satisfies]
             open_here = [
                 (index, self.does[option.id, counted])
                 for index, option in options
@@ -1810,10 +1809,6 @@ class _Search:
                     both = model.new_bool_var(f"{person.id} counts {index} toward {want.id}")
                     model.add_bool_or([takes[index].negated(), does.negated(), both])
                     times.append(both)
-                if (counted, person.id) in world.another_option:
-                    other = model.new_bool_var(f"{person.id} counts another OPTION for {want.id}")
-                    model.add_bool_or([other, *(takes[index] for index in would)])
-                    times.append(other)
                 if len(times) > want.at_most.times:
                     model.add(sum(times) <= want.at_most.times)
 

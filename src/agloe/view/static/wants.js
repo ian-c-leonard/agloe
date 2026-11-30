@@ -24,7 +24,7 @@ function holdsOf(want, name, place, called) {
   if (want.ends_at !== null) return `${listed(want.musts.map(name))} must end the TRIP at ${place(want.ends_at)}.`;
   if (want.at_most !== null) {
     const options = want.at_most.times === 1 ? "1 OPTION that SATISFIES" : `${want.at_most.times} OPTIONs that SATISFY`;
-    return `${listed(want.musts.map(name))} must take part in at most ${options} ${called(want.at_most.of)}.`;
+    return `${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}take part in at most ${options} ${called(want.at_most.of)}.`;
   }
   const said = [];
   if (want.musts.length) said.push(`A must for ${listed(want.musts.map(name))}.`);

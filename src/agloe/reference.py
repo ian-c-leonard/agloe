@@ -646,11 +646,12 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
     leaves nothing unknown.
 
     An OPTION and a WANT that are reopened are different: nobody knows, and no other OPTION can
-    stand in. Where the WANT is a must for some PERSON and a must-not for nobody, the best case
-    is that the OPTION SATISFIES it. Where it is only a must-not, the best case is that it does
-    not. Where it is both, a must may need what a must-not fears, so the pair is left open: it
-    can turn out either way. The world returned says that an open pair does not SATISFY, and
-    the pairs come with it, each an OPTION and a WANT.
+    stand in. Where the WANT is a must for some PERSON and a must-not for nobody, and nobody
+    holds a limit on it, the best case is that the OPTION SATISFIES it. Where it is only a
+    must-not, or only counted by a limit, the best case is that it does not. Where it is
+    both, a must may need what a must-not fears or what a limit counts, so the pair is left
+    open: it can turn out either way. The world returned says that an open pair does not
+    SATISFY, and the pairs come with it, each an OPTION and a WANT.
 
     An OPTION and an OBJECT that are reopened are in the world itself: the OPTION does
     whichever of the four things suits the plan.
@@ -2015,10 +2016,11 @@ def _musts(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]])
 def _limits(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]]) -> list[Broken]:
     """Every limit is kept: no holder takes part in more OPTIONs that SATISFY the named WANT.
 
-    Where nobody knows whether an OPTION SATISFIES that WANT, it counts. Where the holder's
-    must on that WANT is met only by another OPTION, outside the FILE, that OPTION counts as
-    one too. One Broken for each WANT with a limit, naming every holder who is over it in
-    the FILE's order.
+    Where nobody knows whether an OPTION SATISFIES that WANT, it counts. Each OPTION counts
+    once, and only for a holder who takes part in it. Another OPTION for the named WANT,
+    outside the FILE, is not counted: a PERSON takes part in it only where no listed OPTION
+    meets their must, and then it is their one, which every limit allows. One Broken for
+    each WANT with a limit, naming every holder who is over it in the FILE's order.
     """
     out: list[Broken] = []
     for want in file.wants:
@@ -2029,9 +2031,6 @@ def _limits(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]]
         for person in want.musts:
             taken = [option for option, persons in taking_part.items() if person in persons]
             times = sum((option, counted) in world.might_satisfy for option in taken)
-            met_here = any((option, counted) in world.satisfies for option in taken)
-            if (counted, person) in world.another_option and not met_here:
-                times += 1
             if times > want.at_most.times:
                 over.append(person)
         if over:
