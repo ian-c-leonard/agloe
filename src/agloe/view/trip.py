@@ -1308,8 +1308,16 @@ def _the_options(
                 return None
         if not _is_a_length(length):
             return None
-        if said["end"] is not None and not _is_a_time(said["end"]):
-            return None
+        # A fixed end comes with a fixed start and the exact length from one to the other.
+        end = said["end"]
+        if end is not None:
+            exact = cast("dict[str, object] | None", length)
+            if not _is_a_time(end) or start is None or windows or exact is None:
+                return None
+            if exact["contingent"] or exact["controllable"]:
+                return None
+            if exact["shortest"] != _seconds_between(start, end):
+                return None
         known = said["known_from"]
         if not _fits(known, _KNOWN_FROM) or not all(
             at is None or _is_a_time(at) for at in cast("dict[str, object]", known).values()
@@ -1317,6 +1325,30 @@ def _the_options(
             return None
         ids.append(said["id"])
     return _all_different(ids)
+
+
+def _seconds_between(first: object, then: object) -> int | None:
+    """The seconds from one time to a later one, both as ``shown`` writes them.
+
+    The times of a TRIP all give their offsets from UTC or none does. With none, they are
+    all at one offset, and the clocks tell the seconds. None where only one of the two
+    gives its offset: no TRIP has such times.
+    """
+    start, end = cast("dict[str, str | None]", first), cast("dict[str, str | None]", then)
+    if (start["offset"] is None) is not (end["offset"] is None):
+        return None
+
+    def instant(time: dict[str, str | None]) -> int:
+        there = datetime.strptime(cast("str", time["at"]), "%Y-%m-%dT%H:%M:%S")
+        offset = time["offset"]
+        ahead = 0
+        if offset is not None:
+            parts = [int(part) for part in offset[4:].split(":")]
+            hours, minutes, seconds = (*parts, 0, 0)[:3]
+            ahead = (-1 if offset[3] == "-" else 1) * (hours * 3600 + minutes * 60 + seconds)
+        return round((there - datetime(1, 1, 1)).total_seconds()) - ahead
+
+    return instant(end) - instant(start)
 
 
 def _is_a_length(length: object) -> bool:

@@ -525,6 +525,22 @@ def _to_buy(file: File, report: Report) -> dict[tuple[str, str, str | None, bool
     return buyers
 
 
+def _ends_with_their_other_fact(file: File, records: tuple[str, ...]) -> list[tuple[str, str]]:
+    """Each fixed end among these records whose other FACT is among them too, with that FACT.
+
+    The other FACT is the fixed start or the exact duration that the FILE states with the
+    end. They come in the FILE's order of the ends.
+    """
+    pairs: list[tuple[str, str]] = []
+    for fact in file.facts:
+        if not isinstance(fact, End) or fact.id not in records:
+            continue
+        other = file.start(fact.option) or file.duration(fact.option)
+        if other is not None and other.id in records:
+            pairs.append((fact.id, other.id))
+    return pairs
+
+
 def _chosen(file: File, report: Report) -> list[tuple[str, int]]:
     """The OPTIONs of the plan shown with a CONTROLLABLE duration, in the FILE's order.
 
@@ -827,6 +843,17 @@ def as_text(file: File, report: Report) -> str:
                 "",
                 "Only a PERSON of this FILE can meet a requirement of one PERSON. The FILE"
                 f" lists {everybody}.",
+            ]
+        pairs = _ends_with_their_other_fact(file, report.conflict)
+        if pairs:
+            taken = [
+                f"taking {other} away leaves {end} with nothing to say" for end, other in pairs
+            ]
+            said = _listed(taken)
+            lines += [
+                "",
+                "A fixed end counts only together with the fixed start or the exact duration"
+                f" that the FILE states with it. So {said}.",
             ]
         if report.given_budgets:
             lines += ["", *_budgets(file)]

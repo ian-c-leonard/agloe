@@ -1675,8 +1675,10 @@ def load(document: object) -> File:
         timed.add((option, what))
         facts.append(KnownFrom(id, option, what, when(where, text) or 0))
 
-    # Where each fixed end is.
-    fixed_ends: list[tuple[str, End]] = []
+    # Where each fixed end is, and whether its time is a real one. The OPTIONs with a fixed
+    # start, whatever its time: a time that is no real time is a problem of its own.
+    fixed_ends: list[tuple[str, End, bool]] = []
+    fixed_starts: set[str] = set()
     # Where an OFFER is, its id, its OPTION and the OBJECTs it names.
     offered: list[tuple[str, str, str, tuple[str, ...]]] = []
     # Where a COMPLETE set of rights is, its OPTION, its OBJECT if it names one, and its OFFERs.
@@ -1934,6 +1936,7 @@ def load(document: object) -> File:
             continue
         if "starts_at" in fact:
             made = Start(fact["id"], fact["option"], when(where, fact["starts_at"]))
+            fixed_starts.add(fact["option"])
         elif "starts_any_time" in fact:
             made = Start(fact["id"], fact["option"], None)
         elif "starts_within" in fact:
@@ -1956,7 +1959,7 @@ def load(document: object) -> File:
         elif "ends_at" in fact:
             ended = when(where, fact["ends_at"])
             made = End(fact["id"], fact["option"], 0 if ended is None else ended)
-            fixed_ends.append((where, made))
+            fixed_ends.append((where, made, ended is not None))
         elif "duration" in fact:
             exact = length(fact["duration"])
             made = Duration(fact["id"], fact["option"], exact, exact, contingent=False)
@@ -1987,16 +1990,16 @@ def load(document: object) -> File:
     # the two: the FILE states a fixed start with it, or an exact duration, and not both.
     starts = {fact.option: fact for fact in facts if isinstance(fact, Start)}
     lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
-    for where, end in fixed_ends:
+    for where, end, real in fixed_ends:
         start, lasts = starts.get(end.option), lengths.get(end.option)
-        fixed = start is not None and start.at is not None
+        fixed = end.option in fixed_starts
         exact = lasts is not None and not lasts.contingent and not lasts.controllable
         if not (fixed and lasts is None) and not (exact and start is None):
             problems.append(
-                f"{where}: {end.option} has a fixed end, so the FILE states one more thing"
-                " about its time: a fixed start or an exact duration"
+                f"{where}: {end.option} has a fixed end, so it has a fixed start and no FACT"
+                " about its duration, or an exact duration and no FACT about its start"
             )
-        elif start is not None and start.at is not None and end.at < start.at:
+        elif real and start is not None and start.at is not None and end.at < start.at:
             problems.append(f"{where}: the fixed end is before the fixed start")
     # A COMPLETE set of rights and the OFFERs for its OPTION have to say the same thing. A
     # set for the PERSONs names the OFFERs for PERSONs, and a set for an OBJECT names the

@@ -12,9 +12,12 @@ from agloe.file import Duration, End, File, FileError, Start
 from agloe.reference import (
     Constraint,
     Itinerary,
+    Remaining,
     Unknown,
+    best_cases,
     broken,
     broken_as_listed,
+    itineraries,
     worst_case,
 )
 from tests.stories import (
@@ -62,15 +65,19 @@ def test_a_fixed_end_is_a_real_time() -> None:
     wrong = "2027-02-30T09:00:00-06:00[America/Chicago]"
     with pytest.raises(FileError) as refused:
         a_day(starts_at("visit", 10), {"id": "visit-end", "option": "visit", "ends_at": wrong})
-    assert f"/facts/1: {wrong} is not a real date and time" in str(refused.value)
+    # That is the only problem: a time that is no real time is not compared with another.
+    assert refused.value.problems == (f"/facts/1: {wrong} is not a real date and time",)
+    with pytest.raises(FileError) as refused:
+        a_day({"id": "visit-time", "option": "visit", "starts_at": wrong}, NOON)
+    assert refused.value.problems == (f"/facts/0: {wrong} is not a real date and time",)
 
 
 def test_a_fixed_end_comes_with_a_fixed_start_or_an_exact_duration() -> None:
     """An OPTION ends at its start plus its duration. A fixed end stands in for one of the
     two, so the FILE states the other, and only that."""
     refused_as = (
-        "visit has a fixed end, so the FILE states one more thing about its time: a fixed"
-        " start or an exact duration"
+        "visit has a fixed end, so it has a fixed start and no FACT about its duration, or an"
+        " exact duration and no FACT about its start"
     )
     fixed, exact = starts_at("visit", 10), lasts("visit", "PT2H")
     a_day(fixed, NOON)
@@ -207,6 +214,52 @@ def test_an_itinerary_has_the_only_times_that_two_fixed_facts_leave() -> None:
         assert breaks(file, moved(plan, hour(11), hour(13))) == [Constraint.START]
 
 
+def test_a_conflict_says_what_taking_away_the_other_fact_of_a_fixed_end_does() -> None:
+    """Sam is LOCKed into a visit from 10:00 am to noon, and the TRIP ends at 11:30 am.
+    No start saves a visit that ends at noon. The start is in the conflict all the same:
+    with the start taken away, the end has nothing to say. The report says so."""
+    file = a_day(starts_at("visit", 10), NOON, ENTRY, decisions=(trip_ends(11, 30),))
+    found = checked(file)
+    assert found.answer is Answer.INFEASIBLE
+    assert found.conflict == ("visit-time", "visit-end", "lock-visit", "trip-end")
+    said = report.as_text(file, found).splitlines()
+    assert said[-1] == (
+        "A fixed end counts only together with the fixed start or the exact duration that"
+        " the FILE states with it. So taking visit-time away leaves visit-end with nothing"
+        " to say."
+    )
+    assert said[-2] == ""
+    # With an exact duration in place of the start, the report names that FACT.
+    file = a_day(lasts("visit", "PT2H"), NOON, ENTRY, decisions=(trip_ends(11, 30),))
+    found = checked(file)
+    assert found.conflict == ("visit-length", "visit-end", "lock-visit", "trip-end")
+    assert (
+        report.as_text(file, found)
+        .splitlines()[-1]
+        .endswith("So taking visit-length away leaves visit-end with nothing to say.")
+    )
+    # A conflict that holds the end and not its other FACT says nothing more.
+    plain = a_day(starts_at("visit", 10), lasts("visit", "PT2H"), ENTRY, decisions=(trip_ends(11),))
+    assert "A fixed end counts" not in report.as_text(plain, checked(plain))
+
+
+def cannot_work(left: Remaining) -> bool:
+    """Whether nothing works in any best case of what is left of a FILE, by trying everything."""
+    return not any(itineraries(left.file, world) for world in best_cases(left))
+
+
+def is_one_conflict(file: File, conflict: tuple[str, ...]) -> bool:
+    """Whether these records rule out every plan, and no fewer of them do.
+
+    Each record that is taken away leaves what it said unknown, as a report takes it away.
+    """
+    alone = Remaining(file)
+    for record in (*file.facts, *file.decisions):
+        if record.id not in conflict:
+            alone = alone.without(record.id)
+    return cannot_work(alone) and not any(cannot_work(alone.without(each)) for each in conflict)
+
+
 # Against the same FILE with a fixed start and an exact duration.
 
 
@@ -232,7 +285,7 @@ def with_fixed_ends(rng: Random, file: File, how_often: float = 0.7) -> File:
 def test_a_fixed_end_in_place_of_a_start_or_a_duration_changes_no_plan() -> None:
     rng = Random(20261134)
     answered: set[Answer] = set()
-    with_an_end = 0
+    with_an_end = conflicts = 0
     for number in range(300):
         if number % 4:
             plain = random_trip(
@@ -245,15 +298,48 @@ def test_a_fixed_end_in_place_of_a_start_or_a_duration_changes_no_plan() -> None
         assert compiler.check(file) == found
         before = answers.check(plain)
         # A conflict names the records that rule out every plan, and a record taken away
-        # leaves something else unknown here. So only the answer is the same there.
+        # leaves something else unknown here. So only the answer is the same there, and
+        # the conflict is checked by itself.
+        has_an_end = any(isinstance(fact, End) for fact in file.facts)
         if found.answer is Answer.INFEASIBLE:
             assert before.answer is Answer.INFEASIBLE
+            if has_an_end and not file.objects:
+                assert is_one_conflict(file, found.conflict)
+                conflicts += 1
         else:
             assert found == before
         answered.add(found.answer)
-        with_an_end += any(isinstance(fact, End) for fact in file.facts)
+        with_an_end += has_an_end
     assert answered == set(Answer)
     assert with_an_end > 150
+    assert conflicts > 5
+
+
+def test_every_conflict_with_a_fixed_end_is_enough_and_has_no_record_to_spare() -> None:
+    """Checked by trying everything, in every best case of the FILE with records taken out.
+    A record that is taken away leaves a fixed end with nothing to say where it was the
+    other FACT of the two."""
+    rng = Random(20261137)
+    conflicts = with_both = 0
+    for _ in range(300):
+        plain = random_trip(rng, 0, with_ways=0.5, with_times=0.8, with_windows=0.3)
+        file = with_fixed_ends(rng, plain, how_often=1)
+        found = answers.check(file)
+        if found.answer is not Answer.INFEASIBLE:
+            continue
+        assert compiler.check(file) == found
+        assert is_one_conflict(file, found.conflict)
+        ends_in_it = [
+            fact for fact in file.facts if isinstance(fact, End) and fact.id in found.conflict
+        ]
+        conflicts += bool(ends_in_it)
+        both = report._ends_with_their_other_fact(file, found.conflict)  # pyright: ignore[reportPrivateUsage]
+        with_both += bool(both)
+        assert ("A fixed end counts only together" in report.as_text(file, found)) is bool(both)
+    # Here 33 conflicts hold a fixed end. Each holds the other FACT of that end too: alone,
+    # the end has nothing to say, so it is never one of the records that rule a plan out.
+    assert conflicts > 25
+    assert with_both == conflicts
 
 
 # The words.
@@ -398,6 +484,54 @@ def test_before_a_report_a_locked_option_is_drawn_at_the_times_that_follow() -> 
     assert said["says"].endswith(" Times are on the clocks of America/Chicago.")
     (said,) = all_options([cast("dict[str, Any]", shown(a_day(ENTRY)))])
     assert "Times are on the clocks" not in said["says"]
+
+
+def test_the_page_takes_a_fixed_end_only_with_the_start_and_the_length_that_go_with_it() -> None:
+    """A fixed end comes with a fixed start and the exact length from one to the other."""
+    file = a_day(starts_at("visit", 10), NOON, ENTRY)
+
+    def changed(**parts: object) -> bool:
+        sent = sent_for(file, checked(file))
+        sent["options"][0].update(parts)
+        return holds(sent)
+
+    assert changed()
+    two_hours = {"shortest": 7200, "longest": 7200, "contingent": False, "controllable": False}
+    assert changed(length=two_hours)
+    assert not changed(end={"at": "2027-05-15T09:00:00", "offset": None})
+    assert not changed(end={"at": "2027-05-15T12:00:01", "offset": None})
+    assert not changed(length={**two_hours, "shortest": 3600, "longest": 3600})
+    assert not changed(length={**two_hours, "contingent": True})
+    assert not changed(length={**two_hours, "longest": None, "controllable": True})
+    assert not changed(length=None)
+    assert not changed(start=None)
+    assert not changed(start=None, any_time=True)
+    # A time with its offset and one without never come in one TRIP.
+    assert not changed(end={"at": "2027-05-15T12:00:00", "offset": "UTC-5"})
+
+
+def test_the_page_counts_the_seconds_to_a_fixed_end_across_a_change_of_the_clocks() -> None:
+    """The night the clocks go back in Chicago. The visit starts at 1:45 am, before the
+    change, and ends at 1:15 am, after it: half an hour later."""
+    first = {
+        "id": "visit-time",
+        "option": "visit",
+        "starts_at": "2027-11-07T01:45:00-05:00[America/Chicago]",
+    }
+    again = {
+        "id": "visit-end",
+        "option": "visit",
+        "ends_at": "2027-11-07T01:15:00-06:00[America/Chicago]",
+    }
+    file = a_day(first, again, ENTRY)
+    sent = sent_for(file, checked(file))
+    visit = sent["options"][0]
+    assert visit["start"] == {"at": "2027-11-07T01:45:00", "offset": "UTC-5"}
+    assert visit["end"] == {"at": "2027-11-07T01:15:00", "offset": "UTC-6"}
+    assert visit["length"]["shortest"] == 1800
+    assert holds(sent)
+    visit["end"] = {"at": "2027-11-07T01:15:00", "offset": "UTC-5"}
+    assert not holds(sent)
 
 
 def test_the_page_refuses_a_fixed_end_that_is_no_time() -> None:

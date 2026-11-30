@@ -337,7 +337,7 @@
     },
     "fixed_end": {
       "title": "FixedEnd",
-      "description": "A FACT: the OPTION ends at exactly this time. It ends at its start plus its duration, so a FILE states one of the two with it at most, and the other follows.",
+      "description": "A FACT: the OPTION ends at exactly this time. A FILE states it only together with one other FACT about the same OPTION: a fixed start (starts_at), and then the OPTION takes the time from its start to its end, or an exact duration (duration), and then the OPTION starts that long before its end. The OPTION has no other FACT about its start or its duration: no start at any time, no start in a window, no range of durations, and never both a fixed start and a duration.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "option", "ends_at"],
