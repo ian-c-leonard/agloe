@@ -95,6 +95,7 @@ from agloe.file import (
     TripStart,
     Unwritable,
     comes_twice,
+    is_a_time_zone,
     local,
 )
 from agloe.names import seen_as
@@ -176,6 +177,7 @@ _OPTION: _Shape = {
     "any_time": bool,
     "windows": list,
     "length": (dict, _NONE),
+    "end": (dict, _NONE),
     "margin": (int, _NONE),
     "known_from": dict,
     "locked": list,
@@ -187,7 +189,12 @@ _WINDOW: _Shape = {"earliest": (dict, _NONE), "latest": (dict, _NONE), "ends_by"
 # What a FACT can say is first known at a time: when an OPTION starts, how long it takes, and
 # how early people must be there.
 _KNOWN_FROM: _Shape = {"start": (dict, _NONE), "duration": (dict, _NONE), "cutoff": (dict, _NONE)}
-_LENGTH: _Shape = {"shortest": int, "longest": int, "contingent": bool}
+_LENGTH: _Shape = {
+    "shortest": int,
+    "longest": (int, _NONE),
+    "contingent": bool,
+    "controllable": bool,
+}
 _WANT: _Shape = {
     "id": str,
     "name": str,
@@ -367,9 +374,11 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
         if moment is not None
     ]
     times += [bound.at for bound in (starts, ends) if bound is not None]
-    # The time that the FILE states for an OPTION is sent too, whether or not it is a step.
-    stated = {option.id: file.start(option.id) for option in file.options}
+    # The time that the FILE gives for an OPTION is sent too, whether or not it is a step:
+    # the start that it states or that follows from a fixed end, and that end.
+    stated = {option.id: file.start_given(option.id) for option in file.options}
     times += [moment for start in stated.values() if start is not None for moment in start.times()]
+    times += [end.at for option in file.options if (end := file.end(option.id)) is not None]
     # So are the two ends of each span in which the FILE lists every way of some travel.
     listed = [fact for fact in file.facts if isinstance(fact, Complete)]
     times += [moment for fact in listed for moment in (fact.earliest, fact.latest)]
@@ -528,11 +537,15 @@ def _said_of(
     at any time, which is not a time. ``windows`` holds the windows that the FILE states for
     it, each with its earliest start, its latest start and its latest end, or None for one
     that it leaves out. With none of the three, the FILE does not say when it starts.
-    ``length`` is how long it takes. ``margin`` is how many seconds before its start people
+    ``length`` is how long it takes. ``end`` is the fixed end that the FILE states. With a
+    fixed end, the start or the length can follow from it and the other: then ``stated``
+    and ``length`` are as the reader of the format works them out, and the FACT about the
+    end states them. ``margin`` is how many seconds before its start people
     must be there. Each is None where the FILE is silent. ``known_from`` holds, for each of
     the three, the first time at which anybody can know it, where a FACT states that time.
     """
     margin = file.cutoff(option)
+    end = file.end(option)
     known = {what: file.known_from(option, what) for what in ("start", "duration", "cutoff")}
     return {
         "start": time(None if stated is None else stated.at),
@@ -545,7 +558,8 @@ def _said_of(
             }
             for each in (() if stated is None else stated.windows)
         ],
-        "length": _length(file.duration(option)),
+        "length": _length(file.duration_given(option)),
+        "end": time(None if end is None else end.at),
         "margin": None if margin is None else margin.margin,
         "known_from": {
             what: time(None if fact is None else fact.at) for what, fact in known.items()
@@ -557,7 +571,9 @@ def _length(stated: Duration | None) -> Trip | None:
     """How long an OPTION or a WAY takes, as the FILE states it, or None where it does not.
 
     In seconds, from the shortest to the longest. It is ``contingent`` where the FILE states it
-    as a range, in which the world decides.
+    as a range in which the world decides, and ``controllable`` where the planners choose in
+    the range. Such a range can leave an end out: then the shortest is 0, or the longest is
+    None.
     """
     if stated is None:
         return None
@@ -565,6 +581,7 @@ def _length(stated: Duration | None) -> Trip | None:
         "shortest": stated.shortest,
         "longest": stated.longest,
         "contingent": stated.contingent,
+        "controllable": stated.controllable,
     }
 
 
@@ -900,9 +917,10 @@ def _capabilities(file: File, names: Mapping[str, str]) -> list[Trip]:
 def _in_the_itinerary(file: File, report: Report) -> list[_Step]:
     """The steps of the report's ITINERARY, as the report in words shows them, in its order.
 
-    PERSONs who take a WAY together are one step. Where the FILE gives a duration as a range,
-    a plan ends the step after the least time or after the most. The step says how late it can
-    end, where that is later than the plan has it end.
+    PERSONs who take a WAY together are one step. Where the FILE gives a duration as a range
+    in which the world decides, a plan ends the step after the least time or after the most.
+    The step says how late it can end, where that is later than the plan has it end. A length
+    that the planners choose gives no later end: the plan has it at its shortest.
     """
     steps: list[_Step] = []
     for found in reports.together(report.itinerary):
@@ -910,7 +928,7 @@ def _in_the_itinerary(file: File, report: Report) -> list[_Step]:
         length = file.duration(found.option or way or "")
         latest = None
         if length is not None and found.end is not None:
-            most = found.start + length.longest
+            most = found.start + length.in_a_plan()[1]
             latest = most if most > found.end else None
         steps.append(
             _Step(
@@ -931,8 +949,10 @@ def _named_by_a_lock(file: File) -> list[_Step]:
     """The OPTIONs that a LOCK names, each with the PERSONs that its LOCKs name.
 
     Each is at the time the FILE states, and ends after the least time it can take, as a step
-    of an ITINERARY does. Those with a time come first, in the order of their starts. Those
-    with none follow. OPTIONs that are level keep the FILE's order.
+    of an ITINERARY does. It says how late it can end where the FILE states a longer value
+    too: the longest of a range in which the world decides, or in which the planners choose.
+    Those with a time come first, in the order of their starts. Those with none follow.
+    OPTIONs that are level keep the FILE's order.
     """
     persons: dict[str, set[str]] = {}
     for lock in file.locks:
@@ -941,12 +961,14 @@ def _named_by_a_lock(file: File) -> list[_Step]:
     for option in file.options:
         if option.id not in persons:
             continue
-        stated, length = file.start(option.id), file.duration(option.id)
+        stated, length = file.start_given(option.id), file.duration_given(option.id)
         start = None if stated is None else stated.at
         end = latest = None
         if start is not None and length is not None:
-            end = start + length.shortest
-            latest = start + length.longest if length.longest > length.shortest else None
+            least = length.shortest
+            most = least if length.longest is None else length.longest
+            end = start + least
+            latest = start + most if most > least else None
         takers = tuple(persons[option.id])
         steps.append(
             _Step(option.id, None, option.origin, option.destination, takers, start, end, latest)
@@ -1176,10 +1198,11 @@ def holds(trip: object) -> bool:
     ):
         return False
     planned = sent["itinerary"] is True
-    options = _the_options(sent["options"], persons, places)
+    options = _the_options(sent["options"], persons, places, cast("str", sent["zone"]))
     ways = _the_ways(sent["ways"], places)
     budgets = _the_budgets(sent["budgets"], persons, _object_ids(sent["objects"]))
     steps = cast("list[object]", sent["steps"])
+    chosen = frozenset[object]() if options is None else _chosen_lengths(sent["options"])
     return (
         options is not None
         and ways is not None
@@ -1192,10 +1215,13 @@ def holds(trip: object) -> bool:
             _is_a_step(step, persons, places, days, planned, until is not None) for step in steps
         )
         # Each step that is an OPTION is one of the OPTIONs of the FILE, and each that is a
-        # WAY which the FILE lists is one of its WAYs.
+        # WAY which the FILE lists is one of its WAYs. A step of an ITINERARY can end later
+        # than it is drawn only where the world decides its length: where the planners
+        # choose it, the ITINERARY has chosen.
         and all(
             (step["option"] is None or step["option"] in options)
             and (step["way"] is None or step["way"] in ways)
+            and (step["latest"] is None or step["option"] not in chosen or not planned)
             for step in cast("list[dict[str, object]]", steps)
         )
         and _are_wants(sent["wants"], persons, places, options)
@@ -1285,9 +1311,12 @@ def _are_undone(
 
 
 def _the_options(
-    options: object, persons: frozenset[str], places: frozenset[str]
+    options: object, persons: frozenset[str], places: frozenset[str], zone: str
 ) -> frozenset[str] | None:
     """The ids of the OPTIONs of such a TRIP, or None where these are not its OPTIONs.
+
+    ``zone`` is the time zone of the TRIP: its clocks tell how long an OPTION with a fixed
+    start and a fixed end takes.
 
     Each has an id of its own. It has a time or can start at any time, and never both.
     """
@@ -1319,6 +1348,16 @@ def _the_options(
                 return None
         if not _is_a_length(length):
             return None
+        # A fixed end comes with a fixed start and the exact length from one to the other.
+        end = said["end"]
+        if end is not None:
+            exact = cast("dict[str, object] | None", length)
+            if not _is_a_time(end) or start is None or exact is None:
+                return None
+            if exact["contingent"] or exact["controllable"]:
+                return None
+            if exact["shortest"] != _seconds_between(start, end, zone):
+                return None
         known = said["known_from"]
         if not _fits(known, _KNOWN_FROM) or not all(
             at is None or _is_a_time(at) for at in cast("dict[str, object]", known).values()
@@ -1328,20 +1367,87 @@ def _the_options(
     return _all_different(ids)
 
 
+def _seconds_between(first: object, then: object, zone: str) -> int | None:
+    """The seconds from one time of a TRIP to another, by the clocks of its time zone.
+
+    The times of a TRIP all give their offsets from UTC or none does. None where only one
+    of the two gives its offset, and where either is no time that those clocks show so.
+    """
+    start, end = cast("dict[str, str | None]", first), cast("dict[str, str | None]", then)
+    if (start["offset"] is None) is not (end["offset"] is None):
+        return None
+    moments = [_moment_of(start, zone), _moment_of(end, zone)]
+    if moments[0] is None or moments[1] is None:
+        return None
+    return moments[1] - moments[0]
+
+
+def _moment_of(time: dict[str, str | None], zone: str) -> int | None:
+    """The moment at which the clocks of a time zone show a time, as ``shown`` writes one.
+
+    None where they never show it, as in the hour that they skip when they go forward.
+    None where they show it twice and the time does not give its offset from UTC, and
+    where the offset that it gives is not one that the clocks have at that time. None for
+    a time zone that the time-zone database pinned with Agloe does not have.
+    """
+    if not is_a_time_zone(zone):
+        return None
+    there = datetime.strptime(cast("str", time["at"]), "%Y-%m-%dT%H:%M:%S")
+    as_utc = round((there - datetime(1970, 1, 1)).total_seconds())
+    moments: dict[str, int] = {}
+    # The offset of the clocks changes by less than a day, so one of these has it. Each is
+    # tried by itself: at either end of the years that can be written, one of them is no
+    # time at all.
+    for near in (as_utc - 86400, as_utc, as_utc + 86400):
+        try:
+            ahead = local(near, zone).utcoffset() or timedelta()
+            moment = as_utc - round(ahead.total_seconds())
+            if local(moment, zone).replace(tzinfo=None) == there:
+                moments[reports.offset_from_utc(ahead)] = moment
+        except Unwritable:
+            continue
+    if time["offset"] is not None:
+        return moments.get(time["offset"])
+    return next(iter(moments.values())) if len(moments) == 1 else None
+
+
 def _is_a_length(length: object) -> bool:
     """Whether this is how long an OPTION or a WAY takes, or None where the FILE does not say.
 
-    It takes no less than no time, and no longer at its shortest than at its longest. Only a
-    length that the world decides in a range has two ends that differ.
+    It takes no less than no time, and no longer at its shortest than at its longest. A range
+    is one in which the world decides or one in which the planners choose, never both. Only a
+    range has two ends that differ, and only one in which the planners choose can leave its
+    longest end out.
     """
     if length is None:
         return True
     if not _fits(length, _LENGTH):
         return False
-    span = cast("dict[str, int]", length)
-    return 0 <= span["shortest"] <= span["longest"] and (
-        span["shortest"] == span["longest"] or bool(span["contingent"])
+    span = cast("dict[str, int | None]", length)
+    shortest, longest = cast("int", span["shortest"]), span["longest"]
+    contingent, controllable = bool(span["contingent"]), bool(span["controllable"])
+    if shortest < 0 or (contingent and controllable):
+        return False
+    if longest is None:
+        return controllable
+    return shortest <= longest and (shortest == longest or contingent or controllable)
+
+
+def _chosen_lengths(options: object) -> frozenset[object]:
+    """The ids of the OPTIONs, which have the shape of OPTIONs, whose length the planners choose."""
+    return frozenset(
+        option["id"]
+        for option in cast("list[dict[str, object]]", options)
+        if _the_planners_choose(option["length"])
     )
+
+
+def _the_planners_choose(length: object) -> bool:
+    """Whether this length, which has the shape of one, is a range in which the planners choose.
+
+    Only an OPTION can have one. How long a WAY takes is an exact value, or the world decides.
+    """
+    return length is not None and bool(cast("dict[str, object]", length)["controllable"])
 
 
 def _the_ways(ways: object, places: frozenset[str]) -> frozenset[str] | None:
@@ -1357,6 +1463,7 @@ def _the_ways(ways: object, places: frozenset[str]) -> frozenset[str] | None:
             or said["to"] not in places
             or _all_different(said["records"]) is None
             or not _is_a_length(said["length"])
+            or _the_planners_choose(said["length"])
         ):
             return None
         ids.append(said["id"])

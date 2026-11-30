@@ -238,12 +238,23 @@ def test_each_lock_that_is_undone_has_a_sentence_of_its_own() -> None:
     assert shown["options"][0]["undone"][0] == "A LOCK that named alex is undone."
 
 
+CHOSEN = {"contingent": False, "controllable": True}  # a length that the planners choose
+
+
 def test_an_option_has_the_words_for_each_kind_of_start_and_length() -> None:
     sent = drawn(STORY / "works.json")
     first = sent["options"][0]
     kinds: list[tuple[dict[str, Any], str, str, str]] = [
         (
-            {"length": {"shortest": 1200, "longest": 2700, "contingent": True}, "margin": 0},
+            {
+                "length": {
+                    "shortest": 1200,
+                    "longest": 2700,
+                    "contingent": True,
+                    "controllable": False,
+                },
+                "margin": 0,
+            },
             first["start"] and "Starts at 2:00 pm on Saturday 15 May 2027.",
             "Takes between 20 min and 45 min.",
             "Nobody has to be there before it starts.",
@@ -255,16 +266,64 @@ def test_an_option_has_the_words_for_each_kind_of_start_and_length() -> None:
             UNSAID,
         ),
         (
-            {"length": {"shortest": 0, "longest": 0, "contingent": False}, "margin": 3661},
+            {
+                "length": {"shortest": 0, "longest": 0, "contingent": False, "controllable": False},
+                "margin": 3661,
+            },
             "Starts at 2:00 pm on Saturday 15 May 2027.",
             "Takes no time.",
             "People must be there 1 h 1 min 1 s before it starts.",
         ),
         (
             # A range that the world decides in, whose two ends are the same.
-            {"length": {"shortest": 3600, "longest": 3600, "contingent": True}},
+            {
+                "length": {
+                    "shortest": 3600,
+                    "longest": 3600,
+                    "contingent": True,
+                    "controllable": False,
+                }
+            },
             "Starts at 2:00 pm on Saturday 15 May 2027.",
             "Takes between 1 h and 1 h.",
+            UNSAID,
+        ),
+        (
+            # A range that the planners choose in, with both ends, or with one of them.
+            {"length": {"shortest": 5400, "longest": 10800, **CHOSEN}},
+            "Starts at 2:00 pm on Saturday 15 May 2027.",
+            "Takes between 1 h 30 min and 3 h, as the planners choose.",
+            UNSAID,
+        ),
+        (
+            {"length": {"shortest": 5400, "longest": None, **CHOSEN}},
+            "Starts at 2:00 pm on Saturday 15 May 2027.",
+            "Takes 1 h 30 min or longer, as the planners choose.",
+            UNSAID,
+        ),
+        (
+            {"length": {"shortest": 0, "longest": 10800, **CHOSEN}},
+            "Starts at 2:00 pm on Saturday 15 May 2027.",
+            "Takes 3 h or less, as the planners choose.",
+            UNSAID,
+        ),
+        (
+            {"length": {"shortest": 0, "longest": None, **CHOSEN}},
+            "Starts at 2:00 pm on Saturday 15 May 2027.",
+            "Takes as long as the planners choose.",
+            UNSAID,
+        ),
+        (
+            # Nothing is less than no time.
+            {"length": {"shortest": 0, "longest": 0, **CHOSEN}},
+            "Starts at 2:00 pm on Saturday 15 May 2027.",
+            "Takes no time, as the planners choose.",
+            UNSAID,
+        ),
+        (
+            {"length": {"shortest": 3600, "longest": 3600, **CHOSEN}},
+            "Starts at 2:00 pm on Saturday 15 May 2027.",
+            "Takes between 1 h and 1 h, as the planners choose.",
             UNSAID,
         ),
         (
@@ -296,10 +355,14 @@ def test_an_option_with_windows_says_them_as_the_report_does() -> None:
         (shown,) = all_options([sent], [found], [words])
         museum = next(option for option in shown["options"] if option["id"] == "museum")
         sent_museum = next(option for option in sent["options"] if option["id"] == "museum")
-        assert (sent_museum["start"], sent_museum["any_time"]) == (None, False)
-        assert sent_museum["windows"]
-        when = museum["when"]
         assert " Times are on the clocks of America/Chicago." in shown["says"]
+        # Some of these FILEs state when the visit ends, and no window.
+        if not sent_museum["windows"]:
+            continue
+        assert (sent_museum["start"], sent_museum["any_time"]) == (None, False)
+        # A fixed end comes after the window, in a sentence of its own.
+        when = museum["when"].split(" Ends at ")[0]
+        assert (when == museum["when"]) is (sent_museum["end"] is None)
         # The report names the OPTION and goes on in the same words. A report that lists
         # no FACT has no such line.
         lines = [line.strip() for line in words.splitlines()]
@@ -447,7 +510,7 @@ def test_every_example_shows_its_options_in_the_words_of_the_report() -> None:
         [found for _, found, _ in asked],
         [words for _, _, words in asked],
     )
-    starts = lengths = margins = 0
+    starts = lengths = margins = ends = 0
     for path, (sent, _, words), each in zip(FILES, asked, shown, strict=True):
         file = read(path)
         name = f"{path.parent.name}/{path.stem}"
@@ -460,9 +523,14 @@ def test_every_example_shows_its_options_in_the_words_of_the_report() -> None:
             # Where the report has a line about this OPTION's start, its length or how early
             # to be there, the page says the same of it.
             called = option["name"]
+            # A fixed end has a sentence of its own, after what the card says of the start.
+            when, _, ended = option["when"].partition(" Ends at ")
             if f": {called} starts at " in words:
                 starts += 1
-                assert f": {called} s{option['when'][1:-1]}" in words, name
+                assert f": {called} s{when[1:-1]}" in words, name
+            if f": {called} ends at " in words:
+                ends += 1
+                assert f": {called} ends at {ended.split('. ')[0].removesuffix('.')}" in words, name
             if f": {called} takes " in words and option["takes"].startswith("Takes"):
                 lengths += 1
                 assert f": {called} t{option['takes'][1:-1]}" in words, name
@@ -475,3 +543,5 @@ def test_every_example_shows_its_options_in_the_words_of_the_report() -> None:
                 else:
                     assert ": nobody has to be at " in words, name
     assert min(starts, lengths, margins) > 20
+    # Two examples state a fixed end.
+    assert ends >= 2

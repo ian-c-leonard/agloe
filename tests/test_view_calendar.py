@@ -36,6 +36,7 @@ from tests.stories import (
     every_transfer,
     every_use,
     lasts,
+    lasts_as_chosen,
     lasts_between,
     lies_at,
     lock,
@@ -546,6 +547,164 @@ def test_a_trip_with_no_report_has_a_calendar_of_what_is_locked_and_says_so() ->
     with_none = calendar(sent_for(file, Report(Answer.INFEASIBLE)))
     assert with_none["says"] == ONLY_LOCKS + CHICAGO
     assert laid["days"] == with_none["days"]
+
+
+def test_a_locked_step_whose_length_the_planners_choose_is_drawn_at_its_shortest() -> None:
+    """A LOCK names Alex for a visit at 10:00 am, and the planners choose how long it takes.
+    Before a report, the calendar draws the visit at its shortest length. Its mark says so,
+    and says what the FILE states of the length, in the report's words. It names no later
+    end: whether a longer visit fits the TRIP is for the COMPILER to say. The caption says
+    that such a step is drawn at its shortest length. A length that the world decides is
+    worded as before."""
+    drawn_so = (
+        " Where the FILE states a range for how long a step takes, the calendar draws its"
+        " shortest length."
+    )
+
+    def mark_of(length: dict[str, Any]) -> tuple[str, str | None]:
+        file = trip(
+            ["alex"],
+            ["museum"],
+            [stays("visit", "museum")],
+            [starts_at("visit", 10), length],
+            [lock("visit", "alex")],
+        )
+        sent = shown(file)
+        assert sent is not None
+        laid = calendar(cast("Trip", sent))
+        assert laid["itinerary"] is None
+        (mark,) = laid["days"][0]["marks"]
+        # A mark that says more of its end has a dashed edge there, and the caption says why.
+        assert mark["ends"] is (mark["late"] is None)
+        assert (drawn_so in laid["says"]) is (mark["late"] is not None)
+        return mark["when"], mark["late"]
+
+    at_least = "at its shortest length: it "
+    assert mark_of(lasts_as_chosen("visit", "PT1H", "PT3H")) == (
+        "10:00 am to 11:00 am",
+        f"{at_least}takes between 1 h and 3 h, as the planners choose",
+    )
+    assert mark_of(lasts_as_chosen("visit", "PT1H")) == (
+        "10:00 am to 11:00 am",
+        f"{at_least}takes 1 h or longer, as the planners choose",
+    )
+    assert mark_of(lasts_as_chosen("visit", None, "PT3H")) == (
+        "10:00 am to 10:00 am",
+        f"{at_least}takes 3 h or less, as the planners choose",
+    )
+    # A shortest length of no time sets no limit: the visit takes as long as they choose.
+    assert mark_of(lasts_as_chosen("visit", "PT0S")) == (
+        "10:00 am to 10:00 am",
+        f"{at_least}takes as long as the planners choose",
+    )
+    # One length is no choice, and a range in which the world decides is not the planners'.
+    assert mark_of(lasts_as_chosen("visit", "PT1H", "PT1H")) == ("10:00 am to 11:00 am", None)
+    assert mark_of(lasts("visit", "PT1H")) == ("10:00 am to 11:00 am", None)
+    assert mark_of(lasts_between("visit", "PT1H", "PT3H")) == (
+        "10:00 am to 11:00 am",
+        "or as late as 1:00 pm",
+    )
+
+
+def test_a_locked_step_names_no_later_end_that_the_trip_rules_out() -> None:
+    """LOCKs name Alex for a visit at 10:00 am and for a tour at 11:00 am, at one PLACE. The
+    planners choose how long the visit takes: between one hour and three. Only one hour fits.
+    Before a report, the mark of the visit names no time after 11:00 am."""
+    file = trip(
+        ["alex"],
+        ["museum"],
+        [stays("visit", "museum"), stays("tour", "museum")],
+        [
+            starts_at("visit", 10),
+            lasts_as_chosen("visit", "PT1H", "PT3H"),
+            starts_at("tour", 11),
+            lasts("tour", "PT1H"),
+        ],
+        [lock("visit", "alex"), lock("tour", "alex")],
+    )
+    sent = shown(file)
+    assert sent is not None
+    laid = calendar(cast("Trip", sent))
+    visit, tour = laid["days"][0]["marks"]
+    assert (visit["name"], visit["when"]) == ("visit", "10:00 am to 11:00 am")
+    assert (
+        visit["late"]
+        == "at its shortest length: it takes between 1 h and 3 h, as the planners choose"
+    )
+    assert (tour["name"], tour["when"], tour["late"]) == ("tour", "11:00 am to 12:00 pm", None)
+    assert "1:00 pm" not in json.dumps(laid)
+    assert "the calendar draws its shortest length" in laid["says"]
+    # The tour has no length in the FILE. The calendar draws it too, half an hour tall, and
+    # the caption speaks only of a range that the FILE states: the visit's.
+    file = trip(
+        ["alex"],
+        ["museum"],
+        [stays("visit", "museum"), stays("tour", "museum")],
+        [starts_at("visit", 10), lasts_as_chosen("visit", "PT1H", "PT3H"), starts_at("tour", 11)],
+        [lock("visit", "alex"), lock("tour", "alex")],
+    )
+    sent = shown(file)
+    assert sent is not None
+    laid = calendar(cast("Trip", sent))
+    visit, tour = laid["days"][0]["marks"]
+    assert (tour["when"], tour["late"]) == ("11:00 am to an unknown time", None)
+    assert visit["late"] is not None
+    assert "Where the FILE states a range for how long a step takes" in laid["says"]
+    assert "can take longer" not in laid["says"]
+    # With no range in the FILE, the caption says nothing of it.
+    file = trip(
+        ["alex"],
+        ["museum"],
+        [stays("tour", "museum")],
+        [starts_at("tour", 11)],
+        [lock("tour", "alex")],
+    )
+    sent = shown(file)
+    assert sent is not None
+    assert "shortest length" not in calendar(cast("Trip", sent))["says"]
+    # With no time for the visit, the calendar does not draw it, and its caption says nothing
+    # of how such a step is drawn.
+    file = trip(
+        ["alex"],
+        ["museum"],
+        [stays("visit", "museum"), stays("tour", "museum")],
+        [lasts_as_chosen("visit", "PT1H", "PT3H"), starts_at("tour", 11), lasts("tour", "PT1H")],
+        [lock("visit", "alex"), lock("tour", "alex")],
+    )
+    sent = shown(file)
+    assert sent is not None
+    laid = calendar(cast("Trip", sent))
+    assert [mark["name"] for mark in laid["days"][0]["marks"]] == ["tour"]
+    assert "shortest length" not in laid["says"]
+
+
+def test_a_step_of_a_plan_has_the_length_that_the_plan_chose() -> None:
+    """The museum visit takes between one hour and three, as the planners choose, and the plan
+    has it take one hour. Its mark says no more than that: the plan has chosen."""
+    sent, found = with_its_report(EXAMPLES / "opening-hours" / "one-to-three-hours.json")
+    assert found["controllable"] == ["museum"]
+    laid = calendar(sent, found)
+    assert laid["itinerary"] is True
+    (mark,) = [
+        each for day in laid["days"] for each in day["marks"] if each["name"] == "Museum visit"
+    ]
+    assert (mark["when"], mark["late"], mark["ends"]) == ("11:00 am to 12:00 pm", None, True)
+    # So it is where the FILE states no longest length: an hour or longer.
+    content = json.loads((EXAMPLES / "opening-hours" / "one-to-three-hours.json").read_text())
+    content["facts"] = [
+        lasts_as_chosen("museum", "PT1H") | {"id": fact["id"]}
+        if fact["id"] == "museum-length"
+        else fact
+        for fact in content["facts"]
+    ]
+    file = parse(json.dumps(content))
+    plan = compiler.check(file)
+    assert plan.answer is Answer.FEASIBLE
+    laid = calendar(sent_for(file, plan), report.as_json(file, plan))
+    (mark,) = [
+        each for day in laid["days"] for each in day["marks"] if each["name"] == "Museum visit"
+    ]
+    assert (mark["when"], mark["late"], mark["ends"]) == ("11:00 am to 12:00 pm", None, True)
 
 
 def test_a_calendar_with_no_day_says_that_it_marks_a_step_with_no_time(tmp_path: Path) -> None:
@@ -1761,6 +1920,7 @@ def an_option(id: str, name: str, place: str) -> dict[str, Any]:
         "any_time": False,
         "windows": [],
         "length": None,
+        "end": None,
         "margin": None,
         "known_from": {"start": None, "duration": None, "cutoff": None},
         "locked": [],

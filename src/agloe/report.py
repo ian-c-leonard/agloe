@@ -53,6 +53,7 @@ from agloe.file import (
     CompleteTransfers,
     Cutoff,
     Duration,
+    End,
     File,
     Has,
     KnownFrom,
@@ -167,6 +168,8 @@ def as_json(file: File, report: Report) -> dict[str, object]:
         ]
         out["relies_on"] = list(report.relies_on)
         out["robust"] = report.robust
+        if chosen := _chosen(file, report):
+            out["controllable"] = [option for option, _ in chosen]
         if report.supplies:
             out["requirements"] = [
                 {
@@ -522,6 +525,42 @@ def _to_buy(file: File, report: Report) -> dict[tuple[str, str, str | None, bool
     return buyers
 
 
+def _ends_with_their_other_fact(file: File, records: tuple[str, ...]) -> list[tuple[str, str]]:
+    """Each fixed end among the records of a conflict, with the other FACT of the two.
+
+    The other FACT is the fixed start or the exact duration that the FILE states with the
+    end. It is in the conflict too: without it the end has nothing to say, so the end alone
+    is never a record that rules a plan out. They come in the FILE's order of the ends.
+    """
+    pairs: list[tuple[str, str]] = []
+    for fact in file.facts:
+        if not isinstance(fact, End) or fact.id not in records:
+            continue
+        other = file.start(fact.option) or file.duration(fact.option)
+        if other is not None:
+            pairs.append((fact.id, other.id))
+    return pairs
+
+
+def _chosen(file: File, report: Report) -> list[tuple[str, int]]:
+    """The OPTIONs of the plan shown with a CONTROLLABLE duration, in the FILE's order.
+
+    Each comes with how long it takes in the plan: the shortest that the FILE allows.
+    """
+    took = {
+        step.option: step.end - step.start
+        for step in report.itinerary
+        if step.option is not None and step.end is not None
+    }
+    return [
+        (option.id, took[option.id])
+        for option in file.options
+        if option.id in took
+        and (found := file.duration(option.id)) is not None
+        and found.controllable
+    ]
+
+
 def _carried_in(report: Report) -> dict[str | None, list[str]]:
     """The OBJECTs that are carried in each OPTION of the plan shown, in the report's order.
 
@@ -756,7 +795,7 @@ def _times_stated(file: File, records: tuple[str, ...]) -> list[int]:
         found = stated.get(record)
         if isinstance(found, Start):
             times += found.times()
-        elif isinstance(found, (TripStart, TripEnd)):
+        elif isinstance(found, (End, TripStart, TripEnd)):
             times += [found.at]
         elif isinstance(found, Complete):
             times += [found.earliest, found.latest]
@@ -805,6 +844,17 @@ def as_text(file: File, report: Report) -> str:
                 "",
                 "Only a PERSON of this FILE can meet a requirement of one PERSON. The FILE"
                 f" lists {everybody}.",
+            ]
+        pairs = _ends_with_their_other_fact(file, report.conflict)
+        if pairs:
+            taken = [
+                f"taking {other} away leaves {end} with nothing to say" for end, other in pairs
+            ]
+            said = _listed(taken)
+            lines += [
+                "",
+                "A fixed end counts only together with the fixed start or the exact duration"
+                f" that the FILE states with it. So {said}.",
             ]
         if report.given_budgets:
             lines += ["", *_budgets(file)]
@@ -1481,6 +1531,13 @@ def _feasible(file: File, clock: Clock, report: Report) -> list[str]:
             lines.append(f"    This carries {_names(file.objects)[thing]}.")
     if not report.itinerary:
         lines += ["", "Nobody has to do anything."]
+    if chosen := _chosen(file, report):
+        these, each = ("these lengths", " for each") if len(chosen) > 1 else ("this length", "")
+        lines += [
+            "",
+            f"The planners choose {these}. The plan shows the shortest that the FILE allows{each}:",
+            *(f"  {_span(least)} for {_name(file, option)}" for option, least in chosen),
+        ]
     relied_on = [fact for fact in file.facts if fact.id in report.relies_on]
     if not report.robust:
         lines += [
@@ -2268,9 +2325,9 @@ def _record(file: File, clock: Clock, record: str) -> str:
             return f"{name} can start at any time"
         return f"{name} starts at {clock.moment(found.at)}"
     if isinstance(found, Duration):
-        if found.contingent:
-            return f"{name} takes between {_span(found.shortest)} and {_span(found.longest)}"
-        return f"{name} takes {_span(found.shortest)}"
+        return f"{name} {_takes(found)}"
+    if isinstance(found, End):
+        return f"{name} ends at {clock.moment(found.at)}"
     if isinstance(found, Satisfies):
         if not found.degree:
             return f"{name} does not SATISFY {_want(file, found.want)}"
@@ -2509,6 +2566,27 @@ def _listed(names: Sequence[str], last: str = "and") -> str:
 def _at_most(seconds: int) -> str:
     """The most a length of time can be: 45 min or less. Nothing is less than no time."""
     return f"{_span(seconds)} or less" if seconds else "no time"
+
+
+def _takes(found: Duration) -> str:
+    """How long an OPTION or a WAY takes, as the FACT states it.
+
+    A CONTROLLABLE range says that the planners choose, and names only the ends that set a
+    limit: a shortest value of no time sets none, and nor does a longest value left out.
+    Nothing is less than no time, so a longest value of no time is the only length.
+    """
+    if found.longest is None:
+        if found.shortest == 0:
+            return "takes as long as the planners choose"
+        return f"takes {_span(found.shortest)} or longer, as the planners choose"
+    if not found.controllable:
+        if found.contingent:
+            return f"takes between {_span(found.shortest)} and {_span(found.longest)}"
+        return f"takes {_span(found.shortest)}"
+    if found.shortest == 0:
+        return f"takes {_at_most(found.longest)}, as the planners choose"
+    both = f"between {_span(found.shortest)} and {_span(found.longest)}"
+    return f"takes {both}, as the planners choose"
 
 
 def _span(seconds: int) -> str:

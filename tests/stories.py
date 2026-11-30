@@ -54,6 +54,11 @@ def within(option: str, *windows: Document) -> Document:
     return {"id": f"{option}-time", "option": option, "starts_within": list(windows)}
 
 
+def ends(option: str, hour: int, minute: int = 0) -> Document:
+    """A FACT: the OPTION ends at exactly this time."""
+    return {"id": f"{option}-end", "option": option, "ends_at": at(hour, minute)}
+
+
 def lasts(option: str, duration: str) -> Document:
     return {"id": f"{option}-length", "option": option, "duration": duration}
 
@@ -61,6 +66,15 @@ def lasts(option: str, duration: str) -> Document:
 def lasts_between(option: str, shortest: str, longest: str) -> Document:
     span = {"shortest": shortest, "longest": longest}
     return {"id": f"{option}-length", "option": option, "contingent_duration": span}
+
+
+def lasts_as_chosen(
+    option: str, shortest: str | None = None, longest: str | None = None
+) -> Document:
+    """A CONTROLLABLE duration: the planners choose how long the OPTION takes."""
+    ends = {"shortest": shortest, "longest": longest}
+    span = {end: value for end, value in ends.items() if value is not None}
+    return {"id": f"{option}-length", "option": option, "controllable_duration": span}
 
 
 def cutoff(option: str, margin: str) -> Document:

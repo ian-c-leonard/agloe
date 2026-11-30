@@ -214,6 +214,16 @@ export function whyOf(undone) {
 }
 
 /**
+ * The OPTIONs of the plan that a report shows whose length the planners choose, by their
+ * ids, in the report's order. The plan has each take the shortest length that the FILE
+ * allows. What the list holds is not checked here: lines.js looks each one up among the
+ * OPTIONs that the view sent.
+ */
+export function chosenIn(report) {
+  return report !== null && typeof report === "object" && Array.isArray(report.controllable) ? report.controllable : [];
+}
+
+/**
  * The BETs that a report warns of under each case in which the trip works: a list for each
  * case, at the place of the case, in the report's order. A BET has the `option` whose length
  * or cutoff it turns on, the OPTION that the place is for (`place`), the `offer` that the

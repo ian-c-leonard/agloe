@@ -276,7 +276,7 @@ def every_length(file: File) -> list[World]:
     world = worst_case(file)
     ranges = [fact for fact in file.facts if isinstance(fact, Duration) and fact.contingent]
     worlds: list[World] = []
-    for values in product(*(sorted({fact.shortest, fact.longest}) for fact in ranges)):
+    for values in product(*(sorted(set(fact.in_a_plan())) for fact in ranges)):
         terms = dict(world.terms)
         for fact, value in zip(ranges, values, strict=True):
             terms[fact.option] = replace(terms[fact.option], shortest=value, longest=value)

@@ -31,6 +31,7 @@ from tests.stories import (
     every_use,
     has_object,
     lasts,
+    lasts_as_chosen,
     lock,
     moves,
     needs_right,
@@ -1582,3 +1583,148 @@ def test_a_report_that_names_nothing_the_page_can_read_ties_no_record() -> None:
     # A line that starts like a record, with an id that the report does not name, is tied to none.
     (found,) = lines_of([{**asked, "report": {"conflict": ["visit-time"]}}])
     assert [line["record"] for line in found if line["record"] is not None] == ["visit-time"]
+
+
+CHOSEN = EXAMPLES / "opening-hours" / "one-to-three-hours.json"
+ONE_LENGTH = "The planners choose this length. The plan shows the shortest that the FILE allows:"
+LENGTHS = (
+    "The planners choose these lengths. The plan shows the shortest that the FILE allows for each:"
+)
+
+
+def chosen_lines(found: list[Line]) -> tuple[Line, list[Line]]:
+    """The line over the lengths that the planners choose, and the lines under it."""
+    at = next(n for n, line in enumerate(found) if line["text"].startswith("The planners choose "))
+    rows: list[Line] = []
+    for line in found[at + 1 :]:
+        if not line["text"].startswith("  "):
+            break
+        rows.append(line)
+    return found[at], rows
+
+
+def step_of(asked: dict[str, Any], option: str) -> str:
+    """The step that this OPTION is in the TRIP that the view sent, as the page names a step."""
+    return str([step["option"] for step in asked["trip"]["steps"]].index(option))
+
+
+def test_the_line_of_a_length_that_the_planners_choose_is_tied_to_its_step() -> None:
+    """The museum visit takes between one hour and three, as the planners choose. The plan has
+    it take one hour, and the report says so on a line of its own. That line is about the step
+    of the visit."""
+    asked = asked_of(CHOSEN)
+    assert asked["report"]["controllable"] == ["museum"]
+    (found,) = lines_of([asked])
+    heading, (line,) = chosen_lines(found)
+    assert heading["text"] == ONE_LENGTH
+    assert line["text"] == "  1 h for Museum visit"
+    assert (line["about"], line["step"], line["record"], line["case"]) == (
+        [step_of(asked, "museum")],
+        None,
+        None,
+        None,
+    )
+    # The heading is tied to nothing.
+    assert (heading["about"], heading["step"], heading["record"]) == ([], None, None)
+
+
+def two_chosen() -> dict[str, Any]:
+    """The same day, where the planners also choose how long lunch takes: an hour or longer."""
+    content = json.loads(CHOSEN.read_text())
+    content["facts"] = [
+        lasts_as_chosen("lunch", "PT1H") if fact["id"] == "lunch-length" else fact
+        for fact in content["facts"]
+    ]
+    return asked_about(parse(json.dumps(content)))
+
+
+def test_each_length_that_the_planners_choose_has_a_line_of_its_own_step() -> None:
+    asked = two_chosen()
+    assert asked["report"]["controllable"] == ["museum", "lunch"]
+    (found,) = lines_of([asked])
+    heading, rows = chosen_lines(found)
+    assert heading["text"] == LENGTHS
+    assert [line["text"] for line in rows] == [
+        "  1 h for Museum visit",
+        "  1 h for Lunch in the park",
+    ]
+    assert [line["about"] for line in rows] == [
+        [step_of(asked, "museum")],
+        [step_of(asked, "lunch")],
+    ]
+    assert (heading["about"], heading["step"], heading["record"]) == ([], None, None)
+
+
+def test_the_lines_of_chosen_lengths_are_tied_only_where_the_words_and_the_json_agree() -> None:
+    """The page ties these lines by what the report as JSON lists and by what the view sent.
+    Where the three do not say the same, it ties none of them."""
+    asked = two_chosen()
+    found, sent, words = asked["report"], asked["trip"], asked["text"]
+
+    def tied(other: dict[str, Any]) -> list[list[str]]:
+        (lines,) = lines_of([{**asked, **other}])
+        return [line["about"] for line in chosen_lines(lines)[1]]
+
+    assert tied({}) == [[step_of(asked, "museum")], [step_of(asked, "lunch")]]
+    untied: list[list[str]] = [[], []]
+    # The report as JSON lists fewer OPTIONs, more, the two in the other order, or no ids.
+    odd: list[Any] = [
+        ["museum"],
+        ["museum", "lunch", "breakfast"],
+        ["lunch", "museum"],
+        [],
+        None,
+        "museum",
+        ["museum", 3],
+        ["museum", "nothing"],
+    ]
+    for listed in odd:
+        assert tied({"report": {**found, "controllable": listed}}) == untied, listed
+    assert tied({"report": None}) == untied
+
+    def with_option(id: str, **changed: Any) -> dict[str, Any]:
+        options = [{**each, **changed} if each["id"] == id else each for each in sent["options"]]
+        return {"trip": {**sent, "options": options}}
+
+    # The view sent the visit with a length that nobody chooses, with another shortest length,
+    # with no length, or under another name.
+    (visit,) = [each for each in sent["options"] if each["id"] == "museum"]
+    assert visit["length"] == {
+        "shortest": 3600,
+        "longest": 10800,
+        "contingent": False,
+        "controllable": True,
+    }
+    assert tied(with_option("museum", length={**visit["length"], "controllable": False})) == untied
+    assert tied(with_option("museum", length={**visit["length"], "shortest": 5400})) == untied
+    assert tied(with_option("museum", length=None)) == untied
+    assert tied(with_option("museum", name="Museum")) == untied
+    assert tied({"trip": None}) == untied
+    # The words hold the heading twice, the heading for one length, or a line too few.
+    part = f"{LENGTHS}\n  1 h for Museum visit\n  1 h for Lunch in the park\n"
+    assert words.count(part) == 1
+    # With the heading twice, no line under either is tied.
+    (twice,) = lines_of([{**asked, "text": words.replace(part, f"{part}\n{part}")}])
+    assert [line["about"] for line in twice if line["text"].startswith("  1 h for ")] == [[]] * 4
+    one = part.replace(LENGTHS, ONE_LENGTH)
+    assert tied({"text": words.replace(part, one)}) == untied
+    assert tied({"text": words.replace(part, f"{LENGTHS}\n  1 h for Museum visit\n")}) == [[]]
+
+
+def test_every_example_ties_the_lines_of_the_lengths_that_the_planners_choose() -> None:
+    """Each example whose plan has such a length: one line for each, about the step of its
+    OPTION."""
+    met = 0
+    for path in FILES:
+        asked = asked_of(path)
+        chosen = asked["report"].get("controllable")
+        if chosen is None:
+            assert "The planners choose th" not in asked["text"], path.name
+            continue
+        met += 1
+        (found,) = lines_of([asked])
+        _, rows = chosen_lines(found)
+        assert [line["about"] for line in rows] == [[step_of(asked, id)] for id in chosen], (
+            path.name
+        )
+    assert met >= 2

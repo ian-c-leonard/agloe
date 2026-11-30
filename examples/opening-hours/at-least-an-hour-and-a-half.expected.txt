@@ -1,0 +1,11 @@
+INFEASIBLE: this trip cannot work.
+
+These FACTs and DECISIONs rule out every plan by themselves. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
+  museum-hours: Museum visit starts no earlier than 11:00 am on Friday 14 May 2027 and no later than 1:00 pm and is over by 5:00 pm
+  museum-length: Museum visit takes 1 h 30 min or longer, as the planners choose
+  lunch-time: Lunch in the park starts at 12:30 pm on Friday 14 May 2027
+  lunch-length: Lunch in the park takes 1 h
+  walk-to-park-length: the walk between the Art Institute and Millennium Park takes 5 min
+  every-way: every way from one PLACE straight to another that leaves between 12:00 am on Friday 14 May 2027 and 11:59 pm is listed
+  lock-museum: Alex takes part in Museum visit
+  lock-lunch: Alex takes part in Lunch in the park

@@ -51,14 +51,26 @@ export function clocksOf(zone) {
 }
 
 /**
- * How long an OPTION or a WAY takes, as far as the FILE says. A length that the world decides
- * in a range is worded as a range, as the report words it, also where the two ends are the
- * same.
+ * How long an OPTION or a WAY takes, as the report says it after a name: "takes 1 h". The
+ * FILE states this length. A length that the world decides in a range is worded as a range,
+ * as the report words it, also where the two ends are the same. So is one that the planners
+ * choose, and it names only the ends that set a limit: a shortest value of no time sets none,
+ * and nor does a longest value that is left out. Nothing is less than no time, so a longest
+ * value of no time is the only length.
  */
+export function takes(length) {
+  const { shortest, longest, contingent, controllable } = length;
+  if (!controllable) return contingent ? `takes between ${span(shortest)} and ${span(longest)}` : `takes ${span(shortest)}`;
+  if (longest === null) return shortest === 0 ? "takes as long as the planners choose" : `takes ${span(shortest)} or longer, as the planners choose`;
+  if (shortest === 0) return longest === 0 ? "takes no time, as the planners choose" : `takes ${span(longest)} or less, as the planners choose`;
+  return `takes between ${span(shortest)} and ${span(longest)}, as the planners choose`;
+}
+
+/** How long an OPTION or a WAY takes, as far as the FILE says, in a sentence of its own. */
 export function lasts(length) {
   if (length === null) return "The FILE does not say how long it takes.";
-  const { shortest, longest, contingent } = length;
-  return contingent ? `Takes between ${span(shortest)} and ${span(longest)}.` : `Takes ${span(shortest)}.`;
+  const said = takes(length);
+  return `${said[0].toUpperCase()}${said.slice(1)}.`;
 }
 
 /** A length of time as the report writes it: 45 min, 1 h, 2 h 30 min. */
