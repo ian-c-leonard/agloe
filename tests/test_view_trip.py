@@ -794,6 +794,30 @@ def test_each_decision_that_is_undone_is_sent_with_the_one_that_undoes_it() -> N
     assert drawn(EXAMPLES / "flight-home" / "works.json")["undone"] == []
 
 
+def test_each_lock_that_holds_is_sent_by_its_id() -> None:
+    """Three LOCKs hold, and one is undone. A page can offer to take back each one that holds."""
+    sent = drawn(EXAMPLES / "a-ticket" / "sam-skips-the-visit.json")
+    # In the FILE's order of DECISIONs, each with its PERSONs in the FILE's order of PERSONs.
+    assert sent["locks"] == [
+        {"id": "lock-gallery-talk", "option": "gallery-talk", "persons": ["jo"]},
+        {"id": "lock-lunch", "option": "lunch", "persons": ["alex", "sam", "jo"]},
+        {"id": "lock-skydeck-for-alex", "option": "skydeck", "persons": ["alex"]},
+    ]
+    # The LOCK that is undone is among what is undone, and not here.
+    assert [each["decision"] for each in sent["undone"]] == ["lock-skydeck"]
+    # Two LOCKs for one OPTION are two, whatever the order in which each names its PERSONs.
+    file = a_visit_with({"id": "both", "lock": "visit", "persons": ["sam", "alex"]})
+    sent = sent_for(file, compiler.check(file))
+    assert sent["locks"] == [
+        {"id": "lock-visit", "option": "visit", "persons": ["alex"]},
+        {"id": "both", "option": "visit", "persons": ["alex", "sam"]},
+    ]
+    assert holds(sent)
+    # With no report yet, the page is sent the same. A FILE with no LOCK is sent none.
+    assert shown(file)["locks"] == sent["locks"]  # type: ignore[index]
+    assert good()["locks"] == []
+
+
 def a_visit_with(*decisions: dict[str, Any]) -> File:
     """Alex has a visit at 10:00 am, for an hour, and a LOCK names Alex for it."""
     return trip(
@@ -2327,6 +2351,25 @@ def test_a_trip_with_a_budget_and_a_payment_is_a_trip() -> None:
     assert holds(sent)
 
 
+LOCKED: dict[str, Any] = {"id": "lock-night", "option": "night", "persons": ["alex"]}
+
+
+def _lock(**other: object) -> Callable[[Trip], None]:
+    """The TRIP gets one LOCK that holds, which is good but for these parts."""
+    return _set("locks", to=[{**LOCKED, **other}])
+
+
+def test_a_trip_with_a_lock_by_its_id_is_a_trip() -> None:
+    sent = good()
+    _lock()(sent)
+    assert holds(sent)
+    _lock(persons=["alex", "sam"])(sent)
+    assert holds(sent)
+    # Two LOCKs for one OPTION, each with an id of its own.
+    _set("locks", to=[LOCKED, {**LOCKED, "id": "lock-night-2", "persons": ["sam"]}])(sent)
+    assert holds(sent)
+
+
 UNDONE: dict[str, Any] = {
     "decision": "first-lock",
     "by": "no-first-lock",
@@ -3066,6 +3109,22 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
     "a time now with one thing more": _set(
         "now", to={"record": "today", "at": "9:00 am on Monday 10 May 2027", "more": 1}
     ),
+    "no word on the locks that hold": _drop("locks"),
+    "locks by their ids that are no list": _set("locks", to={}),
+    "a lock that is an id only": _set("locks", to=["lock-night"]),
+    "a lock by its id with one thing more": _lock(more=1),
+    "a lock by its id with no option": _set(
+        "locks", to=[{"id": "lock-night", "persons": ["alex"]}]
+    ),
+    "a lock with no id": _lock(id=""),
+    "a lock with a blank id": _lock(id=" "),
+    "a lock whose id is a number": _lock(id=1),
+    "a lock by its id for an option that the trip does not have": _lock(option="dinner"),
+    "a lock by its id that names nobody": _lock(persons=[]),
+    "a lock by its id whose persons are one name": _lock(persons="alex"),
+    "a lock by its id for somebody that the trip does not have": _lock(persons=["jo"]),
+    "a lock by its id that names one person twice": _lock(persons=["alex", "alex"]),
+    "two locks with one id": _set("locks", to=[LOCKED, LOCKED]),
     "no word on what is undone": _drop("undone"),
     "undone decisions that are no list": _set("undone", to={}),
     "an undone decision that is no record": _set("undone", to=["first-lock"]),

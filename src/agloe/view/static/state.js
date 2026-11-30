@@ -126,13 +126,17 @@ function markOf(json) {
  * `calendar` is null where the page has neither, and the TRIP in it is null where the view
  * sent none with the report. `old` says that the report in words is on the FILE as it was
  * before. `past` says that of what the page draws: its TRIP is not of the FILE as it is now,
- * or the page no longer hears the view.
+ * or the page no longer hears the view. `decides` is what a DECISION is sent with: the name
+ * of the `view` that the page hears, and the `revision` of the state of the FILE that the
+ * page draws, where that is the FILE as it is now. It is null where the page draws no TRIP,
+ * or what it draws is of the FILE as it was, or the page no longer hears the view.
  */
 export function says(state) {
   const ahead = state.read !== null && (state.report === null || state.read.revision > state.report.revision);
   const calendar = ahead ? { trip: state.read.trip, report: null } : state.report ? { trip: state.report.trip, report: state.report.json } : null;
   const past = calendar !== null && (ahead ? state.lost || state.read.revision !== state.revision : state.old);
-  const shown = { name: state.name, report: state.report ? state.report.text : null, calendar, ahead, old: state.old, past, problems: state.problems };
+  const decides = calendar !== null && calendar.trip !== null && !past ? { view: state.view, revision: state.revision } : null;
+  const shown = { name: state.name, report: state.report ? state.report.text : null, calendar, ahead, old: state.old, past, decides, problems: state.problems };
   // A report on the page and a drawing of a later state of the FILE: the page says which is which.
   const earlier = state.report !== null && ahead ? [EARLIER] : [];
   const with_old = (note) => [note, ...(past ? [OLD, ...earlier] : state.old ? [OLD_REPORT] : [])].join(" ").trim();
@@ -152,4 +156,51 @@ export function says(state) {
   const behind = calendar !== null && (ahead ? state.read.revision : state.report.revision) !== state.revision;
   const below = calendar !== null ? [behind ? OLD : LAST, ...earlier] : [];
   return { ...shown, mark: "lost", line, note: ["If agloe view has stopped, start it again and open the address that it prints.", ...said, ...below].join(" ") };
+}
+
+// The characters that a page shows nothing for: those that Unicode calls default ignorable,
+// and the format characters.
+const UNSEEN = /[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu;
+// The characters that end a line or control the text.
+const NO_LINE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+export const NO_REASON = "Say why the LOCK is taken back.";
+export const NOT_A_LINE = "A reason is one line of text. This one holds a tab, or another character that a line of text does not hold.";
+
+/**
+ * What a reason for taking a LOCK back lacks, or "" where the view takes it. The view takes
+ * one line of text that shows something. The page asks the same of a reason, so that it
+ * offers no button that the view has to refuse.
+ */
+export function lacks(why) {
+  if (NO_LINE.test(why)) return NOT_A_LINE;
+  return why.replace(UNSEEN, "").trim() === "" ? NO_REASON : "";
+}
+
+// The statuses that the view answers a DECISION with where it wrote nothing.
+const REFUSALS = new Set([400, 404, 409, 411, 413, 415, 422, 500, 503]);
+// The view says with this status that the FILE is no longer as the page shows it.
+const CHANGED = 409;
+export const CANNOT_TELL = "The view did not answer as expected. The page cannot tell whether the DECISION was written. If the page stays as it is, load it again.";
+
+/**
+ * What the page says of the view's answer to a DECISION, and whether it can send another
+ * for the same state of the FILE. `status` and `body` are null where nothing came back, or
+ * nothing that is JSON.
+ *
+ * The page takes an answer as the view's own only where its status and its shape are what
+ * the view gives: an id with 200, what is damaged with 500, or problems with a status of
+ * refusal. Anything else can come from a gateway, which may or may not have reached the
+ * view: the page cannot tell whether the DECISION was written. Only a refusal that left the
+ * FILE as the page shows it leaves that state to decide in.
+ */
+export function heard(status, body) {
+  const keys = body !== null && typeof body === "object" && !Array.isArray(body) ? Object.keys(body) : [];
+  const only = (what) => keys.length === 1 && keys[0] === what;
+  const texts = (what) => (only(what) && Array.isArray(body[what]) && body[what].length > 0 && body[what].every((each) => typeof each === "string") ? body[what] : null);
+  if (status === 200 && only("id") && typeof body.id === "string") return { says: `The DECISION was written into the FILE, as ${body.id}.`, again: false };
+  const damaged = status === 500 ? texts("damaged") : null;
+  if (damaged) return { says: `The FILE may be damaged: ${damaged.join("; ")}.`, again: false };
+  const problems = REFUSALS.has(status) ? texts("problems") : null;
+  if (problems) return { says: `Nothing was written: ${problems.join("; ")}.`, again: status !== CHANGED };
+  return { says: CANNOT_TELL, again: false };
 }

@@ -5,7 +5,7 @@
 // So is what ties each line of the report to the step or the record that it is about, and so
 // are the strip above the calendar, and each part of the page that shows what the FILE holds:
 // its WANTs and its OPTIONs.
-import { after, says, start } from "./state.js";
+import { after, heard, lacks, says, start } from "./state.js";
 
 const PER_MINUTE = 0.8; // pixels down the calendar for each minute
 const HUES = 6; // the colours that tell the PERSONs apart, in view.css
@@ -35,6 +35,26 @@ const GROUPS = "#strip, #calendar-steps, #drawings > .part, #report";
 /** What a drawing is known by while the page stays as it is: what it is of and what it is tied to. */
 const keyOf = (each) => [each.dataset.of, each.dataset.record, each.dataset.records].join("|");
 let byKeys = false; // whether the reader last used the keyboard, and not the pointer
+// What a DECISION is sent with: the view that the page hears and the state of the FILE that
+// it draws. It is null where the page does not draw the FILE as it is now.
+let decides = null;
+let editing = false; // whether the page says "Editing": it offers nothing and sends nothing otherwise
+const pending = new Set(); // the views that a DECISION is on its way to
+let toldBy = null; // the view that what the page says of a DECISION is about
+// For each view, the number of the state of the FILE that a DECISION was sent for, where
+// the FILE may have changed by it: the page offers nothing more for that state, and
+// waits to draw the next one.
+const spent = new Map();
+// The LOCK that the page asks the reason for taking back: the view that the page heard,
+// the OPTION, the id of the LOCK and the page's words for it. It is null where the page
+// asks for no reason. The question is in a box of its own, outside every part that is
+// drawn again: an agent can write the FILE while the person types.
+let asking = null;
+// What the page asked when the person last sent a reason, with that reason. Where the
+// DECISION was not written, the reason is there again when the person asks again of the
+// same LOCK: of that view, for that OPTION, in those words. It goes when the person puts
+// a question away.
+let kept = null;
 // The keys that only change what other keys do: the modifier keys of the standard for the
 // keys of a keyboard, which lists these and no others.
 const ALONE = new Set(["Alt", "AltGraph", "CapsLock", "Control", "Fn", "FnLock", "Hyper", "Meta", "NumLock", "ScrollLock", "Shift", "Super", "Symbol", "SymbolLock"]);
@@ -398,6 +418,15 @@ function drawOpen(shown) {
       // One thing of the list for each item, so that the list holds as many as it counts.
       const whole = made("li", "open-item");
       whole.append(row);
+      // A step that no LOCK decides: the person can decide it, while the page says "Editing".
+      if (item.decide) {
+        const offer = offered();
+        const add = act("Add this LOCK", item.decide);
+        // Its name says what it decides, for a reader who goes from button to button.
+        add.setAttribute("aria-label", `Add this LOCK: ${[item.name, item.says].filter(Boolean).join(", ")}`);
+        offer.append(add);
+        whole.append(offer);
+      }
       // What the report sets under the line of the item is under the item's own words, and
       // no part of them: pointing at such a line lights up what that line is about, as in
       // the report.
@@ -508,10 +537,139 @@ function drawPlaces(shown) {
  */
 function drawOptions(shown) {
   const box = part("options");
+  // Where the keyboard is on the button of a LOCK, it is there again afterwards.
+  const on = document.activeElement?.closest?.("#options .decide")?.dataset.key ?? null;
   box.replaceChildren();
   part("options-part").hidden = !shown.options.length;
   part("options-says").textContent = shown.says;
-  for (const option of shown.options) box.append(item(option, drawingOf(option, option.id), [[option.when, option.takes, option.arrive, option.right], [option.lock, ...option.undone, option.plan]]));
+  for (const option of shown.options) {
+    const row = item(option, drawingOf(option, option.id), [[option.when, option.takes, option.arrive, option.right], [option.lock, ...option.undone, option.plan]]);
+    // Each LOCK for it that holds: the person can take it back, while the page says "Editing".
+    for (const lock of option.locks) row.append(heldLock(lock, option));
+    box.append(row);
+  }
+  if (on !== null) lockOf(on)?.querySelector("button").focus();
+  // The page asks the reason for taking back a LOCK as it drew it: of that view, for that
+  // OPTION, in those words. Where it no longer draws the LOCK so, it no longer asks.
+  const still = asking !== null && asking.view === state.view && shown.options.some((option) => option.id === asking.option && option.locks.some((lock) => lock.id === asking.id && lock.says === asking.says));
+  if (asking !== null && !still) {
+    const { id } = asking;
+    part("back").close();
+    tell(`The page no longer shows LOCK ${id} as it was. Nothing was sent.`, state.view);
+  }
+}
+
+/** A box for what the page offers to decide: it is there only while the page says "Editing". */
+function offered() {
+  const box = made("div", "decide");
+  box.hidden = !editing;
+  return box;
+}
+
+/** A button that sends a DECISION when it is pressed. */
+function act(words, decision) {
+  const button = made("button", "", words);
+  button.type = "button";
+  button.dataset.decision = JSON.stringify(decision);
+  return button;
+}
+
+/** What the page offers for the LOCK of this id, where it draws one. */
+const lockOf = (id) => [...document.querySelectorAll("#options .decide")].find((each) => each.dataset.key === id);
+
+/**
+ * One LOCK that holds, by its id, with the button that takes it back. The button asks for
+ * the reason first: a DECISION that undoes a LOCK states why.
+ */
+function heldLock(lock, option) {
+  const held = offered();
+  held.dataset.key = lock.id;
+  const ask = made("button", "", "Take it back");
+  ask.type = "button";
+  ask.setAttribute("aria-label", `Take it back: ${lock.id}`);
+  ask.addEventListener("click", () => askWhy(lock, option));
+  held.append(made("span", "", lock.says), ask);
+  return held;
+}
+
+/** Ask why this LOCK is taken back, in the box that holds the question. */
+function askWhy(lock, option) {
+  if (!editing || decides === null) return;
+  asking = { view: decides.view, option: option.id, id: lock.id, says: lock.says };
+  part("back-of").textContent = option.name;
+  part("back-says").textContent = lock.says;
+  const again = kept !== null && kept.view === asking.view && kept.option === asking.option && kept.id === asking.id && kept.says === asking.says;
+  const why = part("back-why");
+  why.value = again ? kept.why : "";
+  offer();
+  part("back").showModal();
+  // The person types on at the end of a reason that is there again.
+  why.setSelectionRange(why.value.length, why.value.length);
+}
+
+/** What the page says of a DECISION that it sent to this view, or nothing. */
+function tell(words, view = null) {
+  part("decided").textContent = words;
+  toldBy = view;
+}
+
+/**
+ * Whether each button that leads to a DECISION can be pressed now, and why not where it
+ * cannot. None can where the page does not draw the FILE as it is now, while a DECISION is on
+ * its way to the view that the page hears, and for a state of the FILE that a DECISION was
+ * sent for. The button that takes a LOCK back needs a reason that the view takes too. What
+ * keeps it from being pressed is said under the reason.
+ */
+function offer() {
+  const used = decides !== null && spent.get(decides.view) === decides.revision;
+  const why =
+    decides === null
+      ? "The page does not show the FILE as it is now."
+      : pending.has(decides.view)
+        ? "A DECISION is on its way to the view."
+        : used
+          ? "The page sent a DECISION for this state of the FILE. It waits for the view to tell it of the FILE as it is now."
+          : "";
+  for (const button of document.querySelectorAll(".decide button")) {
+    button.disabled = why !== "";
+    button.title = why;
+  }
+  const lack = why || lacks(part("back-why").value);
+  part("back-send").disabled = lack !== "";
+  part("back-lacks").textContent = lack;
+}
+
+/**
+ * Send a DECISION to the view, for the state of the FILE that the page draws, and say what
+ * the view answers, as state.js reads it. The view writes the DECISION only where the FILE
+ * is still in that state. The page changes nothing that it draws: the view tells it of the
+ * new FILE as of every change. After anything but a refusal that left the FILE as it was,
+ * the page offers nothing more for this state.
+ */
+async function send(decision) {
+  if (!editing || decides === null || pending.has(decides.view)) return;
+  const sentFor = decides;
+  pending.add(sentFor.view);
+  offer();
+  tell("Waiting for the view to answer.", sentFor.view);
+  let status = null;
+  let body = null;
+  try {
+    const reply = await fetch("decisions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...sentFor, decision }) });
+    body = await reply.json();
+    status = reply.status;
+  } catch {
+    // Nothing came back, or what came back is no JSON: a gateway answers so where it does
+    // not reach the view. The view itself always answers a DECISION as JSON.
+  }
+  pending.delete(sentFor.view);
+  const answer = heard(status, body);
+  if (!answer.again) spent.set(sentFor.view, sentFor.revision);
+  // The answer is about the FILE of the view that the DECISION went to. Where the page hears
+  // another view by now, it says no more than that.
+  if (state.view === sentFor.view) tell(answer.says, sentFor.view);
+  else tell("The DECISION went to a view that the page no longer hears.", state.view);
+  offer();
 }
 
 /**
@@ -911,11 +1069,15 @@ function show() {
   } finally {
     drawContents();
     reach();
+    offer();
   }
 }
 
 function showParts() {
   const said = says(state);
+  decides = said.decides;
+  // What the page said of a DECISION was about the FILE of the view that it heard then.
+  if (toldBy !== null && state.view !== toldBy) tell("");
   // The row of links says why a part is pale: the page has lost the view, or the FILE changed.
   part("contents").dataset.lost = said.mark === "lost" ? "yes" : "";
   document.title = said.name ? `${said.name}: Agloe` : "Agloe";
@@ -993,6 +1155,44 @@ function hear(event) {
   state = after(state, event);
   show();
 }
+
+// The switch: the page opens as a viewer, whatever a browser remembers of the page as it was.
+for (const each of document.querySelectorAll("#mode input")) each.checked = each.value === "viewing";
+part("mode").addEventListener("change", (event) => {
+  editing = event.target.value === "editing";
+  for (const each of document.querySelectorAll(".decide")) each.hidden = !editing;
+  tell("");
+});
+// A button that holds a DECISION sends it.
+document.querySelector("main").addEventListener("click", (event) => {
+  const button = event.target.closest(".decide button");
+  if (button && !button.disabled && button.dataset.decision !== undefined) send(JSON.parse(button.dataset.decision));
+});
+// The question of why a LOCK is taken back. Only its first button sends the DECISION that
+// undoes the LOCK, with the reason as it stands in the field: a key in the field sends
+// nothing. The question closes as it is sent. "Keep it" and the Escape key close it, and
+// nothing is sent.
+part("back-why").addEventListener("input", offer);
+part("back-keep").addEventListener("click", () => {
+  kept = null;
+  part("back").close();
+});
+part("back").addEventListener("cancel", () => {
+  kept = null;
+});
+part("back-send").addEventListener("click", () => {
+  if (asking === null) return;
+  const decision = { undoes: asking.id, why: part("back-why").value };
+  kept = { ...asking, why: decision.why };
+  part("back").close();
+  send(decision);
+});
+part("back").addEventListener("close", () => {
+  const was = asking;
+  asking = null;
+  // The keyboard goes back to the button of that LOCK, where the page still draws it.
+  if (was !== null) lockOf(was.id)?.querySelector("button").focus();
+});
 
 const view = new EventSource("events");
 view.onmessage = (message) => hear(JSON.parse(message.data));

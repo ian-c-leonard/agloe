@@ -131,8 +131,11 @@ _TRIP: _Shape = {
     "capabilities": list,
     "objects": list,
     "now": (dict, _NONE),
+    "locks": list,
     "undone": list,
 }
+# A LOCK that holds, by its id: its OPTION and the PERSONs that it names.
+_LOCK: _Shape = {"id": str, "option": str, "persons": list}
 _NOW: _Shape = {"record": str, "at": str}
 # A DECISION that is undone, with the one that undoes it and the reason, where one is stated.
 # What it said is one of four: a LOCK, a cap, or a time at which the TRIP starts or ends.
@@ -498,6 +501,16 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
             # The time now, where a FACT states it, in the words of a report and with its
             # offset from UTC. It says which OFFERs have expired and which terms hold.
             "now": _now(file),
+            # Each LOCK that holds, in the FILE's order of DECISIONs, by its id: a person
+            # can take back one LOCK, and not a PERSON's part in an OPTION.
+            "locks": [
+                {
+                    "id": lock.id,
+                    "option": lock.option,
+                    "persons": [each.id for each in file.persons if each.id in lock.persons],
+                }
+                for lock in file.locks
+            ],
             # Each DECISION that is undone, in the FILE's order of the DECISIONs that undo.
             # The report reads the FILE without them, and so does everything above.
             "undone": _undone(file),
@@ -1191,6 +1204,7 @@ def holds(trip: object) -> bool:
         and _are_capabilities(sent["capabilities"], persons, options)
         and _are_objects(sent["objects"], persons, places, options)
         and _is_the_time_now(sent["now"])
+        and _are_locks(sent["locks"], persons, options)
         and _are_undone(sent["undone"], persons, options, budgets)
     )
 
@@ -1203,6 +1217,28 @@ def _is_the_time_now(now: object) -> bool:
         return False
     said = cast("dict[str, str]", now)
     return bool(said["record"].strip()) and bool(said["at"].strip())
+
+
+def _are_locks(locks: object, persons: frozenset[str], options: frozenset[str]) -> bool:
+    """Whether these are the LOCKs of such a TRIP that hold, each by an id of its own.
+
+    Each is for an OPTION of the TRIP, and names one PERSON of the TRIP at least, each once.
+    """
+    ids: list[object] = []
+    for lock in cast("list[object]", locks):
+        if not _fits(lock, _LOCK):
+            return False
+        said = cast("dict[str, object]", lock)
+        named = _all_different(said["persons"])
+        if (
+            not cast("str", said["id"]).strip()
+            or said["option"] not in options
+            or not named
+            or not named <= persons
+        ):
+            return False
+        ids.append(said["id"])
+    return _all_different(ids) is not None
 
 
 def _are_undone(
