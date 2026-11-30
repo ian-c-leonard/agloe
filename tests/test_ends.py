@@ -206,8 +206,10 @@ def test_a_later_start_is_never_harder_so_the_latest_is_enough() -> None:
 
 
 def test_a_fixed_end_alone_leaves_the_start_and_the_duration_unknown() -> None:
-    """The TRIP starts at 8:00 am. Either FACT gives the other, so one is enough."""
-    file = a_day(NOON, ENTRY, decisions=START)
+    """The TRIP runs from 8:00 am to 2:00 pm. Either FACT gives the other, so one is
+    enough. Where the start turns out well, the visit still ends at noon: with no limit to
+    how long it takes, it would not be over when the TRIP ends."""
+    file = a_day(NOON, ENTRY, decisions=(trip_starts(8), trip_ends(14)))
     found = checked(file)
     assert found.answer is Answer.UNDETERMINED
     assert [[each.unknown for each in case] for case in found.missing] == [
@@ -217,6 +219,30 @@ def test_a_fixed_end_alone_leaves_the_start_and_the_duration_unknown() -> None:
     said = report.as_text(file, found)
     assert "  1. visit can start at any time." in said
     assert "  2. visit takes 4 h or less." in said
+
+
+def test_a_search_sees_one_start_for_an_option_with_a_fixed_end() -> None:
+    """Whatever the planners can choose, a search plans with the latest start. It has a
+    fixed start and an exact duration to work with, and no window."""
+    for facts, start in (
+        ((lasts_as_chosen("visit", "PT1H", "PT3H"),), hour(11)),
+        ((any_time("visit"),), hour(12)),
+        ((within("visit", window(at(9), at(10, 30)), window(at(8), at(9))),), hour(10, 30)),
+    ):
+        terms = worst_case(a_day(*facts, NOON, ENTRY)).terms["visit"]
+        assert (terms.fixed_start, terms.free_start, terms.windows) == (start, False, ())
+        assert (terms.shortest, terms.longest) == (hour(12) - start, hour(12) - start)
+        assert terms.fixed_end == hour(12)
+    # With the end alone, the start that turns out well is one that the planners choose.
+    alone = a_day(NOON, ENTRY)
+    well = reference.with_these_at_best(alone, [Unknown("start", "visit")]).terms["visit"]
+    assert (well.fixed_start, well.fixed_end, well.chosen) == (hour(12), hour(12), (0, None))
+    assert worst_case(alone).terms["visit"].fixed_start is None
+    # Two fixed FACTs leave nothing to choose, and the check needs no end of its own.
+    for facts in ((starts_at("visit", 10),), (lasts("visit", "PT2H"),)):
+        terms = worst_case(a_day(*facts, NOON, ENTRY)).terms["visit"]
+        assert (terms.fixed_start, terms.shortest, terms.longest) == (hour(10), 7200, 7200)
+        assert (terms.fixed_end, terms.chosen) == (None, None)
 
 
 def test_the_start_and_the_duration_are_unknown_only_where_nothing_gives_them() -> None:
@@ -595,6 +621,17 @@ def test_the_time_of_a_fixed_end_is_on_the_clock_of_the_report() -> None:
     assert record(file, "visit-time") == "visit starts at 10:00 am (UTC-5) on Saturday 15 May 2027"
 
 
+def test_a_conflict_names_a_fixed_end_on_the_clock_of_the_report() -> None:
+    """The window is in May and the fixed end in November. No plan has a time, so the
+    records of the conflict are all that tell the report which offsets to name."""
+    file = a_day(within("visit", window(at(9), ends_by=at(11))), WINTER, ENTRY)
+    found = checked(file)
+    assert found.answer is Answer.INFEASIBLE
+    said = report.as_text(file, found)
+    assert "  visit-end: visit ends at 9:00 am (UTC-6) on Monday 15 November 2027" in said
+    assert "no earlier than 9:00 am (UTC-5) on Saturday 15 May 2027" in said
+
+
 def test_the_report_lists_a_length_that_follows_a_start_that_the_planners_choose() -> None:
     file = a_day(within("visit", window(at(9), at(10, 30))), NOON, ENTRY)
     found = checked(file)
@@ -652,6 +689,18 @@ def test_the_page_is_sent_the_offset_of_a_fixed_end_where_the_clocks_change() ->
     )
 
 
+def test_the_page_is_sent_the_offset_of_a_fixed_end_of_an_option_that_is_no_step() -> None:
+    """Nobody has to go to lunch, so it is no step. Its fixed end is the only time in
+    November that the page is sent."""
+    lunch = {**WINTER, "id": "lunch-end", "option": "lunch"}
+    file = a_day(starts_at("visit", 10), lasts("visit", "PT1H"), ENTRY, lunch)
+    sent = sent_for(file, checked(file))
+    visit, eaten = sent["options"]
+    assert [step["option"] for step in sent["steps"]] == ["visit"]
+    assert eaten["end"] == {"at": "2027-11-15T09:00:00", "offset": "UTC-6"}
+    assert visit["start"] == {"at": "2027-05-15T10:00:00", "offset": "UTC-5"}
+
+
 def test_the_card_says_who_chooses_the_start_of_an_option_with_a_fixed_end() -> None:
     theirs = {"shortest": 0, "longest": None, "contingent": False, "controllable": True}
     whenever = card(a_day(any_time("visit"), NOON, ENTRY))
@@ -703,8 +752,11 @@ def test_the_page_refuses_a_fixed_end_that_is_no_time() -> None:
         checked(a_day(starts_at("visit", 10), NOON, ENTRY)),
     )
     assert holds(sent)
-    sent["options"][0]["end"] = "12:00 pm"
-    assert not holds(sent)
+    for wrong in ("12:00 pm", {"at": "12:00 pm", "offset": None}, {"at": "2027-05-15T12:00"}):
+        sent["options"][0]["end"] = wrong
+        assert not holds(sent)
+    sent["options"][0]["end"] = None
+    assert holds(sent)
     del sent["options"][0]["end"]
     assert not holds(sent)
 
