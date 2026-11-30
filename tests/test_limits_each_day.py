@@ -267,7 +267,7 @@ def a_few_days(rng: Random) -> File:
         elif kind < 0.75:
             facts.append(any_time(name))
         else:
-            windows = []
+            windows: list[Any] = []
             for _ in range(rng.choice([1, 1, 2])):
                 day, hour = rng.choice([15, 16]), rng.choice([12, 22])
                 windows.append(window(at(hour, 0, day), at((hour + 4) % 24, 0, day + (hour > 19))))
@@ -320,7 +320,11 @@ def test_more_days_to_try_change_no_report(monkeypatch: pytest.MonkeyPatch) -> N
     rng = Random(20261143)
     files = [a_few_days(rng) for _ in range(120)]
     usual = [answers.check(file) for file in files]
-    monkeypatch.setattr(reference, "most_days_on", lambda counted: 15 * counted + 15)
+
+    def five_times_as_many(counted: int) -> int:
+        return 15 * counted + 15
+
+    monkeypatch.setattr(reference, "most_days_on", five_times_as_many)
     assert [answers.check(file) for file in files] == usual
 
 
@@ -373,7 +377,7 @@ def test_the_search_finds_a_day_whenever_trying_every_day_does() -> None:
     feasible = 0
     for _ in range(150):
         count = rng.choice([2, 3, 3, 4])
-        starts = []
+        starts: list[Any] = []
         for number in range(count):
             name = f"dinner-{number}"
             if rng.random() < 0.5:
