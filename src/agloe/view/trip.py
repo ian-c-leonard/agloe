@@ -1312,7 +1312,7 @@ def _the_options(
         end = said["end"]
         if end is not None:
             exact = cast("dict[str, object] | None", length)
-            if not _is_a_time(end) or start is None or windows or exact is None:
+            if not _is_a_time(end) or start is None or exact is None:
                 return None
             if exact["contingent"] or exact["controllable"]:
                 return None

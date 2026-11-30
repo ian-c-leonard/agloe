@@ -508,6 +508,7 @@ def test_the_page_takes_a_fixed_end_only_with_the_start_and_the_length_that_go_w
     assert not changed(start=None, any_time=True)
     # A time with its offset and one without never come in one TRIP.
     assert not changed(end={"at": "2027-05-15T12:00:00", "offset": "UTC-5"})
+    assert not changed(end={"at": "2027-05-15T12:00:00", "offset": "UTC+0"})
 
 
 def test_the_page_counts_the_seconds_to_a_fixed_end_across_a_change_of_the_clocks() -> None:
