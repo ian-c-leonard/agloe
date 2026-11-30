@@ -50,6 +50,7 @@ from tests.stories import (
 from tests.test_cross_check import QUARTER, random_trip
 from tests.test_objects import a_trip_with_objects
 from tests.test_view_calendar import sent_for, shown
+from tests.test_view_trip import holds
 from tests.test_windows import LUNCH, START, WITH_LUNCH, a_day, checked, hour, times
 
 ENTRY = cutoff("visit", "PT0S")
@@ -655,20 +656,41 @@ def test_a_step_of_a_length_that_the_planners_choose_has_no_later_end() -> None:
         assert left_to_the_world == {"visit": (on_the_day(11), on_the_day(13)), "lunch": lunch}
 
 
-def test_before_a_report_a_step_has_no_end_where_the_planners_choose_its_length() -> None:
+def test_before_a_report_a_step_is_drawn_from_the_range_that_the_file_states() -> None:
     """The page draws the OPTIONs that a LOCK names before any report, at the times the FILE
-    states. The FILE states the start of the visit and leaves its length to the planners,
-    so it states no end. A range that leaves one length only states the end."""
+    states. The visit starts at 10:00 am. It ends after the least time it can take, and the
+    step says how late it can end where the FILE states a longest value."""
 
-    def end_of_the_visit(stated: Any) -> object:
+    def ends(stated: Any) -> tuple[object, object]:
         file = a_day(stated, starts_at("visit", 10), ENTRY)
         sent = cast("dict[str, Any]", shown(file))
+        assert holds(sent)
         (step,) = sent["steps"]
-        assert (step["option"], step["latest"]) == ("visit", None)
-        return step["end"]
+        assert step["option"] == "visit"
+        return step["end"], step["latest"]
 
-    for stated in (chosen("PT1H", "PT3H"), chosen("PT1H"), chosen(longest="PT3H")):
-        assert end_of_the_visit(stated) is None
-    eleven = {"at": "2027-05-15T11:00:00", "offset": None}
-    assert end_of_the_visit(chosen("PT1H", "PT1H")) == eleven
-    assert end_of_the_visit(lasts("visit", "PT1H")) == eleven
+    def on_the_day(hours: int) -> dict[str, object]:
+        return {"at": f"2027-05-15T{hours}:00:00", "offset": None}
+
+    assert ends(chosen("PT1H", "PT3H")) == (on_the_day(11), on_the_day(13))
+    assert ends(chosen("PT1H")) == (on_the_day(11), None)
+    assert ends(chosen(longest="PT3H")) == (on_the_day(10), on_the_day(13))
+    assert ends(chosen("PT1H", "PT1H")) == (on_the_day(11), None)
+    # A range in which the world decides is drawn the same way.
+    assert ends(lasts_between("visit", "PT1H", "PT3H")) == (on_the_day(11), on_the_day(13))
+    assert ends(lasts("visit", "PT1H")) == (on_the_day(11), None)
+
+
+def test_a_step_of_a_plan_has_no_later_end_where_the_planners_choose_its_length() -> None:
+    """The plan has chosen the length. So the page refuses a later end on that step, and
+    takes one where there is no plan."""
+    file = a_day(chosen("PT1H", "PT3H"), starts_at("visit", 10), ENTRY)
+    one_o_clock = {"at": "2027-05-15T13:00:00", "offset": None}
+    planned = sent_for(file, checked(file))
+    assert holds(planned)
+    assert planned["steps"][0]["latest"] is None
+    planned["steps"][0]["latest"] = one_o_clock
+    assert not holds(planned)
+    before = cast("dict[str, Any]", shown(file))
+    assert before["steps"][0]["latest"] == one_o_clock
+    assert holds(before)

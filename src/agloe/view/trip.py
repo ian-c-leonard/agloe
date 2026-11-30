@@ -927,9 +927,10 @@ def _named_by_a_lock(file: File) -> list[_Step]:
     """The OPTIONs that a LOCK names, each with the PERSONs that its LOCKs name.
 
     Each is at the time the FILE states, and ends after the least time it can take, as a step
-    of an ITINERARY does. Where the planners choose how long it takes, the FILE states no
-    end, unless the range leaves one length only. Those with a time come first, in the order
-    of their starts. Those with none follow. OPTIONs that are level keep the FILE's order.
+    of an ITINERARY does. It says how late it can end where the FILE states a longer value
+    too: the longest of a range in which the world decides, or in which the planners choose.
+    Those with a time come first, in the order of their starts. Those with none follow.
+    OPTIONs that are level keep the FILE's order.
     """
     persons: dict[str, set[str]] = {}
     for lock in file.locks:
@@ -941,9 +942,9 @@ def _named_by_a_lock(file: File) -> list[_Step]:
         stated, length = file.start(option.id), file.duration(option.id)
         start = None if stated is None else stated.at
         end = latest = None
-        open_end = length is not None and length.controllable and length.longest != length.shortest
-        if start is not None and length is not None and not open_end:
-            least, most = length.in_a_plan()
+        if start is not None and length is not None:
+            least = length.shortest
+            most = least if length.longest is None else length.longest
             end = start + least
             latest = start + most if most > least else None
         takers = tuple(persons[option.id])
@@ -1192,12 +1193,13 @@ def holds(trip: object) -> bool:
             _is_a_step(step, persons, places, days, planned, until is not None) for step in steps
         )
         # Each step that is an OPTION is one of the OPTIONs of the FILE, and each that is a
-        # WAY which the FILE lists is one of its WAYs. A step can end later than it is drawn
-        # only where the world decides its length: not where the planners choose it.
+        # WAY which the FILE lists is one of its WAYs. A step of an ITINERARY can end later
+        # than it is drawn only where the world decides its length: where the planners
+        # choose it, the ITINERARY has chosen.
         and all(
             (step["option"] is None or step["option"] in options)
             and (step["way"] is None or step["way"] in ways)
-            and (step["latest"] is None or step["option"] not in chosen)
+            and (step["latest"] is None or step["option"] not in chosen or not planned)
             for step in cast("list[dict[str, object]]", steps)
         )
         and _are_wants(sent["wants"], persons, places, options)
