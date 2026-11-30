@@ -454,6 +454,33 @@ def test_a_trip_on_more_days_than_the_solver_cuts_time_into_gets_the_same_report
     assert found.itinerary[1].start == instant(later)
 
 
+def test_the_days_to_try_start_from_the_plain_day_then_go_on_then_back() -> None:
+    """An OPTION can start from Thursday to Sunday, and the plain timing puts it on Friday
+    evening. The days to try are Friday, then Saturday and Sunday, then Thursday."""
+    zone = "America/Chicago"
+    pieces = reference._days_to_start_on(  # pyright: ignore[reportPrivateUsage]
+        zone, instant(at(12, 0, 13)), instant(at(20, 0, 16)), instant(at(18, 0, 14)), 5
+    )
+    midnight = [instant(at(0, 0, day)) for day in (14, 15, 16)]
+    assert pieces == [
+        (midnight[0], midnight[1] - 1),
+        (midnight[1], midnight[2] - 1),
+        (midnight[2], instant(at(20, 0, 16))),
+        (instant(at(12, 0, 13)), midnight[0] - 1),
+    ]
+    # No more than so many days each way.
+    (first, *rest) = reference._days_to_start_on(  # pyright: ignore[reportPrivateUsage]
+        zone, None, None, instant(at(18, 0, 14)), 2
+    )
+    assert at_local(first[0] or 0) == "14 00:00"
+    assert [at_local(each[0] or 0) for each in rest] == [
+        "15 00:00",
+        "16 00:00",
+        "13 00:00",
+        "12 00:00",
+    ]
+
+
 # Where the date changes.
 
 ODD_CLOCKS = [
