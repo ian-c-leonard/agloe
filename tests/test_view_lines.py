@@ -1703,7 +1703,9 @@ def test_the_lines_of_chosen_lengths_are_tied_only_where_the_words_and_the_json_
     # The words hold the heading twice, the heading for one length, or a line too few.
     part = f"{LENGTHS}\n  1 h for Museum visit\n  1 h for Lunch in the park\n"
     assert words.count(part) == 1
-    assert tied({"text": words.replace(part, f"{part}\n{part}")}) == untied
+    # With the heading twice, no line under either is tied.
+    (twice,) = lines_of([{**asked, "text": words.replace(part, f"{part}\n{part}")}])
+    assert [line["about"] for line in twice if line["text"].startswith("  1 h for ")] == [[]] * 4
     one = part.replace(LENGTHS, ONE_LENGTH)
     assert tied({"text": words.replace(part, one)}) == untied
     assert tied({"text": words.replace(part, f"{LENGTHS}\n  1 h for Museum visit\n")}) == [[]]

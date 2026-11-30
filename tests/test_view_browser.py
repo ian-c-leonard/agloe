@@ -1298,6 +1298,12 @@ def test_the_line_of_a_length_that_the_planners_choose_is_a_line_of_its_step(
         visit.hover()
         found = lit(page, marks=["Museum visit"], options=["Museum visit"])
         assert "1 h for Museum visit" in [row.strip() for row in found["rows"]]
+        # So does the mark of the visit on the calendar.
+        page.locator("#report-heading").hover()
+        lit(page, marks=[], options=[])
+        page.locator("#calendar .mark", has_text="Museum visit").hover()
+        found = lit(page, marks=["Museum visit"], options=["Museum visit"])
+        assert "1 h for Museum visit" in [row.strip() for row in found["rows"]]
 
 
 def test_the_page_shows_a_decision_that_is_undone_and_ties_its_line(chromium: Browser) -> None:
