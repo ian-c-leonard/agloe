@@ -215,7 +215,7 @@ def test_an_end_of_the_trip_asks_nothing_of_a_holder_at_zero() -> None:
 
 def test_a_report_says_nothing_of_a_limit_that_limits_nobody() -> None:
     """Other WAYs and another OPTION count toward a limit that is a must for somebody. A
-    limit whose holders are all at 0 changes no word of a report."""
+    limit whose holders are all at 0 adds nothing to what a report says of them."""
     nobody = only_at_zero(at_most(2, "museum"), "sam")
     # Sam is LOCKed into a museum in town and a boat on the river, and the FILE lists no way
     # between the two.
@@ -267,7 +267,9 @@ def with_some_at_zero(rng: Random, file: File) -> File:
     Each WANT that an OPTION can deliver loses each must and each must-not one time in four:
     that PERSON is at 0 instead. So some WANTs have nobody but holders at 0. Then each WANT
     that an OPTION can deliver gets a limit four times in five, of one or two times, for one
-    or more PERSONs. A limit holds each of the others at 0 half the time.
+    or more PERSONs. A limit holds each of the others at 0 half the time. One limit in five
+    is a must for nobody: all its holders are at 0. Half the FILEs get a WANT to end the TRIP
+    at some PLACE that is a must for nobody too.
     """
     people = [person.id for person in file.persons]
     wants: list[Want] = []
@@ -293,20 +295,31 @@ def with_some_at_zero(rng: Random, file: File) -> File:
             )
             limit = AtMost(rng.choice([1, 1, 2]), want.id)
             name = f"few-{want.id}"
+            if rng.random() < 0.2:
+                holders, others = (), holders
             limits.append(Want(name, name, holders, (), None, limit, others))
+    if rng.random() < 0.5:
+        place = rng.choice(file.places).id
+        some = tuple(rng.sample(people, rng.randrange(1, len(people) + 1)))
+        limits.append(Want("idle-end", "idle-end", (), (), place, None, some))
     return replace(file, wants=(*wants, *limits))
 
 
 def with_nobody_at_zero(file: File) -> File:
-    """The same FILE with each holder at 0 left out."""
-    return replace(file, wants=tuple(replace(want, indifferent=()) for want in file.wants))
+    """The same FILE with each holder at 0 left out.
+
+    A WANT about the whole ITINERARY that is then a must for nobody is left out with them:
+    no FACT and no other WANT names it.
+    """
+    kept = [want for want in file.wants if want.delivered or want.musts]
+    return replace(file, wants=tuple(replace(want, indifferent=()) for want in kept))
 
 
 def test_both_checkers_agree_on_trips_with_holders_at_zero() -> None:
     rng = Random(20261141)
     answered: set[Answer] = set()
-    at_zero = nobody_must = counted = conflicts = 0
-    for number in range(600):
+    at_zero = nobody_must = counted = conflicts = idle = 0
+    for number in range(1000):
         plain = random_trip(
             rng,
             0.15,
@@ -321,7 +334,10 @@ def test_both_checkers_agree_on_trips_with_holders_at_zero() -> None:
         found = answers.check(file)
         assert compiler.check(file) == found
         # A holder at 0 is asked nothing: the report is that of the FILE without them.
-        assert answers.check(with_nobody_at_zero(file)) == found
+        without = with_nobody_at_zero(file)
+        assert answers.check(without) == found
+        assert compiler.check(without) == found
+        idle += len(without.wants) < len(file.wants)
         answered.add(found.answer)
         at_zero += any(want.indifferent for want in file.wants)
         free = {
@@ -342,12 +358,14 @@ def test_both_checkers_agree_on_trips_with_holders_at_zero() -> None:
             assert is_one_conflict(file, found.conflict)
             conflicts += 1
     assert answered == set(Answer)
-    # Of the 600 trips, 343 have a holder at 0. In 127 nobody must have some WANT or must
-    # not have it, in 103 a limit counts such a WANT, and 12 conflicts hold such a limit.
-    assert at_zero > 300
-    assert nobody_must > 100
-    assert counted > 80
-    assert conflicts > 8
+    # Of the 1,000 trips, 823 have a holder at 0. In 206 nobody must have some WANT or must
+    # not have it, in 127 a limit counts such a WANT, and 6 conflicts hold such a limit. 600
+    # have a WANT about the whole ITINERARY that is a must for nobody.
+    assert at_zero > 750
+    assert nobody_must > 170
+    assert counted > 100
+    assert conflicts > 3
+    assert idle > 500
 
 
 # The words.
@@ -356,7 +374,7 @@ def test_both_checkers_agree_on_trips_with_holders_at_zero() -> None:
 def test_the_report_says_who_does_not_mind_a_want_that_it_names() -> None:
     held = must("museum", "alex", indifferent=("sam",))
     file = a_day(*EVERY, locks=in_each("alex", "art"), wants=(held,))
-    assert "  museum: museum is a must for alex, and sam does not mind" in report.as_text(
+    assert "  museum: museum is a must for alex; sam does not mind" in report.as_text(
         file, checked(file)
     )
     both = also_at_zero(must("museum", "alex", never=("sam",)), "jo", "kim")
@@ -366,14 +384,23 @@ def test_the_report_says_who_does_not_mind_a_want_that_it_names() -> None:
         timed += [starts_at(name, hour), lasts(name, "PT1H"), cutoff(name, "PT0S")]
     file = trip(["alex", "sam", "jo", "kim"], ["town"], options, [*timed, *EVERY], [], wants=[both])
     assert (
-        "  museum: museum is a must for alex and a must-not for sam, and jo and kim do not mind"
+        "  museum: museum is a must for alex and a must-not for sam; jo and kim do not mind"
+    ) in report.as_text(file, checked(file))
+    # What a WANT about the whole ITINERARY asks stays beside those of whom it asks it.
+    each = also_at_zero(at_most(1, "museum", "alex", "kim"), "jo")
+    file = trip(
+        ["alex", "sam", "jo", "kim"], ["town"], options, [*timed, *EVERY], [], wants=[both, each]
+    )
+    assert (
+        "  few-museum: few-museum is a must for alex and kim: each to take part in at most 1"
+        " OPTION that SATISFIES museum; jo does not mind"
     ) in report.as_text(file, checked(file))
     limit = also_at_zero(at_most(2, "museum", "sam"), "alex")
     file = a_day(*EVERY, locks=in_each("sam", "art"), wants=(SAM_DOES_NOT_MIND, limit))
     said = report.as_text(file, checked(file))
     assert (
-        "  few-museum: few-museum is a must for sam, and alex does not mind: to take part in at"
-        " most 2 OPTIONs that SATISFY museum"
+        "  few-museum: few-museum is a must for sam: to take part in at most 2 OPTIONs that"
+        " SATISFY museum; alex does not mind"
     ) in said
     # The plan relies on no WANT that nobody must have or must not have.
     assert "  museum:" not in said

@@ -2030,10 +2030,11 @@ def _musts(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]])
 
 
 def _limits(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]]) -> list[Broken]:
-    """Every limit is kept: no holder takes part in more OPTIONs that SATISFY the named WANT.
+    """Every limit is kept: nobody for whom it is a must takes part in more OPTIONs that
+    SATISFY the named WANT.
 
     Where nobody knows whether an OPTION SATISFIES that WANT, it counts. Each OPTION counts
-    once, and only for a holder who takes part in it. Another OPTION for the named WANT,
+    once, and only for such a PERSON who takes part in it. Another OPTION for the named WANT,
     outside the FILE, is not counted: a PERSON takes part in it only where no listed OPTION
     meets their must, and then it is their one, which every limit allows. One Broken for
     each WANT with a limit, naming every holder who is over it in the FILE's order.

@@ -123,7 +123,7 @@ def test_a_file_with_no_start_and_no_end_leaves_no_room_for_travel_at_the_ends()
     far = [moves("far-0", "p27", "p26"), moves("far-1", "p26", "p27")]
     ways = [way_between(f"w{number}", f"p{number}", f"p{number + 1}") for number in range(27)]
     facts = [takes(each["id"], "PT1M") for each in ways]
-    facts.append(takes("long", "PT770000000H"))
+    facts.append(takes("long", "PT800000000H"))
     for minute, each in enumerate(locked):
         facts.append(starts_at(each["id"], 9, minute))
     for each in far:
@@ -136,6 +136,12 @@ def test_a_file_with_no_start_and_no_end_leaves_no_room_for_travel_at_the_ends()
     found = answers.check(file, compiler.shown, compiler.works, compiler.can_work)
     assert found.answer is Answer.FEASIBLE
     assert len(found.itinerary) == 21
+    # Sam does not mind ending the TRIP at the first PLACE. That WANT asks nothing of Sam, so
+    # it gives no path an end, and the solver leaves no room for travel there either.
+    holders = [{"person": "sam", "degree": 0}]
+    ending = {"id": "end", "name": "end", "itinerary": {"ends_at": "p0"}, "holders": holders}
+    file = trip(["sam"], places, [*locked, *far], facts, locks, ways=[*ways, long], wants=[ending])
+    assert answers.check(file, compiler.shown, compiler.works, compiler.can_work) == found
 
 
 def test_many_visits_nobody_has_to_make_do_not_stop_the_reference_checkers_search() -> None:

@@ -2209,17 +2209,17 @@ def _record(file: File, clock: Clock, record: str) -> str:
             if persons
         ]
         asked = f"{_want(file, found.id)} is {' and '.join(said)}"
-        if found.indifferent:
-            # The holders at 0. A report names a WANT that somebody must have or must not
-            # have, so these come after those.
-            do = "does" if len(found.indifferent) == 1 else "do"
-            asked += f", and {_people(file, found.indifferent)} {do} not mind"
         if found.at_most is not None:
             each = "each " if len(found.musts) > 1 else ""
-            return f"{asked}: {each}to take part in {_limit(file, found.at_most)}"
-        if found.ends_at is None:
-            return asked
-        return f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"
+            asked = f"{asked}: {each}to take part in {_limit(file, found.at_most)}"
+        elif found.ends_at is not None:
+            asked = f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"
+        if found.indifferent:
+            # The holders at 0. A report names a WANT that somebody must have or must not
+            # have, so these come last, after what the WANT asks of those.
+            do = "does" if len(found.indifferent) == 1 else "do"
+            asked += f"; {_people(file, found.indifferent)} {do} not mind"
+        return asked
     if isinstance(found, Complete):
         places = _names(file.places)
         first = clock.day(found.earliest)
