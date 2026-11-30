@@ -177,8 +177,9 @@ def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
     """Whether any ITINERARY works in some best case of what is left of a FILE.
 
     The best cases differ only in the pairs that are left open: whether an OPTION SATISFIES a
-    WANT that is a must for one PERSON and a must-not for another. The solver chooses that
-    for each pair, with the plan. So one question takes one model at most, however many
+    WANT that is a must for one PERSON and a must-not for another, or that a limit counts.
+    The solver chooses that for each pair, with the plan. So one question takes one model
+    at most, however many
     pairs are open. The reference checker then checks the plan in the best case the solver
     chose.
 
@@ -315,7 +316,7 @@ def _have_to_take(
             have_to.setdefault(person, set()).add(position[lock.option])
     might = world.satisfies | frozenset(open_pairs)
     for want in file.wants:
-        if want.ends_at is not None or not want.musts:
+        if not want.delivered or not want.musts:
             continue
         able = [index for option, index in position.items() if (option, want.id) in might]
         if len(able) == 1:
@@ -1775,11 +1776,48 @@ class _Search:
                         model.add_implication(here, does)
                         met.append(here)
                     model.add_bool_or(met)
+        self._keep_to_the_limits()
         return meets
 
+    def _keep_to_the_limits(self) -> None:
+        """Every limit is kept: no holder takes part in more OPTIONs that SATISFY the named WANT.
+
+        An OPTION counts where it SATISFIES that WANT or nobody knows. An OPTION of an open
+        pair counts where the solver chooses that it SATISFIES the WANT. Another OPTION for
+        the WANT, outside the FILE, is not counted: it is at most the holder's one.
+        """
+        model, file, world = self.model, self.file, self.world
+        for want in file.wants:
+            if want.at_most is None:
+                continue
+            counted = want.at_most.of
+            options = list(enumerate(file.options))
+            might = [
+                index for index, option in options if (option.id, counted) in world.might_satisfy
+            ]
+            open_here = [
+                (index, self.does[option.id, counted])
+                for index, option in options
+                if (option.id, counted) in self.does
+            ]
+            for number, person in enumerate(file.persons):
+                if person.id not in want.musts:
+                    continue
+                takes = self.takes[number]
+                times: list[cp_model.IntVar] = [takes[index] for index in might]
+                for index, does in open_here:
+                    both = model.new_bool_var(f"{person.id} counts {index} toward {want.id}")
+                    model.add_bool_or([takes[index].negated(), does.negated(), both])
+                    times.append(both)
+                if len(times) > want.at_most.times:
+                    model.add(sum(times) <= want.at_most.times)
+
     def _delivered(self) -> list[Want]:
-        """The WANTs about something an OPTION can deliver. The path settles the others."""
-        return [want for want in self.file.wants if want.ends_at is None]
+        """The WANTs about something an OPTION can deliver.
+
+        The path settles a WANT about where the TRIP ends, and a limit has its own rule.
+        """
+        return [want for want in self.file.wants if want.delivered]
 
     def _lay_out_path(self, number: int) -> None:
         """One PERSON's path: a circuit through the OPTIONs they do.

@@ -17,10 +17,15 @@ import { whoIsIn } from "./who.js";
 /**
  * For whom a WANT is a must, and for whom a must-not. A WANT about where the TRIP ends says
  * what it asks of its holders: another WANT can ask other PERSONs to end somewhere else. It
- * is a must for each of them.
+ * is a must for each of them. So is a WANT that sets a limit: it says how many OPTIONs at
+ * most, and names the WANT that it counts, as the report does.
  */
-function holdsOf(want, name, place) {
+function holdsOf(want, name, place, called) {
   if (want.ends_at !== null) return `${listed(want.musts.map(name))} must end the TRIP at ${place(want.ends_at)}.`;
+  if (want.at_most !== null) {
+    const options = want.at_most.times === 1 ? "1 OPTION that SATISFIES" : `${want.at_most.times} OPTIONs that SATISFY`;
+    return `${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}take part in at most ${options} ${called(want.at_most.of)}.`;
+  }
   const said = [];
   if (want.musts.length) said.push(`A must for ${listed(want.musts.map(name))}.`);
   if (want.must_nots.length) said.push(`A must-not for ${listed(want.must_nots.map(name))}.`);
@@ -32,7 +37,7 @@ function holdsOf(want, name, place) {
  * says that an OPTION SATISFIES the WANT where the FILE names none that does.
  */
 function wholeOf(want) {
-  if (want.ends_at !== null) return null;
+  if (want.ends_at !== null || want.at_most !== null) return null;
   const some = want.options.some((option) => option.degree > 0);
   if (want.complete !== null) return some ? "The FILE states every OPTION that SATISFIES it." : "The FILE states every OPTION that SATISFIES it, and it names none.";
   if (some) return "Other OPTIONs may SATISFY it too: the FILE does not say that these are all.";
@@ -60,13 +65,14 @@ export function wants(trip, report = null, stated = null) {
   const person = new Map(trip.persons.map((each) => [each.id, each.name]));
   const place = new Map(trip.places.map((each) => [each.id, each.name]));
   const name = (id) => person.get(id);
+  const called = new Map(trip.wants.map((each) => [each.id, each.name]));
   const who = whoIsIn(trip);
   const marked = marksBy(report, stated);
   const shown = trip.wants.map((want) => ({
     id: want.id,
     name: want.name,
-    holds: holdsOf(want, name, (id) => place.get(id)),
-    ends: want.ends_at === null ? null : "It is about the whole ITINERARY: no OPTION delivers it.",
+    holds: holdsOf(want, name, (id) => place.get(id), (id) => called.get(id)),
+    ends: want.ends_at === null && want.at_most === null ? null : "It is about the whole ITINERARY: no OPTION delivers it.",
     whole: wholeOf(want),
     // A WANT's own records: itself, and the FACT that the FILE states every OPTION for it.
     ...marked([want.id, ...(want.complete === null ? [] : [want.complete])], (need) => need.want === want.id, "The report names this WANT in what the FILE does not say."),

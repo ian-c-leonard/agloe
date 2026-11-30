@@ -97,25 +97,27 @@ class WayBothWays(TypedDict):
     between: list[Id]
 
 
-class Ending(TypedDict):
-    ends_at: Id
-
-
 class Holder(TypedDict):
     person: Id
     degree: Literal[10, -10]
 
 
-class Want(TypedDict):
-    id: Id
-    name: Name
-    itinerary: NotRequired[Ending]
-    holders: list[Holder]
-
-
 class Range(TypedDict):
     shortest: Length
     longest: Length
+
+
+class Ending(TypedDict):
+    ends_at: Id
+
+
+class Limit(TypedDict):
+    times: int
+    of: Id
+
+
+class Limiting(TypedDict):
+    at_most: Limit
 
 
 class RangeWithAnEnd(TypedDict):
@@ -448,6 +450,13 @@ class Lock(TypedDict):
     id: Id
     lock: Id
     persons: list[Id]
+
+
+class Want(TypedDict):
+    id: Id
+    name: Name
+    itinerary: NotRequired[Ending | Limiting]
+    holders: list[Holder]
 
 
 class StartInAWindow(TypedDict):

@@ -41,6 +41,7 @@ from agloe.answers import (
     with_no_terms,
 )
 from agloe.file import (
+    AtMost,
     Booking,
     Cap,
     Complete,
@@ -525,6 +526,14 @@ def _to_buy(file: File, report: Report) -> dict[tuple[str, str, str | None, bool
     return buyers
 
 
+def _limit(file: File, limit: AtMost) -> str:
+    """What a limit allows, in words: at most 2 OPTIONs that SATISFY a museum visit."""
+    options = (
+        "1 OPTION that SATISFIES" if limit.times == 1 else f"{limit.times} OPTIONs that SATISFY"
+    )
+    return f"at most {options} {_want(file, limit.of)}"
+
+
 def _ends_with_their_other_fact(file: File, records: tuple[str, ...]) -> list[tuple[str, str]]:
     """Each fixed end among the records of a conflict, with the other FACT of the two.
 
@@ -966,11 +975,17 @@ def as_text(file: File, report: Report) -> str:
                 " right where they need one"
             )
             lines += ["", f"{helps}."]
+            # A WAY that is found can stand for an OPTION, and that OPTION can SATISFY a WANT:
+            # then it counts toward a limit on that WANT like any other.
+            limited = any(want.at_most is not None for want in file.wants)
             if any(want.must_nots for want in file.wants):
+                over = ", and put them over no limit" if limited else ""
                 lines[-1] = (
                     f"{helps}, and only if they SATISFY nothing that is a must-not for a PERSON"
-                    " who takes them."
+                    f" who takes them{over}."
                 )
+            elif limited:
+                lines[-1] = f"{helps}, and only if they put no PERSON who takes them over a limit."
             if file.capabilities:
                 lines[-1] += " The PERSONs who take them have to meet whatever they require."
         if report.plans:
@@ -1000,6 +1015,8 @@ def as_text(file: File, report: Report) -> str:
                 "Another OPTION helps only if the PERSON it is for can take part in it and still"
                 " do everything else the trip asks of them.",
             ]
+            if any(want.at_most is not None for want in file.wants):
+                lines[-1] += " It counts toward each limit of theirs on what it SATISFIES."
             most = max(
                 sum(needed.unknown.what == "another option" for needed in enough)
                 for enough in report.missing
@@ -1148,7 +1165,9 @@ def _clash(file: File, bet: Bet) -> str:
         does = f"take part in {_name(file, lock.option)}"
     else:
         want = next(each for each in file.wants if each.id == bet.record)
-        if want.ends_at is None:
+        if want.at_most is not None:
+            does = f"keep to {_limit(file, want.at_most)}"
+        elif want.ends_at is None:
             does = f"take part in an OPTION that SATISFIES {_want(file, want.id)}"
         else:
             does = f"end the TRIP at {_names(file.places)[want.ends_at]}"
@@ -2190,6 +2209,9 @@ def _record(file: File, clock: Clock, record: str) -> str:
             if persons
         ]
         asked = f"{_want(file, found.id)} is {' and '.join(said)}"
+        if found.at_most is not None:
+            each = "each " if len(found.musts) > 1 else ""
+            return f"{asked}: {each}to take part in {_limit(file, found.at_most)}"
         if found.ends_at is None:
             return asked
         return f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"

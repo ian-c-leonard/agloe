@@ -555,6 +555,7 @@ def test_the_wants_of_the_file_are_sent_with_the_options_that_satisfy_each() -> 
             "musts": ["alex"],
             "must_nots": [],
             "ends_at": None,
+            "at_most": None,
             # The FILE does not say that these are all the OPTIONs that SATISFY it.
             "complete": None,
             # Each OPTION that a FACT says SATISFIES the WANT or does not, in the FILE's order
@@ -1069,6 +1070,7 @@ def test_a_want_about_where_the_trip_ends_names_the_place() -> None:
         "musts": ["alex", "sam"],
         "must_nots": [],
         "ends_at": "denver",
+        "at_most": None,
         "complete": None,
         "options": [],
     }
@@ -2158,6 +2160,7 @@ WANT: dict[str, Any] = {
     "musts": ["alex"],
     "must_nots": ["sam"],
     "ends_at": None,
+    "at_most": None,
     "complete": "every-bed",
     "options": [{"option": "night", "name": "night", "degree": 8, "record": "night-is-a-bed"}],
 }
