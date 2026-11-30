@@ -331,6 +331,9 @@ def test_the_page_is_sent_who_does_not_mind_and_says_so() -> None:
     museum, few = sent["wants"]
     assert (museum["musts"], museum["must_nots"], museum["indifferent"]) == (["alex"], [], ["sam"])
     assert few["indifferent"] == []
+    # The PERSONs come in the order of the FILE, which is Sam and then Alex.
+    other = a_day(*EVERY, wants=(does_not_mind("museum", "alex", "sam"),))
+    assert sent_for(other, checked(other))["wants"][0]["indifferent"] == ["sam", "alex"]
 
     def said() -> list[str]:
         assert holds(sent)
@@ -341,7 +344,7 @@ def test_the_page_is_sent_who_does_not_mind_and_says_so() -> None:
         "A must for alex. sam does not mind.",
         "sam must take part in at most 2 OPTIONs that SATISFY museum.",
     ]
-    # The PERSONs come in the order of the FILE, and several do not mind.
+    # Several do not mind.
     museum.update(musts=[], indifferent=["sam", "alex"])
     few.update(musts=["sam"], indifferent=["alex"])
     assert said() == [
