@@ -975,10 +975,17 @@ def as_text(file: File, report: Report) -> str:
                 " right where they need one"
             )
             lines += ["", f"{helps}."]
+            limited = any(want.at_most is not None for want in file.wants)
             if any(want.must_nots for want in file.wants):
+                counts = " and nothing that a limit of theirs counts" if limited else ""
                 lines[-1] = (
                     f"{helps}, and only if they SATISFY nothing that is a must-not for a PERSON"
-                    " who takes them."
+                    f" who takes them{counts}."
+                )
+            elif limited:
+                lines[-1] = (
+                    f"{helps}, and only if they SATISFY nothing that a limit of a PERSON who"
+                    " takes them counts."
                 )
             if file.capabilities:
                 lines[-1] += " The PERSONs who take them have to meet whatever they require."
