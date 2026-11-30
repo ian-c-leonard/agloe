@@ -1729,8 +1729,8 @@ def _asked_by_a_lock(file: File) -> tuple[frozenset[Unknown], list[tuple[frozens
         if isinstance(fact, Booking) and fact.paid is None and file.caps:
             asked.add(Unknown("charged", fact.option, about=fact.id))
     for lock in file.locks:
-        # With a fixed end, the duration gives the start as well: no set has to hold the start.
-        if file.start(lock.option) is None and file.end(lock.option) is None:
+        # A fixed end and an exact duration give the start: then no set has to hold it.
+        if file.start_given(lock.option) is None:
             asked.add(Unknown("start", lock.option))
         locked.setdefault(lock.option, set()).update(lock.persons)
     for option, persons in locked.items():
@@ -1854,7 +1854,10 @@ def _beyond(file: File) -> int:
     and a fixed end.
     """
     fixed = [moment for fact in file.facts if isinstance(fact, Start) for moment in fact.times()]
+    # A fixed end is a fixed time, and so is the start that it gives with an exact duration.
     fixed += [fact.at for fact in file.facts if isinstance(fact, End)]
+    given = [file.start_given(option.id) for option in file.options]
+    fixed += [start.at for start in given if start is not None and start.at is not None]
     fixed += [bound.at for bound in (file.trip_start(), file.trip_end()) if bound is not None]
     for fact in file.facts:
         if isinstance(fact, Complete):

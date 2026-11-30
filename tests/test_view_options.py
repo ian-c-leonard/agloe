@@ -511,4 +511,5 @@ def test_every_example_shows_its_options_in_the_words_of_the_report() -> None:
                 else:
                     assert ": nobody has to be at " in words, name
     assert min(starts, lengths, margins) > 20
-    assert ends >= 4
+    # Two examples state a fixed end.
+    assert ends >= 2

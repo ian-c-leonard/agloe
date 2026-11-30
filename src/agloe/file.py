@@ -223,8 +223,8 @@ class Duration:
 class End:
     """A FACT: the OPTION ends at exactly this time.
 
-    An OPTION ends at its start plus its duration. So a FILE states the start or the
-    duration with a fixed end, or neither, and never both: either one gives the other.
+    An OPTION ends at its start plus its duration. So a fixed end stands in for one of the
+    two: a FILE states a fixed start with it, or an exact duration, and the other follows.
     """
 
     id: str
@@ -720,8 +720,7 @@ class File:
         its end less that duration: a fixed start, which the FACT about the end states.
         """
         start, duration, end = self.start(option), self.duration(option), self.end(option)
-        exact = duration is not None and not duration.controllable and not duration.contingent
-        if start is None and end is not None and duration is not None and exact:
+        if start is None and end is not None and duration is not None:
             return Start(end.id, option, end.at - duration.shortest)
         return start
 
@@ -729,14 +728,11 @@ class File:
         """How long this OPTION or WAY takes as the FILE gives it, or None where it gives none.
 
         That is the FACT about its duration, where the FILE states one. With a fixed end
-        and a fixed start, an OPTION takes the time from one to the other. With a fixed end
-        and a start that the planners choose, they choose its duration with it. Either is
-        a duration that the FACT about the end states.
+        and a fixed start, an OPTION takes the time from one to the other: an exact
+        duration, which the FACT about the end states.
         """
         start, duration, end = self.start(option), self.duration(option), self.end(option)
-        if duration is None and end is not None and start is not None:
-            if start.at is None:
-                return Duration(end.id, option, 0, None, contingent=False, controllable=True)
+        if duration is None and end is not None and start is not None and start.at is not None:
             return Duration(end.id, option, end.at - start.at, end.at - start.at, contingent=False)
         return duration
 
@@ -1987,21 +1983,18 @@ def load(document: object) -> File:
             problems.append(f"{where}: another FACT already states this about {fact['option']}")
         stated.add((fact["option"], type(made)))
         facts.append(made)
-    # An OPTION ends at its start plus its duration. So with a fixed end the FILE states
-    # one of the two at most, and the world decides neither.
+    # An OPTION ends at its start plus its duration. So a fixed end stands in for one of
+    # the two: the FILE states a fixed start with it, or an exact duration, and not both.
     starts = {fact.option: fact for fact in facts if isinstance(fact, Start)}
     lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
     for where, end in fixed_ends:
         start, lasts = starts.get(end.option), lengths.get(end.option)
-        if start is not None and lasts is not None:
+        fixed = start is not None and start.at is not None
+        exact = lasts is not None and not lasts.contingent and not lasts.controllable
+        if not (fixed and lasts is None) and not (exact and start is None):
             problems.append(
-                f"{where}: {end.option} has a fixed end, so the FILE states its start or its"
-                " duration and not both"
-            )
-        elif lasts is not None and lasts.contingent:
-            problems.append(
-                f"{where}: {end.option} has a fixed end and a CONTINGENT duration, so nobody"
-                " could say when it starts"
+                f"{where}: {end.option} has a fixed end, so the FILE states one more thing"
+                " about its time: a fixed start or an exact duration"
             )
         elif start is not None and start.at is not None and end.at < start.at:
             problems.append(f"{where}: the fixed end is before the fixed start")

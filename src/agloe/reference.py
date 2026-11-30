@@ -176,12 +176,6 @@ class Terms:
     a search plans with. The check of an ITINERARY reads the length that each step has: the
     third CONSTRAINT holds it against ``chosen``, and every other CONSTRAINT counts with the
     end of the step.
-
-    ``fixed_end`` is set where the OPTION has a fixed end and the planners choose its start
-    or its duration. A later start is never harder there, so ``fixed_start`` is the latest
-    start that the FILE allows, and a search plans with that. The check of an ITINERARY asks
-    that the step ends at ``fixed_end``, and inside one of ``held_in`` where the FACT about
-    its start states windows. ``windows`` is empty then: the start is settled.
     """
 
     fixed_start: int | None
@@ -191,8 +185,6 @@ class Terms:
     margin: int | None
     windows: tuple[Window, ...] = ()
     chosen: tuple[int, int | None] | None = None
-    fixed_end: int | None = None
-    held_in: tuple[Window, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -389,13 +381,10 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
     ]
     out: list[Unknown] = []
     for option in file.options:
-        # With a fixed end, a stated duration gives the start, and a stated start gives the
-        # duration: then neither is unknown.
-        stated = (file.start(option.id), file.duration(option.id))
-        followed = file.end(option.id) is not None and stated != (None, None)
-        if stated[0] is None and not followed:
+        # A fixed end gives the start or the duration that no FACT of that kind states.
+        if file.start_given(option.id) is None:
             out.append(Unknown("start", option.id))
-        if stated[1] is None and not followed:
+        if file.duration_given(option.id) is None:
             out.append(Unknown("duration", option.id))
         if file.cutoff(option.id) is None:
             out.append(Unknown("cutoff", option.id))
@@ -817,49 +806,6 @@ def with_one_required(file: File, unknown: Unknown) -> World:
     return replace(worst, requires={**worst.requires, (unknown.option, unknown.about): "one"})
 
 
-def _to_a_fixed_end(terms: Terms, end: int) -> Terms:
-    """What a world says about an OPTION with a fixed end and no fixed start.
-
-    ``terms`` is what the world says without the end. An OPTION ends at its start plus its
-    duration, so the end gives its start.
-
-    - Where the planners choose its duration, a later start is never harder: the OPTION
-      takes less time and ends when it did. So a search plans with the shortest value, and
-      with the start that it gives. A start at any time leaves the duration to them from no
-      time on, so the latest start is the end.
-    - With a start in a window, the latest start is the latest that a window allows, and no
-      later than the end. A window holds the OPTION where the end is no later than its
-      latest end and its earliest start is no later than that start. Where none does, the
-      OPTION cannot start.
-    - With no FACT about its start or its duration, the duration of this world gives the
-      start. Where nobody knows the duration and the start turns out well, the planners
-      choose the start.
-    """
-    chooses = replace(terms, windows=(), fixed_end=end, free_start=False)
-    if terms.windows:
-        # The latest start that each window allows, for the windows that hold the OPTION.
-        held = [
-            at
-            for window in terms.windows
-            if window.ends_by is None or end <= window.ends_by
-            for at in [end if window.latest is None else min(window.latest, end)]
-            if window.earliest is None or window.earliest <= at
-        ]
-        if not held:
-            return replace(chooses, fixed_start=None, held_in=terms.windows)
-        took = end - max(held)
-        return replace(
-            chooses, fixed_start=max(held), shortest=took, longest=took, held_in=terms.windows
-        )
-    if terms.chosen is not None:
-        return replace(chooses, fixed_start=end - terms.shortest)
-    if terms.longest is not None:
-        return replace(terms, fixed_start=end - terms.shortest, free_start=False)
-    if terms.free_start:
-        return replace(chooses, fixed_start=end, shortest=0, longest=0, chosen=(0, None))
-    return terms
-
-
 def with_this_long(file: File, unknown: Unknown, seconds: int) -> World:
     """The worst case, except that one unknown length of time is exactly this many seconds.
 
@@ -894,8 +840,8 @@ def _world(
 
     terms: dict[str, Terms] = {}
     for option in file.options:
-        # With a fixed end, the FILE gives a start or a duration that no FACT of that kind
-        # states: the one follows from the end and the other.
+        # A fixed end gives the start or the duration that no FACT of that kind states:
+        # the one follows from the end and the other.
         start = file.start_given(option.id)
         duration = file.duration_given(option.id)
         cutoff = file.cutoff(option.id)
@@ -914,11 +860,7 @@ def _world(
             most = value(Unknown("duration", option.id))
             least = most or 0
         margin = cutoff.margin if cutoff is not None else value(Unknown("cutoff", option.id))
-        timed = Terms(fixed, free, least, most, margin, windows, chosen)
-        end = file.end(option.id)
-        if end is not None and fixed is None:
-            timed = _to_a_fixed_end(timed, end.at)
-        terms[option.id] = timed
+        terms[option.id] = Terms(fixed, free, least, most, margin, windows, chosen)
     takes: dict[str, tuple[int, int | None]] = {}
     for way in file.ways:
         duration = file.duration(way.id)
@@ -2116,9 +2058,7 @@ def _starts(world: World, itinerary: Itinerary) -> list[Broken]:
     """Each OPTION starts when it can.
 
     That is at its fixed start, or at any time if a FACT says so, or inside one of its
-    windows if a FACT states windows. An OPTION with a fixed end ends at that time. Where
-    the planners choose its start or its duration, that is all the rule asks of its times,
-    with its windows where it has any. An OPTION that starts when a window lets it, and ends
+    windows if a FACT states windows. An OPTION that starts when a window lets it, and ends
     after the latest end of each such window, comes with how long after: the least of
     them. An OPTION with no limit to how long it takes is over by no time at all.
     """
@@ -2128,15 +2068,7 @@ def _starts(world: World, itinerary: Itinerary) -> list[Broken]:
             continue
         terms = world.terms[step.option]
         late: int | None = None
-        if terms.fixed_end is not None:
-            fits = step.end == terms.fixed_end and (
-                not terms.held_in
-                or any(
-                    starts_inside(window, step.start) and over_by(window, step.end) == 0
-                    for window in terms.held_in
-                )
-            )
-        elif terms.fixed_start is not None:
+        if terms.fixed_start is not None:
             fits = step.start == terms.fixed_start
         elif not terms.windows:
             fits = terms.free_start

@@ -1,5 +1,0 @@
-UNDETERMINED: the FILE does not say enough to tell.
-
-The trip works in any of these cases:
-  1. Museum visit can start at any time.
-  2. Museum visit takes 3 h 5 min or less.

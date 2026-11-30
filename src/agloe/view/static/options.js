@@ -38,9 +38,7 @@ function whenOf(option) {
     return `${said[0].toUpperCase()}${said.slice(1)}.`;
   }
   if (option.windows.length) return `Happens inside one of ${option.windows.length} windows: it ${option.windows.map(windowOf).join("; or it ")}.`;
-  if (option.any_time) return "Can start at any time.";
-  // With a fixed end and a length that the planners choose, they choose the start with it.
-  return option.end !== null && option.length !== null ? "Starts when the planners choose." : "The FILE does not say when it starts.";
+  return option.any_time ? "Can start at any time." : "The FILE does not say when it starts.";
 }
 
 /** The fixed end of an OPTION, where the FILE states one, in the report's words. It follows the start, after a space. */

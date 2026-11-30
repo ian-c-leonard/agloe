@@ -526,10 +526,9 @@ def _to_buy(file: File, report: Report) -> dict[tuple[str, str, str | None, bool
 
 
 def _chosen(file: File, report: Report) -> list[tuple[str, int]]:
-    """The OPTIONs of the plan shown whose duration the planners choose, in the FILE's order.
+    """The OPTIONs of the plan shown with a CONTROLLABLE duration, in the FILE's order.
 
-    That is one with a CONTROLLABLE duration, and one with a fixed end whose start they
-    choose. Each comes with how long it takes in the plan: the shortest that the FILE allows.
+    Each comes with how long it takes in the plan: the shortest that the FILE allows.
     """
     took = {
         step.option: step.end - step.start
@@ -540,7 +539,7 @@ def _chosen(file: File, report: Report) -> list[tuple[str, int]]:
         (option.id, took[option.id])
         for option in file.options
         if option.id in took
-        and (found := file.duration_given(option.id)) is not None
+        and (found := file.duration(option.id)) is not None
         and found.controllable
     ]
 
