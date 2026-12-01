@@ -41,6 +41,10 @@ let decides = null;
 let editing = false; // whether the page says "Editing": it offers nothing and sends nothing otherwise
 const pending = new Set(); // the views that a DECISION is on its way to
 let toldBy = null; // the view that what the page says of a DECISION is about
+// The OPTION that the last DECISION the page sent is about, with the view it went to. The
+// keyboard comes back to that OPTION when the page takes away the button it was on, and a
+// refusal is said beside the OPTION too. `refused` holds the words of a refusal.
+let about = null;
 // For each view, the number of the state of the FILE that a DECISION was sent for, where
 // the FILE may have changed by it: the page offers nothing more for that state, and
 // waits to draw the next one.
@@ -235,6 +239,20 @@ function draw(laid) {
       band.style.height = `${shut.height * PER_MINUTE}px`;
       body.append(band);
     }
+    for (const shade of day.windows) {
+      // A window in which a step with no fixed start can happen: a band behind the marks, with
+      // the name of its step at its head. Pointing at it lights up its step.
+      const band = Object.assign(made("div", "window-band"), { title: shade.says });
+      Object.assign(band.dataset, { of: shade.step, records: shade.records.join(" ") });
+      band.style.left = `${(shade.first / people) * 100}%`;
+      band.style.width = `${((shade.last - shade.first + 1) / people) * 100}%`;
+      band.style.top = `${shade.top * PER_MINUTE}px`;
+      band.style.height = `${Math.max(shade.height * PER_MINUTE, 2)}px`;
+      band.classList.toggle("goes-on", !shade.begins);
+      band.classList.toggle("open-end", !shade.ends);
+      band.append(made("span", "window-name", shade.name));
+      body.append(band);
+    }
     const ticks = new Map();
     day.marks.forEach((mark, index) => put(body, mark, index, people, day.open, ticks));
     // Where the TRIP starts and where it ends: a line across the day. Its words stand above
@@ -262,6 +280,7 @@ function draw(laid) {
   part("calendar-key").classList.toggle("with-warnings", laid.warned);
   part("calendar-key").classList.toggle("with-asks", laid.asked);
   part("calendar-key").classList.toggle("with-nobody", laid.nobody);
+  part("calendar-key").classList.toggle("with-windows", laid.days.some((day) => day.windows.length));
   part("calendar-says").textContent = laid.says;
   // The steps with no fixed start, each marked where the report names what is about it.
   const untimed = laid.untimed.flatMap((step, n) => {
@@ -418,6 +437,7 @@ function drawOpen(shown) {
       whole.append(row);
       // A step that no LOCK decides: the person can decide it, while the page says "Editing".
       if (item.decide) {
+        whole.dataset.option = item.decide.lock;
         const offer = offered();
         const add = act("Add this LOCK", item.decide);
         // Its name says what it decides, for a reader who goes from button to button.
@@ -542,6 +562,7 @@ function drawOptions(shown) {
   part("options-says").textContent = shown.says;
   for (const option of shown.options) {
     const row = item(option, drawingOf(option, option.id), [[option.when, option.takes, option.arrive, option.right], [option.lock, ...option.undone, option.plan]]);
+    row.dataset.option = option.id;
     // Each LOCK for it that holds: the person can take it back, while the page says "Editing".
     for (const lock of option.locks) row.append(heldLock(lock, option));
     box.append(row);
@@ -668,9 +689,11 @@ function offer() {
  * new FILE as of every change. After anything but a refusal that left the FILE as it was,
  * the page offers nothing more for this state.
  */
-async function send(decision) {
+async function send(decision, option) {
   if (!editing || decides === null || pending.has(decides.view)) return;
   const sentFor = decides;
+  about = { view: sentFor.view, option, refused: null };
+  settle();
   pending.add(sentFor.view);
   offer();
   tell("Waiting for the view to answer.", sentFor.view);
@@ -691,7 +714,32 @@ async function send(decision) {
   // another view by now, it says no more than that.
   if (state.view === sentFor.view) tell(answer.says, sentFor.view);
   else tell("The DECISION went to a view that the page no longer hears.", state.view);
+  if (about !== null && about.view === sentFor.view && about.option === option) about.refused = answer.refused ? answer.says : null;
   offer();
+  settle();
+}
+
+/**
+ * Where the page sent a DECISION about an OPTION: a refusal is said beside that OPTION too,
+ * in the list of what is open and among the OPTIONs, wherever the page draws it. And where the
+ * page took away the button that the keyboard was on, the keyboard goes to that OPTION: to its
+ * first button that is there, or else to its row among the OPTIONs. A refusal is said there as
+ * long as the page says it above. Nothing is said or moved for a view that the page no longer
+ * hears.
+ */
+function settle() {
+  for (const each of document.querySelectorAll(".decided-here")) each.remove();
+  if (about === null || state.view !== about.view) return;
+  const rows = [...document.querySelectorAll("#open [data-option], #options [data-option]")].filter((each) => each.dataset.option === about.option);
+  // It is said beside the OPTION as long as the page says it above.
+  if (about.refused !== null && part("decided").textContent === about.refused) for (const row of rows) row.append(Object.assign(made("p", "decided-here", about.refused), { role: "status" }));
+  const lost = document.activeElement === null || document.activeElement === document.body;
+  if (!lost || !rows.length) return;
+  const button = rows.flatMap((row) => [...row.querySelectorAll(".decide:not([hidden]) button")])[0];
+  const row = rows.find((each) => each.closest("#options")) ?? rows[0];
+  const to = button ?? row;
+  if (!to.hasAttribute("tabindex") && to === row) row.tabIndex = -1;
+  to.focus();
 }
 
 /**
@@ -1090,6 +1138,7 @@ function show() {
     showParts();
   } finally {
     drawContents();
+    settle();
     reach();
     offer();
   }
@@ -1184,13 +1233,18 @@ function hear(event) {
 for (const each of document.querySelectorAll("#mode input")) each.checked = each.value === "viewing";
 part("mode").addEventListener("change", (event) => {
   editing = event.target.value === "editing";
+  about = null;
   for (const each of document.querySelectorAll(".decide")) each.hidden = !editing;
   tell("");
+  settle();
 });
 // A button that holds a DECISION sends it.
 document.querySelector("main").addEventListener("click", (event) => {
   const button = event.target.closest(".decide button");
-  if (button && !button.disabled && button.dataset.decision !== undefined) send(JSON.parse(button.dataset.decision));
+  if (button && !button.disabled && button.dataset.decision !== undefined) {
+    const decision = JSON.parse(button.dataset.decision);
+    send(decision, decision.lock);
+  }
 });
 // The question of why a LOCK is taken back. Only its first button sends the DECISION that
 // undoes the LOCK, with the reason as it stands in the field: a key in the field sends
@@ -1213,8 +1267,9 @@ part("back-send").addEventListener("click", () => {
   if (asking === null) return;
   const decision = { undoes: asking.id, why: part("back-why").value };
   kept = { ...asking, why: decision.why };
+  const { option } = asking;
   putAway();
-  send(decision);
+  send(decision, option);
 });
 
 const view = new EventSource("events");

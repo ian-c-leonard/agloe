@@ -183,8 +183,9 @@ const CHANGED = 409;
 export const CANNOT_TELL = "The view did not answer as expected. The page cannot tell whether the DECISION was written. If the page stays as it is, load it again.";
 
 /**
- * What the page says of the view's answer to a DECISION, and whether it can send another
- * for the same state of the FILE. `status` and `body` are null where nothing came back, or
+ * What the page says of the view's answer to a DECISION, whether it can send another for the
+ * same state of the FILE, and whether the view refused it: then the page says it beside the
+ * OPTION too. `status` and `body` are null where nothing came back, or
  * nothing that is JSON.
  *
  * The page takes an answer as the view's own only where its status and its shape are what
@@ -197,10 +198,10 @@ export function heard(status, body) {
   const keys = body !== null && typeof body === "object" && !Array.isArray(body) ? Object.keys(body) : [];
   const only = (what) => keys.length === 1 && keys[0] === what;
   const texts = (what) => (only(what) && Array.isArray(body[what]) && body[what].length > 0 && body[what].every((each) => typeof each === "string") ? body[what] : null);
-  if (status === 200 && only("id") && typeof body.id === "string") return { says: `The DECISION was written into the FILE, as ${body.id}.`, again: false };
+  if (status === 200 && only("id") && typeof body.id === "string") return { says: `The DECISION was written into the FILE, as ${body.id}.`, again: false, refused: false };
   const damaged = status === 500 ? texts("damaged") : null;
-  if (damaged) return { says: `The FILE may be damaged: ${damaged.join("; ")}.`, again: false };
+  if (damaged) return { says: `The FILE may be damaged: ${damaged.join("; ")}.`, again: false, refused: false };
   const problems = REFUSALS.has(status) ? texts("problems") : null;
-  if (problems) return { says: `Nothing was written: ${problems.join("; ")}.`, again: status !== CHANGED };
-  return { says: CANNOT_TELL, again: false };
+  if (problems) return { says: `Nothing was written: ${problems.join("; ")}.`, again: status !== CHANGED, refused: true };
+  return { says: CANNOT_TELL, again: false, refused: false };
 }
