@@ -1525,6 +1525,7 @@ def is_a_time_zone(name: str) -> bool:
     return name in _zone_names()
 
 
+@cache
 def _zone(name: str) -> ZoneInfo:
     with resources.files("tzdata.zoneinfo").joinpath(*name.split("/")).open("rb") as data:
         return ZoneInfo.from_file(data, key=name)

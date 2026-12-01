@@ -15,6 +15,7 @@ section "Which ITINERARY is shown". The sections "The three answers", "ROBUST" a
 are in ``answers``, which works them out from this module's search or from a faster one.
 """
 
+from bisect import bisect_right
 from collections import Counter, deque
 from collections.abc import (
     Callable,
@@ -28,7 +29,7 @@ from collections.abc import (
 )
 from dataclasses import dataclass, field, replace
 from enum import Enum
-from functools import partial
+from functools import cache, lru_cache, partial
 from heapq import heapify, heappop, heappush
 from itertools import chain, combinations, groupby, pairwise, permutations, product
 from math import inf
@@ -2105,15 +2106,74 @@ def day_in(zone: str | None, moment: int) -> int:
         return moment // 86_400 + (-(10**9) if moment < 0 else 10**9)
 
 
-def _over_a_day(file: File, world: World, itinerary: Itinerary) -> bool:
-    """Whether this ITINERARY puts a PERSON over a limit for each day."""
-    taking_part = {step.option: step.persons for step in itinerary if step.option is not None}
-    starts = {step.option: step.start for step in itinerary if step.option is not None}
-    return any(
-        want.at_most is not None
-        and want.at_most.each_day
-        and _over_the_limit(file, world, want, taking_part, starts)
-        for want in file.wants
+def day_changes(zone: str | None, first: int, last: int) -> list[int]:
+    """Each time from ``first`` to ``last`` that ``day_in`` puts on another day than the
+    second before it. None: in UTC.
+
+    Where the clocks of the zone show a date, that is where the date changes. Where they
+    show none, a day is 24 hours from a midnight of UTC. And the day changes where the
+    clocks first show a date, and where they show one no more.
+    """
+    if last < first:
+        return []
+    zone = zone or "UTC"
+    opens, closes = _dated(zone)
+    found: set[int] = set()
+    if first <= opens <= last:
+        found.add(opens)
+    if first <= closes + 1 <= last:
+        found.add(closes + 1)
+    low, high = max(first, opens), min(last, closes)
+    if low <= high:
+        found.update(date_changes(zone, low, high))
+    # Days of 24 hours before the first date and after the last.
+    for since, until in ((first, min(last, opens - 1)), (max(first, closes + 2), last)):
+        found.update(range(-(-since // 86_400) * 86_400, until + 1, 86_400))
+    return sorted(found)
+
+
+@cache
+def _dated(zone: str) -> tuple[int, int]:
+    """The first and the last second at which the clocks of a zone show a date.
+
+    The years 0001 to 9999 of UTC hold both: the clocks of a zone are never a whole day
+    and more off UTC.
+    """
+
+    def has_date(moment: int) -> bool:
+        try:
+            day_of(moment, zone)
+        except Unwritable:
+            return False
+        return True
+
+    low, high = _FIRST_SECOND - 2 * 86_400, _FIRST_SECOND + 2 * 86_400
+    while high - low > 1:  # low has no date, high has one
+        middle = (low + high) // 2
+        low, high = (low, middle) if has_date(middle) else (middle, high)
+    opens = high
+    low, high = _LAST_SECOND - 2 * 86_400, _LAST_SECOND + 2 * 86_400
+    while high - low > 1:  # low has a date, high has none
+        middle = (low + high) // 2
+        low, high = (middle, high) if has_date(middle) else (low, middle)
+    return opens, low
+
+
+# The first and the last second of the years 0001 to 9999 in UTC.
+_FIRST_SECOND = -62_135_596_800
+_LAST_SECOND = 253_402_300_799
+
+
+def _only_over_a_day(file: File, world: World, itinerary: Itinerary) -> bool:
+    """Whether this ITINERARY puts a PERSON over a limit for each day, and breaks no other
+    CONSTRAINT.
+    """
+    each_day = {
+        want.id for want in file.wants if want.at_most is not None and want.at_most.each_day
+    }
+    found = broken_as_listed(file, world, itinerary)
+    return bool(found) and all(
+        each.constraint is Constraint.MUST and each.want in each_day for each in found
     )
 
 
@@ -5071,6 +5131,8 @@ def _timings(
         *(bound.at for bound in (trip_starts, trip_ends) if bound is not None),
     ]
 
+    known_days: dict[tuple[str | None, int], int] = {}
+
     def over_on(moments: Mapping[int, int]) -> bool:
         """Whether these OPTIONs, each on the day of its time here, put a PERSON over a limit
         for each day. Each limit tells the days apart by its own clocks."""
@@ -5079,7 +5141,9 @@ def _timings(
             for want in daily[index]:
                 if want.at_most is None:
                     continue
-                day = day_in(want.at_most.zone, moment)
+                day = known_days.get((want.at_most.zone, moment))
+                if day is None:
+                    day = known_days[want.at_most.zone, moment] = day_in(want.at_most.zone, moment)
                 for person in want.musts:
                     if person in who[index]:
                         each[want.id, person, day] += 1
@@ -5101,18 +5165,18 @@ def _timings(
         """The first timing that works with each such OPTION held to one day, or None.
 
         ``plain`` holds the starts that the rule gives with no day chosen. The stretch in
-        which each of those OPTIONs can start is cut wherever the date changes, and each
+        which each of those OPTIONs can start is cut wherever the day changes, and each
         piece is one more limit on its start, like a window. The choices come as those of
         windows do: the pieces of an OPTION in the order of ``_days_to_start_on``, the
         OPTIONs in the FILE's order, the last one changing first. A choice is passed over
         where the days chosen so far, with those of the fixed starts, already put a PERSON
         over a limit: no choice for the OPTIONs after them changes those days.
+
+        Every piece of the stretch is tried, within ``_reach`` of the times that hold the
+        plan: see there why a timing that works has one there wherever it has one at all.
         """
         soonest_here = _earliest_starts(count, all_gaps, fixed, earliest)
         latest_here = _latest_starts(count, all_gaps, fixed, latest)
-        most = most_days_on(len(daily))
-        # The whole length of the plan: every gap that ties one start to another.
-        span = sum(gap for _, _, gap in all_gaps)
         zones = sorted(
             {
                 want.at_most.zone or "UTC"
@@ -5121,18 +5185,24 @@ def _timings(
                 if want.at_most
             }
         )
-        pieces = [
-            _days_to_start_on(
-                zones,
-                soonest_here.get(node),
-                latest_here.get(node),
-                plain[node],
-                stated_times,
-                most,
-                span,
+        held = [*stated_times, *soonest_here.values(), *latest_here.values()] or plain
+        low, high = _reach(held, all_gaps, len(daily))
+        reach = high - max(held)
+        # Each OPTION is tried within reach of what holds the plan, and of its plain start.
+        pieces: list[list[tuple[int, int]]] = []
+        for node in movable:
+            first, last = soonest_here.get(node), latest_here.get(node)
+            near = (plain[node] - reach, plain[node] + reach)
+            if first is not None:
+                near = (max(first, near[0]), near[1])
+            if last is not None:
+                near = (near[0], min(last, near[1]))
+            held_there = (
+                low if first is None else max(first, low),
+                high if last is None else min(last, high),
             )
-            for node in movable
-        ]
+            stretches = [held_there, near]
+            pieces.append(_days_to_start_on(tuple(zones), stretches, plain[node]))
         on_fixed = {index: fixed[index] for index in daily if index in fixed}
 
         def within(chosen: Sequence[_Limits]) -> tuple[dict[int, int], dict[int, int]]:
@@ -5257,7 +5327,7 @@ def _timings(
                 # this timing puts a PERSON over a limit for each day, each such OPTION is
                 # held to one day, in every way that can matter.
                 held = None
-                if movable and _over_a_day(file, world, itinerary):
+                if movable and _only_over_a_day(file, world, itinerary):
                     held = held_to_days(all_gaps, earliest, latest, handed, starts)
                 if held is None:
                     continue
@@ -5280,86 +5350,91 @@ type _Limits = tuple[int | None, int | None]  # the earliest and the latest star
 
 
 def most_days_on(counted: int) -> int:
-    """How many days on from the day that the rule gives it an OPTION is tried, and how many
-    days back: three for each OPTION that a limit for each day counts, and three more.
+    """How many days beyond the times that hold a plan its OPTIONs are tried on: three for
+    each OPTION that a limit for each day counts, and three more.
 
-    ``_days_to_start_on`` says why more cannot matter.
+    ``_reach`` says why more cannot matter.
     """
     return 3 * counted + 3
 
 
-def _days_to_start_on(
-    zones: Sequence[str],
-    earliest: int | None,
-    latest: int | None,
-    plain: int,
-    stated: Sequence[int],
-    most: int,
-    span: int = 0,
-) -> list[_Limits]:
-    """The stretch in which an OPTION can start, cut wherever the date changes.
+def _reach(
+    held: Sequence[int], gaps: Sequence[tuple[int, int, int]], counted: int
+) -> tuple[int, int]:
+    """The first and the last time at which an OPTION that a limit for each day counts is
+    tried: as far before and after the times in ``held`` as the plan reaches, and
+    ``most_days_on`` days more.
 
-    Each piece is the first and the last second of the stretch that lie on one day by the
-    clocks of each of ``zones``. ``earliest`` and ``latest`` are the ends of the stretch.
-    None: the stretch has no end there. ``plain`` is the start that the rule for start times
-    gives the OPTION where no day is chosen. The piece that holds it comes first, then the
-    pieces after it in the order of time, then the pieces before it, back from the nearest.
-
-    Pieces are given only near ``plain`` or a time in ``stated``: the times that the FILE
-    states for the timing. Near is within ``span``, the whole length of the plan, and
-    ``most`` days more, and two days for clocks that move. More cannot matter. A time that
-    the FILE states can matter to an OPTION only through a chain of steps between the two,
-    and the chain is no longer than the plan. Each step of it can also wait for a day that
-    is full of OPTIONs that a limit counts, and the plan has no more such days than such
-    OPTIONs. Further away, nothing that the FILE states tells one day from the next.
+    ``held`` holds every time that the FILE states for the timing, the earliest and the
+    latest start of each step where it has one. Where there are none, it holds the plain
+    starts: then nothing ties the plan to a time, and it can move anywhere. A timing that works
+    can be moved there, and still work. A step with no latest start has no step after it
+    that has one: a step after it can start as late as it likes. So all of those steps can
+    move on together. Moved on, each keeps its gaps to the steps before it and to the steps
+    after it, and nothing else of the FILE holds it back. So they are moved to start as
+    early as they can, one after another in the order of their gaps, after the last time
+    in ``held``. Each that a limit for each day counts is moved to start three days after
+    the last of those, or later: on a day by every clock on which nothing else that such a
+    limit counts starts. No clock is ever a whole day ahead of UTC or behind it, so three
+    days on is a later day by every clock than every time before. Each such OPTION is
+    then alone on its day, which every limit allows. The steps with no earliest start move
+    back before the first time in ``held`` in the same way, first, and the rest stay where
+    they are: they start between their own earliest and latest starts, inside ``held``.
+    The steps moved on start no more than every gap of the plan after the last time in
+    ``held``, and three days for each OPTION that such a limit counts, and three days more.
     """
-    reach = span + (most + 2) * 86_400
-    ranges: list[list[int]] = []
-    for moment in sorted({plain, *stated}):
-        if ranges and moment - reach <= ranges[-1][1]:
-            ranges[-1][1] = moment + reach
+    reach = sum(gap for _, _, gap in gaps) + most_days_on(counted) * 86_400
+    return min(held) - reach, max(held) + reach
+
+
+def _cuts(zones: tuple[str, ...], low: int, high: int) -> list[int]:
+    """Each time after ``low`` and up to ``high`` at which the day changes by one of the
+    clocks of ``zones``, in order."""
+    week = 7 * 86_400
+    every = _cuts_in_weeks(zones, low // week, high // week + 1)
+    return every[bisect_right(every, low) : bisect_right(every, high)]
+
+
+@lru_cache(maxsize=64)
+def _cuts_in_weeks(zones: tuple[str, ...], first: int, last: int) -> list[int]:
+    """``_cuts`` from the start of one week of UTC to the start of another."""
+    week = 7 * 86_400
+    return sorted({mark for zone in zones for mark in day_changes(zone, first * week, last * week)})
+
+
+def _days_to_start_on(
+    zones: tuple[str, ...], stretches: Sequence[tuple[int, int]], plain: int
+) -> list[tuple[int, int]]:
+    """The stretches in which an OPTION can start, cut wherever the day changes.
+
+    Each piece is the first and the last second of a stretch that lie on one day by the
+    clocks of each of ``zones``. ``stretches`` holds the first and the last second of each
+    stretch. Stretches that come within two days of each other are taken as one. ``plain``
+    is the start that the rule for start times gives the OPTION where no day is chosen. The
+    piece that holds it comes first, or the nearest piece where none does. Then come the
+    pieces after it in the order of time, then the pieces before it, back from the nearest.
+    """
+    merged: list[list[int]] = []
+    for earliest, latest in sorted(stretches):
+        if latest < earliest:
+            continue
+        if merged and earliest <= merged[-1][1] + 2 * 86_400:
+            merged[-1][1] = max(merged[-1][1], latest)
         else:
-            ranges.append([moment - reach, moment + reach])
-    if earliest is not None:
-        ranges = [[max(low, earliest), high] for low, high in ranges if high >= earliest]
-    if latest is not None:
-        ranges = [[low, min(high, latest)] for low, high in ranges if low <= latest]
-    try:
-        marks = sorted(
-            {
-                mark
-                for low, high in ranges
-                for zone in zones
-                for mark in date_changes(zone, low + 1, high)
-            }
-        )
-    except Unwritable:
-        # Past the years that have dates, the days are no longer told apart.
-        return [(earliest, latest)]
-    if not marks:
-        return [(earliest, latest)]
-    cuts: list[int] = sorted(
-        {
-            *marks,
-            *([] if earliest is None else [earliest]),
-            *([] if latest is None else [latest + 1]),
-        }
+            merged.append([earliest, latest])
+    pieces: list[tuple[int, int]] = []
+    for earliest, latest in merged:
+        inside = _cuts(zones, earliest, latest)
+        opens = [earliest, *inside]
+        closes = [*(cut - 1 for cut in inside), latest]
+        pieces += zip(opens, closes, strict=True)
+    if not pieces:
+        return []
+    held = min(
+        range(len(pieces)),
+        key=lambda index: max(pieces[index][0] - plain, plain - pieces[index][1], 0),
     )
-
-    def near(since: int, until: int) -> bool:
-        return any(low <= since and until <= high for low, high in ranges)
-
-    pieces: list[tuple[int, int]] = [
-        (since, until - 1) for since, until in pairwise(cuts) if near(since, until - 1)
-    ]
-    held = next(
-        (index for index, (since, until) in enumerate(pieces) if since <= plain <= until), None
-    )
-    if held is None:
-        return [(earliest, latest)]
-    later = pieces[held + 1 :]
-    sooner = pieces[:held][::-1]
-    return [pieces[held], *later, *sooner]
+    return [*pieces[held:], *pieces[:held][::-1]]
 
 
 def choices_of_windows(

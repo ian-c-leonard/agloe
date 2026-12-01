@@ -475,32 +475,63 @@ def test_the_days_to_try_start_from_the_plain_day_then_go_on_then_back() -> None
     """An OPTION can start from Thursday to Sunday, and the plain timing puts it on Friday
     evening. The days to try are Friday, then Saturday and Sunday, then Thursday."""
     days_to_start_on = reference._days_to_start_on  # pyright: ignore[reportPrivateUsage]
-    zones = ["America/Chicago"]
+    chicago = ("America/Chicago",)
+    first, last = instant(at(12, 0, 13)), instant(at(20, 0, 16))
     friday = instant(at(18, 0, 14))
-    pieces = days_to_start_on(zones, instant(at(12, 0, 13)), instant(at(20, 0, 16)), friday, [], 5)
     midnight = [instant(at(0, 0, day)) for day in (14, 15, 16)]
-    assert pieces == [
+    assert days_to_start_on(chicago, [(first, last)], friday) == [
         (midnight[0], midnight[1] - 1),
         (midnight[1], midnight[2] - 1),
-        (midnight[2], instant(at(20, 0, 16))),
-        (instant(at(12, 0, 13)), midnight[0] - 1),
+        (midnight[2], last),
+        (first, midnight[0] - 1),
     ]
-
-    def days(stated: list[int], most: int) -> list[str]:
-        found = days_to_start_on(zones, None, None, friday, stated, most)
-        return [str(local(since or 0, "America/Chicago").day) for since, _ in found]
-
-    # With nothing else stated, so many days beyond the plain start each way, and a day or
-    # two more for clocks that move.
-    assert days([], 2) == ["14", "15", "16", "17", "13", "12", "11"]
-    # Within so many days of each time that the FILE states too, and not in between.
-    later = instant(at(9, 0, 25))
-    assert days([later], 2) == ["14", "15", "16", "17", *map(str, range(22, 29)), "13", "12", "11"]
     # Two clocks: a piece lies on one day by each.
-    tokyo = days_to_start_on(
-        ["America/Chicago", "Asia/Tokyo"], friday, instant(at(18, 0, 15)), friday, [], 2
+    both = ("America/Chicago", "Asia/Tokyo")
+    pieces = days_to_start_on(both, [(friday, instant(at(18, 0, 15)))], friday)
+    assert [at_local(since) for since, _ in pieces] == ["14 18:00", "15 00:00", "15 10:00"]
+    assert days_to_start_on(chicago, [(last, first)], friday) == []
+    # Two stretches far apart, and a plain start in neither: the nearest piece comes first.
+    later = instant(at(9, 0, 25))
+    pieces = days_to_start_on(chicago, [(first, midnight[0] - 1), (later, later + 3600)], friday)
+    assert pieces == [(first, midnight[0] - 1), (later, later + 3600)]
+
+
+SECONDS_TO_LOOK_AT = [
+    (zone, moment + shift)
+    for zone in ("UTC", "Etc/GMT+1", "Etc/GMT-1", "Etc/GMT-14", "Etc/GMT+12", "Asia/Kolkata")
+    for moment in (-62_135_596_800, 253_402_300_799)
+    for shift in (-14 * 3600, 2 * 3600, 12 * 3600)
+]
+
+
+@pytest.mark.parametrize(("zone", "moment"), SECONDS_TO_LOOK_AT)
+def test_the_day_changes_where_a_look_at_every_second_says(zone: str, moment: int) -> None:
+    """Near the first and the last second of the years 1 to 9999 the clocks of a zone first
+    show a date, and show one no more. Each second of four hours around such a time says
+    which day it is on, as the limit counts it."""
+    first, last = moment - 2 * 3600, moment + 2 * 3600
+    seen = [
+        each
+        for each in range(first, last + 1)
+        if reference.day_in(zone, each) != reference.day_in(zone, each - 1)
+    ]
+    assert reference.day_changes(zone, first, last) == seen
+
+
+def test_no_clock_is_a_whole_day_ahead_of_utc_or_behind_it() -> None:
+    """The search for a day to hold an OPTION to counts on this."""
+    from agloe.file import _zone, _zone_names  # pyright: ignore[reportPrivateUsage]
+
+    furthest = max(
+        abs(offset.total_seconds())
+        for name in _zone_names()
+        for zone in [_zone(name)]
+        for year in (2, *range(1800, 2101))
+        for month in (1, 7)
+        for offset in [datetime(year, month, 1, tzinfo=UTC).astimezone(zone).utcoffset()]
+        if offset is not None
     )
-    assert [at_local(since or 0) for since, _ in tokyo] == ["14 18:00", "15 00:00", "15 10:00"]
+    assert 15 * 3600 < furthest < 86_400
 
 
 def test_the_day_is_on_the_clocks_that_the_limit_names() -> None:
@@ -572,12 +603,12 @@ def a_crossing_closed_for_days(day: int = 22) -> File:
     )
 
 
-def test_days_are_tried_near_every_time_that_the_file_states(
+def test_days_further_away_change_no_report(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The crossing is closed for days, and the TRIP depends on a way that is found. The
-    days near the end of the closed span are tried with the days near the dinners, so a
-    search that goes further changes nothing."""
+    search for a day reaches past the end of the closed span, so a search that goes further
+    changes nothing."""
     files = [a_crossing_closed_for_days(day) for day in (12, 17, 22, 28)]
     usual = [checked(file) for file in files]
     assert {found.answer for found in usual} == {Answer.UNDETERMINED}
@@ -592,8 +623,8 @@ def test_days_are_tried_near_every_time_that_the_file_states(
 def test_a_long_stay_ties_a_dinner_to_a_time_far_away() -> None:
     """Nobody crosses to the shore until 10 June. Before the crossing Sam stays two weeks in
     town, and before that has a second dinner at any time. The first dinner is on 10 May.
-    In the world in which a crossing is found, the second dinner moves to the first day on
-    which the stay ends after the crossing opens again."""
+    In the world in which a crossing is found, the second dinner moves on to the next day,
+    and the stay follows it. The crossing waits until it opens again."""
     starts = (on("pizza", 10, 18), any_time("steak"))
     closed = {
         "id": "no-crossing",
@@ -625,7 +656,8 @@ def test_a_long_stay_ties_a_dinner_to_a_time_far_away() -> None:
     plan = reference.first_shown(file, world)
     assert plan is not None
     when = {step.option: local(step.start, "America/Chicago") for step in plan}
-    assert (when["steak"].month, when["steak"].day, when["trek"].day) == (5, 28, 28)
+    assert (when["steak"].month, when["steak"].day, when["trek"].day) == (5, 11, 11)
+    assert broken(file, world, plan) == []
 
 
 def test_a_day_in_the_first_year() -> None:
@@ -676,6 +708,123 @@ def test_an_order_that_a_limit_changes_is_listed_by_the_rule() -> None:
     )
     found = checked(file)
     assert [step.option for step in found.itinerary] == ["d", "b", "n", "a"]
+
+
+def in_the_year_1(*times: str) -> list[str]:
+    """Times on 1 January of the year 1, in UTC."""
+    return [f"0001-01-01T{each}:00+00:00[UTC]" for each in times]
+
+
+def test_the_day_changes_where_the_clocks_first_show_a_date() -> None:
+    """By the clocks of Etc/GMT+1, an hour behind UTC, the year 1 starts at 1:00 am in UTC.
+    Before that the clocks show no date, and the day is another one. So one dinner at 12:05
+    am and another at 1:00 am or later are on two days."""
+    early, opens, closes, starts, ends = in_the_year_1("00:05", "00:30", "01:30", "00:00", "02:00")
+    limit = at_most(1, "dinner", "sam", each_day=True)
+    limit["itinerary"]["at_most"]["time_zone"] = "Etc/GMT+1"
+    file = dinners(
+        {"id": "a-time", "option": "a", "starts_at": early},
+        within("b", window(opens, closes)),
+        length="PT15M",
+        wants=(NOBODY_MUST, limit),
+        decisions=({"id": "start", "trip_starts_at": starts}, {"id": "end", "trip_ends_at": ends}),
+    )
+    found = checked(file)
+    assert found.answer is Answer.FEASIBLE
+    assert found.itinerary[1].start == instant(in_the_year_1("01:00")[0])
+
+
+def test_two_dinners_on_the_first_day_by_the_clocks_of_utc() -> None:
+    early, opens, closes = in_the_year_1("10:00", "12:00", "13:00")
+    limit = at_most(1, "dinner", "sam", each_day=True)
+    limit["itinerary"]["at_most"]["time_zone"] = "UTC"
+    file = dinners(
+        {"id": "a-time", "option": "a", "starts_at": early},
+        within("b", window(opens, closes)),
+        length="PT15M",
+        wants=(NOBODY_MUST, limit),
+    )
+    assert checked(file).answer is Answer.INFEASIBLE
+
+
+def test_a_long_retreat_can_start_on_any_day_before_the_trip_ends(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Supper is on 1 January, and a retreat of 42 days that counts as a dinner can start
+    at any time. The TRIP ends on 1 May, so the retreat starts on 20 March at the latest.
+    Each day up to then can hold it."""
+    utc = "2027-{}T{}:00+00:00[UTC]".format
+    limit = at_most(1, "dinner", "sam", each_day=True)
+    limit["itinerary"]["at_most"]["time_zone"] = "UTC"
+    trek = [any_time("retreat"), lasts("retreat", "PT1008H"), cutoff("retreat", "PT0S")]
+    file = trip(
+        ["sam"],
+        ["town"],
+        [stays("supper", "town"), stays("retreat", "town")],
+        [
+            {"id": "supper-time", "option": "supper", "starts_at": utc("01-01", "19:00")},
+            lasts("supper", "PT1H"),
+            cutoff("supper", "PT0S"),
+            satisfies("supper", "dinner"),
+            *trek,
+            satisfies("retreat", "dinner"),
+            every("dinner"),
+        ],
+        [
+            lock("supper", "sam"),
+            lock("retreat", "sam"),
+            {"id": "start", "trip_starts_at": utc("01-01", "00:00")},
+            {"id": "end", "trip_ends_at": utc("05-01", "00:00")},
+        ],
+        wants=[NOBODY_MUST, limit],
+    )
+    days_to_start_on = reference._days_to_start_on  # pyright: ignore[reportPrivateUsage]
+    tried: list[tuple[int, int]] = []
+
+    def noted(
+        zones: tuple[str, ...], stretches: list[tuple[int, int]], plain: int
+    ) -> list[tuple[int, int]]:
+        pieces = days_to_start_on(zones, stretches, plain)
+        tried.extend(pieces)
+        return pieces
+
+    monkeypatch.setattr(reference, "_days_to_start_on", noted)
+    found = checked(file)
+    assert found.answer is Answer.FEASIBLE
+    # The retreat moves to 2 January, and the search held every day up to 20 March ready.
+    assert found.itinerary[1].start == instant(utc("01-02", "00:00"))
+    last = instant(utc("03-20", "00:00"))
+    assert (last, last) in tried
+    assert len({since for since, _ in tried}) == 79
+
+
+def test_a_week_of_dinners_at_any_time() -> None:
+    """Sam has four dinners, a stay of 18 hours and one of 30, all at any time, in a TRIP of
+    a week, and must end it at the shore. Nobody crosses there until the last day."""
+    names = ["d0", "d1", "d2", "d3"]
+    facts: list[Any] = []
+    for name in names:
+        facts += [any_time(name), lasts(name, "PT1H"), cutoff(name, "PT0S")]
+        facts.append(satisfies(name, "dinner"))
+    for name, length in (("s18", "PT18H"), ("s30", "PT30H")):
+        facts += [any_time(name), lasts(name, length), cutoff(name, "PT0S")]
+        facts.append(satisfies(name, "dinner", 0))
+    leaving = {"earliest": at(0, 0, 10), "latest": at(23, 59, 15)}
+    closed = {"id": "no-crossing", "complete": {"from": "town", "to": "shore", "leaving": leaving}}
+    everything = [*names, "s18", "s30"]
+    file = trip(
+        ["sam"],
+        ["town", "shore"],
+        [stays(name, "town") for name in everything],
+        [*facts, every("dinner"), closed],
+        [
+            *(lock(name, "sam") for name in everything),
+            {"id": "start", "trip_starts_at": at(0, 0, 10)},
+            {"id": "end", "trip_ends_at": at(23, 59, 16)},
+        ],
+        wants=[NOBODY_MUST, ONE_A_DAY, ends_at("shore", "sam")],
+    )
+    assert checked(file).answer is Answer.UNDETERMINED
 
 
 # Where the date changes.

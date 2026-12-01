@@ -34,9 +34,7 @@ from agloe.file import (
     Complete,
     File,
     StartsFrom,
-    Unwritable,
     Want,
-    date_changes,
 )
 from agloe.reference import Itinerary, Remaining, Where, World
 
@@ -1886,15 +1884,16 @@ class _Search:
             first = max(first, starts.at)
         if ends is not None:
             last = min(last, ends.at)
-        # A date lasts at least a few hours, so this many days can only give more stretches.
-        if (last - first) // 86_400 >= _MOST_DAYS:
+        # No day lasts longer than ``_LONGEST_DAY``, so this stretch is cut too often.
+        if (last - first) // _LONGEST_DAY > _MOST_DAYS + 1:
             raise DoesNotFit("the times this TRIP can reach are on too many days")
-        try:
-            marks = sorted(
-                {mark for zone in self._day_zones() for mark in date_changes(zone, first + 1, last)}
-            )
-        except Unwritable:
-            raise DoesNotFit("the times this TRIP can reach have no dates") from None
+        marks = sorted(
+            {
+                mark
+                for zone in self._day_zones()
+                for mark in reference.day_changes(zone, first + 1, last)
+            }
+        )
         if len(marks) >= _MOST_DAYS:
             raise DoesNotFit("the times this TRIP can reach are on too many days")
         stretches: list[tuple[int, cp_model.IntVar]] = []
