@@ -37,8 +37,8 @@ FILE = re.compile(r"^\[(?P<name>[^\]]+)\]\(\.\./(?P<file>examples/[\w-]+/[\w-]+\
 KINDS = {"FEASIBLE": "feasible", "INFEASIBLE": "infeasible", "UNDETERMINED": "undetermined"}
 
 CASE = Template("""\
-          <li class="case $kind" id="$mark">
-            <h4>$name</h4>
+          <li class="case $kind" id="$mark"$needed>
+            <h4>$name$kept</h4>
             <p class="case-says">$says</p>
             <p class="case-answer">$answer</p>
             <details>
@@ -63,6 +63,9 @@ STORY = Template("""\
         <h2 id="$folder-name"><a href="$at/examples/$folder">examples/<b>$folder</b></a></h2>
 $parts
       </section>""")
+FOLDER_CHIP = Template('          <li data-has="$has"><a href="#$folder">$folder</a></li>')
+# A row that starts from another row of its table: "As above." or 'As "works", and ...'.
+AS = re.compile(r'^As (?:above\b|"(?P<name>[^"]+)")')
 SHOWN = Template(
     '        <label><input type="radio" name="show" value="$kind">'
     "<span>$answer <b>$count</b></span></label>"
@@ -179,14 +182,80 @@ def words(markdown: str) -> str:
     return re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
 
 
-def in_page(each: Case) -> str:
-    """One FILE as a row of the page: its name, what it says, the answer, and its report."""
+def mark_of(each: Case) -> str:
+    """The id of a FILE's row on the page."""
+    return each.file.removesuffix(".json").removeprefix("examples/").replace("/", "-")
+
+
+def starts_from(parts: list[Part]) -> dict[str, Case]:
+    """The row that each row of a folder starts from, where it says "As above" or 'As "name"'.
+
+    "As above" is the row above it in its table. A name is a row of the same table, or else of an
+    earlier table of the same folder. A name that is neither is an error, because the page could
+    not keep that row in sight.
+    """
+    found: dict[str, Case] = {}
+    earlier: list[Case] = []
+    for part in parts:
+        for at, each in enumerate(part.cases):
+            read = AS.match(each.says)
+            if read is None:
+                continue
+            if read["name"] is None:
+                if at == 0:
+                    raise wrong(f'the first row of a table says "As above": {each.file}')
+                found[each.file] = part.cases[at - 1]
+                continue
+            named = [other for other in part.cases if other.name == read["name"]] or [
+                other for other in earlier if other.name == read["name"]
+            ]
+            if len(named) != 1 or named[0] is each:
+                raise wrong(f'{each.file} says As "{read["name"]}", and no one row has that name')
+            found[each.file] = named[0]
+        earlier += part.cases
+    return found
+
+
+def needed_by(found: dict[str, list[Part]]) -> dict[str, set[str]]:
+    """For each FILE, the answers of the rows that start from it, directly or through others.
+
+    Picking out one answer keeps such a row in sight, so that "As above" still has its row.
+    """
+    needed: dict[str, set[str]] = {}
+    for parts in found.values():
+        start = starts_from(parts)
+        for each in (case for part in parts for case in part.cases):
+            kind, at, seen = each.kind.split()[0], each.file, {each.file}
+            while at in start:
+                at = start[at].file
+                if at in seen:
+                    raise wrong(f"rows start from each other in a circle: {at}")
+                seen.add(at)
+                needed.setdefault(at, set()).add(kind)
+    return needed
+
+
+def in_page(each: Case, needed: set[str], to: dict[str, str]) -> str:
+    """One FILE as a row of the page: its name, what it says, the answer, and its report.
+
+    A row that another row starts from names the answers of those rows. Where a row starts from
+    another, the name it quotes leads to that row.
+    """
     stem = each.file.removesuffix(".json")
+    says = words(each.says)
+    if each.file in to:
+        says = re.sub(
+            r'^As (above|&quot;[^&]+&quot;|"[^"]+")',
+            lambda found: f'As <a href="#{to[each.file]}">{found[1]}</a>',
+            says,
+        )
     return CASE.substitute(
         kind=each.kind,
-        mark=stem.removeprefix("examples/").replace("/", "-"),
+        mark=mark_of(each),
+        needed=f' data-for="{" ".join(sorted(needed))}"' if needed else "",
+        kept='<span class="kept">A FILE below starts from it</span>' if needed else "",
         name=html.escape(each.name),
-        says=words(each.says),
+        says=says,
         answer=words(each.answer),
         file=each.file,
         data=f"{stem}.expected.json",
@@ -200,6 +269,14 @@ def page(rules: str, home: str) -> str:
     found = stories(rules)
     cases = [each for parts in found.values() for part in parts for each in part.cases]
     counts = {kind: sum(each.kind.split()[0] == kind for each in cases) for kind in KINDS.values()}
+    needed = needed_by(found)
+    to = {
+        file: mark_of(row) for parts in found.values() for file, row in starts_from(parts).items()
+    }
+    held = {
+        folder: {each.kind.split()[0] for part in parts for each in part.cases}
+        for folder, parts in found.items()
+    }
     told = [
         STORY.substitute(
             folder=folder,
@@ -207,7 +284,9 @@ def page(rules: str, home: str) -> str:
             parts="\n".join(
                 PART.substitute(
                     told="\n".join(f'          <p class="told">{words(p)}</p>' for p in part.told),
-                    cases="\n".join(in_page(each) for each in part.cases),
+                    cases="\n".join(
+                        in_page(each, needed.get(each.file, set()), to) for each in part.cases
+                    ),
                 )
                 for part in parts
             ),
@@ -222,7 +301,9 @@ def page(rules: str, home: str) -> str:
             SHOWN.substitute(kind=kind, answer=answer, count=counts[kind])
             for answer, kind in KINDS.items()
         ),
-        folders="\n".join(f'          <li><a href="#{each}">{each}</a></li>' for each in found),
+        folders="\n".join(
+            FOLDER_CHIP.substitute(has=" ".join(sorted(held[each])), folder=each) for each in found
+        ),
         stories="\n".join(told),
     )
 

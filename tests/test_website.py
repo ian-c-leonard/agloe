@@ -994,6 +994,10 @@ def test_the_page_of_examples_shows_every_example_as_the_rules_page_tells_it() -
     Under the row are the command, the whole expected report, and links to the FILE and to the
     report as JSON. The row has the class of the answer in the expected result, and the numbers
     beside the answers to pick out are the numbers of FILEs with each answer.
+
+    Picking out one answer hides the other rows, except a row that a shown row starts from: "As
+    above", or 'As "name"'. Such a row names the answers of every row that starts from it, directly
+    or through other rows, and the quoted start of a row leads to the row it starts from.
     """
     page = SITE_TEXT["examples/index.html"]
     rules = (ROOT / "spec" / "rules.md").read_text().split("\n## Examples\n")[1]
@@ -1013,6 +1017,37 @@ def test_the_page_of_examples_shows_every_example_as_the_rules_page_tells_it() -
     kinds = {"FEASIBLE": "feasible", "INFEASIBLE": "infeasible", "UNDETERMINED": "undetermined"}
     shown: dict[str, int] = dict.fromkeys(kinds, 0)
 
+    answers = {
+        name: json.loads((ROOT / name.replace(".json", ".expected.json")).read_text())["answer"]
+        for name in told
+    }
+    # The row each row starts from: the row above it, or the row it names in its folder, looked
+    # for first in its own table.
+    tables = [
+        re.findall(r"^\| \[[^\]]+\]\(\.\./(examples/[\w/-]+\.json)\)", table, re.M)
+        for table in rules.split("\n\n")
+        if table.startswith("| FILE |")
+    ]
+    starts: dict[str, str] = {}
+    for table in tables:
+        folder = table[0].split("/")[1]
+        before = [n for t in tables[: tables.index(table)] for n in t if n.split("/")[1] == folder]
+        for at, name in enumerate(table):
+            named = re.match(r'As (?:(above)|"([^"]+)")', told[name][1])
+            if named and named[1]:
+                starts[name] = table[at - 1]
+            elif named:
+                found = [n for n in table if told[n][0] == named[2]] or [
+                    n for n in before if told[n][0] == named[2]
+                ]
+                assert len(found) == 1, name
+                starts[name] = found[0]
+
+    def starting(name: str) -> set[str]:
+        """The FILEs that start from this one, directly or through others."""
+        direct = {other for other, start in starts.items() if start == name}
+        return direct.union(*(starting(other) for other in direct))
+
     def read(part: str) -> str:
         """The words of a piece of the page, without its marks."""
         return words(html.unescape(re.sub(r"<[^>]+>", "", part)))
@@ -1022,12 +1057,22 @@ def test_the_page_of_examples_shows_every_example_as_the_rules_page_tells_it() -
         report = (ROOT / f"{stem}.expected.txt").read_text()
         answer = json.loads((ROOT / f"{stem}.expected.json").read_text())["answer"]
         mark = stem.removeprefix("examples/").replace("/", "-")
-        assert page.count(f'id="{mark}">') == 1, name
-        opened = re.search(rf'<li class="case {kinds[answer]}( warned)?" id="{mark}">', page)
+        assert page.count(f'id="{mark}"') == 1, name
+        opened = re.search(
+            rf'<li class="case {kinds[answer]}( warned)?" id="{mark}"( data-for="([a-z ]+)")?>',
+            page,
+        )
         assert opened is not None, name
         row = page[opened.start() : page.index("</li>", opened.start())]
         title, says, said = told[name]
-        assert f"<h4>{html.escape(title)}</h4>" in row, name
+        kept = '<span class="kept">A FILE below starts from it</span>' if opened[3] else ""
+        assert f"<h4>{html.escape(title)}{kept}</h4>" in row, name
+        assert set((opened[3] or "").split()) == {
+            kinds[answers[other]] for other in starting(name)
+        }, name
+        if name in starts:
+            to = starts[name].removesuffix(".json").removeprefix("examples/").replace("/", "-")
+            assert re.search(rf'<p class="case-says">As <a href="#{to}">', row), name
         cells = re.findall(r'<p class="case-(?:says|answer)">(.*?)</p>', row, re.S)
         assert [read(cell) for cell in cells] == [plain(says), plain(said)], name
         assert plain(said).startswith(answer), name
@@ -1061,10 +1106,13 @@ def test_the_script_for_the_page_of_examples_refuses_a_section_it_cannot_read() 
         rules.replace(row, row + " One more cell. |"),
         rules.replace(row + " FEASIBLE.", row + " INFEASIBLE."),
         rules.replace(row, row + " FEASIBLE. |\n" + row),
+        # The first row of a table starts from the row above it, or from a row that is not there.
+        rules.replace(row, row.replace("They leave the museum at 3:00 pm.", "As above.")),
+        rules.replace(row, row.replace("They leave the museum at 3:00 pm.", 'As "nowhere".')),
     ):
         assert broken != rules
         with pytest.raises(SystemExit, match="cannot be read"):
-            tool.stories(broken)
+            tool.page(broken, (PAGES / "index.html").read_text())
     # A pipe inside a cell is written with a backslash, and the page shows the pipe alone.
     piped = tool.stories(rules.replace(row, row.replace("3:00 pm.", "3:00 pm \\| sharp.")))
     assert piped["flight-home"][0].cases[0].says == "They leave the museum at 3:00 pm | sharp."
