@@ -169,10 +169,12 @@ def test_a_start_and_an_end_name_a_person_and_a_place_of_the_file() -> None:
     )
 
 
-def test_a_file_states_the_want_to_end_at_a_place_only_as_a_must() -> None:
+def test_a_file_states_the_want_to_end_at_a_place_as_a_must_not_for_nobody() -> None:
     never = ends_at("cottage", "alex")
     never["holders"][0]["degree"] = -10
-    assert problems(day_out(wants=[never])) == "/wants/0/holders/0/degree: 10 was expected"
+    assert problems(day_out(wants=[never])) == (
+        "/wants/0/holders/0/degree: -10 is not one of [10, 0]"
+    )
 
 
 def test_no_option_delivers_the_want_to_end_at_a_place() -> None:
@@ -189,11 +191,13 @@ def test_no_option_delivers_the_want_to_end_at_a_place() -> None:
     }
 
 
-def test_a_want_about_the_whole_itinerary_says_where_it_ends() -> None:
+def test_a_want_about_the_whole_itinerary_says_what_it_asks() -> None:
+    """Where the TRIP ends, or a limit. One that says neither fits neither shape."""
     nowhere = ends_at("cottage", "alex")
     del nowhere["itinerary"]["ends_at"]
     assert problems(day_out(wants=[nowhere])) == (
-        "/wants/0/itinerary: 'ends_at' is a required property"
+        "/wants/0/itinerary: fits no known shape; the closest miss: 'ends_at' is a required"
+        " property"
     )
 
 

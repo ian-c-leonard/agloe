@@ -14,10 +14,10 @@ Each step names the FACTs and DECISIONs of the FILE that are about its OPTION or
 report names FACTs and DECISIONs too. So the page can mark the steps that a report is about,
 and judges nothing by itself.
 
-The page is also sent the WANTs of the FILE: for whom each is a must or a must-not, the PLACE
-where a WANT has its holders end the TRIP, and each OPTION that a FACT says SATISFIES the WANT
-or does not, with its DEGREE OF SATISFACTION. Whether an ITINERARY SATISFIES a WANT is for the
-COMPILER to say, and the page is not told.
+The page is also sent the WANTs of the FILE: for whom each is a must or a must-not, who does
+not mind it, the PLACE where a WANT has those for whom it is a must end the TRIP, and each
+OPTION that a FACT says SATISFIES the WANT or does not, with its DEGREE OF SATISFACTION.
+Whether an ITINERARY SATISFIES a WANT is for the COMPILER to say, and the page is not told.
 
 Every time is on the clocks that the report shows times on: those of the FILE's time zone. A
 time is written as those clocks show it, such as 2027-05-15T14:00:00. Each time comes with its
@@ -200,10 +200,15 @@ _WANT: _Shape = {
     "name": str,
     "musts": list,
     "must_nots": list,
+    "indifferent": list,
     "ends_at": (str, _NONE),
+    "at_most": (dict, _NONE),
     "complete": (str, _NONE),
     "options": list,
 }
+# The limit that a WANT sets: at most so many OPTIONs that SATISFY another WANT, by its id.
+_LIMIT: _Shape = {"times": int, "of": str}
+_MOST_TIMES = 999_999_999  # the most times that the format takes for a limit
 _DELIVERY: _Shape = {"option": str, "name": str, "degree": int, "record": str}
 _RIGHTS: _Shape = {
     "option": str,
@@ -591,7 +596,9 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     ``options`` holds each OPTION that a FACT says SATISFIES the WANT or does not, in the
     FILE's order of OPTIONs, with the FACT. A DEGREE OF SATISFACTION of zero says that the
     OPTION does not. ``complete`` is the FACT that the FILE states every OPTION that SATISFIES
-    the WANT, where it holds one.
+    the WANT, where it holds one. ``at_most`` is the limit that the WANT sets, where it sets
+    one: how many times at most, and the id of the WANT that it counts. ``indifferent`` holds
+    the PERSONs who said that they do not mind the WANT: its holders at 0.
     """
     wants: list[Trip] = []
     called = _names(file.wants)
@@ -605,7 +612,12 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 # The PERSONs come in the order of the FILE.
                 "musts": [each.id for each in file.persons if each.id in want.musts],
                 "must_nots": [each.id for each in file.persons if each.id in want.must_nots],
+                # The holders at 0: those who said that they do not mind.
+                "indifferent": [each.id for each in file.persons if each.id in want.indifferent],
                 "ends_at": want.ends_at,
+                "at_most": None
+                if want.at_most is None
+                else {"times": want.at_most.times, "of": want.at_most.of},
                 "complete": None if complete is None else complete.id,
                 "options": [
                     {
@@ -1797,18 +1809,46 @@ def _are_wants(
 ) -> bool:
     """Whether these are the WANTs of such a TRIP, each with an id of its own.
 
-    A WANT is a must for some of the PERSONs and a must-not for others, and for nobody both.
-    Somebody holds it. No OPTION delivers a WANT about where the TRIP ends, and it is a must
-    for each PERSON who holds it.
+    A WANT is a must for some of the PERSONs and a must-not for others, and some hold it at 0:
+    they do not mind. It names nobody twice, and somebody holds it. No OPTION delivers a WANT
+    about the whole ITINERARY, and it is a must-not for nobody: one about where the TRIP ends,
+    and one that sets a limit. So no FACT states every OPTION that SATISFIES such a WANT.
+    A limit is of one time or more, and it counts another WANT of the TRIP, one that an
+    OPTION can deliver.
     It names each OPTION once, an OPTION of the TRIP, with a DEGREE OF SATISFACTION from 0 to 10.
     """
     seen: set[str] = set()
+    # The ids of the WANTs that an OPTION can deliver, as far as their own parts say.
+    delivered_wants: set[object] = set()
+    for each in cast("list[object]", wants):
+        if isinstance(each, dict):
+            parts = cast("dict[str, object]", each)
+            delivers = parts.get("ends_at") is None and parts.get("at_most") is None
+            if delivers and isinstance(parts.get("id"), str):
+                delivered_wants.add(parts.get("id"))
     for want in cast("list[object]", wants):
         if not _fits(want, _WANT):
             return False
         said = cast("dict[str, object]", want)
+        limit = said["at_most"]
+        if limit is not None:
+            counts = cast("dict[str, object]", limit)
+            if (
+                not _fits(limit, _LIMIT)
+                or not 1 <= cast("int", counts["times"]) <= _MOST_TIMES
+                or counts["of"] not in delivered_wants
+                or said["ends_at"] is not None
+                or said["complete"] is not None
+                or said["options"]
+                or said["must_nots"]
+            ):
+                return False
         holders = _all_different(
-            [*cast("list[object]", said["musts"]), *_listed(said["must_nots"])]
+            [
+                *cast("list[object]", said["musts"]),
+                *_listed(said["must_nots"]),
+                *_listed(said["indifferent"]),
+            ]
         )
         ends_at = said["ends_at"]
         if (
@@ -1818,7 +1858,12 @@ def _are_wants(
             or not holders <= persons
             or not (
                 ends_at is None
-                or (ends_at in places and not said["options"] and not said["must_nots"])
+                or (
+                    ends_at in places
+                    and not said["options"]
+                    and not said["must_nots"]
+                    and said["complete"] is None
+                )
             )
         ):
             return False

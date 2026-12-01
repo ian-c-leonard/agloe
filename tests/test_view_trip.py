@@ -554,7 +554,9 @@ def test_the_wants_of_the_file_are_sent_with_the_options_that_satisfy_each() -> 
             "name": "deep-dish pizza",
             "musts": ["alex"],
             "must_nots": [],
+            "indifferent": [],
             "ends_at": None,
+            "at_most": None,
             # The FILE does not say that these are all the OPTIONs that SATISFY it.
             "complete": None,
             # Each OPTION that a FACT says SATISFIES the WANT or does not, in the FILE's order
@@ -1092,7 +1094,9 @@ def test_a_want_about_where_the_trip_ends_names_the_place() -> None:
         "name": "ending the trip in Denver",
         "musts": ["alex", "sam"],
         "must_nots": [],
+        "indifferent": [],
         "ends_at": "denver",
+        "at_most": None,
         "complete": None,
         "options": [],
     }
@@ -2181,7 +2185,9 @@ WANT: dict[str, Any] = {
     "name": "a bed",
     "musts": ["alex"],
     "must_nots": ["sam"],
+    "indifferent": [],
     "ends_at": None,
+    "at_most": None,
     "complete": "every-bed",
     "options": [{"option": "night", "name": "night", "degree": 8, "record": "night-is-a-bed"}],
 }
@@ -2847,10 +2853,13 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
     ),
     "a want that names a person twice": _want(musts=["alex", "alex"]),
     "a want that is a must and a must-not for one person": _want(must_nots=["alex"]),
-    "a want that is a must or a must-not for nobody": _want(musts=[], must_nots=[]),
+    "a want that nobody holds": _want(musts=[], must_nots=[]),
     "a want whose musts are no list": _want(musts="alex"),
     "a want that ends at a place the trip does not have": _want(ends_at="denver", options=[]),
     "a want about where the trip ends that an option delivers": _want(ends_at="hotel"),
+    "a want about where the trip ends with a complete set of its own": _want(
+        ends_at="hotel", must_nots=[], options=[]
+    ),
     "a want whose complete set is no id": _want(complete=7),
     "a want whose options are no list": _want(options={}),
     "an option of a want that is no record": _want(options=["night"]),

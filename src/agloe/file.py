@@ -145,6 +145,18 @@ class Way:
 
 
 @dataclass(frozen=True)
+class AtMost:
+    """What a WANT with a limit asks: at most ``times`` OPTIONs that SATISFY the WANT ``of``.
+
+    Each PERSON for whom the WANT is a must takes part in no more of them. ``of`` is a WANT
+    that an OPTION can deliver.
+    """
+
+    times: int
+    of: str
+
+
+@dataclass(frozen=True)
 class Want:
     """Something PERSONs want, or want to avoid, from the TRIP."""
 
@@ -152,9 +164,22 @@ class Want:
     name: str
     musts: tuple[str, ...]  # the PERSONs for whom it is a must: a DEGREE OF WANT of +10
     must_nots: tuple[str, ...] = ()  # those for whom it is a must-not: a DEGREE OF WANT of -10
-    # The PLACE where each holder ends the TRIP, for a WANT that asks that. Such a WANT is about
-    # the whole ITINERARY, and no OPTION delivers it.
+    # The PLACE where each PERSON for whom it is a must ends the TRIP, for a WANT that asks
+    # that. Such a WANT is about the whole ITINERARY, and no OPTION delivers it.
     ends_at: str | None = None
+    # The limit that a WANT sets, for one that sets one. It is about the whole ITINERARY too.
+    at_most: AtMost | None = None
+    # The holders at 0: the PERSONs who said that they do not mind. The WANT asks nothing of
+    # them, so nothing that checks a TRIP reads this.
+    indifferent: tuple[str, ...] = ()
+
+    @property
+    def delivered(self) -> bool:
+        """Whether this is a WANT about something an OPTION can deliver.
+
+        The other WANTs are about the whole ITINERARY: where the TRIP ends, or a limit.
+        """
+        return self.ends_at is None and self.at_most is None
 
 
 @dataclass(frozen=True)
@@ -1019,10 +1044,29 @@ class File:
     def _rights_complete(self) -> dict[str, CompleteRights]:
         return {fact.option: fact for fact in self.facts if isinstance(fact, CompleteRights)}
 
+    def limits_on(self, want: str) -> tuple[Want, ...]:
+        """The WANTs with a limit that names this WANT and is a must for somebody, in the
+        FILE's order.
+
+        A WANT that a report has taken away stays in the FILE as a must for nobody, and so
+        does a limit whose holders are all at 0. Neither limits anybody, so neither is one
+        of these.
+        """
+        return self._limits_on.get(want, ())
+
     @cached_property
-    def _about_the_end(self) -> frozenset[str]:
-        """Each WANT to end the TRIP at a PLACE, looked up once."""
-        return frozenset(want.id for want in self.wants if want.ends_at is not None)
+    def _limits_on(self) -> dict[str, tuple[Want, ...]]:
+        """The limits that are a must for somebody, by the WANT that each names, looked up once."""
+        named: dict[str, tuple[Want, ...]] = {}
+        for want in self.wants:
+            if want.at_most is not None and want.musts:
+                named[want.at_most.of] = (*named.get(want.at_most.of, ()), want)
+        return named
+
+    @cached_property
+    def _about_the_itinerary(self) -> frozenset[str]:
+        """Each WANT about the whole ITINERARY, looked up once."""
+        return frozenset(want.id for want in self.wants if not want.delivered)
 
     def complete_for(self, want: str) -> CompleteFor | None:
         """The FACT that the FILE states every OPTION that SATISFIES this WANT, if there is one."""
@@ -1032,13 +1076,13 @@ class File:
         """Whether this OPTION SATISFIES this WANT, as far as the FILE says. None: nobody knows.
 
         A FACT about the two settles it. Without one, a FACT that the WANT's set is COMPLETE
-        settles it too: the OPTION does not. No OPTION delivers a WANT to end the TRIP at a
-        PLACE, so that is settled as well.
+        settles it too: the OPTION does not. No OPTION delivers a WANT about the whole
+        ITINERARY, so that is settled as well.
         """
         stated = self.satisfies(option, want)
         if stated is not None:
             return stated.degree > 0
-        if want in self._about_the_end:
+        if want in self._about_the_itinerary:
             return False
         return None if self.complete_for(want) is None else False
 
@@ -1283,8 +1327,8 @@ class File:
     def without(self, record: str) -> File:
         """The same FILE with one FACT, WANT or DECISION left out.
 
-        A WANT that is left out stays in the FILE with no holders, so it asks nothing of anyone
-        and the FACTs about it still name a WANT.
+        A WANT that is left out stays in the FILE as a must and a must-not for nobody, so it
+        asks nothing of anyone and the FACTs about it still name a WANT.
         """
         return replace(
             self,
@@ -1654,12 +1698,26 @@ def load(document: object) -> File:
             problems.append(f"{where}: {person} is a holder more than once")
         musts = tuple(each["person"] for each in want["holders"] if each["degree"] == 10)
         must_nots = tuple(each["person"] for each in want["holders"] if each["degree"] == -10)
-        ends_at = want["itinerary"]["ends_at"] if "itinerary" in want else None
+        indifferent = tuple(each["person"] for each in want["holders"] if each["degree"] == 0)
+        asks = want.get("itinerary", {})
+        ends_at = asks.get("ends_at")
         if ends_at is not None:
             known(where, ends_at, "PLACE", place_ids)
-        wants.append(Want(want["id"], want["name"], musts, must_nots, ends_at))
+        limit = asks.get("at_most")
+        # A whole number can come as 2.0 from a document that is no text: it is the number 2.
+        at_most = None if limit is None else AtMost(int(limit["times"]), limit["of"])
+        wants.append(
+            Want(want["id"], want["name"], musts, must_nots, ends_at, at_most, indifferent)
+        )
     want_ids = {want.id for want in wants}
-    not_delivered = {want.id for want in wants if want.ends_at is not None}
+    not_delivered = {want.id for want in wants if not want.delivered}
+    # A limit names a WANT of the FILE that an OPTION can deliver.
+    for index, want in enumerate(wants):
+        if want.at_most is None:
+            continue
+        where = f"/wants/{index}"
+        if known(where, want.at_most.of, "WANT", want_ids) and want.at_most.of in not_delivered:
+            problems.append(f"{where}: no OPTION delivers {want.at_most.of}")
 
     facts: list[Fact] = []
     stated: set[tuple[str, type]] = set()

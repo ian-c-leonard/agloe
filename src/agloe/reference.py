@@ -343,8 +343,9 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
     """Every FACT the FILE leaves out that could help, in the order of the rules page.
 
     That an OPTION SATISFIES a WANT can help only where the WANT is a must for some PERSON,
-    and that it does not only where the WANT is a must-not for some PERSON. So only those are
-    listed. Where a FACT says a WANT's set is COMPLETE, nothing about the WANT is unknown.
+    and that it does not only where the WANT is a must-not for some PERSON or a limit that
+    is a must for some PERSON names it. So only those are listed. Where a FACT says a WANT's
+    set is COMPLETE, nothing about the WANT is unknown.
     That a PERSON has a CAPABILITY can help only where some OPTION requires it or might.
     A price and who pays can help only where somebody might have to pay for a place. So a
     price is listed only for an OFFER that ``for_sale`` gives, and who pays only for a PERSON
@@ -377,7 +378,7 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
     musts = [
         want
         for want in file.wants
-        if want.musts and want.ends_at is None and file.complete_for(want.id) is None
+        if want.musts and want.delivered and file.complete_for(want.id) is None
     ]
     out: list[Unknown] = []
     for option in file.options:
@@ -433,7 +434,7 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
             if file.says(option.id, want.id) is None:
                 if want.musts:
                     out.append(Unknown("satisfies", option.id, want=want.id))
-                if want.must_nots:
+                if want.must_nots or file.limits_on(want.id):
                     out.append(Unknown("does not satisfy", option.id, want=want.id))
     for way in file.ways:
         if file.duration(way.id) is None:
@@ -646,11 +647,12 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
     leaves nothing unknown.
 
     An OPTION and a WANT that are reopened are different: nobody knows, and no other OPTION can
-    stand in. Where the WANT is a must for some PERSON and a must-not for nobody, the best case
-    is that the OPTION SATISFIES it. Where it is only a must-not, the best case is that it does
-    not. Where it is both, a must may need what a must-not fears, so the pair is left open: it
-    can turn out either way. The world returned says that an open pair does not SATISFY, and
-    the pairs come with it, each an OPTION and a WANT.
+    stand in. Where the WANT is a must for some PERSON and a must-not for nobody, and nobody
+    holds a limit on it that can be passed, the best case is that the OPTION SATISFIES it.
+    Where it is only a must-not, or only counted by a limit, the best case is that it does
+    not. Where it is both, a must may need what a must-not fears or what a limit counts, so
+    the pair is left open: it can turn out either way. The world returned says that an open
+    pair does not SATISFY, and the pairs come with it, each an OPTION and a WANT.
 
     An OPTION and an OBJECT that are reopened are in the world itself: the OPTION does
     whichever of the four things suits the plan.
@@ -658,9 +660,28 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
     file = remaining.file
     best = best_case(file)
     wants = {want.id: want for want in file.wants}
-    reopened = [pair for pair in remaining.reopened() if wants[pair[1]].musts]
-    helps = {pair for pair in reopened if not wants[pair[1]].must_nots}
-    either = [pair for pair in reopened if wants[pair[1]].must_nots]
+    unsaid = remaining.reopened()
+    reopened = [pair for pair in unsaid if wants[pair[1]].musts]
+
+    def can_be_passed(want: str) -> bool:
+        """Whether a limit on this WANT allows fewer OPTIONs than could SATISFY it.
+
+        Those are the OPTIONs that a FACT says SATISFY it, and the ones that are reopened.
+        A limit that allows them all is in nobody's way, however they turn out.
+        """
+        most = sum(file.says(option.id, want) is True for option in file.options)
+        most += sum(pair[1] == want for pair in unsaid)
+        return any(
+            limit.at_most is not None and most > limit.at_most.times
+            for limit in file.limits_on(want)
+        )
+
+    # That an OPTION SATISFIES a WANT helps a must on it. It hurts a must-not, and it counts
+    # toward a limit that can be passed: where the WANT has either, it can turn out one way
+    # or the other.
+    hurts = {want.id for want in file.wants if want.must_nots or can_be_passed(want.id)}
+    helps = {pair for pair in reopened if pair[1] not in hurts}
+    either = [pair for pair in reopened if pair[1] in hurts]
     world = replace(
         best,
         rights=best.rights | remaining.might_cover(),
@@ -882,10 +903,13 @@ def _world(
     # counts for a must only where ``kind`` says it does, and against a must-not unless
     # ``kind`` says it does not. In the best case it does not: another OPTION meets every must
     # on a WANT whose set is not COMPLETE, and a COMPLETE set leaves nothing unknown.
+    # No OPTION delivers a WANT about the whole ITINERARY: no FACT says that one SATISFIES it,
+    # and nothing about that is unknown. So only the other WANTs are looked at.
     satisfies: set[tuple[str, str]] = set()
     might_satisfy: set[tuple[str, str]] = set()
+    delivered = [want for want in file.wants if want.delivered]
     for option in file.options:
-        for want in file.wants:
+        for want in delivered:
             pair = (option.id, want.id)
             said = file.says(*pair)
             if said is not None:
@@ -922,7 +946,7 @@ def _world(
         (want.id, person)
         for want in file.wants
         for person in want.musts
-        if want.ends_at is None
+        if want.delivered
         and file.complete_for(want.id) is None
         and well(Unknown("another option", want=want.id, person=person))
     )
@@ -1244,6 +1268,7 @@ def _each_alone(
         *_starts(world, itinerary),
         *_durations(world, itinerary),
         *_musts(file, world, taking_part),
+        *_limits(file, world, taking_part),
         *_must_nots(file, world, taking_part),
         *_requirements(file, world, taking_part),
         *_within(file, itinerary),
@@ -1992,8 +2017,8 @@ def _musts(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]])
     """
     out: list[Broken] = []
     for want in file.wants:
-        if want.ends_at is not None:
-            continue  # checked along each PERSON's path
+        if not want.delivered:
+            continue  # a limit has its own check, and an end is checked along each path
         met = {
             person
             for option, persons in taking_part.items()
@@ -2004,6 +2029,33 @@ def _musts(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]])
         unmet = [person for person in want.musts if person not in met]
         if unmet:
             who = _in_file_order_of_persons(file, unmet)
+            out.append(Broken(Constraint.MUST, None, who, want=want.id))
+    return out
+
+
+def _limits(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]]) -> list[Broken]:
+    """Every limit is kept: nobody for whom it is a must takes part in more OPTIONs that
+    SATISFY the named WANT.
+
+    Where nobody knows whether an OPTION SATISFIES that WANT, it counts. Each OPTION counts
+    once, and only for such a PERSON who takes part in it. Another OPTION for the named WANT,
+    outside the FILE, is not counted: a PERSON takes part in it only where no listed OPTION
+    meets their must, and then it is their one, which every limit allows. One Broken for
+    each WANT with a limit, naming every holder who is over it in the FILE's order.
+    """
+    out: list[Broken] = []
+    for want in file.wants:
+        if want.at_most is None:
+            continue
+        counted = want.at_most.of
+        over: list[str] = []
+        for person in want.musts:
+            taken = [option for option, persons in taking_part.items() if person in persons]
+            times = sum((option, counted) in world.might_satisfy for option in taken)
+            if times > want.at_most.times:
+                over.append(person)
+        if over:
+            who = _in_file_order_of_persons(file, over)
             out.append(Broken(Constraint.MUST, None, who, want=want.id))
     return out
 
@@ -3888,7 +3940,11 @@ def _that_work(
         happening = {
             option.id: persons for option, persons in zip(file.options, who, strict=True) if persons
         }
-        wanted = _musts(file, world, happening) or _must_nots(file, world, happening)
+        wanted = (
+            _musts(file, world, happening)
+            or _limits(file, world, happening)
+            or _must_nots(file, world, happening)
+        )
         if wanted or _requirements(file, world, happening) or _rights(file, world, happening):
             continue  # no order and no timing changes these: only who takes part counts
         mine = [

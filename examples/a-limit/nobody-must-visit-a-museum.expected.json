@@ -1,0 +1,12 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "art-is-a-museum",
+    "field-is-a-museum",
+    "adler-is-a-museum",
+    "two-museums",
+    "lock-art",
+    "lock-field",
+    "lock-adler"
+  ]
+}

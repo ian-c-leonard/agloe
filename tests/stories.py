@@ -98,16 +98,27 @@ def lock(option: str, *persons: str) -> Document:
     return {"id": f"lock-{option}", "lock": option, "persons": list(persons)}
 
 
-def must(id: str, *persons: str, never: Sequence[str] = ()) -> Document:
-    """A WANT that is a must for these PERSONs, and a must-not for those in ``never``."""
+def must(
+    id: str, *persons: str, never: Sequence[str] = (), indifferent: Sequence[str] = ()
+) -> Document:
+    """A WANT that is a must for these PERSONs, and a must-not for those in ``never``.
+
+    Those in ``indifferent`` are holders at 0: they said that they do not mind.
+    """
     holders = [{"person": person, "degree": 10} for person in persons]
     holders += [{"person": person, "degree": -10} for person in never]
+    holders += [{"person": person, "degree": 0} for person in indifferent]
     return {"id": id, "name": id, "holders": holders}
 
 
 def must_not(id: str, *persons: str) -> Document:
     """A WANT that is a must-not for these PERSONs."""
     return must(id, never=persons)
+
+
+def does_not_mind(id: str, *persons: str) -> Document:
+    """A WANT that these PERSONs do not mind: each is a holder at 0."""
+    return must(id, indifferent=persons)
 
 
 def starts_from(person: str, place: str) -> Document:
@@ -119,6 +130,15 @@ def ends_at(place: str, *persons: str, id: str = "ending") -> Document:
     """The WANT to end the TRIP at a PLACE, as a must for these PERSONs."""
     holders = [{"person": person, "degree": 10} for person in persons]
     return {"id": id, "name": id, "itinerary": {"ends_at": place}, "holders": holders}
+
+
+def at_most(times: int, of: str, *persons: str, id: str | None = None) -> Document:
+    """A WANT with a limit, as a must for these PERSONs: at most so many OPTIONs that
+    SATISFY another WANT."""
+    holders = [{"person": person, "degree": 10} for person in persons]
+    limit = {"at_most": {"times": times, "of": of}}
+    name = id or f"few-{of}"
+    return {"id": name, "name": name, "itinerary": limit, "holders": holders}
 
 
 def trip_starts(hour: int, minute: int = 0) -> Document:

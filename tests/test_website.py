@@ -627,7 +627,12 @@ def test_the_table_of_wants_is_what_the_file_holds() -> None:
             {holder["person"]: holder["degree"] for holder in want["holders"]}.get(person)
             for want in document["wants"]
         ]
-        assert cells == "".join(said[degree] if degree else "<td></td>" for degree in held), person
+        # The figure has a mark for a must and one for a must-not. A holder at 0 would need
+        # a mark too: an empty cell says that the PERSON does not hold the WANT.
+        assert 0 not in held, person
+        assert cells == "".join(
+            "<td></td>" if degree is None else said[degree] for degree in held
+        ), person
     options = re.findall(r'<tr data-option="([\w-]+)"><th scope="row">(.*?)</th>(.*?)</tr>', body)
     assert [(option, name) for option, name, _ in options] == list(
         named(document["options"]).items()
@@ -717,7 +722,12 @@ def test_the_two_shows_of_the_home_page_are_as_the_file_holds_them() -> None:
             {holder["person"]: holder["degree"] for holder in wants[want]["holders"]}.get(person)
             for want, _ in columns
         ]
-        assert cells == "".join(said[degree] if degree else "<td></td>" for degree in held), person
+        # The figure has a mark for a must and one for a must-not. A holder at 0 would need
+        # a mark too: an empty cell says that the PERSON does not hold the WANT.
+        assert 0 not in held, person
+        assert cells == "".join(
+            "<td></td>" if degree is None else said[degree] for degree in held
+        ), person
     delivered = {
         (fact["option"], fact["satisfies"]["want"]): fact["satisfies"]["degree"]
         for fact in document["facts"]

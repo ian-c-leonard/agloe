@@ -1,0 +1,94 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "art",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-15T10:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T12:00:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "art-tickets",
+        "sam": "art-tickets"
+      }
+    },
+    {
+      "way": "bus",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-15T12:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T12:20:00-05:00[America/Chicago]"
+    },
+    {
+      "way": "bus",
+      "persons": [
+        "sam"
+      ],
+      "start": "2027-05-15T12:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T12:20:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "field",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-15T13:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T15:00:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "field-tickets",
+        "sam": "field-tickets"
+      }
+    },
+    {
+      "way": "walk",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-15T15:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T15:10:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "adler",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-15T15:30:00-05:00[America/Chicago]",
+      "end": "2027-05-15T17:00:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "adler-tickets"
+      }
+    }
+  ],
+  "relies_on": [
+    "art-time",
+    "art-length",
+    "art-entry",
+    "art-is-a-museum",
+    "art-needs-a-ticket",
+    "art-tickets",
+    "field-time",
+    "field-length",
+    "field-entry",
+    "field-is-a-museum",
+    "field-needs-a-ticket",
+    "field-tickets",
+    "adler-time",
+    "adler-length",
+    "adler-entry",
+    "adler-is-a-museum",
+    "adler-needs-a-ticket",
+    "adler-tickets",
+    "bus-length",
+    "walk-length",
+    "museum",
+    "two-museums",
+    "lock-art",
+    "lock-field",
+    "lock-adler"
+  ],
+  "robust": true
+}
