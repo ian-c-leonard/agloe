@@ -57,6 +57,7 @@ from agloe.reference import (
     broken_as_listed,
     brought_in,
     can_work,
+    day_in,
     first_shown,
     goes_along,
     has_to_end_at,
@@ -1150,7 +1151,8 @@ def _settles(file: File, itinerary: Itinerary, whole: CompleteFor) -> bool:
     It does where a PERSON for whom the WANT is a must-not takes part in an OPTION with no FACT
     about the WANT. Only the COMPLETE set says that such an OPTION does not SATISFY it. It
     does too where a PERSON with a limit on the WANT takes part in such OPTIONs, and they
-    would put the PERSON over the limit if they SATISFIED the WANT.
+    would put the PERSON over the limit if they SATISFIED the WANT: on the whole TRIP, or on
+    one day where the limit is for each day.
     """
     held_back = next(set(want.must_nots) for want in file.wants if want.id == whole.want)
     taken = [step for step in itinerary if step.option is not None]
@@ -1158,12 +1160,23 @@ def _settles(file: File, itinerary: Itinerary, whole: CompleteFor) -> bool:
     if any(stated[step.option] is None and held_back.intersection(step.persons) for step in taken):
         return True
     for limit in file.limits_on(whole.want):
+        if limit.at_most is None:
+            continue
         for person in limit.musts:
-            theirs = [stated[step.option] for step in taken if person in step.persons]
-            unsaid = sum(fact is None for fact in theirs)
-            sure = sum(fact is not None and fact.degree > 0 for fact in theirs)
-            if unsaid and limit.at_most is not None and sure + unsaid > limit.at_most.times:
-                return True
+            theirs = [step for step in taken if person in step.persons]
+            # A limit for each day counts the OPTIONs that start on one day.
+            zone = limit.at_most.zone
+            days = {day_in(zone, step.start) for step in theirs}
+            for day in days if limit.at_most.each_day else [None]:
+                counted = [
+                    stated[step.option]
+                    for step in theirs
+                    if day is None or day_in(zone, step.start) == day
+                ]
+                unsaid = sum(fact is None for fact in counted)
+                sure = sum(fact is not None and fact.degree > 0 for fact in counted)
+                if unsaid and sure + unsaid > limit.at_most.times:
+                    return True
     return False
 
 

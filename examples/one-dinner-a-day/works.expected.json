@@ -1,0 +1,39 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "pizza",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-14T19:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T20:30:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "steak",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-15T19:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T21:00:00-05:00[America/Chicago]"
+    }
+  ],
+  "relies_on": [
+    "pizza-time",
+    "pizza-length",
+    "pizza-entry",
+    "pizza-is-dinner",
+    "pizza-is-walk-up",
+    "steak-time",
+    "steak-length",
+    "steak-entry",
+    "steak-is-dinner",
+    "steak-is-walk-up",
+    "one-a-day",
+    "lock-pizza",
+    "lock-steak"
+  ],
+  "robust": true
+}
