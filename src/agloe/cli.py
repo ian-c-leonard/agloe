@@ -4,6 +4,7 @@
 """
 
 import argparse
+import io
 import json
 import os
 import signal
@@ -173,7 +174,9 @@ def _view(path: Path, port: int, in_a_browser: bool, allowed_host: str | None = 
 def _from_input() -> File:
     """Read a FILE from standard input, as ``read`` reads one from disk."""
     try:
-        text = sys.stdin.buffer.read().decode("utf-8")
+        # Every kind of line ending is taken for one, as ``read`` takes them from disk, so that
+        # both name the same line of a FILE that is no JSON.
+        text = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8").read()
     except ValueError as problem:
         raise FileError([f"not readable as JSON: {problem}"]) from problem
     return parse(text)

@@ -930,3 +930,17 @@ def test_standard_input_that_is_not_utf_8_is_refused(
     lines = printed.err.splitlines()
     assert lines[0] == "standard input does not follow the format:"
     assert lines[1].startswith("  not readable as JSON: ")
+
+
+def test_standard_input_names_the_line_that_a_file_on_disk_names(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lines that end in a carriage return are counted alike from disk and from the input."""
+    text = b'{\r"persons": [],\r\r,}'
+    path = tmp_path / "trip.json"
+    path.write_bytes(text)
+    assert main(["check", str(path)]) == 2
+    from_disk = capsys.readouterr().err.splitlines()[1:]
+    monkeypatch.setattr("sys.stdin", _Input(text))
+    assert main(["check", "-"]) == 2
+    assert capsys.readouterr().err.splitlines()[1:] == from_disk
