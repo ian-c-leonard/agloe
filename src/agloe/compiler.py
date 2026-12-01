@@ -40,6 +40,11 @@ from agloe.reference import Itinerary, Remaining, Where, World
 
 _MOST_AT_ONCE = 60  # yes-or-no choices ranked in one solve: their weights must fit in 64 bits
 _FURTHEST = 2**62  # a time further than this from the first fixed time does not fit in 64 bits
+# No date on any clock lasts longer: a day of 24 hours that the clocks show twice, where they
+# go back by a day, and an hour or two more where they move again.
+_LONGEST_DAY = 50 * 3600
+# The most stretches of one date each that the model cuts the times of a TRIP into.
+_MOST_DAYS = 1500
 # How CP-SAT starts when it refuses a model because its variables can take too many values.
 _TOO_MANY_VALUES = "The sum of all variable domains do not fit on an int64_t"
 
@@ -494,6 +499,8 @@ class _Search:
             pair: self.model.new_bool_var(f"{pair[0]} satisfies {pair[1]}") for pair in open_pairs
         }
         self.turned_out: frozenset[tuple[str, str]] = frozenset()
+        # For each OPTION that a limit for each day counts, the choice of its day.
+        self._days: dict[int, list[tuple[int, cp_model.IntVar]]] = {}
         self._read_the_world()
         self._count_time()
         self._choose_who_takes_part()
@@ -663,6 +670,11 @@ class _Search:
         ends = any(isinstance(fact, StartsFrom) for fact in self.file.facts)
         ends += any(want.ends_at is not None and want.musts for want in self.file.wants)
         room += (len(options) + ends) * max(len(self.file.places), 1) * slowest
+        # A limit for each day can move an OPTION on to another day: by no more days than
+        # the rule for start times tries.
+        each_day = len(self._counted_each_day())
+        if each_day:
+            room += reference.most_days_on(each_day) * _LONGEST_DAY
         self.room = room
         self.earliest, self.latest = -room, max([*fixed, *spans], default=0) - self.zero + room
         if self.latest + room >= _FURTHEST:
@@ -1803,6 +1815,9 @@ class _Search:
                 for index, option in options
                 if (option.id, counted) in self.does
             ]
+            if want.at_most.each_day:
+                self._keep_to_a_limit_each_day(want, might, open_here)
+                continue
             for number, person in enumerate(file.persons):
                 if person.id not in want.musts:
                     continue
@@ -1811,6 +1826,130 @@ class _Search:
                 for index, does in open_here:
                     both = model.new_bool_var(f"{person.id} counts {index} toward {want.id}")
                     model.add_bool_or([takes[index].negated(), does.negated(), both])
+                    times.append(both)
+                if len(times) > want.at_most.times:
+                    model.add(sum(times) <= want.at_most.times)
+
+    def _counted_each_day(self) -> list[int]:
+        """The OPTIONs that a limit for each day counts or might count, by position.
+
+        Such a limit is a must for somebody, and the OPTION SATISFIES the WANT that it
+        names, or nobody knows, or the solver chooses.
+        """
+        named = {
+            want.at_most.of
+            for want in self.file.wants
+            if want.at_most is not None and want.at_most.each_day and want.musts
+        }
+        return [
+            index
+            for index, option in enumerate(self.file.options)
+            if any(
+                (option.id, want) in self.world.might_satisfy or (option.id, want) in self.does
+                for want in named
+            )
+        ]
+
+    def _day_zones(self) -> list[str]:
+        """The time zones of the limits for each day that are a must for somebody."""
+        return sorted(
+            {
+                want.at_most.zone
+                for want in self.file.wants
+                if want.at_most is not None and want.at_most.zone is not None and want.musts
+            }
+        )
+
+    def _stretches(self, index: int) -> list[tuple[int, cp_model.IntVar]]:
+        """The stretches of time in which an OPTION can start, each with the choice that it
+        starts in that one, and a time in it.
+
+        Each stretch lies on one day by the clocks of every limit for each day. An OPTION
+        with a fixed start has one stretch, its start. For another, the times of the model
+        are cut wherever the date changes by one of those clocks, and the solver chooses
+        the stretch that holds the start, as it chooses a window. The times of the model
+        are cut no earlier than the TRIP starts and no later than it ends, where a DECISION
+        says when: no OPTION starts outside them.
+        """
+        if index in self._days:
+            return self._days[index]
+        model, file, option = self.model, self.file, self.file.options[index]
+        at = self.terms[index].fixed_start
+        if at is not None:
+            self._days[index] = [(at, self.used[index])]
+            return self._days[index]
+        first, last = self.zero + self.earliest, self.zero + self.latest
+        starts, ends = file.trip_start(), file.trip_end()
+        if starts is not None:
+            first = max(first, starts.at)
+        if ends is not None:
+            last = min(last, ends.at)
+        # No day lasts longer than ``_LONGEST_DAY``, so this stretch is cut too often.
+        if (last - first) // _LONGEST_DAY > _MOST_DAYS + 1:
+            raise DoesNotFit("the times this TRIP can reach are on too many days")
+        marks = sorted(
+            {
+                mark
+                for zone in self._day_zones()
+                for mark in reference.day_changes(zone, first + 1, last)
+            }
+        )
+        if len(marks) >= _MOST_DAYS:
+            raise DoesNotFit("the times this TRIP can reach are on too many days")
+        stretches: list[tuple[int, cp_model.IntVar]] = []
+        opens = [first, *marks]
+        closes = [*(mark - 1 for mark in marks), last]
+        for number, (since, until) in enumerate(zip(opens, closes, strict=True)):
+            chosen = model.new_bool_var(f"{option.id} starts in stretch {number}")
+            _when(model.add(self.start[index] >= since - self.zero), chosen)
+            _when(model.add(self.start[index] <= until - self.zero), chosen)
+            stretches.append((since, chosen))
+        model.add(sum(chosen for _, chosen in stretches) == self.used[index])
+        self._days[index] = stretches
+        return stretches
+
+    def _on_each_day(self, index: int, zone: str) -> dict[int, cp_model.LinearExprT]:
+        """For each day on which an OPTION can start, by the clocks of a time zone, whether
+        it starts on that day. The clocks can show a date twice: then two stretches are one
+        day."""
+        days: dict[int, list[cp_model.IntVar]] = {}
+        for since, chosen in self._stretches(index):
+            days.setdefault(reference.day_in(zone, since), []).append(chosen)
+        return {day: sum(found) for day, found in days.items()}
+
+    def _keep_to_a_limit_each_day(
+        self, want: Want, might: Sequence[int], open_here: Sequence[tuple[int, cp_model.IntVar]]
+    ) -> None:
+        """Nobody for whom a limit for each day is a must takes part in more OPTIONs that
+        SATISFY the named WANT and start on one day.
+
+        ``might`` holds the OPTIONs that count wherever the PERSON takes part, and
+        ``open_here`` those that count where the solver chooses that they SATISFY the WANT.
+        """
+        model, file = self.model, self.file
+        if want.at_most is None:
+            return
+        counted = [(index, None) for index in might] + [(index, does) for index, does in open_here]
+        zone = want.at_most.zone or "UTC"
+        on_days = {index: self._on_each_day(index, zone) for index, _ in counted}
+        days = sorted({day for found in on_days.values() for day in found})
+        for number, person in enumerate(file.persons):
+            if person.id not in want.musts:
+                continue
+            takes = self.takes[number]
+            for day in days:
+                times: list[cp_model.IntVar] = []
+                for index, does in counted:
+                    on = on_days[index].get(day)
+                    if on is None:
+                        continue
+                    name = f"{person.id} counts {index} on day {day} toward {want.id}"
+                    both = model.new_bool_var(name)
+                    # It counts where the PERSON takes part, it starts on the day, and it
+                    # SATISFIES the WANT where the solver chooses that.
+                    parts = [takes[index], does] if does is not None else [takes[index]]
+                    counted_here: list[cp_model.LinearExprT] = [*parts, on]
+                    model.add(both >= sum(counted_here) - len(parts))
                     times.append(both)
                 if len(times) > want.at_most.times:
                     model.add(sum(times) <= want.at_most.times)

@@ -1,0 +1,12 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "pizza-time",
+    "pizza-is-dinner",
+    "steak-time",
+    "steak-is-dinner",
+    "one-a-day",
+    "lock-pizza",
+    "lock-steak"
+  ]
+}

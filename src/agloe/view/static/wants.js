@@ -30,7 +30,7 @@ function holdsOf(want, name, place, called) {
   }
   if (want.at_most !== null) {
     const options = want.at_most.times === 1 ? "1 OPTION that SATISFIES" : `${want.at_most.times} OPTIONs that SATISFY`;
-    const most = `take part in at most ${options} ${called(want.at_most.of)}`;
+    const most = `take part in at most ${options} ${called(want.at_most.of)}${want.at_most.time_zone === null ? "" : ` on any one day, by the clocks of ${want.at_most.time_zone}`}`;
     if (!want.musts.length) return `To ${most}: ${free}`;
     return after(`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${most}.`);
   }
