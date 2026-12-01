@@ -588,11 +588,26 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 .case .terminal { padding: 16px 18px; font-size: 0.74rem; }
 .case .terminal pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: break-word; }
 .case details .small { margin-top: 10px; font-size: 0.85rem; display: flex; gap: 18px; }
-/* Picking out one answer fades the other FILEs. They stay, because a FILE can say "as above". */
+/* Picking out one answer hides the other FILEs, and the stories and folders with none of it. A FILE
+   that a FILE with that answer starts from ("As above") stays, faded, and so does a FILE whose
+   report is open. */
+.case .kept { display: none; margin-top: 3px; font: 500 0.66rem/1.5 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 @supports selector(:has(*)) {
-  .examples:has(input[value="feasible"]:checked) .case:not(.feasible):not(:has(details[open])),
-  .examples:has(input[value="infeasible"]:checked) .case:not(.infeasible):not(:has(details[open])),
-  .examples:has(input[value="undetermined"]:checked) .case:not(.undetermined):not(:has(details[open])) { opacity: 0.36; }
+  .examples:has(input[value="feasible"]:checked) .case:not(.feasible):not([data-for~="feasible"]):not(:has(details[open])),
+  .examples:has(input[value="feasible"]:checked) :is(.part, .story):not(:has(.feasible, [data-for~="feasible"])),
+  .examples:has(input[value="feasible"]:checked) .folders li:not([data-has~="feasible"]),
+  .examples:has(input[value="infeasible"]:checked) .case:not(.infeasible):not([data-for~="infeasible"]):not(:has(details[open])),
+  .examples:has(input[value="infeasible"]:checked) :is(.part, .story):not(:has(.infeasible, [data-for~="infeasible"])),
+  .examples:has(input[value="infeasible"]:checked) .folders li:not([data-has~="infeasible"]),
+  .examples:has(input[value="undetermined"]:checked) .case:not(.undetermined):not([data-for~="undetermined"]):not(:has(details[open])),
+  .examples:has(input[value="undetermined"]:checked) :is(.part, .story):not(:has(.undetermined, [data-for~="undetermined"])),
+  .examples:has(input[value="undetermined"]:checked) .folders li:not([data-has~="undetermined"]) { display: none; }
+  .examples:has(input[value="feasible"]:checked) .case:not(.feasible),
+  .examples:has(input[value="infeasible"]:checked) .case:not(.infeasible),
+  .examples:has(input[value="undetermined"]:checked) .case:not(.undetermined) { opacity: 0.5; }
+  .examples:has(input[value="feasible"]:checked) .case:not(.feasible) .kept,
+  .examples:has(input[value="infeasible"]:checked) .case:not(.infeasible) .kept,
+  .examples:has(input[value="undetermined"]:checked) .case:not(.undetermined) .kept { display: block; }
 }
 @media (max-width: 900px) {
   .case { grid-template-columns: minmax(0, 1fr); }
@@ -721,7 +736,7 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 .scores thead th { vertical-align: bottom; width: 36%; }
 .scores thead td { border-bottom: 1.5px solid var(--ink); }
 .scores th[scope="row"] { text-align: left; font-weight: 500; padding: 9px 0; border-bottom: 1px solid var(--line); }
-.scores tfoot th, .scores tfoot td { border-bottom: 0; border-top: 1.5px solid var(--ink); font-weight: 600; }
+.scores tfoot th[scope="row"], .scores tfoot td { border-bottom: 0; border-top: 1.5px solid var(--ink); font-weight: 600; }
 /* Three ways further in, side by side, and the commands to check a trip. */
 .hows.three { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: clamp(40px, 6vw, 68px); gap: 20px clamp(18px, 2.4vw, 28px); }
 .hows.three .preview > strong { font-size: 1.45rem; }
