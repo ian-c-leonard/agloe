@@ -125,7 +125,9 @@ function saysOf(trip, timed, ranged) {
  * more column, after those of the PERSONs, and each such step has its marks there, with
  * `nobody` on them. `begins` and `ends`
  * say whether the part holds the start and the end of its step. A bound is where the TRIP starts
- * or ends. `untimed` names the steps that have no fixed start. `itinerary` says whether the steps are
+ * or ends. Each day also has the `windows` in which a step with no fixed start can happen,
+ * before a plan: a band down the columns `first` to `last`, with its `top`, its `height` and its
+ * words. `untimed` names the steps that have no fixed start. `itinerary` says whether the steps are
  * the ITINERARY of the report.
  *
  * `report` is the report as JSON, where the page has one. `clash` on a mark holds the records
@@ -206,6 +208,18 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
       stateOf: (at) => (step.option === null ? "way" : locked.has(at) ? "locked" : "planned"),
     };
   });
+  // The windows in which a step with no fixed start can happen, before a plan: each from its
+  // earliest start to its latest end, or to its latest start where it states no end. The view
+  // sends only those that it can draw.
+  const windows = trip.steps.flatMap((step, n) =>
+    (step.windows ?? []).map((window) => ({
+      step: steps[n],
+      parts: window.parts,
+      says: window.ends
+        ? `${steps[n].name} can happen in this window: it starts no earlier than ${clock(window.from)} on ${dateName(window.from.at)} and is over by ${clock(window.to, window.from)}.`
+        : `${steps[n].name} can start in this window: no earlier than ${clock(window.from)} on ${dateName(window.from.at)} and no later than ${clock(window.to, window.from)}.`,
+    })),
+  );
   const untimed = steps.filter((step) => step.when === null).map((step) => ({ name: step.name, who: step.who, records: step.records, clash: step.clash, finds: step.finds, cases: step.cases, asks: step.asks, step: step.n }));
   // What the report names, and how much of it is about what the calendar shows: the steps
   // on its days, the steps with no time that it names beside them, and the times of the TRIP.
@@ -232,7 +246,8 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
   const undone = trip.undone
     .flatMap((each) => [["starts", each.starts], ["ends", each.ends]].filter(([, at]) => at !== null).map(([word, at]) => ` A DECISION that the TRIP ${word} at ${at} is undone.${whyOf(each)}`))
     .join("");
-  const says = saysOf(trip, steps.length - untimed.length, steps.some((step) => step.parts.length > 0 && step.late !== null)) + now + undone + rulesOut(ruled.size, marked.size) + warns + asks;
+  const drawn = windows.some((window) => window.parts.length) ? " A shaded band in a PERSON's column marks each window in which an OPTION that a LOCK names, and that has no fixed start, can happen." : "";
+  const says = saysOf(trip, steps.length - untimed.length, steps.some((step) => step.parts.length > 0 && step.late !== null)) + drawn + now + undone + rulesOut(ruled.size, marked.size) + warns + asks;
   if (!trip.days.length) return { ...none, says, zone: trip.zone, itinerary: trip.itinerary, clash: marked.size > 0, asked, persons: trip.persons, untimed };
 
   // ---- the hours that every day shows: from the earliest start of a step on any day to the
@@ -248,6 +263,12 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
     for (const part of step.parts) {
       if (part.begins || part.from > 0) low = Math.min(low, part.from);
       high = Math.max(high, reach(step, part));
+    }
+  }
+  for (const window of windows) {
+    for (const part of window.parts) {
+      if (part.begins || part.from > 0) low = Math.min(low, part.from);
+      high = Math.max(high, part.to);
     }
   }
   if (low > high) {
@@ -266,7 +287,7 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
   // ---- what each day shows of each step
   const days = trip.days.map((day) => ({
     name: `${dateName(day.date)}${day.offset === null ? "" : ` (${day.offset})`}`,
-    marks: [], bounds: [], shown: [],
+    marks: [], bounds: [], shown: [], windows: [],
     // The part of the hours shown in which this column's clocks run: no mark is outside it.
     // `first` and `last` say that it holds the first moment of the column, and its last.
     open: { top: down(day.opens), bottom: down(day.closes), first: day.opens >= from && day.opens < to, last: day.closes <= to && day.closes > from },
@@ -322,6 +343,29 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
       }
     }
     delete day.shown;
+  }
+  // ---- the windows: a band down the columns of the PERSONs whom a LOCK names for the step,
+  // for each run of columns that are side by side. A band stands behind the marks.
+  for (const window of windows) {
+    const { step } = window;
+    for (const part of window.parts) {
+      const top = Math.max(part.from, from);
+      const bottom = Math.min(part.to, to);
+      if (bottom < top) continue;
+      const runs = [];
+      for (const at of step.columns) {
+        const last = runs[runs.length - 1];
+        if (last && last.last === at - 1) last.last = at;
+        else runs.push({ first: at, last: at });
+      }
+      for (const run of runs) {
+        days[part.day].windows.push({
+          step: step.n, name: step.name, who: step.who, says: window.says, records: step.records,
+          first: run.first, last: run.last, top: (top - from) / 60, height: (bottom - top) / 60,
+          begins: part.begins && top === part.from, ends: part.ends && bottom === part.to,
+        });
+      }
+    }
   }
   // ---- when the TRIP starts and ends: a line for each, with its words. A time outside the
   // hours shown is at their edge. A time says its date where that is not the date of its

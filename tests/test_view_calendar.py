@@ -683,13 +683,18 @@ def test_a_locked_step_names_no_later_end_that_the_trip_rules_out() -> None:
 def test_a_locked_option_with_a_window_for_its_start_has_no_fixed_start() -> None:
     """A LOCK names Alex for a visit. The FILE states a window for its start, or says that the
     planners choose the start, or says nothing of it. In each case the FILE states no fixed
-    start, and the calendar says that: it does not say that the FILE gives the visit no time."""
+    start, and the calendar says that: it does not say that the FILE gives the visit no time.
+    A window that it can draw puts a day in the calendar, and the calendar says what it shades.
+    """
     ten = starts_at("visit", 10)["starts_at"]
-    for when in (
-        [within("visit", window(ten, ten))],
-        [within("visit", window(ten, None, starts_at("visit", 17)["starts_at"]))],
-        [any_time("visit")],
-        [],
+    five = starts_at("visit", 17)["starts_at"]
+    for when, drawn in (
+        ([within("visit", window(ten, ten))], True),
+        ([within("visit", window(ten, None, five))], True),
+        ([within("visit", window(None, ten))], False),
+        ([within("visit", window(None, None, five))], False),
+        ([any_time("visit")], False),
+        ([], False),
     ):
         file = trip(
             ["alex"],
@@ -701,13 +706,62 @@ def test_a_locked_option_with_a_window_for_its_start_has_no_fixed_start() -> Non
         sent = shown(file)
         assert sent is not None
         laid = calendar(cast("Trip", sent))
-        assert laid["days"] == []
+        assert bool(laid["days"]) is drawn, when
         assert [step["name"] for step in laid["untimed"]] == ["visit"]
         assert laid["says"].startswith(
             "The page has no report on this FILE yet, and the FILE states no fixed start for the"
             " OPTIONs that a LOCK names."
         ), when
+        assert ("A shaded band" in laid["says"]) is drawn, when
         assert "no time" not in laid["says"]
+
+
+def test_the_calendar_shades_each_window_of_a_locked_option_with_no_fixed_start() -> None:
+    """The museum is open from 10:00 am to 11:30 am and from 1:00 pm to 5:00 pm, and a LOCK names
+    Alex and Sam for the visit. Before a report the visit has no fixed start, so the calendar
+    shades each window down both their columns, in the FILE's order, with the window in the
+    report's words. A window that closes at a latest start says so, and is open at its foot.
+    After a report that shows a plan, the visit has its time and no window is shaded."""
+    content = json.loads((EXAMPLES / "opening-hours" / "closed-at-midday.json").read_text())
+    content["persons"].append({"id": "sam", "name": "Sam"})
+    content["decisions"] = [lock("museum", "alex", "sam")]
+    file = parse(json.dumps(content))
+    sent = shown(file)
+    assert sent is not None and holds(sent)
+    (step,) = cast("list[dict[str, Any]]", sent["steps"])
+    assert [(each["from"]["at"], each["to"]["at"], each["ends"]) for each in step["windows"]] == [
+        ("2027-05-14T10:00:00", "2027-05-14T11:30:00", True),
+        ("2027-05-14T13:00:00", "2027-05-14T17:00:00", True),
+    ]
+    laid = calendar(cast("Trip", sent))
+    (day,) = laid["days"]
+    assert day["marks"] == []
+    shades = [(each["first"], each["last"], each["top"], each["height"]) for each in day["windows"]]
+    start = laid["hours"]["from"]
+    assert shades == [(0, 1, 10 * 60 - start, 90), (0, 1, 13 * 60 - start, 240)]
+    assert [each["says"] for each in day["windows"]] == [
+        "Museum visit can happen in this window: it starts no earlier than 10:00 am on Friday"
+        " 14 May 2027 and is over by 11:30 am.",
+        "Museum visit can happen in this window: it starts no earlier than 1:00 pm on Friday"
+        " 14 May 2027 and is over by 5:00 pm.",
+    ]
+    assert all(each["begins"] and each["ends"] for each in day["windows"])
+    # A window with a latest start and no latest end closes at its latest start.
+    hours = {"starts_within": [window(at(11, day=14), at(13, day=14))]}
+    content["facts"] = [
+        fact | (hours if fact["id"] == "museum-hours" else {}) for fact in content["facts"]
+    ]
+    sent = shown(parse(json.dumps(content)))
+    assert sent is not None and holds(sent)
+    (day,) = calendar(cast("Trip", sent))["days"]
+    (shade,) = day["windows"]
+    assert (shade["begins"], shade["ends"]) == (True, True)
+    assert shade["says"].startswith("Museum visit can start in this window: no earlier than ")
+    assert cast("list[dict[str, Any]]", sent["steps"])[0]["windows"][0]["ends"] is False
+    # A plan gives the visit its time: no window is shaded then.
+    planned, found = with_its_report(EXAMPLES / "opening-hours" / "closed-at-midday.json")
+    assert all(not step["windows"] for step in planned["steps"])
+    assert all(not each["windows"] for each in calendar(planned, found)["days"])
 
 
 def test_a_step_of_a_plan_has_the_length_that_the_plan_chose() -> None:
@@ -2029,6 +2083,7 @@ def made(times: list[tuple[str, str | None]]) -> Trip:
                 "end": written(end),
                 "latest": None,
                 "parts": parts_of(start, end, days),
+                "windows": [],
                 "records": [],
             }
             for start, end in spans
@@ -2112,6 +2167,7 @@ def some_trip(chosen: random.Random) -> Trip:
                 "end": written(end),
                 "latest": written(latest),
                 "parts": [] if start is None else parts_of(start, end, days),
+                "windows": [],
                 "records": chosen.sample(RECORDS, chosen.randrange(0, len(RECORDS) + 1)),
             }
         )

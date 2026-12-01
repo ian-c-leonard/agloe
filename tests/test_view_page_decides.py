@@ -151,7 +151,9 @@ def test_the_page_says_what_the_view_answers(
     if says is None:
         says = NOTHING.format("; ".join(body["problems"]))
     _, (heard,) = the_page([], [(status, body)])
-    assert heard == {"says": says, "again": again}
+    # Only an answer with problems is a refusal: the page says it beside the OPTION too.
+    refused = "problems" in body
+    assert heard == {"says": says, "again": again, "refused": refused}
 
 
 @pytest.mark.parametrize(
@@ -190,4 +192,4 @@ def test_the_page_cannot_tell_from_an_answer_that_is_not_the_views_own(answer: A
     has the status and the shape of the view's own. After any other, it sends no second
     DECISION for the same state of the FILE."""
     _, (heard,) = the_page([], [answer])
-    assert heard == {"says": CANNOT_TELL, "again": False}
+    assert heard == {"says": CANNOT_TELL, "again": False, "refused": False}

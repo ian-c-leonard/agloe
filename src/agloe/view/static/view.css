@@ -175,6 +175,16 @@ html { scroll-padding-top: calc(var(--row-of-links, 0px) + 12px); }
 /* The words of a line stand above the day for the start, and below it for the end. */
 .bound-says { height: 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; font: 500 10.5px/16px var(--mono); color: var(--ink2); }
 .calendar.with-starts .hours { margin-top: 62px; }
+/* The view's refusal of a DECISION, said beside the OPTION that the DECISION is about. */
+.decided-here { margin: 6px 0 0; padding: 4px 8px; border-left: 3px solid var(--stop); font: 500 12px/1.4 var(--text); color: var(--ink); }
+/* A window in which a LOCKed OPTION with no fixed start can happen: a shaded band behind the
+   marks, down the columns of its PERSONs. It is open at a side where it goes on from the day
+   before, and fades out where it closes at a latest start rather than at a latest end. */
+.window-band { position: absolute; z-index: 0; box-sizing: border-box; padding: 0 2px; background: rgba(120, 110, 90, 0.13) content-box; border: 1.4px dashed var(--ink2); border-radius: 5px; background-clip: padding-box; }
+.window-band.goes-on { border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.window-band.open-end { border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; background-image: linear-gradient(transparent 70%, var(--surface)); }
+.window-name { display: block; overflow: hidden; padding: 2px 5px 0; white-space: nowrap; text-overflow: ellipsis; font: 500 10.5px/1.4 var(--mono); color: var(--ink2); }
+.window-band.lit { outline: 2px solid var(--ink); outline-offset: 1px; }
 /* The hours of a column that its clocks do not show, on a day when they change. */
 .shut { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(-45deg, transparent 0 5px, var(--line) 5px 6px); }
 
@@ -304,8 +314,8 @@ html { scroll-padding-top: calc(var(--row-of-links, 0px) + 12px); }
 .key { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 12px; }
 .key span { display: inline-flex; align-items: center; gap: 6px; }
 .key.only-locks .in-a-plan { display: none; }
-.key .in-a-clash, .key .in-a-warning, .key .in-an-ask, .key .for-nobody { display: none; }
-.key.with-clash .in-a-clash, .key.with-warnings .in-a-warning, .key.with-asks .in-an-ask, .key.with-nobody .for-nobody { display: inline-flex; }
+.key .in-a-clash, .key .in-a-warning, .key .in-an-ask, .key .for-nobody, .key .in-a-window { display: none; }
+.key.with-clash .in-a-clash, .key.with-warnings .in-a-warning, .key.with-asks .in-an-ask, .key.with-nobody .for-nobody, .key.with-windows .in-a-window { display: inline-flex; }
 /* What a report warns of at a step has a yellow edge. So has a step that the report names in
    what the FILE does not say. Yellow is kept for what a report says. */
 .warned .block, .key-box.warned, .asked .block, .key-box.asked { border-color: var(--warn); box-shadow: 0 0 0 1.5px var(--warn); }
@@ -327,5 +337,6 @@ html { scroll-padding-top: calc(var(--row-of-links, 0px) + 12px); }
 .says .clash { border-bottom: 1.5px solid var(--stop); }
 .key-box { display: inline-block; width: 22px; height: 11px; border: 1.4px solid var(--ink); border-radius: 3px; }
 .key-box.locked { background: var(--ink); }
+.key-box.window { border-style: dashed; border-color: var(--ink2); background: rgba(120, 110, 90, 0.13); }
 .key-box.cut { border-bottom-style: dashed; border-radius: 3px 3px 0 0; }
 .key-line { display: inline-block; width: 2px; height: 13px; margin: 0 10px; background: var(--ink2); }
