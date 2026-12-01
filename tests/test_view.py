@@ -416,7 +416,7 @@ EMPTY = (
     '"itinerary": true, "days": [], '
     '"until": null, "starts": null, "ends": null, "steps": [], "wants": [], "options": [], '
     '"ways": [], "complete_travel": [], "rights": [], "budgets": [], "capabilities": [], '
-    '"objects": [], "now": null, "undone": []}'
+    '"objects": [], "now": null, "locks": [], "undone": []}'
 )
 
 
@@ -1288,6 +1288,11 @@ def test_the_page_says_what_the_report_says() -> None:
             name
         )
         assert (on_read["past"], on_answer["past"]) == (False, False), name
+        # A DECISION can be sent for the state of the FILE that the page draws: none
+        # before the view has read the FILE, and then the one state of this FILE.
+        decides = [each["decides"] for each in said]
+        one = {"view": "one", "revision": 1}
+        assert decides == [None, None, one, one, one], name
         # The calendar is of the TRIP that came with the report.
         assert on_report["calendar"] == {"trip": sent[-1]["trip"], "report": expected}, name
         assert sent[-1]["trip"]["itinerary"] is (expected["answer"] == "FEASIBLE"), name
@@ -1339,6 +1344,47 @@ def test_the_page_marks_a_report_on_the_file_as_it_was() -> None:
     assert broken["calendar"] == reported["calendar"]
     assert said[-1]["line"] == "FEASIBLE: this trip works."
     assert said[-1]["problems"] is None
+
+
+def test_no_decision_can_be_sent_where_the_page_draws_no_trip() -> None:
+    """A report can come with no TRIP to draw. The page then draws none, and it sends no
+    DECISION for a FILE that it does not show."""
+    whole = sent_for((STORY / "works.json").read_bytes(), 1)
+    bare: Events = [
+        {**event, "trip": None} if event["kind"] == "report" else event for event in whole
+    ]
+    (with_a_trip, without) = page_says([whole, bare])
+    assert with_a_trip[-1]["decides"] == {"view": "one", "revision": 1}
+    assert without[-1]["calendar"]["trip"] is None
+    assert without[-1]["decides"] is None
+
+
+def test_a_decision_can_be_sent_only_for_the_file_as_it_is_now() -> None:
+    """The page sends a DECISION with the number of the state that it draws. It offers none
+    where what it draws is of the FILE as it was, or where it no longer hears the view."""
+    first = sent_for((STORY / "works.json").read_bytes(), 1)
+    second = sent_for((STORY / "cannot-work.json").read_bytes(), 2)
+    refused: Events = [
+        {"kind": "file", "name": "trip.json", "revision": 3, "view": "one"},
+        {"kind": "refused", "revision": 3, "problems": ["/persons: is missing"]},
+    ]
+    lost: Events = [{"kind": "lost"}]
+    back: Events = [{"kind": "file", "name": "trip.json", "revision": 3, "view": "one"}]
+    (said,) = page_says([[*first, *second, *refused, *lost, *back]])
+    decides = [each["decides"] for each in said]
+    first_state, second_state = ({"view": "one", "revision": n} for n in (1, 2))
+    assert decides == [
+        None,
+        # The first state: nothing is drawn of it, then the FILE alone, then with its report.
+        *[None, first_state, first_state, first_state],
+        # The FILE changed: the page still draws the first state until the view has read the second.
+        *[None, second_state, second_state, second_state],
+        # The format refuses the third state: the page draws the second, which is no more.
+        *[None, None],
+        # The page no longer hears the view, and then hears it again on the same state.
+        None,
+        None,
+    ]
 
 
 def test_the_page_keeps_the_last_file_that_the_view_read() -> None:

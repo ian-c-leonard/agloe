@@ -103,6 +103,33 @@ def test_a_plan_lists_the_steps_that_no_lock_decides() -> None:
     )
     assert (train["more"], group["also"]) == ([], [])
     assert (listed["count"], listed["clash"], listed["asked"]) == (1, False, False)
+    # The LOCK that would decide it: this OPTION, with the PERSONs whom no LOCK names.
+    assert train["decide"] == {"lock": "blue-line", "persons": ["alex", "sam"]}
+
+
+def test_only_a_step_that_no_lock_decides_can_be_decided_with_a_lock() -> None:
+    """A warning, a case and a record that rules out every plan are no DECISION of a person."""
+    for name in (
+        "a-ticket/not-bought-yet",
+        "flight-home/depends-on-the-cab",
+        "the-room/cannot-work",
+    ):
+        listed = open_of(name)
+        items = [item for group in listed["groups"] for item in group["items"]]
+        assert items, name
+        assert [item["decide"] for item in items] == [None] * len(items), name
+    # A LOCK names Alex for the lunch, and Sam is in it too: the LOCK to add names Sam alone.
+    file = trip(
+        ["alex", "sam"],
+        ["hall"],
+        [stays("lunch", "hall")],
+        [starts_at("lunch", 12)],
+        [lock("lunch", "alex")],
+    )
+    plan = (Step("lunch", "hall", "hall", ("alex", "sam"), seconds(12), seconds(13)),)
+    listed = open_in(file, Report(Answer.FEASIBLE, itinerary=plan, robust=True))
+    (lunch,) = listed["groups"][0]["items"]
+    assert (lunch["says"], lunch["decide"]) == ("sam", {"lock": "lunch", "persons": ["sam"]})
 
 
 def test_a_plan_with_every_step_decided_has_nothing_open() -> None:
@@ -185,9 +212,11 @@ def test_each_purchase_is_an_item_of_its_own(tmp_path: Path) -> None:
             ["0", "offer:skydeck-tickets"],
         ),
     ]
-    # Each item is its line of the report and nothing else.
+    # Each item is its line of the report and nothing else. A warning is no DECISION to make.
     assert all(set(item) == set(group["items"][0]) for item in group["items"])
-    assert set(group["items"][0]) == {"name", "says", "when", "of", "records", "mark", "more"}
+    parts_of_an_item = {"name", "says", "when", "of", "records", "mark", "more", "decide"}
+    assert set(group["items"][0]) == parts_of_an_item
+    assert [item["decide"] for item in group["items"]] == [None, None]
     assert listed["says"] == "2 things are open. Times are on the clocks of America/Chicago."
 
 

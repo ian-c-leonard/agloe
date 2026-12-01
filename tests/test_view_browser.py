@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from playwright.sync_api import Browser, Page, Route, sync_playwright
+from playwright.sync_api import Browser, Page, Request, Route, sync_playwright
 from playwright.sync_api import Error as BrowserError
 
 from agloe.view import View
@@ -552,7 +552,10 @@ def test_a_row_of_links_leads_to_each_part_of_the_page(chromium: Browser, tmp_pa
             # Every link is in the row whole, and the page is as wide as the window.
             assert (found["lines"], found["cut"]) == (lines, 0)
             assert (found["sides"], found["page"]) == ([14, wide - 14], [wide, wide])
-            # Tab goes through the links from the first one, and each is in the window,
+            # The switch at the top is the first thing that the keyboard reaches.
+            page.keyboard.press("Tab")
+            assert page.evaluate("() => document.activeElement.value") == "viewing"
+            # Tab then goes through the links from the first one, and each is in the window,
             # whole, when the keyboard is on it.
             reached: list[str] = []
             for _ in range(9):
@@ -2988,6 +2991,793 @@ def test_a_step_with_nobody_in_it_has_a_column_and_a_row_of_its_own(
         # Pointing at it on the strip lights up the same step in the calendar.
         bar.hover()
         lit(page, marks=["Luggage service"], bars=["Luggage service"])
+
+
+THE_TRAIN = {"id": "lock-blue-line", "lock": "blue-line", "persons": ["alex", "sam"]}
+
+
+def decisions_in(path: Path) -> list[Document]:
+    found: list[Document] = json.loads(path.read_text())["decisions"]
+    return found
+
+
+def a_trip_to_decide(tmp_path: Path) -> Path:
+    """Alex and Sam visit the museum, take the Blue Line and fly home. LOCKs name them for the
+    visit and for the flight, and nobody has decided the train."""
+    return written(tmp_path, json.loads((EXAMPLES / "flight-home" / "works.json").read_text()))
+
+
+WRITTEN = "The DECISION was written into the FILE, as {}."
+CANNOT_TELL = (
+    "The view did not answer as expected. The page cannot tell whether the DECISION was"
+    " written. If the page stays as it is, load it again."
+)
+SENT_FOR_THIS = (
+    "The page sent a DECISION for this state of the FILE. It waits for the view to tell it of"
+    " the FILE as it is now."
+)
+
+
+def test_a_person_adds_a_lock_on_the_page_and_takes_it_back(
+    chromium: Browser, tmp_path: Path
+) -> None:
+    path = a_trip_to_decide(tmp_path)
+    before = decisions_in(path)
+    with opened(chromium, path) as page:
+        page.locator("#report .row").first.wait_for()
+        # The page opens as a viewer. What it could offer is not there to see or to reach.
+        assert page.locator("#mode input:checked").get_attribute("value") == "viewing"
+        assert page.locator(".decide").count() == 3
+        assert page.locator(".decide:visible").count() == 0
+        said = page.locator("#decided")
+        assert said.text_content() == ""
+        page.get_by_label("Editing").check()
+        # The step that no LOCK decides has a button, and so has each LOCK that holds: each
+        # by its id, because two LOCKs for one OPTION can name the same PERSONs.
+        add = page.locator("#open .decide button")
+        assert add.all_text_contents() == ["Add this LOCK"]
+        assert page.locator("#options .decide:visible > span").all_text_contents() == [
+            "LOCK lock-visit names Alex and Sam.",
+            "LOCK lock-flight names Alex and Sam.",
+        ]
+        add.click()
+        said.filter(has_text=WRITTEN.format("lock-blue-line")).wait_for()
+        assert said.text_content() == WRITTEN.format("lock-blue-line")
+        # The FILE has one record more, and the page draws the FILE as it is now.
+        page.locator("#open-says", has_text="Nothing is open.").wait_for()
+        assert decisions_in(path) == [*before, THE_TRAIN]
+        assert page.locator("#open .decide").count() == 0
+        # The page still says "Editing": the person turned it on, and only the person turns it off.
+        assert page.locator("#mode input:checked").get_attribute("value") == "editing"
+        # The train has its LOCK now. The person takes it back, and the page asks why, in a
+        # box over the page that says which LOCK it is about.
+        train = page.locator("#options .item", has_text="Blue Line")
+        assert train.locator(".decide > span").text_content() == (
+            "LOCK lock-blue-line names Alex and Sam."
+        )
+        ask = page.get_by_role("button", name="Take it back: lock-blue-line")
+        ask.click()
+        box = page.get_by_role("dialog", name="Take a LOCK back")
+        assert box.locator("#back-of").text_content() == "Blue Line to O'Hare"
+        assert box.locator("#back-says").text_content() == "LOCK lock-blue-line names Alex and Sam."
+        assert box.get_attribute("aria-describedby") == "back-of back-says"
+        why = box.get_by_label("Why?")
+        take = box.get_by_role("button", name="Take the LOCK back")
+        lacks = box.locator("#back-lacks")
+        assert why.evaluate("(field) => field === document.activeElement")
+        # With no reason the button cannot be pressed, and the box says what it waits for.
+        # Blanks are no reason.
+        assert take.is_disabled()
+        assert lacks.text_content() == "Say why the LOCK is taken back."
+        why.fill("   ")
+        assert take.is_disabled()
+        # So is a character that shows nothing. A tab is no part of a line of text. The
+        # view takes neither, and the box says what the reason lacks.
+        why.fill(chr(0x200B))
+        assert take.is_disabled()
+        assert lacks.text_content() == "Say why the LOCK is taken back."
+        why.fill("We take\ta cab")
+        assert take.is_disabled()
+        assert lacks.text_content() == (
+            "A reason is one line of text. This one holds a tab, or another character that a"
+            " line of text does not hold."
+        )
+        # "Keep it" puts the question away, and the LOCK stays. The keyboard is on the button
+        # of that LOCK again.
+        box.get_by_role("button", name="Keep it").click()
+        assert box.is_hidden()
+        assert ask.evaluate("(button) => button === document.activeElement")
+        # So does the Escape key. Asked again, the field is empty.
+        ask.click()
+        why.fill("No")
+        page.keyboard.press("Escape")
+        assert box.is_hidden()
+        ask.click()
+        assert why.input_value() == ""
+        # A question that is put away and asked again in one moment is a new question:
+        # the box is open, and its button sends.
+        page.evaluate(
+            """() => {
+              document.getElementById("back-keep").click();
+              document.querySelector('[aria-label="Take it back: lock-blue-line"]').click();
+            }"""
+        )
+        assert box.is_visible()
+        why.fill('We take a cab  instead: the "L" is closed.')
+        assert lacks.text_content() == ""
+        # Enter in the field sends nothing: only the button that says so takes the LOCK back.
+        why.press("Enter")
+        page.wait_for_timeout(400)
+        assert box.is_visible()
+        assert decisions_in(path) == [*before, THE_TRAIN]
+        assert said.text_content() == WRITTEN.format("lock-blue-line")
+        # The question closes as the DECISION is sent.
+        take.click()
+        assert box.is_hidden()
+        said.filter(has_text=WRITTEN.format("undo-lock-blue-line")).wait_for()
+        page.locator("#open-says", has_text="1 thing is open.").wait_for()
+        undoing = {
+            "id": "undo-lock-blue-line",
+            "undoes": "lock-blue-line",
+            "why": 'We take a cab  instead: the "L" is closed.',
+        }
+        assert decisions_in(path) == [*before, THE_TRAIN, undoing]
+        # The card of the train says that the LOCK is undone, and why, as the person wrote it.
+        train = page.locator("#options .item", has_text="Blue Line")
+        assert train.locator(".item-said p").nth(5).inner_text() == (
+            "A LOCK that named Alex and Sam is undone."
+            ' Why: "We take a cab  instead: the \\"L\\" is closed."'
+        )
+        assert train.locator(".decide").count() == 0
+        # The step is open again, and can be decided again: with a new LOCK.
+        page.locator("#open .decide button").click()
+        said.filter(has_text=WRITTEN.format("lock-blue-line-2")).wait_for()
+        page.locator("#open-says", has_text="Nothing is open.").wait_for()
+        assert decisions_in(path)[-1] == {**THE_TRAIN, "id": "lock-blue-line-2"}
+        # Turning the page back to "Viewing" takes the buttons away, and what the page said.
+        page.get_by_label("Viewing").check()
+        assert page.locator(".decide:visible").count() == 0
+        assert said.text_content() == ""
+        # A page that is loaded again is a viewer again.
+        page.get_by_label("Editing").check()
+        page.reload()
+        page.locator("#report .row").first.wait_for()
+        assert page.locator("#mode input:checked").get_attribute("value") == "viewing"
+        assert page.locator(".decide:visible").count() == 0
+
+
+def test_a_decision_goes_with_the_view_and_the_state_that_the_page_draws(
+    chromium: Browser, tmp_path: Path
+) -> None:
+    """The page sends the name of the view that it hears and the number of the state that it
+    draws. It says what the view answers. After anything but a plain refusal it offers
+    nothing more for that state: the FILE may be another by then."""
+    path = a_trip_to_decide(tmp_path)
+    views: list[View] = []
+    with opened(chromium, path, views=views) as page:
+        page.locator("#report .row").first.wait_for()
+        (view,) = views
+        page.get_by_label("Editing").check()
+        sent: list[Any] = []
+        # What comes back, what the page says of it, and whether the state is used up.
+        refused = {"problems": ["/decisions/2: one", "/decisions/2: two"]}
+        changed = {"problems": ["the FILE is no longer as the page shows it"]}
+        damaged = {
+            "damaged": ["a part of it was written, and the old content could not be put back"]
+        }
+        answers: list[tuple[int, Document | str | None, str, bool]] = [
+            (422, refused, "Nothing was written: /decisions/2: one; /decisions/2: two.", False),
+            (
+                409,
+                changed,
+                "Nothing was written: the FILE is no longer as the page shows it.",
+                True,
+            ),
+            (
+                500,
+                damaged,
+                "The FILE may be damaged: a part of it was written, and the old content could"
+                " not be put back.",
+                True,
+            ),
+            # An answer that is JSON and not the view's own, one that is no JSON, and none.
+            (502, {"error": "bad gateway"}, CANNOT_TELL, True),
+            (502, {"problems": ["upstream timed out"]}, CANNOT_TELL, True),
+            (200, {"ok": True}, CANNOT_TELL, True),
+            (502, "<h1>Bad Gateway</h1>", CANNOT_TELL, True),
+            (0, None, CANNOT_TELL, True),
+            (200, {"id": "lock-blue-line"}, WRITTEN.format("lock-blue-line"), True),
+        ]
+        coming = list(answers)
+        add = page.locator("#open .decide button")
+        said = page.locator("#decided")
+        during: list[tuple[str | None, bool, str | None]] = []
+
+        def answered(route: Route) -> None:
+            sent.append(route.request.post_data_json)
+            # What the page says while the DECISION is on its way.
+            during.append((said.text_content(), add.is_disabled(), add.get_attribute("title")))
+            status, body, _, _ = coming.pop(0)
+            if body is None:
+                route.abort()
+            elif isinstance(body, str):
+                route.fulfill(status=status, body=body, content_type="text/html")
+            else:
+                route.fulfill(status=status, json=body)
+
+        page.route("**/decisions", answered)
+        revision = 1
+        states: list[int] = []
+        for _, _, words, used in answers:
+            add.click()
+            states.append(revision)
+            said.filter(has_text=words).wait_for()
+            assert said.text_content() == words
+            if not used:
+                # The FILE is as it was: the person can send the DECISION again.
+                assert add.is_enabled()
+                continue
+            # Nothing more is offered for this state, and each button says why.
+            assert page.locator(".decide button:visible").evaluate_all(
+                "(all) => all.every((each) => each.disabled)"
+            )
+            assert add.get_attribute("title") == SENT_FOR_THIS
+            # The FILE changes, by a blank at its end, and the page draws the new state.
+            put(path, path.read_bytes() + b" ")
+            revision += 1
+            # The step is listed again once the report of that state has come.
+            page.wait_for_function(
+                "() => document.querySelector('#open .decide button')?.disabled === false"
+            )
+        lock = {"lock": "blue-line", "persons": ["alex", "sam"]}
+        assert sent == [{"view": view.id, "revision": at, "decision": lock} for at in states]
+        assert states == [1, 1, 2, 3, 4, 5, 6, 7, 8]
+        # While each was on its way, the page said so, and no button could be pressed.
+        assert set(during) == {
+            ("Waiting for the view to answer.", True, "A DECISION is on its way to the view.")
+        }
+        assert (
+            decisions_in(path)
+            == json.loads((EXAMPLES / "flight-home" / "works.json").read_text())["decisions"]
+        )
+        page.unroute("**/decisions")
+        # Once the page draws the state that the FILE is in, a DECISION goes to the view itself.
+        page.locator("#open .decide button").click()
+        said.filter(has_text=WRITTEN.format("lock-blue-line")).wait_for()
+        assert decisions_in(path)[-1] == THE_TRAIN
+        # The agent leaves the FILE half written. The page draws the FILE as it was, and
+        # offers nothing: each button says why.
+        page.locator("#open-says", has_text="Nothing is open.").wait_for()
+        whole = path.read_bytes()
+        put(path, whole[: len(whole) // 2])
+        page.locator("#options-part.old").wait_for()
+        held = page.locator(".decide button:visible")
+        assert held.count() == 3
+        assert held.evaluate_all("(all) => all.every((each) => each.disabled)")
+        assert held.first.get_attribute("title") == "The page does not show the FILE as it is now."
+        put(path, whole)
+        page.wait_for_function("() => !document.querySelector('.old')")
+        # The view stops. The page no longer hears it, and offers nothing.
+        cut_off(view)
+        view.close()
+        page.locator("#answer.lost").wait_for()
+        held = page.locator(".decide button:visible")
+        assert held.count() == 3
+        assert held.evaluate_all("(all) => all.every((each) => each.disabled)")
+        assert held.first.get_attribute("title") == (
+            "The view is not answering. The page sends nothing until it hears the view again."
+        )
+
+
+@contextmanager
+def before_the_report(chromium: Browser, tmp_path: Path) -> Generator[tuple[Page, Path, Path]]:
+    """The page of the trip to decide, with the answer on it and the report held back: the
+    page draws the FILE alone. This gives the page, the FILE, and the file that the test
+    writes to let the report come."""
+    path = a_trip_to_decide(tmp_path)
+    first, answer, report = (json.dumps(event) for event in checked(path.read_bytes()))
+    (tmp_path / "python.first").write_text(f"{first}\n{answer}\n")
+    (tmp_path / "python.report").write_text(f"{report}\n")
+    go = tmp_path / "python.go"
+    waits = 'cat "$0.first"\nwhile [ ! -e "$0.go" ]; do sleep 0.05; done\ncat "$0.report"'
+    answered = """() => {
+      const said = (id) => document.getElementById(id).textContent;
+      return said("line").startsWith("FEASIBLE") && said("calendar-says") !== "";
+    }"""
+    with opened(chromium, path, python=stand_in(tmp_path, waits), once=answered) as page:
+        page.locator("#options .item").first.wait_for()
+        assert page.locator("#report-part").is_hidden()
+        page.get_by_label("Editing").check()
+        yield page, path, go
+
+
+def test_the_keyboard_stays_on_the_button_of_a_lock_when_the_report_comes(
+    chromium: Browser, tmp_path: Path
+) -> None:
+    """The page draws its OPTIONs again when the report comes. The keyboard was on the button
+    of a LOCK, and it is on the button of that LOCK afterwards."""
+    with before_the_report(chromium, tmp_path) as (page, _, go):
+        ask = page.get_by_role("button", name="Take it back: lock-flight")
+        ask.focus()
+        ask.evaluate("(button) => { button.marked = true; }")
+        go.write_text("")
+        page.locator("#report .row").first.wait_for()
+        page.locator("#options .item", has_text="In the plan").first.wait_for()
+        assert ask.evaluate("(button) => !button.marked && button === document.activeElement")
+        # Enter asks about that LOCK.
+        page.keyboard.press("Enter")
+        assert page.locator("#back-says").text_content() == "LOCK lock-flight names Alex and Sam."
+
+
+def test_a_reason_that_is_being_typed_stays_when_the_report_comes(
+    chromium: Browser, tmp_path: Path
+) -> None:
+    """A report can take minutes. The page draws the FILE before it comes, and a person can
+    take a LOCK back by then. The report comes while they type the reason. The question is in
+    a box that nothing the page draws replaces: the field is the same field, with what is in
+    it, what is selected in it, and the keyboard."""
+    with before_the_report(chromium, tmp_path) as (page, path, go):
+        page.get_by_role("button", name="Take it back: lock-visit").click()
+        box = page.get_by_role("dialog", name="Take a LOCK back")
+        why = box.get_by_label("Why?")
+        page.keyboard.type("The museum is closed")
+        # The person goes back to the first word and selects it.
+        for _ in range(17):
+            page.keyboard.press("ArrowLeft")
+        for _ in range(3):
+            page.keyboard.press("Shift+ArrowLeft")
+        why.evaluate("(field) => { field.marked = true; }")
+        # The report comes, and every part of the page is drawn again with it.
+        go.write_text("")
+        page.locator("#report .row").first.wait_for()
+        page.locator("#options .item", has_text="In the plan").first.wait_for()
+        assert box.is_visible()
+        assert why.input_value() == "The museum is closed"
+        assert why.evaluate(
+            "(field) => field.marked === true && field === document.activeElement"
+            " && field.selectionStart === 0 && field.selectionEnd === 3"
+        )
+        # The person types over the word, goes to the end and types on. The button sends
+        # the whole reason.
+        page.keyboard.type("Our")
+        for _ in range(17):
+            page.keyboard.press("ArrowRight")
+        page.keyboard.type(" on Saturday.")
+        take = box.get_by_role("button", name="Take the LOCK back")
+        assert take.is_enabled()
+        take.click()
+        page.locator("#decided", has_text=WRITTEN.format("undo-lock-visit")).wait_for()
+        assert decisions_in(path)[-1] == {
+            "id": "undo-lock-visit",
+            "undoes": "lock-visit",
+            "why": "Our museum is closed on Saturday.",
+        }
+
+
+NO_LONGER = "The page no longer shows LOCK {} as it was. Nothing was sent."
+
+
+def test_the_question_stays_while_the_file_holds_its_lock(
+    chromium: Browser, tmp_path: Path
+) -> None:
+    """An agent writes the FILE while the person types a reason. The page draws each new state,
+    and the question stays as it is while the FILE holds its LOCK as the page showed it. The
+    question goes when that LOCK names other PERSONs, is for another OPTION, or is undone, and
+    nothing is sent then."""
+    path = a_trip_to_decide(tmp_path)
+    start = path.read_bytes()
+
+    def changed(page: Page, content: bytes) -> None:
+        """The FILE gets this content, and the page draws it with the report on it."""
+        page.evaluate(
+            """() => {
+              for (const each of document.querySelectorAll("#options .item, #report .row"))
+                each.dataset.was = "yes";
+            }"""
+        )
+        put(path, content)
+        page.wait_for_function(
+            "() => !document.querySelector('[data-was]') && document.querySelector('#report .row')"
+        )
+
+    views: list[View] = []
+    with opened(chromium, path, views=views) as page:
+        page.locator("#report .row").first.wait_for()
+        posts: list[str] = []
+
+        def noted(request: Request) -> None:
+            if request.method == "POST":
+                posts.append(request.url)
+
+        page.on("request", noted)
+        page.get_by_label("Editing").check()
+        box = page.get_by_role("dialog", name="Take a LOCK back")
+        why = box.get_by_label("Why?")
+        take = box.get_by_role("button", name="Take the LOCK back")
+        lacks = box.locator("#back-lacks")
+        said = page.locator("#decided")
+        ask = page.get_by_role("button", name="Take it back: lock-visit")
+        ask.click()
+        page.keyboard.type("The museum is closed")
+        page.keyboard.press("ArrowLeft")
+        why.evaluate("(field) => { field.marked = true; }")
+        # The agent writes the FILE: blanks more at its end. The question is as the person
+        # left it, with the keyboard before the last letter.
+        changed(page, start + b"  ")
+        assert box.is_visible()
+        assert why.input_value() == "The museum is closed"
+        assert why.evaluate(
+            "(field) => field.marked === true && field === document.activeElement"
+            " && field.selectionStart === 19 && field.selectionEnd === 19"
+        )
+        assert take.is_enabled()
+        # The view says that the FILE is no longer as the page shows it. The question closed
+        # as the DECISION was sent. Asked again of the same LOCK, in the next state that the
+        # page draws, the reason is there, and the person types on at its end.
+        stale = {"problems": ["the FILE is no longer as the page shows it"]}
+        page.route("**/decisions", lambda route: route.fulfill(status=409, json=stale))
+        take.click()
+        said.filter(has_text="Nothing was written").wait_for()
+        assert box.is_hidden()
+        assert ask.is_disabled()
+        page.unroute("**/decisions")
+        changed(page, start + b"   ")
+        ask.click()
+        assert why.input_value() == "The museum is closed"
+        # The page loses the view while the question is open. The button waits, and the box
+        # says why. The person types on. All of it is there when the page hears the view again.
+        cut_off(views[0])
+        page.locator("#report-part.old").wait_for()
+        page.keyboard.type(" today")
+        assert take.is_disabled()
+        assert lacks.text_content() == (
+            "The view is not answering. The page sends nothing until it hears the view again."
+        )
+        page.wait_for_function("() => !document.querySelector('.old')", timeout=20_000)
+        assert why.input_value() == "The museum is closed today"
+        assert why.evaluate("(field) => field === document.activeElement")
+        assert take.is_enabled()
+        assert lacks.text_content() == ""
+        # The agent writes the FILE once more, and the page draws its OPTIONs again under
+        # the box. "Keep it" puts the question away, and the reason with it. The keyboard is
+        # on the button of that LOCK, as the page draws it now.
+        changed(page, start + b"    ")
+        box.get_by_role("button", name="Keep it").click()
+        assert ask.evaluate("(button) => button === document.activeElement")
+        ask.click()
+        assert why.input_value() == ""
+        page.keyboard.type("The museum is closed")
+        # The agent writes that LOCK for Alex alone, under the same id. The page no longer
+        # shows the LOCK as it was when it asked: the question goes, and the page says so.
+        document = json.loads(start)
+        document["decisions"][0] = {"id": "lock-visit", "lock": "museum-visit", "persons": ["alex"]}
+        changed(page, json.dumps(document).encode())
+        assert box.is_hidden()
+        assert said.text_content() == NO_LONGER.format("lock-visit")
+        # Asked again, the question is about the LOCK as it is now, and the field is empty.
+        ask.click()
+        assert box.locator("#back-says").text_content() == "LOCK lock-visit names Alex."
+        assert why.input_value() == ""
+        page.keyboard.type("Alex stays in")
+        # The agent gives the id to a LOCK for the train, with the same PERSON. That is
+        # another LOCK than the one that the page asked about.
+        document["decisions"][0] = {"id": "lock-visit", "lock": "blue-line", "persons": ["alex"]}
+        said.evaluate("(line) => { line.textContent = ''; }")
+        changed(page, json.dumps(document).encode())
+        assert box.is_hidden()
+        assert said.text_content() == NO_LONGER.format("lock-visit")
+        # A reason that the view did not write is kept for its own LOCK alone. The person
+        # sends one for the LOCK of the flight, and the view says that the FILE has changed.
+        # Asked of the other LOCK, the field is empty. Putting that question away leaves the
+        # reason of the flight where it is.
+        flight = page.get_by_role("button", name="Take it back: lock-flight")
+        flight.click()
+        page.keyboard.type("We drive home")
+        page.route("**/decisions", lambda route: route.fulfill(status=409, json=stale))
+        take.click()
+        said.filter(has_text="Nothing was written").wait_for()
+        page.unroute("**/decisions")
+        changed(page, json.dumps(document).encode() + b" ")
+        ask.click()
+        assert box.locator("#back-of").text_content() == "Blue Line to O'Hare"
+        assert why.input_value() == ""
+        page.keyboard.press("Escape")
+        flight.click()
+        assert why.input_value() == "We drive home"
+        # The Escape key puts the question of the flight away, and its reason with it.
+        page.keyboard.press("Escape")
+        flight.click()
+        assert why.input_value() == ""
+        # The agent gives the OPTION another name while the page asks about its LOCK. The
+        # box would name an OPTION that the page no longer shows: the question goes.
+        page.keyboard.type("We drive home")
+        (the_flight,) = [each for each in document["options"] if each["id"] == "flight"]
+        the_flight["name"] = "Evening flight"
+        said.evaluate("(line) => { line.textContent = ''; }")
+        changed(page, json.dumps(document).encode())
+        assert box.is_hidden()
+        assert said.text_content() == NO_LONGER.format("lock-flight")
+        # The agent gives the LOCK of the flight to the train, and gives the train the name
+        # that the flight had. The page shows a LOCK of that id for those PERSONs under
+        # that name. It is for another OPTION all the same, and the question goes.
+        flight.click()
+        page.keyboard.type("We drive home")
+        (the_train,) = [each for each in document["options"] if each["id"] == "blue-line"]
+        the_train["name"], the_flight["name"] = "Evening flight", "Flight home"
+        document["decisions"][1] = {
+            "id": "lock-flight",
+            "lock": "blue-line",
+            "persons": ["alex", "sam"],
+        }
+        said.evaluate("(line) => { line.textContent = ''; }")
+        changed(page, json.dumps(document).encode())
+        assert box.is_hidden()
+        assert said.text_content() == NO_LONGER.format("lock-flight")
+        # The agent undoes that LOCK while the page asks about it.
+        flight.click()
+        assert box.locator("#back-of").text_content() == "Evening flight"
+        page.keyboard.type("We drive home")
+        said.evaluate("(line) => { line.textContent = ''; }")
+        undoing = {"id": "undo-flight", "undoes": "lock-flight", "why": "The flight is sold out."}
+        document["decisions"].append(undoing)
+        changed(page, json.dumps(document).encode())
+        assert box.is_hidden()
+        assert said.text_content() == NO_LONGER.format("lock-flight")
+        # Of all this the page sent two DECISIONs, which the stand-in for the view refused.
+        # The FILE holds what the agent wrote.
+        assert len(posts) == 2
+        assert decisions_in(path) == document["decisions"]
+
+
+def test_the_switch_and_the_buttons_work_with_the_keyboard_in_a_narrow_window(
+    chromium: Browser, tmp_path: Path
+) -> None:
+    path = a_trip_to_decide(tmp_path)
+    before = decisions_in(path)
+    on = """() => {
+      const at = document.activeElement;
+      return at.getAttribute("aria-label") || at.value || at.textContent;
+    }"""
+
+    def tab_to(page: Page, name: str) -> None:
+        """Press Tab until the keyboard is on this, as a person without a pointer does."""
+        for _ in range(60):
+            page.keyboard.press("Tab")
+            if page.evaluate(on) == name:
+                return
+        raise AssertionError(f"the keyboard does not reach {name}")
+
+    with opened(chromium, path, wide=360, tall=800) as page:
+        page.locator("#report .row").first.wait_for()
+        # The switch is the first thing that the keyboard reaches. A ring shows where it is,
+        # on the word that is drawn full as on the other, and an arrow moves the switch.
+        drawn = "getComputedStyle(document.querySelector('#mode input:checked + span'))"
+        ring = f"() => {drawn}.boxShadow"
+        outline = f"() => {drawn}.outlineStyle"
+        assert page.evaluate(ring) == "none"
+        page.keyboard.press("Tab")
+        assert page.evaluate(on) == "viewing"
+        assert page.evaluate(ring) != "none"
+        # A reader who has the system's own colours gets no shadow: an outline shows the
+        # keyboard there.
+        assert page.evaluate(outline) == "none"
+        page.emulate_media(forced_colors="active")
+        assert page.evaluate(outline) == "solid"
+        page.emulate_media(forced_colors="none")
+        page.keyboard.press("ArrowRight")
+        assert page.evaluate(on) == "editing"
+        assert page.evaluate(ring) != "none"
+        assert page.locator(".decide:visible").count() == 3
+        # Tab reaches the button of the step, and Enter presses it.
+        # The name of the button says what it decides.
+        tab_to(page, "Add this LOCK: Blue Line to O'Hare, Alex and Sam")
+        page.keyboard.press("Enter")
+        page.locator("#decided", has_text=WRITTEN.format("lock-blue-line")).wait_for()
+        page.locator("#open-says", has_text="Nothing is open.").wait_for()
+        assert decisions_in(path) == [*before, THE_TRAIN]
+        # Taking a LOCK back: Tab reaches its button, Enter opens the field, the reason is
+        # typed, and the page is no wider than its window.
+        tab_to(page, "Take it back: lock-blue-line")
+        page.keyboard.press("Enter")
+        page.keyboard.type("The line is closed " + "x" * 80)
+        assert page.evaluate("() => document.documentElement.scrollWidth") == 360
+        # The box of the question is inside the window.
+        room = page.get_by_role("dialog", name="Take a LOCK back").bounding_box()
+        assert room is not None and room["x"] >= 0 and room["x"] + room["width"] <= 360
+        # The next Tab is on the button that takes the LOCK back, and Enter presses it.
+        page.keyboard.press("Tab")
+        assert page.evaluate(on) == "Take the LOCK back"
+        page.keyboard.press("Enter")
+        page.locator("#decided", has_text=WRITTEN.format("undo-lock-blue-line")).wait_for()
+        assert decisions_in(path)[-1]["undoes"] == "lock-blue-line"
+        assert page.evaluate("() => document.documentElement.scrollWidth") == 360
+
+
+def test_a_page_without_its_style_sheet_sends_nothing_while_it_says_viewing(
+    chromium: Browser, tmp_path: Path
+) -> None:
+    """The switch holds in the page's own code. A page whose style sheet did not load hides what
+    it offers all the same, and a click that reaches a button sends nothing."""
+    path = a_trip_to_decide(tmp_path)
+    before = path.read_bytes()
+    with opened(chromium, path, without=("view.css",)) as page:
+        page.locator("#report .row").first.wait_for()
+        sent: list[str] = []
+
+        def noted(request: Request) -> None:
+            if request.method == "POST":
+                sent.append(request.url)
+
+        page.on("request", noted)
+        assert page.locator(".decide").count() == 3
+        assert page.locator(".decide:visible").count() == 0
+        # A click reaches each kind of button all the same, as a fault of a browser could.
+        page.locator("#open .decide button").dispatch_event("click")
+        page.locator("#options .decide button").first.dispatch_event("click")
+        page.wait_for_timeout(400)
+        assert sent == []
+        assert path.read_bytes() == before
+        assert page.locator("dialog[open]").count() == 0
+        assert page.locator("#decided").text_content() == ""
+        # Turned to "Editing", the page offers and sends as it does with its style sheet.
+        page.get_by_label("Editing").check()
+        assert page.locator(".decide:visible").count() == 3
+        page.locator("#open .decide button").click()
+        page.locator("#decided", has_text=WRITTEN.format("lock-blue-line")).wait_for()
+        assert len(sent) == 1
+        page.locator("#open-says", has_text="Nothing is open.").wait_for()
+        page.get_by_label("Viewing").check()
+        assert page.locator(".decide").count() == 3
+        assert page.locator(".decide:visible").count() == 0
+
+
+@contextmanager
+def another_view(view: View, path: Path, page: Page) -> Generator[View]:
+    """The view stops, and another is started at its address, for this FILE."""
+    port = port_of(view)
+    cut_off(view)
+    view.close()
+    for _ in range(100):
+        try:
+            second = View(path, port=port)
+            break
+        except OSError:
+            page.wait_for_timeout(100)
+    else:
+        raise AssertionError("the port did not come free")
+    thread = threading.Thread(target=second.serve, daemon=True)
+    thread.start()
+    try:
+        yield second
+    finally:
+        second.close()
+        thread.join(timeout=20)
+        assert not thread.is_alive(), "the view did not stop"
+
+
+def test_what_the_page_says_of_a_decision_is_about_the_view_that_it_went_to(
+    chromium: Browser, tmp_path: Path
+) -> None:
+    """The view stops while a DECISION is on its way, and another view is started at the same
+    address, for another FILE. The page hears it and shows its FILE. It no longer says what
+    it said of the first view. The answer that is still on its way holds back nothing of the
+    second view, whose states have numbers of their own. When that answer comes, the page
+    says no more of it than that it is of a view that the page no longer hears."""
+    path = a_trip_to_decide(tmp_path)
+    before = decisions_in(path)
+    other = tmp_path / "second-trip.json"
+    other.write_bytes(path.read_bytes())
+    views: list[View] = []
+    with opened(chromium, path, views=views) as page:
+        page.locator("#report .row").first.wait_for()
+        page.get_by_label("Editing").check()
+        held: list[Route] = []
+
+        def hold_the_first(route: Route) -> None:
+            """The first DECISION gets its answer when the test gives it. The next goes on."""
+            if held:
+                route.continue_()
+            else:
+                held.append(route)
+
+        page.route("**/decisions", hold_the_first)
+        add = page.locator("#open .decide button")
+        said = page.locator("#decided")
+        add.click()
+        said.filter(has_text="Waiting for the view to answer.").wait_for()
+        with another_view(views[0], other, page):
+            page.wait_for_function("() => document.title.startsWith('second-trip')", timeout=30_000)
+            page.locator("#open-says", has_text="1 thing is open.").wait_for()
+            # The page waited for the first view. It says nothing of that under the new FILE.
+            assert said.text_content() == ""
+            # The answer of the first view is still on its way. The page offers the step of
+            # the second view all the same.
+            enabled = "() => document.querySelector('#open .decide button')?.disabled === false"
+            page.wait_for_function(enabled)
+            # The answer of the first view comes: it wrote a DECISION into its own FILE,
+            # for the state that it called 1. The page says no more of it than where it
+            # went. The second view calls its first state 1 too, and the page still offers
+            # the step of that state.
+            (route,) = held
+            route.fulfill(status=200, json={"id": "lock-blue-line"})
+            said.filter(has_text="The DECISION went to a view").wait_for()
+            assert said.text_content() == (
+                "The DECISION went to a view that the page no longer hears."
+            )
+            assert page.evaluate(enabled)
+            add.click()
+            said.filter(has_text=WRITTEN.format("lock-blue-line")).wait_for()
+            assert decisions_in(other) == [*before, THE_TRAIN]
+            assert decisions_in(path) == before
+
+
+def test_a_question_is_about_the_lock_of_the_view_that_the_page_heard(
+    chromium: Browser, tmp_path: Path
+) -> None:
+    """The page asks why a LOCK is taken back. The view stops, and another is started at the
+    same address, for another FILE that holds a LOCK of the same id for the same PERSONs. The
+    question goes with what was typed: it was about the FILE of the first view. It goes as
+    soon as the page hears the other view, which has no TRIP to draw at first."""
+    path = a_trip_to_decide(tmp_path)
+    before = decisions_in(path)
+    other = tmp_path / "second-trip.json"
+    other.write_text("{}")
+    views: list[View] = []
+    with opened(chromium, path, views=views) as page:
+        page.locator("#report .row").first.wait_for()
+        page.get_by_label("Editing").check()
+        ask = page.get_by_role("button", name="Take it back: lock-visit")
+        ask.click()
+        box = page.get_by_role("dialog", name="Take a LOCK back")
+        why = box.get_by_label("Why?")
+        page.keyboard.type("The museum is closed")
+        # The view says that the FILE has changed, so the page keeps the reason for this
+        # LOCK: it is there when the person asks again.
+        stale = {"problems": ["the FILE is no longer as the page shows it"]}
+        page.route("**/decisions", lambda route: route.fulfill(status=409, json=stale))
+        box.get_by_role("button", name="Take the LOCK back").click()
+        page.locator("#decided", has_text="Nothing was written").wait_for()
+        page.unroute("**/decisions")
+        put(path, path.read_bytes() + b" ")
+        ask.click()
+        assert why.input_value() == "The museum is closed"
+        with another_view(views[0], other, page):
+            page.wait_for_function("() => document.title.startsWith('second-trip')", timeout=30_000)
+            # The format refuses the FILE of this view: the page draws no TRIP of it.
+            page.locator("#answer.refused").wait_for()
+            assert box.is_hidden()
+            assert page.locator("#decided").text_content() == NO_LONGER.format("lock-visit")
+            # The FILE becomes the same trip, with a LOCK of the same id.
+            put(other, path.read_bytes())
+            page.locator("#open-says", has_text="1 thing is open.").wait_for()
+            # The reason that the page kept was for the LOCK of the first view.
+            ask.click()
+            assert why.input_value() == ""
+            assert decisions_in(other) == decisions_in(path) == before
+
+
+def test_what_the_page_says_of_a_decision_takes_no_room_from_the_drawings(
+    chromium: Browser, tmp_path: Path
+) -> None:
+    """On a wide window the drawings and the report share the height under the answer. What
+    the page says of a DECISION is in the header, and leaves them their room."""
+    path = a_trip_to_decide(tmp_path)
+    rooms = """() => ["#contents", "#drawings", "#report-part"].map(
+      (each) => Math.round(document.querySelector(each).getBoundingClientRect().height))"""
+    for tall in (800, 600):
+        with opened(chromium, path, wide=1500, tall=tall) as page:
+            page.locator("#report .row").first.wait_for()
+            page.get_by_label("Editing").check()
+            links, drawings, report = page.evaluate(rooms)
+            page.locator("#open .decide button").click()
+            page.locator("#decided", has_text=WRITTEN.format("lock-blue-line")).wait_for()
+            page.locator("#open-says", has_text="Nothing is open.").wait_for()
+            after = page.evaluate(rooms)
+            # The row of links is as tall as it was, and each pane has lost a line at most.
+            assert after[0] == links, tall
+            assert drawings - after[1] <= 30 and report - after[2] <= 30, tall
+            assert page.evaluate("() => document.documentElement.scrollWidth") == 1500
+        path.write_text((EXAMPLES / "flight-home" / "works.json").read_text())
 
 
 def test_the_page_lists_what_is_open_above_everything_that_it_draws(

@@ -11,6 +11,12 @@
 <header>
   <span class="word">agloe</span>
   <span class="name" id="name"></span>
+  <fieldset class="mode" id="mode">
+    <legend>What this page does</legend>
+    <label><input type="radio" name="mode" value="viewing" autocomplete="off" checked><span>Viewing</span></label>
+    <label><input type="radio" name="mode" value="editing" autocomplete="off"><span>Editing</span></label>
+  </fieldset>
+  <p class="decided" id="decided" role="status"></p>
 </header>
 <main>
   <section class="answer waiting" id="answer" aria-live="polite">
@@ -97,5 +103,16 @@
     <pre id="report" tabindex="0" aria-labelledby="report-heading"></pre>
   </section>
 </main>
+<dialog class="back" id="back" aria-labelledby="back-head" aria-describedby="back-of back-says">
+  <p class="back-head" id="back-head">Take a LOCK back</p>
+  <p class="back-of" id="back-of"></p>
+  <p id="back-says"></p>
+  <label>Why? <input type="text" id="back-why" autocomplete="off" aria-describedby="back-lacks"></label>
+  <p class="back-lacks" id="back-lacks" aria-live="polite"></p>
+  <div class="back-do">
+    <button type="button" id="back-send">Take the LOCK back</button>
+    <button type="button" id="back-keep">Keep it</button>
+  </div>
+</dialog>
 </body>
 </html>

@@ -42,7 +42,7 @@ The view writes a DECISION that a person makes on the page, and writes nothing e
 
 - The first DECISION is a LOCK. Where a plan holds an OPTION with PERSONs in it whom no LOCK names, the page offers to decide it. One click adds one LOCK to the FILE: that OPTION, with those PERSONs.
 - A write adds a record. It changes no record and removes none.
-- The page takes a LOCK back by adding the DECISION that undoes it. That DECISION states why.
+- The page takes a LOCK back by adding the DECISION that undoes it. That DECISION states why. So the page asks the person for the reason, and writes it as they wrote it.
 - The page offers to take back every LOCK that holds, because the FILE does not say who wrote a LOCK.
 - A DECISION that undoes another cannot be undone itself. A person who takes a LOCK back and then changes their mind again decides anew, with a new LOCK.
 - The click that adds a LOCK and the way to take one back come to the page together.
@@ -68,5 +68,4 @@ The view writes a DECISION that a person makes on the page, and writes nothing e
 - The command needs the right to write the FILE. It makes no other file.
 - Whoever can open the page can write a DECISION. The view has no sign-in. Where it answers under a name of its owner's, the gateway before it decides who that is, and every page that the gateway serves under that name counts as the view's.
 - A program on the same machine can reach the view and say that it is the page. The view writes with the rights of whoever started it. So on a machine that several people use, another of them can add a DECISION to a FILE that they could not write themselves, as they can already read it through the view.
-- The view takes the request, and the page has no switch and no click so far. Only a test sends a DECISION.
 - Each further kind of DECISION that the page can write is a small step of its own: the time at which the TRIP starts or ends, a cap, and a DISMISSAL once the format has one.

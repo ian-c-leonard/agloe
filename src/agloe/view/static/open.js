@@ -73,7 +73,7 @@ function whenOf(step) {
 export function open(trip, report = null, stated = null) {
   const none = { says: "", count: 0, clash: false, asked: false, groups: [] };
   if (trip === null || stated === null || report === null || typeof report !== "object") return none;
-  const item = (name, says, more = {}) => ({ name, says, when: null, of: [], records: [], mark: "", more: [], ...more });
+  const item = (name, says, more = {}) => ({ name, says, when: null, of: [], records: [], mark: "", more: [], decide: null, ...more });
   // Lines that the list takes from the report as they are, each with what it is of.
   const further = (lines) => lines.map((line) => ({ says: line.says, of: line.about, inset: line.inset }));
   const group = (kind, says, items, also = []) => ({ kind, says, items, also: also.map(further) });
@@ -111,7 +111,8 @@ export function open(trip, report = null, stated = null) {
   if (warns !== warnings.length > 0 || warns !== stated.explains.length > 0) return none;
   const choices = steps.flatMap((step) => {
     const free = step.option === null ? [] : step.persons.filter((id) => !step.locked.includes(id));
-    return free.length ? [item(step.name, listed(free.map((id) => person.get(id))), { when: whenOf(step), of: [String(step.n)] })] : [];
+    // The LOCK that would decide it, as a page sends one: this OPTION, with those PERSONs.
+    return free.length ? [item(step.name, listed(free.map((id) => person.get(id))), { when: whenOf(step), of: [String(step.n)], decide: { lock: step.option, persons: free } })] : [];
   });
   const groups = [...(warnings.length ? [group("warnings", stated.explains.join("\n"), warnings)] : []), ...(choices.length ? [group("choices", "No LOCK names these PERSONs for these OPTIONs of the plan:", choices)] : []), ...due];
   const count = warnings.length + choices.length;

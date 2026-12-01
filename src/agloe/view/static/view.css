@@ -11,9 +11,46 @@
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.5 var(--text); }
 p, h2, ul { margin: 0; }
-header { display: flex; align-items: baseline; gap: 16px; padding: 12px 28px; background: var(--surface); border-bottom: 1px solid var(--line); }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 12px 28px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .word { font: italic 400 24px/1 Georgia, serif; }
 .name { min-width: 0; overflow-wrap: anywhere; font: 500 13px var(--mono); color: var(--ink2); }
+/* The switch: the page shows, or the page also takes a DECISION. Both words are there, and
+   the one that holds is drawn full. */
+.mode { display: flex; flex: none; margin: 0 0 0 auto; padding: 0; border: 1.2px solid var(--ink); border-radius: 7px; overflow: hidden; font-size: 12.5px; }
+.mode legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mode label { position: relative; }
+.mode input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.mode span { display: block; padding: 4px 11px; cursor: pointer; color: var(--ink2); }
+.mode input:checked + span { background: var(--ink); color: var(--surface); font-weight: 600; }
+/* Where the keyboard is on the switch: a ring of two colours, so that it shows on the word
+   that is drawn full and on the one that is not. */
+.mode input:focus-visible + span { box-shadow: inset 0 0 0 2px var(--surface), inset 0 0 0 4.5px var(--ink), inset 0 0 0 6px var(--surface); }
+/* A reader who has the system's own colours gets no shadow: an outline shows the keyboard. */
+@media (forced-colors: active) { .mode input:focus-visible + span { outline: 2px solid Highlight; outline-offset: -4px; } }
+/* What the page offers to decide. It is there only while the page says "Editing": the page
+   hides it itself. */
+.decide { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 4px 0 0; font-size: 12.5px; }
+.decide button, .back button { padding: 3px 10px; border: 1.2px solid var(--ink); border-radius: 5px; background: var(--surface); color: var(--ink); font: 600 12.5px var(--text); cursor: pointer; }
+.decide button:disabled, .back button:disabled { border-color: var(--muted); color: var(--muted); cursor: default; }
+.decide button:focus-visible, .back button:focus-visible, .back input:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+/* The question of why a LOCK is taken back: a box over the page, which nothing that the page
+   draws replaces. It is no wider than a narrow window. */
+.back { width: min(34em, calc(100vw - 24px)); padding: 16px 18px; border: 1.2px solid var(--ink); border-radius: 9px; background: var(--surface); color: var(--ink); font: 14px/1.5 var(--text); overflow-wrap: anywhere; }
+.back::backdrop { background: rgb(28 26 23 / 0.35); }
+.back-head { font-weight: 600; }
+.back-of { font-weight: 600; margin-top: 8px; }
+.back label { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 4px; }
+.back input { flex: 1 1 auto; min-width: 0; padding: 4px 8px; border: 1.2px solid var(--ink); border-radius: 5px; background: var(--surface); color: var(--ink); font: 14px var(--text); }
+/* What the reason lacks: a line that is there whether or not it says something. */
+.back-lacks { min-height: 1.5em; font-size: 12.5px; color: var(--ink2); }
+.back-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+/* Under an OPTION, the line of a LOCK that holds runs the width of the row. */
+.item > .decide { grid-column: 1 / -1; }
+/* What the page says of a DECISION that it sent: a line of its own in the header, under the
+   switch. It is there from the start, with nothing in it, so that a reader who hears the
+   page hears each thing that it says. */
+.decided { flex: 1 0 100%; margin: 0; font-size: 13.5px; overflow-wrap: anywhere; }
+.decided:empty { position: absolute; width: 0; height: 0; overflow: hidden; }
 main { max-width: 980px; margin-inline: auto; padding: 22px 28px 60px; display: grid; gap: 18px; }
 /* What the page draws of the FILE: the calendar, and a part for each kind of thing in it. */
 .drawings { display: grid; gap: 18px; min-width: 0; }

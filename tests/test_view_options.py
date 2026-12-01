@@ -66,6 +66,8 @@ def test_an_option_says_what_the_file_says_of_it() -> None:
         # A FACT says that people need a right to the visit.
         "right": "People need a right to take part.",
         "lock": "Alex and Sam are each named by a LOCK.",
+        # Each LOCK for it that holds, by its id: a person can take one back.
+        "locks": [{"id": "lock-visit", "says": "LOCK lock-visit names Alex and Sam."}],
         # No LOCK for it is undone.
         "undone": [],
         # The report shows no plan, so the page says nothing of one.
@@ -170,6 +172,35 @@ def test_an_option_says_which_lock_for_it_is_undone_and_why() -> None:
     assert [option["undone"] for option in shown["options"]] == [[], [], []]
 
 
+def test_each_lock_that_holds_for_an_option_is_there_by_its_id() -> None:
+    """Sam skips the visit: one LOCK for the visit holds, and it names Alex."""
+    shown = options_of(EXAMPLES / "a-ticket" / "sam-skips-the-visit.json")
+    visit, talk, lunch = shown["options"]
+    # Each says its id: two LOCKs for one OPTION can name the same PERSONs.
+    assert visit["locks"] == [
+        {"id": "lock-skydeck-for-alex", "says": "LOCK lock-skydeck-for-alex names Alex."}
+    ]
+    assert talk["locks"] == [
+        {"id": "lock-gallery-talk", "says": "LOCK lock-gallery-talk names Jo."}
+    ]
+    assert lunch["locks"] == [
+        {"id": "lock-lunch", "says": "LOCK lock-lunch names Alex, Sam and Jo."}
+    ]
+    # Two LOCKs for one OPTION are two, in the FILE's order, and one PERSON is called nobody.
+    file = trip(
+        ["nobody", "alex"],
+        ["hall"],
+        [stays("visit", "hall")],
+        [starts_at("visit", 10)],
+        [lock("visit", "alex"), {"id": "both", "lock": "visit", "persons": ["alex", "nobody"]}],
+    )
+    (shown,) = all_options([sent_for(file, Report(Answer.UNDETERMINED))])
+    assert shown["options"][0]["locks"] == [
+        {"id": "lock-visit", "says": "LOCK lock-visit names alex."},
+        {"id": "both", "says": 'LOCK both names "nobody" and alex.'},
+    ]
+
+
 def test_each_lock_that_is_undone_has_a_sentence_of_its_own() -> None:
     """Two LOCKs for the visit are undone, and no LOCK names anybody for it. One PERSON is
     called nobody, and one reason holds a quotation mark."""
@@ -189,7 +220,8 @@ def test_each_lock_that_is_undone_has_a_sentence_of_its_own() -> None:
     sent = sent_for(file, Report(Answer.UNDETERMINED))
     (shown,) = all_options([sent])
     visit, lunch = shown["options"]
-    assert visit["lock"] == "No LOCK names it."
+    assert (visit["lock"], visit["locks"]) == ("No LOCK names it.", [])
+    assert lunch["locks"] == [{"id": "lock-lunch", "says": "LOCK lock-lunch names alex."}]
     # In the order of the DECISIONs that undo, each PERSON by the name that the page shows.
     assert visit["undone"] == [
         'A LOCK that named alex is undone. Why: "A slip."',

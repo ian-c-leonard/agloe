@@ -2014,6 +2014,7 @@ def made(times: list[tuple[str, str | None]]) -> Trip:
         "capabilities": [],
         "objects": [],
         "now": None,
+        "locks": [],
         "undone": [],
         "steps": [
             {
@@ -2140,6 +2141,7 @@ def some_trip(chosen: random.Random) -> Trip:
         "capabilities": [],
         "objects": [],
         "now": None,
+        "locks": [],
         "undone": [],
         "starts": bound("trip-start"),
         "ends": bound("trip-end"),
