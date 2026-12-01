@@ -1,0 +1,33 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "night-needs-a-room",
+    "rooms",
+    "no-other-room",
+    "lock-night",
+    "trip-cap"
+  ],
+  "caps": [
+    {
+      "cap": "trip-cap",
+      "budget": "trip-money",
+      "currency": "USD",
+      "limit": "300.00"
+    }
+  ],
+  "payments": [],
+  "not_stated": [],
+  "budgets": [
+    {
+      "id": "trip-money",
+      "persons": [
+        "alex",
+        "sam",
+        "jo"
+      ],
+      "currencies": [
+        "USD"
+      ]
+    }
+  ]
+}

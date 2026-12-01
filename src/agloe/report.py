@@ -36,6 +36,7 @@ from agloe.answers import (
     every_deadline,
     not_accepted_at_any_time,
     not_accepted_now,
+    one_each,
     right_needed,
     with_no_expiry,
     with_no_terms,
@@ -228,6 +229,11 @@ def as_json(file: File, report: Report) -> dict[str, object]:
                     **(
                         {"objects": [cover.object for cover in covers]}
                         if covers[0].object is not None
+                        else {}
+                    ),
+                    **(
+                        {"places": [list(sharing) for sharing in _shares(covers)]}
+                        if any(cover.place is not None for cover in covers)
                         else {}
                     ),
                     "only_if_needed": if_needed,
@@ -469,11 +475,11 @@ def _money(file: File, report: Report) -> dict[str, _Sums] | None:
                 money.setdefault(fact.paid.money.currency, _Sums()).paid.append(
                     fact.paid.money.amount
                 )
-    bought = [
+    bought = one_each(
         cover
         for cover in report.rights
         if cover.to_buy and cover.price is not None and cover.price.amount
-    ]
+    )
     for cover in bought:
         if cover.price is None:
             continue
@@ -1498,6 +1504,7 @@ def _expiry_as_json(file: File, found: Expiry, offer: Offer) -> dict[str, object
         "offer": offer.id,
         "option": offer.option,
         "places": offer.places,
+        **({"holds": offer.holds} if offer.holds > 1 else {}),
         "price": _money_as_json(offer.price),
     }
 
@@ -1508,10 +1515,16 @@ def _budgets(file: File, first: str = "") -> list[str]:
     ``first`` is a sentence to start with.
     """
     for_objects = any(isinstance(fact, Offer) and fact.objects for fact in file.facts)
-    whom = "the PERSON who takes it, or the OBJECT that it covers," if for_objects else "the PERSON"
+    shared = any(isinstance(fact, Offer) and fact.holds > 1 for fact in file.facts)
+    whom = ["the PERSON who takes it"]
+    if shared:
+        whom.append("one of the PERSONs who share it")
+    if for_objects:
+        whom.append("the OBJECT that it covers")
+    listed = f"{', '.join(whom[:-1])}, or {whom[-1]}," if len(whom) > 1 else whom[0]
     rule = (
-        f"{first}A place with a price above nothing is paid from a BUDGET that lists {whom}"
-        f"{'' if for_objects else ' who takes it'} and holds the currency of the price."
+        f"{first}A place with a price above nothing is paid from a BUDGET that lists {listed}"
+        " and holds the currency of the price."
     )
     if not file.budgets:
         return [f"{rule} This FILE names no BUDGET."]
@@ -1852,8 +1865,9 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
         covered = [cover.object for cover in covers if cover.object is not None]
         one = len(covers) == 1
         price = covers[0].price
+        shares = _shares(covers) if any(cover.place is not None for cover in covers) else []
         if price is not None and budget is not None:
-            each = "" if one else " each"
+            each = " a place" if shares else "" if one else " each"
             offer = f"{offer}, for {price}{each} from {_names(file.budgets)[budget]}"
         elif price is not None:
             offer = f"{offer}, at no cost"
@@ -1870,7 +1884,10 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
             if_needed = " if it needs one" if only_if_needed else ""
             who = _people(file, tuple(buyers))
             mark = f"{who} still {'has' if one else 'have'} to buy a right to this{if_needed}"
-        marks.setdefault(line_of_option[option], []).append(f"{mark}, from {offer}{by_when}.")
+        sharing = f": {_sharing_in_words(file, shares)}" if shares else ""
+        marks.setdefault(line_of_option[option], []).append(
+            f"{mark}, from {offer}{by_when}{sharing}."
+        )
     for (number, constraint, late), persons in together.items():
         who = _people(file, tuple(persons))
         if constraint is Constraint.ARRIVAL and late is not None:
@@ -2399,7 +2416,12 @@ def _record(file: File, clock: Clock, record: str) -> str:
             named = [shown[thing.id] for thing in file.objects if thing.id in found.objects]
             bought += f" to cover {_listed(named, 'or')}"
         has = "had" if gone else "has"
-        return f"an OFFER {has} {_places(found.places)} for {name} {bought}{price}"
+        # A place that several PERSONs can share says how many it holds.
+        holds = ""
+        if found.holds > 1:
+            hold = "each hold" if found.places > 1 else "holds"
+            holds = f" that {hold} up to {found.holds} PERSONs,"
+        return f"an OFFER {has} {_places(found.places)}{holds} for {name} {bought}{price}"
     if isinstance(found, CompleteRights):
         # Each such FACT says what it is about: the PERSONs who take part, or one OBJECT.
         closed = "nobody on the trip holds another or can get one"
@@ -2486,8 +2508,19 @@ def _plan_in_words(file: File, plan: Plan, settled: bool = True) -> list[str]:
     """
     pots = _names(file.budgets)
     buys: list[str] = []
-    for cover in plan.buys:
-        if cover.person is None:
+    for cover in one_each(plan.buys):
+        if cover.place is not None:
+            sharers = [
+                each.person
+                for each in plan.buys
+                if (each.option, each.by, each.place) == (cover.option, cover.by, cover.place)
+                and each.person is not None
+            ]
+            if len(sharers) > 1:
+                place = f"{_people(file, tuple(sharers))} share a place from {cover.by}"
+            else:
+                place = f"{_people(file, tuple(sharers))} buys a place from {cover.by}"
+        elif cover.person is None:
             # A place that covers an OBJECT: nobody takes it, so the OBJECT is named. A
             # name can be of one thing or of several, so no verb follows it.
             thing = _names([*file.persons, *file.objects], "and")[cover.object or ""]
@@ -2594,6 +2627,26 @@ def _people(file: File, persons: tuple[str, ...]) -> str:
     """Names joined as a sentence would: Alex, Sam and Jo."""
     shown = _names(file.persons, "and")
     return _listed([shown[person.id] for person in file.persons if person.id in persons])
+
+
+def _shares(covers: Sequence[Cover]) -> list[tuple[str, ...]]:
+    """The PERSONs who share each place among these purchases, by the number of the place."""
+    places: dict[int, list[str]] = {}
+    for cover in covers:
+        if cover.person is not None:
+            places.setdefault(cover.place or 0, []).append(cover.person)
+    return [tuple(places[number]) for number in sorted(places)]
+
+
+def _sharing_in_words(file: File, shares: Sequence[Sequence[str]]) -> str:
+    """Who shares which place, as words: Alex and Sam share one place, and Kim has one."""
+    parts = [
+        f"{_people(file, tuple(sharers))} share one place"
+        if len(sharers) > 1
+        else f"{_people(file, tuple(sharers))} has one"
+        for sharers in shares
+    ]
+    return _listed(parts)
 
 
 def _listed(names: Sequence[str], last: str = "and") -> str:

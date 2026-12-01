@@ -213,7 +213,8 @@ class World:
     ``needs_right`` holds each OPTION that a PERSON can take part in only with a right.
     ``rights`` holds each OPTION and PERSON where the PERSON has one: a BOOKING covers them, or
     another right is found for them. ``places`` says how many more PERSONs can take part in an
-    OPTION that needs a right: each takes one place of an OFFER. ``payable`` holds each OFFER
+    OPTION that needs a right: each takes one place of an OFFER, or shares one, and the
+    places hold so many of them. ``payable`` holds each OFFER
     and PERSON where the PERSON can pay for a place of it: the place costs nothing, or a
     BUDGET that lists the PERSON holds the currency of its price. It holds the same for
     each OFFER and each OBJECT that the OFFER names. ``closed`` holds each OFFER that has
@@ -504,7 +505,9 @@ def for_sale(file: File) -> list[Offer]:
     for option in file.options:
         offers = file.offers(option.id)
         free = sum(
-            each.places for each in offers if each.price is not None and not each.price.amount
+            each.places * each.holds
+            for each in offers
+            if each.price is not None and not each.price.amount
         )
         buyers = sum(file.booking(option.id, person.id) is None for person in file.persons)
         if file.needs_right(option.id) is not False and free < buyers:
@@ -1138,7 +1141,11 @@ def _world(
         frozenset(needs_right),
         frozenset(rights),
         {
-            option.id: sum(offer.places for offer in file.offers(option.id) if offer.id not in shut)
+            option.id: sum(
+                offer.places * offer.holds
+                for offer in file.offers(option.id)
+                if offer.id not in shut
+            )
             for option in file.options
         },
         frozenset(payable),
@@ -1402,9 +1409,14 @@ def _rights(
         if option in world.needs_right:
             lacking = [person for person in persons if (option, person) not in world.rights]
             without = _in_file_order_of_persons(file, lacking)
-            taken = placed(file, world, option, without)
+            if any(each.holds > 1 for each in file.offers(option)):
+                seats, held = shared(file, world, option, without)
+                taken = {person: offer for person, (offer, _) in seats.items()}
+            else:
+                taken = placed(file, world, option, without)
+                held = len(taken)
             left_out = tuple(person for person in without if person not in taken)
-            free = max(world.places.get(option, 0) - len(taken), 0)
+            free = max(world.places.get(option, 0) - held, 0)
             if left_out[free:]:
                 out.append(Broken(Constraint.RIGHT, option, left_out[free:]))
             if left_out[:free]:
@@ -1567,10 +1579,30 @@ def way_to_pay(
 ) -> dict[tuple[str, str], tuple[str, str | None]] | None:
     """The way to pay for the places these OPTIONs need, by the fixed rule, or None.
 
+    ``shared_way_to_pay`` gives the same, with the place that each PERSON shares.
+    """
+    paying = shared_way_to_pay(file, world, taking_part, taking, together)
+    if paying is None:
+        return None
+    return {buyer: (offer, budget) for buyer, (offer, budget, _) in paying.items()}
+
+
+def shared_way_to_pay(
+    file: File,
+    world: World,
+    taking_part: Mapping[str, Sequence[str]],
+    taking: Mapping[str, Iterable[str]] | None = None,
+    together: Mapping[str, Collection[frozenset[str]]] | None = None,
+) -> dict[tuple[str, str], tuple[str, str | None, int | None]] | None:
+    """The way to pay for the places these OPTIONs need, by the fixed rule, or None.
+
     ``taking_part`` gives the PERSONs in each OPTION, in the order of the steps. The result
-    gives, for each OPTION and PERSON who takes a place, the OFFER it is from and the BUDGET
-    that pays. The BUDGET is None for a place that costs nothing, and for a PERSON whom no
-    BUDGET of the FILE lists. None: there is no way to pay in this world.
+    gives, for each OPTION and PERSON who takes a place, the OFFER it is from, the BUDGET
+    that pays and the number of the place. The BUDGET is None for a place that costs
+    nothing, and for a PERSON whom no BUDGET of the FILE lists. The number is None for a
+    place of an OFFER whose places hold one PERSON each. Where they hold several, the
+    PERSONs whose places have the same number share that place, and it is bought once.
+    None: there is no way to pay in this world.
 
     ``taking`` gives the OBJECTs that take a place in each OPTION, in the FILE's order.
     The result has them too, by the OPTION and the OBJECT. Within an OPTION the PERSONs
@@ -1611,8 +1643,13 @@ def way_to_pay(
         if taking is not None and taking.get(option):
             groups.append((option, list(taking[option]), file.offers_for_objects(option)))
     buyers = [(option, buyer) for option, group, _ in groups for buyer in group]
-    if not file.caps:
-        chosen: dict[tuple[str, str], tuple[str, str | None]] = {}
+    # PERSONs can share a place where an OFFER for their OPTION says that a place holds
+    # several. A place for an OBJECT covers one OBJECT.
+    sharing = [
+        any(offer.holds > 1 and not offer.objects for offer in offers) for _, _, offers in groups
+    ]
+    if not file.caps and not any(sharing):
+        chosen: dict[tuple[str, str], tuple[str, str | None, int | None]] = {}
         for option, group, offers in groups:
             taken = placed(file, world, option, group, offers)
             if len(taken) < len(group):
@@ -1621,7 +1658,7 @@ def way_to_pay(
             for buyer in group:
                 price = prices[taken[buyer]]
                 payer = None if price is None else file.pays(buyer, price)
-                chosen[option, buyer] = (taken[buyer], None if payer is None else payer.id)
+                chosen[option, buyer] = (taken[buyer], None if payer is None else payer.id, None)
         return chosen
     room: dict[tuple[str, str], int] = {}
     for key, cap in file.caps.items():
@@ -1630,52 +1667,153 @@ def way_to_pay(
             return None
         room[key] = cap.limit.units - charged
     pairs = [pairs_to_pay(file, world, option, buyer) for option, buyer in buyers]
+    own = [frozenset(able) for able in pairs]
+    # For each purchase where PERSONs can share a place: the purchases of its group from it
+    # on, and whether it is the last of them. A place can be paid from a BUDGET that lists a
+    # PERSON still to come, so the pairs of all of them can start a place.
+    group_of: list[tuple[int, int]] = []
+    first = 0
+    for (_, group, _), shares in zip(groups, sharing, strict=True):
+        group_of += (
+            [(first, first + len(group)) for _ in group] if shares else [(-1, -1)] * len(group)
+        )
+        first += len(group)
+    holds = {offer.id: offer.holds for _, _, offers in groups for offer in offers}
+    order = {fact.id: number for number, fact in enumerate(file.facts) if isinstance(fact, Offer)}
+    budgets = {budget.id: number for number, budget in enumerate(file.budgets)}
+
+    def choices(purchase: int) -> list[_PayChoice]:
+        """What this purchase can do: join each place of its OPTION that has room, then buy."""
+        start, end = group_of[purchase]
+        if start < 0:
+            return list(pairs[purchase])
+        option = buyers[purchase][0]
+        joins: list[_PayChoice] = [
+            index
+            for index, place in enumerate(places)
+            if place.option == option and len(place.members) < holds[place.pair[0]]
+        ]
+        able = {pair for later in range(purchase, end) for pair in pairs[later]}
+        able = {pair for pair in able if holds[pair[0]] > 1 or pair in own[purchase]}
+        ranked = sorted(
+            able, key=lambda pair: (order[pair[0]], -1 if pair[1] is None else budgets[pair[1]])
+        )
+        return [*joins, *ranked]
+
     left = {offer.id: offer.places for _, _, offers in groups for offer in offers}
     caps = _Caps(room, buyers, together or {})
-    picked: list[tuple[int, int]] = []  # the pair each purchase takes, and what it drew
+    places: list[_Bought] = []
+    # Each purchase: what it could do, which of those it did, and what it drew on its cap.
+    picked: list[tuple[list[_PayChoice], int, int]] = []
     start = 0
     looks_ahead = False
-    no_way: set[_Tried] = set()  # where the purchases to come were found to have no way to pay
+    no_way: set[object] = set()  # where the purchases to come were found to have no way to pay
+    able_now: list[_PayChoice] | None = None
+
+    def undo(purchase: int, choice: _PayChoice, drew: int) -> None:
+        if isinstance(choice, int):
+            place = places[choice]
+            place.members.pop()
+            place.paid.pop()
+            return
+        offer, _, key, units = choice
+        places.pop()
+        left[offer] += 1
+        if key is not None:
+            caps.give_back(purchase, key, units, drew)
+
+    def state(purchase: int) -> object:
+        """What decides whether the purchases from this one on have a way to pay."""
+        start, _ = group_of[purchase] if purchase < len(buyers) else (-1, -1)
+        option = buyers[purchase][0] if start >= 0 else None
+        open_ = tuple(
+            (place.pair, len(place.members), any(place.paid))
+            for place in places
+            if place.option == option
+        )
+        return (purchase, _tried(left, caps), open_)
+
     while len(picked) < len(buyers):
         purchase = len(picked)
-        able = pairs[purchase]
+        able = able_now if able_now is not None else choices(purchase)
+        able_now = None
         found = None
         for number in range(start, len(able)):
-            offer, _, key, units = able[number]
-            if not left[offer] or (
-                key is not None and room[key] < caps.draws(purchase, key, units)
+            choice = able[number]
+            drew = 0
+            if isinstance(choice, int):
+                place = places[choice]
+                place.members.append(buyers[purchase][1])
+                place.paid.append(place.pair in own[purchase])
+            else:
+                offer, _, key, units = choice
+                if not left[offer] or (
+                    key is not None and room[key] < caps.draws(purchase, key, units)
+                ):
+                    continue
+                left[offer] -= 1
+                drew = 0 if key is None else caps.take(purchase, key, units)
+                pair = choice
+                places.append(
+                    _Bought(
+                        buyers[purchase][0], pair, [buyers[purchase][1]], [pair in own[purchase]]
+                    )
+                )
+            group_start, group_end = group_of[purchase]
+            settled = (
+                group_start < 0
+                or purchase + 1 < group_end
+                or all(any(place.paid) for place in places if place.option == buyers[purchase][0])
+            )
+            if settled and (
+                not looks_ahead
+                or (
+                    state(purchase + 1) not in no_way
+                    and _can_follow(pairs, purchase + 1, left, caps, group_of)
+                )
             ):
-                continue
-            left[offer] -= 1
-            drew = 0 if key is None else caps.take(purchase, key, units)
-            if not looks_ahead or (
-                _tried(left, caps) not in no_way and _can_follow(pairs, purchase + 1, left, caps)
-            ):
-                found = (number, drew)
+                found = (able, number, drew)
                 break
-            left[offer] += 1
-            if key is not None:
-                caps.give_back(purchase, key, units, drew)
+            undo(purchase, choice, drew)
         if found is None:
             if not picked:
                 return None
-            # Every pair of this purchase has been tried from here, now or before the search
-            # last came back to it.
-            no_way.add(_tried(left, caps))
+            # Every choice of this purchase has been tried from here, now or before the
+            # search last came back to it.
+            no_way.add(state(purchase))
             looks_ahead = True
-            last, drew = picked.pop()
+            able, last, drew = picked.pop()
+            undo(len(picked), able[last], drew)
             start = last + 1
-            offer, _, key, units = pairs[len(picked)][last]
-            left[offer] += 1
-            if key is not None:
-                caps.give_back(len(picked), key, units, drew)
+            able_now = able
             continue
         picked.append(found)
         start = 0
-    return {
-        buyer: (able[number][0], able[number][1])
-        for buyer, able, (number, _) in zip(buyers, pairs, picked, strict=True)
-    }
+    out: dict[tuple[str, str], tuple[str, str | None, int | None]] = {}
+    numbers: dict[int, int] = {}
+    counted: dict[tuple[str, str], int] = {}
+    for index, place in enumerate(places):
+        if holds[place.pair[0]] > 1:
+            key = (place.option, place.pair[0])
+            counted[key] = counted.get(key, 0) + 1
+            numbers[index] = counted[key]
+        for member in place.members:
+            out[place.option, member] = (place.pair[0], place.pair[1], numbers.get(index))
+    return {buyer: out[buyer] for buyer in buyers}
+
+
+type _PayChoice = int | Pair
+"""What one purchase does: join the place bought at this index, or buy one with this pair."""
+
+
+@dataclass
+class _Bought:
+    """A place that a way to pay buys: its OPTION, its pair, who shares it and who can pay."""
+
+    option: str
+    pair: Pair
+    members: list[str]
+    paid: list[bool]
 
 
 class _Caps:
@@ -1762,7 +1900,11 @@ def _tried(left: Mapping[str, int], caps: _Caps) -> _Tried:
 
 
 def _can_follow(
-    pairs: Sequence[Sequence[Pair]], first: int, left: Mapping[str, int], caps: _Caps
+    pairs: Sequence[Sequence[Pair]],
+    first: int,
+    left: Mapping[str, int],
+    caps: _Caps,
+    group_of: Sequence[tuple[int, int]] = (),
 ) -> bool:
     """Whether nothing yet rules out the purchases from this one on. False is a proof.
 
@@ -1781,12 +1923,16 @@ def _can_follow(
     takes together. Two such purchases can be for places that are never both taken, so
     the cap owes the OBJECT the largest of those amounts, and not their sum.
 
+    A PERSON who can share a place can join one for nothing, so such a purchase owes nothing.
+
     True promises nothing: the purchases can still turn out to have no way to pay.
     """
     room = caps.room
     owed: dict[tuple[str, str], int] = {}
     most: dict[tuple[str, tuple[str, str]], int] = {}
     for purchase in range(first, len(pairs)):
+        if group_of and group_of[purchase][0] >= 0:
+            continue
         only: tuple[str, str] | None = None
         least = 0
         choice = False
@@ -1842,6 +1988,10 @@ def placed(
     place, its holder takes another, and so on to a place that is free.
     """
     listed = file.offers(option) if offers is None else offers
+    if offers is None and any(each.holds > 1 for each in listed):
+        return {
+            person: offer for person, (offer, _) in shared(file, world, option, persons)[0].items()
+        }
     persons = [who for who in persons if any((each.id, who) in world.payable for each in listed)]
     offers = [
         offer for offer in listed if any((offer.id, person) in world.payable for person in persons)
@@ -1909,6 +2059,69 @@ def placed(
                 break
             take(person, last)
     return {person: place[person] for person in persons if person in place}
+
+
+def shared(
+    file: File, world: World, option: str, persons: Sequence[str]
+) -> tuple[dict[str, tuple[str, int]], int]:
+    """The place that each of these PERSONs shares, for as many as can share one, and the seats.
+
+    This is ``placed`` for an OPTION with an OFFER whose places hold several PERSONs. A place
+    can be shared where one of the PERSONs in it can pay for a place of its OFFER: then the
+    others join it for nothing. The PERSONs go in the FILE's order. Each joins a place that is
+    already taken and has room, in the order they were taken, or takes a new place of an OFFER
+    in the FILE's order, or has none. The first of these ways to go through them that gives a
+    place to the most PERSONs is the one.
+
+    The result gives each PERSON who has a place its OFFER and its number: 1 for the first
+    place taken of that OFFER, and so on. With it comes how many PERSONs the places taken can
+    hold in all.
+    """
+    listed = [each for each in file.offers(option) if each.id not in world.closed]
+    best: list[tuple[dict[str, tuple[str, int]], int]] = [({}, 0)]
+    # Each place taken: its OFFER, how many it holds, its PERSONs, and whether one can pay.
+    taken: list[tuple[Offer, list[str], list[bool]]] = []
+    seat: dict[str, tuple[str, int]] = {}
+    left = {each.id: each.places for each in listed}
+
+    def go(number: int) -> None:
+        if len(seat) + len(persons) - number <= len(best[0][0]):
+            return
+        if number == len(persons):
+            if all(paid[0] for _, _, paid in taken):
+                best[0] = (dict(seat), sum(offer.holds for offer, _, _ in taken))
+            return
+        person = persons[number]
+        for index, (offer, members, paid) in enumerate(taken):
+            if len(members) < offer.holds:
+                members.append(person)
+                was = paid[0]
+                paid[0] = was or (offer.id, person) in world.payable
+                seat[person] = (offer.id, _number_of(taken, index))
+                go(number + 1)
+                del seat[person]
+                paid[0] = was
+                members.pop()
+        for offer in listed:
+            if not left[offer.id]:
+                continue
+            left[offer.id] -= 1
+            taken.append((offer, [person], [(offer.id, person) in world.payable]))
+            seat[person] = (offer.id, _number_of(taken, len(taken) - 1))
+            go(number + 1)
+            del seat[person]
+            taken.pop()
+            left[offer.id] += 1
+        go(number + 1)
+
+    go(0)
+    return best[0]
+
+
+def _number_of(taken: Sequence[tuple[Offer, list[str], list[bool]]], index: int) -> int:
+    """The number of the place at this index among the places taken of its OFFER, from 1."""
+    offer = taken[index][0].id
+    return sum(each.id == offer for each, _, _ in taken[: index + 1])
 
 
 def _within(file: File, itinerary: Itinerary) -> list[Broken]:

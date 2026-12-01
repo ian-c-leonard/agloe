@@ -710,6 +710,7 @@ def test_the_rights_to_each_option_are_sent_as_far_as_the_file_says() -> None:
             {
                 "id": "skydeck-tickets",
                 "places": 2,
+                "holds": 1,
                 "price": {"amount": "32.00", "currency": "USD"},
                 # The OBJECTs that its places are for: none, so they are for PERSONs.
                 "objects": [],
@@ -991,6 +992,7 @@ def test_the_objects_of_the_file_are_sent_with_what_the_file_says_of_each() -> N
         {
             "id": "car-deck",
             "places": 3,
+            "holds": 1,
             "price": {"amount": "90.00", "currency": "USD"},
             "objects": ["car"],
             "names": {"car": "the car"},
@@ -2312,6 +2314,7 @@ RIGHTS: dict[str, Any] = {
         {
             "id": "rooms",
             "places": 2,
+            "holds": 1,
             "price": {"amount": "120.00", "currency": "USD"},
             "objects": [],
             "names": {},

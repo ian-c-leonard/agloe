@@ -1,0 +1,309 @@
+"""A place that several PERSONs share: a room for two, a car for five, a taxi for four.
+
+An OFFER says how many PERSONs one place holds. Each PERSON who shares a place has a right from
+it, the price is for the place, and a BUDGET that lists one of them pays for it.
+"""
+
+from collections.abc import Sequence
+from decimal import Decimal
+from itertools import product
+
+import pytest
+
+from agloe import answers, compiler
+from agloe.answers import Answer, Report
+from agloe.file import File, FileError, Money, Offer, load
+from agloe.reference import shared, worst_case
+from tests.stories import (
+    Document,
+    budget,
+    cap,
+    every_right,
+    lasts,
+    lock,
+    named,
+    needs_right,
+    offer,
+    starts_at,
+    stays,
+    trip,
+)
+
+PEOPLE = ["alex", "sam", "kim"]
+# Every PERSON is listed on a BUDGET, so that the FILE says who pays for each of them. This one
+# holds no dollars, so it pays for no room.
+EUROS = budget("euros", *PEOPLE, holds=["EUR"])
+
+
+def rooms(places: int, holds: int, price: str | None = "200.00 USD", id: str = "rooms") -> Document:
+    """An OFFER of hotel rooms, each for so many PERSONs."""
+    document = offer("hotel", places, id=id, price=price)
+    document["offer"]["holds"] = holds
+    return document
+
+
+def night(
+    *offers: Document,
+    persons: tuple[str, ...] = ("alex", "sam", "kim"),
+    budgets: list[Document] | None = None,
+    caps: Sequence[Document] = (),
+    sold_out: bool = True,
+) -> File:
+    """A night at the hotel, with these OFFERs, for these PERSONs LOCKed into it.
+
+    The hotel needs a right. With ``sold_out``, its rights are COMPLETE: only the OFFERs sell
+    one.
+    """
+    facts = [
+        starts_at("hotel", 20),
+        lasts("hotel", "PT12H"),
+        needs_right("hotel"),
+        *offers,
+    ]
+    if sold_out:
+        facts.append(every_right("hotel", *(each["id"] for each in offers)))
+    return trip(
+        PEOPLE,
+        ["town"],
+        [stays("hotel", "town")],
+        facts,
+        [lock("hotel", *persons), *caps],
+        rights=True,
+        budgets=budgets,
+    )
+
+
+def checked(file: File) -> Report:
+    """The reference checker's Report, once the COMPILER has given the same one."""
+    found = answers.check(file)
+    assert compiler.check(file) == found
+    return found
+
+
+def bought(found: Report) -> list[tuple[str | None, str, int | None, str | None]]:
+    """Each PERSON's place in the plan: the PERSON, the OFFER, its number and the BUDGET."""
+    return [(cover.person, cover.by, cover.place, cover.budget) for cover in found.rights]
+
+
+# ------------------------------- What a FILE holds -------------------------------
+
+
+def test_an_offer_says_how_many_persons_a_place_holds() -> None:
+    file = night(rooms(2, 2))
+    found = next(fact for fact in file.facts if isinstance(fact, Offer))
+    assert (found.places, found.holds, found.price) == (2, 2, Money(Decimal("200.00"), "USD"))
+    beds = night(offer("hotel", 3, id="beds"))
+    assert next(fact for fact in beds.facts if isinstance(fact, Offer)).holds == 1
+
+
+def test_an_offer_for_objects_does_not_say_how_many_persons_a_place_holds() -> None:
+    document: Document = {
+        "persons": named("alex"),
+        "places": named("town"),
+        "budgets": [],
+        "objects": named("bike"),
+        "options": [stays("hotel", "town")],
+        "ways": [],
+        "wants": [],
+        "facts": [
+            {
+                "id": "racks",
+                "offer": {"option": "hotel", "places": 1, "holds": 2, "for_objects": ["bike"]},
+            }
+        ],
+        "decisions": [],
+    }
+    with pytest.raises(FileError) as refused:
+        load(document)
+    assert str(refused.value) == (
+        "/facts/0: an OFFER for OBJECTs does not say how many PERSONs a place holds"
+    )
+
+
+def test_a_place_holds_at_least_one_person() -> None:
+    document = rooms(1, 0)
+    with pytest.raises(FileError):
+        night(document)
+
+
+# ------------------------------- Who shares a place -------------------------------
+
+
+def test_two_share_a_room_and_the_third_has_one_of_their_own() -> None:
+    found = checked(night(rooms(2, 2)))
+    assert found.answer is Answer.FEASIBLE
+    assert bought(found) == [
+        ("alex", "rooms", 1, "money"),
+        ("sam", "rooms", 1, "money"),
+        ("kim", "rooms", 2, "money"),
+    ]
+
+
+def test_three_in_one_room_that_holds_three() -> None:
+    found = checked(night(rooms(1, 3)))
+    assert found.answer is Answer.FEASIBLE
+    assert {cover.place for cover in found.rights} == {1}
+
+
+def test_a_room_for_two_cannot_hold_three() -> None:
+    file = night(rooms(1, 2))
+    assert checked(file).answer is Answer.INFEASIBLE
+    world = worst_case(file)
+    seats, held = shared(file, world, "hotel", PEOPLE)
+    assert seats == {"alex": ("rooms", 1), "sam": ("rooms", 1)}
+    assert held == 2
+
+
+def test_the_price_is_for_the_place() -> None:
+    """Two rooms at 200 cost 400, whether three or four PERSONs share them."""
+    within = night(rooms(2, 2), caps=[cap("money", "400.00 USD")])
+    assert checked(within).answer is Answer.FEASIBLE
+    over = night(rooms(2, 2), caps=[cap("money", "399.99 USD")])
+    assert checked(over).answer is Answer.INFEASIBLE
+    one_room = night(rooms(1, 3), caps=[cap("money", "200.00 USD")])
+    assert checked(one_room).answer is Answer.FEASIBLE
+
+
+def test_a_person_whom_no_budget_lists_joins_a_place_that_another_pays_for() -> None:
+    """Only Alex's BUDGET lists anybody. Sam and Kim share Alex's room for nothing more."""
+    file = night(rooms(1, 3), budgets=[budget("alex-card", "alex"), EUROS])
+    found = checked(file)
+    assert found.answer is Answer.FEASIBLE
+    assert bought(found) == [
+        ("alex", "rooms", 1, "alex-card"),
+        ("sam", "rooms", 1, "alex-card"),
+        ("kim", "rooms", 1, "alex-card"),
+    ]
+
+
+def test_a_budget_pays_for_a_place_where_it_lists_somebody_who_comes_later() -> None:
+    """Kim comes last in the FILE, and only Kim's BUDGET lists anybody. Alex starts the room."""
+    file = night(rooms(1, 3), budgets=[budget("kim-card", "kim"), EUROS])
+    found = checked(file)
+    assert found.answer is Answer.FEASIBLE
+    assert bought(found) == [
+        ("alex", "rooms", 1, "kim-card"),
+        ("sam", "rooms", 1, "kim-card"),
+        ("kim", "rooms", 1, "kim-card"),
+    ]
+
+
+def test_a_parents_budget_pays_for_the_childrens_room() -> None:
+    """The parents' BUDGET lists the children. Alex, a parent, is in another room."""
+    file = night(
+        rooms(1, 1, id="parents-room"),
+        rooms(1, 2, id="kids-room"),
+        budgets=[budget("parents", "alex", "sam", "kim")],
+    )
+    found = checked(file)
+    assert found.answer is Answer.FEASIBLE
+    assert bought(found) == [
+        ("alex", "parents-room", None, "parents"),
+        ("sam", "kids-room", 1, "parents"),
+        ("kim", "kids-room", 1, "parents"),
+    ]
+
+
+def test_a_room_that_nobody_in_it_can_pay_for_is_not_paid() -> None:
+    """Only Alex's BUDGET pays, and Alex's room holds two. Kim's room has nobody to pay for it."""
+    file = night(rooms(2, 2), budgets=[budget("alex-card", "alex"), EUROS])
+    assert checked(file).answer is Answer.INFEASIBLE
+    seats, held = shared(file, worst_case(file), "hotel", PEOPLE)
+    assert (seats, held) == ({"alex": ("rooms", 1), "sam": ("rooms", 1)}, 2)
+
+
+def test_two_offers_and_the_cheaper_one_is_shared() -> None:
+    """A twin at 150 for two and a single at 120. Within a cap of 270, Alex and Sam share."""
+    file = night(
+        rooms(1, 2, price="150.00 USD", id="twin"),
+        rooms(1, 1, price="120.00 USD", id="single"),
+        caps=[cap("money", "270.00 USD")],
+    )
+    found = checked(file)
+    assert found.answer is Answer.FEASIBLE
+    assert bought(found) == [
+        ("alex", "twin", 1, "money"),
+        ("sam", "twin", 1, "money"),
+        ("kim", "single", None, "money"),
+    ]
+
+
+def test_without_a_complete_set_a_full_room_leaves_the_trip_undetermined() -> None:
+    file = night(rooms(1, 2), sold_out=False)
+    assert checked(file).answer is Answer.UNDETERMINED
+
+
+# ------------------------------- Against every choice -------------------------------
+
+
+def every_sharing(file: File) -> bool:
+    """Whether some way to put the PERSONs into places, and to pay for them, works.
+
+    It tries every place for every PERSON, and every BUDGET for every place: the CONSTRAINTs as
+    the rules word them, with no search of the reference checker's own.
+    """
+    world = worst_case(file)
+    offers = [each for each in file.offers("hotel")]
+    slots = [(each, number) for each in offers for number in range(each.places)]
+    for seating in product(range(len(slots)), repeat=len(PEOPLE)):
+        members: dict[int, list[str]] = {}
+        for person, slot in zip(PEOPLE, seating, strict=True):
+            members.setdefault(slot, []).append(person)
+        if any(len(who) > slots[slot][0].holds for slot, who in members.items()):
+            continue
+        payers: list[list[str | None]] = []
+        for slot, who in members.items():
+            place = slots[slot][0]
+            price = place.price
+            if price is None or not price.amount:
+                payers.append([None])
+                continue
+            payers.append(
+                [
+                    b.id
+                    for b in file.budgets
+                    if price.currency in b.currencies and set(b.persons) & set(who)
+                ]
+            )
+        for chosen in product(*payers):
+            spent: dict[tuple[str, str], int] = {}
+            for (slot, _), payer in zip(members.items(), chosen, strict=True):
+                price = slots[slot][0].price
+                if payer is not None and price is not None:
+                    key = (payer, price.currency)
+                    spent[key] = spent.get(key, 0) + price.units
+            if all(
+                spent.get(key, 0) + (world.spent.get(key, 0) or 0) <= each.limit.units
+                for key, each in file.caps.items()
+            ):
+                return True
+    return False
+
+
+@pytest.mark.parametrize(
+    ("holds", "listed", "most"),
+    [
+        (holds, listed, most)
+        for holds in [(1, 1), (2, 1), (2, 2), (3, 1)]
+        for listed in [("alex",), ("kim",), ("sam", "kim"), ("alex", "sam", "kim")]
+        for most in [None, "200.00 USD", "300.00 USD", "400.00 USD"]
+    ],
+)
+def test_the_reference_checker_finds_a_way_to_share_whenever_one_exists(
+    holds: tuple[int, int], listed: tuple[str, ...], most: str | None
+) -> None:
+    file = night(
+        rooms(1, holds[0], price="200.00 USD", id="big"),
+        rooms(2, holds[1], price="100.00 USD", id="small"),
+        budgets=[budget("card", *listed), EUROS],
+        caps=[] if most is None else [cap("card", most)],
+    )
+    found = checked(file)
+    assert (found.answer is Answer.FEASIBLE) == every_sharing(file)
+    assert (found.answer is Answer.INFEASIBLE) == (not every_sharing(file))
+    if found.answer is Answer.FEASIBLE:
+        held: dict[tuple[str, int | str | None], list[str | None]] = {}
+        for cover in found.rights:
+            held.setdefault((cover.by, cover.place or cover.person), []).append(cover.person)
+        sizes = {each.id: each.holds for each in file.offers("hotel")}
+        assert all(len(who) <= sizes[offer] for (offer, _), who in held.items())

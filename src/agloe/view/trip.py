@@ -243,6 +243,7 @@ _CAP: _Shape = {"id": str, "limit": dict}
 _OFFER: _Shape = {
     "id": str,
     "places": int,
+    "holds": int,
     "price": (dict, _NONE),
     "objects": list,
     "names": dict,
@@ -677,7 +678,8 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
 
     An OFFER has places for PERSONs, or for the OBJECTs it names (``objects``, in the
     FILE's order). The report says that a place covers one or another of them, so each
-    comes with the name to show in such a list (``names``).
+    comes with the name to show in such a list (``names``). A place for PERSONs can hold
+    several of them (``holds``), who share it.
     """
     needs = {fact.option: fact for fact in file.facts if isinstance(fact, NeedsRight)}
     holders = _names([*file.persons, *file.objects], "and")
@@ -748,6 +750,8 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
                     {
                         "id": offer.id,
                         "places": offer.places,
+                        # How many PERSONs one place holds: several can share a place.
+                        "holds": offer.holds,
                         "price": None if offer.price is None else _money(offer.price),
                         "objects": [each.id for each in file.objects if each.id in offer.objects],
                         "names": {each: either[each] for each in offer.objects},
@@ -1692,6 +1696,8 @@ def _are_rights(
             stated = cast("dict[str, object]", offer)
             if not stated["id"] or cast("int", stated["places"]) < 1:
                 return False
+            if cast("int", stated["holds"]) < 1:
+                return False
             if not _is_money(stated["price"]):
                 return False
             for_things = _all_different(stated["objects"])
@@ -1699,6 +1705,9 @@ def _are_rights(
             if for_things is None or not for_things <= objects or frozenset(named) != for_things:
                 return False
             if not all(isinstance(name, str) and name.strip() for name in named.values()):
+                return False
+            # A place for an OBJECT holds that OBJECT alone.
+            if for_things and stated["holds"] != 1:
                 return False
             ids.append(stated["id"])
             if not for_things:

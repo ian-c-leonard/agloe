@@ -805,7 +805,11 @@ class _Search:
                 return True
         if option not in world.needs_right or (option, person) in world.rights:
             return False
-        return not any((offer.id, person) in world.payable for offer in file.offers(option))
+        offers = [offer for offer in file.offers(option) if offer.id not in world.closed]
+        if any(offer.holds > 1 for offer in offers):
+            # A PERSON who can pay for no place can still share one that another pays for.
+            return False
+        return not any((offer.id, person) in world.payable for offer in offers)
 
     def _could_supply(
         self, meets: Sequence[set[int]], carries: Set[tuple[int, int]]
@@ -1692,6 +1696,9 @@ class _Search:
         model, world, option = self.model, self.world, self.file.options[index]
         people = self.file.persons
         without = [number for number in without if (number, index) not in self.left_out]
+        if any(offer.holds > 1 for offer in self.file.offers(option.id)):
+            self._share_places(index, without)
+            return
         pairs = {
             number: reference.pairs_to_pay(self.file, world, option.id, people[number].id)
             for number in (without if self.file.caps else ())
@@ -1748,6 +1755,60 @@ class _Search:
         for offer in offers:
             if len(taken[offer.id]) > offer.places:
                 model.add(sum(taken[offer.id]) <= offer.places)
+
+    def _share_places(self, index: int, without: Sequence[int]) -> None:
+        """``_share_out`` for an OPTION with an OFFER whose places hold several PERSONs.
+
+        The model chooses which places of each OFFER are bought, which PERSONs share each, and
+        which of the pairs that ``reference.pairs_to_pay`` gives pays for it: a pair of one of
+        the PERSONs who share it. A place holds no more PERSONs than its OFFER says, and is
+        paid for once. The places of an OFFER are alike, so they are bought in their order.
+        """
+        model, world, option = self.model, self.world, self.file.options[index]
+        people = self.file.persons
+        offers = [offer for offer in self.file.offers(option.id) if offer.id not in world.closed]
+        own = {
+            number: set(reference.pairs_to_pay(self.file, world, option.id, people[number].id))
+            for number in without
+        }
+        chosen: dict[int, list[cp_model.IntVar]] = {number: [] for number in without}
+        for offer in offers:
+            before: cp_model.IntVar | None = None
+            for slot in range(min(offer.places, len(without))):
+                name = f"place {slot + 1} of {offer.id} is bought"
+                bought = model.new_bool_var(name)
+                if before is not None:
+                    model.add(before >= bought)
+                before = bought
+                inside: dict[int, cp_model.IntVar] = {}
+                for number in without:
+                    who = people[number].id
+                    pick = model.new_bool_var(f"{who} shares place {slot + 1} of {offer.id}")
+                    model.add(pick <= bought)
+                    inside[number] = pick
+                    chosen[number].append(pick)
+                model.add(sum(inside.values()) <= offer.holds * bought)
+                able = sorted(
+                    {pair for number in without for pair in own[number] if pair[0] == offer.id},
+                    key=lambda pair: (pair[1] or "", pair[2] or ("", "")),
+                )
+                pays: list[cp_model.IntVar] = []
+                for pair in able:
+                    _, budget, key, units = pair
+                    pay = model.new_bool_var(
+                        f"place {slot + 1} of {offer.id} is paid from {budget}"
+                    )
+                    pays.append(pay)
+                    payers = [inside[number] for number in without if pair in own[number]]
+                    model.add(pay <= sum(payers))
+                    if key is not None:
+                        self.drawn[key].append((units, pay))
+                model.add(sum(pays) == bought)
+        for number in without:
+            if not chosen[number]:
+                self._rule_out(number, index)
+                continue
+            model.add(sum(chosen[number]) == self.takes[number][index])
 
     def _hold_to_the_wants(self) -> list[set[int]]:
         """Every must is met and every must-not is kept. Returns what could meet a must.
