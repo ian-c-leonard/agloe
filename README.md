@@ -14,11 +14,11 @@ Agloe is being built in public, and nothing is published to install yet. The fir
 
 Today the COMPILER reads a trip file and gives one of three answers, each with its evidence:
 
-- **FEASIBLE:** the trip works. The report shows a plan, and warns when the plan holds only if uncertain durations stay short.
+- **FEASIBLE:** the trip works. The report shows a plan, and warns when the plan holds only if uncertain durations stay short, or takes a place that is not bought yet.
 - **INFEASIBLE:** the trip cannot work. The report names the FACTs, WANTs and DECISIONs that clash.
 - **UNDETERMINED:** the file does not say enough to tell. The report names what it would have to say for the trip to work.
 
-It checks times and places for one traveler or a group, over one day or several. It checks what each person must have and must not have. It also checks that the trip fits between its start and its end, and that each person ends it where they have to. The [rules](spec/rules.md) say exactly what it checks, and every trip under [`examples/`](examples/) is one of its tests.
+It checks times and places for one traveler or a group, over one day or several, with opening hours and lengths that the travelers choose. It checks what each person must have and must not have, and limits such as one dinner a day. It checks who needs a ticket, who pays for it and what is still to buy, and where bags and other OBJECTs are. It also checks that the trip fits between its start and its end, and that each person ends it where they have to. The [rules](spec/rules.md) say exactly what it checks, and every trip under [`examples/`](examples/) is one of its tests.
 
 From a copy of this repository:
 
