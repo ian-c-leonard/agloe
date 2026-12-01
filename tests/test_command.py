@@ -944,3 +944,20 @@ def test_standard_input_names_the_line_that_a_file_on_disk_names(
     monkeypatch.setattr("sys.stdin", _Input(text))
     assert main(["check", "-"]) == 2
     assert capsys.readouterr().err.splitlines()[1:] == from_disk
+
+
+@pytest.mark.parametrize("first", [[], ["--answer-first"]])
+def test_with_json_a_file_that_breaks_the_format_is_refused_as_json(
+    first: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An agent that asks for JSON gets JSON, also where there is no report."""
+    document = flight_home()
+    del document["places"][0]["name"]
+    path = tmp_path / "trip.json"
+    path.write_text(json.dumps(document))
+    assert main(["check", str(path), "--json", *first]) == 2
+    printed = capsys.readouterr()
+    assert printed.err == ""
+    assert printed.out.endswith("\n")
+    assert len(printed.out.splitlines()) == 1
+    assert json.loads(printed.out) == {"refused": ["/places/0: 'name' is a required property"]}

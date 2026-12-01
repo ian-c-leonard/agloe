@@ -36,6 +36,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
             "With --answer-first, the answer is printed as soon as it is proved, and the "
             "report follows when the check is done. With --json as well, the answer is the "
             'line {"answer": ..., "unfinished": true}, and the report is one line after it. '
+            'With --json, a FILE that does not follow the format gets the line {"refused": [...]}, '
+            "with each problem in words. "
             "To stop a check, end the command: closing its output does not stop the search. "
             "Give - for the FILE to read it from standard input, as UTF-8."
         ),
@@ -95,6 +97,10 @@ def main(arguments: Sequence[str] | None = None) -> int:
         print(f"{name}: {problem.strerror or problem}", file=sys.stderr)
         return 2
     except FileError as refused:
+        if chosen.json:
+            # An agent that asked for JSON reads one shape, whether there is a report or not.
+            print(json.dumps({"refused": refused.problems}, ensure_ascii=False), flush=True)
+            return 2
         print(f"{name} does not follow the format:", file=sys.stderr)
         for problem in refused.problems:
             print(f"  {problem}", file=sys.stderr)
