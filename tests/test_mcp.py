@@ -1,0 +1,130 @@
+"""``agloe mcp``: an agent gets over MCP exactly what the command prints in a shell."""
+
+import json
+import os
+import sys
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Any
+
+import anyio
+import pytest
+from mcp.client import Client
+from mcp.client.stdio import StdioServerParameters
+from mcp.types import CallToolResult, TextContent
+
+from agloe.file import the_schema
+from agloe.mcp_server import _run, server  # pyright: ignore[reportPrivateUsage]
+from tests.stories import EXAMPLES, flight_home
+
+FILES = sorted(
+    path for path in EXAMPLES.rglob("*.json") if not path.name.endswith(".expected.json")
+)
+
+
+def beside(path: Path, ending: str) -> Path:
+    return path.with_name(path.stem + ending)
+
+
+def talk[T](to: Any, conversation: Callable[[Client], Awaitable[T]]) -> T:
+    """Connect a client to the server, hold the conversation, and return what it found."""
+
+    async def held() -> T:
+        async with Client(to) as client:
+            return await conversation(client)
+
+    return anyio.run(held)
+
+
+def call(name: str, arguments: dict[str, Any], to: Any = server) -> CallToolResult:
+    return talk(to, lambda client: client.call_tool(name, arguments))
+
+
+def words(result: CallToolResult) -> str:
+    return "".join(block.text for block in result.content if isinstance(block, TextContent))
+
+
+def test_the_tools_are_check_and_schema() -> None:
+    listed = talk(server, lambda client: client.list_tools())
+    assert sorted(tool.name for tool in listed.tools) == ["check", "schema"]
+    for tool in listed.tools:
+        assert tool.annotations is not None
+        assert tool.annotations.read_only_hint is True
+
+
+@pytest.mark.parametrize("path", FILES[:4], ids=lambda path: f"{path.parent.name}/{path.stem}")
+def test_a_check_of_the_file_gives_the_expected_result(path: Path) -> None:
+    result = call("check", {"file": json.loads(path.read_text())})
+    assert not result.is_error
+    assert result.structured_content == json.loads(beside(path, ".expected.json").read_text())
+
+
+def test_a_check_of_a_path_gives_the_expected_result() -> None:
+    path = FILES[0]
+    result = call("check", {"path": str(path)})
+    assert not result.is_error
+    assert result.structured_content == json.loads(beside(path, ".expected.json").read_text())
+
+
+def test_a_check_of_the_file_as_text_gives_the_same() -> None:
+    """A FILE can come as its text too, which an object cannot hold when it is no JSON."""
+    path = FILES[0]
+    result = call("check", {"file": path.read_text()})
+    assert result.structured_content == json.loads(beside(path, ".expected.json").read_text())
+    refused = call("check", {"file": "{"})
+    assert refused.structured_content is not None
+    assert refused.structured_content["refused"][0].startswith("not readable as JSON")
+
+
+def test_a_file_that_breaks_the_format_is_refused() -> None:
+    document = flight_home()
+    del document["places"][0]["name"]
+    result = call("check", {"file": document})
+    assert not result.is_error
+    assert result.structured_content == {"refused": ["/places/0: 'name' is a required property"]}
+
+
+@pytest.mark.parametrize("arguments", [{}, {"file": {}, "path": "trip.json"}])
+def test_a_check_takes_the_text_or_the_path(arguments: dict[str, Any]) -> None:
+    result = call("check", arguments)
+    assert result.is_error
+    assert "only one of them" in words(result)
+
+
+def test_a_path_that_is_not_there_is_an_error(tmp_path: Path) -> None:
+    result = call("check", {"path": str(tmp_path / "-")})
+    assert result.is_error
+    assert "No such file" in words(result)
+
+
+def test_the_schema_is_the_one_the_command_prints() -> None:
+    result = call("schema", {})
+    assert not result.is_error
+    assert result.structured_content == json.loads(the_schema())
+
+
+def test_the_command_serves_the_tools_over_standard_input_and_output() -> None:
+    """``agloe mcp`` is a server that an agent starts as a command."""
+    path = FILES[0]
+    command = StdioServerParameters(command=sys.executable, args=["-m", "agloe", "mcp"])
+    result = call("check", {"file": json.loads(path.read_text())}, to=command)
+    assert result.structured_content == json.loads(beside(path, ".expected.json").read_text())
+
+
+def test_a_check_that_is_cancelled_ends_its_process(tmp_path: Path) -> None:
+    """A check can only be stopped by ending its process, so a cancelled call ends it."""
+    told = tmp_path / "pid"
+    waits = f"import os, time; open({str(told)!r}, 'w').write(str(os.getpid())); time.sleep(60)"
+
+    async def cancelled() -> None:
+        async with anyio.create_task_group() as group:
+            group.start_soon(_run, [sys.executable, "-c", waits], b"")
+            with anyio.fail_after(60):
+                while not told.exists() or not told.read_text():
+                    await anyio.sleep(0.05)
+            group.cancel_scope.cancel()
+
+    anyio.run(cancelled)
+    pid = int(told.read_text())
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)

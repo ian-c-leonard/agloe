@@ -59,6 +59,15 @@ def main(arguments: Sequence[str] | None = None) -> int:
             "against. spec/rules.md says what each part means."
         ),
     )
+    commands.add_parser(
+        "mcp",
+        help="serve the check and the schema to an AI agent, as MCP tools",
+        description=(
+            "Serves two MCP tools over standard input and output, for an AI agent: check, which "
+            "gives what agloe check --json prints, and schema, which gives what agloe schema "
+            "prints. Each check runs in a process of its own, and ends when the agent cancels it."
+        ),
+    )
     view = commands.add_parser(
         "view",
         help="show a trip on a page that follows the FILE as it changes",
@@ -96,6 +105,12 @@ def main(arguments: Sequence[str] | None = None) -> int:
     chosen = parser.parse_args(arguments)
     if chosen.command == "schema":
         print(the_schema(), end="", flush=True)
+        return 0
+    if chosen.command == "mcp":
+        # The server needs the MCP library, so it is loaded only where it is asked for.
+        from agloe.mcp_server import serve
+
+        serve()
         return 0
     if chosen.command == "view":
         return _view(chosen.file, chosen.port, not chosen.no_browser, chosen.allowed_host)
