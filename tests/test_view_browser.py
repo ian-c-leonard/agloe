@@ -3309,6 +3309,94 @@ def test_the_keyboard_stays_on_the_button_of_a_lock_when_the_report_comes(
         assert page.locator("#back-says").text_content() == "LOCK lock-flight names Alex and Sam."
 
 
+def test_the_keyboard_goes_to_the_option_when_its_button_leaves_the_page(
+    chromium: Browser, tmp_path: Path
+) -> None:
+    """A person adds the LOCK of the train with the keyboard. The FILE then has that LOCK, and
+    the page takes away the button that the keyboard was on. The keyboard goes to the train:
+    to the button that takes its new LOCK back. Taking that LOCK back opens the step again, and
+    the keyboard goes to the button that adds a LOCK for it."""
+    path = a_trip_to_decide(tmp_path)
+    with opened(chromium, path) as page:
+        page.locator("#report .row").first.wait_for()
+        page.get_by_label("Editing").check()
+        said = page.locator("#decided")
+        page.locator("#open .decide button").focus()
+        page.keyboard.press("Enter")
+        said.filter(has_text=WRITTEN.format("lock-blue-line")).wait_for()
+        page.locator("#open-says", has_text="Nothing is open.").wait_for()
+        back = page.get_by_role("button", name="Take it back: lock-blue-line")
+        back.wait_for()
+        page.wait_for_function("() => document.activeElement !== document.body")
+        assert back.evaluate("(button) => button === document.activeElement")
+        page.keyboard.press("Enter")
+        page.keyboard.type("We take a cab instead.")
+        page.get_by_role("button", name="Take the LOCK back").click()
+        said.filter(has_text=WRITTEN.format("undo-lock-blue-line")).wait_for()
+        add = page.locator("#open [data-option='blue-line'] .decide button")
+        add.wait_for()
+        page.wait_for_function("() => document.activeElement !== document.body")
+        assert add.evaluate("(button) => button === document.activeElement")
+
+
+def test_a_refusal_is_said_beside_the_option(chromium: Browser, tmp_path: Path) -> None:
+    """The view refuses the LOCK of the train. The page says so at its top, and beside the
+    train: in the list of what is open and among the OPTIONs. It says it nowhere else, and
+    no longer once the page says something else at its top."""
+    path = a_trip_to_decide(tmp_path)
+    with opened(chromium, path) as page:
+        page.locator("#report .row").first.wait_for()
+        page.get_by_label("Editing").check()
+        words = "Nothing was written: /decisions/2: one."
+        page.route(
+            "**/decisions",
+            lambda route: route.fulfill(status=422, json={"problems": ["/decisions/2: one"]}),
+        )
+        page.locator("#open .decide button").click()
+        page.locator("#decided", has_text=words).wait_for()
+        beside = page.locator(".decided-here")
+        assert beside.all_text_contents() == [words, words]
+        assert page.locator("#open [data-option='blue-line'] .decided-here").count() == 1
+        assert page.locator("#options [data-option='blue-line'] .decided-here").count() == 1
+        page.get_by_label("Viewing").check()
+        page.get_by_label("Editing").check()
+        assert beside.count() == 0
+
+
+def test_the_calendar_shades_the_window_of_a_locked_option_with_no_fixed_start(
+    chromium: Browser, tmp_path: Path
+) -> None:
+    """The museum opens at 11:00 am and closes at 5:00 pm, and nobody has said how long the
+    visit takes, so the report shows no plan. LOCKs name Alex and Sam for the visit. The
+    calendar shades its window down both their columns, with the window in words, and the key
+    says what a shaded band is. Pointing at the band lights up the visit."""
+    content = json.loads(
+        (EXAMPLES / "opening-hours" / "nobody-said-how-long-the-visit-takes.json").read_text()
+    )
+    content["persons"].append({"id": "sam", "name": "Sam"})
+    for each in content["decisions"]:
+        if each.get("lock") == "museum":
+            each["persons"] = ["alex", "sam"]
+    with opened(chromium, written(tmp_path, content)) as page:
+        page.locator("#report .row").first.wait_for()
+        band = page.locator(".window-band")
+        band.wait_for()
+        assert band.count() == 1
+        assert band.get_attribute("title") == (
+            "Museum visit can happen in this window: it starts no earlier than 11:00 am on"
+            " Friday 14 May 2027 and is over by 5:00 pm."
+        )
+        assert band.locator(".window-name").text_content() == "Museum visit"
+        day = page.locator(".day-body").bounding_box()
+        box = band.bounding_box()
+        assert day is not None and box is not None
+        # Both columns of the day: Alex's and Sam's.
+        assert abs(box["width"] - day["width"]) < 2
+        assert page.locator("#calendar-key .in-a-window").is_visible()
+        band.hover(position={"x": 30, "y": 8})
+        assert page.locator("#calendar-untimed .lit", has_text="Museum visit").count() == 1
+
+
 def test_a_reason_that_is_being_typed_stays_when_the_report_comes(
     chromium: Browser, tmp_path: Path
 ) -> None:

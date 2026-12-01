@@ -303,8 +303,12 @@ _STEP: _Shape = {
     "end": (dict, _NONE),
     "latest": (dict, _NONE),
     "parts": list,
+    "windows": list,
     "records": list,
 }
+# A window in which a step with no fixed start can happen, as the calendar draws it: from its
+# earliest start to its latest end, or to its latest start where it states no end.
+_DRAWN_WINDOW: _Shape = {"from": dict, "to": dict, "ends": bool, "parts": list}
 _PART: _Shape = {"day": int, "from": int, "to": int, "begins": bool, "ends": bool}
 
 
@@ -395,6 +399,14 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
         if step.start is not None
         for moment in _first_and_last(step.start, step.end)
     ]
+    # The calendar draws the windows of each step that has no fixed start, before a plan.
+    spans = {step.option: _windows(file, step) for step in steps}
+    held += [
+        moment
+        for drawn in spans.values()
+        for start, end, _ in drawn
+        for moment in _first_and_last(start, end)
+    ]
     held += [] if starts is None else [starts.at]
     # A TRIP that takes any time ends as its last moment does. One that ends as a day starts
     # does not reach that day. Where the FILE says when the TRIP starts, that says whether it
@@ -464,6 +476,15 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
                     "end": time(step.end),
                     "latest": time(step.latest),
                     "parts": _parts(step, days),
+                    "windows": [
+                        {
+                            "from": time(start),
+                            "to": time(end),
+                            "ends": ends,
+                            "parts": _parts(_Step(None, None, "", "", (), start, end, None), days),
+                        }
+                        for start, end, ends in spans[step.option]
+                    ],
                     "records": about.get(step.option or step.way or "", []),
                 }
                 for step in steps
@@ -991,6 +1012,28 @@ def _named_by_a_lock(file: File) -> list[_Step]:
             _Step(option.id, None, option.origin, option.destination, takers, start, end, latest)
         )
     return sorted(steps, key=lambda step: (step.start is None, step.start or 0))
+
+
+def _windows(file: File, step: _Step) -> list[tuple[int, int, bool]]:
+    """The windows of a step to draw: each from its earliest start to where it closes.
+
+    Only an OPTION with no fixed start has them, and only where its steps are not an
+    ITINERARY's: a plan gives every step a time. A window closes at its latest end, and is
+    then marked as one that ends the OPTION. With no latest end it closes at its latest start.
+    A window with no earliest start, or with neither a latest start nor a latest end, has no
+    span to draw. The FILE's order is kept.
+    """
+    if step.option is None or step.start is not None:
+        return []
+    stated = file.start_given(step.option)
+    if stated is None:
+        return []
+    drawn: list[tuple[int, int, bool]] = []
+    for each in stated.windows:
+        closes = each.ends_by if each.ends_by is not None else each.latest
+        if each.earliest is not None and closes is not None and closes >= each.earliest:
+            drawn.append((each.earliest, closes, each.ends_by is not None))
+    return drawn
 
 
 def _first_and_last(start: int, end: int | None) -> list[int]:
@@ -2034,6 +2077,18 @@ def _is_a_step(
         return False
     option, way, name = said["option"], said["way"], said["name"]
     start, end, latest = said["start"], said["end"], said["latest"]
+    # Only an OPTION with no fixed start, before a plan, has windows drawn.
+    windows = cast("list[object]", said["windows"])
+    if windows and (planned or option is None or start is not None):
+        return False
+    for window in windows:
+        if not _fits(window, _DRAWN_WINDOW):
+            return False
+        drawn = cast("dict[str, object]", window)
+        if not (_is_a_time(drawn["from"]) and _is_a_time(drawn["to"])):
+            return False
+        if not _are_parts(cast("list[object]", drawn["parts"]), days, drawn["from"], True, cut):
+            return False
     return (
         (option is None or way is None)
         and (name is None) is (option is None and way is None)
