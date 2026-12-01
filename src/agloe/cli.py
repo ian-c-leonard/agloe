@@ -16,7 +16,7 @@ from pathlib import Path
 
 from agloe import compiler, report
 from agloe.answers import Answer, Report
-from agloe.file import File, FileError, Unwritable, parse, read
+from agloe.file import File, FileError, Unwritable, parse, read, the_schema
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
@@ -50,6 +50,14 @@ def main(arguments: Sequence[str] | None = None) -> int:
         "--answer-first",
         action="store_true",
         help="print the answer as soon as it is proved, ahead of the report",
+    )
+    commands.add_parser(
+        "schema",
+        help="print the JSON Schema that every FILE follows",
+        description=(
+            "Prints the JSON Schema of the format, the one that the COMPILER checks each FILE "
+            "against. spec/rules.md says what each part means."
+        ),
     )
     view = commands.add_parser(
         "view",
@@ -86,6 +94,9 @@ def main(arguments: Sequence[str] | None = None) -> int:
         ),
     )
     chosen = parser.parse_args(arguments)
+    if chosen.command == "schema":
+        print(the_schema(), end="", flush=True)
+        return 0
     if chosen.command == "view":
         return _view(chosen.file, chosen.port, not chosen.no_browser, chosen.allowed_host)
 

@@ -1652,11 +1652,16 @@ def _inside(where: str, key: str | int) -> str:
     return f"{where}/{_shown(str(key)).replace('~', '~0').replace('/', '~1')}"
 
 
+def the_schema() -> str:
+    """The text of the JSON Schema that every FILE follows, as Agloe ships it."""
+    return resources.files("agloe").joinpath("schema/file.schema.json").read_text(encoding="utf-8")
+
+
 def load(document: object) -> File:
     """Turn a parsed JSON document into a FILE. Raises FileError if it breaks the format."""
     if _too_deep(document):
         raise FileError(["the FILE: it is nested too deeply"])
-    schema = json.loads(resources.files("agloe").joinpath("schema/file.schema.json").read_text())
+    schema = json.loads(the_schema())
     validator = cast("_Validator", Draft202012Validator(schema))
     shapes = schema["$defs"]
     problems = sorted(_describe(error, shapes) for error in validator.iter_errors(document))

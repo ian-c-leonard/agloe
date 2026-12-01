@@ -961,3 +961,12 @@ def test_with_json_a_file_that_breaks_the_format_is_refused_as_json(
     assert printed.out.endswith("\n")
     assert len(printed.out.splitlines()) == 1
     assert json.loads(printed.out) == {"refused": ["/places/0: 'name' is a required property"]}
+
+
+def test_the_command_prints_the_schema(capsys: pytest.CaptureFixture[str]) -> None:
+    """An agent can learn the format from the command: it prints the schema as it is shipped."""
+    assert main(["schema"]) == 0
+    printed = capsys.readouterr().out
+    shipped = Path(__file__).parent.parent / "src" / "agloe" / "schema" / "file.schema.json"
+    assert printed == shipped.read_text(encoding="utf-8")
+    assert json.loads(printed)["title"] == "File"
