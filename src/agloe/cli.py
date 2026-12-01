@@ -4,6 +4,7 @@
 """
 
 import argparse
+import io
 import json
 import os
 import signal
@@ -15,7 +16,7 @@ from pathlib import Path
 
 from agloe import compiler, report
 from agloe.answers import Answer, Report
-from agloe.file import File, FileError, Unwritable, read
+from agloe.file import File, FileError, Unwritable, parse, read, the_schema
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
@@ -35,15 +36,37 @@ def main(arguments: Sequence[str] | None = None) -> int:
             "With --answer-first, the answer is printed as soon as it is proved, and the "
             "report follows when the check is done. With --json as well, the answer is the "
             'line {"answer": ..., "unfinished": true}, and the report is one line after it. '
-            "To stop a check, end the command: closing its output does not stop the search."
+            'With --json, a FILE that does not follow the format gets the line {"refused": [...]}, '
+            "with each problem in words. "
+            "To stop a check, end the command: closing its output does not stop the search. "
+            "Give - for the FILE to read it from standard input, as UTF-8."
         ),
     )
-    check.add_argument("file", type=Path, help="the trip, as a JSON FILE")
+    check.add_argument(
+        "file", type=Path, help="the trip, as a JSON FILE, or - to read it from standard input"
+    )
     check.add_argument("--json", action="store_true", help="print the report as JSON")
     check.add_argument(
         "--answer-first",
         action="store_true",
         help="print the answer as soon as it is proved, ahead of the report",
+    )
+    commands.add_parser(
+        "schema",
+        help="print the JSON Schema that every FILE follows",
+        description=(
+            "Prints the JSON Schema of the format, the one that the COMPILER checks each FILE "
+            "against. spec/rules.md says what each part means."
+        ),
+    )
+    commands.add_parser(
+        "mcp",
+        help="serve the check and the schema to an AI agent, as MCP tools",
+        description=(
+            "Serves two MCP tools over standard input and output, for an AI agent: check, which "
+            "gives what agloe check --json prints, and schema, which gives what agloe schema "
+            "prints. Each check runs in a process of its own, and ends when the agent cancels it."
+        ),
     )
     view = commands.add_parser(
         "view",
@@ -80,16 +103,31 @@ def main(arguments: Sequence[str] | None = None) -> int:
         ),
     )
     chosen = parser.parse_args(arguments)
+    if chosen.command == "schema":
+        print(the_schema(), end="", flush=True)
+        return 0
+    if chosen.command == "mcp":
+        # The server needs the MCP library, so it is loaded only where it is asked for.
+        from agloe.mcp_server import serve
+
+        serve()
+        return 0
     if chosen.command == "view":
         return _view(chosen.file, chosen.port, not chosen.no_browser, chosen.allowed_host)
 
+    from_input = str(chosen.file) == "-"
+    name = "standard input" if from_input else str(chosen.file)
     try:
-        file = read(chosen.file)
+        file = _from_input() if from_input else read(chosen.file)
     except OSError as problem:
-        print(f"{chosen.file}: {problem.strerror or problem}", file=sys.stderr)
+        print(f"{name}: {problem.strerror or problem}", file=sys.stderr)
         return 2
     except FileError as refused:
-        print(f"{chosen.file} does not follow the format:", file=sys.stderr)
+        if chosen.json:
+            # An agent that asked for JSON reads one shape, whether there is a report or not.
+            print(json.dumps({"refused": refused.problems}, ensure_ascii=False), flush=True)
+            return 2
+        print(f"{name} does not follow the format:", file=sys.stderr)
         for problem in refused.problems:
             print(f"  {problem}", file=sys.stderr)
         return 2
@@ -102,7 +140,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
             printed = _in_print(file, found, chosen.json, chosen.answer_first)
         except Unwritable:
             print(
-                f"{chosen.file}: the report holds a time outside the years 0001 to 9999, "
+                f"{name}: the report holds a time outside the years 0001 to 9999, "
                 "so it cannot be written",
                 file=sys.stderr,
             )
@@ -113,7 +151,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
             _leave_the_output()
             return 2
         except (OSError, UnicodeError) as problem:
-            print(f"{chosen.file}: the output could not be written: {problem}", file=sys.stderr)
+            print(f"{name}: the output could not be written: {problem}", file=sys.stderr)
             return 2
         answer = found if isinstance(found, Answer) else found.answer
     return 0 if answer is Answer.FEASIBLE else 1
@@ -163,6 +201,17 @@ def _view(path: Path, port: int, in_a_browser: bool, allowed_host: str | None = 
     finally:
         view.close()
     return 0
+
+
+def _from_input() -> File:
+    """Read a FILE from standard input, as ``read`` reads one from disk."""
+    try:
+        # Every kind of line ending is taken for one, as ``read`` takes them from disk, so that
+        # both name the same line of a FILE that is no JSON.
+        text = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8").read()
+    except ValueError as problem:
+        raise FileError([f"not readable as JSON: {problem}"]) from problem
+    return parse(text)
 
 
 def _stopped(signal_number: int, frame: object) -> None:

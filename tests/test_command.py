@@ -1,5 +1,6 @@
 """The command: ``agloe check FILE`` prints the report for one FILE, in words or as JSON."""
 
+import io
 import json
 from pathlib import Path
 
@@ -882,3 +883,90 @@ def test_a_warning_falls_under_the_day_it_is_about() -> None:
     assert len(marks) == 1
     assert saturday < sunday < marks[0]
     assert words[marks[0] - 1] == "  9:00 am to 9:20 am: walk, Alex"
+
+
+class _Input:
+    """Standard input that holds the given bytes."""
+
+    def __init__(self, data: bytes) -> None:
+        self.buffer = io.BytesIO(data)
+
+
+@pytest.mark.parametrize("path", FILES[:3], ids=lambda path: f"{path.parent.name}/{path.stem}")
+def test_a_file_can_come_on_standard_input(
+    path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Given - for the FILE, the command reads it from standard input and prints the same."""
+    monkeypatch.setattr("sys.stdin", _Input(path.read_bytes()))
+    code = main(["check", "-", "--json"])
+    printed = json.loads(capsys.readouterr().out)
+    expected = json.loads(beside(path, ".expected.json").read_text())
+    assert printed == expected
+    assert code == (0 if expected["answer"] == "FEASIBLE" else 1)
+
+
+def test_a_file_on_standard_input_that_breaks_the_format_is_refused(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    document = flight_home()
+    del document["places"][0]["name"]
+    monkeypatch.setattr("sys.stdin", _Input(json.dumps(document).encode()))
+    assert main(["check", "-"]) == 2
+    printed = capsys.readouterr()
+    assert printed.out == ""
+    assert printed.err.splitlines() == [
+        "standard input does not follow the format:",
+        "  /places/0: 'name' is a required property",
+    ]
+
+
+def test_standard_input_that_is_not_utf_8_is_refused(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("sys.stdin", _Input(b"\xff{}"))
+    assert main(["check", "-"]) == 2
+    printed = capsys.readouterr()
+    assert printed.out == ""
+    lines = printed.err.splitlines()
+    assert lines[0] == "standard input does not follow the format:"
+    assert lines[1].startswith("  not readable as JSON: ")
+
+
+def test_standard_input_names_the_line_that_a_file_on_disk_names(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lines that end in a carriage return are counted alike from disk and from the input."""
+    text = b'{\r"persons": [],\r\r,}'
+    path = tmp_path / "trip.json"
+    path.write_bytes(text)
+    assert main(["check", str(path)]) == 2
+    from_disk = capsys.readouterr().err.splitlines()[1:]
+    monkeypatch.setattr("sys.stdin", _Input(text))
+    assert main(["check", "-"]) == 2
+    assert capsys.readouterr().err.splitlines()[1:] == from_disk
+
+
+@pytest.mark.parametrize("first", [[], ["--answer-first"]])
+def test_with_json_a_file_that_breaks_the_format_is_refused_as_json(
+    first: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An agent that asks for JSON gets JSON, also where there is no report."""
+    document = flight_home()
+    del document["places"][0]["name"]
+    path = tmp_path / "trip.json"
+    path.write_text(json.dumps(document))
+    assert main(["check", str(path), "--json", *first]) == 2
+    printed = capsys.readouterr()
+    assert printed.err == ""
+    assert printed.out.endswith("\n")
+    assert len(printed.out.splitlines()) == 1
+    assert json.loads(printed.out) == {"refused": ["/places/0: 'name' is a required property"]}
+
+
+def test_the_command_prints_the_schema(capsys: pytest.CaptureFixture[str]) -> None:
+    """An agent can learn the format from the command: it prints the schema as it is shipped."""
+    assert main(["schema"]) == 0
+    printed = capsys.readouterr().out
+    shipped = Path(__file__).parent.parent / "src" / "agloe" / "schema" / "file.schema.json"
+    assert printed == shipped.read_text(encoding="utf-8")
+    assert json.loads(printed)["title"] == "File"

@@ -27,7 +27,7 @@ uv run agloe check examples/flight-home/works.json
 uv run agloe check examples/a-must/cannot-work.json
 ```
 
-With `--answer-first`, the command prints the answer as soon as it is proved, and the report when the check is done.
+With `--answer-first`, the command prints the answer as soon as it is proved, and the report when the check is done. With `--json`, it prints the report as JSON, and a FILE that does not follow the format as `{"refused": [...]}`. Give `-` in place of a path, and it reads the FILE from standard input. `agloe schema` prints the JSON Schema that every FILE follows. `agloe mcp` serves the same check and schema to an AI agent as MCP tools.
 
 The view is a page for a person. It shows the COMPILER's answer and report on a FILE, with a calendar of the TRIP, and keeps them up to date while the FILE changes:
 
