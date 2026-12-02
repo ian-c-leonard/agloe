@@ -1993,7 +1993,7 @@ def _case(file: File, enough: Sequence[Missing], timed: bool = True) -> str:
             transfers.append(_another_transfer(file, group[0]))
         elif unknown.what == "another right":
             # A right that is found is one more than the places on OFFER, and the words say so.
-            places = file.places_on_offer(unknown.option or "")
+            places = sum(offer.places for offer in file.offers(unknown.option or ""))
             more = "" if not places else f", in addition to the {_places(places)} on OFFER"
             stated = file.offers_stated(unknown.option or "")
             if not timed and any(each.expires is not None and not each.objects for each in stated):

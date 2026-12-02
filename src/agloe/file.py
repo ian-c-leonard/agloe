@@ -967,8 +967,11 @@ class File:
         return self._offers.get(option, ())
 
     def places_on_offer(self, option: str) -> int:
-        """How many PERSONs can still buy a right to this OPTION, from OFFERs not expired."""
-        return sum(offer.places for offer in self.offers(option))
+        """How many PERSONs can still buy a right to this OPTION, from OFFERs not expired.
+
+        A place that holds several PERSONs counts for each of them.
+        """
+        return sum(offer.places * offer.holds for offer in self.offers(option))
 
     def offers_for(self, option: str, object: str) -> tuple[Offer, ...]:
         """The OFFERs for this OPTION that name this OBJECT and have not expired.

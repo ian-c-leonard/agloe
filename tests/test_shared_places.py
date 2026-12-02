@@ -6,14 +6,21 @@ it, the price is for the place, and a BUDGET that lists one of them pays for it.
 
 from collections.abc import Sequence
 from decimal import Decimal
-from itertools import product
+from itertools import combinations, product
 
 import pytest
 
 from agloe import answers, compiler
 from agloe.answers import Answer, Report
 from agloe.file import File, FileError, Money, Offer, load
-from agloe.reference import shared, worst_case
+from agloe.reference import (
+    itineraries,
+    one_way_each,
+    shared,
+    unknowns,
+    with_these_at_best,
+    worst_case,
+)
 from tests.stories import (
     Document,
     budget,
@@ -229,11 +236,51 @@ def test_two_offers_and_the_cheaper_one_is_shared() -> None:
 
 
 def test_without_a_complete_set_a_full_room_leaves_the_trip_undetermined() -> None:
+    """A room for two is left. One more right for any one of the three is enough."""
     file = night(rooms(1, 2), sold_out=False)
-    assert checked(file).answer is Answer.UNDETERMINED
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    assert [[need.unknown.person for need in case] for case in found.missing] == [
+        ["alex"],
+        ["sam"],
+        ["kim"],
+    ]
+    assert file.places_on_offer("hotel") == 2
 
 
 # ------------------------------- Against every choice -------------------------------
+
+
+@pytest.mark.parametrize(
+    "offers",
+    [
+        [rooms(1, 2)],
+        [rooms(1, 1)],
+        [rooms(2, 1)],
+        # Nobody can pay for the single room, so it serves nobody.
+        [rooms(1, 2, id="twin"), rooms(1, 1, price="150.00 GBP", id="single")],
+    ],
+)
+def test_the_rights_a_report_asks_for_are_the_fewest_that_are_enough(
+    offers: list[Document],
+) -> None:
+    """The FILE does not list every right. The report asks for as few more as are enough.
+
+    A slow search of every set of unknown FACTs finds the same sets, in the same order.
+    """
+    file = night(*offers, sold_out=False)
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    every = unknowns(file)
+    enough = [
+        some
+        for size in range(1, len(every) + 1)
+        for some in combinations(every, size)
+        if one_way_each(some) and itineraries(file, with_these_at_best(file, some))
+    ]
+    least = min(len(some) for some in enough)
+    asked = [[need.unknown for need in case] for case in found.missing]
+    assert asked == [list(some) for some in enough if len(some) == least]
 
 
 def every_sharing(file: File) -> bool:
