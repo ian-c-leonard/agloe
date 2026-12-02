@@ -1642,6 +1642,10 @@ class _Search:
         self.drawn: dict[tuple[str, str], list[tuple[int, cp_model.IntVar]]] = {
             key: [] for key in file.caps
         }
+        # What the BUDGETs that share a price pay of it, from each cap: the most, and the part.
+        self.parts: dict[tuple[str, str], list[tuple[int, cp_model.IntVar]]] = {
+            key: [] for key in file.caps
+        }
         for index, option in enumerate(file.options):
             if option.id in world.needs_right:
                 without = [n for n, person in people if (option.id, person.id) not in world.rights]
@@ -1672,13 +1676,21 @@ class _Search:
                     model.add(pick == 0)
                 else:
                     fitting.append((units, pick))
+            # A BUDGET that shares a price pays no more of it than the cap allows.
+            parts: list[tuple[int, cp_model.IntVar]] = []
+            for most, part in self.parts[key]:
+                if most > room:
+                    model.add(part <= room)
+                parts.append((min(most, room), part))
             # What an OBJECT pays at most for the places it only might take.
             besides = self.at_most.get(key, []) if self.world.offered else []
             highest = sum(units for units, _ in fitting) + sum(most for _, most in besides)
+            highest += sum(most for most, _ in parts)
             if highest >= 2**62:
                 raise DoesNotFit("the amounts of this TRIP are too large to add up")
             if highest > room:
                 bought = sum(units * pick for units, pick in fitting)
+                bought += sum(part for _, part in parts)
                 model.add(bought + sum(most for most, _ in besides) <= room)
 
     def _share_out(self, index: int, without: Sequence[int]) -> None:
@@ -1714,13 +1726,12 @@ class _Search:
             filled: dict[str, list[cp_model.IntVar]] = {}
             for number in without:
                 picks: list[cp_model.IntVar] = []
-                for offer, budget, key, units in pairs[number]:
-                    name = f"{people[number].id} takes a place of {offer} paid from {budget}"
-                    pick = model.new_bool_var(name)
-                    picks.append(pick)
-                    filled.setdefault(offer, []).append(pick)
-                    if key is not None:
-                        self.drawn[key].append((units, pick))
+                for offer in dict.fromkeys(pair[0] for pair in pairs[number]):
+                    theirs = [pair for pair in pairs[number] if pair[0] == offer]
+                    who = f"{people[number].id} takes a place of {offer}"
+                    for pick in self._pay_for_a_place(who, theirs):
+                        picks.append(pick)
+                        filled.setdefault(offer, []).append(pick)
                 if not picks:
                     self._rule_out(number, index)
                     continue
@@ -1808,23 +1819,60 @@ class _Search:
                     {pair for number in without for pair in own[number] if pair[0] == offer.id},
                     key=lambda pair: (pair[1] or "", pair[2] or ("", "")),
                 )
-                pays: list[cp_model.IntVar] = []
-                for pair in able:
-                    _, budget, key, units = pair
-                    pay = model.new_bool_var(
-                        f"place {slot + 1} of {offer.id} is paid from {budget}"
-                    )
-                    pays.append(pay)
-                    payers = [inside[number] for number in without if pair in own[number]]
-                    model.add(pay <= sum(payers))
-                    if key is not None:
-                        self.drawn[key].append((units, pay))
+                payers = {
+                    pair: [inside[number] for number in without if pair in own[number]]
+                    for pair in able
+                }
+                place = f"place {slot + 1} of {offer.id}"
+                pays = self._pay_for_a_place(place, able, payers)
                 model.add(sum(pays) == bought)
         for number in without:
             if not chosen[number]:
                 self._rule_out(number, index)
                 continue
             model.add(sum(chosen[number]) == self.takes[number][index])
+
+    def _pay_for_a_place(
+        self,
+        place: str,
+        pairs: Sequence[reference.Pair],
+        payers: Mapping[reference.Pair, Sequence[cp_model.IntVar]] | None = None,
+    ) -> list[cp_model.IntVar]:
+        """The ways to pay for one place of an OFFER, from these pairs of the OFFER and a BUDGET.
+
+        Each pair with no cap is a way of its own, and so is each pair with a cap where only
+        one has one. Where several pairs have a cap, their BUDGETs can share the price: one
+        more way says that they do, and each pays a part, and the parts add up to the price.
+        A part can be all of it. The place is paid where exactly one way holds.
+
+        ``payers`` says, for a place that several PERSONs can share, who in it lists each
+        pair's BUDGET: a way, or a part, can only be one where somebody in the place does.
+        """
+        model = self.model
+        capped = [(pair, key) for pair in pairs if (key := pair[2]) is not None]
+        whole = [pair for pair in pairs if pair[2] is None] if len(capped) > 1 else list(pairs)
+        ways: list[cp_model.IntVar] = []
+        for pair in whole:
+            _, budget, key, units = pair
+            way = model.new_bool_var(f"{place} is paid from {budget}")
+            ways.append(way)
+            if payers is not None:
+                model.add(way <= sum(payers[pair]))
+            if key is not None:
+                self.drawn[key].append((units, way))
+        if len(capped) > 1:
+            units = capped[0][0][3]
+            shared = model.new_bool_var(f"{place} is paid from BUDGETs that share its price")
+            ways.append(shared)
+            parts: list[cp_model.IntVar] = []
+            for pair, key in capped:
+                part = model.new_int_var(0, units, f"what {pair[1]} pays of {place}")
+                parts.append(part)
+                if payers is not None:
+                    model.add(part <= units * sum(payers[pair]))
+                self.parts[key].append((units, part))
+            model.add(sum(parts) == units * shared)
+        return ways
 
     def _hold_to_the_wants(self) -> list[set[int]]:
         """Every must is met and every must-not is kept. Returns what could meet a must.

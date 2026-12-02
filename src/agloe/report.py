@@ -11,7 +11,7 @@ about. So the words never have to describe which step they mean.
 """
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -239,8 +239,11 @@ def as_json(file: File, report: Report) -> dict[str, object]:
                     "only_if_needed": if_needed,
                     "price": _money_as_json(covers[0].price),
                     "budget": budget,
+                    **({"shared_by": _shared_by_as_json(shared)} if shared else {}),
                 }
-                for (option, offer, budget, if_needed), covers in _to_buy(file, report).items()
+                for (option, offer, budget, shared, if_needed), covers in _to_buy(
+                    file, report
+                ).items()
             ]
         if _together(report.rights):
             out["places_together"] = _together_as_json(report.rights)
@@ -298,6 +301,11 @@ def as_json(file: File, report: Report) -> dict[str, object]:
                         "offer": cover.by,
                         "price": _money_as_json(cover.price),
                         "budget": cover.budget,
+                        **(
+                            {"shared_by": _shared_by_as_json(cover.shared_by)}
+                            if cover.shared_by
+                            else {}
+                        ),
                         "only_if_needed": right_needed(file, cover) is None,
                     }
                     for cover in plan.buys
@@ -517,19 +525,38 @@ def _with_no_payment(file: File) -> list[str]:
     return [fact.id for fact in file.facts if isinstance(fact, Booking) and fact.paid is None]
 
 
-def _to_buy(file: File, report: Report) -> dict[tuple[str, str, str | None, bool], list[Cover]]:
-    """Who still has to buy a right, for each OPTION, each OFFER it is from and each BUDGET.
+type _Buying = tuple[str, str, str | None, tuple[tuple[str, Money], ...], bool]
+"""What a group of purchases has in common: the OPTION, the OFFER, the BUDGET that pays, the
+BUDGETs that share the price with what each pays, and whether the right has to be bought only
+if it turns out to be needed."""
 
-    An OFFER for OBJECTs has the OBJECTs that still need a right. With each group comes
-    whether the right has to be bought only if it turns out to be needed. That is the same
-    for all the PERSONs of an OPTION, and it can differ from one OBJECT to the next.
+
+def _to_buy(file: File, report: Report) -> dict[_Buying, list[Cover]]:
+    """Who still has to buy a right, for each OPTION, each OFFER it is from and each way to pay.
+
+    A way to pay is a BUDGET, or BUDGETs that share the price with what each pays. An OFFER
+    for OBJECTs has the OBJECTs that still need a right. With each group comes whether the
+    right has to be bought only if it turns out to be needed. That is the same for all the
+    PERSONs of an OPTION, and it can differ from one OBJECT to the next.
     """
-    buyers: dict[tuple[str, str, str | None, bool], list[Cover]] = {}
+    buyers: dict[_Buying, list[Cover]] = {}
     for cover in report.rights:
         if cover.to_buy:
             if_needed = right_needed(file, cover) is None
-            buyers.setdefault((cover.option, cover.by, cover.budget, if_needed), []).append(cover)
+            key = (cover.option, cover.by, cover.budget, cover.shared_by, if_needed)
+            buyers.setdefault(key, []).append(cover)
     return buyers
+
+
+def _shared_by_as_json(shared: Sequence[tuple[str, Money]]) -> list[dict[str, str]]:
+    """The BUDGETs that share a price, each with what it pays, for the report as JSON."""
+    return [{"budget": budget, **(_money_as_json(part) or {})} for budget, part in shared]
+
+
+def _shares_in_words(shared: Sequence[tuple[str, Money]], pots: Mapping[str, str]) -> str:
+    """What each BUDGET pays of a price they share, in words: Alex's card pays 150.00 USD and
+    Sam's card pays 50.00 USD."""
+    return _listed([f"{pots[budget]} pays {part}" for budget, part in shared])
 
 
 def _limit(file: File, limit: AtMost) -> str:
@@ -727,6 +754,7 @@ def _bet_as_json(file: File, bet: Bet) -> dict[str, object]:
                 "offer": cover.by,
                 "price": _money_as_json(cover.price),
                 "budget": cover.budget,
+                **({"shared_by": _shared_by_as_json(cover.shared_by)} if cover.shared_by else {}),
             }
             for cover in bet.bought
         ],
@@ -1159,6 +1187,8 @@ def _at_what_cost(cover: Cover, pots: dict[str, str]) -> str:
         cost = " at no cost"
     else:
         cost = f" for {cover.price}"
+    if cover.shared_by:
+        return f"{cost}, of which {_shares_in_words(cover.shared_by, pots)}"
     return cost if cover.budget is None else f"{cost} from {pots[cover.budget]}"
 
 
@@ -1528,6 +1558,9 @@ def _budgets(file: File, first: str = "") -> list[str]:
         f"{first}A place with a price above nothing is paid from a BUDGET that lists {listed}"
         " and holds the currency of the price."
     )
+    if file.caps and len(file.budgets) > 1:
+        # Without a cap, a BUDGET that can pay part of a price can pay all of it.
+        rule += " Several such BUDGETs can share the price of a place for PERSONs."
     if not file.budgets:
         return [f"{rule} This FILE names no BUDGET."]
     lines = [f"{rule} The BUDGETs of this FILE:"]
@@ -1599,11 +1632,11 @@ def _feasible(file: File, clock: Clock, report: Report) -> list[str]:
             # A place for an OBJECT can be one that only might have to be bought.
             for_sure = any(
                 covers[0].object is not None and not if_needed
-                for (_, _, _, if_needed), covers in to_buy.items()
+                for (_, _, _, _, if_needed), covers in to_buy.items()
             )
             maybe = any(
                 covers[0].object is not None and if_needed
-                for (_, _, _, if_needed), covers in to_buy.items()
+                for (_, _, _, _, if_needed), covers in to_buy.items()
             )
             needs = "still needs" if for_sure else "might still need"
             a_right = "one" if people else "a right"
@@ -1859,7 +1892,7 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
     # One list of PERSONs and OBJECTs: no two of them show the same name.
     shown = _names([*file.persons, *file.objects], "and")
     expiries = {each.id: each.expires for each in file.dated_offers()}
-    for (option, offer, budget, only_if_needed), covers in _to_buy(file, report).items():
+    for (option, offer, budget, shared, only_if_needed), covers in _to_buy(file, report).items():
         # A place of an OFFER that states when it expires has to be bought before then.
         expires = expiries.get(offer or "")
         by_when = "" if expires is None else f", before {clock.moment(expires)}"
@@ -1868,9 +1901,12 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
         one = len(covers) == 1
         price = covers[0].price
         shares = _shares(covers) if any(cover.place is not None for cover in covers) else []
+        each = " a place" if shares else "" if one else " each"
         if price is not None and budget is not None:
-            each = " a place" if shares else "" if one else " each"
             offer = f"{offer}, for {price}{each} from {_names(file.budgets)[budget]}"
+        elif price is not None and shared:
+            parts = _shares_in_words(shared, _names(file.budgets))
+            offer = f"{offer}, for {price}{each}, of which {parts}"
         elif price is not None:
             offer = f"{offer}, at no cost"
         if covered:
@@ -2502,7 +2538,11 @@ def _cap_in_words(file: File, row: CapRow, rights: Sequence[Cover] = ()) -> str:
 def _charged_to(cap: Cap, cover: Cover) -> bool:
     """Whether what a place costs is charged to this cap: to its BUDGET, in its currency."""
     price = cover.price
-    return cover.budget == cap.budget and price is not None and price.currency == cap.limit.currency
+    return (
+        bool(cover.charged_to(cap.budget))
+        and price is not None
+        and price.currency == cap.limit.currency
+    )
 
 
 def _plan_in_words(file: File, plan: Plan, settled: bool = True) -> list[str]:

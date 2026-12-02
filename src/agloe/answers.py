@@ -9,6 +9,7 @@ search instead, and the answers and the evidence are worked out here in either c
 
 from collections.abc import Callable, Container, Iterable, Iterator, Sequence, Set
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from enum import Enum
 from itertools import chain, combinations
 
@@ -49,6 +50,7 @@ from agloe.reference import (
     Broken,
     Itinerary,
     Remaining,
+    Shares,
     Unknown,
     Where,
     World,
@@ -106,6 +108,9 @@ class Cover:
     ``place`` comes with a place of an OFFER whose places hold several PERSONs: its number
     among the places of that OFFER that the plan buys for the OPTION, from 1. The PERSONs
     whose places have the same number share that place, and it is bought once.
+
+    ``shared_by`` comes with a place for PERSONs whose price several BUDGETs share: each of
+    them, in the FILE's order, with what it pays. Then ``budget`` is None.
     """
 
     option: str
@@ -118,6 +123,15 @@ class Cover:
     might: bool = False
     together: tuple[tuple[str, ...], ...] = ()
     place: int | None = None
+    shared_by: tuple[tuple[str, Money], ...] = ()
+
+    def charged_to(self, budget: str) -> int:
+        """What this place charges to a BUDGET, in ten-thousandths of the currency of its price."""
+        if self.price is None:
+            return 0
+        if self.budget == budget:
+            return self.price.units
+        return sum(part.units for each, part in self.shared_by if each == budget)
 
 
 @dataclass(frozen=True)
@@ -928,12 +942,27 @@ def _covers(file: File, world: World, itinerary: Itinerary) -> tuple[Cover, ...]
             if booked is not None:
                 covers.append(Cover(step.option, person, booked.id, False))
             elif (step.option, person) in paying:
-                offer, budget, place = paying[step.option, person]
+                offer, paid, place = paying[step.option, person]
                 price = offers[offer].price
-                covers.append(Cover(step.option, person, offer, True, price, budget, place=place))
+                budget = paid if not isinstance(paid, tuple) else None
+                shared = _shared_by(paid, price) if isinstance(paid, tuple) else ()
+                covers.append(
+                    Cover(
+                        step.option,
+                        person,
+                        offer,
+                        True,
+                        price,
+                        budget,
+                        place=place,
+                        shared_by=shared,
+                    )
+                )
         for_objects = {offer.id: offer for offer in file.offers_for_objects(step.option)}
         for thing, sure in taking.get(step.option, {}).items():
             offer, budget, _ = paying[step.option, thing]
+            if isinstance(budget, tuple):
+                raise AssertionError("BUDGETs share the price of a place for an OBJECT")
             price = for_objects[offer].price
             covers.append(
                 Cover(
@@ -941,6 +970,25 @@ def _covers(file: File, world: World, itinerary: Itinerary) -> tuple[Cover, ...]
                 )
             )
     return tuple(covers)
+
+
+def _shared_by(shares: Shares, price: Money | None) -> tuple[tuple[str, Money], ...]:
+    """What each BUDGET pays of a price that they share, as amounts in its currency.
+
+    Each amount has at least as many decimal places as the price, and more where it needs
+    them, so nothing is rounded.
+    """
+    if price is None:
+        raise AssertionError("BUDGETs share a price that the FILE does not state")
+    places = -int(price.amount.as_tuple().exponent)
+    out: list[tuple[str, Money]] = []
+    for budget, units in shares:
+        whole, rest = divmod(units, 10**4)
+        digits = f"{rest:04d}".rstrip("0")
+        digits = digits.ljust(places, "0")
+        text = f"{whole}.{digits}" if digits else str(whole)
+        out.append((budget, Money(Decimal(text), price.currency)))
+    return tuple(out)
 
 
 def _supplied(file: File, itinerary: Itinerary) -> tuple[tuple[Supply, ...], set[str]]:
@@ -1578,11 +1626,11 @@ def _cap_rows(file: File, covers: Sequence[Cover], asked: Sequence[str]) -> tupl
             for cover in covers
             if cover.to_buy
             and cover.price is not None
-            and cover.budget == cap.budget
+            and cover.charged_to(cap.budget)
             and cover.price.currency == currency
         )
-        sure = sum(c.price.units for c in mine if c.price and right_needed(file, c) is True)
-        most = sum(c.price.units for c in bought_if_needed(file, mine) if c.price)
+        sure = sum(c.charged_to(cap.budget) for c in mine if right_needed(file, c) is True)
+        most = sum(c.charged_to(cap.budget) for c in bought_if_needed(file, mine))
         named = tuple(booking for booking, _ in might if booking in asked)
         besides = sum(units or 0 for booking, units in might if booking not in named)
         left = cap.limit.units - paid - besides - sure - most
@@ -2045,19 +2093,32 @@ def _once_bought(file: File, bought: Sequence[Cover], moment: int) -> File:
     """The FILE as it is at a later moment, once these places of a plan are bought.
 
     They are the places that could not wait: those whose OFFER has expired by that moment.
-    Each is a BOOKING there, with the price of the place as what it paid, from the BUDGET
-    that the plan took. A place at no cost charges no BUDGET. Every other place of the plan
-    is still on OFFER then. So the plan works at that moment as it works now: it holds the
-    same rights and charges each cap the same. The id of such a BOOKING is one that no
-    record of a FILE can have.
+    Each is a BOOKING there that covers the PERSONs who share it, with the price of the place
+    as what it paid, from the BUDGET that the plan took. A place at no cost charges no
+    BUDGET. Where BUDGETs share the price, each part is a BOOKING of its own that covers
+    the same PERSONs, with what that BUDGET paid. Every other place of the plan is still on
+    OFFER then. So the plan works at that moment as it works now: it holds the same rights
+    and charges each cap the same. The id of such a BOOKING is one that no record of a FILE
+    can have.
     """
     made: list[Fact] = []
-    for cover in bought:
+    for cover in one_each(bought):
         if cover.person is None:
             continue
+        sharers = tuple(
+            each.person or ""
+            for each in bought
+            if (each.option, each.by, each.place) == (cover.option, cover.by, cover.place)
+            and (cover.place is not None or each.person == cover.person)
+        )
+        id = f"(the place of {cover.by} for {', '.join(sharers)})"
+        if cover.shared_by:
+            for number, (budget, part) in enumerate(cover.shared_by, start=1):
+                part_id = f"{id[:-1]}, part {number})"
+                made.append(Booking(part_id, cover.option, sharers, Payment(part, budget)))
+            continue
         paid = None if cover.price is None else Payment(cover.price, cover.budget)
-        id = f"(the place of {cover.by} for {cover.person})"
-        made.append(Booking(id, cover.option, (cover.person,), paid))
+        made.append(Booking(id, cover.option, sharers, paid))
     later = file.as_of(moment)
     return replace(later, facts=(*later.facts, *made))
 

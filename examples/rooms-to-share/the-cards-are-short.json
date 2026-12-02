@@ -1,0 +1,33 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" },
+    { "id": "jo", "name": "Jo" }
+  ],
+  "places": [
+    { "id": "hotel", "name": "the hotel" }
+  ],
+  "budgets": [
+    { "id": "alex-card", "name": "Alex's card", "persons": ["alex"], "currencies": ["USD"] },
+    { "id": "sam-card", "name": "Sam's card", "persons": ["sam"], "currencies": ["USD"] },
+    { "id": "jo-money", "name": "Jo's money", "persons": ["jo"], "currencies": ["EUR"] }
+  ],
+  "options": [
+    { "id": "night", "name": "Night at the hotel", "place": "hotel" }
+  ],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    { "id": "night-time", "option": "night", "starts_at": "2027-05-14T23:00:00-05:00[America/Chicago]" },
+    { "id": "night-length", "option": "night", "duration": "PT8H" },
+    { "id": "night-arrival", "option": "night", "arrive_before_start": "PT0S" },
+    { "id": "night-needs-a-room", "option": "night", "needs_right": true },
+    { "id": "rooms", "offer": { "option": "night", "places": 1, "holds": 3, "prices": [{ "amount": "200.00", "currency": "USD" }] } },
+    { "id": "no-other-room", "complete": { "rights_to": "night", "offers": ["rooms"] } }
+  ],
+  "decisions": [
+    { "id": "lock-night", "lock": "night", "persons": ["alex", "sam", "jo"] },
+    { "id": "alex-card-cap", "budget": "alex-card", "spend_at_most": { "amount": "100.00", "currency": "USD" } },
+    { "id": "sam-card-cap", "budget": "sam-card", "spend_at_most": { "amount": "90.00", "currency": "USD" } }
+  ]
+}

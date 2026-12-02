@@ -1,0 +1,56 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "night-needs-a-room",
+    "rooms",
+    "no-other-room",
+    "lock-night",
+    "alex-card-cap",
+    "sam-card-cap"
+  ],
+  "caps": [
+    {
+      "cap": "alex-card-cap",
+      "budget": "alex-card",
+      "currency": "USD",
+      "limit": "100.00"
+    },
+    {
+      "cap": "sam-card-cap",
+      "budget": "sam-card",
+      "currency": "USD",
+      "limit": "90.00"
+    }
+  ],
+  "payments": [],
+  "not_stated": [],
+  "budgets": [
+    {
+      "id": "alex-card",
+      "persons": [
+        "alex"
+      ],
+      "currencies": [
+        "USD"
+      ]
+    },
+    {
+      "id": "sam-card",
+      "persons": [
+        "sam"
+      ],
+      "currencies": [
+        "USD"
+      ]
+    },
+    {
+      "id": "jo-money",
+      "persons": [
+        "jo"
+      ],
+      "currencies": [
+        "EUR"
+      ]
+    }
+  ]
+}

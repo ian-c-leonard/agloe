@@ -833,6 +833,20 @@ def test_a_line_about_a_place_is_tied_whatever_the_name_of_the_budget_that_pays(
     assert all(line["about"] == [] for line in other if line["warns"])
 
 
+def test_a_line_about_a_place_that_persons_share_is_tied_to_the_offer() -> None:
+    """The line says who shares the place after the OFFER, and where BUDGETs share its price,
+    what each pays. It is tied to the OFFER all the same."""
+    shared = EXAMPLES / "rooms-to-share"
+    asked = [
+        asked_of(shared / f"{name}.json") for name in ("alex-pays", "two-cards-share-the-price")
+    ]
+    for tied in lines_of(asked):
+        (warned,) = [line for line in tied if line["warns"]]
+        assert warned["text"].endswith(": Alex, Sam and Jo share one place.")
+        assert warned["about"] == ["offer:rooms"]
+    assert "of which Alex's card pays 150.00 USD and Sam's card pays 50.00 USD" in asked[1]["text"]
+
+
 def test_the_line_about_places_that_are_bought_together_is_tied_to_its_object() -> None:
     """Nobody said where the bike is. Under the bike, the report says that at most one of
     its two places has to be bought, and that line is about the bike."""
