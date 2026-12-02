@@ -442,6 +442,9 @@ class Offer:
     ``objects`` is for them: each place is a right that covers any one of those OBJECTs, and
     no PERSON takes it. ``expires`` is when it expires: its places can be bought before that
     time, and no longer at it. None: nobody has said when it expires.
+
+    ``holds`` is how many PERSONs one place of an OFFER for PERSONs holds: a room for two.
+    Each PERSON who shares a place has a right from it, and ``price`` is for the place.
     """
 
     id: str
@@ -450,6 +453,7 @@ class Offer:
     price: Money | None = None
     objects: tuple[str, ...] = ()
     expires: int | None = None
+    holds: int = 1
 
 
 @dataclass(frozen=True)
@@ -963,8 +967,11 @@ class File:
         return self._offers.get(option, ())
 
     def places_on_offer(self, option: str) -> int:
-        """How many PERSONs can still buy a right to this OPTION, from OFFERs not expired."""
-        return sum(offer.places for offer in self.offers(option))
+        """How many PERSONs can still buy a right to this OPTION, from OFFERs not expired.
+
+        A place that holds several PERSONs counts for each of them.
+        """
+        return sum(offer.places * offer.holds for offer in self.offers(option))
 
     def offers_for(self, option: str, object: str) -> tuple[Offer, ...]:
         """The OFFERs for this OPTION that name this OBJECT and have not expired.
@@ -1992,8 +1999,13 @@ def load(document: object) -> File:
             price = next(iter(quoted), None)
             until = fact["offer"].get("expires")
             expires = None if until is None else when(where, until)
+            holds = int(fact["offer"].get("holds", 1))
+            if named and "holds" in fact["offer"]:
+                problems.append(
+                    f"{where}: an OFFER for OBJECTs does not say how many PERSONs a place holds"
+                )
             facts.append(
-                Offer(fact["id"], fact["offer"]["option"], on_offer, price, named, expires)
+                Offer(fact["id"], fact["offer"]["option"], on_offer, price, named, expires, holds)
             )
             continue
         if "has" in fact:

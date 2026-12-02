@@ -1,0 +1,11 @@
+INFEASIBLE: this trip cannot work.
+
+These FACTs and DECISIONs rule out every plan, given the BUDGETs of this FILE. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
+  night-needs-a-room: people need a right to take part in Night at the hotel
+  rooms: an OFFER has 2 places that each hold up to 2 PERSONs, for Night at the hotel that can still be bought, for 200.00 USD each
+  no-other-room: the FILE lists every right for a PERSON to take part in Night at the hotel: nobody on the trip holds another or can get one, except from rooms
+  lock-night: Alex, Sam and Jo take part in Night at the hotel
+  trip-cap: the TRIP spends at most 300.00 USD from the trip money
+
+A place with a price above nothing is paid from a BUDGET that lists the PERSON who takes it, or one of the PERSONs who share it, and holds the currency of the price. The BUDGETs of this FILE:
+  the trip money: for Alex, Sam and Jo; it holds USD

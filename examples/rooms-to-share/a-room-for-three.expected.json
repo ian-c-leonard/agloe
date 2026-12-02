@@ -1,0 +1,65 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "night",
+      "persons": [
+        "alex",
+        "sam",
+        "jo"
+      ],
+      "start": "2027-05-14T23:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T07:00:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "rooms",
+        "sam": "rooms",
+        "jo": "rooms"
+      }
+    }
+  ],
+  "relies_on": [
+    "night-time",
+    "night-length",
+    "night-arrival",
+    "night-needs-a-room",
+    "rooms",
+    "lock-night"
+  ],
+  "robust": true,
+  "to_buy": [
+    {
+      "option": "night",
+      "offer": "rooms",
+      "persons": [
+        "alex",
+        "sam",
+        "jo"
+      ],
+      "places": [
+        [
+          "alex",
+          "sam",
+          "jo"
+        ]
+      ],
+      "only_if_needed": false,
+      "price": {
+        "amount": "200.00",
+        "currency": "USD"
+      },
+      "budget": "trip-money"
+    }
+  ],
+  "money": {
+    "paid": [],
+    "not_stated": [],
+    "totals": [
+      {
+        "currency": "USD",
+        "paid": "0",
+        "to_buy": "200.00",
+        "to_buy_at_most_if_needed": "0"
+      }
+    ]
+  }
+}

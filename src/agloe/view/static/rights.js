@@ -4,11 +4,10 @@
 // The view sends what the FILE says of the rights to each OPTION: whether a PERSON needs a
 // right to take part, each BOOKING with the PERSONs and the OBJECTs it covers, the name to
 // show for each of them in one list, what it paid, and its terms for cancelling and for
-// changing, each OFFER
-// with its places, the OBJECTs that it names and the price of one place, and the FACT that
-// the FILE lists every right to the OPTION. It also sends the time now, where a FACT states
-// it. This puts
-// them in words, as the report words them. Where the report says what cancelling or changing
+// changing, each OFFER with its places, how many PERSONs one place holds, the OBJECTs that it
+// names and the price of one place, and the FACT that the FILE lists every right to the
+// OPTION. It also sends the time now, where a FACT states it. This puts them in words, as the
+// report words them. Where the report says what cancelling or changing
 // a BOOKING costs at the time now, the BOOKING says that too. Where the report shows a plan, it says who uses
 // each BOOKING and who takes a place of each OFFER in that plan, as the report states it. It
 // marks what the report names: the records that rule out every plan, and the cases in which a
@@ -25,12 +24,14 @@ import { needsARight } from "./who.js";
 const ABOUT_RIGHTS = new Set(["another right", "needs no right", "price", "funding", "charged", "another right for", "needs no right for"]);
 
 /**
- * An OFFER, as the report words it: its places, until when they can be bought, where it
- * states that, the OBJECTs that a place can cover, where it names any, and what one place
- * costs. An OFFER that has expired by the time now of the FILE had its places.
+ * An OFFER, as the report words it: its places, how many PERSONs one place holds, where
+ * several can share one, until when they can be bought, where it states that, the OBJECTs
+ * that a place can cover, where it names any, and what one place costs. An OFFER that has
+ * expired by the time now of the FILE had its places.
  */
 function offerOf(offer) {
-  const places = offer.places === 1 ? "1 place" : `${offer.places} places`;
+  const holds = offer.holds > 1 ? ` that ${offer.places === 1 ? "holds" : "each hold"} up to ${offer.holds} PERSONs,` : "";
+  const places = `${offer.places === 1 ? "1 place" : `${offer.places} places`}${holds}`;
   const price = offer.price === null ? "; nobody knows the price" : `, for ${offer.price.amount} ${offer.price.currency}${offer.places > 1 ? " each" : ""}`;
   const covers = offer.objects.length ? ` to cover ${listed(offer.objects.map((id) => offer.names[id]), "or")}` : "";
   const until = typeof offer.until === "string" ? ` until ${offer.until}` : "";
@@ -134,6 +135,12 @@ export function rights(trip, report = null, stated = null) {
       (id) => pots.get(id),
     )}`;
   };
+  // The PERSONs who share each place of one OFFER for one OPTION in the plan, as the report
+  // lists them: a place that holds several PERSONs can be shared.
+  const sharedIn = (option, offer) =>
+    toBuyIn(report)
+      .filter((buy) => buy.option === option && buy.offer === offer && Array.isArray(buy.places))
+      .flatMap((buy) => buy.places.filter((sharers) => Array.isArray(sharers) && sharers.length && sharers.every((id) => typeof id === "string")));
   // A place that the plan buys only if its OPTION turns out to need a right.
   const ifNeeded = (option, offer) => toBuyIn(report).some((buy) => buy.option === option && buy.offer === offer && buy.only_if_needed === true);
   // Those who use one right for one OPTION in the plan, in the FILE's order of PERSONs.
@@ -186,7 +193,12 @@ export function rights(trip, report = null, stated = null) {
       }),
       offers: each.offers.map((offer) => {
         const users = usersOf(each.option, offer.id).map((id) => person.get(id));
-        const takes = `In the plan: ${listed(users)} ${users.length === 1 ? "takes" : "each take"} a place of it${ifNeeded(each.option, offer.id) ? ", if the OPTION needs a right" : ""}.`;
+        const only = ifNeeded(each.option, offer.id) ? ", if the OPTION needs a right" : "";
+        // Where the report says who shares each place, the card says so as the report does.
+        const shares = sharedIn(each.option, offer.id);
+        const takes = shares.length
+          ? `In the plan: ${listed(shares.map((sharers, number) => `${listed(sharers.map((id) => person.get(id) ?? id))} ${sharers.length === 1 ? "has" : "share"} one${number ? "" : " place of it"}`))}${only}.`
+          : `In the plan: ${listed(users)} ${users.length === 1 ? "takes" : "each take"} a place of it${only}.`;
         const buys = (need) => Array.isArray(need.buys) && need.buys.some((buy) => buy !== null && typeof buy === "object" && buy.offer === offer.id);
         // A place for an OBJECT: nobody takes it, so the page names the OBJECT that it
         // covers. A name can be of one thing or of several, so no verb follows it.

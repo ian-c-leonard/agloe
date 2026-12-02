@@ -274,6 +274,7 @@ TermForChanging = TypedDict(
 class Offer(TypedDict):
     option: Id
     places: int
+    holds: NotRequired[int]
     for_objects: NotRequired[list[Id]]
     prices: NotRequired[list[Money]]
     expires: NotRequired[Time]

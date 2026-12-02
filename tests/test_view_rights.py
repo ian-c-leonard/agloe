@@ -210,6 +210,28 @@ def test_an_offer_for_objects_says_what_a_place_covers() -> None:
     assert shown["rights"][0]["offers"][0]["uses"] == "In the plan: no place of it is taken."
 
 
+def test_a_place_that_several_persons_share_is_shown_as_the_report_shows_it() -> None:
+    """Two rooms for two: Alex and Sam share one, and Jo has the other."""
+    (night,) = rights_of("rooms-to-share/two-rooms")["rights"]
+    (rooms,) = night["offers"]
+    assert rooms["says"] == (
+        "an OFFER with 2 places that each hold up to 2 PERSONs, that can still be bought,"
+        " for 200.00 USD each"
+    )
+    assert rooms["uses"] == "In the plan: Alex and Sam share one place of it and Jo has one."
+    (night,) = rights_of("rooms-to-share/a-room-for-three")["rights"]
+    (room,) = night["offers"]
+    assert room["says"].startswith("an OFFER with 1 place that holds up to 3 PERSONs, that ")
+    assert room["uses"] == "In the plan: Alex, Sam and Jo share one place of it."
+    # A report that lists the places in no shape that the page can read says who takes one.
+    sent, found = with_its_report(EXAMPLES / "rooms-to-share" / "two-rooms.json")
+    (buy,) = found["to_buy"]
+    (shown,) = all_rights([sent], [{**found, "to_buy": [{**buy, "places": "x"}]}])
+    assert shown["rights"][0]["offers"][0]["uses"] == (
+        "In the plan: Alex, Sam and Jo each take a place of it."
+    )
+
+
 def test_who_uses_a_right_is_said_only_where_the_report_names_them() -> None:
     sent, found = with_its_report(STORY / "works.json")
     (first, *rest) = found["itinerary"]

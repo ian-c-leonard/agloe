@@ -7,7 +7,7 @@ search is the reference checker's, which tries everything. The COMPILER passes i
 search instead, and the answers and the evidence are worked out here in either case.
 """
 
-from collections.abc import Callable, Container, Iterator, Sequence, Set
+from collections.abc import Callable, Container, Iterable, Iterator, Sequence, Set
 from dataclasses import dataclass, replace
 from enum import Enum
 from itertools import chain, combinations
@@ -67,9 +67,9 @@ from agloe.reference import (
     no_better_than,
     one_way_each,
     places_taken,
+    shared_way_to_pay,
     taking_a_place,
     unknowns,
-    way_to_pay,
     whereabouts,
     with_no_offer,
     with_one_required,
@@ -102,6 +102,10 @@ class Cover:
     or in another, and never in two of the sets: nobody knows where it is, and it is in one
     place at a time. It holds each set, with the OPTIONs in the order of the plan. A cap
     counts the set that costs the most.
+
+    ``place`` comes with a place of an OFFER whose places hold several PERSONs: its number
+    among the places of that OFFER that the plan buys for the OPTION, from 1. The PERSONs
+    whose places have the same number share that place, and it is bought once.
     """
 
     option: str
@@ -113,6 +117,7 @@ class Cover:
     object: str | None = None
     might: bool = False
     together: tuple[tuple[str, ...], ...] = ()
+    place: int | None = None
 
 
 @dataclass(frozen=True)
@@ -897,7 +902,7 @@ def _covers(file: File, world: World, itinerary: Itinerary) -> tuple[Cover, ...]
     order = {person.id: number for number, person in enumerate(file.persons)}
     taking_part = {step.option: step.persons for step in itinerary if step.option is not None}
     taking, together = places_taken(file, world, itinerary)
-    paying = way_to_pay(file, world, taking_part, taking, together)
+    paying = shared_way_to_pay(file, world, taking_part, taking, together)
     if paying is None:
         raise AssertionError("a plan that works has no way to pay")
     turn = {step.option: number for number, step in enumerate(itinerary)}
@@ -923,11 +928,12 @@ def _covers(file: File, world: World, itinerary: Itinerary) -> tuple[Cover, ...]
             if booked is not None:
                 covers.append(Cover(step.option, person, booked.id, False))
             elif (step.option, person) in paying:
-                offer, budget = paying[step.option, person]
-                covers.append(Cover(step.option, person, offer, True, offers[offer].price, budget))
+                offer, budget, place = paying[step.option, person]
+                price = offers[offer].price
+                covers.append(Cover(step.option, person, offer, True, price, budget, place=place))
         for_objects = {offer.id: offer for offer in file.offers_for_objects(step.option)}
         for thing, sure in taking.get(step.option, {}).items():
-            offer, budget = paying[step.option, thing]
+            offer, budget, _ = paying[step.option, thing]
             price = for_objects[offer].price
             covers.append(
                 Cover(
@@ -1567,14 +1573,14 @@ def _cap_rows(file: File, covers: Sequence[Cover], asked: Sequence[str]) -> tupl
             if file.charge_is_open(fact)
             and (fact.paid is None or fact.paid.money.currency == currency)
         )
-        mine = [
+        mine = one_each(
             cover
             for cover in covers
             if cover.to_buy
             and cover.price is not None
             and cover.budget == cap.budget
             and cover.price.currency == currency
-        ]
+        )
         sure = sum(c.price.units for c in mine if c.price and right_needed(file, c) is True)
         most = sum(c.price.units for c in bought_if_needed(file, mine) if c.price)
         named = tuple(booking for booking, _ in might if booking in asked)
@@ -1632,6 +1638,23 @@ def _each_can_cost(priced: Sequence[Cover], places: Sequence[Cover], left: int) 
         price = (fits + too_much) // 2
         fits, too_much = (price, too_much) if added(price) <= left else (fits, price)
     return fits if fits > left // len(places) else None
+
+
+def one_each(covers: Iterable[Cover]) -> list[Cover]:
+    """These purchases, with a place that several PERSONs share counted once.
+
+    Of the PERSONs who share a place, the first keeps it here: the place is bought once.
+    """
+    seen: set[tuple[str, str, int]] = set()
+    out: list[Cover] = []
+    for cover in covers:
+        if cover.place is not None:
+            key = (cover.option, cover.by, cover.place)
+            if key in seen:
+                continue
+            seen.add(key)
+        out.append(cover)
+    return out
 
 
 def bought_if_needed(file: File, covers: Sequence[Cover]) -> list[Cover]:
