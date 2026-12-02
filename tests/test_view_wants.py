@@ -104,6 +104,31 @@ def test_a_want_about_where_the_trip_ends_says_so() -> None:
     assert shown["wants"][0]["holds"] == "Alex must end the TRIP at Denver."
 
 
+def test_a_want_to_share_says_with_whom() -> None:
+    (pair,) = wants_of("rooms-to-share/alex-and-jo-share")["wants"]
+    assert pair["holds"] == "Alex and Jo must share a place with each other."
+    assert pair["ends"] == "It is about the whole ITINERARY: no OPTION delivers it."
+    assert (pair["whole"], pair["options"]) == (None, [])
+    (apart,) = wants_of("rooms-to-share/jo-sleeps-apart-from-alex")["wants"]
+    assert apart["holds"] == "Jo must not share a place with Alex."
+    sent = drawn(EXAMPLES / "rooms-to-share" / "alex-and-jo-share.json")
+    assert sent["wants"][0]["shares_with"] == ["alex", "jo"]
+    # Jo holds it alone, so Jo shares with Alex, and nobody with themselves.
+    sent["wants"][0].update(musts=["jo"], indifferent=["sam"])
+    (shown,) = all_wants([sent])
+    assert shown["wants"][0]["holds"] == "Jo must share a place with Alex. Sam does not mind."
+    sent["wants"][0].update(musts=["alex", "jo"], shares_with=["alex", "sam", "jo"])
+    (shown,) = all_wants([sent])
+    assert shown["wants"][0]["holds"] == (
+        "Alex and Jo must share a place with each other and with Sam. Sam does not mind."
+    )
+    sent["wants"][0].update(musts=[], indifferent=["alex", "sam", "jo"])
+    (shown,) = all_wants([sent])
+    assert shown["wants"][0]["holds"] == (
+        "To share a place with Alex, Sam and Jo: Alex, Sam and Jo do not mind."
+    )
+
+
 def test_a_want_says_whether_its_options_are_all_that_satisfy_it() -> None:
     """What stands under the OPTIONs of a WANT never says more than the FILE does."""
     sent = drawn(EXAMPLES / "a-must-not" / "works.json")
@@ -275,4 +300,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 17
+    assert with_wants == 19

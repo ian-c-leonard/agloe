@@ -1178,6 +1178,8 @@ def _clash(file: File, bet: Bet) -> str:
         want = next(each for each in file.wants if each.id == bet.record)
         if want.at_most is not None:
             does = f"keep to {_limit(file, want.at_most)}"
+        elif want.shares_with:
+            does = f"share a place with {_sharing_with(file, want)}"
         elif want.ends_at is None:
             does = f"take part in an OPTION that SATISFIES {_want(file, want.id)}"
         else:
@@ -2236,6 +2238,8 @@ def _record(file: File, clock: Clock, record: str) -> str:
             asked = f"{asked}: {each}to take part in {_limit(file, found.at_most)}"
         elif found.ends_at is not None:
             asked = f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"
+        elif found.shares_with:
+            asked = f"{asked}: to share a place with {_sharing_with(file, found)}"
         if found.indifferent:
             # The holders at 0. A report names a WANT that somebody must have or must not
             # have, so these come last, after what the WANT asks of those.
@@ -2636,6 +2640,20 @@ def _shares(covers: Sequence[Cover]) -> list[tuple[str, ...]]:
         if cover.person is not None:
             places.setdefault(cover.place or 0, []).append(cover.person)
     return [tuple(places[number]) for number in sorted(places)]
+
+
+def _sharing_with(file: File, want: Want) -> str:
+    """Whom a WANT to share names, as words: Sam, or each other, or each other and with Sam.
+
+    It can name its own holders, and nobody shares with themselves. So two or more holders
+    whom it names share with each other. A holder whom it names alone is left out.
+    """
+    holders = {*want.musts, *want.must_nots}
+    mutual = tuple(person for person in want.shares_with if person in holders)
+    others = tuple(person for person in want.shares_with if person not in holders)
+    if len(mutual) < 2:
+        return _people(file, others or want.shares_with)
+    return "each other" + (f" and with {_people(file, others)}" if others else "")
 
 
 def _sharing_in_words(file: File, shares: Sequence[Sequence[str]]) -> str:

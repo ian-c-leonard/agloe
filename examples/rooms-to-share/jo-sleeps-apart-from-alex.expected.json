@@ -1,0 +1,10 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "night-needs-a-room",
+    "rooms",
+    "no-other-room",
+    "jo-and-alex",
+    "lock-night"
+  ]
+}

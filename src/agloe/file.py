@@ -180,14 +180,40 @@ class Want:
     # The holders at 0: the PERSONs who said that they do not mind. The WANT asks nothing of
     # them, so nothing that checks a TRIP reads this.
     indifferent: tuple[str, ...] = ()
+    # The PERSONs whom a WANT to share names. Each PERSON for whom it is a must shares a place
+    # with them, and each for whom it is a must-not shares none. It is about the whole
+    # ITINERARY too.
+    shares_with: tuple[str, ...] = ()
 
     @property
     def delivered(self) -> bool:
         """Whether this is a WANT about something an OPTION can deliver.
 
-        The other WANTs are about the whole ITINERARY: where the TRIP ends, or a limit.
+        The other WANTs are about the whole ITINERARY: where the TRIP ends, a limit, or with
+        whom a PERSON shares a place.
         """
-        return self.ends_at is None and self.at_most is None
+        return self.ends_at is None and self.at_most is None and not self.shares_with
+
+    def sharing(self) -> tuple[frozenset[frozenset[str]], frozenset[frozenset[str]]]:
+        """The pairs of PERSONs that this WANT asks to share a place, and those it asks not to.
+
+        Each pair is a PERSON for whom it is a must, or a must-not, and a PERSON it names.
+        Nobody is paired with themselves.
+        """
+        return (
+            frozenset(
+                frozenset((holder, other))
+                for holder in self.musts
+                for other in self.shares_with
+                if other != holder
+            ),
+            frozenset(
+                frozenset((holder, other))
+                for holder in self.must_nots
+                for other in self.shares_with
+                if other != holder
+            ),
+        )
 
 
 @dataclass(frozen=True)
@@ -1059,6 +1085,32 @@ class File:
     def _rights_complete(self) -> dict[str, CompleteRights]:
         return {fact.option: fact for fact in self.facts if isinstance(fact, CompleteRights)}
 
+    def sharing(self, option: str) -> tuple[dict[frozenset[str], str], dict[frozenset[str], str]]:
+        """The pairs of PERSONs that the WANTs ask to share a place in this OPTION, and those
+        they ask not to. Each pair comes with the first WANT, in the FILE's order, that asks it.
+
+        A pair asked to share counts only where an OFFER of the FILE for the OPTION has places
+        that hold several PERSONs, expired or not. Elsewhere nobody can share a place, and
+        the WANT asks nothing. A pair asked not to share counts everywhere.
+        """
+        together, apart = self._sharing
+        if together and not any(each.holds > 1 for each in self.offers_stated(option)):
+            together = {}
+        return together, apart
+
+    @cached_property
+    def _sharing(self) -> tuple[dict[frozenset[str], str], dict[frozenset[str], str]]:
+        """Every pair that a WANT to share asks to share a place or not to, looked up once."""
+        together: dict[frozenset[str], str] = {}
+        apart: dict[frozenset[str], str] = {}
+        for want in self.wants:
+            musts, must_nots = want.sharing()
+            for pair in sorted(musts, key=sorted):
+                together.setdefault(pair, want.id)
+            for pair in sorted(must_nots, key=sorted):
+                apart.setdefault(pair, want.id)
+        return together, apart
+
     def limits_on(self, want: str) -> tuple[Want, ...]:
         """The WANTs with a limit that names this WANT and is a must for somebody, in the
         FILE's order.
@@ -1825,8 +1877,20 @@ def load(document: object) -> File:
                 problems.append(f"{where}: {zone} is not a time zone in the time-zone database")
                 zone = None
             at_most = AtMost(int(limit["times"]), limit["of"], zone)
+        shares_with = tuple(asks.get("shares_with", ()))
+        for person in shares_with:
+            known(where, person, "PERSON", person_ids)
         wants.append(
-            Want(want["id"], want["name"], musts, must_nots, ends_at, at_most, indifferent)
+            Want(
+                want["id"],
+                want["name"],
+                musts,
+                must_nots,
+                ends_at,
+                at_most,
+                indifferent,
+                shares_with,
+            )
         )
     want_ids = {want.id for want in wants}
     not_delivered = {want.id for want in wants if not want.delivered}

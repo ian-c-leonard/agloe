@@ -203,6 +203,7 @@ _WANT: _Shape = {
     "indifferent": list,
     "ends_at": (str, _NONE),
     "at_most": (dict, _NONE),
+    "shares_with": list,
     "complete": (str, _NONE),
     "options": list,
 }
@@ -620,8 +621,9 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     OPTION does not. ``complete`` is the FACT that the FILE states every OPTION that SATISFIES
     the WANT, where it holds one. ``at_most`` is the limit that the WANT sets, where it sets
     one: how many times at most, the id of the WANT that it counts, and for a limit for each
-    day the time zone whose clocks tell the days apart. ``indifferent`` holds
-    the PERSONs who said that they do not mind the WANT: its holders at 0.
+    day the time zone whose clocks tell the days apart. ``shares_with`` holds the PERSONs
+    whom a WANT to share names, in the FILE's order. ``indifferent`` holds the PERSONs who
+    said that they do not mind the WANT: its holders at 0.
     """
     wants: list[Trip] = []
     called = _names(file.wants)
@@ -645,6 +647,7 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                     "of": want.at_most.of,
                     "time_zone": want.at_most.zone,
                 },
+                "shares_with": [each.id for each in file.persons if each.id in want.shares_with],
                 "complete": None if complete is None else complete.id,
                 "options": [
                     {
@@ -1868,10 +1871,10 @@ def _are_wants(
 
     A WANT is a must for some of the PERSONs and a must-not for others, and some hold it at 0:
     they do not mind. It names nobody twice, and somebody holds it. No OPTION delivers a WANT
-    about the whole ITINERARY, and it is a must-not for nobody: one about where the TRIP ends,
-    and one that sets a limit. So no FACT states every OPTION that SATISFIES such a WANT.
-    A limit is of one time or more, and it counts another WANT of the TRIP, one that an
-    OPTION can deliver.
+    about the whole ITINERARY: one about where the TRIP ends, one that sets a limit, and one
+    to share a place. So no FACT states every OPTION that SATISFIES such a WANT. The first two
+    are a must-not for nobody. A limit is of one time or more, and it counts another WANT of
+    the TRIP, one that an OPTION can deliver. A WANT to share names PERSONs of the TRIP.
     It names each OPTION once, an OPTION of the TRIP, with a DEGREE OF SATISFACTION from 0 to 10.
     """
     seen: set[str] = set()
@@ -1880,7 +1883,11 @@ def _are_wants(
     for each in cast("list[object]", wants):
         if isinstance(each, dict):
             parts = cast("dict[str, object]", each)
-            delivers = parts.get("ends_at") is None and parts.get("at_most") is None
+            delivers = (
+                parts.get("ends_at") is None
+                and parts.get("at_most") is None
+                and not parts.get("shares_with")
+            )
             if delivers and isinstance(parts.get("id"), str):
                 delivered_wants.add(parts.get("id"))
     for want in cast("list[object]", wants):
@@ -1911,6 +1918,18 @@ def _are_wants(
             ]
         )
         ends_at = said["ends_at"]
+        # A WANT to share names PERSONs of the TRIP, each once. It is about the whole
+        # ITINERARY, so no OPTION delivers it.
+        sharing = _all_different(said["shares_with"])
+        if sharing is None or not sharing <= persons:
+            return False
+        if sharing and (
+            ends_at is not None
+            or limit is not None
+            or said["complete"] is not None
+            or said["options"]
+        ):
+            return False
         if (
             said["id"] in seen
             or not cast("str", said["name"]).strip()

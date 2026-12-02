@@ -111,6 +111,10 @@ class Ending(TypedDict):
     ends_at: Id
 
 
+class Sharing(TypedDict):
+    shares_with: list[Id]
+
+
 class Limit(TypedDict):
     times: int
     of: Id
@@ -458,7 +462,7 @@ class Lock(TypedDict):
 class Want(TypedDict):
     id: Id
     name: Name
-    itinerary: NotRequired[Ending | Limiting]
+    itinerary: NotRequired[Ending | Limiting | Sharing]
     holders: list[Holder]
 
 

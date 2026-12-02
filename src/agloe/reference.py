@@ -1421,6 +1421,8 @@ def _rights(
                 out.append(Broken(Constraint.RIGHT, option, left_out[free:]))
             if left_out[:free]:
                 out.append(Broken(Constraint.PAID, option, left_out[:free]))
+            if not left_out:
+                out += _sharing_broken(file, world, option, without)
         if option in things:
             out += _with_no_place(file, world, option, things[option])
     out += [
@@ -1431,6 +1433,54 @@ def _rights(
     if paying is None:
         out.append(Broken(Constraint.CAP, None, ()))
     return out
+
+
+def _sharing_broken(file: File, world: World, option: str, without: Sequence[str]) -> list[Broken]:
+    """A WANT to share that the places of an OPTION cannot meet, where everybody has a place.
+
+    ``without`` holds the PERSONs who take a place there. Where they can all have one, but
+    not as the WANTs to share ask, the first of those WANTs that cannot be met by itself is
+    named: a must where the pairs it asks to share cannot, and a must-not otherwise. Where
+    only several together cannot be met, the first that asks anything of these PERSONs is.
+    """
+    together, apart = file.sharing(option)
+    inside = set(without)
+    together = {pair: want for pair, want in together.items() if pair <= inside}
+    apart = {pair: want for pair, want in apart.items() if pair <= inside}
+    if not together and not apart:
+        return []
+    sharing = any(each.holds > 1 for each in file.offers(option))
+    if not sharing and not together:
+        return []
+    if sharing and len(shared(file, world, option, without, together, apart)[0]) == len(without):
+        return []
+    asked = list(
+        dict.fromkeys(want for want in file.wants if want.id in {**together, **apart}.values())
+    )
+    order = {person.id: number for number, person in enumerate(file.persons)}
+
+    def broken(want: str, constraint: Constraint, pairs: Collection[frozenset[str]]) -> Broken:
+        who = sorted({person for pair in pairs for person in pair}, key=order.__getitem__)
+        return Broken(constraint, option, tuple(who), want=want)
+
+    for want in asked:
+        mine = [pair for pair, asking in together.items() if asking == want.id]
+        if mine and (
+            not sharing or len(shared(file, world, option, without, mine)[0]) < len(without)
+        ):
+            return [broken(want.id, Constraint.MUST, mine)]
+        theirs = [pair for pair, asking in apart.items() if asking == want.id]
+        if (
+            theirs
+            and sharing
+            and len(shared(file, world, option, without, (), theirs)[0]) < len(without)
+        ):
+            return [broken(want.id, Constraint.MUST_NOT, theirs)]
+    first = asked[0].id
+    mine = [pair for pair, asking in together.items() if asking == first]
+    if mine:
+        return [broken(first, Constraint.MUST, mine)]
+    return [broken(first, Constraint.MUST_NOT, [p for p, a in apart.items() if a == first])]
 
 
 def taking_a_place(file: File, world: World, itinerary: Itinerary) -> dict[str, dict[str, bool]]:
@@ -1648,6 +1698,12 @@ def shared_way_to_pay(
     sharing = [
         any(offer.holds > 1 and not offer.objects for offer in offers) for _, _, offers in groups
     ]
+    # The pairs that the WANTs ask to share a place in each OPTION, and those they ask not to.
+    asked = {option: file.sharing(option) for option, _, _ in groups}
+    for (option, group, _), shares in zip(groups, sharing, strict=True):
+        if not shares and any(pair <= set(group) for pair in asked[option][0]):
+            # Two PERSONs are asked to share a place where no place can hold them both.
+            return None
     if not file.caps and not any(sharing):
         chosen: dict[tuple[str, str], tuple[str, str | None, int | None]] = {}
         for option, group, offers in groups:
@@ -1683,16 +1739,33 @@ def shared_way_to_pay(
     budgets = {budget.id: number for number, budget in enumerate(file.budgets)}
 
     def choices(purchase: int) -> list[_PayChoice]:
-        """What this purchase can do: join each place of its OPTION that has room, then buy."""
+        """What this purchase can do: join each place of its OPTION that has room, then buy.
+
+        A PERSON joins no place where a WANT to share would break, and buys none where
+        somebody they are asked to share with has a place already.
+        """
         start, end = group_of[purchase]
         if start < 0:
             return list(pairs[purchase])
-        option = buyers[purchase][0]
+        option, buyer = buyers[purchase]
+        together, apart = asked[option]
+        where = {
+            member: index
+            for index, place in enumerate(places)
+            if place.option == option
+            for member in place.members
+        }
+        mates = {where[other] for other in where if frozenset((buyer, other)) in together}
         joins: list[_PayChoice] = [
             index
             for index, place in enumerate(places)
-            if place.option == option and len(place.members) < holds[place.pair[0]]
+            if place.option == option
+            and len(place.members) < holds[place.pair[0]]
+            and mates <= {index}
+            and not any(frozenset((buyer, other)) in apart for other in place.members)
         ]
+        if mates:
+            return joins
         able = {pair for later in range(purchase, end) for pair in pairs[later]}
         able = {pair for pair in able if holds[pair[0]] > 1 or pair in own[purchase]}
         ranked = sorted(
@@ -1726,8 +1799,11 @@ def shared_way_to_pay(
         """What decides whether the purchases from this one on have a way to pay."""
         start, _ = group_of[purchase] if purchase < len(buyers) else (-1, -1)
         option = buyers[purchase][0] if start >= 0 else None
+        # Where a WANT to share asks something of the PERSONs in the OPTION, who is in a place
+        # matters to those to come, and not only how many are.
+        named = option is not None and any(asked[option])
         open_ = tuple(
-            (place.pair, len(place.members), any(place.paid))
+            (place.pair, tuple(place.members) if named else len(place.members), any(place.paid))
             for place in places
             if place.option == option
         )
@@ -1989,9 +2065,8 @@ def placed(
     """
     listed = file.offers(option) if offers is None else offers
     if offers is None and any(each.holds > 1 for each in listed):
-        return {
-            person: offer for person, (offer, _) in shared(file, world, option, persons)[0].items()
-        }
+        seats, _ = shared(file, world, option, persons, *file.sharing(option))
+        return {person: offer for person, (offer, _) in seats.items()}
     persons = [who for who in persons if any((each.id, who) in world.payable for each in listed)]
     offers = [
         offer for offer in listed if any((offer.id, person) in world.payable for person in persons)
@@ -2062,7 +2137,12 @@ def placed(
 
 
 def shared(
-    file: File, world: World, option: str, persons: Sequence[str]
+    file: File,
+    world: World,
+    option: str,
+    persons: Sequence[str],
+    together: Collection[frozenset[str]] = (),
+    apart: Collection[frozenset[str]] = (),
 ) -> tuple[dict[str, tuple[str, int]], int]:
     """The place that each of these PERSONs shares, for as many as can share one, and the seats.
 
@@ -2072,6 +2152,12 @@ def shared(
     already taken and has room, in the order they were taken, or takes a new place of an OFFER
     in the FILE's order, or has none. The first of these ways to go through them that gives a
     place to the most PERSONs is the one.
+
+    ``together`` holds the pairs of PERSONs that a WANT asks to share a place, and ``apart``
+    those it asks not to. Two PERSONs of a pair who both have a place keep to it: a PERSON
+    joins no place without a PERSON they share with who has a place already, and none with a
+    PERSON they keep apart from. Nor do they take a new place where somebody they share with
+    has one.
 
     The result gives each PERSON who has a place its OFFER and its number: 1 for the first
     place taken of that OFFER, and so on. With it comes how many PERSONs the places taken can
@@ -2092,7 +2178,13 @@ def shared(
                 best[0] = (dict(seat), sum(offer.holds for offer, _, _ in taken))
             return
         person = persons[number]
+        mates = [other for other in persons[:number] if frozenset((person, other)) in together]
+        mates = [other for other in mates if other in seat]
         for index, (offer, members, paid) in enumerate(taken):
+            if any(mate not in members for mate in mates):
+                continue
+            if any(frozenset((person, other)) in apart for other in members):
+                continue
             if len(members) < offer.holds:
                 members.append(person)
                 was = paid[0]
@@ -2102,7 +2194,7 @@ def shared(
                 del seat[person]
                 paid[0] = was
                 members.pop()
-        for offer in listed:
+        for offer in listed if not mates else ():
             if not left[offer.id]:
                 continue
             left[offer.id] -= 1
