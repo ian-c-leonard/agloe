@@ -1699,6 +1699,12 @@ class _Search:
         if any(offer.holds > 1 for offer in self.file.offers(option.id)):
             self._share_places(index, without)
             return
+        # No place can hold two of them, so two whom a WANT asks to share a place do not both
+        # take one.
+        together, _ = self.file.sharing(option.id)
+        for first, second in combinations(without, 2):
+            if frozenset((people[first].id, people[second].id)) in together:
+                model.add(self.takes[first][index] + self.takes[second][index] <= 1)
         pairs = {
             number: reference.pairs_to_pay(self.file, world, option.id, people[number].id)
             for number in (without if self.file.caps else ())
@@ -1767,6 +1773,7 @@ class _Search:
         model, world, option = self.model, self.world, self.file.options[index]
         people = self.file.persons
         offers = [offer for offer in self.file.offers(option.id) if offer.id not in world.closed]
+        together, apart = self.file.sharing(option.id)
         own = {
             number: set(reference.pairs_to_pay(self.file, world, option.id, people[number].id))
             for number in without
@@ -1788,6 +1795,15 @@ class _Search:
                     inside[number] = pick
                     chosen[number].append(pick)
                 model.add(sum(inside.values()) <= offer.holds * bought)
+                # Two whom a WANT asks to share a place are in this one together where both
+                # take a place, and two whom it asks not to are never both in it.
+                for first, second in combinations(without, 2):
+                    pair = frozenset((people[first].id, people[second].id))
+                    if pair in together:
+                        model.add(inside[first] + self.takes[second][index] - 1 <= inside[second])
+                        model.add(inside[second] + self.takes[first][index] - 1 <= inside[first])
+                    if pair in apart:
+                        model.add(inside[first] + inside[second] <= 1)
                 able = sorted(
                     {pair for number in without for pair in own[number] if pair[0] == offer.id},
                     key=lambda pair: (pair[1] or "", pair[2] or ("", "")),

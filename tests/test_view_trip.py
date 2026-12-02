@@ -559,6 +559,8 @@ def test_the_wants_of_the_file_are_sent_with_the_options_that_satisfy_each() -> 
             "indifferent": [],
             "ends_at": None,
             "at_most": None,
+            # It is no WANT to share: it names nobody to share a place with.
+            "shares_with": [],
             # The FILE does not say that these are all the OPTIONs that SATISFY it.
             "complete": None,
             # Each OPTION that a FACT says SATISFIES the WANT or does not, in the FILE's order
@@ -1101,6 +1103,7 @@ def test_a_want_about_where_the_trip_ends_names_the_place() -> None:
         "indifferent": [],
         "ends_at": "denver",
         "at_most": None,
+        "shares_with": [],
         "complete": None,
         "options": [],
     }
@@ -2194,6 +2197,7 @@ WANT: dict[str, Any] = {
     "indifferent": [],
     "ends_at": None,
     "at_most": None,
+    "shares_with": [],
     "complete": "every-bed",
     "options": [{"option": "night", "name": "night", "degree": 8, "record": "night-is-a-bed"}],
 }

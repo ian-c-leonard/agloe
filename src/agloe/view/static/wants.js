@@ -2,7 +2,8 @@
 // as it is.
 //
 // The view sends the WANTs with each report: for whom each is a must or a must-not, who does
-// not mind it, the PLACE where a WANT has those for whom it is a must end the TRIP, and each
+// not mind it, the PLACE where a WANT has those for whom it is a must end the TRIP, the PERSONs
+// with whom a WANT to share has them share a place, and each
 // OPTION that a FACT says SATISFIES the WANT or does not. This puts them in words. Beside each of those OPTIONs it says who takes
 // part in it in the plan of the report, or whom a LOCK names for it where the report shows no
 // plan, as the calendar does. It marks what the report names: the records that rule out every
@@ -18,8 +19,10 @@ import { whoIsIn } from "./who.js";
  * For whom a WANT is a must, for whom a must-not, and who does not mind it: its holders at 0.
  * A WANT about where the TRIP ends says what it asks of those for whom it is a must: another
  * WANT can ask other PERSONs to end somewhere else. So does a WANT that sets a limit: it says
- * how many OPTIONs at most, and names the WANT that it counts, as the report does. Where such
- * a WANT is a must for nobody, this says what it is about, and then who does not mind.
+ * how many OPTIONs at most, and names the WANT that it counts, as the report does. A WANT to
+ * share says with whom those for whom it is a must share a place, and with whom those for whom
+ * it is a must-not share none. Where such a WANT asks nothing of anybody, this says what it is
+ * about, and then who does not mind.
  */
 function holdsOf(want, name, place, called) {
   const free = want.indifferent.length ? `${listed(want.indifferent.map(name))} ${want.indifferent.length > 1 ? "do" : "does"} not mind.` : null;
@@ -34,6 +37,21 @@ function holdsOf(want, name, place, called) {
     if (!want.musts.length) return `To ${most}: ${free}`;
     return after(`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${most}.`);
   }
+  if (want.shares_with.length) {
+    // It can name its own holders, and nobody shares with themselves. So two or more holders
+    // whom it names share with each other, and a holder whom it names alone is left out.
+    const holders = new Set([...want.musts, ...want.must_nots]);
+    const mutual = want.shares_with.filter((id) => holders.has(id));
+    const others = want.shares_with.filter((id) => !holders.has(id));
+    const people = (ids) => listed(ids.map(name));
+    const whom = mutual.length < 2 ? people(others.length ? others : want.shares_with) : `each other${others.length ? ` and with ${people(others)}` : ""}`;
+    const asks = [
+      ...(want.musts.length ? [`${listed(want.musts.map(name))} must share a place with ${whom}.`] : []),
+      ...(want.must_nots.length ? [`${listed(want.must_nots.map(name))} must not share a place with ${whom}.`] : []),
+    ];
+    if (!asks.length) return `To share a place with ${whom}: ${free}`;
+    return after(asks.join(" "));
+  }
   const said = [];
   if (want.musts.length) said.push(`A must for ${listed(want.musts.map(name))}.`);
   if (want.must_nots.length) said.push(`A must-not for ${listed(want.must_nots.map(name))}.`);
@@ -46,7 +64,7 @@ function holdsOf(want, name, place, called) {
  * says that an OPTION SATISFIES the WANT where the FILE names none that does.
  */
 function wholeOf(want) {
-  if (want.ends_at !== null || want.at_most !== null) return null;
+  if (want.ends_at !== null || want.at_most !== null || want.shares_with.length) return null;
   const some = want.options.some((option) => option.degree > 0);
   if (want.complete !== null) return some ? "The FILE states every OPTION that SATISFIES it." : "The FILE states every OPTION that SATISFIES it, and it names none.";
   if (some) return "Other OPTIONs may SATISFY it too: the FILE does not say that these are all.";
@@ -82,7 +100,7 @@ export function wants(trip, report = null, stated = null) {
     id: want.id,
     name: want.name,
     holds: holdsOf(want, name, (id) => place.get(id), (id) => called.get(id)),
-    ends: want.ends_at === null && want.at_most === null ? null : "It is about the whole ITINERARY: no OPTION delivers it.",
+    ends: want.ends_at === null && want.at_most === null && !want.shares_with.length ? null : "It is about the whole ITINERARY: no OPTION delivers it.",
     whole: wholeOf(want),
     // A WANT's own records: itself, and the FACT that the FILE states every OPTION for it.
     ...marked([want.id, ...(want.complete === null ? [] : [want.complete])], (need) => need.want === want.id, "The report names this WANT in what the FILE does not say."),
