@@ -3,8 +3,8 @@
 //
 // The view sends the BUDGETs with each report: the PERSONs who may draw on each, the
 // OBJECTs whose places it may pay for, the name to show for each of them in one list, the
-// currencies it holds, and each cap on what the TRIP spends from it. It sends what each
-// BOOKING paid, with the BUDGET that the money came from, where the BOOKING names one. This
+// currencies it holds, and each cap on what the TRIP spends from it. It sends each payment of
+// each BOOKING, with the BUDGET that the money came from, where the payment names one. This
 // puts them in words, as the report words them. It marks what the report names: the records
 // that rule out every plan.
 //
@@ -12,7 +12,7 @@
 // COMPILER to say. What a plan charges to a cap is said in the report's own words.
 
 import { listed, marksBy, whyOf } from "./named.js";
-import { amountOf, paidOf } from "./money.js";
+import { amountOf, paymentsOf } from "./money.js";
 
 /**
  * What the page shows of the BUDGETs of a TRIP as the view sends it, or of no TRIP where the
@@ -20,12 +20,12 @@ import { amountOf, paidOf } from "./money.js";
  *
  * Each BUDGET has its name, who may draw on it and what it holds (`holds`), its `caps`, and
  * the `payments` that BOOKINGs state from it. A cap is named by its id, and a payment by the
- * id of its BOOKING. Each has what the FILE says of it (`says`). A cap has in `plan` what the
+ * id of its BOOKING: a BOOKING that paid in parts from several BUDGETs has its part under each. Each has what the FILE says of it (`says`). A cap has in `plan` what the
  * report says its plan charges to the cap and what the cap has left, in the report's own
  * words, and null where the report says none. `undone` holds each cap on the BUDGET that
  * is undone: what it said, and in `undone` that it is undone, with the reason where one is
  * stated. `whole` says that no cap on the BUDGET holds, and is null where one does.
- * `unnamed` holds the payments that name no BUDGET.
+ * `unnamed` holds the payments that name no BUDGET, by their BOOKINGs too.
  *
  * `report` is the report as JSON, where the page has one. `clash` on a cap or on a payment
  * holds its `records` that the report names as ruling out every plan, and `finds` says so.
@@ -42,12 +42,20 @@ export function budgets(trip, report = null, stated = null) {
   const marked = marksBy(report, stated);
   const charged = stated !== null && typeof stated === "object" && stated.charged !== null && typeof stated.charged === "object" ? stated.charged : {};
   const bookings = trip.rights.flatMap((each) => each.bookings).filter((booking) => booking.paid !== null);
-  const payment = (booking) => ({
-    id: booking.id,
-    name: booking.id,
-    says: paidOf(booking.paid, person),
-    ...marked([booking.id], (need) => need.booking === booking.id, "The report names this BOOKING in what the FILE does not say."),
-  });
+  // The payments of a BOOKING from one BUDGET, or that name none where `budget` is null. A
+  // BOOKING that paid in parts from several BUDGETs is shown under each, with its part there.
+  const paymentsFrom = (budget) =>
+    bookings
+      .filter((booking) => booking.paid.some((part) => part.budget === budget))
+      .map((booking) => ({
+        id: booking.id,
+        name: booking.id,
+        says: paymentsOf(
+          booking.paid.filter((part) => part.budget === budget),
+          person,
+        ),
+        ...marked([booking.id], (need) => need.booking === booking.id, "The report names this BOOKING in what the FILE does not say."),
+      }));
   const shown = trip.budgets.map((budget) => {
     // PERSONs and OBJECTs in one list, each by the name that the view sends for that list.
     const who = [...budget.persons, ...budget.objects].map((id) => budget.names[id]);
@@ -66,7 +74,7 @@ export function budgets(trip, report = null, stated = null) {
         plan: typeof charged[cap.id] === "string" ? `In the plan: ${charged[cap.id]}.` : null,
         ...marked([cap.id], () => false, ""),
       })),
-      payments: bookings.filter((booking) => booking.paid.budget === budget.id).map(payment),
+      payments: paymentsFrom(budget.id),
       undone: undone.map((each) => ({
         id: each.decision,
         name: each.decision,
@@ -77,7 +85,7 @@ export function budgets(trip, report = null, stated = null) {
       whole: budget.caps.length ? null : undone.length ? "No cap holds on what the TRIP spends from it." : "The FILE sets no cap on what the TRIP spends from it.",
     };
   });
-  const unnamed = bookings.filter((booking) => booking.paid.budget === null).map(payment);
+  const unnamed = paymentsFrom(null);
   const all = [...shown.flatMap((budget) => [...budget.caps, ...budget.payments]), ...unnamed];
   const clash = all.some((each) => each.clash.length > 0);
   const asked = all.some((each) => each.cases.length > 0);

@@ -435,12 +435,9 @@ def test_a_booking_says_what_it_paid_as_far_as_the_file_says() -> None:
     ]
     # A payment of nothing says so.
     sent = drawn(STORY / "works.json")
-    sent["rights"][0]["bookings"][0]["paid"] = {
-        "amount": "0.00",
-        "currency": "USD",
-        "budget": None,
-        "by": None,
-    }
+    sent["rights"][0]["bookings"][0]["paid"] = [
+        {"amount": "0.00", "currency": "USD", "budget": None, "by": None}
+    ]
     (shown,) = all_rights([sent])
     assert shown["rights"][0]["bookings"][0]["says"] == (
         "a BOOKING that covers Alex; its payment: nothing"

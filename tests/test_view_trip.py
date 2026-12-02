@@ -226,12 +226,15 @@ def test_every_example_is_sent_as_a_trip_that_a_page_can_draw(path: Path) -> Non
             assert booking["paid"] == (
                 None
                 if fact.paid is None
-                else {
-                    "amount": str(fact.paid.money.amount),
-                    "currency": fact.paid.money.currency,
-                    "budget": fact.paid.budget,
-                    "by": fact.paid.by,
-                }
+                else [
+                    {
+                        "amount": str(part.money.amount),
+                        "currency": part.money.currency,
+                        "budget": part.budget,
+                        "by": part.by,
+                    }
+                    for part in fact.paid
+                ]
             )
         assert [(offer["id"], offer["places"]) for offer in rights["offers"]] == [
             (fact.id, fact.places) for fact in offers
@@ -697,13 +700,15 @@ def test_the_rights_to_each_option_are_sent_as_far_as_the_file_says() -> None:
                 "objects": [],
                 # The name to show for each PERSON and OBJECT that it covers.
                 "names": {"alex": "Alex"},
-                # What the BOOKING paid, from which BUDGET, and who paid.
-                "paid": {
-                    "amount": "32.00",
-                    "currency": "USD",
-                    "budget": "trip-money",
-                    "by": "alex",
-                },
+                # Each payment of the BOOKING, from which BUDGET, and who paid.
+                "paid": [
+                    {
+                        "amount": "32.00",
+                        "currency": "USD",
+                        "budget": "trip-money",
+                        "by": "alex",
+                    }
+                ],
                 # Its terms for cancelling and for changing: it states none.
                 "terms": {"cancelling": [], "changing": []},
             }
@@ -764,12 +769,9 @@ def test_the_budgets_of_the_file_are_sent_with_their_caps() -> None:
     (skydeck, *_) = drawn(EXAMPLES / "a-ticket" / "depends-on-the-receipt.json")["rights"]
     assert [booking["paid"] for booking in skydeck["bookings"]] == [None]
     (skydeck, *_) = drawn(EXAMPLES / "a-ticket" / "works.json")["rights"]
-    assert skydeck["bookings"][0]["paid"] == {
-        "amount": "32.00",
-        "currency": "USD",
-        "budget": None,
-        "by": "alex",
-    }
+    assert skydeck["bookings"][0]["paid"] == [
+        {"amount": "32.00", "currency": "USD", "budget": None, "by": "alex"}
+    ]
 
 
 def undone(decision: str, by: str, why: str | None = None, **said: object) -> Trip:
@@ -2357,7 +2359,18 @@ def _paid(**other: object) -> Callable[[Trip], None]:
 
     def change(sent: Trip) -> None:
         _budget()(sent)
-        _booking(paid={**PAID, **other})(sent)
+        _booking(paid=[{**PAID, **other}])(sent)
+
+    return change
+
+
+def _paid_too(**other: object) -> Callable[[Trip], None]:
+    """The TRIP gets one BUDGET, and a BOOKING that paid in two parts: a good one, and one that
+    differs so."""
+
+    def change(sent: Trip) -> None:
+        _budget()(sent)
+        _booking(paid=[PAID, {**PAID, **other}])(sent)
 
     return change
 
@@ -2390,6 +2403,9 @@ def test_a_trip_with_a_budget_and_a_payment_is_a_trip() -> None:
     _paid()(sent)
     assert holds(sent)
     _paid(budget=None, by=None)(sent)
+    assert holds(sent)
+    # A BOOKING that paid in two parts, one of which names no BUDGET.
+    _paid_too(budget=None)(sent)
     assert holds(sent)
 
 
@@ -3074,6 +3090,10 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
         caps=[BUDGET["caps"][0], {**BUDGET["caps"][0], "id": "pot-cap-2"}]
     ),
     "a payment that is a number": _paid_is(120),
+    "one payment that is not in a list": _paid_is(PAID),
+    "a list of no payments": _paid_is([]),
+    "a second payment that is no amount": _paid_too(amount="-1"),
+    "a second payment from a budget the trip does not have": _paid_too(budget="purse"),
     "a payment with one thing more": _paid(more=1),
     "a payment that is no amount": _paid(amount="-1"),
     "a payment from a budget the trip does not have": _paid(budget="purse"),

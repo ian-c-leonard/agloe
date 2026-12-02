@@ -10,8 +10,8 @@ export function amountOf(money) {
 }
 
 /**
- * What a BOOKING paid, as the report writes it: the amount, then who paid and the BUDGET that
- * the money came from, where the BOOKING names them. A payment of nothing says "nothing".
+ * One payment of a BOOKING, as the report writes it: the amount, then who paid and the BUDGET
+ * that the money came from, where the BOOKING names them. A payment of nothing says "nothing".
  * `person` and `budget` give the name to show for an id. Leave `budget` out where the words
  * stand under their BUDGET.
  */
@@ -20,4 +20,12 @@ export function paidOf(paid, person, budget = null) {
   if (paid.by !== null) parts.push(`paid by ${person(paid.by)}`);
   if (paid.budget !== null && budget !== null) parts.push(`from ${budget(paid.budget)}`);
   return parts.join(", ");
+}
+
+/**
+ * Each payment of a BOOKING, as the report writes them: each as `paidOf` gives it, kept apart
+ * by a semicolon, since commas keep the parts of each apart.
+ */
+export function paymentsOf(paid, person, budget = null) {
+  return paid.map((part) => paidOf(part, person, budget)).join("; ");
 }

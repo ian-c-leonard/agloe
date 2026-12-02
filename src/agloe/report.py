@@ -250,15 +250,17 @@ def as_json(file: File, report: Report) -> dict[str, object]:
         money = _money(file, report)
         if money is not None:
             out["money"] = {
+                # One entry for each payment: a BOOKING that paid in parts has one for each.
                 "paid": [
                     {
                         "booking": fact.id,
-                        **(_money_as_json(fact.paid.money) or {}),
-                        "budget": fact.paid.budget,
-                        "by": fact.paid.by,
+                        **(_money_as_json(part.money) or {}),
+                        "budget": part.budget,
+                        "by": part.by,
                     }
                     for fact in file.facts
-                    if isinstance(fact, Booking) and fact.paid is not None
+                    if isinstance(fact, Booking)
+                    for part in fact.paid or ()
                 ],
                 "not_stated": _with_no_payment(file),
                 "totals": [
@@ -333,12 +335,13 @@ def as_json(file: File, report: Report) -> dict[str, object]:
         out["payments"] = [
             {
                 "booking": fact.id,
-                **(_money_as_json(fact.paid.money) or {}),
-                "budget": fact.paid.budget,
-                "by": fact.paid.by,
+                **(_money_as_json(part.money) or {}),
+                "budget": part.budget,
+                "by": part.by,
             }
             for fact in file.facts
-            if isinstance(fact, Booking) and fact.paid is not None and fact.id in report.conflict
+            if isinstance(fact, Booking) and fact.id in report.conflict
+            for part in fact.paid or ()
         ]
         out["not_stated"] = [each for each in _with_no_payment(file) if each in report.conflict]
     if _turns_on_who_pays(report):
@@ -479,10 +482,9 @@ def _money(file: File, report: Report) -> dict[str, _Sums] | None:
     for fact in file.facts:
         if isinstance(fact, Booking) and fact.paid is not None:
             stated = True
-            if fact.paid.money.amount:
-                money.setdefault(fact.paid.money.currency, _Sums()).paid.append(
-                    fact.paid.money.amount
-                )
+            for part in fact.paid:
+                if part.money.amount:
+                    money.setdefault(part.money.currency, _Sums()).paid.append(part.money.amount)
     bought = one_each(
         cover
         for cover in report.rights
@@ -1708,7 +1710,7 @@ def _feasible(file: File, clock: Clock, report: Report) -> list[str]:
     if money is not None:
         people, pots = _names(file.persons, "and"), _names(file.budgets)
         receipts = [
-            f"  {fact.id}: {_paid(fact.paid, people, pots)}"
+            f"  {fact.id}: {_payments(fact.paid, people, pots)}"
             for fact in file.facts
             if isinstance(fact, Booking) and fact.paid is not None
         ]
@@ -2216,8 +2218,15 @@ def _wanted(file: File, needed: Missing, alone: bool) -> str:
         )
         if booking.paid is None:
             return _OwnWords(f"the FILE states what {booking.id} paid and from which BUDGET")
-        paid = f"the {booking.paid.money} of {booking.id}"
-        return _OwnWords(f"the FILE states which BUDGET {paid} came from")
+        # The payments that name no BUDGET, in a currency that a cap is in.
+        capped = {currency for _, currency in file.caps}
+        unnamed = [
+            f"the {part.money}"
+            for part in booking.paid
+            if part.budget is None and part.money.amount and part.money.currency in capped
+        ]
+        which = "which BUDGET" if len(unnamed) == 1 else "which BUDGETs"
+        return _OwnWords(f"the FILE states {which} {_listed(unnamed)} of {booking.id} came from")
     if unknown.what == "funding":
         places = [
             f"one from {cover.by} at a price that the FILE has yet to state"
@@ -2435,7 +2444,8 @@ def _record(file: File, clock: Clock, record: str) -> str:
         if found.paid is None:
             return f"{covers}; it states no payment"
         people, pots = _names(file.persons, "and"), _names(file.budgets)
-        return f"{covers}; its payment: {_paid(found.paid, people, pots)}"
+        payment = "its payment" if len(found.paid) == 1 else "its payments"
+        return f"{covers}; {payment}: {_payments(found.paid, people, pots)}"
     if isinstance(found, Offer):
         each = " each" if found.places > 1 else ""
         price = "; nobody knows the price" if found.price is None else f", for {found.price}{each}"
@@ -2620,6 +2630,14 @@ def _plan_in_words(file: File, plan: Plan, settled: bool = True) -> list[str]:
                 f" {cap.limit.currency}: not every place counted here is bought with it."
             )
     return lines
+
+
+def _payments(paid: Sequence[Payment], people: dict[str, str], pots: dict[str, str]) -> str:
+    """What a BOOKING paid, in words: each of its payments, as ``_paid`` gives it.
+
+    A semicolon keeps the payments apart, since commas keep the parts of each apart.
+    """
+    return "; ".join(_paid(part, people, pots) for part in paid)
 
 
 def _paid(paid: Payment, people: dict[str, str], pots: dict[str, str]) -> str:

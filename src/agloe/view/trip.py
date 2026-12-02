@@ -225,7 +225,7 @@ _BOOKING: _Shape = {
     "covers": list,
     "objects": list,
     "names": dict,
-    "paid": (dict, _NONE),
+    "paid": (list, _NONE),
     "terms": dict,
 }
 _TERMS: _Shape = {"cancelling": list, "changing": list}
@@ -716,15 +716,15 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
                         "names": {
                             each: holders[each] for each in (*booking.covers, *booking.objects)
                         },
-                        # What it paid, with the BUDGET that the money came from and the PERSON
-                        # who paid, where it names them. None: the BOOKING states no payment.
+                        # Each of its payments, in the order of the FILE, with the BUDGET that
+                        # the money came from and the PERSON who paid, where it names them.
+                        # None: the BOOKING states no payment.
                         "paid": None
                         if booking.paid is None
-                        else {
-                            **_money(booking.paid.money),
-                            "budget": booking.paid.budget,
-                            "by": booking.paid.by,
-                        },
+                        else [
+                            {**_money(part.money), "budget": part.budget, "by": part.by}
+                            for part in booking.paid
+                        ],
                         # Its terms for cancelling and for changing, each kind in the order
                         # of time. A term holds from ``since``, in the words of a report and
                         # with its offset from UTC. None: from when the BOOKING was made.
@@ -1627,21 +1627,28 @@ def _the_budgets(
     return None if _all_different(caps) is None else _all_different(ids)
 
 
-def _is_a_payment(paid: object, persons: frozenset[str], budgets: frozenset[str]) -> bool:
+def _are_payments(paid: object, persons: frozenset[str], budgets: frozenset[str]) -> bool:
     """Whether this is what a BOOKING paid, or None where it states no payment.
 
-    An amount of money, with a BUDGET of the TRIP or none, and a PERSON of the TRIP or none.
+    One payment at least. Each is an amount of money, with a BUDGET of the TRIP or none, and a
+    PERSON of the TRIP or none.
     """
     if paid is None:
         return True
-    if not _fits(paid, _PAID):
+    parts = cast("list[object]", paid)
+    if not parts:
         return False
-    said = cast("dict[str, object]", paid)
-    return (
-        _is_money({"amount": said["amount"], "currency": said["currency"]})
-        and (said["budget"] is None or said["budget"] in budgets)
-        and (said["by"] is None or said["by"] in persons)
-    )
+    for part in parts:
+        if not _fits(part, _PAID):
+            return False
+        said = cast("dict[str, object]", part)
+        if not (
+            _is_money({"amount": said["amount"], "currency": said["currency"]})
+            and (said["budget"] is None or said["budget"] in budgets)
+            and (said["by"] is None or said["by"] in persons)
+        ):
+            return False
+    return True
 
 
 def _are_rights(
@@ -1655,9 +1662,9 @@ def _are_rights(
 
     Each OPTION of the TRIP is there once at most, and each BOOKING and each OFFER once. A
     BOOKING covers PERSONs and OBJECTs of the TRIP, each once and one at least, with a name
-    to show for each, and what it paid names a BUDGET and a PERSON of the TRIP, or none. An
-    OFFER has one place at least, and a price that is an amount in a currency. It names
-    OBJECTs of the TRIP, each once, with a name to show for each, or none. A FACT that
+    to show for each, and each of its payments names a BUDGET and a PERSON of the TRIP, or
+    none. An OFFER has one place at least, and a price that is an amount in a currency. It
+    names OBJECTs of the TRIP, each once, with a name to show for each, or none. A FACT that
     the FILE lists every right to an OPTION names OFFERs for that OPTION that name no OBJECT.
     """
     which: list[object] = []
@@ -1688,7 +1695,7 @@ def _are_rights(
                 return False
             if not all(isinstance(name, str) and name.strip() for name in named.values()):
                 return False
-            if not _is_a_payment(stated["paid"], persons, budgets):
+            if not _are_payments(stated["paid"], persons, budgets):
                 return False
             if not _are_terms(stated["terms"]):
                 return False

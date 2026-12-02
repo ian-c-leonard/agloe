@@ -18,6 +18,7 @@ from tests.stories import EXAMPLES
 from tests.test_view_calendar import drawn, in_words, parts, with_its_report
 
 STORY = EXAMPLES / "a-ticket"
+RECEIPTS = "What the BOOKINGs state that they paid:"
 FILES = sorted(
     path for path in EXAMPLES.rglob("*.json") if not path.name.endswith(".expected.json")
 )
@@ -173,7 +174,7 @@ def test_a_budget_whose_only_cap_is_undone_says_that_no_cap_holds() -> None:
 def test_a_payment_that_names_no_budget_is_under_none() -> None:
     """Alex's BOOKING states what it paid, and not which BUDGET the money came from."""
     sent = drawn(STORY / "within-the-cap.json")
-    sent["rights"][0]["bookings"][0]["paid"]["budget"] = None
+    sent["rights"][0]["bookings"][0]["paid"][0]["budget"] = None
     (shown,) = all_budgets([sent])
     assert [budget["payments"] for budget in shown["budgets"]] == [[]]
     assert [(paid["id"], paid["says"]) for paid in shown["unnamed"]] == [
@@ -242,17 +243,20 @@ def test_every_example_shows_its_budgets_in_the_words_of_the_report() -> None:
         assert [budget["id"] for budget in each["budgets"]] == [pot.id for pot in file.budgets], (
             name
         )
-        # What each BOOKING that states a payment says of the BUDGET that the money came from.
+        # What each BOOKING that states a payment says of the BUDGETs that the money came
+        # from: one for each of its payments. A BOOKING is shown under each BUDGET it names.
         paid = {
-            fact.id: fact.paid.budget
+            fact.id: [part.budget for part in fact.paid]
             for fact in file.facts
             if isinstance(fact, Booking) and fact.paid is not None
         }
         from_one = [payment["id"] for budget in each["budgets"] for payment in budget["payments"]]
         from_none = [payment["id"] for payment in each["unnamed"]]
         if file.budgets:
-            assert sorted([*from_one, *from_none]) == sorted(paid), name
-            assert from_none == [id for id, budget in paid.items() if budget is None], name
+            named = [id for id, pots in paid.items() for pot in set(pots) if pot is not None]
+            assert sorted(from_one) == sorted(named), name
+            assert from_none == [id for id, pots in paid.items() if None in pots], name
+        receipts = words.split(f"\n{RECEIPTS}\n")[-1].splitlines()
         for budget in each["budgets"]:
             # Where the report states the BUDGETs of the FILE, the page says the same of each.
             if " The BUDGETs of this FILE:" in words:
@@ -275,9 +279,13 @@ def test_every_example_shows_its_budgets_in_the_words_of_the_report() -> None:
                     said = cap["says"].replace(" from it", f" from {budget['name']}")
                     assert f"  {cap['id']}: {said}" in words, name
             for payment in budget["payments"]:
-                if "What the BOOKINGs state that they paid:" in words:
+                if RECEIPTS in words:
                     payments += 1
-                    stated = f"  {payment['id']}: {payment['says']}, from {budget['name']}"
-                    assert stated in words, name
+                    # The line of its BOOKING, with each payment kept apart by a semicolon.
+                    head = f"  {payment['id']}: "
+                    line = next(line for line in receipts if line.startswith(head))
+                    parts = line.removeprefix(head).split("; ")
+                    for said in payment["says"].split("; "):
+                        assert f"{said}, from {budget['name']}" in parts, name
     assert min(pots, caps, payments) > 1
     assert charged > 0
