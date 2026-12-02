@@ -405,7 +405,7 @@ class NeedsRight:
 
 @dataclass(frozen=True)
 class Payment:
-    """What a BOOKING paid: its whole price, with nothing left to pay.
+    """One payment of a BOOKING: its whole price, or one of the parts that add up to it.
 
     ``budget`` is the BUDGET the money came from, and ``by`` the PERSON who paid. None: nobody
     knows.
@@ -440,19 +440,37 @@ class Term:
 class Booking:
     """A FACT: a BOOKING. It secures a right to one OPTION for each PERSON it covers.
 
-    ``paid`` is what it paid. None: nobody knows. ``objects`` are the OBJECTs it covers: it
-    gives a right for each of them where the OPTION needs one. ``cancelling`` holds its terms
-    for cancelling, in the order of time. Empty: it states none. ``changing`` holds its terms
-    for changing in the same way: what the seller charges for a change.
+    ``paid`` is what it paid: its whole price, in one payment or in parts that add up to it,
+    in the order the FILE states them. None: nobody knows. ``objects`` are the OBJECTs it
+    covers: it gives a right for each of them where the OPTION needs one. ``cancelling``
+    holds its terms for cancelling, in the order of time. Empty: it states none.
+    ``changing`` holds its terms for changing in the same way: what the seller charges for a
+    change.
     """
 
     id: str
     option: str
     covers: tuple[str, ...]
-    paid: Payment | None = None
+    paid: tuple[Payment, ...] | None = None
     objects: tuple[str, ...] = ()
     cancelling: tuple[Term, ...] = ()
     changing: tuple[Term, ...] = ()
+
+    def charged(self, budget: str, currency: str) -> int:
+        """What its payments that name this BUDGET paid in this currency, in ten-thousandths."""
+        return sum(
+            part.money.units
+            for part in self.paid or ()
+            if part.budget == budget and part.money.currency == currency
+        )
+
+    def unnamed(self, currency: str) -> int:
+        """What its payments that name no BUDGET paid in this currency, in ten-thousandths."""
+        return sum(
+            part.money.units
+            for part in self.paid or ()
+            if part.budget is None and part.money.currency == currency
+        )
 
     def terms(self, kind: str) -> tuple[Term, ...]:
         """Its terms of one kind, "cancelling" or "changing", in the order of time."""
@@ -941,9 +959,7 @@ class File:
             return False
         if booking.paid is None:
             return True
-        money = booking.paid.money
-        capped = any(currency == money.currency for _, currency in self.caps)
-        return bool(money.amount) and booking.paid.budget is None and capped
+        return any(booking.unnamed(currency) for currency in {key[1] for key in self.caps})
 
     @cached_property
     def expired(self) -> frozenset[str]:
@@ -2023,15 +2039,18 @@ def load(document: object) -> File:
                 problems.append(f"{where}: {each} is covered more than once")
             paid = None
             if "paid" in agreed:
-                receipt = agreed["paid"]
-                money = Money(Decimal(receipt["amount"]), receipt["currency"])
-                source, payer = receipt.get("budget"), receipt.get("by")
-                listed = source is not None and known(where, source, "BUDGET", budget_ids)
-                if source is not None and listed and money.currency not in held[source]:
-                    problems.append(f"{where}: {source} holds no {money.currency}")
-                if payer is not None:
-                    known(where, payer, "PERSON", person_ids)
-                paid = Payment(money, source, payer)
+                written = agreed["paid"]
+                parts: list[Payment] = []
+                for receipt in written if isinstance(written, list) else [written]:
+                    money = Money(Decimal(receipt["amount"]), receipt["currency"])
+                    source, payer = receipt.get("budget"), receipt.get("by")
+                    listed = source is not None and known(where, source, "BUDGET", budget_ids)
+                    if source is not None and listed and money.currency not in held[source]:
+                        problems.append(f"{where}: {source} holds no {money.currency}")
+                    if payer is not None:
+                        known(where, payer, "PERSON", person_ids)
+                    parts.append(Payment(money, source, payer))
+                paid = tuple(parts)
             facts.append(
                 Booking(
                     fact["id"],

@@ -70,8 +70,8 @@ def test_a_booking_can_state_what_it_paid_from_which_budget_and_who_paid() -> No
     file = a_tour_and_a_talk(whole, booking("tour", "jo", id="jos", paid="5 EUR"))
     paid = [fact.paid for fact in file.facts if isinstance(fact, Booking)]
     assert paid == [
-        Payment(Money(Decimal("32.00"), "USD"), "trip-money", "sam"),
-        Payment(Money(Decimal(5), "EUR")),
+        (Payment(Money(Decimal("32.00"), "USD"), "trip-money", "sam"),),
+        (Payment(Money(Decimal(5), "EUR")),),
     ]
     assert a_tour_and_a_talk(booking("tour", "alex")).booking("tour", "alex") == Booking(
         "tour-booking", "tour", ("alex",), None
@@ -93,7 +93,7 @@ def test_a_payment_can_come_from_a_budget_that_lists_neither_payer_nor_covered()
     paid = booking("tour", "alex", paid="32.00 USD", budget="sams", by="jo")
     file = a_tour_and_a_talk(paid, budgets=pots)
     assert file.booking("tour", "alex") == Booking(
-        "tour-booking", "tour", ("alex",), Payment(Money(Decimal("32.00"), "USD"), "sams", "jo")
+        "tour-booking", "tour", ("alex",), (Payment(Money(Decimal("32.00"), "USD"), "sams", "jo"),)
     )
 
 
@@ -113,6 +113,46 @@ def test_a_payment_holds_nothing_but_its_four_parts() -> None:
     assert "fits no known shape" in problems(no_currency)
 
 
+def test_a_booking_can_state_its_payment_in_parts() -> None:
+    """The parts come in the order of the FILE. One payment in a list is one payment."""
+    pots = [budget("trip-money", *EVERYONE, holds=["USD", "EUR"]), budget("sams", "sam")]
+    parts = [("20.00 USD", "trip-money"), ("12.00 USD", "sams"), ("5 EUR", None)]
+    file = a_tour_and_a_talk(booking("tour", *EVERYONE, payments=parts), budgets=pots)
+    found = file.booking("tour", "alex")
+    assert found is not None and found.paid == (
+        Payment(Money(Decimal("20.00"), "USD"), "trip-money"),
+        Payment(Money(Decimal("12.00"), "USD"), "sams"),
+        Payment(Money(Decimal(5), "EUR")),
+    )
+    assert (found.charged("trip-money", "USD"), found.charged("sams", "USD")) == (200000, 120000)
+    assert (found.unnamed("USD"), found.unnamed("EUR")) == (0, 50000)
+    alone = a_tour_and_a_talk(booking("tour", "alex", payments=[("32.00 USD", "trip-money")]))
+    whole = a_tour_and_a_talk(booking("tour", "alex", paid="32.00 USD", budget="trip-money"))
+    assert alone == whole
+
+
+def test_each_part_of_a_payment_names_a_budget_of_the_file_that_holds_its_currency() -> None:
+    unknown = booking("tour", "alex", payments=[("2 USD", "trip-money"), ("30 USD", "savings")])
+    assert problems(unknown) == "/facts/7: savings is not a BUDGET in this FILE"
+    in_euros = booking("tour", "alex", payments=[("2 USD", None), ("30 EUR", "trip-money")])
+    assert problems(in_euros) == "/facts/7: trip-money holds no EUR"
+    stranger = booking("tour", "alex", payments=[("2 USD", None), ("30 USD", None)])
+    stranger["booking"]["paid"][1]["by"] = "pat"
+    assert problems(stranger) == "/facts/7: pat is not a PERSON in this FILE"
+
+
+def test_a_list_of_payments_holds_one_at_least_and_each_like_any_payment() -> None:
+    none = booking("tour", "alex", paid="1 USD")
+    none["booking"]["paid"] = []
+    assert "fits no known shape" in problems(none)
+    odd = booking("tour", "alex", payments=[("1 USD", None), ("1 USD", None)])
+    odd["booking"]["paid"][1]["deposit"] = True
+    assert "fits no known shape" in problems(odd)
+    nested = booking("tour", "alex", payments=[("1 USD", None)])
+    nested["booking"]["paid"] = [nested["booking"]["paid"]]
+    assert "fits no known shape" in problems(nested)
+
+
 # ------------------------------- What a report says -------------------------------
 
 
@@ -124,7 +164,8 @@ def test_a_report_gives_each_payment_once_with_who_paid_and_the_budget() -> None
         "32.00 USD": {},
     }
     for said, parts in cases.items():
-        file = a_tour_and_a_talk(booking("tour", "alex", paid="32.00 USD", **parts))
+        source, payer = parts.get("budget"), parts.get("by")
+        file = a_tour_and_a_talk(booking("tour", "alex", paid="32.00 USD", budget=source, by=payer))
         words = in_words(file)
         assert words[words.index(RECEIPTS) + 1] == f"  tour-booking: {said}"
         # The record itself reads as before: no CONSTRAINT is about what it paid.
@@ -278,6 +319,53 @@ def test_two_payments_that_add_up_alike_are_still_told_apart() -> None:
     assert other_way[-7:-4] == [RECEIPTS, "  first: 3 USD", "  second: 1 USD"]
 
 
+def test_a_report_gives_each_part_of_a_payment_in_the_order_of_the_file() -> None:
+    """A semicolon keeps the parts apart. Each is counted in the money of its currency."""
+    pots = [budget("trip-money", *EVERYONE, holds=["USD", "EUR"]), budget("sams", "sam")]
+    ticket = booking("tour", *EVERYONE, payments=[("20.00 USD", "sams"), ("5 EUR", None)])
+    ticket["booking"]["paid"][0]["by"] = "sam"
+    talk = booking("talk", "alex", id="talks", payments=[("8.50 USD", "trip-money")])
+    file = a_tour_and_a_talk(ticket, talk, budgets=pots)
+    words = in_words(file)
+    at_receipts = words.index(RECEIPTS)
+    assert words[at_receipts : at_receipts + 3] == [
+        RECEIPTS,
+        "  tour-booking: 20.00 USD, paid by sam, from sams; 5 EUR",
+        "  talks: 8.50 USD, from trip-money",
+    ]
+    assert words[words.index(SUMS) + 1 :] == ["  USD: 28.50 paid", "  EUR: 5 paid"]
+    money = report.as_json(file, checked(file))["money"]
+    assert isinstance(money, dict)
+    assert money["paid"] == [
+        {
+            "booking": "tour-booking",
+            "amount": "20.00",
+            "currency": "USD",
+            "budget": "sams",
+            "by": "sam",
+        },
+        {"booking": "tour-booking", "amount": "5", "currency": "EUR", "budget": None, "by": None},
+        {
+            "booking": "talks",
+            "amount": "8.50",
+            "currency": "USD",
+            "budget": "trip-money",
+            "by": None,
+        },
+    ]
+
+
+def test_no_name_can_read_like_a_second_part_of_a_payment() -> None:
+    """A name with a semicolon is shown in quotes, so it cannot read like a second part."""
+    pots = [
+        budget("trip-money", *EVERYONE),
+        {"id": "b", "name": "B; 2 USD", "persons": [], "currencies": ["USD"]},
+    ]
+    ticket = booking("tour", "alex", payments=[("1 USD", "b"), ("3 USD", None)])
+    words = in_words(a_tour_and_a_talk(ticket, budgets=pots))
+    assert words[words.index(RECEIPTS) + 1] == '  tour-booking: 1 USD, from "B; 2 USD"; 3 USD'
+
+
 def test_no_name_can_copy_the_words_of_a_payment() -> None:
     """A BUDGET or a PERSON whose name reads like part of the line."""
 
@@ -344,7 +432,7 @@ def with_payments(file: File, rng: Random) -> File:
             holders = [each.id for each in file.budgets if currency in each.currencies]
             source = rng.choice([None, *holders])
             payer = rng.choice([None, *(person.id for person in file.persons)])
-            fact = replace(fact, paid=Payment(Money(amount, currency), source, payer))
+            fact = replace(fact, paid=(Payment(Money(amount, currency), source, payer),))
         facts.append(fact)
     return replace(file, facts=tuple(facts))  # pyright: ignore[reportArgumentType]
 

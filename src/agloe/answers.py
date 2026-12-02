@@ -1608,18 +1608,11 @@ def _cap_rows(file: File, covers: Sequence[Cover], asked: Sequence[str]) -> tupl
     bookings = [fact for fact in file.facts if isinstance(fact, Booking)]
     for cap in file.caps.values():
         currency = cap.limit.currency
-        paid = sum(
-            fact.paid.money.units
-            for fact in bookings
-            if fact.paid is not None
-            and fact.paid.budget == cap.budget
-            and fact.paid.money.currency == currency
-        )
+        paid = sum(fact.charged(cap.budget, currency) for fact in bookings)
         might = tuple(
-            (fact.id, None if fact.paid is None else fact.paid.money.units)
+            (fact.id, None if fact.paid is None else fact.unnamed(currency))
             for fact in bookings
-            if file.charge_is_open(fact)
-            and (fact.paid is None or fact.paid.money.currency == currency)
+            if file.charge_is_open(fact) and (fact.paid is None or fact.unnamed(currency))
         )
         mine = one_each(
             cover
@@ -2095,11 +2088,10 @@ def _once_bought(file: File, bought: Sequence[Cover], moment: int) -> File:
     They are the places that could not wait: those whose OFFER has expired by that moment.
     Each is a BOOKING there that covers the PERSONs who share it, with the price of the place
     as what it paid, from the BUDGET that the plan took. A place at no cost charges no
-    BUDGET. Where BUDGETs share the price, each part is a BOOKING of its own that covers
-    the same PERSONs, with what that BUDGET paid. Every other place of the plan is still on
-    OFFER then. So the plan works at that moment as it works now: it holds the same rights
-    and charges each cap the same. The id of such a BOOKING is one that no record of a FILE
-    can have.
+    BUDGET. Where BUDGETs share the price, it paid in parts: what each BUDGET pays. Every
+    other place of the plan is still on OFFER then. So the plan works at that moment as it
+    works now: it holds the same rights and charges each cap the same. The id of such a
+    BOOKING is one that no record of a FILE can have.
     """
     made: list[Fact] = []
     for cover in one_each(bought):
@@ -2112,12 +2104,9 @@ def _once_bought(file: File, bought: Sequence[Cover], moment: int) -> File:
             and (cover.place is not None or each.person == cover.person)
         )
         id = f"(the place of {cover.by} for {', '.join(sharers)})"
+        paid = None if cover.price is None else (Payment(cover.price, cover.budget),)
         if cover.shared_by:
-            for number, (budget, part) in enumerate(cover.shared_by, start=1):
-                part_id = f"{id[:-1]}, part {number})"
-                made.append(Booking(part_id, cover.option, sharers, Payment(part, budget)))
-            continue
-        paid = None if cover.price is None else Payment(cover.price, cover.budget)
+            paid = tuple(Payment(part, budget) for budget, part in cover.shared_by)
         made.append(Booking(id, cover.option, sharers, paid))
     later = file.as_of(moment)
     return replace(later, facts=(*later.facts, *made))

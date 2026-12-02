@@ -140,7 +140,9 @@ const termsFrom = (texts) => {
  * under its own heading.
  */
 function listsOf(report) {
-  const paid = Array.isArray(report?.money?.paid) ? report.money.paid.map((each) => each?.booking) : null;
+  // One entry for each payment, and one line for each BOOKING: a BOOKING that paid in parts
+  // has its entries one after another.
+  const paid = Array.isArray(report?.money?.paid) ? report.money.paid.map((each) => each?.booking).filter((id, at, all) => at === 0 || id !== all[at - 1]) : null;
   // A report on a plan states each cap once more, with what is charged to it.
   const caps = report?.answer === "FEASIBLE" && Array.isArray(report.caps) ? report.caps.map((each) => each?.cap) : null;
   const lists = [

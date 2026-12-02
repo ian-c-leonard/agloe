@@ -17,7 +17,7 @@
 // COMPILER to say: the page names who uses a right only where the report does.
 
 import { KINDS_OF_TERMS, carriedIn, costsNowIn, expiredIn, listed, marksBy, optionsOf, toBuyIn, usesIn, withExpired } from "./named.js";
-import { amountOf, paidOf } from "./money.js";
+import { amountOf, paymentsOf } from "./money.js";
 import { needsARight } from "./who.js";
 
 /** What a case of a report can need that is about the rights to an OPTION, for a PERSON or for an OBJECT. */
@@ -129,7 +129,8 @@ export function rights(trip, report = null, stated = null) {
   // states no payment says so: then no cap can be shown to hold.
   const paymentOf = (booking) => {
     if (booking.paid === null) return capped ? "; it states no payment" : "";
-    return `; its payment: ${paidOf(
+    const payment = booking.paid.length === 1 ? "its payment" : "its payments";
+    return `; ${payment}: ${paymentsOf(
       booking.paid,
       (id) => person.get(id),
       (id) => pots.get(id),

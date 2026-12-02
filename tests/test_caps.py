@@ -202,7 +202,7 @@ def test_a_charge_counts_only_against_the_cap_of_its_budget_and_currency(
 ) -> None:
     """The trip money may spend no USD. Jo has a BOOKING, and nobody has to do anything."""
     pots = [budget("trip-money", *EVERYONE, holds=["USD", "EUR"]), budget("savings", "jo")]
-    ticket = booking("tour", "jo", paid=paid, **parts)
+    ticket = booking("tour", "jo", paid=paid, budget=parts.get("budget"))
     file = a_tour(ticket, locked=(), budgets=pots, caps=[cap("trip-money", "0 USD")])
     found = checked(file)
     assert found.answer is answer
@@ -270,6 +270,49 @@ def test_a_payment_from_an_unknown_budget_is_shown_as_one_that_might_count() -> 
     caps = report.as_json(file, found)["caps"]
     assert isinstance(caps, list)
     assert caps[0]["might_be_paid"] == [{"booking": "loose", "amount": "1"}]
+
+
+def test_each_part_of_a_payment_counts_against_the_cap_of_its_own_budget() -> None:
+    """Jo's BOOKING paid 3 USD from A and 2 USD from B, and nobody has to do anything."""
+    pots = [budget("a", "alex"), budget("b", "sam")]
+    ticket = booking("tour", "jo", payments=[("3 USD", "a"), ("2 USD", "b")])
+    file = a_tour(ticket, locked=(), budgets=pots, caps=[cap("a", "3 USD"), cap("b", "2 USD")])
+    found = checked(file)
+    assert found.answer is Answer.FEASIBLE
+    assert [(row.cap, row.paid, row.left) for row in found.caps] == [
+        ("a-cap", 30000, 0),
+        ("b-cap", 20000, 0),
+    ]
+    assert "  tour-booking: 3 USD, from a; 2 USD, from b" in in_words(file)
+    short = a_tour(ticket, locked=(), budgets=pots, caps=[cap("a", "3 USD"), cap("b", "1 USD")])
+    found = checked(short)
+    assert found.answer is Answer.INFEASIBLE
+    assert found.conflict == ("tour-booking", "b-cap")
+
+
+def test_a_part_that_names_no_budget_is_what_the_file_leaves_open() -> None:
+    """Jo's BOOKING paid 3 USD from A, and 2 USD that might have come from A, B or outside."""
+    pots = [budget("a", "alex"), budget("b", "sam")]
+    ticket = booking("tour", "jo", payments=[("3 USD", "a"), ("2 USD", None)])
+    file = a_tour(ticket, locked=(), budgets=pots, caps=[cap("a", "4 USD"), cap("b", "9 USD")])
+    assert checked(file).answer is Answer.UNDETERMINED
+    assert asked(file) == [[charged("tour-booking")]]
+    said = "the FILE states which BUDGET the 2 USD of tour-booking came from"
+    assert any(said in line for line in in_words(file))
+    # With room for both parts in A's cap, it works whichever BUDGET the 2 USD came from.
+    roomy = a_tour(ticket, locked=(), budgets=pots, caps=[cap("a", "5 USD"), cap("b", "2 USD")])
+    found = checked(roomy)
+    assert found.answer is Answer.FEASIBLE
+    assert [(row.cap, row.paid, row.might) for row in found.caps] == [
+        ("a-cap", 30000, (("tour-booking", 20000),)),
+        ("b-cap", 0, (("tour-booking", 20000),)),
+    ]
+    # Two parts that name no BUDGET are asked about together.
+    two = booking("tour", "jo", payments=[("3 USD", "a"), ("1 USD", None), ("1.5 USD", None)])
+    file = a_tour(two, locked=(), budgets=pots, caps=[cap("a", "4 USD")])
+    assert asked(file) == [[charged("tour-booking")]]
+    said = "the FILE states which BUDGETs the 1 USD and the 1.5 USD of tour-booking came from"
+    assert any(said in line for line in in_words(file))
 
 
 def test_a_cap_is_kept_to_the_ten_thousandth() -> None:
@@ -784,9 +827,15 @@ def a_capped_tour(rng: Random) -> File:
     facts: list[Document] = []
     for number in range(rng.randrange(0, 3)):
         holder = rng.choice([person for person in persons if person not in buyers])
+        ticket = f"ticket-{number}"
+        if rng.random() < 0.25:
+            # Paid in two parts, each from a BUDGET or from where nobody knows.
+            parts = [(rng.choice(["0 USD", "1 USD"]), rng.choice([None, "a", "b"])) for _ in "ab"]
+            facts.append(booking("tour", holder, id=ticket, payments=parts))
+            continue
         paid = rng.choice([None, "0 USD", "1 USD", "2 USD"])
         source = rng.choice([None, "a", "b"]) if paid else None
-        facts.append(booking("tour", holder, id=f"ticket-{number}", paid=paid, budget=source))
+        facts.append(booking("tour", holder, id=ticket, paid=paid, budget=source))
     offers = [f"offer-{number}" for number in range(rng.randrange(1, 3))]
     prices = ["0 USD", "1 USD", "2 USD"]
     facts += [
@@ -800,8 +849,9 @@ def a_capped_tour(rng: Random) -> File:
 def every_way_the_charges_could_be(file: File) -> list[dict[tuple[str, str], int]]:
     """For each possible world, what the BOOKINGs charged to each cap, in ten-thousandths.
 
-    A payment that names no BUDGET came from A, from B or from outside. A BOOKING with no
-    stated payment paid nothing, or more than any cap, from A or from B.
+    A payment that names no BUDGET came from A, from B or from outside, whatever the other
+    payments of its BOOKING name. A BOOKING with no stated payment paid nothing, or more than
+    any cap, from A or from B.
     """
     fixed = dict.fromkeys(file.caps, 0)
     open_ended: list[list[dict[tuple[str, str], int]]] = []
@@ -810,11 +860,13 @@ def every_way_the_charges_could_be(file: File) -> list[dict[tuple[str, str], int
             continue
         if fact.paid is None:
             open_ended.append([{}, {("a", "USD"): 10**9}, {("b", "USD"): 10**9}])
-        elif fact.paid.budget is None and fact.paid.money.amount:
-            units = fact.paid.money.units
-            open_ended.append([{}, {("a", "USD"): units}, {("b", "USD"): units}])
-        elif fact.paid.budget is not None and (fact.paid.budget, "USD") in fixed:
-            fixed[fact.paid.budget, "USD"] += fact.paid.money.units
+            continue
+        for part in fact.paid:
+            if part.budget is None and part.money.amount:
+                units = part.money.units
+                open_ended.append([{}, {("a", "USD"): units}, {("b", "USD"): units}])
+            elif part.budget is not None and (part.budget, "USD") in fixed:
+                fixed[part.budget, "USD"] += part.money.units
     worlds: list[dict[tuple[str, str], int]] = []
     for each in product(*open_ended):
         charged_so_far = dict(fixed)
@@ -941,10 +993,15 @@ def two_capped_visits(rng: Random) -> File:
         if rng.random() < 0.8:
             facts.append(needs_right(option))
         for count in range(rng.randrange(0, 3)):
-            paid = rng.choice([None, "0 USD", "1 USD", "2 USD"])
+            paid = rng.choice([None, "0 USD", "1 USD", "2 USD", "parts"])
             source = rng.choice([None, "a", "b"]) if paid else None
             covered = rng.sample(persons, rng.randrange(1, 3))
             ticket = f"{option}-ticket-{count}"
+            if paid == "parts":
+                # Paid in two parts, each from a BUDGET or from where nobody knows.
+                parts = [("1 USD", source), ("1 USD", rng.choice([None, "a", "b"]))]
+                facts.append(booking(option, *covered, id=ticket, payments=parts))
+                continue
             facts.append(booking(option, *covered, id=ticket, paid=paid, budget=source))
         offers = [f"{option}-offer-{count}" for count in range(rng.randrange(0, 3))]
         prices = ["0 USD", "1 USD", "2 USD", None]

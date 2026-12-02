@@ -1066,7 +1066,7 @@ def test_a_cap_that_is_a_dollar_short_rules_the_trip_out() -> None:
 
 # ------------------------------- Random trips -------------------------------
 
-NOTHING = Payment(Money(Decimal("0.00"), "USD"))
+NOTHING = (Payment(Money(Decimal("0.00"), "USD")),)
 PRICES = [None, "0.00 USD", "10.00 USD", "10.00 USD", "25.00 EUR"]
 
 

@@ -1,0 +1,87 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "charged",
+        "option": "night",
+        "booking": "the-room",
+        "at_most": null
+      }
+    ]
+  ],
+  "plans": [
+    {
+      "buys": [],
+      "caps": [
+        {
+          "cap": "alex-card-cap",
+          "budget": "alex-card",
+          "currency": "USD",
+          "limit": "150.00",
+          "paid": "150.00",
+          "might_be_paid": [
+            {
+              "booking": "the-room",
+              "amount": "50.00"
+            }
+          ],
+          "asked": [
+            "the-room"
+          ],
+          "to_buy": "0.00",
+          "to_buy_at_most_if_needed": "0.00",
+          "left": "0.00"
+        },
+        {
+          "cap": "sam-card-cap",
+          "budget": "sam-card",
+          "currency": "USD",
+          "limit": "150.00",
+          "paid": "0.00",
+          "might_be_paid": [
+            {
+              "booking": "the-room",
+              "amount": "50.00"
+            }
+          ],
+          "asked": [
+            "the-room"
+          ],
+          "to_buy": "0.00",
+          "to_buy_at_most_if_needed": "0.00",
+          "left": "150.00"
+        }
+      ]
+    }
+  ],
+  "budgets": [
+    {
+      "id": "alex-card",
+      "persons": [
+        "alex"
+      ],
+      "currencies": [
+        "USD"
+      ]
+    },
+    {
+      "id": "sam-card",
+      "persons": [
+        "sam"
+      ],
+      "currencies": [
+        "USD"
+      ]
+    },
+    {
+      "id": "jo-money",
+      "persons": [
+        "jo"
+      ],
+      "currencies": [
+        "EUR"
+      ]
+    }
+  ]
+}

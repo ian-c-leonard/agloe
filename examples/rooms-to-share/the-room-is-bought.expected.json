@@ -1,0 +1,84 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "night",
+      "persons": [
+        "alex",
+        "sam",
+        "jo"
+      ],
+      "start": "2027-05-14T23:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T07:00:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "the-room",
+        "sam": "the-room",
+        "jo": "the-room"
+      }
+    }
+  ],
+  "relies_on": [
+    "night-time",
+    "night-length",
+    "night-arrival",
+    "night-needs-a-room",
+    "the-room",
+    "lock-night",
+    "alex-card-cap",
+    "sam-card-cap"
+  ],
+  "robust": true,
+  "money": {
+    "paid": [
+      {
+        "booking": "the-room",
+        "amount": "150.00",
+        "currency": "USD",
+        "budget": "alex-card",
+        "by": null
+      },
+      {
+        "booking": "the-room",
+        "amount": "50.00",
+        "currency": "USD",
+        "budget": "sam-card",
+        "by": null
+      }
+    ],
+    "not_stated": [],
+    "totals": [
+      {
+        "currency": "USD",
+        "paid": "200.00",
+        "to_buy": "0",
+        "to_buy_at_most_if_needed": "0"
+      }
+    ]
+  },
+  "caps": [
+    {
+      "cap": "alex-card-cap",
+      "budget": "alex-card",
+      "currency": "USD",
+      "limit": "150.00",
+      "paid": "150.00",
+      "might_be_paid": [],
+      "asked": [],
+      "to_buy": "0.00",
+      "to_buy_at_most_if_needed": "0.00",
+      "left": "0.00"
+    },
+    {
+      "cap": "sam-card-cap",
+      "budget": "sam-card",
+      "currency": "USD",
+      "limit": "150.00",
+      "paid": "50.00",
+      "might_be_paid": [],
+      "asked": [],
+      "to_buy": "0.00",
+      "to_buy_at_most_if_needed": "0.00",
+      "left": "100.00"
+    }
+  ]
+}

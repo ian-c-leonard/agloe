@@ -1009,13 +1009,15 @@ def _world(
             charged_nothing = well(Unknown("charged", fact.option, about=fact.id))
             if fact.paid is None:
                 no_bound = no_bound or not charged_nothing
-            elif fact.paid.budget is not None:
-                key = (fact.paid.budget, fact.paid.money.currency)
-                if key in stated:
-                    stated[key] += fact.paid.money.units
-            elif not charged_nothing:
-                currency = fact.paid.money.currency
-                anywhere[currency] = anywhere.get(currency, 0) + fact.paid.money.units
+                continue
+            for part in fact.paid:
+                if part.budget is not None:
+                    key = (part.budget, part.money.currency)
+                    if key in stated:
+                        stated[key] += part.money.units
+                elif not charged_nothing:
+                    currency = part.money.currency
+                    anywhere[currency] = anywhere.get(currency, 0) + part.money.units
         for key, known in stated.items():
             spent[key] = None if no_bound else known + anywhere.get(key[1], 0)
     # What each OPTION requires of each CAPABILITY, and who has it. A FACT settles either, and

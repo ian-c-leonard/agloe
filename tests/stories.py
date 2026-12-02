@@ -210,11 +210,13 @@ def booking(
     paid: str | None = None,
     budget: str | None = None,
     by: str | None = None,
+    payments: Sequence[tuple[str, str | None]] = (),
 ) -> Document:
     """A BOOKING for an OPTION that covers these PERSONs.
 
     ``paid`` is what it paid, such as "32.00 USD", ``budget`` the BUDGET the money came from
-    and ``by`` the PERSON who paid.
+    and ``by`` the PERSON who paid. ``payments`` are its parts where it paid in parts instead:
+    each an amount and the BUDGET it came from, or None.
     """
     covers: Document = {"option": option, "covers": list(persons)}
     if paid is not None:
@@ -224,6 +226,15 @@ def booking(
             covers["paid"]["budget"] = budget
         if by is not None:
             covers["paid"]["by"] = by
+    if payments:
+        parts: list[Document] = []
+        for written, source in payments:
+            amount, currency = written.split()
+            part: Document = {"amount": amount, "currency": currency}
+            if source is not None:
+                part["budget"] = source
+            parts.append(part)
+        covers["paid"] = parts
     return {"id": id or f"{option}-booking", "booking": covers}
 
 
