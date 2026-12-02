@@ -10,7 +10,7 @@ import pytest
 
 from agloe import answers, compiler, reference, report
 from agloe.answers import Answer, CapRow, Cover, Plan, Report
-from agloe.file import Booking, Cap, File, FileError, Money, Offer
+from agloe.file import Booking, Cap, File, FileError, Money
 from agloe.reference import (
     Broken,
     Constraint,
@@ -826,22 +826,34 @@ def every_way_the_charges_could_be(file: File) -> list[dict[tuple[str, str], int
     return worlds
 
 
+type Parts = tuple[tuple[str, int], ...]
+
+
 def every_way_to_pay(
     file: File, buyers: Sequence[str], funded: bool
-) -> list[tuple[tuple[str, str | None], ...]]:
-    """Every way to give each buyer a place of an OFFER and a BUDGET that may pay for it.
+) -> list[tuple[tuple[str, Parts], ...]]:
+    """Every way to give each buyer a place of an OFFER, and to pay for it from BUDGETs that may.
 
-    Nobody knows who pays for a PERSON whom no BUDGET lists. With ``funded``, money from
-    outside the FILE pays for them, and no cap counts it. Without, nothing does.
+    A place is paid from a BUDGET that lists the buyer, or from several in parts that add up
+    to its price. The prices are whole dollars, so parts of whole dollars are enough: a way
+    in smaller parts that keeps every cap gives one in whole dollars that does too. Nobody
+    knows who pays for a PERSON whom no BUDGET lists. With ``funded``, money from outside the
+    FILE pays for them, and no cap counts it. Without, nothing does.
     """
-    choices: list[list[tuple[str, str | None]]] = []
+    choices: list[list[tuple[str, Parts]]] = []
     for person in buyers:
-        able: list[tuple[str, str | None]] = []
+        able: list[tuple[str, Parts]] = []
         for each in file.offers("tour"):
             assert each.price is not None
             if not each.price.amount or (funded and not file.listed(person)):
-                able.append((each.id, None))
-            able += [(each.id, pot.id) for pot in file.payers(person, "USD") if each.price.amount]
+                able.append((each.id, ()))
+                continue
+            pots = [pot.id for pot in file.payers(person, "USD")]
+            dollars = int(each.price.amount)
+            for amounts in product(range(dollars + 1), repeat=len(pots)):
+                if sum(amounts) == dollars:
+                    parts = zip(pots, amounts, strict=True)
+                    able.append((each.id, tuple((pot, n * 10**4) for pot, n in parts if n)))
         choices.append(able)
     ways = product(*choices)
     places = {each.id: each.places for each in file.offers("tour")}
@@ -851,14 +863,13 @@ def every_way_to_pay(
 
 
 def keeps_every_cap(
-    file: File, way: Sequence[tuple[str, str | None]], charged_so_far: dict[tuple[str, str], int]
+    file: File, way: Sequence[tuple[str, Parts]], charged_so_far: dict[tuple[str, str], int]
 ) -> bool:
-    prices = {fact.id: fact.price for fact in file.facts if isinstance(fact, Offer)}
     total = dict(charged_so_far)
-    for each, pot in way:
-        price = prices[each]
-        if pot is not None and price is not None and (pot, "USD") in total:
-            total[pot, "USD"] += price.units
+    for _, parts in way:
+        for pot, units in parts:
+            if (pot, "USD") in total:
+                total[pot, "USD"] += units
     return all(total[key] <= limit.limit.units for key, limit in file.caps.items())
 
 
@@ -866,7 +877,7 @@ def test_the_answers_hold_for_one_way_to_pay_in_every_possible_world() -> None:
     """FEASIBLE: one way to pay keeps every cap in every world. INFEASIBLE: none does in any."""
     rng = Random(4747)
     seen: set[Answer] = set()
-    split = 0
+    split = shared = 0
     for _ in range(2500):
         file = a_capped_tour(rng)
         buyers = (
@@ -889,10 +900,24 @@ def test_the_answers_hold_for_one_way_to_pay_in_every_possible_world() -> None:
         if found.answer is Answer.INFEASIBLE:
             assert has_no_record_to_spare(file, found.conflict)
         if found.answer is Answer.FEASIBLE:
-            way = tuple((cover.by, cover.budget) for cover in found.rights if cover.to_buy)
+            way = tuple(
+                (
+                    cover.by,
+                    tuple((pot, part.units) for pot, part in cover.shared_by)
+                    or (
+                        ((cover.budget, cover.price.units),)
+                        if cover.budget is not None and cover.price is not None
+                        else ()
+                    ),
+                )
+                for cover in found.rights
+                if cover.to_buy
+            )
             assert all(keeps_every_cap(file, way, world) for world in worlds)
+            shared += any(cover.shared_by for cover in found.rights)
     assert seen == set(Answer)
     assert split > 0
+    assert shared > 0
 
 
 # ------------------------------------- With the solver --------------------------------------

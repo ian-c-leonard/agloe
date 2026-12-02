@@ -51,13 +51,15 @@ const TOGETHER = "Of the places for ";
 /**
  * The OFFER that a warning about a purchase names. The line ends with ", from " and the id of
  * the OFFER, and then nothing more, or that the place costs nothing, or its price and the
- * BUDGET that pays. After that it can say before which time the place has to be bought. A name with a comma in it is in quotation marks, so the BUDGET has none
- * outside them. Names before the OFFER can be a list with commas, and one of them can be
- * called "from home": the line is read from its end.
+ * BUDGET that pays, or its price and what each of the BUDGETs that share it pays. After that
+ * it can say before which time the place has to be bought, and then who shares which place.
+ * A name with a comma in it is in quotation marks, so the BUDGET has none outside them.
+ * Names before the OFFER can be a list with commas, and one of them can be called "from
+ * home": the line is read from its end.
  */
 function offerIn(text) {
   const bare = text.replace(/"(?:[^"\\]|\\.)*"/g, '""');
-  const found = /, from ([a-z0-9]+(?:-[a-z0-9]+)*)(?:|, at no cost|, for [^,]+ from [^,]+)(?:, before [^,]+)?\.$/.exec(bare);
+  const found = /, from ([a-z0-9]+(?:-[a-z0-9]+)*)(?:|, at no cost|, for [^,]+ from [^,]+|, for [^,]+, of which [^,]+ pays [^,]+(?:, [^,]+ pays [^,]+)*)(?:, before [^,]+)?(?:: .+ (?:share one place|has one))?\.$/.exec(bare);
   return found === null ? null : found[1];
 }
 /** The line above the sums of a plan in each currency. */

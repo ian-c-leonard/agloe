@@ -1,0 +1,24 @@
+FEASIBLE, with a WARNING: this trip works, but not everything is booked yet.
+
+Friday 14 May 2027 (times in America/Chicago)
+  11:00 pm to 7:00 am on 15 May: Night at the hotel, Alex, Sam and Jo
+    ! Alex, Sam and Jo still have to buy a right to this, from rooms, for 200.00 USD a place, of which Alex's card pays 150.00 USD and Sam's card pays 50.00 USD: Alex, Sam and Jo share one place.
+
+WARNING: not everything is booked yet. A line marked "!" that names an OFFER says who still has to buy a right. Only a BOOKING secures one.
+
+The plan relies on these FACTs and DECISIONs:
+  night-time: Night at the hotel starts at 11:00 pm on Friday 14 May 2027
+  night-length: Night at the hotel takes 8 h
+  night-arrival: nobody has to be at the hotel before Night at the hotel starts
+  night-needs-a-room: people need a right to take part in Night at the hotel
+  rooms: an OFFER has 1 place that holds up to 3 PERSONs, for Night at the hotel that can still be bought, for 200.00 USD
+  lock-night: Alex, Sam and Jo take part in Night at the hotel
+  alex-card-cap: the TRIP spends at most 150.00 USD from Alex's card
+  sam-card-cap: the TRIP spends at most 150.00 USD from Sam's card
+
+The money of this plan, by currency:
+  USD: 200.00 still to buy (rooms)
+
+The caps:
+  alex-card-cap: at most 150.00 USD from Alex's card: 0.00 paid; 150.00 still to buy; 0.00 left
+  sam-card-cap: at most 150.00 USD from Sam's card: 0.00 paid; 50.00 still to buy; 100.00 left
