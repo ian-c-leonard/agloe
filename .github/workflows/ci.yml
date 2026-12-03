@@ -11,13 +11,29 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: ${{ matrix.os }}
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run pyright
+
+  # The tests are split into four parts of about the same length, and each part runs on
+  # every core of its machine. Every test runs once on each system.
+  tests:
+    name: ${{ matrix.os }} tests ${{ matrix.shard }}/4
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
@@ -29,7 +45,19 @@ jobs:
       # skipped where no browser is installed.
       - if: runner.os == 'Linux'
         run: uv run playwright install --with-deps --only-shell chromium
-      - run: uv run ruff format --check .
-      - run: uv run ruff check .
-      - run: uv run pyright
-      - run: uv run pytest
+      - run: uv run pytest --splits 4 --group ${{ matrix.shard }} -n auto --dist worksteal --durations=0
+
+  # Branch protection asks for one check on each system, by the name of the system. It passes
+  # only when the lint and every part of the tests pass.
+  check:
+    name: ${{ matrix.os }}
+    if: always()
+    needs: [lint, tests]
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - run: |
+          test "${{ needs.lint.result }}" = success
+          test "${{ needs.tests.result }}" = success
