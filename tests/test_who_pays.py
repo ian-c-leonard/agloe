@@ -147,8 +147,8 @@ def test_the_first_budget_listed_that_can_pay_is_the_one_that_pays() -> None:
 def test_an_offer_states_what_one_place_costs() -> None:
     file = a_boat_tour(offer("tour", 2, price="32.00 USD"), offer("tour", 1, id="more", price=None))
     assert file.offers("tour") == (
-        Offer("tour-offer", "tour", 2, Money(Decimal("32.00"), "USD")),
-        Offer("more", "tour", 1, None),
+        Offer("tour-offer", ("tour",), 2, Money(Decimal("32.00"), "USD")),
+        Offer("more", ("tour",), 1, None),
     )
 
 

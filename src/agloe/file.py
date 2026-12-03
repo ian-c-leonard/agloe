@@ -481,20 +481,23 @@ class Booking:
 
 @dataclass(frozen=True)
 class Offer:
-    """A FACT: an OFFER. Rights to one OPTION can still be bought, one for each of its places.
+    """A FACT: an OFFER. Rights to its ``options`` can still be bought, one for each place.
 
-    ``price`` is what one place costs. None: nobody knows. An OFFER that names no OBJECT is
-    for PERSONs: each place is a right for one PERSON to take part. An OFFER that names
-    ``objects`` is for them: each place is a right that covers any one of those OBJECTs, and
-    no PERSON takes it. ``expires`` is when it expires: its places can be bought before that
-    time, and no longer at it. None: nobody has said when it expires.
+    One place gives a right to each of the ``options``: one OPTION, or several that are sold
+    together. ``price`` is what one place costs, for all of them. None: nobody knows. An
+    OFFER that names no OBJECT is for PERSONs: each place is a right for one PERSON to take
+    part. An OFFER for one OPTION that names ``objects`` is for them: each place is a right
+    that covers any one of those OBJECTs, and no PERSON takes it. ``expires`` is when it
+    expires: its places can be bought before that time, and no longer at it. None: nobody has
+    said when it expires.
 
-    ``holds`` is how many PERSONs one place of an OFFER for PERSONs holds: a room for two.
-    Each PERSON who shares a place has a right from it, and ``price`` is for the place.
+    ``holds`` is how many PERSONs one place of an OFFER for PERSONs and for one OPTION holds:
+    a room for two. Each PERSON who shares a place has a right from it, and ``price`` is for
+    the place. A place of an OFFER for several OPTIONs holds one PERSON.
     """
 
     id: str
-    option: str
+    options: tuple[str, ...]
     places: int
     price: Money | None = None
     objects: tuple[str, ...] = ()
@@ -782,9 +785,9 @@ class File:
     def option(self, id: str) -> Option:
         return next(option for option in self.options if option.id == id)
 
-    def first_option(self, booking: Booking) -> str:
-        """The first of a BOOKING's OPTIONs in the FILE's order of OPTIONs."""
-        return min(booking.options, key=self._option_number.__getitem__)
+    def first_option(self, fact: Booking | Offer) -> str:
+        """The first of a BOOKING's or an OFFER's OPTIONs in the FILE's order of OPTIONs."""
+        return min(fact.options, key=self._option_number.__getitem__)
 
     @cached_property
     def _option_number(self) -> dict[str, int]:
@@ -1003,7 +1006,7 @@ class File:
     def offers_stated(self, option: str) -> tuple[Offer, ...]:
         """Every OFFER that the FILE states for this OPTION, expired or not, in its order."""
         return tuple(
-            fact for fact in self.facts if isinstance(fact, Offer) and fact.option == option
+            fact for fact in self.facts if isinstance(fact, Offer) and option in fact.options
         )
 
     def dated_offers(self) -> tuple[Offer, ...]:
@@ -1048,7 +1051,7 @@ class File:
         return tuple(
             fact
             for fact in self.facts
-            if isinstance(fact, Offer) and fact.option == option and fact.id not in self.expired
+            if isinstance(fact, Offer) and option in fact.options and fact.id not in self.expired
         )
 
     def offers_open_to(self, option: str, buyer: str) -> tuple[Offer, ...]:
@@ -1070,7 +1073,8 @@ class File:
         found: dict[str, tuple[Offer, ...]] = {}
         for fact in self.facts:
             if isinstance(fact, Offer) and not fact.objects and fact.id not in self.expired:
-                found[fact.option] = (*found.get(fact.option, ()), fact)
+                for option in fact.options:
+                    found[option] = (*found.get(option, ()), fact)
         return found
 
     @cached_property
@@ -1078,7 +1082,8 @@ class File:
         found: dict[str, tuple[Offer, ...]] = {}
         for fact in self.facts:
             if isinstance(fact, Offer) and fact.objects and fact.id not in self.expired:
-                found[fact.option] = (*found.get(fact.option, ()), fact)
+                for option in fact.options:
+                    found[option] = (*found.get(option, ()), fact)
         return found
 
     @cached_property
@@ -1087,8 +1092,9 @@ class File:
         for fact in self.facts:
             if isinstance(fact, Offer) and fact.id not in self.expired:
                 for thing in fact.objects:
-                    pair = (fact.option, thing)
-                    found[pair] = (*found.get(pair, ()), fact)
+                    for option in fact.options:
+                        pair = (option, thing)
+                        found[pair] = (*found.get(pair, ()), fact)
         return found
 
     def rights_complete(self, option: str) -> CompleteRights | None:
@@ -1960,7 +1966,7 @@ def load(document: object) -> File:
     first_length: dict[str, Duration] = {}
     fixed_starts: set[str] = set()
     # Where an OFFER is, its id, its OPTION and the OBJECTs it names.
-    offered: list[tuple[str, str, str, tuple[str, ...]]] = []
+    offered: list[tuple[str, str, tuple[str, ...], tuple[str, ...]]] = []
     # Where a COMPLETE set of rights is, its OPTION, its OBJECT if it names one, and its OFFERs.
     closures: list[tuple[str, str, str | None, tuple[str, ...]]] = []
     for index, fact in enumerate(raw["facts"]):
@@ -2082,11 +2088,13 @@ def load(document: object) -> File:
             facts.append(Now(fact["id"], when(where, fact["now"], of_the_trip=False) or 0))
             continue
         if "offer" in fact:
-            known(where, fact["offer"]["option"], "OPTION", option_ids)
+            sold = tuple(fact["offer"]["options"])
+            for option in sold:
+                known(where, option, "OPTION", option_ids)
             named = tuple(fact["offer"].get("for_objects", ()))
             for thing in named:
                 known(where, thing, "OBJECT", object_ids)
-            offered.append((where, fact["id"], fact["offer"]["option"], named))
+            offered.append((where, fact["id"], sold, named))
             quoted = [
                 Money(Decimal(each["amount"]), each["currency"])
                 for each in fact["offer"].get("prices", ())
@@ -2100,9 +2108,13 @@ def load(document: object) -> File:
                 problems.append(
                     f"{where}: an OFFER for OBJECTs does not say how many PERSONs a place holds"
                 )
-            facts.append(
-                Offer(fact["id"], fact["offer"]["option"], on_offer, price, named, expires, holds)
-            )
+            if len(sold) > 1 and named:
+                problems.append(f"{where}: an OFFER for several OPTIONs is for PERSONs")
+            if len(sold) > 1 and holds > 1:
+                problems.append(
+                    f"{where}: a place of an OFFER for several OPTIONs holds one PERSON"
+                )
+            facts.append(Offer(fact["id"], sold, on_offer, price, named, expires, holds))
             continue
         if "has" in fact:
             known(where, fact["person"], "PERSON", person_ids)
@@ -2301,7 +2313,7 @@ def load(document: object) -> File:
     named_by = {id: (about, things) for _, id, about, things in offered}
     for where, option, thing, open_offers in closures:
         for offer in open_offers:
-            if offer not in named_by or named_by[offer][0] != option:
+            if offer not in named_by or option not in named_by[offer][0]:
                 problems.append(f"{where}: {offer} is not an OFFER for {option}")
             elif thing is None and named_by[offer][1]:
                 problems.append(f"{where}: {offer} is an OFFER for OBJECTs")
@@ -2309,7 +2321,7 @@ def load(document: object) -> File:
                 problems.append(f"{where}: {offer} is not an OFFER for {thing}")
         for at, offer, about, things in offered:
             meant = thing in things if thing is not None else not things
-            if about == option and meant and offer not in open_offers:
+            if option in about and meant and offer not in open_offers:
                 whose = f"{option} for {thing}" if thing is not None else option
                 said = f"the rights to {whose} are COMPLETE, and that FACT does not name this OFFER"
                 problems.append(f"{at}: {said}")

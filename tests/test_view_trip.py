@@ -215,7 +215,9 @@ def test_every_example_is_sent_as_a_trip_that_a_page_can_draw(path: Path) -> Non
         needed, complete = file.needs_right(each.id), file.rights_complete(each.id)
         # Each OFFER for the OPTION: for PERSONs, or for the OBJECTs it names.
         bookings = file.bookings(each.id)
-        offers = [fact for fact in file.facts if isinstance(fact, Offer) and fact.option == each.id]
+        offers = [
+            fact for fact in file.facts if isinstance(fact, Offer) and each.id in fact.options
+        ]
         if needed is None and complete is None and not bookings and not offers:
             assert each.id not in said_of
             continue
@@ -721,6 +723,8 @@ def test_the_rights_to_each_option_are_sent_as_far_as_the_file_says() -> None:
         "offers": [
             {
                 "id": "skydeck-tickets",
+                # Its OPTIONs, with the name of each in a list: this one alone.
+                "options": [{"option": "skydeck", "name": "Skydeck visit"}],
                 "places": 2,
                 "holds": 1,
                 "price": {"amount": "32.00", "currency": "USD"},
@@ -1000,6 +1004,7 @@ def test_the_objects_of_the_file_are_sent_with_what_the_file_says_of_each() -> N
     assert to_the_ferry["offers"] == [
         {
             "id": "car-deck",
+            "options": [{"option": "ferry", "name": "Car ferry to Muskegon"}],
             "places": 3,
             "holds": 1,
             "price": {"amount": "90.00", "currency": "USD"},
@@ -2325,6 +2330,7 @@ RIGHTS: dict[str, Any] = {
     "offers": [
         {
             "id": "rooms",
+            "options": [{"option": "night", "name": "night"}],
             "places": 2,
             "holds": 1,
             "price": {"amount": "120.00", "currency": "USD"},
@@ -3095,6 +3101,16 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
     "two caps in one currency": _budget(
         caps=[BUDGET["caps"][0], {**BUDGET["caps"][0], "id": "pot-cap-2"}]
     ),
+    "an offer that names no option": _offer(options=[]),
+    "an offer that does not name its own option": _offer(
+        options=[{"option": "breakfast", "name": "breakfast"}]
+    ),
+    "an offer that names an option twice": _offer(
+        options=[{"option": "night", "name": "night"}, {"option": "night", "name": "night"}]
+    ),
+    "an offer that names an option the trip does not have": _offer(
+        options=[{"option": "night", "name": "night"}, {"option": "lunch", "name": "lunch"}]
+    ),
     "a booking that names no option": _booking(options=[]),
     "a booking that does not name its own option": _booking(
         options=[{"option": "breakfast", "name": "breakfast"}]
@@ -3428,4 +3444,24 @@ def test_a_booking_for_several_options_is_sent_the_same_under_each() -> None:
     assert holds(sent)
     # Under one night it may not say another thing than under the other.
     saturday["bookings"][0] = {**saturday["bookings"][0], "covers": [], "objects": []}
+    assert not holds(sent)
+
+
+def test_an_offer_for_several_options_is_sent_the_same_under_each() -> None:
+    """The weekend is one OFFER for Friday night and Saturday night, under each night."""
+    sent = drawn(EXAMPLES / "a-weekend-stay" / "the-weekend-is-offered.json")
+    friday, saturday = sent["rights"]
+    assert friday["offers"] == saturday["offers"]
+    assert friday["offers"][0]["options"] == [
+        {"option": "friday-night", "name": "Friday night at the hotel"},
+        {"option": "saturday-night", "name": "Saturday night at the hotel"},
+    ]
+    assert holds(sent)
+    # Under one night it may not say another thing than under the other.
+    weekend = saturday["offers"][0]
+    saturday["offers"][0] = {**weekend, "places": 2}
+    assert not holds(sent)
+    # A place of it is for one PERSON, under each night.
+    for night in (friday, saturday):
+        night["offers"][0] = {**weekend, "holds": 2}
     assert not holds(sent)

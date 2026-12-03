@@ -111,6 +111,12 @@ class Cover:
 
     ``shared_by`` comes with a place for PERSONs whose price several BUDGETs share: each of
     them, in the FILE's order, with what it pays. Then ``budget`` is None.
+
+    A place of an OFFER for several OPTIONs is bought once, at the first step of the plan
+    where it gives the PERSON a right. ``later`` holds the OPTIONs of the later such steps,
+    in the order of the plan. At each of those the PERSON's right comes from the same place:
+    its Cover is there ``again``, which names the OPTION where the place is bought, and it
+    buys nothing more.
     """
 
     option: str
@@ -124,6 +130,8 @@ class Cover:
     together: tuple[tuple[str, ...], ...] = ()
     place: int | None = None
     shared_by: tuple[tuple[str, Money], ...] = ()
+    later: tuple[str, ...] = ()
+    again: str | None = None
 
     def charged_to(self, budget: str) -> int:
         """What this place charges to a BUDGET, in ten-thousandths of the currency of its price."""
@@ -932,6 +940,8 @@ def _covers(file: File, world: World, itinerary: Itinerary) -> tuple[Cover, ...]
         )
 
     covers: list[Cover] = []
+    # Where each PERSON's place of an OFFER for several OPTIONs is bought: its Cover's index.
+    bought_at: dict[tuple[str, str], int] = {}
     for step in itinerary:
         if step.option is None:
             continue
@@ -946,6 +956,26 @@ def _covers(file: File, world: World, itinerary: Itinerary) -> tuple[Cover, ...]
                 price = offers[offer].price
                 budget = paid if not isinstance(paid, tuple) else None
                 shared = _shared_by(paid, price) if isinstance(paid, tuple) else ()
+                first = bought_at.get((offer, person))
+                if first is not None:
+                    covers[first] = replace(
+                        covers[first], later=(*covers[first].later, step.option)
+                    )
+                    covers.append(
+                        Cover(
+                            step.option,
+                            person,
+                            offer,
+                            True,
+                            price,
+                            budget,
+                            shared_by=shared,
+                            again=covers[first].option,
+                        )
+                    )
+                    continue
+                if len(offers[offer].options) > 1:
+                    bought_at[offer, person] = len(covers)
                 covers.append(
                     Cover(
                         step.option,
@@ -1567,13 +1597,14 @@ def _purchases(
     """Who buys which place in the ITINERARY shown where a set of unknown FACTs turns out well.
 
     Every other unknown FACT turns out badly there. ``world`` is that world, where it is not
-    the one in which each FACT of the set turns out as well as it can.
+    the one in which each FACT of the set turns out as well as it can. A place of an OFFER
+    for several OPTIONs is there once.
     """
     world = world or with_these_at_best(file, enough)
     plan = shown(file, world)
     if plan is None:
         raise AssertionError("a set of unknown FACTs that is enough shows no ITINERARY")
-    return [cover for cover in _covers(file, world, plan) if cover.to_buy]
+    return [cover for cover in _covers(file, world, plan) if cover.to_buy and cover.again is None]
 
 
 def _plan(file: File, enough: Sequence[Missing], shown: Shown) -> Plan:
@@ -1689,6 +1720,9 @@ def one_each(covers: Iterable[Cover]) -> list[Cover]:
     seen: set[tuple[str, str, int]] = set()
     out: list[Cover] = []
     for cover in covers:
+        if cover.again is not None:
+            # A place of an OFFER for several OPTIONs is bought where it is bought first.
+            continue
         if cover.place is not None:
             key = (cover.option, cover.by, cover.place)
             if key in seen:
@@ -1726,11 +1760,13 @@ def right_needed(file: File, cover: Cover) -> bool | None:
 
     For a PERSON that is whether the OPTION needs a right. For an OBJECT it is whether the
     OPTION needs a right for the OBJECT. Nobody knows either where the OBJECT only might be
-    in the OPTION.
+    in the OPTION. A place of an OFFER for several OPTIONs is needed where one of the
+    OPTIONs of the plan that it gives the PERSON a right to needs one.
     """
     if cover.object is not None:
         return None if cover.might else file.needs_right_for(cover.option, cover.object)
-    return file.needs_right(cover.option)
+    needs = [file.needs_right(option) for option in (cover.option, *cover.later)]
+    return True if True in needs else None if None in needs else False
 
 
 def _with_enough_of_each(
@@ -2013,7 +2049,8 @@ def _bets(
     which an OFFER of the FILE expires. Between two of those times nothing changes. The
     first time at which the three things hold is given, and the place only might be a BET.
 
-    A plan that takes a place for an OBJECT is not looked at: this says nothing about it.
+    A plan that takes a place for an OBJECT, or a place of an OFFER for several OPTIONs, is
+    not looked at: this says nothing about it.
     """
     if limit is None or unknown.option is None or unknown.what not in ("duration", "cutoff"):
         return ()
@@ -2026,7 +2063,9 @@ def _bets(
     if plan is None:
         raise AssertionError("the TRIP works at the limit of a length, and no ITINERARY is shown")
     bought = [cover for cover in _covers(file, world, plan) if cover.to_buy]
-    if any(cover.person is None for cover in bought):
+    several = {fact.id for fact in file.facts if isinstance(fact, Offer) and len(fact.options) > 1}
+    # The report looks for BETs only where each place is for a PERSON and for one OPTION.
+    if any(cover.person is None or cover.by in several for cover in bought):
         return ()
     expires = {offer.id: offer.expires for offer in dated}
     times = sorted({offer.expires for offer in dated if offer.expires is not None})

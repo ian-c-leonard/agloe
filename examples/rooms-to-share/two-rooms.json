@@ -20,7 +20,7 @@
     { "id": "night-length", "option": "night", "duration": "PT8H" },
     { "id": "night-arrival", "option": "night", "arrive_before_start": "PT0S" },
     { "id": "night-needs-a-room", "option": "night", "needs_right": true },
-    { "id": "rooms", "offer": { "option": "night", "places": 2, "holds": 2, "prices": [{ "amount": "200.00", "currency": "USD" }] } },
+    { "id": "rooms", "offer": { "options": ["night"], "places": 2, "holds": 2, "prices": [{ "amount": "200.00", "currency": "USD" }] } },
     { "id": "no-other-room", "complete": { "rights_to": "night", "offers": ["rooms"] } }
   ],
   "decisions": [

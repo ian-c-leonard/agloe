@@ -172,8 +172,8 @@ def problems(*facts: Document, budgets: Sequence[Document] | None = None) -> str
 def test_an_offer_names_the_objects_it_is_for() -> None:
     rack = offer("ferry", 2, "rack", "5.00 USD", objects=["bike", "car"])
     file = a_crossing(car_deck(), rack, offer("ferry", 20, "seats"), rights=True)
-    deck = Offer("car-deck", "ferry", 3, NINETY, ("car",))
-    racks = Offer("rack", "ferry", 2, Money(Decimal("5.00"), "USD"), ("bike", "car"))
+    deck = Offer("car-deck", ("ferry",), 3, NINETY, ("car",))
+    racks = Offer("rack", ("ferry",), 2, Money(Decimal("5.00"), "USD"), ("bike", "car"))
     assert file.offers_for("ferry", "car") == (deck, racks)
     assert file.offers_for("ferry", "bike") == (racks,)
     assert file.offers_for_objects("ferry") == (deck, racks)
@@ -269,10 +269,13 @@ def test_a_complete_set_for_the_persons_says_nothing_of_an_offer_for_objects() -
     assert [each.id for each in file.offers_for("ferry", "car")] == ["car-deck"]
 
 
-NO_OBJECT: Document = {"id": "deck", "offer": {"option": "ferry", "places": 1, "for_objects": []}}
+NO_OBJECT: Document = {
+    "id": "deck",
+    "offer": {"options": ["ferry"], "places": 1, "for_objects": []},
+}
 TWICE: Document = {
     "id": "deck",
-    "offer": {"option": "ferry", "places": 1, "for_objects": ["car", "car"]},
+    "offer": {"options": ["ferry"], "places": 1, "for_objects": ["car", "car"]},
 }
 NAMED_TWICE: Document = {
     "id": "full",
@@ -1096,7 +1099,7 @@ def with_offers(rng: Random, file: File, tight: bool = False) -> File:
         if isinstance(fact, NeedsRight) and not fact.needed and rng.random() < 0.15:
             facts.append(replace(fact, needed=True))
             ten = Money(Decimal("10.00"), "USD")
-            offers.append(Offer(f"{fact.option}-seats", fact.option, 2, ten))
+            offers.append(Offer(f"{fact.option}-seats", (fact.option,), 2, ten))
         elif isinstance(fact, Booking):
             facts.append(replace(fact, paid=NOTHING))
         else:
@@ -1111,7 +1114,7 @@ def with_offers(rng: Random, file: File, tight: bool = False) -> File:
                 price = Money(Decimal(amount), currency)
             places = 1 if tight else rng.choice([1, 1, 2])
             offers.append(
-                Offer(f"{option.id}-places", option.id, places, price, named or (things[0],))
+                Offer(f"{option.id}-places", (option.id,), places, price, named or (things[0],))
             )
     for thing in things:
         if rng.random() < 0.4:
@@ -1130,7 +1133,9 @@ def with_offers(rng: Random, file: File, tight: bool = False) -> File:
             if rng.random() < (0.8 if tight else 0.35):
                 # The set names exactly the OFFERs for its OPTION that name its OBJECT.
                 names = tuple(
-                    each.id for each in offers if each.option == option.id and thing in each.objects
+                    each.id
+                    for each in offers
+                    if option.id in each.options and thing in each.objects
                 )
                 full = f"{option.id}-full-for-{thing}"
                 facts.append(CompleteRightsFor(full, option.id, thing, names))

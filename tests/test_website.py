@@ -539,7 +539,7 @@ def test_the_file_that_grows_is_one_file_with_records_added() -> None:
         {
             "id": f"a-right-for-{last['buyer']}",
             "booking": {
-                "options": [offer["option"]],
+                "options": offer["options"],
                 "covers": [last["buyer"]],
                 "paid": [{**price, "budget": budget, "by": last["buyer"]}],
             },

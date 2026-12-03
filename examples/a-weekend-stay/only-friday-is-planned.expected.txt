@@ -1,0 +1,11 @@
+INFEASIBLE: this trip cannot work.
+
+These FACTs and DECISIONs rule out every plan, given the BUDGETs of this FILE. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
+  friday-needs-a-room: people need a right to take part in Friday night at the hotel
+  friday-rooms: the FILE lists every right for a PERSON to take part in Friday night at the hotel: nobody on the trip holds another or can get one, except from the-weekend
+  the-weekend: an OFFER has 1 place for Friday night at the hotel and Saturday night at the hotel that can still be bought, for 300.00 USD
+  lock-friday: Alex takes part in Friday night at the hotel
+  alex-card-cap: the TRIP spends at most 200.00 USD from Alex's card
+
+A place with a price above nothing is paid from a BUDGET that lists the PERSON who takes it and holds the currency of the price. The BUDGETs of this FILE:
+  Alex's card: for Alex; it holds USD

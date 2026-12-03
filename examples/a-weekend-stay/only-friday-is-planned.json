@@ -1,0 +1,34 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" }
+  ],
+  "places": [
+    { "id": "hotel", "name": "the hotel" }
+  ],
+  "budgets": [
+    { "id": "alex-card", "name": "Alex's card", "persons": ["alex"], "currencies": ["USD"] }
+  ],
+  "options": [
+    { "id": "friday-night", "name": "Friday night at the hotel", "place": "hotel" },
+    { "id": "saturday-night", "name": "Saturday night at the hotel", "place": "hotel" }
+  ],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    { "id": "friday-time", "option": "friday-night", "starts_at": "2027-05-14T23:00:00-05:00[America/Chicago]" },
+    { "id": "friday-length", "option": "friday-night", "duration": "PT8H" },
+    { "id": "friday-arrival", "option": "friday-night", "arrive_before_start": "PT0S" },
+    { "id": "friday-needs-a-room", "option": "friday-night", "needs_right": true },
+    { "id": "friday-rooms", "complete": { "rights_to": "friday-night", "offers": ["the-weekend"] } },
+    { "id": "saturday-time", "option": "saturday-night", "starts_at": "2027-05-15T23:00:00-05:00[America/Chicago]" },
+    { "id": "saturday-length", "option": "saturday-night", "duration": "PT8H" },
+    { "id": "saturday-arrival", "option": "saturday-night", "arrive_before_start": "PT0S" },
+    { "id": "saturday-needs-a-room", "option": "saturday-night", "needs_right": true },
+    { "id": "saturday-rooms", "complete": { "rights_to": "saturday-night", "offers": ["the-weekend"] } },
+    { "id": "the-weekend", "offer": { "options": ["friday-night", "saturday-night"], "places": 1, "prices": [{ "amount": "300.00", "currency": "USD" }] } }
+  ],
+  "decisions": [
+    { "id": "lock-friday", "lock": "friday-night", "persons": ["alex"] },
+    { "id": "alex-card-cap", "budget": "alex-card", "spend_at_most": { "amount": "200.00", "currency": "USD" } }
+  ]
+}

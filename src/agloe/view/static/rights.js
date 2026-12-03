@@ -31,7 +31,9 @@ const ABOUT_RIGHTS = new Set(["another right", "needs no right", "price", "fundi
  */
 function offerOf(offer) {
   const holds = offer.holds > 1 ? ` that ${offer.places === 1 ? "holds" : "each hold"} up to ${offer.holds} PERSONs,` : "";
-  const places = `${offer.places === 1 ? "1 place" : `${offer.places} places`}${holds}`;
+  // An OFFER for several OPTIONs names them all, as the report does.
+  const forAll = offer.options.length > 1 ? ` for ${listed(offer.options.map((each) => each.name))}` : "";
+  const places = `${offer.places === 1 ? "1 place" : `${offer.places} places`}${holds}${forAll}`;
   const price = offer.price === null ? "; nobody knows the price" : `, for ${offer.price.amount} ${offer.price.currency}${offer.places > 1 ? " each" : ""}`;
   const covers = offer.objects.length ? ` to cover ${listed(offer.objects.map((id) => offer.names[id]), "or")}` : "";
   const until = typeof offer.until === "string" ? ` until ${offer.until}` : "";
