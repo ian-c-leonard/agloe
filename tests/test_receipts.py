@@ -100,21 +100,21 @@ def test_a_payment_can_come_from_a_budget_that_lists_neither_payer_nor_covered()
 @pytest.mark.parametrize("amount", ["032", "-1", "1e2", "1,000", "1.23456", ""])
 def test_a_payment_is_written_like_any_amount(amount: str) -> None:
     paid = booking("tour", "alex", paid="1 USD")
-    paid["booking"]["paid"]["amount"] = amount
+    paid["booking"]["paid"][0]["amount"] = amount
     assert "fits no known shape" in problems(paid)
 
 
 def test_a_payment_holds_nothing_but_its_four_parts() -> None:
     paid = booking("tour", "alex", paid="1 USD")
-    paid["booking"]["paid"]["deposit"] = True
+    paid["booking"]["paid"][0]["deposit"] = True
     assert "fits no known shape" in problems(paid)
     no_currency = booking("tour", "alex", paid="1 USD")
-    del no_currency["booking"]["paid"]["currency"]
+    del no_currency["booking"]["paid"][0]["currency"]
     assert "fits no known shape" in problems(no_currency)
 
 
 def test_a_booking_can_state_its_payment_in_parts() -> None:
-    """The parts come in the order of the FILE. One payment in a list is one payment."""
+    """The parts come in the order of the FILE."""
     pots = [budget("trip-money", *EVERYONE, holds=["USD", "EUR"]), budget("sams", "sam")]
     parts = [("20.00 USD", "trip-money"), ("12.00 USD", "sams"), ("5 EUR", None)]
     file = a_tour_and_a_talk(booking("tour", *EVERYONE, payments=parts), budgets=pots)
@@ -126,9 +126,6 @@ def test_a_booking_can_state_its_payment_in_parts() -> None:
     )
     assert (found.charged("trip-money", "USD"), found.charged("sams", "USD")) == (200000, 120000)
     assert (found.unnamed("USD"), found.unnamed("EUR")) == (0, 50000)
-    alone = a_tour_and_a_talk(booking("tour", "alex", payments=[("32.00 USD", "trip-money")]))
-    whole = a_tour_and_a_talk(booking("tour", "alex", paid="32.00 USD", budget="trip-money"))
-    assert alone == whole
 
 
 def test_each_part_of_a_payment_names_a_budget_of_the_file_that_holds_its_currency() -> None:
@@ -145,6 +142,10 @@ def test_a_list_of_payments_holds_one_at_least_and_each_like_any_payment() -> No
     none = booking("tour", "alex", paid="1 USD")
     none["booking"]["paid"] = []
     assert "fits no known shape" in problems(none)
+    # Even one payment is in a list.
+    alone = booking("tour", "alex", paid="1 USD")
+    alone["booking"]["paid"] = alone["booking"]["paid"][0]
+    assert "fits no known shape" in problems(alone)
     odd = booking("tour", "alex", payments=[("1 USD", None), ("1 USD", None)])
     odd["booking"]["paid"][1]["deposit"] = True
     assert "fits no known shape" in problems(odd)

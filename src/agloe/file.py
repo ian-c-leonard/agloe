@@ -2039,9 +2039,8 @@ def load(document: object) -> File:
                 problems.append(f"{where}: {each} is covered more than once")
             paid = None
             if "paid" in agreed:
-                written = agreed["paid"]
                 parts: list[Payment] = []
-                for receipt in written if isinstance(written, list) else [written]:
+                for receipt in agreed["paid"]:
                     money = Money(Decimal(receipt["amount"]), receipt["currency"])
                     source, payer = receipt.get("budget"), receipt.get("by")
                     listed = source is not None and known(where, source, "BUDGET", budget_ids)
