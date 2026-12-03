@@ -1,6 +1,6 @@
 # 0009. How the OPTIMIZER ranks the plans that work
 
-- **Status:** Proposed. The questions below wait for an answer. Questions 1 and 2 are decided: people give rankings and choices, never numbers, and the OPTIMIZER asks only where they leave the plan open.
+- **Status:** Proposed. The questions below wait for an answer. Questions 1 to 3 are decided: people give rankings and choices, never numbers, and the OPTIMIZER asks only where they leave the plan open.
 - **Date:** 2026-12-03
 - **Decided by:** Ian Leonard
 
@@ -98,7 +98,7 @@ Take two other plans for a group of three, with each PERSON's SCORE out of 100:
 - **B. Rank by the worst-off PERSON first.** Plan Y ranks first, because Jo's 60 beats Jo's 10. One unhappy PERSON can outweigh large gains for everybody else.
 - **C. Rank by the product of the SCOREs.** This leans toward balanced plans without a hard rule. It is harder to explain, and a dislike can make a SCORE negative, where a product means nothing.
 
-**Recommendation: A.** It is what the foundation says (G1 and G3), it explains itself in one line, and the group still sees the fair plan. A PERSON trails far behind where their SCORE is less than half the average of the others: a SETTING, with that default. Whether the same PERSON loses every choice across the TRIP (G3) comes with VARIANTs, later.
+**Decided: A.** It is what the foundation says (G1 and G3), it explains itself in one line, and the group still sees the fair plan. A PERSON trails far behind where their SCORE is less than half the average of the others: a SETTING, with that default. Whether the same PERSON loses every choice across the TRIP (G3) comes with VARIANTs, later.
 
 ### 4. Does a better plan beat a safer one?
 
