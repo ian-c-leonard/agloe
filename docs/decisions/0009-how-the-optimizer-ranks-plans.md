@@ -1,6 +1,6 @@
 # 0009. How the OPTIMIZER ranks the plans that work
 
-- **Status:** Proposed. The questions below wait for an answer. Question 1 is under discussion: people give rankings and choices, never numbers.
+- **Status:** Proposed. The questions below wait for an answer. Question 1 is decided: people give rankings and choices, never numbers, and the OPTIMIZER asks only where they leave the plan open.
 - **Date:** 2026-12-03
 - **Decided by:** Ian Leonard
 
@@ -63,7 +63,7 @@ This is how the COMPILER already treats a FACT that nobody knows: it does not gu
 - **A. Consider every set of weights that agrees with the answers.** A plan is first for sure where it wins under all of them. Where it does not, the report names the question that would decide, and still shows a plan first: the one whose worst shortfall, over all agreeing weights, is smallest.
 - **B. Turn the ranking into one fixed set of weights,** by rank-order centroid: three WANTs get 61, 28 and 11 out of 100. It is simpler, and it is the middle of all the weights that agree with a ranking. But it decides Sam's evening for Sam, without saying that it guessed.
 
-**Recommendation: A.** It never claims to know more about a PERSON than they have said, and it asks only the questions that change the plan. Each PERSON's weights add up to the same total, so everybody counts the same in the group, however many WANTs they wrote down. Where a single number is needed for display, such as the tables below, the middle weights of option B are used, and the report says so.
+**Decided: A.** It never claims to know more about a PERSON than they have said, and it asks only the questions that change the plan. The questions it asks are choices between two concrete plans, for one PERSON. Each PERSON's weights add up to the same total, so everybody counts the same in the group, however many WANTs they wrote down. Where a single number is needed for display, such as the tables below, the middle weights of option B are used, and the report says so.
 
 ### 2. Does how well a must is met count?
 
