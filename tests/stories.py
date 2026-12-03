@@ -221,11 +221,12 @@ def booking(
     covers: Document = {"option": option, "covers": list(persons)}
     if paid is not None:
         amount, currency = paid.split()
-        covers["paid"] = {"amount": amount, "currency": currency}
+        payment: Document = {"amount": amount, "currency": currency}
         if budget is not None:
-            covers["paid"]["budget"] = budget
+            payment["budget"] = budget
         if by is not None:
-            covers["paid"]["by"] = by
+            payment["by"] = by
+        covers["paid"] = [payment]
     if payments:
         parts: list[Document] = []
         for written, source in payments:

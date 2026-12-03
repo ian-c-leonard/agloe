@@ -204,7 +204,7 @@ def test_a_time_of_a_term_is_a_real_time() -> None:
 
 def test_cancelling_can_cost_more_than_the_booking_paid_and_in_another_currency() -> None:
     document = a_night(term([("250.00", "EUR")]))
-    document["facts"][3]["booking"]["paid"] = {"amount": "189.00", "currency": "USD"}
+    document["facts"][3]["booking"]["paid"] = [{"amount": "189.00", "currency": "USD"}]
     assert load(document)
 
 

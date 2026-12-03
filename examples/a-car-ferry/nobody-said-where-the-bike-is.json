@@ -47,8 +47,8 @@
     { "id": "ferry-needs-a-bike-ticket", "option": "ferry", "needs_right_for": { "object": "bike", "needed": true } },
     { "id": "afternoon-needs-a-bike-ticket", "option": "afternoon-ferry", "needs_right_for": { "object": "bike", "needed": true } },
     { "id": "every-ticket-for-the-bike", "complete": { "needs_right_for": "bike" } },
-    { "id": "ferry-ticket", "booking": { "option": "ferry", "covers": ["alex"], "paid": { "amount": "19.00", "currency": "USD", "budget": "trip-money" } } },
-    { "id": "afternoon-ticket", "booking": { "option": "afternoon-ferry", "covers": ["sam"], "paid": { "amount": "19.00", "currency": "USD", "budget": "trip-money" } } },
+    { "id": "ferry-ticket", "booking": { "option": "ferry", "covers": ["alex"], "paid": [{ "amount": "19.00", "currency": "USD", "budget": "trip-money" }] } },
+    { "id": "afternoon-ticket", "booking": { "option": "afternoon-ferry", "covers": ["sam"], "paid": [{ "amount": "19.00", "currency": "USD", "budget": "trip-money" }] } },
     { "id": "car-deck", "offer": { "option": "ferry", "places": 3, "for_objects": ["car"], "prices": [{ "amount": "90.00", "currency": "USD" }] } },
     { "id": "bike-rack", "offer": { "option": "ferry", "places": 4, "for_objects": ["bike"], "prices": [{ "amount": "10.00", "currency": "USD" }] } },
     { "id": "afternoon-bike-rack", "offer": { "option": "afternoon-ferry", "places": 4, "for_objects": ["bike"], "prices": [{ "amount": "10.00", "currency": "USD" }] } }
