@@ -1,6 +1,6 @@
 # 0009. How the OPTIMIZER ranks the plans that work
 
-- **Status:** Proposed. The questions below wait for an answer. Question 1 is decided: people give rankings and choices, never numbers, and the OPTIMIZER asks only where they leave the plan open.
+- **Status:** Proposed. The questions below wait for an answer. Questions 1 and 2 are decided: people give rankings and choices, never numbers, and the OPTIMIZER asks only where they leave the plan open.
 - **Date:** 2026-12-03
 - **Decided by:** Ian Leonard
 
@@ -72,7 +72,7 @@ Jo must hear blues. The tavern's trio is a 3 and the club is a 9. Both meet the 
 - **A. Yes.** Every WANT a PERSON holds, a must or not, has a place in their ranking, and its points count by how well the plan delivers it. A must also has to be met for the plan to work at all.
 - **B. No.** A must is met or not, and its points go only to preferences. Then the OPTIMIZER has no reason to send Jo to the club: Plan T and Plan C would tie for Jo.
 
-**Recommendation: A.** Under it, with Alex ranking the view above the pizza, Sam the blues above the pizza, and Jo the blues above staying low, and shown with the middle weights (75 and 25 out of 100 for two WANTs):
+**Decided: A.** Under it, with Alex ranking the view above the pizza, Sam the blues above the pizza, and Jo the blues above staying low, and shown with the middle weights (75 and 25 out of 100 for two WANTs):
 
 | | Plan T | Plan C |
 |---|---|---|
