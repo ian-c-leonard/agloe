@@ -1,0 +1,147 @@
+# 0009. How the OPTIMIZER ranks the plans that work
+
+- **Status:** Proposed. Six questions below wait for an answer.
+- **Date:** 2026-12-03
+- **Decided by:** Ian Leonard
+
+## Context
+
+Release 0.2 adds the OPTIMIZER: it ranks the FEASIBLE ITINERARIES of a TRIP by SCORE, and shows each PERSON's SCORE beside the total ([roadmap](../ROADMAP.md), [foundation](../../spec/foundation.md) G1 to G5). The COMPILER already finds a plan that works, and picks the one it shows by a fixed rule that asks for the fewest things to happen ([rules](../../spec/rules.md), "Which ITINERARY is shown"). Nothing in that rule asks what anybody would like.
+
+The format today holds musts and must-nots only. A holder's DEGREE OF WANT is +10, 0 or −10, and a FACT says how well an OPTION delivers a WANT, from 0 to 10. The foundation says that preferences come from each PERSON's ranking of their own WANTs, turned into numbers by a fixed rule, rank-order centroid weights (C2). It says that one OPTION delivers a WANT at most once for a holder (C4), that a dislike counts whenever its holder takes part (C7), and that money, time and risk become WANTs too (G2). None of this is built.
+
+This record proposes how the ranking works, so that the rules, the reference checker and the CP-SAT model can follow in thin slices. Six choices change what a traveler sees, and they are put as questions.
+
+## The example
+
+The FILE for three travelers on the home page ([`pages/files/three-travelers.json`](../../pages/files/three-travelers.json)) is one evening in Chicago:
+
+- Alex must see a view from high up and must eat deep-dish pizza.
+- Sam must eat deep-dish pizza and must hear live blues.
+- Jo must hear live blues and must not go anywhere high up.
+
+The FACTs say how well each place delivers: the Skydeck is a 10 for the view, the rooftop bar a 6 for the view and a 7 for blues, the pizzeria a 9 for deep-dish, the tavern's trio a 3 for blues, and the blues club a 9.
+
+Two plans work:
+
+- **Plan T.** Alex and Sam eat at the pizzeria and go on to the rooftop. Jo eats at the tavern and hears the trio. This is the plan the COMPILER shows today.
+- **Plan C.** Alex eats at the pizzeria and goes up the Skydeck. Sam eats at the pizzeria and goes to the blues club. Jo goes to the blues club too.
+
+Everybody would say Plan C is better. Jo hears a 9 instead of a 3, and Alex gets the real view. The OPTIMIZER exists to say so, and to show why.
+
+## What the foundation already settles
+
+These follow from the foundation as written, and the proposal keeps them.
+
+- **Only plans that work are ranked.** The OPTIMIZER ranks FEASIBLE ITINERARIES: plans that work however the unknown FACTs turn out. An INFEASIBLE or UNDETERMINED report has no ranking.
+- **A WANT counts once for each holder.** Where Sam hears blues on the rooftop (7) and at the club (9), Sam's blues counts at 9, not 16. Where Jo is somewhere high up twice, the dislike counts once, at the worse of the two. A WANT that repeats, such as dinner each night, is already one WANT for each night.
+- **A dislike cannot be dodged.** Where Jo takes part in an OPTION that is high up, for any reason, it counts against Jo.
+- **Every ranking shows each PERSON's SCORE beside the total**, so nobody's loss hides in a sum.
+
+## Questions
+
+### 1. How does a PERSON's ranking become numbers?
+
+Each PERSON puts their WANTs in order, most important first. A fixed rule turns the order into weights.
+
+- **A. Each PERSON shares out 100 points by their ranking.** Rank-order centroid gives the shares: one WANT gets 100; two get 75 and 25; three get 61, 28 and 11; four get 52, 27, 15 and 6. Each share is rounded to whole points so that they add up to exactly 100. A WANT's points times how well the plan delivers it, out of 10, is what it adds to the PERSON's SCORE, and a dislike subtracts. Each PERSON's SCORE is then out of 100, and so everybody counts the same in the total, however many WANTs they wrote down.
+- **B. The ranking becomes a DEGREE OF WANT from 1 to 9,** as the foundation now words it: the same weights, scaled so that the top WANT is 9, and rounded. With ten WANTs, the shares 29, 19, 14, 11, 9, 7, 5, 3, 2 and 1 become 9, 6, 4, 3, 3, 2, 1, 1, 1 and 0: the bottom WANTs merge, and the last one vanishes. A PERSON with twenty WANTs also has far more weight in the total than a PERSON with two.
+- **C. People type a number from 1 to 9 themselves.** Simple, and the numbers drift: everything ends up a 7, and one PERSON's 7 is not another's.
+
+**Recommendation: A.** It keeps the foundation's rule for turning a ranking into weights, and drops only the rounding to 1 to 9. The words would change from "a DEGREE OF WANT from 1 to 9" to "a share of the PERSON's 100 points". Musts and must-nots stay as they are.
+
+### 2. Does how well a must is met count?
+
+Jo must hear blues. The tavern's trio is a 3 and the club is a 9. Both meet the must.
+
+- **A. Yes.** Every WANT a PERSON holds, a must or not, has a place in their ranking, and its points count by how well the plan delivers it. A must also has to be met for the plan to work at all.
+- **B. No.** A must is met or not, and its points go only to preferences. Then the OPTIMIZER has no reason to send Jo to the club: Plan T and Plan C would tie for Jo.
+
+**Recommendation: A.** Under it, with Alex ranking the view above the pizza, Sam the blues above the pizza, and Jo the blues above staying low:
+
+| | Plan T | Plan C |
+|---|---|---|
+| Alex (view 75, pizza 25) | 45 + 22.5 = 67.5 | 75 + 22.5 = 97.5 |
+| Sam (blues 75, pizza 25) | 52.5 + 22.5 = 75 | 67.5 + 22.5 = 90 |
+| Jo (blues 75, no heights −25) | 22.5 + 0 = 22.5 | 67.5 + 0 = 67.5 |
+| Total | 165 | 255 |
+
+Plan C ranks first, and the ranking shows that Plan T leaves Jo far behind. The vocabulary's SCORE already counts musts this way: it multiplies every DEGREE OF WANT, including +10, by how well the plan delivers.
+
+### 3. How are the PERSONs' SCOREs combined?
+
+Take two other plans for a group of three, with each PERSON's SCORE out of 100:
+
+| | Plan X | Plan Y |
+|---|---|---|
+| Alex | 95 | 65 |
+| Sam | 90 | 65 |
+| Jo | 10 | 60 |
+| Total | 195 | 190 |
+
+- **A. Rank by the total, flag the unfair plan, and show the best fair one beside it.** Plan X ranks first, with a flag that Jo trails far behind. Because it is flagged, the ranking also shows the best plan that is not: Plan Y. The group sees both and decides.
+- **B. Rank by the worst-off PERSON first.** Plan Y ranks first, because Jo's 60 beats Jo's 10. One unhappy PERSON can outweigh large gains for everybody else.
+- **C. Rank by the product of the SCOREs.** This leans toward balanced plans without a hard rule. It is harder to explain, and a dislike can make a SCORE negative, where a product means nothing.
+
+**Recommendation: A.** It is what the foundation says (G1 and G3), it explains itself in one line, and the group still sees the fair plan. A PERSON trails far behind where their SCORE is less than half the average of the others: a SETTING, with that default. Whether the same PERSON loses every choice across the TRIP (G3) comes with VARIANTs, later.
+
+### 4. Does a better plan beat a safer one?
+
+The fixed rule today shows a plan first if it cannot run late (it is ROBUST), and then one that buys nothing from an OFFER. Suppose the club's show needs a ticket that is only on OFFER, and the tavern needs none.
+
+- **A. SCORE first.** Plan C ranks first, with its WARNING that the ticket is not bought yet. Safety and purchases break ties and show as marks beside each plan.
+- **B. Safety first.** Plan T ranks first because it buys nothing, and Plan C comes second whatever its SCORE.
+
+**Recommendation: A.** Buying a ticket is a normal part of planning, not a risk. A plan that can run late is shown with its WARNING. When risk matters to somebody, they will say so as a WANT (G2), ranked like anything else.
+
+### 5. What if nobody knows how well an OPTION delivers?
+
+Say Sam would also like a good cocktail, and nobody has said whether the rooftop serves cocktails.
+
+- **A. Rank by the SCORE the plan is sure of, and show what it could gain.** The rooftop counts as no cocktail, and the ranking says how much Sam's SCORE could rise if the rooftop serves cocktails. For a dislike it is the other way round: an OPTION that might be high up counts as high up for Jo. This matches how the COMPILER treats what nobody knows.
+- **B. Rank by the best case.** Every unknown turns out well. Plans full of unknowns rise to the top.
+- **C. Rank by the middle of the two.** It rests on a guess that nothing in the FILE supports.
+
+**Recommendation: A.** The ranking never promises more than the FILE supports, and the line beside it tells the agent what to find out next.
+
+### 6. Where does a traveler see the ranking?
+
+- **A. In the report of `agloe check`.** The plan it shows becomes the best one, and the report lists the next best below it, five by default. The MCP tool gives the same.
+- **B. In a command of its own, `agloe rank`.** `agloe check` keeps showing the plan with the fewest steps, and the ranking is asked for separately.
+
+**Recommendation: A.** One fixed rule decides which plan is shown, and "why does check show me the tavern when the club is better?" never comes up. The cost is that the expected reports of the examples change wherever how well a must is met differs between plans, such as the evening above.
+
+## Smaller choices
+
+These follow the recommendations above, and they are made this way unless Ian says otherwise.
+
+- **What counts as a different plan.** Two plans differ when different PERSONs take part in different OPTIONs, or share different places. Plans that differ only in start times, in WAYs or in who pays are one plan, shown by the fixed rule that exists today.
+- **Nothing needless.** A ranked plan holds no OPTION, and no PERSON in an OPTION, that could be taken out with the plan still working and its total no lower. That is the foundation's rule that an OPTION belongs only if something needs it (E7), and it keeps "Plan C plus a pointless walk" off the list.
+- **Ties.** Plans with the same total come in the order of the fixed rule that exists today, so the same FILE always gives the same ranking.
+- **WANTs that a PERSON has not ranked.** They share that PERSON's leftover points equally, as one tie at the bottom of the ranking, and the report adds a NOTE saying so. A PERSON who has ranked nothing has all their WANTs in one tie.
+- **WANTs about the whole ITINERARY,** such as a limit, ending at a PLACE or sharing a room, count as delivered at 10 where the plan keeps them and at 0 where it does not. They can then be preferences as well as musts.
+- **A search that stops at its limit.** The report says that the ranking is the best found so far and not proven best, the way UNDETERMINED says that the COMPILER could not finish.
+
+## How it would be built
+
+The order of [decision 0004](0004-rules-in-words-with-a-reference-checker.md) holds: the words in `spec/rules.md` first, then the reference checker, then the examples, then CP-SAT.
+
+- **The reference checker** already tries every ITINERARY of a small TRIP. It works out each one's SCORE and sorts. It defines the right ranking.
+- **The COMPILER** adds the total SCORE to its CP-SAT model as the thing to make largest, ahead of what the fixed rule counts today. For the next plan, it rules out the plans already ranked and asks again. It must give the same ranking as the reference checker on every example and on random small TRIPs.
+- **Points are whole numbers.** Shares are whole points and how well an OPTION delivers is a whole number out of 10, so every SCORE is exact, and the same FILE gives the same ranking on any machine.
+
+The slices, each working from FILE to report before the next:
+
+1. A PERSON's ranking in the format, and each PERSON's SCORE in the report for the plan it shows.
+2. The plan shown is the best by SCORE.
+3. The next best plans, with each PERSON's SCORE, the fairness flag and the best fair plan.
+4. Unknown delivery: the SCORE a plan is sure of, and what it could gain.
+5. Preferences about the whole ITINERARY.
+6. Money, time and risk as WANTs (G2).
+7. VARIANTs side by side (G5), the cost of change (G4) and repair (F4).
+
+## Consequences
+
+- The vocabulary, the foundation (C1, C2) and the rules change their words for preferences, once the questions are answered: a share of 100 points in place of a DEGREE OF WANT from 1 to 9.
+- The expected reports of the examples change where the best plan by SCORE is not the plan the fixed rule shows today.
+- The home page's two plans are scored by the new rule, and the page says so.
