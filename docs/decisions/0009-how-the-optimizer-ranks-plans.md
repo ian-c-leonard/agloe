@@ -1,6 +1,6 @@
 # 0009. How the OPTIMIZER ranks the plans that work
 
-- **Status:** Proposed. The questions below wait for an answer. Questions 1 to 3 are decided: people give rankings and choices, never numbers, and the OPTIMIZER asks only where they leave the plan open.
+- **Status:** Proposed. The questions below wait for an answer. Questions 1 to 4 are decided: people give rankings and choices, never numbers, and the OPTIMIZER asks only where they leave the plan open.
 - **Date:** 2026-12-03
 - **Decided by:** Ian Leonard
 
@@ -107,7 +107,7 @@ The fixed rule today shows a plan first if it cannot run late (it is ROBUST), an
 - **A. SCORE first.** Plan C ranks first, with its WARNING that the ticket is not bought yet. Safety and purchases break ties and show as marks beside each plan.
 - **B. Safety first.** Plan T ranks first because it buys nothing, and Plan C comes second whatever its SCORE.
 
-**Recommendation: A.** Buying a ticket is a normal part of planning, not a risk. A plan that can run late is shown with its WARNING. When risk matters to somebody, they will say so as a WANT (G2), ranked like anything else.
+**Decided: A.** Buying a ticket is a normal part of planning, not a risk. A plan that can run late is shown with its WARNING. When risk matters to somebody, they will say so as a WANT (G2), ranked like anything else.
 
 ### 5. What if nobody knows how well an OPTION delivers?
 
