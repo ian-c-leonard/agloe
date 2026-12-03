@@ -24,16 +24,20 @@ jobs:
       - run: uv run ruff check .
       - run: uv run pyright
 
-  # The tests are split into four parts of about the same length, and each part runs on
-  # every core of its machine. Every test runs once on each system.
+  # The tests of the view serve pages and drive a browser, and wait on them for a set time. They
+  # run one at a time, in a job of their own, so that no other test slows them down. The other
+  # tests are split into four parts of about the same length, by the times in .test_durations,
+  # and each part runs on every core of its machine. Every test runs once on each system.
+  # `uv run pytest --store-durations` writes the times afresh; a test missing from them counts
+  # as one of average length.
   tests:
-    name: ${{ matrix.os }} tests ${{ matrix.shard }}/4
+    name: ${{ matrix.os }} tests ${{ matrix.part }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        shard: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, view]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
@@ -43,9 +47,15 @@ jobs:
       - run: uv sync --locked
       # Some tests of the view drive its page in a real browser. They run on Linux, and are
       # skipped where no browser is installed.
-      - if: runner.os == 'Linux'
+      - if: runner.os == 'Linux' && matrix.part == 'view'
         run: uv run playwright install --with-deps --only-shell chromium
-      - run: uv run pytest --splits 4 --group ${{ matrix.shard }} -n auto --dist worksteal --durations=0
+      - if: matrix.part == 'view'
+        run: uv run pytest tests/test_view*.py
+      - if: matrix.part != 'view'
+        run: >-
+          uv run pytest --ignore-glob="tests/test_view*.py" --splits 4 --group ${{ matrix.part }}
+          --splitting-algorithm least_duration
+          -n auto --dist worksteal
 
   # Branch protection asks for one check on each system, by the name of the system. It passes
   # only when the lint and every part of the tests pass.
