@@ -12,4 +12,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0006](0006-the-view-is-a-page-that-a-local-command-serves.md) | The view is a page that a local command serves | Accepted |
 | [0007](0007-the-view-writes-a-decision-that-a-person-makes.md) | The view writes a DECISION that a person makes on the page | Accepted |
 | [0008](0008-an-agent-uses-the-command-line-or-mcp.md) | An agent uses the command line, or MCP tools that run it | Accepted |
-| [0009](0009-how-the-optimizer-ranks-plans.md) | How the OPTIMIZER ranks the plans that work | Proposed |
+| [0009](0009-how-the-optimizer-ranks-plans.md) | How the OPTIMIZER ranks the plans that work | Accepted |

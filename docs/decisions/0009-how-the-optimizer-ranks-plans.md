@@ -1,6 +1,6 @@
 # 0009. How the OPTIMIZER ranks the plans that work
 
-- **Status:** Proposed. The questions below wait for an answer. Questions 1 to 5 are decided: people give rankings and choices, never numbers, and the OPTIMIZER asks only where they leave the plan open.
+- **Status:** Accepted
 - **Date:** 2026-12-03
 - **Decided by:** Ian Leonard
 
@@ -10,7 +10,7 @@ Release 0.2 adds the OPTIMIZER: it ranks the FEASIBLE ITINERARIES of a TRIP by S
 
 The format today holds musts and must-nots only. A holder's DEGREE OF WANT is +10, 0 or −10, and a FACT says how well an OPTION delivers a WANT, from 0 to 10. The foundation says that preferences come from each PERSON's ranking of their own WANTs, turned into numbers by a fixed rule, rank-order centroid weights (C2). It says that one OPTION delivers a WANT at most once for a holder (C4), that a dislike counts whenever its holder takes part (C7), and that money, time and risk become WANTs too (G2). None of this is built.
 
-This record proposes how the ranking works, so that the rules, the reference checker and the CP-SAT model can follow in thin slices. Six choices change what a traveler sees, and they are put as questions.
+This record says how the ranking works, so that the rules, the reference checker and the CP-SAT model can follow in thin slices. Six choices change what a traveler sees. Each is set out below with its options and the one chosen.
 
 ## The example
 
@@ -38,7 +38,7 @@ These follow from the foundation as written, and the proposal keeps them.
 - **A dislike cannot be dodged.** Where Jo takes part in an OPTION that is high up, for any reason, it counts against Jo.
 - **Every ranking shows each PERSON's SCORE beside the total**, so nobody's loss hides in a sum.
 
-## Questions
+## Choices
 
 ### 1. How do PERSONs say how much they want things?
 
@@ -121,18 +121,18 @@ Say Sam would also like a good cocktail, and nobody has said whether the rooftop
 
 ### 6. Where does a traveler see the ranking?
 
-- **A. In the report of `agloe check`.** The plan it shows becomes the best one, and the report lists the next best below it, five by default. The MCP tool gives the same.
-- **B. In a command of its own, `agloe rank`.** `agloe check` keeps showing the plan with the fewest steps, and the ranking is asked for separately.
+- **A. In the report of `agloe check`.** The plan it shows becomes the best one, and the report lists the next best below it.
+- **B. In a command of its own, `agloe optimize`.** `agloe check` stays the COMPILER and keeps showing a plan that works, chosen by its fixed rule. Ranking is the OPTIMIZER's job, and it has its own command.
 
-**Recommendation: A.** One fixed rule decides which plan is shown, and "why does check show me the tavern when the club is better?" never comes up. The cost is that the expected reports of the examples change wherever how well a must is met differs between plans, such as the evening above.
+**Decided: B.** The foundation gives the two programs different questions. The COMPILER answers whether any plan works, and why not. The OPTIMIZER answers which of the plans that work is best. `agloe check` stays quick, and its reports and the examples of 0.1 do not change. Its report calls the plan it shows a plan that works, never the best plan. `agloe optimize` uses the COMPILER to check every plan it ranks, and then ranks them, flags an unfair plan and names the questions that would decide a close call. It takes longer because it does more. `agloe optimize --json` and an MCP tool `optimize` follow the shape of [decision 0008](0008-an-agent-uses-the-command-line-or-mcp.md).
 
 ## Smaller choices
 
-These follow the recommendations above, and they are made this way unless Ian says otherwise.
+These follow the decisions above, and they are made this way unless Ian says otherwise.
 
 - **What counts as a different plan.** Two plans differ when different PERSONs take part in different OPTIONs, or share different places. Plans that differ only in start times, in WAYs or in who pays are one plan, shown by the fixed rule that exists today.
 - **Nothing needless.** A ranked plan holds no OPTION, and no PERSON in an OPTION, that could be taken out with the plan still working and its total no lower. That is the foundation's rule that an OPTION belongs only if something needs it (E7), and it keeps "Plan C plus a pointless walk" off the list.
-- **Ties.** Plans with the same total come in the order of the fixed rule that exists today, so the same FILE always gives the same ranking.
+- **Ties.** Plans with the same total come in the order of the COMPILER's fixed rule, so the same FILE always gives the same ranking.
 - **WANTs that a PERSON has not ranked.** They count as one tie at the bottom of that PERSON's ranking, and the report adds a NOTE saying so. A PERSON who has ranked nothing has all their WANTs in one tie.
 - **WANTs about the whole ITINERARY,** such as a limit, ending at a PLACE or sharing a room, count as delivered at 10 where the plan keeps them and at 0 where it does not. They can then be preferences as well as musts.
 - **A search that stops at its limit.** The report says that the ranking is the best found so far and not proven best, the way UNDETERMINED says that the COMPILER could not finish.
@@ -142,13 +142,13 @@ These follow the recommendations above, and they are made this way unless Ian sa
 The order of [decision 0004](0004-rules-in-words-with-a-reference-checker.md) holds: the words in `spec/rules.md` first, then the reference checker, then the examples, then CP-SAT.
 
 - **The reference checker** already tries every ITINERARY of a small TRIP. It works out each one's SCORE and sorts. It defines the right ranking.
-- **The COMPILER** adds the total SCORE to its CP-SAT model as the thing to make largest, ahead of what the fixed rule counts today. For the next plan, it rules out the plans already ranked and asks again. It must give the same ranking as the reference checker on every example and on random small TRIPs.
+- **The fast OPTIMIZER** builds on the COMPILER's CP-SAT model and adds the total SCORE as the thing to make largest, ahead of what the fixed rule counts. For the next plan, it rules out the plans already ranked and asks again. It must give the same ranking as the reference checker on every example and on random small TRIPs.
 - **Exact answers.** Whether a plan wins under every agreeing set of weights, and which plan has the smallest worst shortfall, are linear questions over whole numbers and fractions. The reference checker answers them exactly, so the same FILE gives the same ranking on any machine.
 
 The slices, each working from FILE to report before the next:
 
-1. A PERSON's ranking and choices in the format, and each PERSON's SCORE in the report for the plan it shows.
-2. The plan shown is the best by SCORE.
+1. A PERSON's ranking and choices in the format, and `agloe optimize` showing the best plan by SCORE, with each PERSON's SCORE.
+2. Close calls: the plan with the smallest worst shortfall, and the question that would decide.
 3. The next best plans, with each PERSON's SCORE, the fairness flag and the best fair plan.
 4. Unknown delivery: the SCORE a plan is sure of, and what it could gain.
 5. Preferences about the whole ITINERARY.
@@ -157,6 +157,7 @@ The slices, each working from FILE to report before the next:
 
 ## Consequences
 
-- The vocabulary, the foundation (C1, C2) and the rules change their words for preferences, once the questions are answered: a share of 100 points in place of a DEGREE OF WANT from 1 to 9.
-- The expected reports of the examples change where the best plan by SCORE is not the plan the fixed rule shows today.
+- The vocabulary, the foundation (C1, C2) and the rules change their words for preferences: a PERSON gives a ranking and choices between plans, never a DEGREE OF WANT from 1 to 9.
+- `agloe check`, its reports and the examples of 0.1 stay as they are, apart from calling the plan shown a plan that works.
+- The FILE gains two kinds of record of a PERSON's own: a ranking, and a choice between two plans.
 - The home page's two plans are scored by the new rule, and the page says so.
