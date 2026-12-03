@@ -223,6 +223,9 @@ def test_every_example_is_sent_as_a_trip_that_a_page_can_draw(path: Path) -> Non
         assert (None if rights["needs"] is None else rights["needs"]["needed"]) is needed
         assert [booking["id"] for booking in rights["bookings"]] == [fact.id for fact in bookings]
         for booking, fact in zip(rights["bookings"], bookings, strict=True):
+            # Its OPTIONs in the FILE's order: this one among them.
+            named = [option["option"] for option in booking["options"]]
+            assert named == [each.id for each in file.options if each.id in fact.options]
             assert booking["paid"] == (
                 None
                 if fact.paid is None
@@ -695,6 +698,8 @@ def test_the_rights_to_each_option_are_sent_as_far_as_the_file_says() -> None:
         "bookings": [
             {
                 "id": "alex-skydeck-ticket",
+                # Its OPTIONs, with the name of each in a list: this one alone.
+                "options": [{"option": "skydeck", "name": "Skydeck visit"}],
                 "covers": ["alex"],
                 # The OBJECTs it covers: none.
                 "objects": [],
@@ -2309,6 +2314,7 @@ RIGHTS: dict[str, Any] = {
     "bookings": [
         {
             "id": "room",
+            "options": [{"option": "night", "name": "night"}],
             "covers": ["alex"],
             "objects": [],
             "names": {"alex": "alex"},
@@ -3089,6 +3095,16 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
     "two caps in one currency": _budget(
         caps=[BUDGET["caps"][0], {**BUDGET["caps"][0], "id": "pot-cap-2"}]
     ),
+    "a booking that names no option": _booking(options=[]),
+    "a booking that does not name its own option": _booking(
+        options=[{"option": "breakfast", "name": "breakfast"}]
+    ),
+    "a booking that names an option twice": _booking(
+        options=[{"option": "night", "name": "night"}, {"option": "night", "name": "night"}]
+    ),
+    "a booking that names an option the trip does not have": _booking(
+        options=[{"option": "night", "name": "night"}, {"option": "lunch", "name": "lunch"}]
+    ),
     "a payment that is a number": _paid_is(120),
     "one payment that is not in a list": _paid_is(PAID),
     "a list of no payments": _paid_is([]),
@@ -3398,3 +3414,18 @@ def test_what_a_page_cannot_draw_is_no_trip(change: Callable[[Trip], None]) -> N
 @pytest.mark.parametrize("other", [None, [], "trip", 3, True, {}])
 def test_what_is_no_record_is_no_trip(other: object) -> None:
     assert not holds(other)
+
+
+def test_a_booking_for_several_options_is_sent_the_same_under_each() -> None:
+    """Alex's stay of two nights is one BOOKING, under each night."""
+    sent = drawn(EXAMPLES / "a-weekend-stay" / "the-stay-is-booked.json")
+    friday, saturday = sent["rights"]
+    assert friday["bookings"] == saturday["bookings"]
+    assert friday["bookings"][0]["options"] == [
+        {"option": "friday-night", "name": "Friday night at the hotel"},
+        {"option": "saturday-night", "name": "Saturday night at the hotel"},
+    ]
+    assert holds(sent)
+    # Under one night it may not say another thing than under the other.
+    saturday["bookings"][0] = {**saturday["bookings"][0], "covers": [], "objects": []}
+    assert not holds(sent)

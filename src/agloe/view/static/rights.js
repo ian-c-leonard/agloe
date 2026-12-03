@@ -125,6 +125,9 @@ export function rights(trip, report = null, stated = null) {
   const uses = usesIn(report);
   const pots = new Map(trip.budgets.map((each) => [each.id, each.name]));
   const capped = trip.budgets.some((budget) => budget.caps.length > 0);
+  // The OPTIONs of a BOOKING that names several, as the report names them: it is one
+  // purchase for all of them.
+  const forAll = (booking) => (booking.options.length > 1 ? ` for ${listed(booking.options.map((each) => each.name))}` : "");
   // What a BOOKING paid, as the report words it. Where the FILE has a cap, a BOOKING that
   // states no payment says so: then no cap can be shown to hold.
   const paymentOf = (booking) => {
@@ -183,7 +186,7 @@ export function rights(trip, report = null, stated = null) {
         return {
           id: booking.id,
           name: booking.id,
-          says: `a BOOKING that covers ${called([...booking.covers, ...booking.objects])}${paymentOf(booking)}`,
+          says: `a BOOKING${forAll(booking)} that covers ${called([...booking.covers, ...booking.objects])}${paymentOf(booking)}`,
           // What it states for cancelling it and for changing it, as far as the FILE says.
           terms: termsOf(booking),
           // What the report says holds of those at the time now.

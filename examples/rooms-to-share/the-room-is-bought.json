@@ -22,7 +22,7 @@
     { "id": "night-length", "option": "night", "duration": "PT8H" },
     { "id": "night-arrival", "option": "night", "arrive_before_start": "PT0S" },
     { "id": "night-needs-a-room", "option": "night", "needs_right": true },
-    { "id": "the-room", "booking": { "option": "night", "covers": ["alex", "sam", "jo"], "paid": [{ "amount": "150.00", "currency": "USD", "budget": "alex-card" }, { "amount": "50.00", "currency": "USD", "budget": "sam-card" }] } }
+    { "id": "the-room", "booking": { "options": ["night"], "covers": ["alex", "sam", "jo"], "paid": [{ "amount": "150.00", "currency": "USD", "budget": "alex-card" }, { "amount": "50.00", "currency": "USD", "budget": "sam-card" }] } }
   ],
   "decisions": [
     { "id": "lock-night", "lock": "night", "persons": ["alex", "sam", "jo"] },

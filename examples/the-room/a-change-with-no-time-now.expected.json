@@ -87,7 +87,9 @@
       "at": "2027-05-11T12:00:00-05:00[America/Chicago]",
       "kind": "changing",
       "booking": "room",
-      "option": "night",
+      "options": [
+        "night"
+      ],
       "before": [],
       "from_then": [
         {
@@ -108,7 +110,9 @@
       "at": "2027-05-12T18:00:00-05:00[America/Chicago]",
       "kind": "cancelling",
       "booking": "room",
-      "option": "night",
+      "options": [
+        "night"
+      ],
       "before": [],
       "from_then": [
         {
@@ -129,7 +133,9 @@
   "cancelling_at_any_time": [
     {
       "booking": "skydeck-ticket",
-      "option": "skydeck",
+      "options": [
+        "skydeck"
+      ],
       "costs": [
         {
           "amount": "32.00",
@@ -141,7 +147,9 @@
   "changing_at_any_time": [
     {
       "booking": "skydeck-ticket",
-      "option": "skydeck",
+      "options": [
+        "skydeck"
+      ],
       "costs": [
         {
           "amount": "5.00",

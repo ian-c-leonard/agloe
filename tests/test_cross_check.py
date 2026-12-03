@@ -185,14 +185,17 @@ def random_trip(
     if with_times and rng.random() < with_times:
         decisions.append(at_the_end(rng))
     if with_rights:
-        for option in options:
+        for place, option in enumerate(options):
             id = option["id"]
             stated = rng.choice([needs_right(id), needs_right(id), needs_no_right(id), None])
             if stated is not None:
                 facts.append(stated)
             for number in range(rng.choice([0, 1, 1, 2])):
                 covered = rng.sample(persons, rng.randrange(1, len(persons) + 1))
-                facts.append(booking(id, *covered, id=f"{id}-booking-{number}"))
+                # A second BOOKING is for the next OPTION too: one purchase for both.
+                also = [options[(place + 1) % len(options)]["id"]] if number else []
+                also = [each for each in also if each != id]
+                facts.append(booking(id, *covered, id=f"{id}-booking-{number}", also=also))
             offers = [f"{id}-offer-{number}" for number in range(rng.choice([0, 0, 0, 1, 1, 2]))]
             prices = ["10.00 USD", "10.00 USD", "10.00 USD", None, "5.00 EUR", "0 USD"]
             facts += [

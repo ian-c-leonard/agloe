@@ -842,7 +842,7 @@ def test_the_places_that_could_not_wait_are_bookings_at_the_later_time() -> None
     assert now is not None and now.at == instant(FRIDAY)
     made = [fact for fact in later.facts if fact not in file.facts and not isinstance(fact, Now)]
     paid = (Payment(TEN, "money"),)
-    assert made == [Booking("(the place of visit-offer for sam)", "visit", ("sam",), paid)]
+    assert made == [Booking("(the place of visit-offer for sam)", ("visit",), ("sam",), paid)]
     assert later.expired == {"visit-offer"}
     # The plan works then as it works now, at the limit: four hours.
     unknown = Unknown("duration", "visit")

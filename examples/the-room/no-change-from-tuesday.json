@@ -26,7 +26,7 @@
     { "id": "night-length", "option": "night", "duration": "PT8H" },
     { "id": "night-arrival", "option": "night", "arrive_before_start": "PT0S" },
     { "id": "night-needs-a-room", "option": "night", "needs_right": true },
-    { "id": "room", "booking": { "option": "night", "covers": ["alex"], "cancelling": [{ "costs": [{ "amount": "0.00", "currency": "USD" }] }, { "from": "2027-05-12T18:00:00-05:00[America/Chicago]", "costs": [{ "amount": "189.00", "currency": "USD" }] }], "changing": [{ "costs": [{ "amount": "0.00", "currency": "USD" }] }, { "from": "2027-05-11T12:00:00-05:00[America/Chicago]", "accepted": false }] } },
+    { "id": "room", "booking": { "options": ["night"], "covers": ["alex"], "cancelling": [{ "costs": [{ "amount": "0.00", "currency": "USD" }] }, { "from": "2027-05-12T18:00:00-05:00[America/Chicago]", "costs": [{ "amount": "189.00", "currency": "USD" }] }], "changing": [{ "costs": [{ "amount": "0.00", "currency": "USD" }] }, { "from": "2027-05-11T12:00:00-05:00[America/Chicago]", "accepted": false }] } },
     { "id": "breakfast-time", "option": "breakfast", "starts_at": "2027-05-15T08:00:00-05:00[America/Chicago]" },
     { "id": "breakfast-length", "option": "breakfast", "duration": "PT45M" },
     { "id": "breakfast-arrival", "option": "breakfast", "arrive_before_start": "PT0S" },
@@ -35,7 +35,7 @@
     { "id": "skydeck-length", "option": "skydeck", "duration": "PT1H30M" },
     { "id": "skydeck-arrival", "option": "skydeck", "arrive_before_start": "PT0S" },
     { "id": "skydeck-needs-a-ticket", "option": "skydeck", "needs_right": true },
-    { "id": "skydeck-ticket", "booking": { "option": "skydeck", "covers": ["alex"], "cancelling": [{ "costs": [{ "amount": "32.00", "currency": "USD" }] }] } },
+    { "id": "skydeck-ticket", "booking": { "options": ["skydeck"], "covers": ["alex"], "cancelling": [{ "costs": [{ "amount": "32.00", "currency": "USD" }] }] } },
     { "id": "walk-to-hotel-length", "way": "walk-to-hotel", "duration": "PT25M" },
     { "id": "walk-to-tower-length", "way": "walk-to-tower", "duration": "PT15M" },
     { "id": "today", "now": "2027-05-10T09:00:00-05:00[America/Chicago]" }

@@ -48,7 +48,7 @@ def a_night(
 
     ``others`` are more FACTs: they come after the BOOKING for the room.
     """
-    room: Document = {"option": "night", "covers": ["alex"]}
+    room: Document = {"options": ["night"], "covers": ["alex"]}
     if terms:
         room["cancelling"] = list(terms)
     facts = [
@@ -73,7 +73,7 @@ def a_night(
 
 def a_ticket(id: str, *terms: Document) -> Document:
     """One more BOOKING for the night, with its own terms."""
-    held: Document = {"option": "night", "covers": ["alex"]}
+    held: Document = {"options": ["night"], "covers": ["alex"]}
     if terms:
         held["cancelling"] = list(terms)
     return {"id": id, "booking": held}
@@ -331,7 +331,7 @@ def test_a_term_with_no_cost_is_a_deadline_also_after_a_time_with_no_cost() -> N
         "at": WEDNESDAY,
         "kind": "cancelling",
         "booking": "room",
-        "option": "night",
+        "options": ["night"],
         "before": None,
         "from_then": None,
         "change": "not stated before or from then",
@@ -520,10 +520,14 @@ def test_three_kinds_of_terms_with_no_time_now_have_three_reports() -> None:
     free, kept, late = a_night(term(FREE)), a_night(term(ALL)), a_night(term(ALL, WEDNESDAY))
     assert len({words(free), words(kept), words(late)}) == 3
     assert as_json(free)["cancelling_at_any_time"] == [
-        {"booking": "room", "option": "night", "costs": []}
+        {"booking": "room", "options": ["night"], "costs": []}
     ]
     assert as_json(kept)["cancelling_at_any_time"] == [
-        {"booking": "room", "option": "night", "costs": [{"amount": "189.00", "currency": "USD"}]}
+        {
+            "booking": "room",
+            "options": ["night"],
+            "costs": [{"amount": "189.00", "currency": "USD"}],
+        }
     ]
     assert "cancelling_at_any_time" not in as_json(late)
     # With a time now, the costs now say it.
@@ -848,7 +852,7 @@ def test_the_report_as_json_has_the_time_now_and_the_deadlines() -> None:
             "at": TUESDAY,
             "kind": "cancelling",
             "booking": "room",
-            "option": "night",
+            "options": ["night"],
             "before": [],
             "from_then": [{"amount": "50.00", "currency": "USD"}],
             "change": "rises",
@@ -859,7 +863,7 @@ def test_the_report_as_json_has_the_time_now_and_the_deadlines() -> None:
             "at": WEDNESDAY,
             "kind": "cancelling",
             "booking": "room",
-            "option": "night",
+            "options": ["night"],
             "before": [{"amount": "50.00", "currency": "USD"}],
             "from_then": [{"amount": "189.00", "currency": "USD"}],
             "change": "rises",
@@ -867,7 +871,7 @@ def test_the_report_as_json_has_the_time_now_and_the_deadlines() -> None:
             "first_term": False,
         },
     ]
-    assert out["cancelling_now"] == [{"booking": "room", "option": "night", "costs": []}]
+    assert out["cancelling_now"] == [{"booking": "room", "options": ["night"], "costs": []}]
     assert out["no_terms_for_cancelling"] == ["spare"]
 
 
@@ -881,7 +885,7 @@ def test_the_report_as_json_says_what_is_not_stated() -> None:
             "at": WEDNESDAY,
             "kind": "cancelling",
             "booking": "room",
-            "option": "night",
+            "options": ["night"],
             "before": [],
             "from_then": None,
             "change": "not stated from then",
@@ -893,7 +897,7 @@ def test_the_report_as_json_says_what_is_not_stated() -> None:
     assert late["deadlines"][0]["before"] is None
     assert late["deadlines"][0]["first_term"] is True
     assert late["deadlines"][0]["change"] == "not stated before"
-    assert late["cancelling_now"] == [{"booking": "room", "option": "night", "costs": None}]
+    assert late["cancelling_now"] == [{"booking": "room", "options": ["night"], "costs": None}]
     mixed = as_json(a_night(term([("5000", "AA-points")]), term([("100.00", "USD")], WEDNESDAY)))
     assert mixed["deadlines"][0]["change"] == "differs"
     assert mixed["deadlines"][0]["stake"] is None
