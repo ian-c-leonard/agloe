@@ -1,6 +1,6 @@
 # 0009. How the OPTIMIZER ranks the plans that work
 
-- **Status:** Proposed. Six questions below wait for an answer.
+- **Status:** Proposed. The questions below wait for an answer. Question 1 is under discussion: people give rankings and choices, never numbers.
 - **Date:** 2026-12-03
 - **Decided by:** Ian Leonard
 
@@ -40,15 +40,30 @@ These follow from the foundation as written, and the proposal keeps them.
 
 ## Questions
 
-### 1. How does a PERSON's ranking become numbers?
+### 1. How do PERSONs say how much they want things?
 
-Each PERSON puts their WANTs in order, most important first. A fixed rule turns the order into weights.
+Nobody types a number. People are poor at absolute scores: the numbers drift, everything ends up a 7, and one PERSON's 7 is not another's. They are good at choosing between two concrete things, which is how Beli builds a ranking of restaurants: "which did you like more, this or that?" A PERSON says how much they want things in two ways, and both are records of their own in the FILE:
 
-- **A. Each PERSON shares out 100 points by their ranking.** Rank-order centroid gives the shares: one WANT gets 100; two get 75 and 25; three get 61, 28 and 11; four get 52, 27, 15 and 6. Each share is rounded to whole points so that they add up to exactly 100. A WANT's points times how well the plan delivers it, out of 10, is what it adds to the PERSON's SCORE, and a dislike subtracts. Each PERSON's SCORE is then out of 100, and so everybody counts the same in the total, however many WANTs they wrote down.
-- **B. The ranking becomes a DEGREE OF WANT from 1 to 9,** as the foundation now words it: the same weights, scaled so that the top WANT is 9, and rounded. With ten WANTs, the shares 29, 19, 14, 11, 9, 7, 5, 3, 2 and 1 become 9, 6, 4, 3, 3, 2, 1, 1, 1 and 0: the bottom WANTs merge, and the last one vanishes. A PERSON with twenty WANTs also has far more weight in the total than a PERSON with two.
-- **C. People type a number from 1 to 9 themselves.** Simple, and the numbers drift: everything ends up a 7, and one PERSON's 7 is not another's.
+- **A ranking.** Their WANTs in order, most important first, with ties allowed. It can be partial, and it can be built by forced choice, one pair at a time, the way Beli places a new restaurant by halving the list.
+- **A choice between two plans, for them alone.** "Sam: the pizzeria with Alex, then the rooftop band, which is decent, with a view? Or eat on your own, then the club, where the band is great?" Each answer is dated, and a later answer about the same two plans replaces an earlier one.
 
-**Recommendation: A.** It keeps the foundation's rule for turning a ranking into weights, and drops only the rounding to 1 to 9. The words would change from "a DEGREE OF WANT from 1 to 9" to "a share of the PERSON's 100 points". Musts and must-nots stay as they are.
+How well an OPTION delivers a WANT stays a FACT that an agent writes first, from what it can find, with its source. People can correct it.
+
+**What the OPTIMIZER does with the answers.** A ranking gives order, not size. "Blues is everything to me" and "blues just edges out the pizza" are the same ranking. So the OPTIMIZER does not turn a ranking into one set of weights. It considers every set of weights that agrees with everything the PERSON has said, and asks whether a plan wins under all of them.
+
+Suppose Sam only would like the three things, and ranks them blues, then pizza, then the view. The rooftop band is a 7, the rooftop view a 6, the pizzeria a 9 and the club a 9. Plan P gives Sam pizza, the rooftop band and the view. Plan Q gives Sam the club and nothing else.
+
+- If blues matters a little more than the other two, Plan P wins: it gives Sam three good things.
+- If blues matters far more, Plan Q wins: a great band beats a decent one with extras.
+
+Both fit Sam's ranking. So the ranking alone does not settle it, and the report says so: Plans P and Q are close for Sam, and one question would decide it, the choice between the two evenings above. Once Sam answers, the ranking of plans is settled for Sam. Where a plan wins under every agreeing set of weights, it is first for sure, and nobody is asked anything.
+
+This is how the COMPILER already treats a FACT that nobody knows: it does not guess, and it names the question to ask. The method is established: preference elicitation by comparison questions, with minimax regret to choose while some answers are missing (Wang and Boutilier, 2003, which the foundation cites already for WANTs nobody has asked about).
+
+- **A. Consider every set of weights that agrees with the answers.** A plan is first for sure where it wins under all of them. Where it does not, the report names the question that would decide, and still shows a plan first: the one whose worst shortfall, over all agreeing weights, is smallest.
+- **B. Turn the ranking into one fixed set of weights,** by rank-order centroid: three WANTs get 61, 28 and 11 out of 100. It is simpler, and it is the middle of all the weights that agree with a ranking. But it decides Sam's evening for Sam, without saying that it guessed.
+
+**Recommendation: A.** It never claims to know more about a PERSON than they have said, and it asks only the questions that change the plan. Each PERSON's weights add up to the same total, so everybody counts the same in the group, however many WANTs they wrote down. Where a single number is needed for display, such as the tables below, the middle weights of option B are used, and the report says so.
 
 ### 2. Does how well a must is met count?
 
@@ -57,7 +72,7 @@ Jo must hear blues. The tavern's trio is a 3 and the club is a 9. Both meet the 
 - **A. Yes.** Every WANT a PERSON holds, a must or not, has a place in their ranking, and its points count by how well the plan delivers it. A must also has to be met for the plan to work at all.
 - **B. No.** A must is met or not, and its points go only to preferences. Then the OPTIMIZER has no reason to send Jo to the club: Plan T and Plan C would tie for Jo.
 
-**Recommendation: A.** Under it, with Alex ranking the view above the pizza, Sam the blues above the pizza, and Jo the blues above staying low:
+**Recommendation: A.** Under it, with Alex ranking the view above the pizza, Sam the blues above the pizza, and Jo the blues above staying low, and shown with the middle weights (75 and 25 out of 100 for two WANTs):
 
 | | Plan T | Plan C |
 |---|---|---|
@@ -118,7 +133,7 @@ These follow the recommendations above, and they are made this way unless Ian sa
 - **What counts as a different plan.** Two plans differ when different PERSONs take part in different OPTIONs, or share different places. Plans that differ only in start times, in WAYs or in who pays are one plan, shown by the fixed rule that exists today.
 - **Nothing needless.** A ranked plan holds no OPTION, and no PERSON in an OPTION, that could be taken out with the plan still working and its total no lower. That is the foundation's rule that an OPTION belongs only if something needs it (E7), and it keeps "Plan C plus a pointless walk" off the list.
 - **Ties.** Plans with the same total come in the order of the fixed rule that exists today, so the same FILE always gives the same ranking.
-- **WANTs that a PERSON has not ranked.** They share that PERSON's leftover points equally, as one tie at the bottom of the ranking, and the report adds a NOTE saying so. A PERSON who has ranked nothing has all their WANTs in one tie.
+- **WANTs that a PERSON has not ranked.** They count as one tie at the bottom of that PERSON's ranking, and the report adds a NOTE saying so. A PERSON who has ranked nothing has all their WANTs in one tie.
 - **WANTs about the whole ITINERARY,** such as a limit, ending at a PLACE or sharing a room, count as delivered at 10 where the plan keeps them and at 0 where it does not. They can then be preferences as well as musts.
 - **A search that stops at its limit.** The report says that the ranking is the best found so far and not proven best, the way UNDETERMINED says that the COMPILER could not finish.
 
@@ -128,11 +143,11 @@ The order of [decision 0004](0004-rules-in-words-with-a-reference-checker.md) ho
 
 - **The reference checker** already tries every ITINERARY of a small TRIP. It works out each one's SCORE and sorts. It defines the right ranking.
 - **The COMPILER** adds the total SCORE to its CP-SAT model as the thing to make largest, ahead of what the fixed rule counts today. For the next plan, it rules out the plans already ranked and asks again. It must give the same ranking as the reference checker on every example and on random small TRIPs.
-- **Points are whole numbers.** Shares are whole points and how well an OPTION delivers is a whole number out of 10, so every SCORE is exact, and the same FILE gives the same ranking on any machine.
+- **Exact answers.** Whether a plan wins under every agreeing set of weights, and which plan has the smallest worst shortfall, are linear questions over whole numbers and fractions. The reference checker answers them exactly, so the same FILE gives the same ranking on any machine.
 
 The slices, each working from FILE to report before the next:
 
-1. A PERSON's ranking in the format, and each PERSON's SCORE in the report for the plan it shows.
+1. A PERSON's ranking and choices in the format, and each PERSON's SCORE in the report for the plan it shows.
 2. The plan shown is the best by SCORE.
 3. The next best plans, with each PERSON's SCORE, the fairness flag and the best fair plan.
 4. Unknown delivery: the SCORE a plan is sure of, and what it could gain.
