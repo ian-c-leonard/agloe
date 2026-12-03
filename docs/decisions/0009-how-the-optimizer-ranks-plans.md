@@ -1,6 +1,6 @@
 # 0009. How the OPTIMIZER ranks the plans that work
 
-- **Status:** Proposed. The questions below wait for an answer. Questions 1 to 4 are decided: people give rankings and choices, never numbers, and the OPTIMIZER asks only where they leave the plan open.
+- **Status:** Proposed. The questions below wait for an answer. Questions 1 to 5 are decided: people give rankings and choices, never numbers, and the OPTIMIZER asks only where they leave the plan open.
 - **Date:** 2026-12-03
 - **Decided by:** Ian Leonard
 
@@ -117,7 +117,7 @@ Say Sam would also like a good cocktail, and nobody has said whether the rooftop
 - **B. Rank by the best case.** Every unknown turns out well. Plans full of unknowns rise to the top.
 - **C. Rank by the middle of the two.** It rests on a guess that nothing in the FILE supports.
 
-**Recommendation: A.** The ranking never promises more than the FILE supports, and the line beside it tells the agent what to find out next.
+**Decided: A.** The ranking never promises more than the FILE supports, and the line beside it tells the agent what to find out next.
 
 ### 6. Where does a traveler see the ranking?
 
