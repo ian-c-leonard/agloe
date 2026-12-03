@@ -13,7 +13,7 @@ Two commands are all you have:
 - `agloe schema` prints the JSON Schema that every FILE follows.
 - `agloe check FILE` checks a FILE and prints the report. Add `--json` for the report as JSON. Give `-` in place of `FILE` to read the FILE from standard input.
 
-Write only what the trip below says. Where it does not say something, leave it out rather than guess, and let the report tell you what it needs.
+Plan as a careful travel planner would. Write what the trip below says, and what any careful planner knows without asking, such as that a meal at the hotel needs no ticket. Keep a list of the FACTs that come from such knowledge rather than from the page. Where something is truly unknown, leave it out and let the report tell you what it needs.
 
 ## The trip
 

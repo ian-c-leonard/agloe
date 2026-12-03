@@ -1,14 +1,14 @@
 # What the test drive found
 
-0.1 is done when an AI agent plans the Chicago trip with the COMPILER alone. The agent gets [the one-page description](the-trip.md), `agloe schema` and `agloe check`, writes the FILE, reads the reports, and ends with a FEASIBLE TRIP. Two agents, each starting fresh, took that test. Neither read the source, the rules or the examples, and every check they ran was logged.
+0.1 is done when an AI agent plans the Chicago trip with the COMPILER alone. The agent gets [the one-page description](the-trip.md), `agloe schema` and `agloe check`, writes the FILE, reads the reports, and ends with a FEASIBLE TRIP. Three agents, each starting fresh, took that test. None read the source, the rules or the examples, and every check they ran was logged. The first two were told to write only what the page states and to leave the rest to the report. The third was told what the page now says: to write what the page states and what any careful planner knows without asking, and to leave out only what is truly unknown.
 
-Both ended with a FEASIBLE TRIP whose plan matches the page: Alex's Friday with the deep-dish dinner chosen because it is a must, the Skydeck for Alex and Sam while Jo is at the gallery talk, lunch for all three, Jo home by train, the Blue Line and the flight to Denver. Both reports show Sam's Skydeck ticket as still to buy, for 32 dollars from the trip budget, before the OFFER expires. Neither agent found an answer of the COMPILER that was wrong.
+All three ended with a FEASIBLE TRIP whose plan matches the page: Alex's Friday with the deep-dish dinner chosen because it is a must, the Skydeck for Alex and Sam while Jo is at the gallery talk, lunch for all three, Jo home by train, the Blue Line and the flight to Denver. Each report shows Sam's Skydeck ticket as still to buy, for 32 dollars from the trip budget, before the OFFER expires. No agent found an answer of the COMPILER that was wrong.
 
-But neither got there the way the page says to. The page says to leave out what it does not state and let the report say what it needs. Both agents found that a FILE which leaves things out gets no report at all, and that the only way forward was to guess the missing FACTs until the check finished. Each guessed about twenty, and each left out the trip's money cap. So the test is passed only in its letter. The findings below come in order of how much they cost the agents.
+But none got there without trouble, and none kept the trip's money cap. The first two guessed about twenty FACTs each until a check finished. The third wrote about as many from common knowledge, such as that lunch needs no ticket and has no access cutoff, and its first full check still gave no report in ten minutes: it had not known that an access cutoff the FILE leaves out is unknown, not none. Common knowledge has to be written down FACT by FACT, and every one left out costs search time with no message to say so. So the test is passed only in its letter. The findings below come in order of how much they cost the agents.
 
 ## 1. A FILE with many unknowns gets an answer but no report
 
-The first full FILE of each agent ran for 20 minutes and gave no report. Run again with `--answer-first`, the same FILE prints its answer within a second:
+The first full FILE of every agent ran for 10 to 20 minutes and gave no report, and so did several later ones. Run again with `--answer-first`, the same FILE prints its answer within a second:
 
 ```
 UNDETERMINED: the FILE does not say enough to tell.
@@ -31,43 +31,43 @@ Suggested fixes, for the thread that works on the answers and the report:
 
 ## 2. A money cap needs a price for every BOOKING
 
-The page gives Alex and Sam a trip budget of 600 dollars, and says that everything already bought is paid for, apart from Sam's Skydeck ticket. With the cap in the FILE, both agents got this:
+The page gives Alex and Sam a trip budget of 600 dollars, and says that everything already bought is paid for, apart from Sam's Skydeck ticket. With the cap in the FILE, every agent got this:
 
 ```
 The trip works if the FILE states what booking-art-visit paid and from which BUDGET and the FILE states what booking-boat-tour paid and from which BUDGET and ...
 ```
 
-for all seven BOOKINGs. A payment must state an amount, and the page gives none, so there is no way to say "paid already, not from this BUDGET". Both agents took the cap out of the FILE. The answer stays the same, because 32 dollars fits in 600, but the FILE no longer says what the page says. The wording also misleads a little: stating what a BOOKING paid makes the trip work only if the amounts fit in what the cap leaves, 568 dollars.
+for all seven BOOKINGs. A payment must state an amount, and the page gives none, so there is no way to say "paid already, not from this BUDGET". All three agents took the cap out of the FILE. The third first tried a made-up payment of 1 dollar for each BOOKING, with no BUDGET named: that gave FEASIBLE, and a report that printed "USD: 7 paid", a number nobody stated. The answer stays the same, because 32 dollars fits in 600, but the FILE no longer says what the page says. The wording also misleads a little: stating what a BOOKING paid makes the trip work only if the amounts fit in what the cap leaves, 568 dollars.
 
 Suggested fix: a way to state that a BOOKING was paid from no BUDGET of the FILE without stating the amount, or a way for a cap to say which BOOKINGs it covers. This is a change to the format, so it needs a decision.
 
 ## 3. The report asks for FACTs that the page leaves out, and gives no number
 
-These came up in both drives:
+These came up in every drive:
 
 - "Alex collects the suitcase from the luggage room is quick enough". In JSON the entry is `{"what": "duration", "option": "collect-suitcase", "at_most": null}`, so neither form says how quick. One agent wrote 5 minutes, the other 15.
 - "people need not be at Art Institute long before Art Institute visit starts", also with `"at_most": null`. With a window for the start in place of a set time, the same ask came as "people must be at Hotel 10 h 55 min or less before Alex collects the suitcase from the luggage room starts", which is the slack of that plan and means little to a person.
 - "nobody needs a right to take part in Friday breakfast at the hotel", for each meal.
 
-Each of these had to be stated OPTION by OPTION: one agent added 17 such FACTs, the other 12. The format has a FACT that a set is COMPLETE for many things, but none that says "no other OPTION needs a right" or "no other OPTION has an access cutoff".
+Each of these had to be stated OPTION by OPTION: the agents added 17, 12 and 11 such FACTs. Neither the schema nor the report says that a cutoff left out is unknown rather than none. The format has a FACT that a set is COMPLETE for many things, but none that says "no other OPTION needs a right" or "no other OPTION has an access cutoff".
 
 Suggested fixes: where the report asks that something be short enough, give the length that is enough, or say plainly that any length up to the plan's slack is. Consider a COMPLETE set for rights and one for access cutoffs, which would also remove most of the unknowns behind finding 1.
 
 ## 4. An OBJECT that is not handed over gets a long, hard message
 
-The page says the suitcase waits in the hotel's luggage room until Alex collects it and takes it to the flight. Neither agent knew that an OBJECT at a PLACE moves only through an OPTION that hands it over, and the report did not tell them. It said, among other cases:
+The page says the suitcase waits in the hotel's luggage room until Alex collects it and takes it to the flight. No agent knew at first that an OBJECT at a PLACE moves only through an OPTION that hands it over, and the report did not tell them. It said, among other cases:
 
 ```
 1. Flight to Denver does not carry Alex's suitcase and another transfer puts Alex's suitcase at hand for Flight to Denver, and leaves Alex's suitcase out of Flight to Denver if it refuses Alex's suitcase, and leaves Alex's suitcase away from whoever is in Flight to Denver if it needs a right for Alex's suitcase. ... These cases are not settled.
 ```
 
-Both agents added an OPTION in which Alex collects the suitcase. One then found, from the plan, that Sam was the one collecting it, and after a LOCK for Alex, that Alex collected it on Friday morning and carried it all day. Both were mistakes in the FILE, and the report was right to accept them, but nothing in it drew the eye to them.
+Every agent added an OPTION in which Alex collects the suitcase. For the third, the suitcase alone made one check run for five minutes, until it stated both sets of the suitcase COMPLETE. The first agent then found, from the plan, that Sam was the one collecting it, and after a LOCK for Alex, that Alex collected it on Friday morning and carried it all day. Both were mistakes in the FILE, and the report was right to accept them, but nothing in it drew the eye to them.
 
 Suggested fix: when no OPTION of the FILE hands an OBJECT over, open the case with that plain statement, "nothing in the FILE moves Alex's suitcase from the hotel", before the conditions.
 
 ## 5. The schema points to documents an agent does not have
 
-`agloe schema` opens with "Terms in capitals are defined in spec/vocabulary.md. spec/rules.md says what each part means." An agent with only the command cannot read either. The schema is 48 KB, with 35 kinds of FACT and no example FILE, and `person` and `place` have no description. Both agents said that one small example FILE would have saved them the most time.
+`agloe schema` opens with "Terms in capitals are defined in spec/vocabulary.md. spec/rules.md says what each part means." An agent with only the command cannot read either. The schema is 48 KB, with 35 kinds of FACT and no example FILE, and `person` and `place` have no description. The agents said that one small example FILE would have saved them the most time.
 
 Suggested fixes: a short example in the schema, or an `agloe example` command, and descriptions that stand without the two documents.
 
@@ -86,7 +86,7 @@ The plan names each WAY as the FILE names it. A walk from Millennium Park to the
 ## 8. What the format cannot say yet
 
 - A PERSON who joins later than the others. Sam arrives late on Friday night, but the FILE has one start for the whole TRIP, so Sam is at the hotel from 7:00 am on Friday.
-- An OFFER without the number of places. The page does not say how many Skydeck tickets are left, and `places` is required, so both agents wrote 1.
+- An OFFER without the number of places. The page does not say how many Skydeck tickets are left, and `places` is required, so the agents wrote 1.
 
 ## 9. What worked well
 
