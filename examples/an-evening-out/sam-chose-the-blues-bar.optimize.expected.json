@@ -1,0 +1,88 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "shortfall": "0",
+    "rival": null,
+    "scores": [
+      {
+        "person": "sam",
+        "score": "16350/209"
+      }
+    ],
+    "total": "16350/209",
+    "could_gain": [],
+    "could_reach": [],
+    "far_behind": [],
+    "next": [
+      {
+        "plan": [
+          {
+            "option": "dinner-pizzeria",
+            "persons": [
+              "sam"
+            ]
+          },
+          {
+            "option": "rooftop-band",
+            "persons": [
+              "sam"
+            ]
+          }
+        ],
+        "shortfall": "20",
+        "scores": [
+          {
+            "person": "sam",
+            "score": "44870/627"
+          }
+        ],
+        "total": "44870/627",
+        "far_behind": []
+      },
+      {
+        "plan": [
+          {
+            "option": "rooftop-band",
+            "persons": [
+              "sam"
+            ]
+          }
+        ],
+        "shortfall": "20",
+        "scores": [
+          {
+            "person": "sam",
+            "score": "39470/627"
+          }
+        ],
+        "total": "39470/627",
+        "far_behind": []
+      }
+    ],
+    "fair": null,
+    "unranked": [],
+    "contradicting": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "blues-bar",
+        "persons": [
+          "sam"
+        ],
+        "start": "2027-05-15T20:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T22:00:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "bar-time",
+      "bar-length",
+      "bar-arrival",
+      "bar-is-walk-up",
+      "bar-plays-blues"
+    ],
+    "robust": true
+  }
+}

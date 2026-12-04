@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from agloe import report
+from agloe import compiler, optimizer, optimizer_report, report
 from agloe.answers import check
+from agloe.cli import main
 from agloe.file import comes_twice, read
 from agloe.reference import broken, needless, worst_case
 from tests.stories import EXAMPLES
@@ -47,7 +48,38 @@ def test_the_itinerary_shown_works_and_has_nothing_needless(path: Path) -> None:
 
 def test_every_expected_result_has_its_file() -> None:
     for result in EXAMPLES.rglob("*.expected.json"):
-        assert result.with_name(result.name.replace(".expected.json", ".json")) in FILES
+        name = result.name.replace(".optimize.expected.json", ".json")
+        assert result.with_name(name.replace(".expected.json", ".json")) in FILES
+
+
+# The FILEs that have the OPTIMIZER's expected report beside them as well.
+OPTIMIZED = [
+    path for path in FILES if path.with_name(path.stem + ".optimize.expected.json").exists()
+]
+
+
+def test_there_are_examples_of_the_optimizer() -> None:
+    assert len(OPTIMIZED) >= 5
+    for path in OPTIMIZED:
+        assert path.with_name(path.stem + ".optimize.expected.txt").is_file()
+
+
+@pytest.mark.parametrize("path", OPTIMIZED, ids=lambda path: f"{path.parent.name}/{path.stem}")
+def test_example_gives_the_optimizers_expected_result(
+    path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The OPTIMIZER with the solver gives the expected report, as JSON and in words, and the
+    reference OPTIMIZER, which tries every plan, ranks the plans the same way."""
+    file = read(path)
+    found = compiler.rank(file)
+    assert found is not None
+    assert optimizer.rank(file) == found
+    expected = json.loads(path.with_name(path.stem + ".optimize.expected.json").read_text())
+    assert optimizer_report.as_json(file, found) == expected
+    assert main(["optimize", str(path)]) == 0
+    assert (
+        capsys.readouterr().out == path.with_name(path.stem + ".optimize.expected.txt").read_text()
+    )
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda path: f"{path.parent.name}/{path.stem}")

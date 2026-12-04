@@ -1,0 +1,34 @@
+Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Sam: 76.7
+  in all: 76.7
+
+Ranked 2nd: another plan can have a higher total, by 43.3 at most.
+  Dinner at the deep-dish place: Sam
+  SCOREs: Sam 37.5; in all 37.5
+
+Ranked 3rd: another plan can have a higher total, by 43.3 at most.
+  Show at the blues bar: Sam
+  SCOREs: Sam 37.5; in all 37.5
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  7:00 pm to 8:30 pm: Dinner at the deep-dish place, Sam
+  9:00 pm to 11:00 pm: Rooftop band, Sam
+
+The plan relies on these FACTs:
+  pizzeria-time: Dinner at the deep-dish place starts at 7:00 pm on Saturday 15 May 2027
+  pizzeria-length: Dinner at the deep-dish place takes 1 h 30 min
+  pizzeria-arrival: nobody has to be at River North before Dinner at the deep-dish place starts
+  pizzeria-is-walk-up: nobody needs a right to take part in Dinner at the deep-dish place
+  rooftop-time: Rooftop band starts at 9:00 pm on Saturday 15 May 2027
+  rooftop-length: Rooftop band takes 2 h
+  rooftop-arrival: nobody has to be at River North before Rooftop band starts
+  rooftop-is-walk-up: nobody needs a right to take part in Rooftop band
+  pizzeria-serves-it: Dinner at the deep-dish place SATISFIES deep-dish pizza, 9 out of 10
+  rooftop-band-plays-blues: Rooftop band SATISFIES live blues, 7 out of 10
+  rooftop-has-a-view: Rooftop band SATISFIES a view of the skyline, 6 out of 10

@@ -1064,9 +1064,19 @@ def test_the_page_of_examples_shows_every_example_as_the_rules_page_tells_it() -
         """The words of a piece of the page, without its marks."""
         return words(html.unescape(re.sub(r"<[^>]+>", "", part)))
 
+    # The FILEs of the tables of the OPTIMIZER have its report beside them, not the COMPILER's.
+    optimized = {
+        name
+        for table in rules.split("\n\n")
+        if table.startswith("| FILE | What it says | Answer and the plan shown first |\n")
+        for name in re.findall(r"^\| \[[^\]]+\]\(\.\./(examples/[\w/-]+\.json)\)", table, re.M)
+    }
+    assert optimized
     for name in files:
         stem = name.removesuffix(".json")
-        report = (ROOT / f"{stem}.expected.txt").read_text()
+        command = "optimize" if name in optimized else "check"
+        result = f"{stem}.optimize.expected" if name in optimized else f"{stem}.expected"
+        report = (ROOT / f"{result}.txt").read_text()
         answer = json.loads((ROOT / f"{stem}.expected.json").read_text())["answer"]
         mark = stem.removeprefix("examples/").replace("/", "-")
         assert page.count(f'id="{mark}"') == 1, name
@@ -1088,10 +1098,10 @@ def test_the_page_of_examples_shows_every_example_as_the_rules_page_tells_it() -
         cells = re.findall(r'<p class="case-(?:says|answer)">(.*?)</p>', row, re.S)
         assert [read(cell) for cell in cells] == [plain(says), plain(said)], name
         assert plain(said).startswith(answer), name
-        assert f"uv run agloe check {name}</p>" in row, name
+        assert f"uv run agloe {command} {name}</p>" in row, name
         assert f'<pre tabindex="0">{html.escape(report, quote=False)}</pre>' in row, name
         assert f'<a href="{REPOSITORY}/blob/main/{name}">FILE</a>' in row, name
-        assert f'<a href="{REPOSITORY}/blob/main/{stem}.expected.json">JSON report</a>' in row, name
+        assert f'<a href="{REPOSITORY}/blob/main/{result}.json">JSON report</a>' in row, name
         shown[answer] += 1
     for answer, count in shown.items():
         assert f'value="{kinds[answer]}"><span>{answer} <b>{count}</b></span>' in page, answer
@@ -1121,6 +1131,17 @@ def test_the_script_for_the_page_of_examples_refuses_a_section_it_cannot_read() 
         # The first row of a table starts from the row above it, or from a row that is not there.
         rules.replace(row, row.replace("They leave the museum at 3:00 pm.", "As above.")),
         rules.replace(row, row.replace("They leave the museum at 3:00 pm.", 'As "nowhere".')),
+        # A table of the OPTIMIZER with a FILE that has no report of it beside it, and a table
+        # of the COMPILER with one that has.
+        rules.replace(
+            "| FILE | What it says | Answer |",
+            "| FILE | What it says | Answer and the plan shown first |",
+            1,
+        ),
+        rules.replace(
+            "| FILE | What it says | Answer and the plan shown first |",
+            "| FILE | What it says | Answer |",
+        ),
     ):
         assert broken != rules
         with pytest.raises(SystemExit, match="cannot be read"):
