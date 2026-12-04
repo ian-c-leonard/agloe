@@ -78,10 +78,10 @@ Jo must hear blues. The tavern's trio is a 3 and the club is a 9. Both meet the 
 |---|---|---|
 | Alex (view 75, pizza 25) | 45 + 22.5 = 67.5 | 75 + 22.5 = 97.5 |
 | Sam (blues 75, pizza 25) | 52.5 + 22.5 = 75 | 67.5 + 22.5 = 90 |
-| Jo (blues 75, no heights −25) | 22.5 + 0 = 22.5 | 67.5 + 0 = 67.5 |
-| Total | 165 | 255 |
+| Jo (blues 75, no heights 25) | 22.5 + 25 = 47.5 | 67.5 + 25 = 92.5 |
+| Total | 190 | 280 |
 
-Plan C ranks first, and the ranking shows that Plan T leaves Jo far behind. The vocabulary's SCORE already counts musts this way: it multiplies every DEGREE OF WANT, including +10, by how well the plan delivers.
+Plan C ranks first. The vocabulary's SCORE counts musts this way: it multiplies the weight of every WANT, a must or not, by how well the plan delivers it. A must-not, such as Jo's, counts by how well the plan keeps clear of it: both plans keep Jo low, so it counts its whole 25 in both.
 
 ### 3. How are the PERSONs' SCOREs combined?
 
@@ -96,7 +96,7 @@ Take two other plans for a group of three, with each PERSON's SCORE out of 100:
 
 - **A. Rank by the total, flag the unfair plan, and show the best fair one beside it.** Plan X ranks first, with a flag that Jo trails far behind. Because it is flagged, the ranking also shows the best plan that is not: Plan Y. The group sees both and decides.
 - **B. Rank by the worst-off PERSON first.** Plan Y ranks first, because Jo's 60 beats Jo's 10. One unhappy PERSON can outweigh large gains for everybody else.
-- **C. Rank by the product of the SCOREs.** This leans toward balanced plans without a hard rule. It is harder to explain, and a dislike can make a SCORE negative, where a product means nothing.
+- **C. Rank by the product of the SCOREs.** This leans toward balanced plans without a hard rule. It is harder to explain, and one PERSON at 0 makes the whole product 0.
 
 **Decided: A.** It is what the foundation says (G1 and G3), it explains itself in one line, and the group still sees the fair plan. A PERSON trails far behind where their SCORE is less than half the average of the others: a SETTING, with that default. The best fair plan gives whoever trails a higher SCORE. A plan that closes the gap only by giving the others less helps nobody, so it is not shown as the fair one. Whether the same PERSON loses every choice across the TRIP (G3) comes with VARIANTs, later.
 

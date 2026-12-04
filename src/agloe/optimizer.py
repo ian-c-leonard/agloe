@@ -140,7 +140,7 @@ def holders(file: File) -> list[Holder]:
 
     Each PERSON's ranking is the one of the FILE that holds, and the WANTs they hold but have
     not ranked tie at the bottom of it, in the FILE's order. A WANT they hold at 0 is in it
-    nowhere. A must and a like weigh above zero, and a must-not and a dislike below.
+    nowhere. Each sign is 1 for a must or a like, and -1 for a must-not or a dislike.
     """
     found: list[Holder] = []
     for person in file.persons:

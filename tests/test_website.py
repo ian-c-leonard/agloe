@@ -817,8 +817,10 @@ def score(document: dict[str, Any], plan: dict[str, list[str]]) -> dict[str, Fra
     """Each PERSON's SCORE for a plan, as the vocabulary defines SCORE, and the total.
 
     A plan says who takes part in each OPTION. For every PERSON and every WANT they hold that
-    is not at 0, the weight of the WANT for them times the share of it that the plan delivers:
-    the highest DEGREE OF SATISFACTION among their OPTIONs, out of 10. Nobody in the FILE has
+    is not at 0, the weight of the WANT for them times the share of it that counts: for a must
+    or a like, the share that the plan delivers, the highest DEGREE OF SATISFACTION among their
+    OPTIONs out of 10, and for a must-not or a dislike, the share it keeps clear of, 10 less
+    that, out of 10. Nobody in the FILE has
     ranked their WANTs, so all of a PERSON's WANTs are tied, and the middle of the weights
     that agree with that gives each the same size. Each PERSON's sizes add up to 100.
     """
@@ -842,7 +844,8 @@ def score(document: dict[str, Any], plan: dict[str, list[str]]) -> dict[str, Fra
                 for option, persons in plan.items()
                 if person in persons
             ]
-            scores[person] += sign * size * Fraction(max(got, default=0), 10)
+            share = max(got, default=0) if sign > 0 else 10 - max(got, default=0)
+            scores[person] += size * Fraction(share, 10)
     return scores | {"total": sum(scores.values(), Fraction(0))}
 
 

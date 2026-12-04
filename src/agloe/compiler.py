@@ -342,9 +342,11 @@ class _Ranking:
 
     Each SCORE is a whole number here. A SCORE at a corner of the weights gives each WANT
     100 shared among the WANTs of the first so many places, times its DEGREE OF
-    SATISFACTION out of 10. ``scale`` is the least number that each count of WANTs shared
-    among divides. With every weight times ``scale`` / 100, and every DEGREE OF SATISFACTION
-    out of 1 instead of 10, a SCORE is ``scale`` / 10 times as large, and a whole number.
+    SATISFACTION out of 10, or for a must-not or a dislike, 10 less that. ``scale`` is the
+    least number that each count of WANTs shared among divides. With every weight times
+    ``scale`` / 100, and every DEGREE OF SATISFACTION out of 1 instead of 10, a SCORE is
+    ``scale`` / 10 times as large, and a whole number. A must-not or a dislike counts here
+    as its whole weight, which ``clear`` holds, less its weight times what is delivered.
 
     Each choice that the solver makes is checked by the rules, as for ``works``.
     """
@@ -367,6 +369,9 @@ class _Ranking:
         # For each PERSON, at each corner of the weights that agree with their ranking, what
         # each WANT's DEGREE OF SATISFACTION counts for.
         self.corners: list[list[dict[str, int]]] = []
+        # For each PERSON, at each corner, what the must-nots and dislikes count for where
+        # nothing of them is delivered.
+        self.clear: list[list[int]] = []
         for holder in self.holders:
             theirs: list[dict[str, int]] = []
             for sizes in weights.corners(holder.ranking):
@@ -377,6 +382,9 @@ class _Ranking:
                 }
                 theirs.append({want: int(each) for want, each in counted.items()})
             self.corners.append(theirs)
+            self.clear.append(
+                [-10 * sum(each for each in corner.values() if each < 0) for corner in theirs]
+            )
         # For each PERSON and each WANT they hold, what a plan delivers to them, as
         # ``optimizer.delivered`` counts it: the same amount whatever the plan, or the
         # DEGREE OF SATISFACTION that each OPTION delivers, by position, where it is not 0.
@@ -526,7 +534,10 @@ class _Ranking:
             )
             got[number, want] = degree
         sums = [
-            [sum(each * got[number, want] for want, each in corner.items()) for corner in theirs]
+            [
+                sum(each * got[number, want] for want, each in corner.items()) + clear
+                for corner, clear in zip(theirs, self.clear[number], strict=True)
+            ]
             for number, theirs in enumerate(self.corners)
         ]
         self._take_nothing_for_nothing(search)
@@ -626,9 +637,10 @@ class _Ranking:
         return [
             [
                 sum(each * gives[holder.person].get(want, 0) for want, each in corner.items())
-                for corner in theirs
+                + clear
+                for corner, clear in zip(theirs, clears, strict=True)
             ]
-            for holder, theirs in zip(self.holders, self.corners, strict=True)
+            for holder, theirs, clears in zip(self.holders, self.corners, self.clear, strict=True)
         ]
 
     def _works(self, search: _Search, choice: _Choice) -> bool:

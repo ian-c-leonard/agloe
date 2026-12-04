@@ -76,7 +76,10 @@ C: Delivered = {
 
 
 def test_the_plan_with_the_club_is_first_for_sure() -> None:
-    """With the middle weights, 75 and 25, the totals are 165 and 255, as the decision says."""
+    """With the middle weights, 75 and 25, the totals are 190 and 280, as the decision says.
+
+    Both plans keep Jo away from heights, which counts as all of its 25 for Jo.
+    """
     totals = [
         sum(
             (score(holder, middle(holder.ranking), plan[holder.person]) for holder in HOLDERS),
@@ -84,11 +87,11 @@ def test_the_plan_with_the_club_is_first_for_sure() -> None:
         )
         for plan in (T, C)
     ]
-    assert totals == [Fraction(165), Fraction(255)]
+    assert totals == [Fraction(190), Fraction(280)]
     assert [score(holder, middle(holder.ranking), C[holder.person]) for holder in HOLDERS] == [
         Fraction(195, 2),
         Fraction(90),
-        Fraction(135, 2),
+        Fraction(185, 2),
     ]
     # Under every set of weights that agrees with the three rankings, the club does better.
     assert first(HOLDERS, [T, C]) == (1, True)
@@ -105,6 +108,14 @@ def test_a_dislike_counts_against_the_plan_that_delivers_it() -> None:
     assert most_ahead(jo, up["jo"], low["jo"]) == 0
     assert most_ahead(jo, low["jo"], up["jo"]) == 50
     assert first([jo], [up, low]) == (1, True)
+    # Kept clear of, a must-not counts all its weight: 25 of the middle weights. Delivered at
+    # 10, it counts nothing. A SCORE lies between 0 and 100.
+    sizes = middle(jo.ranking)
+    assert (score(jo, sizes, low["jo"]), score(jo, sizes, up["jo"])) == (
+        Fraction(185, 2),
+        135 / Fraction(2),
+    )
+    assert score(jo, sizes, {"heights": 10}) == 0
 
 
 def test_two_plans_alike_for_everybody_leave_the_first_one_first() -> None:

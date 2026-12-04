@@ -424,11 +424,15 @@ def test_a_dislike_counts_against_a_plan() -> None:
 
 
 def test_the_three_travelers_go_to_the_club() -> None:
-    """The home page: 95, 90 and 45 under weights of 50 each, 230 in all, first for sure."""
+    """The home page: 95, 90 and 95 under weights of 50 each, 280 in all, first for sure.
+
+    Jo hears blues at 9 out of 10, 45 of 50, and keeps away from heights, all of 50.
+    """
     found = ranked(read(THREE_TRAVELERS))
     assert found.sure
-    assert found.scores == (("alex", 95), ("sam", 90), ("jo", 45))
-    assert found.total == 230
+    assert found.scores == (("alex", 95), ("sam", 90), ("jo", 95))
+    assert found.total == 280
+    assert found.far_behind == ()
     assert found.unranked == ("alex", "sam", "jo")
     assert [(step.option, step.persons) for step in found.report.itinerary if step.option] == [
         ("skydeck", ("alex",)),
@@ -663,7 +667,7 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
         )
         alike += tied > 1
     # 57 of the 240 TRIPs have a plan that works, and in one of them the PERSONs decide. The
-    # two tables above are another such TRIP. 62 plans come next in all. In 23 TRIPs the plan
+    # two tables above are another such TRIP. 62 plans come next in all. In 15 TRIPs the plan
     # shown first leaves somebody far behind, and both look for the best plan that leaves
     # nobody far behind. In these TRIPs no such plan gives whoever is behind more: what one
     # PERSON does seldom costs another anything. The night at the lake above is a TRIP where it
@@ -671,4 +675,4 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
     assert shown > 50
     assert alike == 1
     assert listed > 50
-    assert behind > 20
+    assert behind > 10
