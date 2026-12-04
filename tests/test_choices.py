@@ -12,6 +12,8 @@ from itertools import combinations
 from random import Random
 from typing import Any, cast
 
+import pytest
+
 from agloe import compiler, optimizer_report, report
 from agloe.file import Choice, Degree, File, FileError, PlanSeen, Undoing, Undone, load
 from agloe.optimizer import (
@@ -567,6 +569,80 @@ def test_the_solver_weighs_choices_on_evenings_as_the_reference_does() -> None:
             moved += 1
     assert moved > 15
     assert contradicted > 3
+
+
+def test_the_solver_weighs_many_choices_as_the_reference_does() -> None:
+    """Sam's evening with eight WANTs and up to seven choices, each as some weights say.
+
+    The corners of the weights that agree with so many choices have fractions whose least
+    common denominator is far too large for the solver's whole numbers. So the solver rounds
+    each weight, and checks in fractions each plan whose millionth its whole numbers leave in
+    doubt: decision 0014. It ranks the plans as the OPTIMIZER does by trying every plan.
+    """
+    wants = [f"want-{number}" for number in range(1, 9)]
+    rng = Random(20261209)
+    rounded = unsure = 0
+    for _ in range(80):
+        degrees = tuple(
+            satisfies(option, want, rng.randint(1, 10))
+            for option in EVENING
+            for want in wants
+            if rng.random() < 0.6
+        )
+        liked = tuple(must(want, likes=("sam",)) for want in wants)
+        file = evening(ranks("sam", *wants), wants=liked, degrees=degrees)
+        (sam,) = holders(file)
+        pairs = list(combinations([who for who, _ in plans_that_work(file)], 2))
+        rng.shuffle(pairs)
+        made = (
+            as_chosen(file, sam, some_weights(rng, sam), list(two), f"sam-chose-{number}")
+            for number, two in enumerate(pairs[: rng.randint(3, 7)])
+        )
+        file = replace(file, choices=tuple(each for each in made if each is not None))
+        expected = rank(file, 3)
+        assert compiler.rank(file, 3) == expected
+        ranking = compiler._Ranking(file)  # pyright: ignore[reportPrivateUsage]
+        rounded += any(ranking.error)
+        unsure += expected is not None and not expected.sure
+    # In 18 of the 80 evenings the solver rounds, and in 3 the plan shown first is not first
+    # for sure.
+    assert rounded > 10
+    assert unsure > 1
+
+
+def test_the_solver_ranks_as_the_reference_does_where_it_rounds_coarsely(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the solver's whole numbers cut down to almost nothing, it rounds the weights of
+    most TRIPs to a few units a point, so most of its amounts leave the millionth in doubt.
+    Checked in fractions, it still ranks the plans as the OPTIMIZER does by trying every plan.
+    """
+    monkeypatch.setattr(compiler, "_LARGEST_SCORE", 2**8)
+    rng = Random(20261210)
+    rounded = shown = 0
+    for number in range(120):
+        plain = random_trip(
+            rng,
+            0.15,
+            ["alex", "sam", "jo"] if number % 4 == 0 else ["alex", "sam"],
+            count=2 if number % 4 == 0 else 3,
+            with_wants=1,
+            must_nots=0.2,
+            whole_sets=0.4,
+            with_ways=0.3 if number % 2 else 0,
+            with_rights=0.6 if number % 3 == 0 else 0,
+        )
+        file = with_choices(rng, with_trade_offs(rng, with_preferences(rng, plain)))
+        expected = rank(file, 4)
+        assert compiler.rank(file, 4) == expected
+        if expected is None:
+            continue
+        shown += 1
+        ranking = compiler._Ranking(file)  # pyright: ignore[reportPrivateUsage]
+        rounded += any(ranking.error)
+    # 30 of the 120 TRIPs have a plan that works, and the solver rounds the weights of 22.
+    assert shown > 25
+    assert rounded > 15
 
 
 # The report and the page.

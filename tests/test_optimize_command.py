@@ -155,7 +155,8 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
     club = {
         "plan": [{"option": "club", "persons": ["sam"]}],
         "keeps": [],
-        "shortfall": "130/3",
+        # 43 1/3, to the millionth.
+        "shortfall": "43333333/1000000",
         "scores": [{"person": "sam", "score": "55"}],
         "total": "55",
         "far_behind": [],

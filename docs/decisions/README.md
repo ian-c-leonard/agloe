@@ -15,3 +15,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0009](0009-how-the-optimizer-ranks-plans.md) | How the OPTIMIZER ranks the plans that work | Accepted |
 | [0012](0012-a-want-can-count-each-day.md) | A WANT can count each day | Accepted |
 | [0013](0013-starter-wants-are-records-that-a-command-prints.md) | Starter WANTs are records that a command prints | Accepted |
+| [0014](0014-the-optimizer-compares-to-the-millionth.md) | The OPTIMIZER compares worst shortfalls and totals to the millionth of a point | Accepted |

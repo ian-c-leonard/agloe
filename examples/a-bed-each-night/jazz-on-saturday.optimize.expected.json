@@ -2,7 +2,7 @@
   "answer": "FEASIBLE",
   "first": {
     "sure": false,
-    "shortfall": "65/3",
+    "shortfall": "21666667/1000000",
     "keeps": [],
     "rival": {
       "plan": [
@@ -94,7 +94,7 @@
           }
         ],
         "keeps": [],
-        "shortfall": "115/3",
+        "shortfall": "38333333/1000000",
         "scores": [
           {
             "person": "jo",
@@ -120,7 +120,7 @@
           }
         ],
         "keeps": [],
-        "shortfall": "115/3",
+        "shortfall": "38333333/1000000",
         "scores": [
           {
             "person": "jo",

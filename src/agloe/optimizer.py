@@ -35,6 +35,7 @@ from agloe.weights import (
     most_ahead,
     score,
     shortfall,
+    to_the_millionth,
     total,
 )
 
@@ -74,9 +75,9 @@ class Placed:
     """A plan in the OPTIMIZER's ranking.
 
     ``who`` and ``keeps`` are the plan, as for ``Ranked``. ``shortfall`` is its worst
-    shortfall, against every plan that works. ``scores`` gives each PERSON's SCORE for it
-    under the middle weights, in the FILE's order of PERSONs, and ``far_behind`` names the
-    PERSONs it leaves far behind, in the same order.
+    shortfall, against every plan that works, to the millionth. ``scores`` gives each
+    PERSON's SCORE for it under the middle weights, in the FILE's order of PERSONs, and
+    ``far_behind`` names the PERSONs it leaves far behind, in the same order.
     """
 
     who: Who
@@ -116,9 +117,9 @@ class Ranked:
     ``who`` is the plan: the PERSONs in each OPTION, in the FILE's order of OPTIONs. With it,
     ``keeps`` names the likes and dislikes of WANTs about the whole ITINERARY that the plan
     keeps. ``sure``
-    says whether it is first for sure: no set of weights that agrees with everybody gives
-    another plan a higher total. ``shortfall`` is its worst shortfall: the most that another
-    plan's total can be above its own. ``rival`` is the plan that can beat it by that much,
+    says whether it is first for sure: its worst shortfall comes to 0, to the millionth.
+    ``shortfall`` is its worst shortfall, to the millionth: the most that another plan's total
+    can be above its own. ``rival`` is a plan that can beat it by that much,
     or None where it is first for sure. ``scores`` gives each PERSON's SCORE for it under the
     middle weights, in the FILE's order of PERSONs, and ``far_behind`` names the PERSONs it
     leaves far behind. ``unranked`` names the PERSONs who hold a WANT that they have not
@@ -616,8 +617,9 @@ def rank(file: File, plans: int = 3) -> Ranked | None:
         return None
     asked = holders(file)
     found = [delivered(file, *plan) for plan in ranked]
-    shortfalls = [shortfall(asked, gives, found) for gives in found]
-    totals = [total(asked, gives) for gives in found]
+    # Each worst shortfall and each total to the millionth, as the OPTIMIZER compares them.
+    shortfalls = [to_the_millionth(shortfall(asked, gives, found)) for gives in found]
+    totals = [to_the_millionth(total(asked, gives)) for gives in found]
     # The smallest worst shortfall first, then the highest total under the middle weights.
     # Ties keep plan order: the sort is stable.
     order = sorted(range(len(ranked)), key=lambda index: (shortfalls[index], -totals[index]))
@@ -629,12 +631,12 @@ def rank(file: File, plans: int = 3) -> Ranked | None:
         shown=first_shown_with(who),
         works=lambda file, world: works_with(file, world, who),
     )
-    # The rival: of the plans that beat it by its worst shortfall, the one with the highest
-    # total under the middle weights, and of those the first in plan order.
+    # The rival: of the plans that beat it by its worst shortfall, to the millionth, the one
+    # with the highest total under the middle weights, and of those the first in plan order.
     beating = [
         index
         for index, gives in enumerate(found)
-        if behind > 0 and shortfall(asked, found[best], [gives]) == behind
+        if behind > 0 and to_the_millionth(shortfall(asked, found[best], [gives])) == behind
     ]
     rival = ranked[min(beating, key=lambda index: -totals[index])] if beating else None
     fair = None
