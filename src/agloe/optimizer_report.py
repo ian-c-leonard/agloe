@@ -15,14 +15,17 @@ from agloe.answers import Report
 from agloe.file import Degree, File
 from agloe.names import to_show
 from agloe.optimizer import (
+    Gain,
     Keeps,
     Placed,
     Plan,
+    Question,
     Ranked,
     Without,
     days_without,
     delivered,
     holders,
+    questions,
 )
 from agloe.reference import Who
 
@@ -44,8 +47,10 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
             f" {points(ranked.shortfall)} at most. Each other plan can fall at least as far behind."
         )
     names = to_show(file.persons, "and")
-    lines = [
-        f"Of the plans that work, this one {first}",
+    lines = [f"Of the plans that work, this one {first}"]
+    if asked := questions(file, ranked):
+        lines += ["", f"The question that could change a SCORE the most: {_asked(file, asked[0])}"]
+    lines += [
         "",
         "SCOREs under the middle weights of each PERSON's ranking and choices:",
         *(f"  {names[person]}: {points(score)}" for person, score in ranked.scores),
@@ -155,7 +160,13 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
     rise by. ``could_reach`` gives the SCORE that each of those PERSONs could reach.
     ``days_without`` gives, for each PERSON and each WANT for each day that they like, the
     days on which the plan delivers nothing of it, as it counts what it is sure of, each a date
-    on the WANT's clocks: "2027-05-15".
+    on the WANT's clocks: "2027-05-15", with how much the PERSON's SCORE could ``rise`` where
+    the plan delivered it at 10 on each of them.
+    ``questions`` lists the questions of the report, the one whose answer could change a SCORE
+    the most first: each with its ``kind``, ``choose`` for which of the plan and its rival the
+    PERSON would rather have, ``satisfies`` for what the plan could gain, and ``days`` for
+    days without, the PERSON, the most that their SCORE could ``change`` by, and what it is
+    about, as ``could_gain`` and ``days_without`` write it.
     ``far_behind`` names the PERSONs whom the plan leaves far behind. ``next`` lists the
     plans ranked next, in order, and ``fair`` is the best plan that leaves nobody far behind,
     where the plan shown first leaves somebody far behind and such a plan works, as
@@ -197,9 +208,11 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
                     "person": each.person,
                     "want": each.want,
                     "days": [date.fromordinal(day).isoformat() for day in each.days],
+                    "rise": str(each.rise),
                 }
                 for each in days_without(file, ranked.who)
             ],
+            "questions": [_question_as_json(each) for each in questions(file, ranked)],
             "far_behind": list(ranked.far_behind),
             "next": [_placed_as_json(file, plan) for plan in ranked.next],
             "fair": None if ranked.fair is None else _placed_as_json(file, ranked.fair),
@@ -208,6 +221,25 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
         },
         "report": report.as_json(file, ranked.report),
     }
+
+
+def _question_as_json(question: Question) -> dict[str, object]:
+    """One question of the report as JSON: its kind, the PERSON, by how much their SCORE could
+    change, and what it is about."""
+    shape: dict[str, object] = {"person": question.person, "change": str(question.change)}
+    about = question.about
+    if about is None:
+        return {"kind": "choose", **shape}
+    if isinstance(about, Gain):
+        return {
+            "kind": "satisfies",
+            **shape,
+            "want": about.want,
+            "options": list(about.options),
+            "satisfies": about.satisfies,
+        }
+    days = [date.fromordinal(day).isoformat() for day in about.days]
+    return {"kind": "days", **shape, "want": about.want, "days": days}
 
 
 def _rival_as_json(file: File, ranked: Ranked) -> dict[str, object]:
@@ -361,23 +393,43 @@ def _questions(file: File, ranked: Ranked) -> list[tuple[str, str, str]]:
 def _gains(file: File, ranked: Ranked) -> list[str]:
     """What the plan shown first could gain, one line for each PERSON and WANT."""
     names = to_show(file.persons)
+    return [
+        f"  {names[gain.person]}, by up to {points(gain.rise)}, if {_turns_out(file, gain)}"
+        for gain in ranked.gains
+    ]
+
+
+def _turns_out(file: File, gain: Gain) -> str:
+    """What the OPTIONs that nobody has said about would have to turn out to be."""
     wants = to_show(file.wants)
-    lines: list[str] = []
-    for gain in ranked.gains:
-        if gain.satisfies:
-            options = to_show(file.options, "or")
-            which = _listed([options[option] for option in gain.options], "or")
-            turns_out = f"{which} SATISFIES {wants[gain.want]} at 10"
-        elif len(gain.options) == 1:
-            turns_out = (
-                f"{to_show(file.options)[gain.options[0]]} does not SATISFY {wants[gain.want]}"
-            )
-        else:
-            options = to_show(file.options, "and")
-            which = _listed([options[option] for option in gain.options])
-            turns_out = f"none of {which} SATISFIES {wants[gain.want]}"
-        lines.append(f"  {names[gain.person]}, by up to {points(gain.rise)}, if {turns_out}")
-    return lines
+    if gain.satisfies:
+        options = to_show(file.options, "or")
+        which = _listed([options[option] for option in gain.options], "or")
+        return f"{which} SATISFIES {wants[gain.want]} at 10"
+    if len(gain.options) == 1:
+        return f"{to_show(file.options)[gain.options[0]]} does not SATISFY {wants[gain.want]}"
+    options = to_show(file.options, "and")
+    which = _listed([options[option] for option in gain.options])
+    return f"none of {which} SATISFIES {wants[gain.want]}"
+
+
+def _asked(file: File, question: Question) -> str:
+    """One question of the report, in words, with how much its answer could change a SCORE."""
+    name = to_show(file.persons)[question.person]
+    by = points(question.change)
+    about = question.about
+    if about is None:
+        return (
+            f"which of the two plans below {name} would rather have. {name}'s SCORE could be"
+            f" up to {by} higher with the other one."
+        )
+    if isinstance(about, Gain):
+        return f"whether {_turns_out(file, about)}. {name}'s SCORE could rise by up to {by}."
+    want = to_show(file.wants)[about.want]
+    return (
+        f"what could deliver {want} to {name} on {_days(about.days)}. {name}'s SCORE could rise"
+        f" by up to {by}."
+    )
 
 
 def _without(file: File, without: Sequence[Without]) -> list[str]:
@@ -385,7 +437,11 @@ def _without(file: File, without: Sequence[Without]) -> list[str]:
     line for each PERSON and WANT."""
     names = to_show(file.persons)
     wants = to_show(file.wants)
-    return [f"  {names[each.person]}, {wants[each.want]}: {_days(each.days)}" for each in without]
+    return [
+        f"  {names[each.person]}, {wants[each.want]}, by up to {points(each.rise)}:"
+        f" {_days(each.days)}"
+        for each in without
+    ]
 
 
 def _days(days: Sequence[int]) -> str:

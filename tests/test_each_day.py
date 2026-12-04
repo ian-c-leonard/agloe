@@ -11,7 +11,16 @@ import pytest
 
 from agloe import compiler, optimizer_report
 from agloe.file import FileError, instant, load, moment_on, read
-from agloe.optimizer import Gain, Without, could_gain, days_without, delivered, rank
+from agloe.optimizer import (
+    Gain,
+    Question,
+    Without,
+    could_gain,
+    days_without,
+    delivered,
+    questions,
+    rank,
+)
 from agloe.optimizer_report import _days  # pyright: ignore[reportPrivateUsage]
 from tests.stories import (
     EXAMPLES,
@@ -164,21 +173,80 @@ def test_the_report_names_the_days_on_which_a_plan_delivers_nothing_of_a_like() 
     cabins on the boat, no night is. A plan with the inn alone leaves Saturday and Sunday
     without, and the dislike of an early start has no days without."""
     nights = read(NIGHTS / "three-nights.json")
-    assert days_without(nights, ALL_THREE) == (Without("jo", "bed", (SATURDAY,)),)
-    assert days_without(nights, (("jo",), (), ())) == (Without("jo", "bed", (SATURDAY, SUNDAY)),)
+    # Jo ranks only the bed, so each night is a third of its weight of 100.
+    third = Fraction(100, 3)
+    assert days_without(nights, ALL_THREE) == (Without("jo", "bed", (SATURDAY,), third),)
+    both = Without("jo", "bed", (SATURDAY, SUNDAY), 2 * third)
+    assert days_without(nights, (("jo",), (), ())) == (both,)
     assert days_without(read(NIGHTS / "the-boat-has-cabins.json"), ALL_THREE) == ()
     # The boat stated at 0 leaves Saturday without, as a boat nobody has said about does.
     document = json.loads((NIGHTS / "three-nights.json").read_text())
     document["facts"].append(satisfies("night-boat", "bed", 0))
     stated = load(document)
-    assert days_without(stated, ALL_THREE) == (Without("jo", "bed", (SATURDAY,)),)
+    assert days_without(stated, ALL_THREE) == (Without("jo", "bed", (SATURDAY,), third),)
     early = each_day(must("early", dislikes=("jo",)), starts="05:00", until="09:00")
     assert days_without(load(weekend([], [], [early])), ()) == ()
     ranked = rank(nights)
     assert ranked is not None
     shape = optimizer_report.as_json(nights, ranked)["first"]
     assert isinstance(shape, dict)
-    assert shape["days_without"] == [{"person": "jo", "want": "bed", "days": ["2027-05-15"]}]
+    assert shape["days_without"] == [
+        {"person": "jo", "want": "bed", "days": ["2027-05-15"], "rise": "100/3"}
+    ]
+
+
+def test_the_question_that_could_change_a_score_the_most_comes_first() -> None:
+    """Jo also likes dinner each day, from 5:00 pm until 10:00 pm, as much as a bed: half the
+    weight each. Nothing gives Jo dinner on any of the three days, which could add 50. A bed
+    on Saturday could add a third of 50: nobody has said whether the boat has one, and that
+    question comes before the one about the night without."""
+    document = json.loads((NIGHTS / "three-nights.json").read_text())
+    dinner = each_day(must("dinner", likes=("jo",)), starts="17:00", until="22:00")
+    document["wants"].append(dinner)
+    document["decisions"] = [
+        {**each, "ranking": [["bed", "dinner"]]} if each["id"] == "jo-ranks" else each
+        for each in document["decisions"]
+    ]
+    file = load(document)
+    ranked = rank(file)
+    assert ranked is not None and ranked.who == ALL_THREE
+    sixth = Fraction(50, 3)
+    assert questions(file, ranked) == (
+        Question(
+            "jo", Fraction(50), Without("jo", "dinner", (FRIDAY, SATURDAY, SUNDAY), Fraction(50))
+        ),
+        Question("jo", sixth, Gain("jo", "bed", ("night-boat",), True, sixth)),
+        Question("jo", sixth, Without("jo", "bed", (SATURDAY,), sixth)),
+    )
+    text = optimizer_report.as_text(file, ranked)
+    assert text.split("\n")[2] == (
+        "The question that could change a SCORE the most: what could deliver dinner to Jo on"
+        " Friday 14 May 2027 to Sunday 16 May 2027. Jo's SCORE could rise by up to 50."
+    )
+    shape = optimizer_report.as_json(file, ranked)["first"]
+    assert isinstance(shape, dict)
+    assert shape["questions"][:2] == [
+        {
+            "kind": "days",
+            "person": "jo",
+            "change": "50",
+            "want": "dinner",
+            "days": ["2027-05-14", "2027-05-15", "2027-05-16"],
+        },
+        {
+            "kind": "satisfies",
+            "person": "jo",
+            "change": "50/3",
+            "want": "bed",
+            "options": ["night-boat"],
+            "satisfies": True,
+        },
+    ]
+    # Where Jo could rather have another plan, that question comes first.
+    jazz = read(NIGHTS / "jazz-on-saturday.json")
+    rival = rank(jazz)
+    assert rival is not None
+    assert questions(jazz, rival) == (Question("jo", Fraction(65, 3), None),)
 
 
 def test_in_words_three_days_or_more_one_after_another_are_named_by_the_first_and_last() -> None:

@@ -35,6 +35,28 @@
         "want": "bed",
         "days": [
           "2027-05-15"
+        ],
+        "rise": "100/3"
+      }
+    ],
+    "questions": [
+      {
+        "kind": "satisfies",
+        "person": "jo",
+        "change": "100/3",
+        "want": "bed",
+        "options": [
+          "night-boat"
+        ],
+        "satisfies": true
+      },
+      {
+        "kind": "days",
+        "person": "jo",
+        "change": "100/3",
+        "want": "bed",
+        "days": [
+          "2027-05-15"
         ]
       }
     ],

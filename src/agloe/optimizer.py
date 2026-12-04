@@ -334,11 +334,63 @@ class Without:
     """The days on which a plan delivers nothing of a WANT for each day that a PERSON likes.
 
     ``days`` are those days, in their order, each as the number that ``day_of`` gives it.
+    ``rise`` is how much the PERSON's SCORE under the middle weights could rise, where the
+    plan delivered the WANT at 10 on each of them.
     """
 
     person: str
     want: str
     days: tuple[int, ...]
+    rise: Fraction
+
+
+@dataclass(frozen=True)
+class Question:
+    """A question of the OPTIMIZER's report, with ``change``: how much its answer could
+    change the SCORE of ``person``.
+
+    ``about`` is what it asks. None asks which of the plan shown first and its rival the
+    PERSON would rather have. A ``Gain`` asks whether the OPTIONs that nobody has said about
+    turn out so, and a ``Without`` asks what could deliver a WANT for each day on its days.
+    """
+
+    person: str
+    change: Fraction
+    about: Gain | Without | None
+
+
+def questions(file: File, ranked: Ranked) -> tuple[Question, ...]:
+    """The questions of the OPTIMIZER's report on the plan shown first, the one whose answer
+    could change a SCORE the most first.
+
+    Where two could change a SCORE by as much, one about the rival comes first, then one
+    about what the plan could gain, then one about days, and then the FILE's order of PERSONs
+    and then of WANTs decides.
+    """
+    found: list[tuple[int, Question]] = []
+    if ranked.rival is not None:
+        gives = delivered(file, ranked.who, ranked.keeps)
+        theirs = delivered(file, ranked.rival.who, ranked.rival.keeps)
+        for holder in holders(file):
+            if holder.person in ranked.rival.closer:
+                ahead = most_ahead(holder, theirs[holder.person], gives[holder.person])
+                found.append((0, Question(holder.person, ahead, None)))
+    found += [(1, Question(gain.person, gain.rise, gain)) for gain in ranked.gains]
+    found += [
+        (2, Question(each.person, each.rise, each))
+        for each in days_without(file, ranked.who)
+        if each.rise
+    ]
+    persons = {person.id: number for number, person in enumerate(file.persons)}
+    wants = {want.id: number for number, want in enumerate(file.wants)}
+
+    def order(item: tuple[int, Question]) -> tuple[Fraction, int, int, int]:
+        kind, question = item
+        about = question.about
+        want = -1 if about is None else wants[about.want]
+        return -question.change, kind, persons[question.person], want
+
+    return tuple(question for _, question in sorted(found, key=order))
 
 
 def days_without(file: File, who: Who) -> tuple[Without, ...]:
@@ -350,6 +402,7 @@ def days_without(file: File, who: Who) -> tuple[Without, ...]:
     WANT at 0, or nobody has said.
     """
     found: list[Without] = []
+    sizes = {holder.person: middle_of(holder) for holder in holders(file)}
     for person in file.persons:
         theirs = [
             option.id
@@ -369,7 +422,9 @@ def days_without(file: File, who: Who) -> tuple[Without, ...]:
                 day for day in range(days.first, days.first + days.count) if day not in delivers
             )
             if empty:
-                found.append(Without(person.id, want.id, empty))
+                weight = sizes[person.id].get(want.id, Fraction(0))
+                rise = weight * len(empty) / days.count
+                found.append(Without(person.id, want.id, empty, rise))
     return tuple(found)
 
 

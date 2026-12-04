@@ -1,5 +1,7 @@
 Of the plans that work, this one comes first, though not for sure: under some sets of weights that agree with every PERSON's ranking and choices, another plan has a higher total, by 20 at most. Each other plan can fall at least as far behind.
 
+The question that could change a SCORE the most: which of the two plans below Sam would rather have. Sam's SCORE could be up to 20 higher with the other one.
+
 SCOREs under the middle weights of each PERSON's ranking and choices:
   Sam: 74.4
   in all: 74.4
