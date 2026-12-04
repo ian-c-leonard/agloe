@@ -1,0 +1,12 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "friday-needs-a-room",
+    "friday-rooms",
+    "saturday-needs-a-room",
+    "saturday-rooms",
+    "the-weekend",
+    "lock-friday",
+    "lock-saturday"
+  ]
+}

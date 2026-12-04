@@ -491,9 +491,9 @@ class Offer:
     expires: its places can be bought before that time, and no longer at it. None: nobody has
     said when it expires.
 
-    ``holds`` is how many PERSONs one place of an OFFER for PERSONs and for one OPTION holds:
-    a room for two. Each PERSON who shares a place has a right from it, and ``price`` is for
-    the place. A place of an OFFER for several OPTIONs holds one PERSON.
+    ``holds`` is how many PERSONs one place of an OFFER for PERSONs holds: a room for two.
+    Each PERSON who shares a place has a right from it, and ``price`` is for the place. The
+    PERSONs who share a place of an OFFER for several OPTIONs are the same in each of them.
     """
 
     id: str
@@ -2110,10 +2110,6 @@ def load(document: object) -> File:
                 )
             if len(sold) > 1 and named:
                 problems.append(f"{where}: an OFFER for several OPTIONs is for PERSONs")
-            if len(sold) > 1 and holds > 1:
-                problems.append(
-                    f"{where}: a place of an OFFER for several OPTIONs holds one PERSON"
-                )
             facts.append(Offer(fact["id"], sold, on_offer, price, named, expires, holds))
             continue
         if "has" in fact:

@@ -758,7 +758,7 @@
               "maximum": 999999999
             },
             "holds": {
-              "description": "How many PERSONs one place holds: a room for two, a car for five. Each PERSON who shares a place has a right from it, and the price is for the place. Left out: a place holds one PERSON. An OFFER for OBJECTs does not state it, and a place of an OFFER for several OPTIONs holds one PERSON.",
+              "description": "How many PERSONs one place holds: a room for two, a car for five. Each PERSON who shares a place has a right from it, and the price is for the place. Left out: a place holds one PERSON. An OFFER for OBJECTs does not state it. The PERSONs who share a place of an OFFER for several OPTIONs are the same in each of them.",
               "type": "integer",
               "minimum": 1,
               "maximum": 999999999

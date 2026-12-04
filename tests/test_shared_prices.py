@@ -9,7 +9,7 @@ to pay does that, and shares a price only where none does.
 import json
 from collections.abc import Sequence
 from decimal import Decimal
-from itertools import product
+from itertools import combinations, product
 from random import Random
 
 from agloe import report
@@ -157,8 +157,8 @@ def test_a_conflict_says_that_budgets_can_share_a_price() -> None:
 # ------------------------------- Against every way to pay -------------------------------
 
 
-def every_way_to_share(file: File) -> tuple[bool, bool]:
-    """Whether some way to put the PERSONs into places and to pay for them keeps every cap,
+def every_way_to_share(file: File, persons: Sequence[str]) -> tuple[bool, bool]:
+    """Whether some way to put these PERSONs into places and to pay for them keeps every cap,
     and whether one does that pays each price from one BUDGET.
 
     It tries every place for every PERSON, and every way to pay for each place in whole
@@ -168,7 +168,6 @@ def every_way_to_share(file: File) -> tuple[bool, bool]:
     works gives one in whole dollars that works too.
     """
     world = worst_case(file)
-    persons = list(file.locks[0].persons)
     slots = [(each, number) for each in file.offers("hotel") for number in range(each.places)]
     found = False
     for seating in product(range(len(slots)), repeat=len(persons)):
@@ -193,6 +192,18 @@ def every_way_to_share(file: File) -> tuple[bool, bool]:
             shared = [splits(dollars, listing) for dollars, listing in owed]
             found = any(within(file, world, ways) for ways in product(*shared))
     return found, False
+
+
+def who_can_stay(file: File) -> list[tuple[str, ...]]:
+    """Each set of PERSONs who can stay the night: those whom the LOCK names, and perhaps
+    others, who can pay for a room they share."""
+    locked = file.locks[0].persons
+    others = [person.id for person in file.persons if person.id not in locked]
+    return [
+        tuple(person.id for person in file.persons if person.id in locked or person.id in more)
+        for size in range(len(others) + 1)
+        for more in combinations(others, size)
+    ]
 
 
 def within(file: File, world: World, ways: Sequence[tuple[tuple[str, int], ...]]) -> bool:
@@ -245,10 +256,15 @@ def test_a_way_to_pay_is_found_whenever_one_exists() -> None:
         file = a_night_with_cards(rng)
         found = checked(file)
         seen.add(found.answer)
-        some, whole = every_way_to_share(file)
-        assert (found.answer is Answer.FEASIBLE) == some
+        working = [
+            persons for persons in who_can_stay(file) if every_way_to_share(file, persons)[0]
+        ]
+        assert (found.answer is Answer.FEASIBLE) == bool(working)
         if found.answer is not Answer.FEASIBLE:
             continue
+        persons = found.itinerary[0].persons
+        assert len(persons) == min(map(len, working))
+        whole = every_way_to_share(file, persons)[1]
         assert any(cover.shared_by for cover in found.rights) == (not whole)
         shared += not whole
         assert keeps_every_cap(file, found.rights)

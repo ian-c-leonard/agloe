@@ -106,17 +106,17 @@ class Cover:
     counts the set that costs the most.
 
     ``place`` comes with a place of an OFFER whose places hold several PERSONs: its number
-    among the places of that OFFER that the plan buys for the OPTION, from 1. The PERSONs
-    whose places have the same number share that place, and it is bought once.
+    among the places of that OFFER that the plan buys, from 1. The PERSONs of an OPTION whose
+    places have the same number share that place there, and it is bought once.
 
     ``shared_by`` comes with a place for PERSONs whose price several BUDGETs share: each of
     them, in the FILE's order, with what it pays. Then ``budget`` is None.
 
     A place of an OFFER for several OPTIONs is bought once, at the first step of the plan
-    where it gives the PERSON a right. ``later`` holds the OPTIONs of the later such steps,
-    in the order of the plan. At each of those the PERSON's right comes from the same place:
-    its Cover is there ``again``, which names the OPTION where the place is bought, and it
-    buys nothing more.
+    where it gives a PERSON a right. ``later`` holds the OPTIONs of the later such steps, in
+    the order of the plan, on each Cover of that first step. At each of those the right of
+    each PERSON who takes the place there comes from it: their Cover is there ``again``,
+    which names the OPTION where the place is bought, and it buys nothing more.
     """
 
     option: str
@@ -940,8 +940,10 @@ def _covers(file: File, world: World, itinerary: Itinerary) -> tuple[Cover, ...]
         )
 
     covers: list[Cover] = []
-    # Where each PERSON's place of an OFFER for several OPTIONs is bought: its Cover's index.
-    bought_at: dict[tuple[str, str], int] = {}
+    # Where each place of an OFFER for several OPTIONs is bought: the indexes of its Covers
+    # there. A place that holds one PERSON goes by its PERSON, and one that holds several by
+    # its number.
+    bought_at: dict[tuple[str, str | int], list[int]] = {}
     for step in itinerary:
         if step.option is None:
             continue
@@ -956,11 +958,15 @@ def _covers(file: File, world: World, itinerary: Itinerary) -> tuple[Cover, ...]
                 price = offers[offer].price
                 budget = paid if not isinstance(paid, tuple) else None
                 shared = _shared_by(paid, price) if isinstance(paid, tuple) else ()
-                first = bought_at.get((offer, person))
-                if first is not None:
-                    covers[first] = replace(
-                        covers[first], later=(*covers[first].later, step.option)
-                    )
+                several = len(offers[offer].options) > 1
+                key = (offer, person if place is None else place)
+                first = bought_at.get(key, []) if several else []
+                if first and covers[first[0]].option != step.option:
+                    # Bought for an earlier step: it gives the right here too.
+                    for index in first:
+                        later = covers[index].later
+                        if step.option not in later:
+                            covers[index] = replace(covers[index], later=(*later, step.option))
                     covers.append(
                         Cover(
                             step.option,
@@ -969,13 +975,14 @@ def _covers(file: File, world: World, itinerary: Itinerary) -> tuple[Cover, ...]
                             True,
                             price,
                             budget,
+                            place=place,
                             shared_by=shared,
-                            again=covers[first].option,
+                            again=covers[first[0]].option,
                         )
                     )
                     continue
-                if len(offers[offer].options) > 1:
-                    bought_at[offer, person] = len(covers)
+                if several:
+                    bought_at.setdefault(key, []).append(len(covers))
                 covers.append(
                     Cover(
                         step.option,

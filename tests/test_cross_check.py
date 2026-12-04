@@ -206,7 +206,11 @@ def random_trip(
             for number, name in enumerate(offers):
                 also = then if number else []
                 places = rng.choice([1, 1, 2])
-                facts.append(offer(id, places, id=name, price=rng.choice(prices), also=also))
+                # Where the purchase is for both OPTIONs and two places are left, each holds
+                # two PERSONs.
+                holds = 2 if also and places == 2 else 1
+                price = rng.choice(prices)
+                facts.append(offer(id, places, id=name, price=price, also=also, holds=holds))
                 for each in [id, *also]:
                     covering[each].append(name)
             if rng.random() < with_rights:
