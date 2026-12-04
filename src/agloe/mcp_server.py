@@ -68,7 +68,10 @@ async def check(
         "far behind, and the COMPILER's report on the plan shown first; or "
         '{"refused": [...]} where the FILE does not follow the format, or {"too_many_plans": '
         "...} where the TRIP is too large for the solver and has too many plans to try one by "
-        "one."
+        "one. Where the TRIP is "
+        "INFEASIBLE, `repair` gives the fixes that take PERSONs out of LOCKs so that a plan "
+        "works, the fewest changes first, each with the DECISIONs that would make it, for the "
+        "PERSONs of each LOCK to accept or decline."
     ),
     annotations=_READS_ONLY,
 )
@@ -78,7 +81,11 @@ async def optimize(
     ] = None,
     path: Annotated[str | None, Field(description="the path of a FILE on this machine")] = None,
     plans: Annotated[
-        int, Field(ge=1, description="how many plans of the ranking to give, the first included")
+        int,
+        Field(
+            ge=1,
+            description="how many plans of the ranking to give, the first included, or fixes",
+        ),
     ] = 3,
 ) -> dict[str, Any]:
     return await _command("optimize", file, path, ["--plans", str(plans)])

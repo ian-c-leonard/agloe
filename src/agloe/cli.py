@@ -61,7 +61,9 @@ def main(arguments: Sequence[str] | None = None) -> int:
             "shows first, whether that plan comes first for sure, the question whose answer "
             "could change a SCORE the most, and each PERSON's SCORE for it, the plans ranked "
             "next, then the COMPILER's report on that plan. Where no plan works, it prints the "
-            "COMPILER's report on the trip. "
+            "COMPILER's report on the trip, and where the trip is INFEASIBLE, first the fixes "
+            "that take PERSONs out of LOCKs so that a plan works, each with the DECISIONs that "
+            "would make it. "
             "Ends with 0 where a plan is ranked, 1 for INFEASIBLE or UNDETERMINED, and 2 when "
             "the FILE could not be read, its report could not be written, or the trip is too "
             "large for the solver and has too many plans to try one by one. "
@@ -78,7 +80,10 @@ def main(arguments: Sequence[str] | None = None) -> int:
         "--plans",
         type=_at_least_one,
         default=3,
-        help="how many plans of the ranking to give, the plan shown first included (default 3)",
+        help=(
+            "how many plans of the ranking to give, the plan shown first included, or how many "
+            "fixes of an INFEASIBLE trip (default 3)"
+        ),
     )
     starting = commands.add_parser(
         "starters",
@@ -244,19 +249,22 @@ def _optimize(file: File, name: str, as_json: bool, plans: int) -> int:
     """
     try:
         ranked = compiler.rank(file, plans)
+        found = ranked if ranked is not None else compiler.check(file)
+        # An INFEASIBLE TRIP gets the fixes that take PERSONs out of LOCKs.
+        infeasible = isinstance(found, Report) and found.answer is Answer.INFEASIBLE
+        mended = compiler.repair(file, plans) if infeasible else None
     except optimizer.TooLarge as problem:
         if as_json:
             print(json.dumps({"too_many_plans": str(problem)}, ensure_ascii=False), flush=True)
         else:
             print(f"{name}: {problem}", file=sys.stderr)
         return 2
-    found = ranked if ranked is not None else compiler.check(file)
     try:
         if as_json:
-            shape = optimizer_report.as_json(file, found)
+            shape = optimizer_report.as_json(file, found, mended)
             printed = json.dumps(shape, indent=2, ensure_ascii=False) + "\n"
         else:
-            printed = optimizer_report.as_text(file, found)
+            printed = optimizer_report.as_text(file, found, mended)
     except Unwritable:
         print(
             f"{name}: the report holds a time outside the years 0001 to 9999, "

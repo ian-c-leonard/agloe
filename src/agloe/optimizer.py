@@ -17,11 +17,12 @@ from itertools import combinations, product
 from math import prod
 
 from agloe import answers
-from agloe.answers import Report
-from agloe.file import Degree, File, Satisfies, Want
+from agloe.answers import Answer, Report
+from agloe.file import Booking, Decision, Degree, File, Lock, Satisfies, Want
 from agloe.reference import (
     Routes,
     Who,
+    any_works,
     first_shown_with,
     groups_for_each_option,
     works_with,
@@ -43,12 +44,15 @@ MOST_PLANS_TO_TRY = 65_536  # the most choices of who takes part that the OPTIMI
 # The most OPTIONs that one PERSON can take part in, for the OPTIMIZER to try plan by plan. The
 # reference checker tries the orders of each PERSON's OPTIONs, which grow fast with them.
 MOST_OPTIONS_EACH = 8
+MOST_FIXES_TO_TRY = 4_096  # the most sets of PERSONs to take out of LOCKs that it checks
 
 # The likes and dislikes of WANTs about the whole ITINERARY that a plan keeps: each a WANT and
 # the PERSON, in the order in which ``whole_preferences`` lists them.
 type Keeps = tuple[tuple[str, str], ...]
 # A plan: who takes part in which OPTION, and those likes and dislikes that it keeps.
 type Plan = tuple[Who, Keeps]
+# A LOCK, by its id, and a PERSON that it names.
+type Pair = tuple[str, str]
 
 
 class TooLarge(ValueError):
@@ -643,6 +647,188 @@ def rank(file: File, plans: int = 3) -> Ranked | None:
     if places[0].far_behind:
         fair = next((each for each in places if fairer(places[0], each)), None)
     return shown_first(file, report, places[0], rival, tuple(places[1:plans]), fair)
+
+
+@dataclass(frozen=True)
+class Fix:
+    """One way out of an INFEASIBLE TRIP: PERSONs taken out of LOCKs.
+
+    ``out`` holds each LOCK that it touches, by id, with the PERSONs it takes out of it, in
+    the FILE's order of LOCKs and of PERSONs. ``unused`` names the BOOKINGs that it leaves
+    unused: each covers a PERSON whom it takes out of a LOCK, and the OPTION of that LOCK. They
+    come in the FILE's order. ``affected`` names the PERSONs it takes out, in the FILE's order.
+    ``first`` is what the OPTIMIZER shows first for the TRIP with the fix.
+    """
+
+    out: tuple[tuple[str, tuple[str, ...]], ...]
+    unused: tuple[str, ...]
+    affected: tuple[str, ...]
+    first: Ranked
+
+    @property
+    def changes(self) -> int:
+        """Each LOCK that the fix touches, and each BOOKING that it leaves unused."""
+        return len(self.out) + len(self.unused)
+
+
+@dataclass(frozen=True)
+class Repair:
+    """The fixes for an INFEASIBLE TRIP, in the order of "Repair" in spec/rules.md.
+
+    ``unlocked`` is the answer for the TRIP with every LOCK undone, or None where the TRIP has
+    no LOCK. Where it is not FEASIBLE, there is no fix.
+    """
+
+    fixes: tuple[Fix, ...]
+    unlocked: Answer | None
+
+
+def _works_for_sure(file: File) -> bool:
+    return any_works(file, worst_case(file))
+
+
+def _answer(file: File) -> Answer:
+    first = next(answers.reports(file))
+    if not isinstance(first, Answer):
+        raise AssertionError("a check gave no answer ahead of its Report")
+    return first
+
+
+def repair(
+    file: File,
+    fixes: int = 3,
+    works: Callable[[File], bool] = _works_for_sure,
+    ranked: Callable[[File, int], Ranked | None] = lambda file, plans: rank(file, plans),
+    answer: Callable[[File], Answer] = _answer,
+) -> Repair:
+    """The fixes of an INFEASIBLE TRIP that come first, ``fixes`` at most.
+
+    ``works`` says whether some plan of a TRIP works in the worst case, ``ranked`` gives the
+    OPTIMIZER's ranking and ``answer`` the COMPILER's answer: by trying everything, or with the
+    solver. A fix works where a plan of the TRIP with it works, and works the more PERSONs it
+    takes out, so the smallest sets are tried first, and a set that holds a fix is not tried.
+    Nor is a set that counts more than the fixes found so far, once there are enough of them.
+    It raises ``TooLarge`` where it checks more than ``MOST_FIXES_TO_TRY`` sets.
+    """
+    pairs = lock_pairs(file)
+    if not pairs:
+        return Repair((), None)
+    if not works(taken_out(file, pairs)):
+        return Repair((), answer(taken_out(file, pairs)))
+    found: list[tuple[tuple[int, int], tuple[int, ...]]] = []
+    alive: list[tuple[int, ...]] = [()]
+    tried = 0
+    while alive:
+        bigger: list[tuple[int, ...]] = []
+        for smaller_set in alive:
+            for index in range(smaller_set[-1] + 1 if smaller_set else 0, len(pairs)):
+                chosen = (*smaller_set, index)
+                if any(set(fix) <= set(chosen) for _, fix in found):
+                    continue
+                count = _count(file, [pairs[each] for each in chosen])
+                if len(found) >= fixes and count > sorted(each for each, _ in found)[fixes - 1]:
+                    continue
+                tried += 1
+                if tried > MOST_FIXES_TO_TRY:
+                    raise TooLarge(
+                        "this TRIP has too many sets of PERSONs in LOCKs for the OPTIMIZER to"
+                        " try one by one"
+                    )
+                if works(taken_out(file, [pairs[each] for each in chosen])):
+                    found.append((count, chosen))
+                else:
+                    bigger.append(chosen)
+        alive = bigger
+    if len(found) > fixes:
+        last = sorted(each for each, _ in found)[fixes - 1]
+        found = [(count, chosen) for count, chosen in found if count <= last]
+    asked = holders(file)
+    shown: list[tuple[tuple[int, int], tuple[int, ...], Ranked]] = []
+    for count, chosen in found:
+        first = ranked(taken_out(file, [pairs[each] for each in chosen]), 1)
+        if first is None:
+            raise AssertionError("a fix works, and the OPTIMIZER ranks no plan for it")
+        shown.append((count, chosen, first))
+    gives = [delivered(file, first.who, first.keeps) for _, _, first in shown]
+    totals = [total(asked, each) for each in gives]
+    shortfalls = [
+        shortfall(
+            asked,
+            gives[index],
+            [gives[other] for other in range(len(shown)) if shown[other][0] == shown[index][0]],
+        )
+        for index in range(len(shown))
+    ]
+    order = sorted(
+        range(len(shown)),
+        key=lambda index: (shown[index][0], shortfalls[index], -totals[index], shown[index][1]),
+    )
+    return Repair(
+        tuple(
+            _fix(file, [pairs[each] for each in shown[index][1]], shown[index][2])
+            for index in order[:fixes]
+        ),
+        Answer.FEASIBLE,
+    )
+
+
+def lock_pairs(file: File) -> list[Pair]:
+    """Each LOCK with each PERSON that it names, in the FILE's order of LOCKs and of PERSONs."""
+    people = [person.id for person in file.persons]
+    return [
+        (lock.id, person)
+        for lock in file.locks
+        for person in sorted(lock.persons, key=people.index)
+    ]
+
+
+def taken_out(file: File, pairs: Iterable[Pair]) -> File:
+    """The TRIP with these PERSONs taken out of these LOCKs. A LOCK with nobody left is gone."""
+    out: dict[str, set[str]] = {}
+    for lock, person in pairs:
+        out.setdefault(lock, set()).add(person)
+    decisions: list[Decision] = []
+    for decision in file.decisions:
+        if isinstance(decision, Lock) and decision.id in out:
+            left = tuple(each for each in decision.persons if each not in out[decision.id])
+            if not left:
+                continue
+            decision = replace(decision, persons=left)
+        decisions.append(decision)
+    return replace(file, decisions=tuple(decisions))
+
+
+def _unused(file: File, pairs: Sequence[Pair]) -> tuple[str, ...]:
+    """The BOOKINGs that a fix leaves unused, in the FILE's order: each covers a PERSON whom it
+    takes out of a LOCK, and the OPTION of that LOCK."""
+    options = {lock.id: lock.option for lock in file.locks}
+    return tuple(
+        fact.id
+        for fact in file.facts
+        if isinstance(fact, Booking)
+        and any(options[lock] in fact.options and person in fact.covers for lock, person in pairs)
+    )
+
+
+def _count(file: File, pairs: Sequence[Pair]) -> tuple[int, int]:
+    """What a fix counts: its changes, and then the PERSONs it affects."""
+    changes = len({lock for lock, _ in pairs}) + len(_unused(file, pairs))
+    return changes, len({person for _, person in pairs})
+
+
+def _fix(file: File, pairs: Sequence[Pair], first: Ranked) -> Fix:
+    """The fix that takes out these PERSONs, given in the FILE's order, with its plan."""
+    out: dict[str, list[str]] = {}
+    for lock, person in pairs:
+        out.setdefault(lock, []).append(person)
+    taken = {person for _, person in pairs}
+    affected = tuple(person.id for person in file.persons if person.id in taken)
+    return Fix(
+        tuple((lock, tuple(persons)) for lock, persons in out.items()),
+        _unused(file, pairs),
+        affected,
+        first,
+    )
 
 
 def placed(file: File, who: Who, keeps: Keeps = (), *, behind: Fraction) -> Placed:

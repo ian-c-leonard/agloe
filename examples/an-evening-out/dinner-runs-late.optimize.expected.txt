@@ -1,0 +1,26 @@
+No plan of the TRIP works. Each fix below takes PERSONs out of LOCKs so that one does, the fewest changes first, and then the fewest PERSONs affected. Each LOCK that a fix touches is a change, and so is each BOOKING that it leaves unused. Where a fix leaves PERSONs in a LOCK, undoing that LOCK whole works too. The PERSONs of each LOCK accept a fix or decline it. SCOREs are under the middle weights of each PERSON's ranking and choices.
+
+Fix 1: take Sam out of lock-dinner
+  1 change and 1 PERSON affected. It touches lock-dinner.
+  The DECISIONs that would make it: undo lock-dinner.
+  With it, this plan comes first for sure.
+  Rooftop band: Sam
+  SCOREs: Sam 49.4; in all 49.4
+
+Fix 2: take Sam out of lock-rooftop
+  1 change and 1 PERSON affected. It touches lock-rooftop.
+  The DECISIONs that would make it: undo lock-rooftop.
+  With it, this plan comes first for sure.
+  Dinner at the deep-dish place: Sam
+  SCOREs: Sam 25; in all 25
+
+The COMPILER's report on the TRIP:
+
+INFEASIBLE: this trip cannot work.
+
+These FACTs and DECISIONs rule out every plan by themselves. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
+  pizzeria-time: Dinner at the deep-dish place starts at 7:00 pm on Saturday 15 May 2027
+  pizzeria-length: Dinner at the deep-dish place takes 2 h 30 min
+  rooftop-time: Rooftop band starts at 9:00 pm on Saturday 15 May 2027
+  lock-dinner: Sam takes part in Dinner at the deep-dish place
+  lock-rooftop: Sam takes part in Rooftop band

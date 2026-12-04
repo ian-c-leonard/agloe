@@ -1,0 +1,8 @@
+INFEASIBLE: this trip cannot work.
+
+These FACTs and DECISIONs rule out every plan by themselves. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
+  pizzeria-time: Dinner at the deep-dish place starts at 7:00 pm on Saturday 15 May 2027
+  pizzeria-length: Dinner at the deep-dish place takes 2 h 30 min
+  rooftop-time: Rooftop band starts at 9:00 pm on Saturday 15 May 2027
+  lock-dinner: Sam takes part in Dinner at the deep-dish place
+  lock-rooftop: Sam takes part in Rooftop band
