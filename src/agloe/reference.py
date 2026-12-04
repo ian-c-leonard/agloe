@@ -5593,8 +5593,19 @@ def routes(
     return sorted(found, key=lambda route: (len(route), _legs_in_file_order(file, route)))
 
 
+# The routes worked out lately, for every world. A check asks about many worlds with the same
+# WAYs, each taking as long, and the routes between two PLACEs are worked out once for all of
+# them. Each is kept with its FILE, so that no FILE is ever taken for another that was once at
+# the same place in memory. Nobody changes a list of routes once it is found.
+_ROUTES_SEEN: dict[tuple[object, ...], tuple[File, list[Route]]] = {}
+_ROUTES_KEPT = 20_000
+
+
 class Routes:
-    """The routes between the PLACEs of one world, with each pair worked out once."""
+    """The routes between the PLACEs of one world, with each pair worked out once.
+
+    Worlds whose WAYs are the same, each taking as long, share them.
+    """
 
     def __init__(self, file: File, world: World, thin: bool = True) -> None:
         """``thin`` leaves out a route with a WAY that an earlier WAY is never slower than.
@@ -5614,9 +5625,25 @@ class Routes:
         ``last`` says that the PERSON does nothing after the route.
         """
         if (here, there, last) not in self._found:
-            self._found[here, there, last] = routes(
-                self._file, self._world, here, there, last, self._thin
+            world = self._world
+            # Only the WAYs of a world and how long they take matter here.
+            key = (
+                id(self._file),
+                world.unlisted,
+                world.unlisted_takes,
+                tuple(world.takes.items()),
+                here,
+                there,
+                last,
+                self._thin,
             )
+            seen = _ROUTES_SEEN.get(key)
+            if seen is None or seen[0] is not self._file:
+                if len(_ROUTES_SEEN) >= _ROUTES_KEPT:
+                    _ROUTES_SEEN.clear()
+                found = routes(self._file, world, here, there, last, self._thin)
+                seen = _ROUTES_SEEN[key] = (self._file, found)
+            self._found[here, there, last] = seen[1]
         return self._found[here, there, last]
 
     def _within(
