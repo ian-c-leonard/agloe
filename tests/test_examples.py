@@ -52,6 +52,25 @@ def test_every_expected_result_has_its_file() -> None:
         assert result.with_name(name.replace(".expected.json", ".json")) in FILES
 
 
+# The FILEs whose TRIP cannot work.
+INFEASIBLE = [
+    path
+    for path in FILES
+    if json.loads(expected_beside(path).read_text())["answer"] == "INFEASIBLE"
+]
+
+
+@pytest.mark.parametrize("path", INFEASIBLE, ids=lambda path: f"{path.parent.name}/{path.stem}")
+def test_the_solver_finds_the_fixes_that_trying_every_plan_finds(path: Path) -> None:
+    """Each fix that takes PERSONs out of LOCKs works, and both searches find the same."""
+    file = read(path)
+    found = compiler.repair(file)
+    assert optimizer.repair(file) == found
+    for fix in found.fixes:
+        taken = [(lock, person) for lock, persons in fix.out for person in persons]
+        assert compiler.check(optimizer.taken_out(file, taken)).answer.value == "FEASIBLE"
+
+
 # The FILEs that have the OPTIMIZER's expected report beside them as well.
 OPTIMIZED = [
     path for path in FILES if path.with_name(path.stem + ".optimize.expected.json").exists()
@@ -69,14 +88,21 @@ def test_example_gives_the_optimizers_expected_result(
     path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The OPTIMIZER with the solver gives the expected report, as JSON and in words, and the
-    reference OPTIMIZER, which tries every plan, ranks the plans the same way."""
+    reference OPTIMIZER, which tries every plan, ranks the plans the same way, and it finds the
+    same fixes where no plan works."""
     file = read(path)
-    found = compiler.rank(file)
-    assert found is not None
-    assert optimizer.rank(file) == found
     expected = json.loads(path.with_name(path.stem + ".optimize.expected.json").read_text())
-    assert optimizer_report.as_json(file, found) == expected
-    assert main(["optimize", str(path)]) == 0
+    found = compiler.rank(file)
+    assert optimizer.rank(file) == found
+    if found is None:
+        report = compiler.check(file)
+        mended = compiler.repair(file)
+        assert optimizer.repair(file) == mended
+        assert optimizer_report.as_json(file, report, mended) == expected
+        assert main(["optimize", str(path)]) == 1
+    else:
+        assert optimizer_report.as_json(file, found) == expected
+        assert main(["optimize", str(path)]) == 0
     assert (
         capsys.readouterr().out == path.with_name(path.stem + ".optimize.expected.txt").read_text()
     )

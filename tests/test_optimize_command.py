@@ -308,13 +308,29 @@ def test_the_command_gives_the_best_plan_that_leaves_nobody_far_behind(
 def test_a_trip_with_no_plan_that_works_gets_the_compilers_report(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    # The TRIP is INFEASIBLE, so the fixes that take PERSONs out of LOCKs come first.
     assert main(["optimize", str(CANNOT_WORK)]) == 1
     file = read(CANNOT_WORK)
-    assert capsys.readouterr().out == report.as_text(file, compiler.check(file))
+    printed = capsys.readouterr().out
+    fixes, compilers = printed.split("\n\nThe COMPILER's report on the TRIP:\n\n")
+    assert compilers == report.as_text(file, compiler.check(file))
+    assert fixes.split("\n")[2:] == [
+        "Fix 1: take Alex out of lock-show",
+        "  2 changes and 1 PERSON affected. It touches lock-show, and leaves show-ticket unused.",
+        "  The DECISIONs that would make it: undo lock-show.",
+        "  With it, this plan comes first for sure.",
+        "  Dinner at the deep-dish place: Alex",
+        "  SCOREs: Alex 90; in all 90",
+    ]
     assert main(["optimize", str(CANNOT_WORK), "--json"]) == 1
     shape = json.loads(capsys.readouterr().out)
     expected = json.loads(CANNOT_WORK.with_name("cannot-work.expected.json").read_text())
-    assert shape == {"answer": "INFEASIBLE", "first": None, "report": expected}
+    assert shape["report"] == expected
+    assert (shape["answer"], shape["first"], len(shape["repair"]["fixes"])) == (
+        "INFEASIBLE",
+        None,
+        1,
+    )
 
 
 def test_a_trip_too_large_for_the_solver_and_with_too_many_plans_is_not_ranked(

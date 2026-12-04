@@ -1,0 +1,101 @@
+{
+  "answer": "INFEASIBLE",
+  "first": null,
+  "repair": {
+    "fixes": [
+      {
+        "out": [
+          {
+            "lock": "lock-dinner",
+            "persons": [
+              "sam"
+            ]
+          }
+        ],
+        "unused": [],
+        "changes": 1,
+        "affected": [
+          "sam"
+        ],
+        "decisions": [
+          {
+            "undoes": "lock-dinner"
+          }
+        ],
+        "first": {
+          "sure": true,
+          "plan": [
+            {
+              "option": "rooftop-band",
+              "persons": [
+                "sam"
+              ]
+            }
+          ],
+          "keeps": [],
+          "shortfall": "0",
+          "scores": [
+            {
+              "person": "sam",
+              "score": "445/9"
+            }
+          ],
+          "total": "445/9",
+          "far_behind": []
+        }
+      },
+      {
+        "out": [
+          {
+            "lock": "lock-rooftop",
+            "persons": [
+              "sam"
+            ]
+          }
+        ],
+        "unused": [],
+        "changes": 1,
+        "affected": [
+          "sam"
+        ],
+        "decisions": [
+          {
+            "undoes": "lock-rooftop"
+          }
+        ],
+        "first": {
+          "sure": true,
+          "plan": [
+            {
+              "option": "dinner-pizzeria",
+              "persons": [
+                "sam"
+              ]
+            }
+          ],
+          "keeps": [],
+          "shortfall": "0",
+          "scores": [
+            {
+              "person": "sam",
+              "score": "25"
+            }
+          ],
+          "total": "25",
+          "far_behind": []
+        }
+      }
+    ],
+    "unlocked": "FEASIBLE"
+  },
+  "report": {
+    "answer": "INFEASIBLE",
+    "conflict": [
+      "pizzeria-time",
+      "pizzeria-length",
+      "rooftop-time",
+      "lock-dinner",
+      "lock-rooftop"
+    ]
+  }
+}

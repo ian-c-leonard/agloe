@@ -2,7 +2,8 @@
 
 It says whether the plan shown first is first for sure, and each PERSON's SCORE for it. Then
 comes the COMPILER's report on that plan, which shows its ITINERARY, as ``agloe check`` would
-print it. For a TRIP with no plan that works, the report is the COMPILER's alone.
+print it. For a TRIP with no plan that works, the report is the COMPILER's, after the fixes of
+an INFEASIBLE TRIP.
 """
 
 from collections.abc import Mapping, Sequence
@@ -15,12 +16,14 @@ from agloe.answers import Report
 from agloe.file import Degree, File
 from agloe.names import to_show
 from agloe.optimizer import (
+    Fix,
     Gain,
     Keeps,
     Placed,
     Plan,
     Question,
     Ranked,
+    Repair,
     Without,
     days_without,
     delivered,
@@ -30,13 +33,17 @@ from agloe.optimizer import (
 from agloe.reference import Who
 
 
-def as_text(file: File, ranked: Ranked | Report) -> str:
+def as_text(file: File, ranked: Ranked | Report, repair: Repair | None = None) -> str:
     """The OPTIMIZER's report in plain words, ending with a line break.
 
     ``ranked`` is what the OPTIMIZER found, or the COMPILER's report where no plan works.
+    ``repair`` gives the fixes of an INFEASIBLE TRIP, which come before the COMPILER's report on it.
     """
     if isinstance(ranked, Report):
-        return report.as_text(file, ranked)
+        if repair is None:
+            return report.as_text(file, ranked)
+        lines = [*_repair(file, repair), "", "The COMPILER's report on the TRIP:", ""]
+        return "\n".join(lines) + "\n" + report.as_text(file, ranked)
     weights = "no set of weights that agrees with every PERSON's ranking and choices"
     if ranked.sure:
         first = f"comes first for sure: {weights} gives another a higher total."
@@ -143,7 +150,81 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
     return "\n".join(lines) + "\n" + report.as_text(file, ranked.report)
 
 
-def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
+def _repair(file: File, repair: Repair) -> list[str]:
+    """The fixes of an INFEASIBLE TRIP in words, or why there is none."""
+    nothing = "No plan of the TRIP works, and no fix that takes PERSONs out of LOCKs"
+    if repair.unlocked is None:
+        return [f"{nothing} helps: the TRIP has no LOCK."]
+    if not repair.fixes:
+        answer = repair.unlocked.value
+        if answer == "UNDETERMINED":
+            return [
+                f"{nothing} makes one work for sure: with every LOCK undone, the TRIP is"
+                " UNDETERMINED. No plan works for sure until more is found out."
+            ]
+        return [f"{nothing} helps: with every LOCK undone, the TRIP is still {answer}."]
+    lines = [
+        "No plan of the TRIP works. Each fix below takes PERSONs out of LOCKs so that one does,"
+        " the fewest changes first, and then the fewest PERSONs affected. Each LOCK that a fix"
+        " touches is a change, and so is each BOOKING that it leaves unused. Where a fix leaves"
+        " PERSONs in a LOCK, undoing that LOCK whole works too. The PERSONs of each LOCK accept a"
+        " fix or decline it. SCOREs are under the middle weights of each PERSON's ranking and"
+        " choices."
+    ]
+    for number, fix in enumerate(repair.fixes, 1):
+        lines += ["", f"Fix {number}: take {_taken_out(file, fix)}", *_fixed(file, fix)]
+    return lines
+
+
+def _taken_out(file: File, fix: Fix) -> str:
+    """Whom a fix takes out of which LOCK, in words."""
+    names = to_show(file.persons, "and")
+    return ", and ".join(
+        f"{_listed([names[person] for person in persons])} out of {lock}"
+        for lock, persons in fix.out
+    )
+
+
+def _fixed(file: File, fix: Fix) -> list[str]:
+    """What a fix counts, the DECISIONs that would make it and the plan that comes first with
+    it, in words, after the line that names it."""
+    names, options = to_show(file.persons, "and"), to_show(file.options, "and")
+    changes = "1 change" if fix.changes == 1 else f"{fix.changes} changes"
+    affected = len(fix.affected)
+    persons = "1 PERSON" if affected == 1 else f"{affected} PERSONs"
+    touches = f"It touches {_listed([lock for lock, _ in fix.out])}"
+    if fix.unused:
+        touches += f", and leaves {_listed(list(fix.unused))} unused"
+    made: list[str] = []
+    for lock, option, left in _decisions(file, fix):
+        made.append(f"undo {lock}")
+        if left:
+            made.append(
+                f"LOCK {_listed([names[person] for person in left])} into {options[option]}"
+            )
+    first = fix.first
+    sure = "for sure." if first.sure else f"though not for sure: {_behind(first.shortfall)}"
+    placed = Placed(first.who, first.shortfall, first.scores, first.far_behind, first.keeps)
+    return [
+        f"  {changes} and {persons} affected. {touches}.",
+        f"  The DECISIONs that would make it: {_listed(made)}.",
+        f"  With it, this plan comes first {sure}",
+        *_placed(file, placed),
+    ]
+
+
+def _decisions(file: File, fix: Fix) -> list[tuple[str, str, tuple[str, ...]]]:
+    """For each LOCK that a fix touches, its id, its OPTION and the PERSONs it leaves there, in
+    the order that the LOCK names them. The fix undoes the LOCK, and LOCKs those PERSONs into
+    the same OPTION where there are any."""
+    found: list[tuple[str, str, tuple[str, ...]]] = []
+    for id, persons in fix.out:
+        lock = next(each for each in file.locks if each.id == id)
+        found.append((id, lock.option, tuple(each for each in lock.persons if each not in persons)))
+    return found
+
+
+def as_json(file: File, ranked: Ranked | Report, repair: Repair | None = None) -> dict[str, object]:
     """The OPTIMIZER's report as JSON.
 
     ``first`` is about the plan shown first, or None where no plan works. Each SCORE and the
@@ -178,10 +259,18 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
     those whose choices contradict each other or their ranking.
     ``report`` is the COMPILER's report on the plan shown first, or on the TRIP where no
     plan works.
+    ``repair`` is there where ``repair`` is given, for an INFEASIBLE TRIP: under ``fixes``,
+    each fix with the PERSONs it takes ``out`` of each LOCK, the BOOKINGs it leaves
+    ``unused``, its number of ``changes``, the PERSONs ``affected``, the ``decisions`` that
+    would make it, as the FILE would write them but with no id and no reason, and the plan
+    that comes ``first`` with it, written as each plan ranked next is, with whether it comes
+    first for sure; and under ``unlocked`` the answer for the TRIP with every LOCK undone, or None
+    where it has no LOCK.
     """
     if isinstance(ranked, Report):
         found = report.as_json(file, ranked)
-        return {"answer": found["answer"], "first": None, "report": found}
+        mended = {} if repair is None else {"repair": _repair_as_json(file, repair)}
+        return {"answer": found["answer"], "first": None, **mended, "report": found}
     return {
         "answer": ranked.report.answer.value,
         "first": {
@@ -241,6 +330,31 @@ def _question_as_json(question: Question) -> dict[str, object]:
         }
     days = [date.fromordinal(day).isoformat() for day in about.days]
     return {"kind": "days", **shape, "want": about.want, "days": days}
+
+
+def _repair_as_json(file: File, repair: Repair) -> dict[str, object]:
+    """The fixes of an INFEASIBLE TRIP, as JSON."""
+    fixes: list[dict[str, object]] = []
+    for fix in repair.fixes:
+        decisions: list[dict[str, object]] = []
+        for lock, option, left in _decisions(file, fix):
+            decisions.append({"undoes": lock})
+            if left:
+                decisions.append({"lock": option, "persons": list(left)})
+        first = fix.first
+        placed = Placed(first.who, first.shortfall, first.scores, first.far_behind, first.keeps)
+        fixes.append(
+            {
+                "out": [{"lock": lock, "persons": list(persons)} for lock, persons in fix.out],
+                "unused": list(fix.unused),
+                "changes": fix.changes,
+                "affected": list(fix.affected),
+                "decisions": decisions,
+                "first": {"sure": first.sure, **_placed_as_json(file, placed)},
+            }
+        )
+    unlocked = None if repair.unlocked is None else repair.unlocked.value
+    return {"fixes": fixes, "unlocked": unlocked}
 
 
 def _rival_as_json(file: File, ranked: Ranked) -> dict[str, object]:

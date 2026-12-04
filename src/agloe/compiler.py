@@ -264,6 +264,30 @@ def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
             raise optimizer.TooLarge(why) from problem
 
 
+def repair(file: File, fixes: int = 3) -> optimizer.Repair:
+    """The fixes of an INFEASIBLE TRIP that come first, as ``optimizer.repair`` finds them by
+    trying every plan, found with the solver instead: it checks each set of PERSONs taken out
+    of LOCKs, and ranks the plans of each fix."""
+    return optimizer.repair(file, fixes, _works_for_sure, rank, _answer)
+
+
+def _works_for_sure(file: File) -> bool:
+    """Whether some ITINERARY of the TRIP works in the worst case."""
+    world = reference.worst_case(file)
+    try:
+        return works(file, world)
+    except DoesNotFit:
+        return reference.any_works(file, world)
+
+
+def _answer(file: File) -> Answer:
+    """The COMPILER's answer for the TRIP, as soon as it is proved."""
+    first = next(reports(file))
+    if not isinstance(first, Answer):
+        raise AssertionError("a check gave no answer ahead of its Report")
+    return first
+
+
 def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
     """The OPTIMIZER's ranking with the solver, as ``rank`` gives it."""
     ranking = _Ranking(file)

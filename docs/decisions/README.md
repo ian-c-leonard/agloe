@@ -13,6 +13,7 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0007](0007-the-view-writes-a-decision-that-a-person-makes.md) | The view writes a DECISION that a person makes on the page | Accepted |
 | [0008](0008-an-agent-uses-the-command-line-or-mcp.md) | An agent uses the command line, or MCP tools that run it | Accepted |
 | [0009](0009-how-the-optimizer-ranks-plans.md) | How the OPTIMIZER ranks the plans that work | Accepted |
+| [0011](0011-a-repair-takes-persons-out-of-locks.md) | A repair takes PERSONs out of LOCKs | Accepted |
 | [0012](0012-a-want-can-count-each-day.md) | A WANT can count each day | Accepted |
 | [0013](0013-starter-wants-are-records-that-a-command-prints.md) | Starter WANTs are records that a command prints | Accepted |
 | [0014](0014-the-optimizer-compares-to-the-millionth.md) | The OPTIMIZER compares worst shortfalls and totals to the millionth of a point | Accepted |
