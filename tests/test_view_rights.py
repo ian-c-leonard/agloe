@@ -157,7 +157,8 @@ def test_the_rights_mark_what_the_report_says_the_file_does_not_say() -> None:
 def test_each_kind_of_offer_and_of_set_of_rights_has_its_words() -> None:
     sent = drawn(STORY / "not-bought-yet.json")
     (skydeck, *_) = sent["rights"]
-    for_persons: dict[str, Any] = {"objects": [], "names": {}}
+    skydeck_only = [{"option": "skydeck", "name": "Skydeck visit"}]
+    for_persons: dict[str, Any] = {"options": skydeck_only, "objects": [], "names": {}}
     skydeck["offers"] = [
         {"id": "last-ticket", "places": 1, "price": {"amount": "0.50", "currency": "EUR"}}
         | for_persons,
@@ -846,7 +847,7 @@ def test_every_example_shows_its_rights_in_the_words_of_the_report(tmp_path: Pat
         for option in file.options:
             # Each OFFER for the OPTION: for PERSONs, or for the OBJECTs it names.
             on_offer = [
-                fact for fact in file.facts if isinstance(fact, Offer) and fact.option == option.id
+                fact for fact in file.facts if isinstance(fact, Offer) and option.id in fact.options
             ]
             listed = [*file.bookings(option.id), *on_offer]
             if (
@@ -892,10 +893,13 @@ def test_every_example_shows_its_rights_in_the_words_of_the_report(tmp_path: Pat
                     # report only where its times have more than one offset.
                     said = re.sub(r" \(UTC[^)]*\)", "", offer["says"])
                     said = said.replace("an OFFER with ", "an OFFER has ", 1)
-                    said = said.replace(" that can ", f" for {called} that can ", 1)
+                    # An OFFER for several OPTIONs names them all, as the report does.
+                    (fact,) = [fact for fact in on_offer if fact.id == offer["id"]]
+                    named = "" if len(fact.options) > 1 else f" for {called}"
+                    said = said.replace(" that can ", f"{named} that can ", 1)
                     # An OFFER that has expired had its places.
                     said = said.replace("an OFFER that had ", "an OFFER had ", 1)
-                    said = said.replace(" that could be", f" for {called} that could be", 1)
+                    said = said.replace(" that could be", f"{named} that could be", 1)
                     assert f"  {offer['id']}: {said}" in words, name
             for right in (*rights["bookings"], *rights["offers"]):
                 # Somebody uses it in the plan exactly where the report says so.
@@ -938,3 +942,26 @@ def test_a_booking_for_several_options_is_under_each_of_them() -> None:
     # A BOOKING for one OPTION names none.
     (friday,) = rights_of("a-weekend-stay/booked-for-friday-only")["rights"][:1]
     assert friday["bookings"][0]["says"].startswith("a BOOKING that covers Alex;")
+
+
+def test_an_offer_for_several_options_is_under_each_of_them() -> None:
+    """The weekend sells Friday night and Saturday night together. Each night says so, and
+    Alex takes its one place."""
+    shown = rights_of("a-weekend-stay/the-weekend-is-offered")
+    both = "Friday night at the hotel and Saturday night at the hotel"
+    says = f"an OFFER with 1 place for {both} that can still be bought, for 300.00 USD"
+    assert [night["option"] for night in shown["rights"]] == ["friday-night", "saturday-night"]
+    for night in shown["rights"]:
+        (weekend,) = night["offers"]
+        assert (weekend["id"], weekend["says"], weekend["uses"]) == (
+            "the-weekend",
+            says,
+            "In the plan: Alex takes a place of it.",
+        )
+    # Where nobody knows its price, each night asks for it.
+    for night in rights_of("a-weekend-stay/nobody-said-the-price")["rights"]:
+        (weekend,) = night["offers"]
+        assert weekend["says"].endswith("that can still be bought; nobody knows the price")
+        assert weekend["asks"] == [
+            "The trip works if a place from the-weekend has a price that Alex can pay."
+        ]

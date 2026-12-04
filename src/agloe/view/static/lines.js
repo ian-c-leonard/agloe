@@ -34,9 +34,16 @@ const ONE_CASE = /^The trip (?:works|might work) if /;
 const CASES = /^The trip (?:works|might work|works, or might work,) in any of these cases:$/;
 /**
  * A warning that says who still has to buy a right. It says "if it needs one" where nobody
- * knows whether the OPTION needs a right.
+ * knows whether the OPTION needs a right. A place of an OFFER for several OPTIONs gives a
+ * right to the others too, and the warning names them: then it says "if one of them needs
+ * one".
  */
-const TO_BUY = /^ {4}! .+ still ha(?:s|ve) to buy a right to this( if it needs one)?, from .+\.$/;
+const TO_BUY = /^ {4}! .+ still ha(?:s|ve) to buy a right to this(?:(?:, .+?)? and .+?)?( if (?:it|one of them) needs one)?, from .+\.$/;
+/**
+ * A warning that says who has a right to this step with a place of an OFFER for several
+ * OPTIONs that they buy for an earlier step. It names the OFFER after "from".
+ */
+const HELD = / ha(?:s|ve) a right to this with the places? from ([a-z0-9]+(?:-[a-z0-9]+)*) bought for .+\.$/;
 /**
  * A warning that says which OBJECT still needs a right. It says that the right might have to
  * be bought where nobody knows whether it is needed: the OPTION might need none, or the
@@ -258,6 +265,13 @@ function before(all, report, trip) {
     };
     if (said.length !== buys.length || !said.every((each, n) => agrees(each, buys[n]))) continue;
     said.forEach((each, n) => (each.line.about = [`offer:${buys[n].offer}`, ...(things(buys[n]) ?? []).map((id) => `object:${id}`)]));
+  }
+  // A warning that a place bought for an earlier step gives the right here is tied to its
+  // OFFER, where the report as JSON has the plan buy a place of it.
+  const buying = new Set(toBuyIn(report).map((buy) => buy.offer));
+  for (const line of found) {
+    const held = line.warns ? HELD.exec(line.text.replace(/"(?:[^"\\]|\\.)*"/g, '""')) : null;
+    if (held !== null && buying.has(held[1])) line.about = [`offer:${held[1]}`];
   }
   for (const [ids, isHeading] of listsOf(report)) {
     // The lines under the one heading of this list, where they name its ids one after another.

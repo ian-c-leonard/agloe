@@ -1132,7 +1132,7 @@ def test_the_lines_about_changing_are_tied_to_their_bookings(tmp_path: Path) -> 
         if fact["id"] == "room":
             fact["booking"]["changing"][1]["from"] = wednesday
     content["facts"].append(
-        {"id": "late-checkout", "offer": {"option": "night", "places": 1, "expires": wednesday}}
+        {"id": "late-checkout", "offer": {"options": ["night"], "places": 1, "expires": wednesday}}
     )
     path = tmp_path / "trip.json"
     path.write_text(json.dumps(content))
@@ -1181,7 +1181,7 @@ def test_a_line_that_says_the_seller_accepts_none_is_tied_to_its_booking() -> No
 def test_the_lines_about_an_offer_that_expires_are_tied_to_it(tmp_path: Path) -> None:
     """Sam still has to buy a ticket, before Thursday. A second OFFER states no expiry."""
     content = json.loads((EXAMPLES / "a-ticket" / "the-offer-ends-on-thursday.json").read_text())
-    spare = {"id": "spare-tickets", "offer": {"option": "skydeck", "places": 1}}
+    spare = {"id": "spare-tickets", "offer": {"options": ["skydeck"], "places": 1}}
     content["facts"].append(spare)
     path = tmp_path / "trip.json"
     path.write_text(json.dumps(content))
@@ -1742,3 +1742,28 @@ def test_every_example_ties_the_lines_of_the_lengths_that_the_planners_choose() 
             path.name
         )
     assert met >= 2
+
+
+def test_the_lines_about_a_place_of_the_weekend_are_tied_to_its_offer() -> None:
+    """Alex still has to buy the weekend, at the step of Friday night, and has a right to
+    Saturday night with that place. Both lines are tied to the OFFER."""
+    asked = asked_of(EXAMPLES / "a-weekend-stay" / "the-weekend-is-offered.json")
+    (found,) = lines_of([asked])
+    warned = [(line["text"], line["step"], line["about"]) for line in found if line["warns"]]
+    assert warned == [
+        (
+            "    ! Alex still has to buy a right to this and Saturday night at the hotel, from"
+            " the-weekend, for 300.00 USD from Alex's card.",
+            0,
+            ["offer:the-weekend"],
+        ),
+        (
+            "    ! Alex has a right to this with the place from the-weekend bought for Friday"
+            " night at the hotel.",
+            1,
+            ["offer:the-weekend"],
+        ),
+    ]
+    # Where the report as JSON buys no place of it, neither line is tied.
+    (other,) = lines_of([{**asked, "report": {**asked["report"], "to_buy": []}}])
+    assert all(line["about"] == [] for line in other if line["warns"])

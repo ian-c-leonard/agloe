@@ -110,8 +110,8 @@ def problems(*facts: Document) -> str:
 def test_an_offer_has_places_for_one_option() -> None:
     file = a_boat_tour(offer("tour", 2), offer("tour", 1, id="more"))
     assert file.offers("tour") == (
-        Offer("tour-offer", "tour", 2, TEN),
-        Offer("more", "tour", 1, TEN),
+        Offer("tour-offer", ("tour",), 2, TEN),
+        Offer("more", ("tour",), 1, TEN),
     )
     assert file.places_on_offer("tour") == 3
     assert a_boat_tour().places_on_offer("tour") == 0
@@ -136,7 +136,7 @@ def test_the_places_of_an_offer_read_the_same_however_the_number_is_written(tmp_
             "options": [{"id": "tour", "name": "tour", "place": "dock"}],
             "ways": [],
             "wants": [],
-            "facts": [{"id": "tour-offer", "offer": {"option": "tour", "places": 12345}}],
+            "facts": [{"id": "tour-offer", "offer": {"options": ["tour"], "places": 12345}}],
             "decisions": [],
         }
     )

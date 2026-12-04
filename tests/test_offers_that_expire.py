@@ -539,7 +539,7 @@ def test_the_report_as_json_has_the_expiry_and_the_time_of_a_case() -> None:
             "at": THURSDAY,
             "kind": "expiry",
             "offer": "tour-offer",
-            "option": "tour",
+            "options": ["tour"],
             "places": 2,
             "price": {"amount": "10.00", "currency": "USD"},
         }

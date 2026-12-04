@@ -241,7 +241,7 @@ def no_tickets(document: dict[str, Any]) -> None:
     money = {"id": "trip-money", "name": "the trip money", "persons": ["alex", "sam"]}
     document["budgets"] = [{**money, "currencies": ["USD"]}]
     seats = {
-        "option": "flight",
+        "options": ["flight"],
         "places": 2,
         "prices": [{"amount": "120.00", "currency": "USD"}],
     }

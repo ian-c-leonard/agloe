@@ -225,6 +225,7 @@ def as_json(file: File, report: Report) -> dict[str, object]:
                 {
                     "option": option,
                     "offer": offer,
+                    **_also_for(file, option, offer),
                     "persons": [cover.person for cover in covers if cover.person is not None],
                     **(
                         {"objects": [cover.object for cover in covers]}
@@ -301,6 +302,7 @@ def as_json(file: File, report: Report) -> dict[str, object]:
                         **({"object": cover.object} if cover.object is not None else {}),
                         "option": cover.option,
                         "offer": cover.by,
+                        **_also_for(file, cover.option, cover.by),
                         "price": _money_as_json(cover.price),
                         "budget": cover.budget,
                         **(
@@ -543,11 +545,20 @@ def _to_buy(file: File, report: Report) -> dict[_Buying, list[Cover]]:
     """
     buyers: dict[_Buying, list[Cover]] = {}
     for cover in report.rights:
-        if cover.to_buy:
+        # A place of an OFFER for several OPTIONs is bought where it is bought first.
+        if cover.to_buy and cover.again is None:
             if_needed = right_needed(file, cover) is None
             key = (cover.option, cover.by, cover.budget, cover.shared_by, if_needed)
             buyers.setdefault(key, []).append(cover)
     return buyers
+
+
+def _also_for(file: File, option: str, offer: str) -> dict[str, list[str]]:
+    """For the report as JSON: the other OPTIONs that a place of an OFFER for several OPTIONs
+    gives a right to, in the FILE's order. Nothing for an OFFER for one OPTION."""
+    sold = next(fact for fact in file.facts if isinstance(fact, Offer) and fact.id == offer)
+    others = [each for each in _in_file_order(file, sold) if each != option]
+    return {"also_for": others} if others else {}
 
 
 def _shared_by_as_json(shared: Sequence[tuple[str, Money]]) -> list[dict[str, str]]:
@@ -1343,7 +1354,7 @@ def _expiry_in_words(file: File, offer: Offer) -> str:
     ends = f"The chance to buy {places}{price} ends."
     if offer.price is None:
         ends += f" The FILE does not state {'its' if one else 'their'} price."
-    return f"{offer.id}, the OFFER for {_name(file, offer.option)}, expires. {ends}"
+    return f"{offer.id}, the OFFER for {_booked(file, offer)}, expires. {ends}"
 
 
 @dataclass(frozen=True)
@@ -1535,7 +1546,7 @@ def _expiry_as_json(file: File, found: Expiry, offer: Offer) -> dict[str, object
         "at": written(found.at, file.zone),
         "kind": "expiry",
         "offer": offer.id,
-        "option": offer.option,
+        "options": _in_file_order(file, offer),
         "places": offer.places,
         **({"holds": offer.holds} if offer.holds > 1 else {}),
         "price": _money_as_json(offer.price),
@@ -1893,7 +1904,10 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
     # One list of PERSONs and OBJECTs: no two of them show the same name.
     shown = _names([*file.persons, *file.objects], "and")
     expiries = {each.id: each.expires for each in file.dated_offers()}
+    offers = {fact.id: fact for fact in file.facts if isinstance(fact, Offer)}
     for (option, offer, budget, shared, only_if_needed), covers in _to_buy(file, report).items():
+        # A place of an OFFER for several OPTIONs gives a right to each of them.
+        others = [each for each in _in_file_order(file, offers[offer]) if each != option]
         # A place of an OFFER that states when it expires has to be bought before then.
         expires = expiries.get(offer or "")
         by_when = "" if expires is None else f", before {clock.moment(expires)}"
@@ -1921,11 +1935,26 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
             mark = f"A right to this {might} to be bought for {things}"
         else:
             if_needed = " if it needs one" if only_if_needed else ""
+            if others and only_if_needed:
+                if_needed = " if one of them needs one"
+            what = _listed(["this", *(_name(file, each, "and") for each in others)])
             who = _people(file, tuple(buyers))
-            mark = f"{who} still {'has' if one else 'have'} to buy a right to this{if_needed}"
+            mark = f"{who} still {'has' if one else 'have'} to buy a right to {what}{if_needed}"
         sharing = f": {_sharing_in_words(file, shares)}" if shares else ""
         marks.setdefault(line_of_option[option], []).append(
             f"{mark}, from {offer}{by_when}{sharing}."
+        )
+    # At a later step, a PERSON has the place of an OFFER for several OPTIONs already.
+    held: dict[tuple[str, str, str], list[str]] = {}
+    for cover in report.rights:
+        if cover.again is not None and cover.person is not None:
+            held.setdefault((cover.option, cover.by, cover.again), []).append(cover.person)
+    for (option, offer, bought), persons in held.items():
+        one = len(persons) == 1
+        has = f"{_people(file, tuple(persons))} {'has' if one else 'have'}"
+        places = "the place" if one else "the places"
+        marks.setdefault(line_of_option[option], []).append(
+            f"{has} a right to this with {places} from {offer} bought for {_name(file, bought)}."
         )
     for (number, constraint, late), persons in together.items():
         who = _people(file, tuple(persons))
@@ -2421,30 +2450,6 @@ def _record(file: File, clock: Clock, record: str) -> str:
         people, pots = _names(file.persons, "and"), _names(file.budgets)
         payment = "its payment" if len(found.paid) == 1 else "its payments"
         return f"{covers}; {payment}: {_payments(found.paid, people, pots)}"
-    name = _name(file, found.option)
-    if isinstance(found, NeedsRightFor):
-        needs = "needs a right" if found.needed else "needs no right"
-        return f"{name} {needs} for {_names(file.objects)[found.object]}"
-    if isinstance(found, Lock):
-        verb = "takes" if len(found.persons) == 1 else "take"
-        return f"{_people(file, found.persons)} {verb} part in {name}"
-    if isinstance(found, Start):
-        if found.windows:
-            return _windows(clock, name, found)
-        if found.at is None:
-            return f"{name} can start at any time"
-        return f"{name} starts at {clock.moment(found.at)}"
-    if isinstance(found, Duration):
-        return f"{name} {_takes(found)}"
-    if isinstance(found, End):
-        return f"{name} ends at {clock.moment(found.at)}"
-    if isinstance(found, Satisfies):
-        if not found.degree:
-            return f"{name} does not SATISFY {_want(file, found.want)}"
-        return f"{name} SATISFIES {_want(file, found.want)}, {found.degree} out of 10"
-    if isinstance(found, NeedsRight):
-        who = "people need" if found.needed else "nobody needs"
-        return f"{who} a right to take part in {name}"
     if isinstance(found, Offer):
         each = " each" if found.places > 1 else ""
         price = "; nobody knows the price" if found.price is None else f", for {found.price}{each}"
@@ -2470,7 +2475,32 @@ def _record(file: File, clock: Clock, record: str) -> str:
         if found.holds > 1:
             hold = "each hold" if found.places > 1 else "holds"
             holds = f" that {hold} up to {found.holds} PERSONs,"
-        return f"an OFFER {has} {_places(found.places)}{holds} for {name} {bought}{price}"
+        sold = f"{_places(found.places)}{holds} for {_booked(file, found)}"
+        return f"an OFFER {has} {sold} {bought}{price}"
+    name = _name(file, found.option)
+    if isinstance(found, NeedsRightFor):
+        needs = "needs a right" if found.needed else "needs no right"
+        return f"{name} {needs} for {_names(file.objects)[found.object]}"
+    if isinstance(found, Lock):
+        verb = "takes" if len(found.persons) == 1 else "take"
+        return f"{_people(file, found.persons)} {verb} part in {name}"
+    if isinstance(found, Start):
+        if found.windows:
+            return _windows(clock, name, found)
+        if found.at is None:
+            return f"{name} can start at any time"
+        return f"{name} starts at {clock.moment(found.at)}"
+    if isinstance(found, Duration):
+        return f"{name} {_takes(found)}"
+    if isinstance(found, End):
+        return f"{name} ends at {clock.moment(found.at)}"
+    if isinstance(found, Satisfies):
+        if not found.degree:
+            return f"{name} does not SATISFY {_want(file, found.want)}"
+        return f"{name} SATISFIES {_want(file, found.want)}, {found.degree} out of 10"
+    if isinstance(found, NeedsRight):
+        who = "people need" if found.needed else "nobody needs"
+        return f"{who} a right to take part in {name}"
     if isinstance(found, CompleteRights):
         # Each such FACT says what it is about: the PERSONs who take part, or one OBJECT.
         closed = "nobody on the trip holds another or can get one"
@@ -2583,6 +2613,8 @@ def _plan_in_words(file: File, plan: Plan, settled: bool = True) -> list[str]:
         place += _at_what_cost(cover, pots)
         if right_needed(file, cover) is None and cover.person is None:
             place += ", if a right is needed there"
+        elif right_needed(file, cover) is None and cover.later:
+            place += ", if one of its OPTIONs needs a right"
         elif right_needed(file, cover) is None:
             place += ", if the OPTION needs a right"
         buys.append(place)
@@ -2671,14 +2703,15 @@ def _name(file: File, id: str | None, joins: str | None = None) -> str:
     return _names((*file.options, *file.ways), joins).get(id or "", "another WAY")
 
 
-def _in_file_order(file: File, booking: Booking) -> list[str]:
-    """A BOOKING's OPTIONs in the FILE's order of OPTIONs."""
-    return [option.id for option in file.options if option.id in booking.options]
+def _in_file_order(file: File, fact: Booking | Offer) -> list[str]:
+    """A BOOKING's or an OFFER's OPTIONs in the FILE's order of OPTIONs."""
+    return [option.id for option in file.options if option.id in fact.options]
 
 
-def _booked(file: File, booking: Booking) -> str:
-    """The names of a BOOKING's OPTIONs, in the FILE's order: Friday night and Saturday night."""
-    return _listed([_name(file, option, "and") for option in _in_file_order(file, booking)])
+def _booked(file: File, fact: Booking | Offer) -> str:
+    """The names of a BOOKING's or an OFFER's OPTIONs, in the FILE's order: Friday night and
+    Saturday night."""
+    return _listed([_name(file, option, "and") for option in _in_file_order(file, fact)])
 
 
 def _want(file: File, id: str | None) -> str:

@@ -1,0 +1,31 @@
+FEASIBLE, with a WARNING: this trip works, but not everything is booked yet.
+
+Friday 14 May 2027 (times in America/Chicago)
+  11:00 pm to 7:00 am on 15 May: Friday night at the hotel, Alex
+    ! Alex still has to buy a right to this and Saturday night at the hotel, from the-weekend, for 300.00 USD from Alex's card.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  11:00 pm to 7:00 am on 16 May: Saturday night at the hotel, Alex
+    ! Alex has a right to this with the place from the-weekend bought for Friday night at the hotel.
+
+WARNING: not everything is booked yet. A line marked "!" that names an OFFER says who still has to buy a right. Only a BOOKING secures one.
+
+The plan relies on these FACTs and DECISIONs:
+  friday-time: Friday night at the hotel starts at 11:00 pm on Friday 14 May 2027
+  friday-length: Friday night at the hotel takes 8 h
+  friday-arrival: nobody has to be at the hotel before Friday night at the hotel starts
+  friday-needs-a-room: people need a right to take part in Friday night at the hotel
+  saturday-time: Saturday night at the hotel starts at 11:00 pm on Saturday 15 May 2027
+  saturday-length: Saturday night at the hotel takes 8 h
+  saturday-arrival: nobody has to be at the hotel before Saturday night at the hotel starts
+  saturday-needs-a-room: people need a right to take part in Saturday night at the hotel
+  the-weekend: an OFFER has 1 place for Friday night at the hotel and Saturday night at the hotel that can still be bought, for 300.00 USD
+  lock-friday: Alex takes part in Friday night at the hotel
+  lock-saturday: Alex takes part in Saturday night at the hotel
+  alex-card-cap: the TRIP spends at most 300.00 USD from Alex's card
+
+The money of this plan, by currency:
+  USD: 300.00 still to buy (the-weekend)
+
+The caps:
+  alex-card-cap: at most 300.00 USD from Alex's card: 0.00 paid; 300.00 still to buy; 0.00 left

@@ -732,7 +732,7 @@
     },
     "offer": {
       "title": "OfferFact",
-      "description": "A FACT: an OFFER. Rights to one OPTION can still be bought. Each place is one right for one PERSON, and anybody on the TRIP can take it. An OFFER that names OBJECTs is for them instead: each place is one right that covers any one of those OBJECTs.",
+      "description": "A FACT: an OFFER. Rights to one OPTION can still be bought, or rights to several OPTIONs that are sold together. Each place is one right for one PERSON, in each of its OPTIONs, and anybody on the TRIP can take it. An OFFER for one OPTION that names OBJECTs is for them instead: each place is one right that covers any one of those OBJECTs.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "offer"],
@@ -742,9 +742,15 @@
           "title": "Offer",
           "type": "object",
           "additionalProperties": false,
-          "required": ["option", "places"],
+          "required": ["options", "places"],
           "properties": {
-            "option": { "$ref": "#/$defs/id" },
+            "options": {
+              "description": "The OPTIONs that one place gives a right to: one, or several sold together, such as the two nights of a weekend at a hotel that sells no single night.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/id" }
+            },
             "places": {
               "description": "How many rights can still be bought.",
               "type": "integer",
@@ -752,20 +758,20 @@
               "maximum": 999999999
             },
             "holds": {
-              "description": "How many PERSONs one place holds: a room for two, a car for five. Each PERSON who shares a place has a right from it, and the price is for the place. Left out: a place holds one PERSON. An OFFER for OBJECTs does not state it.",
+              "description": "How many PERSONs one place holds: a room for two, a car for five. Each PERSON who shares a place has a right from it, and the price is for the place. Left out: a place holds one PERSON. An OFFER for OBJECTs does not state it, and a place of an OFFER for several OPTIONs holds one PERSON.",
               "type": "integer",
               "minimum": 1,
               "maximum": 999999999
             },
             "for_objects": {
-              "description": "The OBJECTs the places are for: one or more. Left out: the places are for PERSONs.",
+              "description": "The OBJECTs the places are for: one or more. Left out: the places are for PERSONs. An OFFER for several OPTIONs is for PERSONs.",
               "type": "array",
               "minItems": 1,
               "uniqueItems": true,
               "items": { "$ref": "#/$defs/id" }
             },
             "prices": {
-              "description": "What one place costs. The list has one price.",
+              "description": "What one place costs, for all of its OPTIONs. The list has one price.",
               "type": "array",
               "minItems": 1,
               "maxItems": 1,

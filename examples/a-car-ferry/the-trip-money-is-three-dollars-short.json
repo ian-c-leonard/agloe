@@ -37,7 +37,7 @@
     { "id": "ferry-needs-a-car-ticket", "option": "ferry", "needs_right_for": { "object": "car", "needed": true } },
     { "id": "every-ticket-for-the-car", "complete": { "needs_right_for": "car" } },
     { "id": "ferry-tickets", "booking": { "options": ["ferry"], "covers": ["alex", "sam"], "paid": [{ "amount": "38.00", "currency": "USD", "budget": "trip-money" }] } },
-    { "id": "car-deck", "offer": { "option": "ferry", "places": 3, "for_objects": ["car"], "prices": [{ "amount": "90.00", "currency": "USD" }] } },
+    { "id": "car-deck", "offer": { "options": ["ferry"], "places": 3, "for_objects": ["car"], "prices": [{ "amount": "90.00", "currency": "USD" }] } },
     { "id": "every-place-for-the-car", "complete": { "rights_to": "ferry", "for_object": "car", "offers": ["car-deck"] } }
   ],
   "decisions": [

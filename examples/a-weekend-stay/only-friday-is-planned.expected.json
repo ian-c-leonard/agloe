@@ -1,0 +1,31 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "friday-needs-a-room",
+    "friday-rooms",
+    "the-weekend",
+    "lock-friday",
+    "alex-card-cap"
+  ],
+  "caps": [
+    {
+      "cap": "alex-card-cap",
+      "budget": "alex-card",
+      "currency": "USD",
+      "limit": "200.00"
+    }
+  ],
+  "payments": [],
+  "not_stated": [],
+  "budgets": [
+    {
+      "id": "alex-card",
+      "persons": [
+        "alex"
+      ],
+      "currencies": [
+        "USD"
+      ]
+    }
+  ]
+}

@@ -132,7 +132,7 @@ def test_an_offer_for_objects_does_not_say_how_many_persons_a_place_holds() -> N
         "facts": [
             {
                 "id": "racks",
-                "offer": {"option": "hotel", "places": 1, "holds": 2, "for_objects": ["bike"]},
+                "offer": {"options": ["hotel"], "places": 1, "holds": 2, "for_objects": ["bike"]},
             }
         ],
         "decisions": [],

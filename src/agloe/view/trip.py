@@ -92,6 +92,7 @@ from agloe.file import (
     Lock,
     Money,
     NeedsRight,
+    Offer,
     Start,
     TripStart,
     Unwritable,
@@ -246,6 +247,7 @@ _BUDGET: _Shape = {
 _CAP: _Shape = {"id": str, "limit": dict}
 _OFFER: _Shape = {
     "id": str,
+    "options": list,
     "places": int,
     "holds": int,
     "price": (dict, _NONE),
@@ -380,8 +382,8 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
         named: object = getattr(record, "option", None)
         if isinstance(named, str):
             about.setdefault(named, []).append(record.id)
-        if isinstance(record, Booking):
-            # A BOOKING names each of its OPTIONs.
+        if isinstance(record, Booking | Offer):
+            # A BOOKING or an OFFER names each of its OPTIONs.
             for option in record.options:
                 about.setdefault(option, []).append(record.id)
     # Every time that the page is sent, and every moment that its days have to hold.
@@ -678,9 +680,10 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
     needs a right for an OBJECT. ``needs`` is the FACT
     about whether a PERSON needs a right to take part. ``bookings`` holds each BOOKING for the
     OPTION with the PERSONs it covers, and ``offers`` each OFFER with its places and the price
-    of one place, each in the FILE's order. ``complete`` is the FACT that the FILE lists every
-    right to the OPTION, with the OFFERs that it names. Each is None, or empty, where the FILE
-    is silent.
+    of one place, each in the FILE's order. A BOOKING or an OFFER for several OPTIONs is under
+    each of them, the same each time, and names them all. ``complete`` is the FACT that the
+    FILE lists every right to the OPTION, with the OFFERs that it names. Each is None, or
+    empty, where the FILE is silent.
 
     A BOOKING covers PERSONs and OBJECTs, and the report names them in one list. So each
     BOOKING comes with the name to show for each of them (``names``): no PERSON and no
@@ -768,6 +771,13 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
                 "offers": [
                     {
                         "id": offer.id,
+                        # Its OPTIONs in the order of the FILE, as the report names them, each
+                        # with its name in such a list: this one, or several sold together.
+                        "options": [
+                            {"option": each.id, "name": listed[each.id]}
+                            for each in file.options
+                            if each.id in offer.options
+                        ],
                         "places": offer.places,
                         # How many PERSONs one place holds: several can share a place.
                         "holds": offer.holds,
@@ -1676,18 +1686,20 @@ def _are_rights(
 ) -> bool:
     """Whether this is what such a TRIP says of the rights to its OPTIONs.
 
-    Each OPTION of the TRIP is there once at most, and each OFFER once. A BOOKING names one
-    OPTION of the TRIP or several, the one it is under among them, and it is the same under
-    each OPTION where it is. It covers PERSONs and OBJECTs of the TRIP, each once and one at
-    least, with a name to show for each, and each of its payments names a BUDGET and a
-    PERSON of the TRIP, or none. An OFFER has one place at least, and a price that is an
-    amount in a currency. It names OBJECTs of the TRIP, each once, with a name to show for
-    each, or none. A FACT that the FILE lists every right to an OPTION names OFFERs for that
-    OPTION that name no OBJECT.
+    Each OPTION of the TRIP is there once at most. A BOOKING names one OPTION of the TRIP or
+    several, the one it is under among them, and it is the same under each OPTION where it
+    is. It covers PERSONs and OBJECTs of the TRIP, each once and one at least, with a name to
+    show for each, and each of its payments names a BUDGET and a PERSON of the TRIP, or none.
+    An OFFER names its OPTIONs in the same way, and is the same under each of them. It has
+    one place at least, and a price that is an amount in a currency. It names OBJECTs of the
+    TRIP, each once, with a name to show for each, or none. An OFFER for several OPTIONs
+    names none, and its places hold one PERSON each. A FACT that the FILE lists every right
+    to an OPTION names OFFERs for that OPTION that name no OBJECT.
     """
     which: list[object] = []
     ids: list[object] = []
     booked: dict[object, dict[str, object]] = {}
+    offered: dict[object, dict[str, object]] = {}
     for each in cast("list[object]", rights):
         if not _fits(each, _RIGHTS):
             return False
@@ -1731,10 +1743,24 @@ def _are_rights(
             ids.append(stated["id"])
         if _all_different(here) is None:
             return False
+        sold: list[object] = []
         for offer in cast("list[object]", said["offers"]):
             if not _fits(offer, _OFFER):
                 return False
             stated = cast("dict[str, object]", offer)
+            sold.append(stated["id"])
+            if not _are_booked(stated["options"], said["option"], options):
+                return False
+            # An OFFER for several OPTIONs is under each of them, the same each time.
+            if stated["id"] in offered:
+                if offered[stated["id"]] != stated:
+                    return False
+                on_offer.append(stated["id"])
+                continue
+            offered[stated["id"]] = stated
+            several = len(cast("list[object]", stated["options"])) > 1
+            if several and (stated["objects"] or stated["holds"] != 1):
+                return False
             if not stated["id"] or cast("int", stated["places"]) < 1:
                 return False
             if cast("int", stated["holds"]) < 1:
@@ -1753,6 +1779,8 @@ def _are_rights(
             ids.append(stated["id"])
             if not for_things:
                 on_offer.append(stated["id"])
+        if _all_different(sold) is None:
+            return False
         if complete is not None:
             if not _fits(complete, _ALL_RIGHTS):
                 return False
@@ -1766,7 +1794,8 @@ def _are_rights(
 
 
 def _are_booked(booked: object, option: object, options: frozenset[str]) -> bool:
-    """Whether these are the OPTIONs of a BOOKING under this OPTION, as such a TRIP holds them.
+    """Whether these are the OPTIONs of a BOOKING or an OFFER under this OPTION, as such a TRIP
+    holds them.
 
     Each is an OPTION of the TRIP, once, with a name to show, and this OPTION is one of them.
     """

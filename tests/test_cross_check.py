@@ -185,25 +185,33 @@ def random_trip(
     if with_times and rng.random() < with_times:
         decisions.append(at_the_end(rng))
     if with_rights:
+        # The OFFERs for each OPTION, and the OPTIONs whose rights are all listed.
+        covering: dict[str, list[str]] = {option["id"]: [] for option in options}
+        listed: list[str] = []
         for place, option in enumerate(options):
             id = option["id"]
             stated = rng.choice([needs_right(id), needs_right(id), needs_no_right(id), None])
             if stated is not None:
                 facts.append(stated)
+            # A second BOOKING, or a second OFFER, is for the next OPTION too: one purchase
+            # for both.
+            then = [options[(place + 1) % len(options)]["id"]]
+            then = [each for each in then if each != id]
             for number in range(rng.choice([0, 1, 1, 2])):
                 covered = rng.sample(persons, rng.randrange(1, len(persons) + 1))
-                # A second BOOKING is for the next OPTION too: one purchase for both.
-                also = [options[(place + 1) % len(options)]["id"]] if number else []
-                also = [each for each in also if each != id]
+                also = then if number else []
                 facts.append(booking(id, *covered, id=f"{id}-booking-{number}", also=also))
             offers = [f"{id}-offer-{number}" for number in range(rng.choice([0, 0, 0, 1, 1, 2]))]
             prices = ["10.00 USD", "10.00 USD", "10.00 USD", None, "5.00 EUR", "0 USD"]
-            facts += [
-                offer(id, rng.choice([1, 1, 2]), id=name, price=rng.choice(prices))
-                for name in offers
-            ]
+            for number, name in enumerate(offers):
+                also = then if number else []
+                places = rng.choice([1, 1, 2])
+                facts.append(offer(id, places, id=name, price=rng.choice(prices), also=also))
+                for each in [id, *also]:
+                    covering[each].append(name)
             if rng.random() < with_rights:
-                facts.append(every_right(id, *offers))
+                listed.append(id)
+        facts += [every_right(id, *covering[id]) for id in listed]
         some = rng.sample(persons, rng.randrange(1, len(persons) + 1))
         in_euros = [budget("money", *persons, holds=["EUR"])]
         budgets = rng.choice([None, None, None, [], [budget("money", *some)], in_euros])

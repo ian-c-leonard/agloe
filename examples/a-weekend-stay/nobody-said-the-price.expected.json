@@ -1,0 +1,63 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "price",
+        "option": "friday-night",
+        "offer": "the-weekend",
+        "buys": [
+          {
+            "person": "alex",
+            "option": "friday-night",
+            "offer": "the-weekend",
+            "price": null
+          }
+        ],
+        "at_most": null
+      }
+    ]
+  ],
+  "plans": [
+    {
+      "buys": [
+        {
+          "person": "alex",
+          "option": "friday-night",
+          "offer": "the-weekend",
+          "also_for": [
+            "saturday-night"
+          ],
+          "price": null,
+          "budget": null,
+          "only_if_needed": false
+        }
+      ],
+      "caps": [
+        {
+          "cap": "alex-card-cap",
+          "budget": "alex-card",
+          "currency": "USD",
+          "limit": "300.00",
+          "paid": "0.00",
+          "might_be_paid": [],
+          "asked": [],
+          "to_buy": "0.00",
+          "to_buy_at_most_if_needed": "0.00",
+          "left": "300.00"
+        }
+      ]
+    }
+  ],
+  "budgets": [
+    {
+      "id": "alex-card",
+      "persons": [
+        "alex"
+      ],
+      "currencies": [
+        "USD"
+      ]
+    }
+  ]
+}

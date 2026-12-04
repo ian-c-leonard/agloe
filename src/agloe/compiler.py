@@ -23,7 +23,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence, Set
 from dataclasses import replace
 from hashlib import sha256
 from heapq import heappop, heappush
-from itertools import combinations, pairwise
+from itertools import combinations, pairwise, permutations
 from math import inf
 
 from ortools.sat.python import cp_model
@@ -1646,12 +1646,78 @@ class _Search:
         self.parts: dict[tuple[str, str], list[tuple[int, cp_model.IntVar]]] = {
             key: [] for key in file.caps
         }
-        for index, option in enumerate(file.options):
-            if option.id in world.needs_right:
-                without = [n for n, person in people if (option.id, person.id) not in world.rights]
-                self._share_out(index, without)
+        needing = {
+            index: [n for n, person in people if (option.id, person.id) not in world.rights]
+            for index, option in enumerate(file.options)
+            if option.id in world.needs_right
+        }
+        self._hold_places(needing)
+        for index, without in needing.items():
+            self._share_out(index, without)
         if not world.offered:
             self._hold_to_the_caps()
+
+    def _hold_places(self, needing: Mapping[int, Sequence[int]]) -> None:
+        """Who holds a place of each OFFER for several OPTIONs, and where it gives their right.
+
+        ``needing`` gives, for each OPTION that needs a right, the PERSONs with no right of
+        their own to it. A PERSON who can pay for a place of such an OFFER, and is among
+        those for one of its OPTIONs, can hold one: one choice for all of its OPTIONs. Where
+        a cap counts it, the choice is one of the ways to pay for it, so it is paid once. An
+        OFFER has no more holders than places.
+
+        A holder who takes part in one of its OPTIONs has their place there:
+        ``self.held_here`` holds that choice for each PERSON and OPTION where it can be made. A
+        PERSON can hold two places that give them a right to one OPTION.
+        """
+        model, file, world = self.model, self.file, self.world
+        people = file.persons
+        position = {option.id: index for index, option in enumerate(file.options)}
+        self.holding: dict[tuple[str, int], cp_model.IntVar] = {}
+        self.held_here: dict[tuple[int, int], cp_model.IntVar] = {}
+        linked = {
+            offer.id: offer
+            for index in needing
+            for offer in file.offers(file.options[index].id)
+            if len(offer.options) > 1 and offer.id not in world.closed
+        }
+        for offer in linked.values():
+            holders: list[cp_model.IntVar] = []
+            for number, person in enumerate(people):
+                if (offer.id, person.id) not in world.payable or not any(
+                    number in needing.get(position[option], ()) for option in offer.options
+                ):
+                    continue
+                who = f"{person.id} holds a place of {offer.id}"
+                hold = model.new_bool_var(who)
+                if file.caps:
+                    first = file.first_option(offer)
+                    pairs = reference.pairs_to_pay(file, world, first, person.id)
+                    ways = self._pay_for_a_place(
+                        who, [pair for pair in pairs if pair[0] == offer.id]
+                    )
+                    model.add(sum(ways) == hold)
+                self.holding[offer.id, number] = hold
+                holders.append(hold)
+            if len(holders) > offer.places:
+                model.add(sum(holders) <= offer.places)
+        for index, without in needing.items():
+            option = file.options[index].id
+            for number in without:
+                held = [
+                    self.holding[offer.id, number]
+                    for offer in linked.values()
+                    if option in offer.options and (offer.id, number) in self.holding
+                ]
+                if not held:
+                    continue
+                takes = self.takes[number][index]
+                here = model.new_bool_var(f"{people[number].id} has a held place in {option}")
+                model.add(here <= takes)
+                model.add(here <= sum(held))
+                for hold in held:
+                    model.add(here >= hold + takes - 1)
+                self.held_here[number, index] = here
 
     def _hold_to_the_caps(self) -> None:
         """No cap is passed: what the BOOKINGs charged, plus what is bought, is within it.
@@ -1708,7 +1774,15 @@ class _Search:
         model, world, option = self.model, self.world, self.file.options[index]
         people = self.file.persons
         without = [number for number in without if (number, index) not in self.left_out]
-        if any(offer.holds > 1 for offer in self.file.offers(option.id)):
+        # A PERSON who holds a place of an OFFER for several OPTIONs, this one among them, has
+        # their place here. The others take places of the OPTION's other OFFERs.
+        held = {
+            number: self.held_here[number, index]
+            for number in without
+            if (number, index) in self.held_here
+        }
+        singles = [offer for offer in self.file.offers(option.id) if len(offer.options) == 1]
+        if any(offer.holds > 1 for offer in singles):
             self._share_places(index, without)
             return
         # No place can hold two of them, so two whom a WANT asks to share a place do not both
@@ -1717,8 +1791,13 @@ class _Search:
         for first, second in combinations(without, 2):
             if frozenset((people[first].id, people[second].id)) in together:
                 model.add(self.takes[first][index] + self.takes[second][index] <= 1)
+        alone = {offer.id for offer in singles}
         pairs = {
-            number: reference.pairs_to_pay(self.file, world, option.id, people[number].id)
+            number: [
+                pair
+                for pair in reference.pairs_to_pay(self.file, world, option.id, people[number].id)
+                if pair[0] in alone
+            ]
             for number in (without if self.file.caps else ())
         }
         if any(key is not None for able in pairs.values() for _, _, key, _ in able):
@@ -1732,32 +1811,33 @@ class _Search:
                     for pick in self._pay_for_a_place(who, theirs):
                         picks.append(pick)
                         filled.setdefault(offer, []).append(pick)
-                if not picks:
+                if not picks and number not in held:
                     self._rule_out(number, index)
                     continue
-                model.add(sum(picks) >= self.takes[number][index])
-            for offer in self.file.offers(option.id):
+                model.add(sum(picks) + held.get(number, 0) >= self.takes[number][index])
+            for offer in singles:
                 if len(filled.get(offer.id, ())) > offer.places:
                     model.add(sum(filled[offer.id]) <= offer.places)
             return
         able = {
-            number: [
-                offer
-                for offer in self.file.offers(option.id)
-                if (offer.id, people[number].id) in world.payable
-            ]
+            number: [offer for offer in singles if (offer.id, people[number].id) in world.payable]
             for number in without
         }
         for number in without:
-            if not able[number]:
+            if not able[number] and number not in held:
                 self._rule_out(number, index)
+            elif not able[number]:
+                model.add(held[number] >= self.takes[number][index])
         buyers = [number for number in without if able[number]]
         wanted = {offer.id for number in buyers for offer in able[number]}
-        offers = [offer for offer in self.file.offers(option.id) if offer.id in wanted]
+        offers = [offer for offer in singles if offer.id in wanted]
         places = sum(offer.places for offer in offers)
         if all(len(able[number]) == len(offers) for number in buyers):
             if places < len(buyers):
-                model.add(sum(self.takes[number][index] for number in buyers) <= places)
+                model.add(
+                    sum(self.takes[number][index] - held.get(number, 0) for number in buyers)
+                    <= places
+                )
             return
         taken: dict[str, list[cp_model.IntVar]] = {offer.id: [] for offer in offers}
         for number in buyers:
@@ -1768,7 +1848,7 @@ class _Search:
             ]
             for offer, pick in zip(able[number], picks, strict=True):
                 taken[offer.id].append(pick)
-            model.add(sum(picks) >= takes)
+            model.add(sum(picks) + held.get(number, 0) >= takes)
         for offer in offers:
             if len(taken[offer.id]) > offer.places:
                 model.add(sum(taken[offer.id]) <= offer.places)
@@ -1783,8 +1863,22 @@ class _Search:
         """
         model, world, option = self.model, self.world, self.file.options[index]
         people = self.file.persons
-        offers = [offer for offer in self.file.offers(option.id) if offer.id not in world.closed]
+        offers = [
+            offer
+            for offer in self.file.offers(option.id)
+            if offer.id not in world.closed and len(offer.options) == 1
+        ]
+        held = {
+            number: self.held_here[number, index]
+            for number in without
+            if (number, index) in self.held_here
+        }
         together, apart = self.file.sharing(option.id)
+        # A PERSON whose place here is of an OFFER for several OPTIONs has it alone: nobody
+        # who is asked to share a place with them takes one here.
+        for first, second in permutations(without, 2):
+            if first in held and frozenset((people[first].id, people[second].id)) in together:
+                model.add(held[first] + self.takes[second][index] <= 1)
         own = {
             number: set(reference.pairs_to_pay(self.file, world, option.id, people[number].id))
             for number in without
@@ -1827,10 +1921,10 @@ class _Search:
                 pays = self._pay_for_a_place(place, able, payers)
                 model.add(sum(pays) == bought)
         for number in without:
-            if not chosen[number]:
+            if not chosen[number] and number not in held:
                 self._rule_out(number, index)
                 continue
-            model.add(sum(chosen[number]) == self.takes[number][index])
+            model.add(sum(chosen[number]) + held.get(number, 0) == self.takes[number][index])
 
     def _pay_for_a_place(
         self,
