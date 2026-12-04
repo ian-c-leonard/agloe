@@ -26,7 +26,16 @@ from agloe.reference import (
     works_with,
     worst_case,
 )
-from agloe.weights import Delivered, Holder, middle, most_ahead, score, shortfall, total
+from agloe.weights import (
+    Delivered,
+    Holder,
+    corners_of,
+    middle_of,
+    most_ahead,
+    score,
+    shortfall,
+    total,
+)
 
 MOST_PLANS_TO_TRY = 65_536  # the most choices of who takes part that the OPTIMIZER tries
 
@@ -98,7 +107,8 @@ class Ranked:
     or None where it is first for sure. ``scores`` gives each PERSON's SCORE for it under the
     middle weights, in the FILE's order of PERSONs, and ``far_behind`` names the PERSONs it
     leaves far behind. ``unranked`` names the PERSONs who hold a WANT that they have not
-    ranked, in the FILE's order. ``report`` is the COMPILER's report on the plan: it shows the
+    ranked, in the FILE's order, and ``contradicting`` those whose choices contradict each
+    other or their ranking. ``report`` is the COMPILER's report on the plan: it shows the
     ITINERARY with those PERSONs in those OPTIONs that "Which ITINERARY is shown" puts first.
     ``next`` holds the plans ranked next, as many as were asked for. ``fair`` is the best plan
     that leaves nobody far behind, where this plan leaves somebody far behind and such a plan
@@ -114,6 +124,7 @@ class Ranked:
     gains: tuple[Gain, ...]
     far_behind: tuple[str, ...]
     unranked: tuple[str, ...]
+    contradicting: tuple[str, ...]
     report: Report
     next: tuple[Placed, ...]
     fair: Placed | None
@@ -140,7 +151,10 @@ def holders(file: File) -> list[Holder]:
 
     Each PERSON's ranking is the one of the FILE that holds, and the WANTs they hold but have
     not ranked tie at the bottom of it, in the FILE's order. A WANT they hold at 0 is in it
-    nowhere. Each sign is 1 for a must or a like, and -1 for a must-not or a dislike.
+    nowhere. Each sign is 1 for a must or a like, and -1 for a must-not or a dislike. Their
+    choices that hold are with them, in the FILE's order, unless no set of weights agrees with
+    their ranking and every one of their choices: then they have none, as ``contradicting``
+    says.
     """
     found: list[Holder] = []
     for person in file.persons:
@@ -148,8 +162,25 @@ def holders(file: File) -> list[Holder]:
         ranking = next((each.order for each in file.rankings if each.person == person.id), ())
         ranked = {want for rank in ranking for want in rank}
         rest = tuple(want for want in signs if want not in ranked)
-        found.append(Holder(person.id, (*ranking, *((rest,) if rest else ())), signs))
+        order = (*ranking, *((rest,) if rest else ()))
+        choices = tuple(
+            (dict(each.chose.delivers), dict(each.over.delivers))
+            for each in file.choices
+            if each.person == person.id
+        )
+        holder = Holder(person.id, order, signs, choices)
+        agrees = not order or corners_of(holder)
+        found.append(holder if agrees else Holder(person.id, order, signs))
     return found
+
+
+def contradicting(file: File) -> tuple[str, ...]:
+    """The PERSONs whose choices contradict each other or their ranking, in the FILE's order:
+    no set of weights agrees with their ranking and every one of their choices."""
+    chose = {each.person for each in file.choices}
+    return tuple(
+        holder.person for holder in holders(file) if holder.person in chose and not holder.choices
+    )
 
 
 def _sign(want: Want, person: str) -> int:
@@ -214,7 +245,7 @@ def could_gain(file: File, who: Who) -> tuple[Gain, ...]:
     gives = delivered(file, who)
     found: list[Gain] = []
     for holder in holders(file):
-        sizes = middle(holder.ranking)
+        sizes = middle_of(holder)
         theirs = [
             option.id
             for option, persons in zip(file.options, who, strict=True)
@@ -362,8 +393,7 @@ def placed(file: File, who: Who, behind: Fraction) -> Placed:
     gives = delivered(file, who)
     asked = holders(file)
     scores = tuple(
-        (holder.person, score(holder, middle(holder.ranking), gives[holder.person]))
-        for holder in asked
+        (holder.person, score(holder, middle_of(holder), gives[holder.person])) for holder in asked
     )
     return Placed(who, behind, scores, far_behind(asked, dict(scores)))
 
@@ -428,6 +458,7 @@ def shown_first(
         could_gain(file, first.who),
         first.far_behind,
         unranked(file),
+        contradicting(file),
         report,
         ranked_next,
         fair,

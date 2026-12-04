@@ -24,20 +24,20 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
     """
     if isinstance(ranked, Report):
         return report.as_text(file, ranked)
-    weights = "no set of weights that agrees with every PERSON's ranking"
+    weights = "no set of weights that agrees with every PERSON's ranking and choices"
     if ranked.sure:
         first = f"comes first for sure: {weights} gives another a higher total."
     else:
         first = (
             "comes first, though not for sure: under some sets of weights that agree"
-            " with every PERSON's ranking, another plan has a higher total, by"
+            " with every PERSON's ranking and choices, another plan has a higher total, by"
             f" {points(ranked.shortfall)} at most. Each other plan can fall at least as far behind."
         )
     names = to_show(file.persons, "and")
     lines = [
         f"Of the plans that work, this one {first}",
         "",
-        "SCOREs under the middle weights of each PERSON's ranking:",
+        "SCOREs under the middle weights of each PERSON's ranking and choices:",
         *(f"  {names[person]}: {points(score)}" for person, score in ranked.scores),
         f"  in all: {points(ranked.total)}",
     ]
@@ -90,6 +90,30 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
             f"NOTE: {_listed(who)} {holds} WANTs that they have not ranked. Those WANTs tie at"
             f" the bottom of {their}.",
         ]
+    if ranked.contradicting:
+        who = [names[person] for person in ranked.contradicting]
+        made = sum(each.person in ranked.contradicting for each in file.choices)
+        if len(who) == 1 and made == 1:
+            (one,) = who
+            said = (
+                f"{one}'s choice between two plans contradicts {one}'s ranking: no set of"
+                f" weights agrees with both. The OPTIMIZER weighs {one}'s WANTs by the ranking"
+                " alone."
+            )
+        elif len(who) == 1:
+            (one,) = who
+            said = (
+                f"{one}'s choices between two plans contradict each other or {one}'s ranking:"
+                f" no set of weights agrees with them all. The OPTIMIZER weighs {one}'s WANTs"
+                " by the ranking alone."
+            )
+        else:
+            said = (
+                f"the choices of {_listed(who)} between two plans contradict each other or the"
+                " ranking of whoever made them: no set of weights agrees with all that each"
+                " has said. The OPTIMIZER weighs each one's WANTs by their ranking alone."
+            )
+        lines += ["", f"NOTE: {said}"]
     lines += ["", "The plan shown first:", ""]
     return "\n".join(lines) + "\n" + report.as_text(file, ranked.report)
 
@@ -113,6 +137,8 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
     ``optimizer.fairer`` says. Each of
     these has who takes part in which OPTION, its worst shortfall, each PERSON's SCORE, the
     total and the PERSONs it leaves far behind.
+    ``unranked`` names the PERSONs who hold a WANT they have not ranked, and ``contradicting``
+    those whose choices contradict each other or their ranking.
     ``report`` is the COMPILER's report on the plan shown first, or on the TRIP where no
     plan works.
     """
@@ -144,6 +170,7 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
             "next": [_placed_as_json(file, plan) for plan in ranked.next],
             "fair": None if ranked.fair is None else _placed_as_json(file, ranked.fair),
             "unranked": list(ranked.unranked),
+            "contradicting": list(ranked.contradicting),
         },
         "report": report.as_json(file, ranked.report),
     }
@@ -191,7 +218,10 @@ def _plan_as_json(file: File, who: Who) -> list[dict[str, object]]:
 def _behind(shortfall: Fraction) -> str:
     """What a plan's worst shortfall says, in words."""
     if shortfall <= 0:
-        return "no set of weights that agrees with every PERSON's ranking puts another above it."
+        return (
+            "no set of weights that agrees with every PERSON's ranking and choices puts another"
+            " above it."
+        )
     return f"another plan can have a higher total, by {points(shortfall)} at most."
 
 

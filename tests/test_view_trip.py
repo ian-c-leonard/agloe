@@ -786,12 +786,19 @@ def test_the_budgets_of_the_file_are_sent_with_their_caps() -> None:
 
 
 def undone(decision: str, by: str, why: str | None = None, **said: object) -> Trip:
-    """A DECISION that is undone, as a page is sent it: a LOCK, a cap, a time or a ranking."""
+    """A DECISION that is undone, as a page is sent it: a LOCK, a cap, a time, a ranking or a
+    choice."""
     return {
         "decision": decision,
         "by": by,
         "why": why,
-        **{"lock": None, "cap": None, "starts": None, "ends": None, "ranking": None, **said},
+        "lock": None,
+        "cap": None,
+        "starts": None,
+        "ends": None,
+        "ranking": None,
+        "choice": None,
+        **said,
     }
 
 
@@ -2455,6 +2462,7 @@ UNDONE: dict[str, Any] = {
     "starts": None,
     "ends": None,
     "ranking": None,
+    "choice": None,
 }
 AT_EIGHT = "8:00 am (UTC-5) on Saturday 15 May 2027"
 FIFTY = {"amount": "50.00", "currency": "USD"}

@@ -1,7 +1,7 @@
 """Small FILEs for the tests, built as the JSON documents an agent would write."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -126,6 +126,31 @@ def ranks(person: str, *places: str | Sequence[str], id: str | None = None) -> D
     """
     order = [[place] if isinstance(place, str) else list(place) for place in places]
     return {"id": id or f"{person}-ranks", "person": person, "ranking": order}
+
+
+type Seen = tuple[Sequence[str], Mapping[str, int]]
+
+
+def chooses(person: str, chose: Seen, over: Seen, id: str | None = None) -> Document:
+    """A DECISION: which of two plans a PERSON chose, for themselves alone.
+
+    Each plan is the OPTIONs it has them in, and the DEGREE OF SATISFACTION that it delivered
+    to them of each WANT, as they saw it.
+    """
+
+    def seen(plan: Seen) -> Document:
+        options, delivers = plan
+        return {
+            "options": list(options),
+            "delivers": [{"want": want, "degree": degree} for want, degree in delivers.items()],
+        }
+
+    return {
+        "id": id or f"{person}-chose",
+        "person": person,
+        "chose": seen(chose),
+        "over": seen(over),
+    }
 
 
 def must_not(id: str, *persons: str) -> Document:

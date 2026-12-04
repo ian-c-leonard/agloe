@@ -371,6 +371,7 @@ def test_the_page_is_sent_each_ranking_that_is_undone() -> None:
         "starts": None,
         "ends": None,
         "ranking": {"person": "sam", "order": [["food"], ["museum"]]},
+        "choice": None,
     }
 
     nothing_tied: list[list[str]] = [[]]

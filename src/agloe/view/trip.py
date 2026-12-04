@@ -85,6 +85,7 @@ from agloe.answers import KINDS_OF_TERMS, Answer, Report
 from agloe.file import (
     Booking,
     Cap,
+    Choice,
     Complete,
     Duration,
     File,
@@ -142,8 +143,8 @@ _TRIP: _Shape = {
 _LOCK: _Shape = {"id": str, "option": str, "persons": list}
 _NOW: _Shape = {"record": str, "at": str}
 # A DECISION that is undone, with the one that undoes it and the reason, where one is stated.
-# What it said is one of five: a LOCK, a cap, a time at which the TRIP starts or ends, or a
-# ranking.
+# What it said is one of six: a LOCK, a cap, a time at which the TRIP starts or ends, a
+# ranking, or a choice between two plans.
 _UNDONE: _Shape = {
     "decision": str,
     "by": str,
@@ -153,10 +154,15 @@ _UNDONE: _Shape = {
     "starts": (str, _NONE),
     "ends": (str, _NONE),
     "ranking": (dict, _NONE),
+    "choice": (dict, _NONE),
 }
 _UNDONE_LOCK: _Shape = {"option": str, "persons": list}
 _UNDONE_CAP: _Shape = {"budget": str, "limit": dict}
 _UNDONE_RANKING: _Shape = {"person": str, "order": list}
+_UNDONE_CHOICE: _Shape = {"person": str, "chose": dict, "over": dict}
+# One plan of a choice, as the PERSON saw it, and what it delivered of one WANT.
+_PLAN_SEEN: _Shape = {"options": list, "delivers": list}
+_DELIVERED: _Shape = {"want": str, "degree": int}
 _WAY: _Shape = {
     "id": str,
     "name": str,
@@ -1262,18 +1268,27 @@ def _undone(file: File) -> list[Trip]:
     """Each DECISION of the FILE that is undone: what it said, the one that undoes it, and why.
 
     In the FILE's order of the DECISIONs that undo, as a report lists them. ``why`` is the
-    reason, or None where none is stated. One of five says what the DECISION said. ``lock``:
+    reason, or None where none is stated. One of six says what the DECISION said. ``lock``:
     the OPTION and the PERSONs that a LOCK named, in the FILE's order of PERSONs. ``cap``: the
     BUDGET and the most that the TRIP was to spend from it. ``starts`` or ``ends``: the time at
     which the TRIP was to start or end, in the words of a report. That time is no time of the
     TRIP, so it is always written with its offset from UTC, as the report writes it.
-    ``ranking``: the PERSON and the WANTs that a ranking ranked, place by place.
+    ``ranking``: the PERSON and the WANTs that a ranking ranked, place by place. ``choice``:
+    the PERSON, and the plan they chose and the one they chose it over, each with its OPTIONs
+    and what it delivered of each WANT, as the choice says.
     """
     clock = reports.Clock(file.zone, True)
     undone: list[Trip] = []
     for each in file.undone:
         made = each.decision
-        said: Trip = {"lock": None, "cap": None, "starts": None, "ends": None, "ranking": None}
+        said: Trip = {
+            "lock": None,
+            "cap": None,
+            "starts": None,
+            "ends": None,
+            "ranking": None,
+            "choice": None,
+        }
         if isinstance(made, Lock):
             named = [person.id for person in file.persons if person.id in made.persons]
             said["lock"] = {"option": made.option, "persons": named}
@@ -1282,10 +1297,50 @@ def _undone(file: File) -> list[Trip]:
         elif isinstance(made, Ranking):
             order = [list(rank) for rank in made.order]
             said["ranking"] = {"person": made.person, "order": order}
+        elif isinstance(made, Choice):
+            chose, over = (
+                {
+                    "options": list(plan.options),
+                    "delivers": [{"want": want, "degree": got} for want, got in plan.delivers],
+                }
+                for plan in (made.chose, made.over)
+            )
+            said["choice"] = {"person": made.person, "chose": chose, "over": over}
         else:
             said["starts" if isinstance(made, TripStart) else "ends"] = clock.moment(made.at)
         undone.append({"decision": made.id, "by": each.by.id, "why": each.by.why, **said})
     return undone
+
+
+def _a_choice(
+    choice: object, options: frozenset[str], persons: frozenset[str], wants: frozenset[str]
+) -> bool:
+    """Whether this is a choice that is undone, of a PERSON of the TRIP between two plans.
+
+    Each plan names OPTIONs of the TRIP, each once, and WANTs of the TRIP, each once, with a
+    DEGREE OF SATISFACTION from 0 to 10.
+    """
+    if not _fits(choice, _UNDONE_CHOICE):
+        return False
+    chosen = cast("dict[str, object]", choice)
+    if chosen["person"] not in persons:
+        return False
+    for plan in (chosen["chose"], chosen["over"]):
+        if not _fits(plan, _PLAN_SEEN):
+            return False
+        seen = cast("dict[str, list[object]]", plan)
+        named = _all_different(seen["options"])
+        if named is None or not named <= options:
+            return False
+        if not all(_fits(each, _DELIVERED) for each in seen["delivers"]):
+            return False
+        delivers = cast("list[dict[str, object]]", seen["delivers"])
+        listed = _all_different([each["want"] for each in delivers])
+        if listed is None or not listed <= wants:
+            return False
+        if not all(0 <= cast("int", each["degree"]) <= 10 for each in delivers):
+            return False
+    return True
 
 
 def holds(trip: object) -> bool:
@@ -1390,8 +1445,10 @@ def _are_undone(
     Each has an id, and so has the DECISION that undoes it: no two of all those ids are the
     same. A reason is words that show something, and a LOCK that is undone has one. What a
     DECISION said is one thing: a LOCK for an OPTION and PERSONs of the TRIP, a cap on a
-    BUDGET of the TRIP, a time in words, or a ranking of WANTs of the TRIP for a PERSON of
-    the TRIP, with at least one WANT in each place and each WANT once.
+    BUDGET of the TRIP, a time in words, a ranking of WANTs of the TRIP for a PERSON of
+    the TRIP, with at least one WANT in each place and each WANT once, or a choice of a PERSON
+    of the TRIP between two plans, each with OPTIONs of the TRIP, each once, and WANTs of the
+    TRIP, each once, with a DEGREE OF SATISFACTION from 0 to 10.
     """
     ids: list[object] = []
     for each in cast("list[object]", undone):
@@ -1399,13 +1456,14 @@ def _are_undone(
             return False
         said = cast("dict[str, object]", each)
         why, lock, cap, ranking = said["why"], said["lock"], said["cap"], said["ranking"]
+        choice = said["choice"]
         times = [said[which] for which in ("starts", "ends") if said[which] is not None]
         if (
             not cast("str", said["decision"]).strip()
             or not cast("str", said["by"]).strip()
             # A reason is for a person to read, and a LOCK is undone only with one.
             or not (seen_as(cast("str", why)) if why is not None else lock is None)
-            or sum(what is not None for what in (lock, cap, ranking, *times)) != 1
+            or sum(what is not None for what in (lock, cap, ranking, choice, *times)) != 1
             or not all(cast("str", time).strip() for time in times)
         ):
             return False
@@ -1434,6 +1492,8 @@ def _are_undone(
             named = _all_different([want for rank in order for want in cast("list[object]", rank)])
             if ranked["person"] not in persons or not order or named is None or not named <= wants:
                 return False
+        if choice is not None and not _a_choice(choice, options, persons, wants):
+            return False
         ids += [said["decision"], said["by"]]
     return _all_different(ids) is not None
 

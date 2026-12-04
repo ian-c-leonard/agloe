@@ -59,9 +59,9 @@ def test_the_command_ranks_the_plans_of_the_three_travelers(
     assert "  9:00 pm to 11:00 pm: Blues show at the club, Sam and Jo\n" in plan
     assert said == (
         "Of the plans that work, this one comes first for sure: no set of weights that agrees"
-        " with every PERSON's ranking gives another a higher total.\n"
+        " with every PERSON's ranking and choices gives another a higher total.\n"
         "\n"
-        "SCOREs under the middle weights of each PERSON's ranking:\n"
+        "SCOREs under the middle weights of each PERSON's ranking and choices:\n"
         "  Alex: 95\n"
         "  Sam: 90\n"
         "  Jo: 95\n"
@@ -108,10 +108,10 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
     said = capsys.readouterr().out.splitlines()
     assert said[:12] == [
         "Of the plans that work, this one comes first, though not for sure: under some sets of"
-        " weights that agree with every PERSON's ranking, another plan has a"
+        " weights that agree with every PERSON's ranking and choices, another plan has a"
         " higher total, by 20 at most. Each other plan can fall at least as far behind.",
         "",
-        "SCOREs under the middle weights of each PERSON's ranking:",
+        "SCOREs under the middle weights of each PERSON's ranking and choices:",
         "  Sam: 74.4",
         "  in all: 74.4",
         "",
@@ -168,12 +168,44 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "next": [club, shape["first"]["next"][1]],
         "fair": None,
         "unranked": [],
+        "contradicting": [],
     }
     # With one plan asked for, none comes next.
     assert main(["optimize", str(written(tmp_path, document)), "--json", "--plans", "1"]) == 0
     assert json.loads(capsys.readouterr().out)["first"]["next"] == []
     steps = [step["option"] for step in shape["report"]["itinerary"]]
     assert steps == ["pizzeria", "rooftop"]
+
+
+def test_the_answer_to_the_question_goes_into_the_file_and_settles_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An agent asks Sam the question of the report as JSON, and writes Sam's answer into the
+    FILE as a choice: the two plans as the question gives them. Either answer settles it."""
+    document = evening_document(ranks("sam", "blues", "pizza", "view"))
+    assert main(["optimize", str(written(tmp_path, document)), "--json"]) == 0
+    (question,) = json.loads(capsys.readouterr().out)["first"]["rival"]["questions"]
+    for chose, over, first in (
+        ("rival", "shown", ["club"]),
+        ("shown", "rival", ["pizzeria", "rooftop"]),
+    ):
+        answer = {
+            "id": "sam-answers",
+            "person": question["person"],
+            "chose": question[chose],
+            "over": question[over],
+        }
+        answered = {**document, "decisions": [*document["decisions"], answer]}
+        assert main(["optimize", str(written(tmp_path, answered)), "--json"]) == 0
+        shape = json.loads(capsys.readouterr().out)
+        assert (shape["first"]["sure"], shape["first"]["rival"]) == (True, None)
+        assert [step["option"] for step in shape["report"]["itinerary"]] == first
+        assert main(["optimize", str(written(tmp_path, answered))]) == 0
+        said = capsys.readouterr().out
+        assert said.startswith(
+            "Of the plans that work, this one comes first for sure: no set of weights that"
+            " agrees with every PERSON's ranking and choices gives another a higher total.\n"
+        )
 
 
 def test_the_command_says_what_nobody_has_said_could_raise_a_score(
@@ -198,7 +230,7 @@ def test_the_command_says_what_nobody_has_said_could_raise_a_score(
     assert main(["optimize", str(written(tmp_path, document)), "--plans", "1"]) == 0
     said = capsys.readouterr().out.splitlines()
     assert said[2:10] == [
-        "SCOREs under the middle weights of each PERSON's ranking:",
+        "SCOREs under the middle weights of each PERSON's ranking and choices:",
         "  Sam: 64.5",
         "  in all: 64.5",
         "",
@@ -236,7 +268,7 @@ def test_the_command_gives_the_best_plan_that_leaves_nobody_far_behind(
     assert main(["optimize", str(path), "--plans", "1"]) == 0
     said = capsys.readouterr().out.split("\n")
     assert said[2:16] == [
-        "SCOREs under the middle weights of each PERSON's ranking:",
+        "SCOREs under the middle weights of each PERSON's ranking and choices:",
         "  alex: 90",
         "  sam: 90",
         "  jo: 0",
