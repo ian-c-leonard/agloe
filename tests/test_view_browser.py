@@ -572,9 +572,9 @@ def test_a_row_of_links_leads_to_each_part_of_the_page(chromium: Browser, tmp_pa
             assert found["row"][1] < 0
             assert 0 <= found["part"] < 30
     # The report is the last part of the page, and the report on a trip that cannot work is
-    # short. Its link brings it to the top of a narrow window all the same.
+    # shorter than a tall window. Its link brings it to the top of a narrow window all the same.
     for wide in (320, 640):
-        with opened(chromium, story / "nobody-collects-them.json", wide=wide, tall=700) as page:
+        with opened(chromium, story / "nobody-collects-them.json", wide=wide, tall=1600) as page:
             page.locator("#objects .card").first.wait_for()
             page.wait_for_function("() => document.querySelectorAll('#contents .to').length === 9")
             page.locator("#contents .to").last.click()
@@ -584,7 +584,7 @@ def test_a_row_of_links_leads_to_each_part_of_the_page(chromium: Browser, tmp_pa
             assert 0 <= found["part"] < 30, (wide, found)
             # The report itself is no taller for it.
             tall = "() => document.getElementById('report').getBoundingClientRect().height"
-            assert page.evaluate(tall) < 500
+            assert page.evaluate(tall) < 1300
     # One pixel wider, and the row stays at the top as in any window of one column.
     with opened(chromium, story / "they-collect-them.json", wide=641, tall=700) as page:
         page.locator("#objects .card").first.wait_for()
@@ -1111,18 +1111,20 @@ def test_pointing_ties_a_want_to_the_calendar_and_the_report(chromium: Browser) 
         assert page.text_content("#wants .card-name") == "a view from high up"
         assert page.text_content("#wants .card-holds") == "A must for Alex. A must-not for Jo."
         # Pointing at an OPTION under the WANT lights up its step on the calendar, its line in
-        # the plan, and the line of the FACT that it SATISFIES the WANT.
+        # the plan, the line of the FACT that it SATISFIES the WANT, and the line of the rights
+        # left to it.
         page.locator("#wants .entry").first.hover()
         found = lit(page, marks=["Skydeck visit"], wants=["Skydeck visit"])
         assert found["rows"][0] == "  10:00 am to 11:30 am: Skydeck visit, Alex"
-        assert ids_of(found["rows"][1:]) == ["skydeck-is-high-up"]
+        assert ids_of(found["rows"][1:]) == ["skydeck-is-high-up", "Skydeck visit"]
         # Pointing at the step on the calendar lights up the OPTION under the WANT.
         page.locator("#calendar .mark.planned").first.hover()
         lit(page, marks=["Skydeck visit"], wants=["Skydeck visit"])
-        # Pointing at the WANT lights up its line in the report, and the other way round.
+        # Pointing at the WANT lights up its lines in the report: its own, and the ways left to
+        # deliver it. And the other way round.
         page.locator("#wants .card-name").hover()
         found = lit(page, marks=[], wants=["a view from high up"])
-        assert ids_of(found["rows"]) == ["view"]
+        assert ids_of(found["rows"]) == ["view", "a view from high up"]
         page.locator("#report .row[data-record='view']").hover()
         lit(page, marks=[], wants=["a view from high up"])
         # The line of a LOCK is about its OPTION: it lights up every drawing of that OPTION,
@@ -1430,11 +1432,13 @@ def test_pointing_at_an_option_lights_up_no_other_that_its_case_names(
         # flight: not its row, and not its step.
         asked.nth(1).hover()
         lit(page, options=["Cab to O'Hare"], marks=[], rows=[said])
-        # Pointing at the flight lights up its step and the case, and not the cab.
+        # Pointing at the flight lights up its step, the case and the rights left to it, and
+        # not the cab.
+        rights = "  Flight home: 0 places on offer. Nobody has said that there is no other right."
         asked.first.hover()
-        lit(page, options=["Flight home"], marks=["Flight home"], rows=[said])
+        lit(page, options=["Flight home"], marks=["Flight home"], rows=[said, rights])
         page.locator("#calendar .mark.asked").hover()
-        lit(page, options=["Flight home"], marks=["Flight home"], rows=[said])
+        lit(page, options=["Flight home"], marks=["Flight home"], rows=[said, rights])
         # Pointing at the line of the case lights up both: the case is about both.
         case.hover()
         lit(page, options=["Flight home", "Cab to O'Hare"], marks=["Flight home"], rows=[said])
@@ -1947,18 +1951,24 @@ def test_pointing_ties_a_place_to_the_calendar_and_the_report(chromium: Browser)
         assert denver.locator(".card-holds").all_text_contents() == [
             "Alex and Sam must end the TRIP here."
         ]
-        # Pointing at a PLACE lights up the lines of its own records: here the FACTs about
-        # who starts from it. It lights up no step and no PERSON.
+        # Pointing at a PLACE lights up the lines of its own records, here the FACTs about who
+        # starts from it, and the ways left to travel from it and to it. It lights up no step
+        # and no PERSON.
         hotel.locator(".card-name").hover()
         found = lit(page, places=["the hotel"], marks=[], persons=[])
-        assert ids_of(found["rows"]) == ["alex-start", "sam-start"]
+        assert ids_of(found["rows"]) == [
+            "alex-start",
+            "sam-start",
+            "From the hotel to the Art Institute",
+            "From the Art Institute to the hotel",
+        ]
         # The line of such a FACT is about the PERSON and about the PLACE.
         page.locator("#report .row[data-record='alex-start']").hover()
         lit(page, places=["the hotel"], persons=["Alex"])
         # A WANT about where the TRIP ends is about its PLACE too.
         denver.locator(".card-name").hover()
         found = lit(page, places=["Denver"], wants=[])
-        assert ids_of(found["rows"]) == ["ending-in-denver"]
+        assert ids_of(found["rows"]) == ["ending-in-denver", "From O'Hare to Denver"]
         page.locator("#report .row[data-record='ending-in-denver']").hover()
         lit(page, places=["Denver"], wants=["ending the trip in Denver"])
         # An OPTION under a PLACE is its step: pointing at it lights up that step, and the
@@ -1994,10 +2004,12 @@ def test_pointing_ties_a_place_to_the_calendar_and_the_report(chromium: Browser)
         case.wait_for()
         case.hover()
         lit(page, places=["the Art Institute", "O'Hare"])
+        # Pointing at the Art Institute lights up the case, and the ways left to travel from it.
         asked.first.locator(".card-name").hover()
         found = lit(page, places=["the Art Institute"])
         assert [row.strip()[:40] for row in found["rows"]] == [
-            "The trip works if there are other WAYs f"
+            "The trip works if there are other WAYs f",
+            "From the Art Institute to O'Hare: Blue L",
         ]
     # Alex and Sam cannot end the TRIP in Denver: the report names the WANT, and its PLACE
     # has the red edge.
