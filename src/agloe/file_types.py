@@ -475,6 +475,18 @@ class PlanSeen(TypedDict):
     delivers: list[Delivered]
 
 
+class Pin(TypedDict):
+    id: Id
+    lock: Id
+    persons: list[Id]
+
+
+class Variant(TypedDict):
+    id: Id
+    name: Name
+    pins: list[Pin]
+
+
 class Lock(TypedDict):
     id: Id
     lock: Id

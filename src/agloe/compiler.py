@@ -264,6 +264,12 @@ def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
             raise optimizer.TooLarge(why) from problem
 
 
+def side_by_side(file: File) -> tuple[optimizer.Supposed, ...]:
+    """Each VARIANT with the plan that comes first for it, as ``optimizer.side_by_side``
+    finds it by trying every plan, found with the solver instead."""
+    return optimizer.side_by_side(file, rank, check)
+
+
 def repair(file: File, fixes: int = 3) -> optimizer.Repair:
     """The fixes of an INFEASIBLE TRIP that come first, as ``optimizer.repair`` finds them by
     trying every plan, found with the solver instead: it checks each set of PERSONs taken out
@@ -310,7 +316,8 @@ def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
                 fair = optimizer.placed(file, *found[0], behind=found[1])
     (who, keeps), behind = first
     rival = ranking.first_rival(first[0], behind) if behind > 0 else None
-    kept = optimizer.keeping(file, keeps)
+    # The plan is one of the TRIP's, so its report is on the TRIP alone.
+    kept = optimizer.keeping(file, keeps).without_variants()
     try:
         report = answers.check(
             kept,

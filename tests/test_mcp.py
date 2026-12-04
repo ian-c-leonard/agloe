@@ -93,6 +93,28 @@ def test_a_check_takes_the_text_or_the_path(arguments: dict[str, Any]) -> None:
     assert "only one of them" in words(result)
 
 
+def test_a_check_or_a_ranking_asks_about_the_variants_it_is_given(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """VARIANTs come with the question, as the command's --variant gives them."""
+    path = EXAMPLES / "an-evening-out" / "blues-first.json"
+    the_bar = {
+        "id": "the-blues-bar",
+        "name": "Sam goes to the blues bar",
+        "pins": [{"id": "pin-the-bar", "lock": "blues-bar", "persons": ["sam"]}],
+    }
+    for tool in ("check", "optimize"):
+        result = call(tool, {"path": str(path), "variants": [the_bar]})
+        assert not result.is_error
+        assert main([tool, "--json", str(path), "--variant", json.dumps(the_bar)]) == 0
+        assert result.structured_content == json.loads(capsys.readouterr().out)
+    wrong = {**the_bar, "pins": [{"id": "pin-the-bar", "lock": "ferry", "persons": ["sam"]}]}
+    refused = call("check", {"path": str(path), "variants": [wrong]})
+    assert refused.structured_content == {
+        "refused": ["/variants/0/pins/0: ferry is not an OPTION in this FILE"]
+    }
+
+
 def test_a_path_that_is_not_there_is_an_error(tmp_path: Path) -> None:
     result = call("check", {"path": str(tmp_path / "-")})
     assert result.is_error

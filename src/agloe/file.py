@@ -829,6 +829,21 @@ class Choice:
 
 
 @dataclass(frozen=True)
+class Variant:
+    """A VARIANT: a named what-if version of the TRIP, defined by its PINs.
+
+    A VARIANT is not written in the FILE. It comes with a question about the FILE, as
+    ``asking`` reads it. Each PIN is a LOCK that applies only inside the VARIANT, with an id of
+    its own. The COMPILER checks the VARIANT as the TRIP with each PIN as one more LOCK. It
+    changes nothing of the TRIP's own answer, or of another VARIANT's.
+    """
+
+    id: str
+    name: str
+    pins: tuple[Lock, ...]
+
+
+@dataclass(frozen=True)
 class Undoing:
     """A DECISION: it undoes another DECISION of the FILE, by its id.
 
@@ -876,11 +891,26 @@ class File:
     choices: tuple[Choice, ...] = ()
     # Every id of the FILE, of each record, those that are undone among them.
     ids: frozenset[str] = frozenset()
+    # The VARIANTs asked about with the FILE, in the order asked, as ``asking`` gives them. The
+    # FILE holds none: they come with the question, and a PIN asks nothing of the TRIP.
+    variants: tuple[Variant, ...] = ()
 
     @property
     def locks(self) -> tuple[Lock, ...]:
         """The LOCKs among the DECISIONs, in the FILE's order."""
         return tuple(each for each in self.decisions if isinstance(each, Lock))
+
+    def supposing(self, variant: Variant) -> File:
+        """The TRIP as a VARIANT supposes it: each of its PINs is one more LOCK, after the
+        DECISIONs that hold, with the id of the PIN.
+
+        It has no VARIANT, and nothing that is undone: the report on the TRIP lists that once.
+        """
+        return replace(self, decisions=(*self.decisions, *variant.pins), variants=(), undone=())
+
+    def without_variants(self) -> File:
+        """The TRIP alone: the FILE without its VARIANTs."""
+        return replace(self, variants=()) if self.variants else self
 
     def option(self, id: str) -> Option:
         return next(option for option in self.options if option.id == id)
@@ -1945,6 +1975,81 @@ def parse(text: str) -> File:
     if repeats:
         raise FileError(repeats)
     return load(document)
+
+
+def asking(file: File, texts: Sequence[str]) -> File:
+    """The FILE with the VARIANTs that a question asks about, in the order asked.
+
+    A VARIANT is never written in a FILE: it comes with the question, as JSON text that
+    follows the shape ``variant`` of the schema. The id of the VARIANT and of each of its PINs
+    is used nowhere in the FILE, and once among the VARIANTs. Each PIN names an OPTION and
+    PERSONs of the FILE. Raises FileError where a VARIANT does not follow this, each problem
+    with where it is, such as /variants/0/pins/1.
+    """
+
+    def no_constants(name: str) -> object:
+        raise ValueError(f"{name} is not a JSON value")
+
+    problems: list[str] = []
+    documents: list[object] = []
+    for number, text in enumerate(texts):
+        where = f"/variants/{number}"
+        try:
+            written: object = json.loads(
+                text, object_pairs_hook=_Pairs, parse_constant=no_constants, parse_float=_exactly
+            )
+        except ValueError as problem:
+            problems.append(f"{where}: not readable as JSON: {problem}")
+            continue
+        except RecursionError:
+            problems.append(f"{where}: not readable as JSON: it is nested too deeply")
+            continue
+        if _too_deep(written):
+            problems.append(f"{where}: not readable as JSON: it is nested too deeply")
+            continue
+        documents.append(_stated_once(written, where, problems))
+    if problems:
+        raise FileError(problems)
+    schema = json.loads(the_schema())
+    shapes = schema["$defs"]
+    listed: dict[str, object] = {"type": "array", "items": {"$ref": "#/$defs/variant"}}
+    asked: dict[str, object] = {
+        "$defs": shapes,
+        "type": "object",
+        "properties": {"variants": listed},
+    }
+    validator = cast("_Validator", Draft202012Validator(asked))
+    whole = {"variants": documents}
+    problems = sorted(_describe(error, shapes) for error in validator.iter_errors(whole))
+    problems += _unwritable_characters(whole, "")
+    if problems:
+        raise FileError(problems)
+    raw = cast("list[shape.Variant]", documents)
+    options = {option.id for option in file.options}
+    persons = {person.id for person in file.persons}
+    seen = set(file.ids)
+    variants: list[Variant] = []
+    for number, variant in enumerate(raw):
+        where = f"/variants/{number}"
+        if variant["id"] in seen:
+            problems.append(f"{where}: the id {variant['id']} is used more than once")
+        seen.add(variant["id"])
+        pins: list[Lock] = []
+        for index, pin in enumerate(variant["pins"]):
+            at = f"{where}/pins/{index}"
+            if pin["id"] in seen:
+                problems.append(f"{at}: the id {pin['id']} is used more than once")
+            seen.add(pin["id"])
+            if pin["lock"] not in options:
+                problems.append(f"{at}: {pin['lock']} is not an OPTION in this FILE")
+            for person in pin["persons"]:
+                if person not in persons:
+                    problems.append(f"{at}: {person} is not a PERSON in this FILE")
+            pins.append(Lock(pin["id"], pin["lock"], tuple(pin["persons"])))
+        variants.append(Variant(variant["id"], variant["name"], tuple(pins)))
+    if problems:
+        raise FileError(problems)
+    return replace(file, variants=tuple(variants))
 
 
 class _Pairs(list[tuple[str, object]]):

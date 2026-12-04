@@ -630,8 +630,9 @@ def rank(file: File, plans: int = 3) -> Ranked | None:
     places = [placed(file, *ranked[index], behind=shortfalls[index]) for index in order]
     best = order[0]
     (who, keeps), behind = ranked[best], shortfalls[best]
+    # The plan is one of the TRIP's, so its report is on the TRIP alone.
     report = answers.check(
-        keeping(file, keeps),
+        keeping(file, keeps).without_variants(),
         shown=first_shown_with(who),
         works=lambda file, world: works_with(file, world, who),
     )
@@ -647,6 +648,37 @@ def rank(file: File, plans: int = 3) -> Ranked | None:
     if places[0].far_behind:
         fair = next((each for each in places if fairer(places[0], each)), None)
     return shown_first(file, report, places[0], rival, tuple(places[1:plans]), fair)
+
+
+@dataclass(frozen=True)
+class Supposed:
+    """The OPTIMIZER on one VARIANT, by its id.
+
+    ``found`` is what it shows first for the TRIP as the VARIANT supposes it, or the
+    COMPILER's report on that where no plan of it works in the worst case.
+    """
+
+    variant: str
+    found: Ranked | Report
+
+
+def side_by_side(
+    file: File,
+    ranked: Callable[[File, int], Ranked | None] = lambda file, plans: rank(file, plans),
+    check: Callable[[File], Report] = answers.check,
+) -> tuple[Supposed, ...]:
+    """Each VARIANT asked about, in the order asked, with the plan that comes first for it.
+
+    ``ranked`` and ``check`` are how the OPTIMIZER and the COMPILER find it: by trying every
+    plan, or with the solver. A VARIANT has the WANTs, rankings and choices of the TRIP, so
+    its SCOREs are under the same weights, and they compare with the TRIP's.
+    """
+    found: list[Supposed] = []
+    for variant in file.variants:
+        supposing = file.supposing(variant)
+        first = ranked(supposing, 1)
+        found.append(Supposed(variant.id, check(supposing) if first is None else first))
+    return tuple(found)
 
 
 @dataclass(frozen=True)

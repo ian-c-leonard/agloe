@@ -72,9 +72,9 @@ A COMPLETE set that is empty means "we looked, and there is nothing". A FACT tha
 
 ### DECISION
 
-A dated choice by a PERSON: a LOCK, a PIN, a DISMISSAL, the time at which the TRIP starts or ends, a cap on what the TRIP spends from a BUDGET in one currency, a ranking of the PERSON's WANTs, which of two plans the PERSON chose, or the undoing of one. A DECISION is never edited; changing your mind is a new DECISION that names the one it undoes.
+A dated choice by a PERSON: a LOCK, a DISMISSAL, the time at which the TRIP starts or ends, a cap on what the TRIP spends from a BUDGET in one currency, a ranking of the PERSON's WANTs, which of two plans the PERSON chose, or the undoing of one. A DECISION is never edited; changing your mind is a new DECISION that names the one it undoes.
 
-*Uses:* → PERSON, → LOCK, → PIN, → DISMISSAL, → BUDGET.
+*Uses:* → PERSON, → LOCK, → DISMISSAL, → BUDGET.
 
 ---
 
@@ -239,9 +239,9 @@ A DECISION that the TRIP includes an OPTION, or at least one OPTION from a state
 
 ### VARIANT
 
-A named what-if version of the TRIP, defined by its PINs. The COMPILER checks each VARIANT separately: its ITINERARIES must honor every active LOCK and every PIN in that VARIANT. One VARIANT never affects another, or the TRIP's own result. For comparison, a VARIANT is represented by its highest-SCORE ITINERARY.
+A named what-if version of the TRIP, defined by its PINs. A VARIANT comes with a question about the FILE and is never written in it. The COMPILER checks each VARIANT separately: its ITINERARIES must honor every active LOCK and every PIN in that VARIANT. One VARIANT never affects another, or the TRIP's own result. For comparison, a VARIANT is represented by its highest-SCORE ITINERARY.
 
-*Uses:* TRIP, LOCK, → PIN, → ITINERARY, → COMPILER.
+*Uses:* TRIP, FILE, LOCK, → PIN, → ITINERARY, → COMPILER.
 
 ### PIN
 

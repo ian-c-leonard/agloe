@@ -356,6 +356,9 @@ class Report:
     A FEASIBLE Report says in ``supplies`` who meets each requirement of an OPTION in the
     ITINERARY shown. It says in ``objects`` where each OBJECT is that an OPTION of the
     ITINERARY requires or refuses, or might.
+
+    The Report on a FILE with VARIANTs asked about has a Report on each in ``variants``, in the
+    order asked. The rest of it is about the TRIP, as if no VARIANT were asked about.
     """
 
     answer: Answer
@@ -372,6 +375,15 @@ class Report:
     before: tuple[int | None, ...] = ()
     supplies: tuple[Supply, ...] = ()
     objects: tuple[Carried, ...] = ()
+    variants: tuple[Supposed, ...] = ()
+
+
+@dataclass(frozen=True)
+class Supposed:
+    """The Report on one VARIANT, by its id: on the TRIP as the VARIANT supposes it."""
+
+    variant: str
+    report: Report
 
 
 type Shown = Callable[[File, World], Itinerary | None]
@@ -694,6 +706,25 @@ def reports(
     ahead: bool = True,
 ) -> Iterator[Answer | Report]:
     """The answer as soon as it is proved, and then the Report that ``check`` gives.
+
+    Both are about the TRIP, as ``_on_the_trip`` gives them. The Report then has the Report on
+    each VARIANT asked about, from the same search: the TRIP with each PIN of the VARIANT as
+    one more LOCK. One VARIANT plays no part in another's check, or in the TRIP's.
+    """
+    for found in _on_the_trip(file, shown, works, can_work, ahead):
+        if isinstance(found, Report) and file.variants:
+            supposed = [
+                Supposed(variant.id, check(file.supposing(variant), shown, works, can_work))
+                for variant in file.variants
+            ]
+            found = replace(found, variants=tuple(supposed))
+        yield found
+
+
+def _on_the_trip(
+    file: File, shown: Shown, works: Works, can_work: CanWork, ahead: bool
+) -> Iterator[Answer | Report]:
+    """The answer about the TRIP as soon as it is proved, and then its Report.
 
     The answer comes ahead by itself, as an Answer. No evidence comes with it: a Report with
     an empty ITINERARY says that nobody has to do anything, and that is not known yet. Each

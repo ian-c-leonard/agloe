@@ -29,6 +29,7 @@ from agloe.answers import (
     Missing,
     Plan,
     Report,
+    Supposed,
     as_seen,
     bought_if_needed,
     costs_at_any_time,
@@ -272,15 +273,7 @@ def as_json(file: File, report: Report) -> dict[str, object]:
                     for part in fact.paid or ()
                 ],
                 "not_stated": _with_no_payment(file),
-                "totals": [
-                    {
-                        "currency": currency,
-                        "paid": _added(sums.paid),
-                        "to_buy": _added(sums.to_buy),
-                        "to_buy_at_most_if_needed": _added(sums.if_needed),
-                    }
-                    for currency, sums in money.items()
-                ],
+                "totals": money_totals(file, report),
             }
     if report.at_worst:
         out["at_worst"] = [_broken_as_json(file, report, found) for found in report.at_worst]
@@ -365,6 +358,9 @@ def as_json(file: File, report: Report) -> dict[str, object]:
             for each in file.budgets
         ]
     out.update(_terms_as_json(file))
+    if report.variants:
+        # The report on each VARIANT, in the order asked, after everything about the TRIP.
+        out["variants"] = [_variant_as_json(file, each) for each in report.variants]
     if file.undone:
         # The DECISIONs that the report reads the FILE without, in the order of those that undo.
         out["undone"] = [
@@ -372,6 +368,19 @@ def as_json(file: File, report: Report) -> dict[str, object]:
             for each in file.undone
         ]
     return out
+
+
+def _variant_as_json(file: File, supposed: Supposed) -> dict[str, object]:
+    """One VARIANT: its id, its name, its PINs as they were asked, and its report."""
+    variant = next(each for each in file.variants if each.id == supposed.variant)
+    return {
+        "id": variant.id,
+        "name": variant.name,
+        "pins": [
+            {"id": pin.id, "lock": pin.option, "persons": list(pin.persons)} for pin in variant.pins
+        ],
+        "report": as_json(file.supposing(variant), supposed.report),
+    }
 
 
 def _together(covers: Sequence[Cover]) -> dict[str, tuple[tuple[str, ...], ...]]:
@@ -1142,8 +1151,32 @@ def as_text(file: File, report: Report) -> str:
                     " them. Different PERSONs can meet different requirements."
                 )
     lines += _terms_in_words(file, clock)
+    lines += _variants_in_words(file, report)
     lines += _undone_in_words(file, clock)
     return "\n".join(lines) + "\n"
+
+
+def _variants_in_words(file: File, report: Report) -> list[str]:
+    """The report on each VARIANT, after everything about the TRIP, in the order asked.
+
+    Each starts with a heading that names the VARIANT, and a line for each of its PINs. Its
+    report follows, as the report on the TRIP with each PIN as one more LOCK.
+    """
+    lines: list[str] = []
+    shown = _names(file.variants)
+    for supposed in report.variants:
+        variant = next(each for each in file.variants if each.id == supposed.variant)
+        supposing = file.supposing(variant)
+        clock = clock_for(supposing, supposed.report)
+        lines += [
+            "",
+            f"VARIANT {variant.id}: {shown[variant.id]}",
+            "This is the trip with each PIN of the VARIANT as one more LOCK:",
+            *(f"  {pin.id}: {_record(supposing, clock, pin.id)}" for pin in variant.pins),
+            "",
+            *as_text(supposing, supposed.report).removesuffix("\n").split("\n"),
+        ]
+    return lines
 
 
 def _undone_in_words(file: File, clock: Clock) -> list[str]:
@@ -1791,21 +1824,47 @@ def _feasible(file: File, clock: Clock, report: Report) -> list[str]:
         if receipts:
             lines += ["", "What the BOOKINGs state that they paid:", *receipts]
         if money:
-            lines += ["", "The money of this plan, by currency:"]
-        for currency, sums in money.items():
-            parts = [f"{_added(sums.paid)} paid"] if sums.paid else []
-            if sums.to_buy:
-                parts.append(f"{_added(sums.to_buy)} still to buy ({_listed(list(sums.offers))})")
-            if sums.if_needed:
-                where = " and on where each OBJECT is" if sums.might_be_there else ""
-                parts.append(
-                    f"up to {_added(sums.if_needed)} more, depending on which OPTIONs need a"
-                    f" right{where} ({_listed(list(sums.offers_if_needed))})"
-                )
-            lines.append(f"  {currency}: {'; '.join(parts)}")
+            lines += ["", "The money of this plan, by currency:", *_money_in_words(money)]
     if report.caps:
         rows = (f"  {_cap_in_words(file, row, report.rights)}" for row in report.caps)
         lines += ["", "The caps:", *rows]
+    return lines
+
+
+def money_by_currency(file: File, report: Report) -> list[str]:
+    """The money of the plan of a FEASIBLE report, one currency to a line, as the report says
+    it under "The money of this plan". Nothing where it has no money to say."""
+    return _money_in_words(_money(file, report) or {})
+
+
+def money_totals(file: File, report: Report) -> list[dict[str, str]]:
+    """The money of the plan of a FEASIBLE report, one currency to an entry, as the report
+    as JSON gives it under ``totals``."""
+    return [
+        {
+            "currency": currency,
+            "paid": _added(sums.paid),
+            "to_buy": _added(sums.to_buy),
+            "to_buy_at_most_if_needed": _added(sums.if_needed),
+        }
+        for currency, sums in (_money(file, report) or {}).items()
+    ]
+
+
+def _money_in_words(money: dict[str, _Sums]) -> list[str]:
+    """What is paid and what is still to buy in each currency, one currency to a line."""
+    lines: list[str] = []
+    for currency, sums in money.items():
+        parts = [f"{_added(sums.paid)} paid"] if sums.paid else []
+        if sums.to_buy:
+            parts.append(f"{_added(sums.to_buy)} still to buy ({_listed(list(sums.offers))})")
+        if sums.if_needed:
+            where = " and on where each OBJECT is" if sums.might_be_there else ""
+            parts.append(
+                f"up to {_added(sums.if_needed)} more, depending on which OPTIONs need a"
+                f" right{where} ({_listed(list(sums.offers_if_needed))})"
+            )
+        lines.append(f"  {currency}: {'; '.join(parts)}")
     return lines
 
 
