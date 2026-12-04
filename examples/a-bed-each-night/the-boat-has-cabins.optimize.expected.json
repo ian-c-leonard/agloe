@@ -1,0 +1,125 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "shortfall": "0",
+    "keeps": [],
+    "rival": null,
+    "scores": [
+      {
+        "person": "jo",
+        "score": "90"
+      }
+    ],
+    "total": "90",
+    "could_gain": [],
+    "could_reach": [],
+    "far_behind": [],
+    "next": [
+      {
+        "plan": [
+          {
+            "option": "inn-friday",
+            "persons": [
+              "jo"
+            ]
+          },
+          {
+            "option": "night-boat",
+            "persons": [
+              "jo"
+            ]
+          }
+        ],
+        "keeps": [],
+        "shortfall": "100/3",
+        "scores": [
+          {
+            "person": "jo",
+            "score": "170/3"
+          }
+        ],
+        "total": "170/3",
+        "far_behind": []
+      },
+      {
+        "plan": [
+          {
+            "option": "night-boat",
+            "persons": [
+              "jo"
+            ]
+          },
+          {
+            "option": "cottage-sunday",
+            "persons": [
+              "jo"
+            ]
+          }
+        ],
+        "keeps": [],
+        "shortfall": "100/3",
+        "scores": [
+          {
+            "person": "jo",
+            "score": "170/3"
+          }
+        ],
+        "total": "170/3",
+        "far_behind": []
+      }
+    ],
+    "fair": null,
+    "unranked": [],
+    "contradicting": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "inn-friday",
+        "persons": [
+          "jo"
+        ],
+        "start": "2027-05-14T23:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T08:00:00-05:00[America/Chicago]"
+      },
+      {
+        "option": "night-boat",
+        "persons": [
+          "jo"
+        ],
+        "start": "2027-05-15T22:00:00-05:00[America/Chicago]",
+        "end": "2027-05-16T07:00:00-05:00[America/Chicago]"
+      },
+      {
+        "option": "cottage-sunday",
+        "persons": [
+          "jo"
+        ],
+        "start": "2027-05-16T15:00:00-05:00[America/Chicago]",
+        "end": "2027-05-17T03:00:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "inn-when",
+      "inn-length",
+      "inn-arrival",
+      "inn-is-booked-by-phone",
+      "boat-time",
+      "boat-length",
+      "boat-arrival",
+      "boat-is-walk-on",
+      "cottage-when",
+      "cottage-length",
+      "cottage-arrival",
+      "cottage-is-booked-by-phone",
+      "inn-has-a-bed",
+      "cottage-has-a-bed",
+      "boat-has-cabins",
+      "trip-start",
+      "trip-end"
+    ],
+    "robust": true
+  }
+}

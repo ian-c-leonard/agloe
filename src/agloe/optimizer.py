@@ -18,7 +18,7 @@ from math import prod
 
 from agloe import answers
 from agloe.answers import Report
-from agloe.file import File, Satisfies, Want
+from agloe.file import Degree, File, Satisfies, Want
 from agloe.reference import (
     Routes,
     Who,
@@ -229,9 +229,9 @@ def delivered(file: File, who: Who, keeps: Keeps = ()) -> Delivered:
     a PERSON dislikes, it delivers nothing where that dislike is one of ``keeps``, and 10
     where it is not.
     """
-    found: dict[str, dict[str, int]] = {}
+    found: dict[str, dict[str, Degree]] = {}
     for person in file.persons:
-        got: dict[str, int] = {}
+        got: dict[str, Degree] = {}
         for want in file.wants:
             sign = _sign(want, person.id)
             if not sign:
@@ -243,16 +243,40 @@ def delivered(file: File, who: Who, keeps: Keeps = ()) -> Delivered:
                 continue
             unknown = 0 if sign > 0 else 10
             closed = file.complete_for(want.id) is not None
-            got[want.id] = max(
-                (
-                    _degree(file, option.id, want.id, 0 if closed else unknown)
-                    for option, persons in zip(file.options, who, strict=True)
-                    if person.id in persons
-                ),
-                default=0,
-            )
+            theirs = [
+                option.id
+                for option, persons in zip(file.options, who, strict=True)
+                if person.id in persons
+            ]
+            degrees = {
+                option: _degree(file, option, want.id, 0 if closed else unknown)
+                for option in theirs
+            }
+            if want.each_day is not None:
+                got[want.id] = _each_day(file, want.id, degrees, sign)
+                continue
+            got[want.id] = max(degrees.values(), default=0)
         found[person.id] = got
     return found
+
+
+def _each_day(file: File, want: str, degrees: Mapping[str, int], sign: int) -> Degree:
+    """What a plan delivers to a holder of a WANT for each day: the mean over its days.
+
+    ``degrees`` gives the DEGREE OF SATISFACTION of each OPTION the holder takes part in, as
+    the plan counts it. On each day, the plan delivers the highest of an OPTION that counts
+    on that day, and nothing on a day with none. Where the TRIP holds none of the WANT's
+    days, the WANT asks nothing: the plan delivers 10 of a like and nothing of a dislike.
+    """
+    days = file.days(want)
+    if not days.count:
+        return 10 if sign > 0 else 0
+    best: dict[int, int] = {}
+    for option, degree in degrees.items():
+        day = days.on.get(option)
+        if day is not None:
+            best[day] = max(best.get(day, 0), degree)
+    return Fraction(sum(best.values()), days.count)
 
 
 def could_gain(file: File, who: Who) -> tuple[Gain, ...]:
@@ -276,12 +300,26 @@ def could_gain(file: File, who: Who) -> tuple[Gain, ...]:
             if not sign or not want.delivered or file.complete_for(want.id) is not None:
                 continue
             unknown = tuple(option for option in theirs if file.satisfies(option, want.id) is None)
+            if want.each_day is not None:
+                # Only an OPTION that counts on one of the WANT's days can change what the
+                # plan delivers of it, each on its own day.
+                on = file.days(want.id).on
+                unknown = tuple(option for option in unknown if option in on)
             if not unknown:
                 continue
-            known = (
-                _degree(file, option, want.id, 0) for option in theirs if option not in unknown
-            )
-            best = 10 if sign > 0 else max(known, default=0)
+
+            # What each OPTION could deliver, where those nobody has said about turn out as
+            # well as they can for this PERSON.
+            could = {
+                option: (10 if sign > 0 else 0)
+                if option in unknown
+                else _degree(file, option, want.id, 0)
+                for option in theirs
+            }
+            if want.each_day is not None:
+                best: Degree = _each_day(file, want.id, could, sign)
+            else:
+                best = max(could.values(), default=0)
             rise = sizes[want.id] * abs(best - gives[holder.person][want.id]) / 10
             if rise:
                 found.append(Gain(holder.person, want.id, unknown, sign > 0, rise))
@@ -433,7 +471,7 @@ def needless(
     return False
 
 
-def _never_lower(holder: Holder, then: Mapping[str, int], now: Mapping[str, int]) -> bool:
+def _never_lower(holder: Holder, then: Mapping[str, Degree], now: Mapping[str, Degree]) -> bool:
     """Whether ``then`` gives the PERSON a SCORE no lower than ``now``, whatever the weights."""
     return shortfall([holder], {holder.person: then}, [{holder.person: now}]) <= 0
 

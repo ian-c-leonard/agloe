@@ -25,7 +25,7 @@ import { whoIsIn } from "./who.js";
  * names the WANT that it counts, as the report does. A WANT to
  * share says with whom those for whom it is a must share a place, and with whom those for whom
  * it is a must-not share none, and who would rather share or would rather not. Where such a WANT asks nothing of anybody, this says what it is
- * about, and then who does not mind.
+ * about, and then who does not mind. A WANT for each day first says its stretch of each day.
  */
 function holdsOf(want, name, place, called) {
   const free = want.indifferent.length ? `${listed(want.indifferent.map(name))} ${want.indifferent.length > 1 ? "do" : "does"} not mind.` : null;
@@ -72,6 +72,12 @@ function holdsOf(want, name, place, called) {
     return after(asks.join(" "));
   }
   const said = [];
+  if (want.each_day !== null) {
+    // A stretch that ends no later on the clock than it starts ends on the next day.
+    const { from, until, time_zone: zone } = want.each_day;
+    const next = until <= from ? " the next day" : "";
+    said.push(`For each day: an OPTION counts on the day whose stretch, from ${from} until ${until}${next} by the clocks of ${zone}, holds every start it can take.`);
+  }
   if (want.musts.length) said.push(`A must for ${listed(want.musts.map(name))}.`);
   if (want.must_nots.length) said.push(`A must-not for ${listed(want.must_nots.map(name))}.`);
   if (want.likes.length) said.push(`A like for ${listed(want.likes.map(name))}.`);

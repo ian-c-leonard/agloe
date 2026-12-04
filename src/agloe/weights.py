@@ -27,9 +27,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
+from agloe.file import Degree
+
 # What one plan delivers: for each PERSON, the DEGREE OF SATISFACTION of each WANT they hold,
 # from 0 to 10. A WANT it does not SATISFY for them is left out, or 0.
-type Delivered = Mapping[str, Mapping[str, int]]
+type Delivered = Mapping[str, Mapping[str, Degree]]
 
 
 @dataclass(frozen=True)
@@ -46,7 +48,7 @@ class Holder:
     person: str
     ranking: tuple[tuple[str, ...], ...]
     signs: Mapping[str, int]
-    choices: tuple[tuple[Mapping[str, int], Mapping[str, int]], ...] = ()
+    choices: tuple[tuple[Mapping[str, Degree], Mapping[str, Degree]], ...] = ()
 
 
 def corners(ranking: Sequence[Sequence[str]]) -> list[dict[str, Fraction]]:
@@ -202,7 +204,9 @@ def middle_of(holder: Holder) -> dict[str, Fraction]:
     }
 
 
-def score(holder: Holder, sizes: Mapping[str, Fraction], delivered: Mapping[str, int]) -> Fraction:
+def score(
+    holder: Holder, sizes: Mapping[str, Fraction], delivered: Mapping[str, Degree]
+) -> Fraction:
     """A PERSON's SCORE for what a plan delivers to them, under these sizes of weights.
 
     A must or a like counts its weight times the share of it that the plan delivers: its
@@ -218,13 +222,15 @@ def score(holder: Holder, sizes: Mapping[str, Fraction], delivered: Mapping[str,
     )
 
 
-def _share(sign: int, degree: int) -> int:
+def _share(sign: int, degree: Degree) -> Degree:
     """What a WANT counts for, out of 10: what is delivered of a must or a like, and what is
     kept clear of a must-not or a dislike."""
     return degree if sign > 0 else 10 - degree
 
 
-def most_ahead(holder: Holder, better: Mapping[str, int], worse: Mapping[str, int]) -> Fraction:
+def most_ahead(
+    holder: Holder, better: Mapping[str, Degree], worse: Mapping[str, Degree]
+) -> Fraction:
     """The most that one plan's SCORE can be above another's for this PERSON.
 
     It is over every set of weights that agrees with them. Below zero, the first plan is behind

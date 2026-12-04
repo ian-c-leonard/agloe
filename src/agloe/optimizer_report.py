@@ -11,7 +11,7 @@ from fractions import Fraction
 
 from agloe import report
 from agloe.answers import Report
-from agloe.file import File
+from agloe.file import Degree, File
 from agloe.names import to_show
 from agloe.optimizer import Keeps, Placed, Plan, Ranked, delivered, holders
 from agloe.reference import Who
@@ -194,7 +194,9 @@ def _rival_as_json(file: File, ranked: Ranked) -> dict[str, object]:
         mine, other = (
             {
                 "options": options,
-                "delivers": [{"want": want, "degree": gives.get(want, 0)} for want in differ],
+                "delivers": [
+                    {"want": want, "degree": _degree_as_json(gives.get(want, 0))} for want in differ
+                ],
             }
             for options, gives in sides
         )
@@ -319,7 +321,7 @@ def _questions(file: File, ranked: Ranked) -> list[tuple[str, str, str]]:
         for taken, gives in sides:
             parts = [
                 f"{wants[want]}{' (disliked)' if signs[person][want] < 0 else ''} at"
-                f" {gives.get(want, 0)}"
+                f" {_degree(gives.get(want, 0))}"
                 for want in differ
             ]
             where = _listed([options[option] for option in taken]) or "no OPTION"
@@ -352,7 +354,7 @@ def _gains(file: File, ranked: Ranked) -> list[str]:
 
 def _sides(
     file: File, shown: Plan, rival: Plan, person: str
-) -> tuple[list[str], list[tuple[list[str], Mapping[str, int]]]]:
+) -> tuple[list[str], list[tuple[list[str], Mapping[str, Degree]]]]:
     """The two plans for one PERSON alone.
 
     First the WANTs they hold, not at 0, on which the two plans differ, in the FILE's order.
@@ -373,6 +375,19 @@ def _sides(
     held = next(holder.signs for holder in holders(file) if holder.person == person)
     (_, mine), (_, theirs) = sides
     return [want for want in held if mine.get(want, 0) != theirs.get(want, 0)], sides
+
+
+def _degree(degree: Degree) -> str:
+    """What a plan delivers of a WANT, in words: a whole number, or for a WANT for each day a
+    mean, to a tenth."""
+    return points(Fraction(degree))
+
+
+def _degree_as_json(degree: Degree) -> int | str:
+    """What a plan delivers of a WANT, as JSON: a whole number, or a fraction written as text,
+    as a choice records it."""
+    exact = Fraction(degree)
+    return exact.numerator if exact.denominator == 1 else str(exact)
 
 
 def points(amount: Fraction) -> str:

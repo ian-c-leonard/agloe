@@ -1,0 +1,48 @@
+Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Jo: 66.7
+  in all: 66.7
+
+What nobody has said yet could raise these SCOREs:
+  Jo, by up to 33.3, if The night boat to the island SATISFIES a bed each night at 10
+  If each turns out so: Jo 100
+
+Ranked 2nd: another plan can have a higher total, by 33.3 at most.
+  Friday night at the inn: Jo
+  SCOREs: Jo 33.3; in all 33.3
+
+Ranked 3rd: another plan can have a higher total, by 33.3 at most.
+  Sunday night at the cottage: Jo
+  SCOREs: Jo 33.3; in all 33.3
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Friday 14 May 2027 (times in America/Chicago)
+  11:00 pm to 8:00 am on 15 May: Friday night at the inn, Jo
+
+Saturday 15 May 2027 (times in America/Chicago)
+  10:00 pm to 7:00 am on 16 May: The night boat to the island, Jo
+
+Sunday 16 May 2027 (times in America/Chicago)
+  3:00 pm to 3:00 am on 17 May: Sunday night at the cottage, Jo
+
+The plan relies on these FACTs and DECISIONs:
+  inn-when: Friday night at the inn starts no earlier than 3:00 pm on Friday 14 May 2027 and no later than 11:00 pm
+  inn-length: Friday night at the inn takes 9 h
+  inn-arrival: nobody has to be at the city before Friday night at the inn starts
+  inn-is-booked-by-phone: nobody needs a right to take part in Friday night at the inn
+  boat-time: The night boat to the island starts at 10:00 pm on Saturday 15 May 2027
+  boat-length: The night boat to the island takes 9 h
+  boat-arrival: nobody has to be at the city before The night boat to the island starts
+  boat-is-walk-on: nobody needs a right to take part in The night boat to the island
+  cottage-when: Sunday night at the cottage starts no earlier than 3:00 pm on Sunday 16 May 2027 and no later than 11:00 pm
+  cottage-length: Sunday night at the cottage takes 12 h
+  cottage-arrival: nobody has to be at the island before Sunday night at the cottage starts
+  cottage-is-booked-by-phone: nobody needs a right to take part in Sunday night at the cottage
+  inn-has-a-bed: Friday night at the inn SATISFIES a bed each night, 10 out of 10
+  cottage-has-a-bed: Sunday night at the cottage SATISFIES a bed each night, 10 out of 10
+  trip-start: the TRIP starts at 12:00 pm on Friday 14 May 2027
+  trip-end: the TRIP ends at 2:00 pm on Monday 17 May 2027
