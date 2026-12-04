@@ -17,18 +17,22 @@ The solver counts in 64-bit numbers. A TRIP with very long durations and very ma
 need more than that, and so can very many purchases at very high prices beside a cap. The
 reference checker's own search then answers for the whole TRIP. That search tries everything,
 so it is meant for small TRIPs.
+
+``rank`` finds the plan that the OPTIMIZER shows first with the same model of a TRIP: the
+OPTIMIZER of ``optimizer`` tries every plan instead.
 """
 
 from collections.abc import Iterable, Iterator, Mapping, Sequence, Set
 from dataclasses import replace
+from fractions import Fraction
 from hashlib import sha256
 from heapq import heappop, heappush
 from itertools import combinations, pairwise, permutations
-from math import inf
+from math import inf, lcm
 
 from ortools.sat.python import cp_model
 
-from agloe import answers, reference
+from agloe import answers, optimizer, reference, weights
 from agloe.answers import Answer, Report
 from agloe.file import (
     Complete,
@@ -41,6 +45,9 @@ from agloe.reference import Itinerary, Remaining, Where, World
 
 _MOST_AT_ONCE = 60  # yes-or-no choices ranked in one solve: their weights must fit in 64 bits
 _FURTHEST = 2**62  # a time further than this from the first fixed time does not fit in 64 bits
+# The most that the OPTIMIZER's SCORE for a plan, in its whole numbers, can differ by: below
+# this, every SCORE is exact as a floating-point number too.
+_LARGEST_SCORE = 2**50
 # No date on any clock lasts longer: a day of 24 hours that the clocks show twice, where they
 # go back by a day, and an hour or two more where they move again.
 _LONGEST_DAY = 50 * 3600
@@ -114,8 +121,11 @@ def reports(file: File, ahead: bool = True) -> Iterator[Answer | Report]:
         yield from rest
 
 
-def shown(file: File, world: World) -> Itinerary | None:
+def shown(file: File, world: World, only: reference.Who | None = None) -> Itinerary | None:
     """The ITINERARY that "Which ITINERARY is shown" puts first in this world, or None.
+
+    With ``only``, it is the first of the ITINERARIES with these PERSONs in these OPTIONs
+    and nobody else in them, as ``reference.first_shown_with`` gives it.
 
     Where an OPTION has windows, the plain question is asked first: does anything work?
     A window makes that a matter of fitting OPTIONs into stretches of time, and the model
@@ -129,11 +139,11 @@ def shown(file: File, world: World) -> Itinerary | None:
         return None
     if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
         return None
-    if any(terms.windows for terms in world.terms.values()) and not works(file, world):
+    if any(terms.windows for terms in world.terms.values()) and not works(file, world, only=only):
         return None
     learned: list[_Learned] = []
     while True:
-        search = _Search(file, world, learned=learned)
+        search = _Search(file, world, learned=learned, only=only)
         choice = search.first_in_file_order()
         if choice is None:
             return None
@@ -160,8 +170,13 @@ def _counted(file: File, itinerary: Itinerary) -> int:
     return taking_part * (len(file.options) + 1) + happening
 
 
-def works(file: File, world: World, asked: _Asked | None = None) -> bool:
-    """Whether any ITINERARY works in this world. ``asked`` is as for ``can_work``."""
+def works(
+    file: File, world: World, asked: _Asked | None = None, only: reference.Who | None = None
+) -> bool:
+    """Whether any ITINERARY works in this world. ``asked`` is as for ``can_work``.
+
+    With ``only``, whether one with these PERSONs in these OPTIONs, and nobody else, works.
+    """
     world = _with_the_ways_that_can_start(file, world)
     if reference.passed_by_the_bookings(file, world):
         return False
@@ -169,7 +184,7 @@ def works(file: File, world: World, asked: _Asked | None = None) -> bool:
         return False
     refused: list[_Learned] = []
     while True:
-        search = _Search(file, world, plain=True, learned=refused)
+        search = _Search(file, world, plain=True, learned=refused, only=only)
         choice = _plan(search, asked)
         if choice is None:
             return False
@@ -216,6 +231,284 @@ def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
         if _checked(file, chosen, choice, any_will_do=True, counts_less=loose) is not None:
             return True
         refused.append((choice[1], choice[5], search.turned_out, None))
+
+
+def rank(file: File) -> optimizer.Ranked | None:
+    """The plan that the OPTIMIZER shows first, or None where no plan works in the worst case.
+
+    It is the plan that ``optimizer.rank`` finds by trying every plan, found with the solver
+    instead: ``_Ranking`` says how. Its report is the COMPILER's, for the ITINERARY with those
+    PERSONs in those OPTIONs and nobody else that "Which ITINERARY is shown" puts first.
+
+    Where the numbers of a FILE do not fit the solver, ``optimizer.rank`` tries every plan.
+    It raises ``optimizer.TooLarge`` where there are too many.
+    """
+    try:
+        found = _Ranking(file).first()
+    except DoesNotFit:
+        try:
+            return optimizer.rank(file)
+        except optimizer.TooLarge as problem:
+            why = "the numbers of this TRIP do not fit the solver, and it has too many plans to try"
+            raise optimizer.TooLarge(f"{why} one by one") from problem
+    if found is None:
+        return None
+    who, behind = found
+    try:
+        report = answers.check(
+            file,
+            shown=lambda file, world: shown(file, world, only=who),
+            works=lambda file, world: works(file, world, only=who),
+        )
+    except DoesNotFit:
+        report = answers.check(
+            file,
+            shown=reference.first_shown_with(who),
+            works=lambda file, world: reference.works_with(file, world, who),
+        )
+    return optimizer.shown_first(file, who, behind, report)
+
+
+type _Scores = list[list[int]]  # each PERSON's SCORE at each corner of their weights
+
+
+class _Ranking:
+    """The search for the plan that the OPTIMIZER shows first, with the solver.
+
+    The plan shown first is the one whose worst shortfall is smallest: the most that another
+    plan that works can beat it by, over every set of weights that agrees with everybody.
+    Of two with the same, the one that "plan order" puts first comes first. Two questions
+    find it, put in turn to the COMPILER's model of the TRIP in its worst case:
+
+    - The rival of a plan: the plan that beats it by the most. That most is the plan's worst
+      shortfall, and it is no less than the smallest worst shortfall.
+    - The candidate: the plan whose worst shortfall against the rivals found so far is
+      smallest. That shortfall is no more than the smallest worst shortfall, against every
+      plan.
+
+    Each rival found is kept, and the candidate is asked for again. Once some plan's worst
+    shortfall is no more than the candidate's against the rivals, it is the smallest there
+    is. Then the first plan in plan order whose shortfall against the rivals is no more than
+    that is found, and its own rival is asked for. Where that rival beats it by more, the
+    rival is kept and the plan is asked for again. Each time a rival is kept, the plan it
+    beats can never be asked for again, so this ends. It is the constraint generation of
+    Boutilier, Patrascu, Poupart and Schuurmans (2006), for choosing by the least worst-case
+    regret when the weights are only partly known.
+
+    The rules rank the plans that work and hold nothing needless. The plans that hold
+    something needless change nothing here. Such a plan has a smaller plan that works and
+    gives no PERSON a lower SCORE under any set of weights. That smaller plan beats every
+    plan by at least as much, and is beaten by no plan by more. It also comes first in plan
+    order: fewer PERSONs take part in it. So the rival and the candidate are asked about
+    every plan that works.
+
+    The model leaves out each stay that gains a PERSON nothing, as ``_choose_who_takes_part``
+    says. Here a stay also gains a PERSON something where a FACT says that the OPTION
+    SATISFIES a WANT that they hold as a must or a like. A plan with any other stay holds
+    something needless: without the stay, it works, and it gives the PERSON as much of each
+    WANT they like and no more of one they dislike.
+
+    Each SCORE is a whole number here. A SCORE at a corner of the weights gives each WANT
+    100 shared among the WANTs of the first so many places, times its DEGREE OF
+    SATISFACTION out of 10. ``scale`` is the least number that each count of WANTs shared
+    among divides. With every weight times ``scale`` / 100, and every DEGREE OF SATISFACTION
+    out of 1 instead of 10, a SCORE is ``scale`` / 10 times as large, and a whole number.
+
+    Each choice that the solver makes is checked by the rules, as for ``works``.
+    """
+
+    def __init__(self, file: File) -> None:
+        self.file = file
+        self.world = _with_the_ways_that_can_start(file, reference.worst_case(file))
+        self.holders = optimizer.holders(file)
+        counts = {
+            sum(len(tied) for tied in holder.ranking[: place + 1])
+            for holder in self.holders
+            for place in range(len(holder.ranking))
+        }
+        self.scale = lcm(*counts)
+        self.most = 20 * self.scale  # the most that one PERSON's SCORE can differ by
+        if self.most * max(len(self.holders), 1) >= _LARGEST_SCORE:
+            raise DoesNotFit("the rankings of this TRIP need too many shares of a weight")
+        # For each PERSON, at each corner of the weights that agree with their ranking, what
+        # each WANT's DEGREE OF SATISFACTION counts for.
+        self.corners: list[list[dict[str, int]]] = []
+        for holder in self.holders:
+            theirs: list[dict[str, int]] = []
+            for sizes in weights.corners(holder.ranking):
+                counted = {
+                    want: holder.signs[want] * size * self.scale / 100
+                    for want, size in sizes.items()
+                    if size
+                }
+                theirs.append({want: int(each) for want, each in counted.items()})
+            self.corners.append(theirs)
+        # For each PERSON and each WANT they hold, what a plan delivers to them, as
+        # ``optimizer.delivered`` counts it: the same amount whatever the plan, or the
+        # DEGREE OF SATISFACTION that each OPTION delivers, by position, where it is not 0.
+        self.delivers: dict[tuple[int, str], int | list[tuple[int, int]]] = {}
+        gaining: set[tuple[int, int]] = set()
+        for number, holder in enumerate(self.holders):
+            for want in file.wants:
+                sign = holder.signs.get(want.id, 0)
+                if not sign:
+                    continue
+                if not want.delivered:
+                    self.delivers[number, want.id] = 10 if sign > 0 else 0
+                    continue
+                unknown = 0 if sign > 0 or file.complete_for(want.id) is not None else 10
+                options: list[tuple[int, int]] = []
+                for index, option in enumerate(file.options):
+                    stated = file.satisfies(option.id, want.id)
+                    degree = unknown if stated is None else stated.degree
+                    if degree:
+                        options.append((index, degree))
+                        if sign > 0:
+                            gaining.add((number, index))
+                self.delivers[number, want.id] = options
+        self.gaining = frozenset(gaining)
+        self.learned: list[_Learned] = []
+
+    def first(self) -> tuple[reference.Who, Fraction] | None:
+        """The plan shown first and its worst shortfall, or None where no plan works."""
+        file, world = self.file, self.world
+        if reference.passed_by_the_bookings(file, world):
+            return None
+        if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
+            return None
+        rivals: list[_Scores] = []
+        least: int | None = None
+        while True:
+            found = self._candidate(rivals)
+            if found is None:
+                return None
+            who, bound = found
+            behind, rival = self._rival(who)
+            least = behind if least is None else min(least, behind)
+            if least <= bound:
+                break
+            rivals.append(rival)
+        while True:
+            who = self._first_within(rivals, least)
+            behind, rival = self._rival(who)
+            if behind <= least:
+                return who, Fraction(behind * 10, self.scale)
+            rivals.append(rival)
+
+    def _model(self) -> tuple[_Search, list[list[cp_model.LinearExprT]]]:
+        """The model of the plans that might work, with each PERSON's SCORE at each corner."""
+        search = _Search(
+            self.file, self.world, plain=True, learned=self.learned, gaining=self.gaining
+        )
+        model, takes = search.model, search.takes
+        got: dict[tuple[int, str], cp_model.LinearExprT] = {}
+        for (number, want), delivers in self.delivers.items():
+            if isinstance(delivers, int):
+                got[number, want] = delivers
+                continue
+            open_to = [
+                (index, degree)
+                for index, degree in delivers
+                if (number, index) not in search.left_out
+            ]
+            if not open_to:
+                got[number, want] = 0
+                continue
+            degree = model.new_int_var(0, 10, f"{self.holders[number].person} gets {want}")
+            model.add_max_equality(
+                degree, [0, *(takes[number][index] * each for index, each in open_to)]
+            )
+            got[number, want] = degree
+        sums = [
+            [sum(each * got[number, want] for want, each in corner.items()) for corner in theirs]
+            for number, theirs in enumerate(self.corners)
+        ]
+        return search, sums
+
+    def _scored(self, who: reference.Who) -> _Scores:
+        """Each PERSON's SCORE for this plan at each corner of their weights."""
+        gives = optimizer.delivered(self.file, who)
+        return [
+            [
+                sum(each * gives[holder.person].get(want, 0) for want, each in corner.items())
+                for corner in theirs
+            ]
+            for holder, theirs in zip(self.holders, self.corners, strict=True)
+        ]
+
+    def _works(self, search: _Search, choice: _Choice) -> bool:
+        """Whether the rules accept the solver's choice. Where they refuse it, it is learned."""
+        loose = search.counts_less
+        if _checked(self.file, self.world, choice, any_will_do=True, counts_less=loose) is not None:
+            return True
+        self.learned.append((choice[1], choice[5], search.turned_out, None))
+        return False
+
+    def _behind(
+        self, search: _Search, sums: Sequence[Sequence[cp_model.LinearExprT]], rivals: list[_Scores]
+    ) -> cp_model.IntVar:
+        """The plan's worst shortfall against these rivals, and against itself: at least 0."""
+        model = search.model
+        behind = model.new_int_var(0, self.most * max(len(self.holders), 1), "behind")
+        for number, rival in enumerate(rivals):
+            ahead: list[cp_model.IntVar] = []
+            for person, theirs in enumerate(sums):
+                if not theirs:
+                    continue
+                most = model.new_int_var(-self.most, self.most, f"rival {number} {person}")
+                for corner, each in enumerate(theirs):
+                    model.add(most >= rival[person][corner] - each)
+                ahead.append(most)
+            model.add(behind >= sum(ahead))
+        return behind
+
+    def _candidate(self, rivals: list[_Scores]) -> tuple[reference.Who, int] | None:
+        """The plan whose worst shortfall against the rivals is smallest, with that shortfall.
+
+        None where no plan works.
+        """
+        while True:
+            search, sums = self._model()
+            found = search.best(self._behind(search, sums, rivals))
+            if found is None:
+                return None
+            choice, behind = found
+            if self._works(search, choice):
+                return choice[0], behind
+
+    def _rival(self, who: reference.Who) -> tuple[int, _Scores]:
+        """The worst shortfall of a plan, and each PERSON's SCORE for the plan that beats it."""
+        theirs = self._scored(who)
+        while True:
+            search, sums = self._model()
+            model = search.model
+            ahead: list[cp_model.IntVar] = []
+            for person, corners in enumerate(sums):
+                if not corners:
+                    continue
+                most = model.new_int_var(-self.most, self.most, f"ahead {person}")
+                model.add_max_equality(
+                    most, [each - theirs[person][corner] for corner, each in enumerate(corners)]
+                )
+                ahead.append(most)
+            found = search.best(-sum(ahead))
+            if found is None:
+                raise AssertionError("a plan that works has no rival, not even itself")
+            choice, behind = found
+            if self._works(search, choice):
+                return -behind, self._scored(choice[0])
+
+    def _first_within(self, rivals: list[_Scores], least: int) -> reference.Who:
+        """The first plan in plan order whose worst shortfall against the rivals is ``least``
+        or less."""
+        while True:
+            search, sums = self._model()
+            search.model.add(self._behind(search, sums, rivals) <= least)
+            choice = search.first_in_plan_order()
+            if choice is None:
+                raise AssertionError("the plan with the smallest worst shortfall is gone")
+            if self._works(search, choice):
+                return choice[0]
 
 
 def _with_the_ways_that_can_start(file: File, world: World) -> World:
@@ -471,8 +764,15 @@ class _Search:
         open_pairs: Sequence[tuple[str, str]] = (),
         plain: bool = False,
         learned: Sequence[_Learned] = (),
+        only: reference.Who | None = None,
+        gaining: Set[tuple[int, int]] = frozenset(),
     ) -> None:
         """Build the model of this world.
+
+        With ``only``, the model has these PERSONs in these OPTIONs and nobody else in them,
+        in the FILE's order of OPTIONs. ``gaining`` holds each PERSON and OPTION, by position
+        in the FILE, where the PERSON gains by taking part for what the OPTION delivers to
+        them. The model never leaves such a stay out.
 
         ``open_pairs`` are left to the solver: each an OPTION and a WANT, and whether the
         OPTION SATISFIES the WANT. The world must say that they do not. ``plain`` says that
@@ -492,7 +792,8 @@ class _Search:
         gives the choice no less. So the first choice whose plan counts what the model
         thought is the first by the rules.
         """
-        self.file, self.world, self.plain = file, world, plain
+        self.file, self.world, self.plain, self.only = file, world, plain, only
+        self.gaining = gaining
         self.counts_less = False
         # The least that rules 4 and 5 count in this model, once ``first_in_file_order``
         # has worked it out.
@@ -731,8 +1032,18 @@ class _Search:
                 # or they can pay for a place there that others share. Without the stay they
                 # are in the same PLACE at the same times, and every CONSTRAINT is as easy to
                 # meet or easier. So the model leaves such stays out.
+                if self.only is not None:
+                    # The plan is given. An OPTION that cannot happen leaves it no answer.
+                    if person.id not in self.only[index]:
+                        self._rule_out(number, index)
+                        continue
+                    model.add(takes == 1)
+                    if not self.usable[index]:
+                        model.add(takes == 0)
+                    continue
                 wanted = index in meets[number] or (number, index) in supplies
                 wanted = wanted or (number, index) in carries or self._could_pay(number, index)
+                wanted = wanted or (number, index) in self.gaining
                 if not self.usable[index] or (not self.moves[index] and not asked and not wanted):
                     self._rule_out(number, index)
         self._hold_to_the_requirements()
@@ -2796,6 +3107,70 @@ class _Search:
             orders.append(tuple(order))
         attended = {index for order in orders for index in order}
         return self._who(orders), tuple(orders), None, None, None, frozenset(chosen - attended)
+
+    def best(self, amount: cp_model.LinearExprT) -> tuple[_Choice, int] | None:
+        """A choice that makes this amount least, with the amount, or None where none works."""
+        self.model.minimize(amount)
+        solver, status = self._solve()
+        self.model.clear_objective()
+        if status == cp_model.INFEASIBLE:
+            return None
+        if status != cp_model.OPTIMAL:
+            raise AssertionError(f"the solver stopped early: {solver.status_name(status)}")
+        return self._found(solver, status), int(solver.value(amount))
+
+    def first_in_plan_order(self) -> _Choice | None:
+        """A choice whose plan "plan order" puts first, or None where the model has no answer.
+
+        PERSONs take part fewer times first, then fewer OPTIONs have somebody in them, then
+        the OPTIONs listed first in the FILE, and then, going through those OPTIONs in the
+        FILE's order, the PERSONs listed first in it. Each is made least in turn, and fixed.
+        That fixes who takes part in which OPTION. The orders and WAYs of the choice are any
+        that the model allows.
+        """
+        model, file = self.model, self.file
+        columns = [[row[index] for row in self.takes] for index in range(len(file.options))]
+        someone: list[cp_model.IntVar] = []
+        for option, column in zip(file.options, columns, strict=True):
+            somebody = model.new_bool_var(f"somebody in {option.id}")
+            model.add_max_equality(somebody, [0, *column])
+            someone.append(somebody)
+        for amount in (sum(each for row in self.takes for each in row), sum(someone)):
+            least = self._least(amount)
+            if least is None:
+                return None
+            model.add(amount == least)
+        for column, yes in zip(columns, self._settle(someone), strict=True):
+            if yes:
+                place = self._place_of(column)
+                least = self._least(place)
+                if least is None:
+                    raise AssertionError("a model that had an answer has none now")
+                model.add(place == least)
+        return self.any()
+
+    def _place_of(self, column: Sequence[cp_model.IntVar]) -> cp_model.LinearExprT:
+        """Where the PERSONs in one OPTION come among all the groups of PERSONs that can be.
+
+        The groups come in the order of their lists of PERSONs, each in the FILE's order: a
+        list that starts another comes before it, so (Alex) comes before (Alex, Sam), which
+        comes before (Sam). With PERSONs 0, 1 and 2 the order is {0}, {0, 1}, {0, 1, 2},
+        {0, 2}, {1}, {1, 2}, {2}. A group's place is the number of groups before it: one for
+        each PERSON in it after the first, and as many as there are lists that start with a
+        PERSON it skips, before its last PERSON. With n PERSONs, 2 to the power n - 1 - k
+        lists start with PERSON k after the PERSONs before k are settled.
+
+        Where nobody is in the OPTION, the place is -1: the model asks about OPTIONs with
+        somebody in them.
+        """
+        model, count = self.model, len(column)
+        parts: list[cp_model.LinearExpr] = list(column)
+        for number in range(count - 1):
+            skips = model.new_bool_var(f"skips {number}")
+            for later in column[number + 1 :]:
+                model.add(skips >= later - column[number])
+            parts.append(skips * 2 ** (count - 1 - number))
+        return sum(parts) - 1
 
     def _only_order(self, number: int) -> tuple[int, ...] | None:
         """The OPTIONs this PERSON does, where they have nothing to choose, or None.

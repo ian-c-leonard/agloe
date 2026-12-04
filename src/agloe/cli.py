@@ -61,10 +61,10 @@ def main(arguments: Sequence[str] | None = None) -> int:
             "it, then the COMPILER's report on that plan. Where no plan works, it "
             "prints the COMPILER's report on the trip. "
             "Ends with 0 where a plan is ranked, 1 for INFEASIBLE or UNDETERMINED, and 2 when "
-            "the FILE could not be read, its report could not be written, or the trip has too "
-            "many plans to try one by one. "
+            "the FILE could not be read, its report could not be written, or the trip is too "
+            "large for the solver and has too many plans to try one by one. "
             'With --json, a FILE that does not follow the format gets the line {"refused": [...]}, '
-            'and a trip with too many plans the line {"too_many_plans": ...}. '
+            'and a trip that is too large the line {"too_many_plans": ...}. '
             "Give - for the FILE to read it from standard input, as UTF-8."
         ),
     )
@@ -184,7 +184,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
 def _optimize(file: File, name: str, as_json: bool) -> int:
     """Print the OPTIMIZER's report on a FILE. Returns how the command ends."""
     try:
-        ranked = optimizer.rank(file)
+        ranked = compiler.rank(file)
     except optimizer.TooLarge as problem:
         if as_json:
             print(json.dumps({"too_many_plans": str(problem)}, ensure_ascii=False), flush=True)

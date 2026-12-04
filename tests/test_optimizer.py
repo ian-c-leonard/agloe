@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from fractions import Fraction
+from itertools import product
 from pathlib import Path
 from random import Random
 from typing import Any
@@ -21,17 +22,27 @@ from agloe.optimizer import (
     ranked_plans,
     smaller,
 )
-from agloe.reference import Who, broken, worst_case
+from agloe.reference import (
+    Who,
+    broken,
+    first_shown_with,
+    groups_for_each_option,
+    worst_case,
+)
 from agloe.weights import Holder, shortfall
 from tests.stories import (
     cutoff,
+    every_right,
     lasts,
     lock,
     must,
+    needs_right,
+    offer,
     ranks,
     satisfies,
     starts_at,
     stays,
+    trip,
     trip_document,
 )
 from tests.test_cross_check import random_trip
@@ -351,3 +362,125 @@ def test_the_plan_shown_first_is_one_the_compiler_finds_works() -> None:
     assert shown > 60
     assert sure > 55
     assert close > 3
+
+
+def test_the_compiler_shows_one_given_plan_as_the_reference_checker_does() -> None:
+    """On random small TRIPs, for every choice of who takes part in which OPTION.
+
+    Given the plan, the COMPILER works out whether an ITINERARY with those PERSONs in those
+    OPTIONs, and nobody else, works in the worst case, and which of them is shown first. Both
+    must be what the reference checker finds by trying every ITINERARY.
+    """
+    rng = Random(7)
+    tried = working = 0
+    for number in range(60):
+        file = random_trip(
+            rng,
+            0.15,
+            ["alex", "sam"],
+            count=3,
+            with_wants=1,
+            must_nots=0.2,
+            whole_sets=0.4,
+            with_ways=0.4 if number % 2 else 0,
+            with_rights=0.3 if number % 3 == 0 else 0,
+        )
+        world = worst_case(file)
+        for who in product(*groups_for_each_option(file, world)):
+            tried += 1
+            expected = first_shown_with(who)(file, world)
+            assert compiler.shown(file, world, only=who) == expected
+            assert compiler.works(file, world, only=who) == (expected is not None)
+            working += expected is not None
+    assert tried > 500
+    assert working > 50
+
+
+# The OPTIMIZER with the solver.
+
+
+def test_of_plans_alike_the_persons_listed_first_settle_it() -> None:
+    """Alex, Sam and Jo like dinner. Two tables of two are free at 7:00 pm, at 10 dollars each.
+
+    Every plan that seats all three is first for sure, and has three PERSONs at two tables.
+    So the PERSONs at the first table decide, as lists in the FILE's order of PERSONs, and a
+    list that starts another comes before it: Alex alone, before Alex with Sam.
+    """
+    people = ["alex", "sam", "jo"]
+    tables = ["window-table", "corner-table"]
+    facts: list[Any] = [satisfies(table, "dinner", 8) for table in tables]
+    for table in tables:
+        facts += [starts_at(table, 19), lasts(table, "PT1H30M"), cutoff(table, "PT0S")]
+        facts += [needs_right(table), offer(table, 2), every_right(table, f"{table}-offer")]
+    wants = [must("dinner", likes=people)]
+    file = trip(
+        people,
+        ["town"],
+        [stays(table, "town") for table in tables],
+        facts,
+        [],
+        wants=wants,
+        rights=True,
+    )
+    expected = (("alex",), ("sam", "jo"))
+    for found in (ranked(file), compiler.rank(file)):
+        assert found is not None
+        assert (found.who, found.sure) == (expected, True)
+
+
+def test_the_solver_ranks_a_trip_too_large_to_try_plan_by_plan() -> None:
+    """Sam's evening with five more PERSONs, who hold no WANT: too many plans to try."""
+    people = ("sam", *(f"p{number}" for number in range(5)))
+    file = evening(ranks("sam", "blues", "pizza", "view"), persons=people)
+    with pytest.raises(TooLarge):
+        rank(file)
+    found = compiler.rank(file)
+    alone = ranked(evening(ranks("sam", "blues", "pizza", "view")))
+    assert found is not None
+    assert (found.who, found.sure, found.shortfall) == ((*P[:2], ()), False, 20)
+    assert found.scores == (*alone.scores, *((person, 0) for person in people[1:]))
+
+
+def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
+    """On random small TRIPs with likes, dislikes and rankings, some with three PERSONs and
+    some with OFFERs of places.
+
+    The OPTIMIZER with the solver finds the plan that the OPTIMIZER finds by trying every plan,
+    with the same worst shortfall, SCOREs and report. Where several plans have the smallest
+    worst shortfall, plan order decides. Sometimes they are alike in how often PERSONs take
+    part and in which OPTIONs, and only the PERSONs in each OPTION tell them apart.
+    """
+    rng = Random(20261206)
+    shown = alike = 0
+    for number in range(240):
+        plain = random_trip(
+            rng,
+            0.15,
+            ["alex", "sam", "jo"] if number % 4 == 0 else ["alex", "sam"],
+            count=2 if number % 4 == 0 else 3,
+            with_wants=1,
+            must_nots=0.2,
+            whole_sets=0.4,
+            with_ways=0.3 if number % 2 else 0,
+            with_rights=0.6 if number % 3 == 0 else 0,
+        )
+        file = with_trade_offs(rng, with_preferences(rng, plain)) if number % 5 else plain
+        expected = rank(file)
+        assert compiler.rank(file) == expected
+        if expected is None:
+            continue
+        shown += 1
+        asked = holders(file)
+        gives = {who: delivered(file, who) for who in plans_that_work(file)}
+        every = list(gives.values())
+        same = optimizer.plan_order(file, expected.who)[:3]
+        tied = sum(
+            shortfall(asked, given, every) == expected.shortfall
+            and optimizer.plan_order(file, who)[:3] == same
+            for who, given in gives.items()
+        )
+        alike += tied > 1
+    # 57 of the 240 TRIPs have a plan that works, and in one of them the PERSONs decide. The
+    # two tables above are another such TRIP.
+    assert shown > 50
+    assert alike == 1

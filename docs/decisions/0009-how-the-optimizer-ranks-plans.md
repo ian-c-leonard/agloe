@@ -137,13 +137,13 @@ These follow the decisions above, and they are made this way unless Ian says oth
 - **WANTs about the whole ITINERARY,** such as a limit, ending at a PLACE or sharing a room, count as delivered at 10 where the plan keeps them and at 0 where it does not. They can then be preferences as well as musts.
 - **A search that stops at its limit.** The report says that the ranking is the best found so far and not proven best, the way UNDETERMINED says that the COMPILER could not finish.
 
-## How it would be built
+## How it is built
 
 The order of [decision 0004](0004-rules-in-words-with-a-reference-checker.md) holds: the words in `spec/rules.md` first, then the reference checker, then the examples, then CP-SAT.
 
-- **The reference checker** already tries every ITINERARY of a small TRIP. It works out each one's SCORE and sorts. It defines the right ranking.
-- **The fast OPTIMIZER** builds on the COMPILER's CP-SAT model and adds the total SCORE as the thing to make largest, ahead of what the fixed rule counts. For the next plan, it rules out the plans already ranked and asks again. It must give the same ranking as the reference checker on every example and on random small TRIPs.
-- **Exact answers.** Whether a plan wins under every agreeing set of weights, and which plan has the smallest worst shortfall, are linear questions over whole numbers and fractions. The reference checker answers them exactly, so the same FILE gives the same ranking on any machine.
+- **The reference OPTIMIZER,** in `src/agloe/optimizer.py`, tries every plan of a small TRIP: each choice of who takes part in which OPTION, checked by the reference checker. It works out what each plan delivers and each plan's worst shortfall, and shows first the plan whose worst shortfall is smallest. It defines the right ranking.
+- **The OPTIMIZER with the solver,** `rank` in `src/agloe/compiler.py`, puts two questions in turn to the COMPILER's CP-SAT model of the TRIP. Which plan beats this plan by the most? That most is the plan's worst shortfall. Which plan has the smallest worst shortfall against the plans found so far? That is no more than the smallest worst shortfall there is. Each plan found is checked by the rules. When the two questions meet, the smallest worst shortfall is known, and plan order picks among the plans that have it. This is constraint generation for choosing by the least worst-case regret (Boutilier, Patrascu, Poupart and Schuurmans, 2006). It gives the same plan as the reference OPTIMIZER on every example and on random small TRIPs, and it ranks a day of fourteen activities for three PERSONs in about a second. For the next plans, it will rule out the plans already shown and ask again.
+- **Exact answers.** Whether a plan wins under every agreeing set of weights, and which plan has the smallest worst shortfall, are linear questions over whole numbers and fractions. The reference OPTIMIZER answers them in fractions. The solver answers them in whole numbers: every weight is multiplied by the least number that makes each one whole. So the same FILE gives the same ranking on any machine.
 
 The slices, each working from FILE to report before the next:
 

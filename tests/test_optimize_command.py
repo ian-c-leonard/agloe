@@ -8,10 +8,19 @@ import pytest
 
 from agloe import compiler, report
 from agloe.cli import main
+from agloe.compiler import rank
 from agloe.file import read
-from agloe.optimizer import rank
 from agloe.optimizer_report import points
-from tests.stories import EXAMPLES, flight_home, ranks
+from tests.stories import (
+    EXAMPLES,
+    any_time,
+    flight_home,
+    ranks,
+    stays,
+    takes,
+    trip_document,
+    way,
+)
 from tests.test_mcp import call
 from tests.test_optimizer import THREE_TRAVELERS, evening_document
 
@@ -109,20 +118,29 @@ def test_a_trip_with_no_plan_that_works_gets_the_compilers_report(
     assert shape == {"answer": "INFEASIBLE", "first": None, "report": expected}
 
 
-def test_a_trip_with_too_many_plans_is_not_ranked(
+def test_a_trip_too_large_for_the_solver_and_with_too_many_plans_is_not_ranked(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    path = written(tmp_path, evening_document(persons=("sam", "p0", "p1", "p2", "p3", "p4")))
+    """Sam can make 63 visits or not. One WAY far away takes over 100,000 years.
+
+    The solver has to leave room for that WAY, which its numbers cannot hold. Trying each
+    plan instead would mean trying two to the power 63 of them.
+    """
+    places = [f"p{number}" for number in range(200)]
+    visits = [stays(f"visit-{number}", "p0") for number in range(63)]
+    facts = [takes("far", "PT999999999H"), *(any_time(each["id"]) for each in visits)]
+    document = trip_document(["sam"], places, visits, facts, [], ways=[way("far", "p1", "p2")])
+    path = written(tmp_path, document)
+    why = (
+        "the numbers of this TRIP do not fit the solver, and it has too many plans to try"
+        " one by one"
+    )
     assert main(["optimize", str(path)]) == 2
     printed = capsys.readouterr()
     assert printed.out == ""
-    assert printed.err == (
-        f"{path}: this TRIP has too many plans for the OPTIMIZER to try one by one\n"
-    )
+    assert printed.err == f"{path}: {why}\n"
     assert main(["optimize", str(path), "--json"]) == 2
-    assert json.loads(capsys.readouterr().out) == {
-        "too_many_plans": "this TRIP has too many plans for the OPTIMIZER to try one by one"
-    }
+    assert json.loads(capsys.readouterr().out) == {"too_many_plans": why}
 
 
 def test_a_file_that_breaks_the_format_is_refused(
