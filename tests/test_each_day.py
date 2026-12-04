@@ -14,6 +14,7 @@ from agloe.file import FileError, instant, load, moment_on, read
 from agloe.optimizer import (
     Gain,
     Question,
+    Unknown,
     Without,
     could_gain,
     days_without,
@@ -22,6 +23,7 @@ from agloe.optimizer import (
     rank,
 )
 from agloe.optimizer_report import _days  # pyright: ignore[reportPrivateUsage]
+from agloe.weights import to_the_millionth
 from tests.stories import (
     EXAMPLES,
     any_time,
@@ -199,7 +201,7 @@ def test_the_question_that_could_change_a_score_the_most_comes_first() -> None:
     """Jo also likes dinner each day, from 5:00 pm until 10:00 pm, as much as a bed: half the
     weight each. Nothing gives Jo dinner on any of the three days, which could add 50. A bed
     on Saturday could add a third of 50: nobody has said whether the boat has one, and that
-    question comes before the one about the night without."""
+    question, about a FACT, comes before the one about the night without."""
     document = json.loads((NIGHTS / "three-nights.json").read_text())
     dinner = each_day(must("dinner", likes=("jo",)), starts="17:00", until="22:00")
     document["wants"].append(dinner)
@@ -211,11 +213,14 @@ def test_the_question_that_could_change_a_score_the_most_comes_first() -> None:
     ranked = rank(file)
     assert ranked is not None and ranked.who == ALL_THREE
     sixth = Fraction(50, 3)
+    # The best SCORE could rise by as much, to the millionth.
+    boat = Unknown("night-boat", "bed", 10, to_the_millionth(sixth))
+    assert ranked.unknowns == (boat,)
     assert questions(file, ranked) == (
         Question(
             "jo", Fraction(50), Without("jo", "dinner", (FRIDAY, SATURDAY, SUNDAY), Fraction(50))
         ),
-        Question("jo", sixth, Gain("jo", "bed", ("night-boat",), True, sixth)),
+        Question(None, boat.rise, boat),
         Question("jo", sixth, Without("jo", "bed", (SATURDAY,), sixth)),
     )
     text = optimizer_report.as_text(file, ranked)
@@ -235,11 +240,10 @@ def test_the_question_that_could_change_a_score_the_most_comes_first() -> None:
         },
         {
             "kind": "satisfies",
-            "person": "jo",
-            "change": "50/3",
+            "change": "16666667/1000000",
+            "option": "night-boat",
             "want": "bed",
-            "options": ["night-boat"],
-            "satisfies": True,
+            "degree": 10,
         },
     ]
     # Where Jo could rather have another plan, that question comes first.

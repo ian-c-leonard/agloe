@@ -330,7 +330,13 @@ def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
             shown=reference.first_shown_with(who),
             works=lambda file, world: reference.works_with(file, world, who),
         )
-    return optimizer.shown_first(file, report, places[0], rival, tuple(places[1:]), fair)
+    best = ranking.best()
+    if best is None:
+        raise AssertionError("the plan shown first is gone")
+    found = ranking.unknowns(best)
+    return optimizer.shown_first(
+        file, report, places[0], rival, tuple(places[1:]), fair, best, found
+    )
 
 
 type _Scores = list[list[int]]  # each PERSON's SCORE at each corner of their weights, in the model
@@ -747,42 +753,8 @@ class _Ranking:
             gaining=self.gaining,
             keeping=self.liked,
         )
-        model, takes = search.model, search.takes
-        got: dict[tuple[int, str], cp_model.LinearExprT] = {}
-        for (number, want), delivers in self.delivers.items():
-            keep = search.keep.get((want, self.holders[number].person))
-            if keep is not None:
-                # A like kept delivers 10, and a dislike kept delivers nothing.
-                liked = self.holders[number].signs[want] > 0
-                got[number, want] = 10 * keep if liked else 10 - 10 * keep
-                continue
-            if isinstance(delivers, int):
-                got[number, want] = delivers
-                continue
-            open_to = [
-                (index, degree)
-                for index, degree in delivers
-                if (number, index) not in search.left_out
-            ]
-            if not open_to:
-                got[number, want] = 0
-                continue
-            # A WANT for each day delivers on each day what the best OPTION of that day does,
-            # and the model counts the sum over its days. Any other has one such day.
-            on = self.on_day.get(want)
-            by_day: dict[int, list[tuple[int, int]]] = {}
-            for index, each in open_to:
-                by_day.setdefault(0 if on is None else on[index], []).append((index, each))
-            summed: list[cp_model.IntVar] = []
-            for day, there in by_day.items():
-                degree = model.new_int_var(
-                    0, 10, f"{self.holders[number].person} gets {want} on {day}"
-                )
-                model.add_max_equality(
-                    degree, [0, *(takes[number][index] * each for index, each in there)]
-                )
-                summed.append(degree)
-            got[number, want] = sum(summed)
+        model = search.model
+        got = self._got(search)
         sums = [
             [
                 sum(each * got[number, want] for want, each in shares.items()) + clear
@@ -798,6 +770,185 @@ class _Ranking:
         }
         self._take_nothing_for_nothing(search)
         self._keep_the_most(search)
+        self._leave_out(search, left_out)
+        if fair is not None:
+            self._leave_nobody_far_behind(model, middle, fair)
+        return search, sums, middle
+
+    def _got(
+        self,
+        search: _Search,
+        supposed: Sequence[tuple[str, str, int]] = (),
+        chosen: Sequence[cp_model.IntVar] = (),
+    ) -> dict[tuple[int, str], cp_model.LinearExprT]:
+        """What a plan of the model delivers of each WANT to each PERSON who holds it, by
+        position, as ``optimizer.delivered`` counts it.
+
+        ``supposed`` holds FACTs that nobody has stated, as ``optimizer.supposable`` gives
+        them, and ``chosen`` says for each whether the plan counts what it delivers with it.
+        Where one at 10 is chosen, its OPTION delivers its WANT at 10 to a PERSON who holds it
+        as a must or a like. Where one at 0 is chosen, its OPTION delivers nothing of its WANT
+        to a PERSON who dislikes it, or holds it as a must-not.
+        """
+        model, takes = search.model, search.takes
+        at_ten: dict[str, list[tuple[int, cp_model.IntVar]]] = {}
+        at_nothing: dict[tuple[int, str], cp_model.IntVar] = {}
+        positions = {option.id: index for index, option in enumerate(self.file.options)}
+        for (option, want, degree), choice in zip(supposed, chosen, strict=True):
+            if degree:
+                at_ten.setdefault(want, []).append((positions[option], choice))
+            else:
+                at_nothing[positions[option], want] = choice
+        got: dict[tuple[int, str], cp_model.LinearExprT] = {}
+        for (number, want), delivers in self.delivers.items():
+            keep = search.keep.get((want, self.holders[number].person))
+            if keep is not None:
+                # A like kept delivers 10, and a dislike kept delivers nothing.
+                liked = self.holders[number].signs[want] > 0
+                got[number, want] = 10 * keep if liked else 10 - 10 * keep
+                continue
+            if isinstance(delivers, int):
+                got[number, want] = delivers
+                continue
+            # Each OPTION that can deliver the WANT to the PERSON, what it delivers, and the
+            # supposed FACT that it delivers it only with (True), or only without (False),
+            # where one does.
+            open_to: list[tuple[int, int, tuple[cp_model.IntVar, bool] | None]] = [
+                (index, degree, None if cleared is None else (cleared, False))
+                for index, degree in delivers
+                if (number, index) not in search.left_out
+                for cleared in (at_nothing.get((index, want)),)
+            ]
+            if self.holders[number].signs[want] > 0:
+                open_to += [
+                    (index, 10, (choice, True))
+                    for index, choice in at_ten.get(want, ())
+                    if (number, index) not in search.left_out
+                ]
+            if not open_to:
+                got[number, want] = 0
+                continue
+            # A WANT for each day delivers on each day what the best OPTION of that day does,
+            # and the model counts the sum over its days. Any other has one such day.
+            on = self.on_day.get(want)
+            by_day: dict[int, list[cp_model.LinearExprT]] = {}
+            for index, each, supposing in open_to:
+                there = takes[number][index]
+                if supposing is not None:
+                    choice, with_it = supposing
+                    holds, fails = (choice, choice.negated())
+                    if not with_it:
+                        holds, fails = fails, holds
+                    both = model.new_bool_var(f"{number} takes {index} as supposed")
+                    _when(model.add_bool_and([there, holds]), both)
+                    _when(model.add_bool_or([there.negated(), fails]), both.negated())
+                    there = both
+                by_day.setdefault(0 if on is None else on[index], []).append(there * each)
+            summed: list[cp_model.IntVar] = []
+            for day, there in by_day.items():
+                degree = model.new_int_var(
+                    0, 10, f"{self.holders[number].person} gets {want} on {day}"
+                )
+                model.add_max_equality(degree, [0, *there])
+                summed.append(degree)
+            got[number, want] = sum(summed)
+        return got
+
+    def best(self) -> Fraction | None:
+        """The best SCORE: the highest total under the middle weights of a plan that works,
+        to the millionth, or None where no plan works."""
+
+        def build(without: Sequence[optimizer.Plan]) -> tuple[_Search, cp_model.LinearExprT]:
+            search, _, middle = self._model(without)
+            return search, sum(middle.values())
+
+        return self._highest(build, lambda plan: True)[0]
+
+    def unknowns(self, best: Fraction) -> tuple[optimizer.Unknown, ...]:
+        """Each FACT that nobody has stated and that could raise the best SCORE, ``best``, as
+        ``optimizer.unknowns`` finds them by trying every plan.
+
+        One model holds every plan that might work, and which FACT of
+        ``optimizer.supposable`` it supposes. For each FACT, the highest total found so far
+        with it is kept, to the millionth, and it starts at ``best``. The model is asked for
+        the plan with the highest total with the FACT it supposes, of those whose total the
+        model leaves room to come to a higher millionth than the one kept for that FACT. Each
+        plan found works by the rules,
+        and its total with each FACT is worked out in fractions, which can raise what is kept
+        for each. It is left out of the model, and the model is asked again, until it has no
+        such plan. This is constraint generation again: each FACT's highest total is the most
+        over every plan that works, and the model finds the plans that could raise it.
+
+        The model leaves out no stay for holding something needless: with a FACT, a stay can
+        deliver what it did not.
+        """
+        supposed = optimizer.supposable(self.file)
+        if not supposed:
+            return ()
+        files = [optimizer.supposing(self.file, *each) for each in supposed]
+        reached = [best for _ in supposed]
+        positions = {option.id: index for index, option in enumerate(self.file.options)}
+        gaining = set(self.gaining)
+        for option, want, degree in supposed:
+            if degree:
+                gaining |= {
+                    (number, positions[option])
+                    for number, holder in enumerate(self.holders)
+                    if holder.signs.get(want, 0) > 0
+                }
+        found: list[optimizer.Plan] = []
+        while True:
+            search = _Search(
+                self.file,
+                self.world,
+                plain=True,
+                learned=self.learned,
+                gaining=frozenset(gaining),
+                keeping=self.liked,
+            )
+            model = search.model
+            chosen = [model.new_bool_var(f"supposes {each}") for each in supposed]
+            model.add_exactly_one(chosen)
+            got = self._got(search, supposed, chosen)
+            total = sum(
+                sum(each * got[number, want] for want, each in self.middle[number].items())
+                + self.middle_clear[number]
+                for number, corners in enumerate(self.corners)
+                if corners
+            )
+            # A plan whose total with a FACT comes to a higher millionth than the highest kept
+            # for it is at least half a millionth above that, and the model can be off by
+            # ``total_error``.
+            above = sum(
+                choice * ceil(self.per_point * (reach + _HALF) - self.total_error)
+                for choice, reach in zip(chosen, reached, strict=True)
+            )
+            model.add(total >= above)
+            self._leave_out(search, found)
+            answer = search.best(-total)
+            if answer is None:
+                break
+            choice = answer[0]
+            if not self._works(search, choice):
+                continue
+            plan = self._plan(search, choice)
+            found.append(plan)
+            for number, file in enumerate(files):
+                gives = optimizer.delivered(file, *plan)
+                reached[number] = max(
+                    reached[number], to_the_millionth(weights.total(self.holders, gives))
+                )
+        rises = [
+            optimizer.Unknown(option, want, degree, reach - best)
+            for (option, want, degree), reach in zip(supposed, reached, strict=True)
+            if reach > best
+        ]
+        return tuple(sorted(rises, key=lambda each: -each.rise))
+
+    def _leave_out(self, search: _Search, left_out: Sequence[optimizer.Plan]) -> None:
+        """Leave these plans out of the model: who takes part in which OPTION, with the likes
+        and dislikes of WANTs about the whole ITINERARY that each keeps."""
+        model, takes = search.model, search.takes
         persons = [person.id for person in self.file.persons]
         for who, keeps in left_out:
             same = [
@@ -809,9 +960,6 @@ class _Ranking:
                 keep if pair in keeps else keep.negated() for pair, keep in search.keep.items()
             ]
             model.add_bool_or([each.negated() for each in same])
-        if fair is not None:
-            self._leave_nobody_far_behind(model, middle, fair)
-        return search, sums, middle
 
     def _keep_the_most(self, search: _Search) -> None:
         """Each choice of who takes part whose most kept is known keeps one of those sets.
@@ -1068,6 +1216,42 @@ class _Ranking:
 
         return self._highest_first(build, comes_to_least)
 
+    def _highest(
+        self, build: _Build, taken: Callable[[optimizer.Plan], bool]
+    ) -> tuple[Fraction | None, list[optimizer.Plan]]:
+        """The highest total under the middle weights, to the millionth, of the plans that
+        ``taken`` takes, or None where there is none, with the plans that it refused.
+
+        ``build`` is as ``_highest_first`` has it. The highest total in the model is asked for,
+        and the plan found is checked. Where the model's total leaves room for a plan with a
+        higher total, to the millionth, the model is asked again for such a plan, without the
+        plans already checked.
+        """
+        refused: list[optimizer.Plan] = []
+        checked: list[optimizer.Plan] = []
+        highest: Fraction | None = None
+        low: int | None = None
+        while True:
+            search, total = build([*refused, *checked])
+            if low is not None:
+                search.model.add(total >= low)
+            found = search.best(-total)
+            if found is None:
+                return highest, refused
+            choice, most = found
+            if not self._works(search, choice):
+                continue
+            plan = self._plan(search, choice)
+            if not taken(plan):
+                refused.append(plan)
+                continue
+            reached = to_the_millionth(self._total(plan))
+            highest = reached if highest is None else max(highest, reached)
+            if self._comes_to(-most + self.total_error) <= highest:
+                return highest, refused
+            checked.append(plan)
+            low = ceil(self.per_point * (highest + _HALF) - self.total_error)
+
     def _highest_first(
         self, build: _Build, taken: Callable[[optimizer.Plan], bool]
     ) -> optimizer.Plan | None:
@@ -1083,30 +1267,7 @@ class _Ranking:
         the model could come to the highest is asked for, and checked, until one is taken and
         comes to it.
         """
-        refused: list[optimizer.Plan] = []
-        checked: list[optimizer.Plan] = []
-        highest: Fraction | None = None
-        low: int | None = None
-        while True:
-            search, total = build([*refused, *checked])
-            if low is not None:
-                search.model.add(total >= low)
-            found = search.best(-total)
-            if found is None:
-                break
-            choice, most = found
-            if not self._works(search, choice):
-                continue
-            plan = self._plan(search, choice)
-            if not taken(plan):
-                refused.append(plan)
-                continue
-            reached = to_the_millionth(self._total(plan))
-            highest = reached if highest is None else max(highest, reached)
-            if self._comes_to(-most + self.total_error) <= highest:
-                break
-            checked.append(plan)
-            low = ceil(self.per_point * (highest + _HALF) - self.total_error)
+        highest, refused = self._highest(build, taken)
         if highest is None:
             return None
         low = ceil(self.per_point * (highest - _HALF) - self.total_error)

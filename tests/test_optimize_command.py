@@ -171,6 +171,9 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "could_gain": [],
         "could_reach": [],
         "days_without": [],
+        # 74 4/9, to the millionth. Nothing more could raise it.
+        "best": "18611111/250000",
+        "unknowns": [],
         "questions": [{"kind": "choose", "person": "sam", "change": "20"}],
         "far_behind": [],
         "next": [club, shape["first"]["next"][1]],

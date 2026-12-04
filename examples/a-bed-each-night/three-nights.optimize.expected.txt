@@ -1,6 +1,6 @@
 Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
 
-The question that could change a SCORE the most: whether The night boat to the island SATISFIES a bed each night at 10. Jo's SCORE could rise by up to 33.3.
+The question that could change a SCORE the most: whether The night boat to the island SATISFIES a bed each night at 10. The best SCORE could rise by up to 33.3.
 
 SCOREs under the middle weights of each PERSON's ranking and choices:
   Jo: 66.7
@@ -12,6 +12,9 @@ What nobody has said yet could raise these SCOREs:
 
 Days on which this plan is not known to deliver a WANT for each day that somebody likes:
   Jo, a bed each night, by up to 33.3: Saturday 15 May 2027
+
+The best SCORE of a plan that works, under the middle weights: 66.7. What nobody has said yet could raise it, in any plan that works:
+  by up to 33.3, if The night boat to the island SATISFIES a bed each night at 10
 
 Ranked 2nd: another plan can have a higher total, by 33.3 at most.
   Friday night at the inn: Jo

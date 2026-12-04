@@ -651,7 +651,7 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
     in each OPTION tell them apart.
     """
     rng = Random(20261206)
-    shown = alike = listed = behind = 0
+    shown = alike = listed = behind = unknown = 0
     for number in range(240):
         plain = random_trip(
             rng,
@@ -671,6 +671,7 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
             continue
         listed += len(expected.next)
         behind += bool(expected.far_behind)
+        unknown += bool(expected.unknowns)
         shown += 1
         asked = holders(file)
         gives = {plan: delivered(file, *plan) for plan in plans_that_work(file)}
@@ -692,3 +693,5 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
     assert alike == 1
     assert listed > 50
     assert behind > 10
+    # In 16, a FACT that nobody has stated could raise the best SCORE, and both find the same.
+    assert unknown > 12

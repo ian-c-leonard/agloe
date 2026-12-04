@@ -39,16 +39,22 @@
         "rise": "100/3"
       }
     ],
+    "best": "66666667/1000000",
+    "unknowns": [
+      {
+        "option": "night-boat",
+        "want": "bed",
+        "degree": 10,
+        "rise": "33333333/1000000"
+      }
+    ],
     "questions": [
       {
         "kind": "satisfies",
-        "person": "jo",
-        "change": "100/3",
+        "change": "33333333/1000000",
+        "option": "night-boat",
         "want": "bed",
-        "options": [
-          "night-boat"
-        ],
-        "satisfies": true
+        "degree": 10
       },
       {
         "kind": "days",
