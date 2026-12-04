@@ -156,8 +156,9 @@ def plan_order(file: File, who: Who) -> tuple[int, int, list[int], list[list[int
     """The order of plans with the same worst shortfall.
 
     PERSONs take part fewer times first, then fewer OPTIONs, then the OPTIONs listed first in
-    the FILE, and then, going through the OPTIONs in the FILE's order, the PERSONs listed
-    first in it.
+    the FILE, and then, going through those OPTIONs in the FILE's order, the PERSONs in each,
+    as lists in the FILE's order of PERSONs. Python compares lists as the rules do: one
+    PERSON at a time, and a list that is the start of the other comes first.
     """
     people = [person.id for person in file.persons]
     used = [index for index, persons in enumerate(who) if persons]
