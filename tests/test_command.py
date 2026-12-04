@@ -9,7 +9,7 @@ import pytest
 from agloe import compiler, report
 from agloe.answers import Answer
 from agloe.cli import main
-from agloe.file import File, load
+from agloe.file import File, load, the_schema
 from agloe.reference import Step, works_as_listed, worst_case
 from tests.stories import (
     EXAMPLES,
@@ -985,3 +985,19 @@ def test_the_command_prints_the_schema(capsys: pytest.CaptureFixture[str]) -> No
     shipped = Path(__file__).parent.parent / "src" / "agloe" / "schema" / "file.schema.json"
     assert printed == shipped.read_text(encoding="utf-8")
     assert json.loads(printed)["title"] == "File"
+
+
+def test_the_schema_shows_a_small_file_that_works() -> None:
+    """An agent with only the command sees one whole FILE: the flight home, where Alex and Sam
+    visit a museum, take the train to the airport and fly home. It is a FILE of the examples,
+    so a change to the format that breaks it fails their tests too."""
+    [example] = json.loads(the_schema())["examples"]
+    shipped = Path(__file__).parent.parent / "examples" / "flight-home" / "works.json"
+    assert example == json.loads(shipped.read_text(encoding="utf-8"))
+    assert compiler.check(load(example)).answer is Answer.FEASIBLE
+
+
+def test_every_shape_of_the_schema_says_what_it_is() -> None:
+    """The schema says what each of its shapes is, without the documents beside it."""
+    shapes = json.loads(the_schema())["$defs"]
+    assert [name for name, shape in shapes.items() if "description" not in shape] == []

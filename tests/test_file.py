@@ -214,6 +214,18 @@ def test_the_schema_and_the_reader_agree_about_names() -> None:
             assert "/persons/0/name" in problems(document), repr(name)
 
 
+def test_text_written_the_wrong_way_is_refused_with_how_to_write_it() -> None:
+    """A pattern says little to a reader. Where text breaks one, the message gives the
+    examples of its shape, or what the shape is where it has none."""
+    document = flight_home()
+    document["facts"][1]["duration"] = "45 minutes"
+    document["persons"][0]["name"] = " "
+    found = problems(document)
+    assert "at /facts/1/duration, '45 minutes' is not written like PT45M or PT2H30M" in found
+    assert "/persons/0/name: ' ' does not follow the format: Text for people to read." in found
+    assert "match" not in found
+
+
 def test_a_fact_states_one_thing() -> None:
     document = flight_home()
     document["facts"][0]["duration"] = "PT1H"

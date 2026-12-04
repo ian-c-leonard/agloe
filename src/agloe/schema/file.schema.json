@@ -1,7 +1,45 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "File",
-  "description": "One TRIP in the Agloe format. Terms in capitals are defined in spec/vocabulary.md. spec/rules.md says what each part means.",
+  "description": "One TRIP in the Agloe format: the PERSONs it concerns, the PLACEs, the OPTIONs they can take part in, the WAYs between PLACEs, the WANTs, the FACTs that are known and the DECISIONs that are made. agloe check answers FEASIBLE, INFEASIBLE or UNDETERMINED for it. What the FILE does not state is unknown, and a check counts on nothing about it: a TRIP is FEASIBLE only where a plan works however each unknown turns out. So an OPTION with no FACT about its access cutoff might need everybody at its PLACE long before it starts, and an OPTION with no FACT about whether it needs a right needs one. An UNDETERMINED report says which unknown FACTs would be enough. The example below is a small FILE that is FEASIBLE: Alex and Sam visit a museum, take the train to the airport and fly home. Terms in capitals are defined in spec/vocabulary.md of the Agloe repository, and spec/rules.md says what each part means.",
+  "examples": [
+    {
+      "persons": [
+        { "id": "alex", "name": "Alex" },
+        { "id": "sam", "name": "Sam" }
+      ],
+      "places": [
+        { "id": "art-institute", "name": "the Art Institute" },
+        { "id": "ohare", "name": "O'Hare" },
+        { "id": "home", "name": "home" }
+      ],
+      "options": [
+        { "id": "museum-visit", "name": "Museum visit", "place": "art-institute" },
+        { "id": "blue-line", "name": "Blue Line to O'Hare", "from": "art-institute", "to": "ohare" },
+        { "id": "flight", "name": "Flight home", "from": "ohare", "to": "home" }
+      ],
+      "ways": [],
+      "wants": [],
+      "facts": [
+        { "id": "visit-time", "option": "museum-visit", "starts_at": "2027-05-15T14:00:00-05:00[America/Chicago]" },
+        { "id": "visit-length", "option": "museum-visit", "duration": "PT1H" },
+        { "id": "visit-needs-a-ticket", "option": "museum-visit", "needs_right": true },
+        { "id": "museum-tickets", "booking": { "options": ["museum-visit"], "covers": ["alex", "sam"] } },
+        { "id": "train-time", "option": "blue-line", "starts_any_time": true },
+        { "id": "train-length", "option": "blue-line", "duration": "PT1H" },
+        { "id": "train-is-walk-up", "option": "blue-line", "needs_right": false },
+        { "id": "flight-time", "option": "flight", "starts_at": "2027-05-15T17:00:00-05:00[America/Chicago]" },
+        { "id": "flight-length", "option": "flight", "duration": "PT2H30M" },
+        { "id": "bag-drop", "option": "flight", "arrive_before_start": "PT45M" },
+        { "id": "flight-needs-a-ticket", "option": "flight", "needs_right": true },
+        { "id": "flight-tickets", "booking": { "options": ["flight"], "covers": ["alex", "sam"] } }
+      ],
+      "decisions": [
+        { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"] },
+        { "id": "lock-flight", "lock": "flight", "persons": ["alex", "sam"] }
+      ]
+    }
+  ],
   "type": "object",
   "additionalProperties": false,
   "required": ["persons", "places", "options", "ways", "wants", "facts", "decisions"],
@@ -79,7 +117,8 @@
     "id": {
       "description": "Assigned once and never changed. Unique across the whole FILE.",
       "type": "string",
-      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "examples": ["museum-visit", "lock-dinner-2"]
     },
     "name": {
       "description": "Text for people to read. It holds no control character and no line or paragraph separator, and at least one character that is not a space. The pattern lists those characters one by one, so that every regular expression engine agrees. A reader also refuses half of a surrogate pair, which a pattern cannot state for every engine.",
@@ -89,22 +128,26 @@
     "time": {
       "description": "A date and time to the second, with its offset from UTC and the name of its time zone in brackets. This is a narrow form of RFC 9557. The offset must be the one that time zone has at that moment, by the release of the time-zone database that Agloe pins. The time lies in the years 0001 to 9999, on its own clock and in UTC.",
       "type": "string",
-      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9][+-]([01][0-9]|2[0-3]):[0-5][0-9]\\[[A-Za-z._][A-Za-z0-9._+-]*(/[A-Za-z._][A-Za-z0-9._+-]*)*\\]$"
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9][+-]([01][0-9]|2[0-3]):[0-5][0-9]\\[[A-Za-z._][A-Za-z0-9._+-]*(/[A-Za-z._][A-Za-z0-9._+-]*)*\\]$",
+      "examples": ["2027-05-14T08:00:00-05:00[America/Chicago]"]
     },
     "length": {
       "description": "A length of time in hours, minutes and seconds (ISO 8601), such as PT2H30M.",
       "type": "string",
-      "pattern": "^PT(?=[0-9])([0-9]{1,9}H)?([0-9]{1,9}M)?([0-9]{1,9}S)?$"
+      "pattern": "^PT(?=[0-9])([0-9]{1,9}H)?([0-9]{1,9}M)?([0-9]{1,9}S)?$",
+      "examples": ["PT45M", "PT2H30M"]
     },
     "currency": {
       "description": "The name of a currency: USD, AA-points. Amounts in different currencies are never added or compared.",
       "type": "string",
-      "pattern": "^[A-Za-z][A-Za-z0-9-]{0,19}$"
+      "pattern": "^[A-Za-z][A-Za-z0-9-]{0,19}$",
+      "examples": ["USD", "AA-points"]
     },
     "amount": {
       "description": "An amount of money: a decimal number written as text. Digits, and at most four more after a point. It has no sign, no exponent and no separator.",
       "type": "string",
-      "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$"
+      "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+      "examples": ["32", "32.50"]
     },
     "money": {
       "title": "Money",
@@ -162,6 +205,7 @@
     },
     "person": {
       "title": "Person",
+      "description": "A PERSON: a human the TRIP concerns, whether or not they travel. A PERSON may hold WANTs, have CAPABILITIES, draw on BUDGETs and take part in OPTIONs.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name"],
@@ -194,6 +238,7 @@
     },
     "place": {
       "title": "Place",
+      "description": "A PLACE: a location where OPTIONs happen, or between which they move, such as a hotel, a museum or an airport.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name"],
@@ -307,6 +352,7 @@
     },
     "range": {
       "title": "Range",
+      "description": "A length of time between two: no shorter than the shortest and no longer than the longest.",
       "type": "object",
       "additionalProperties": false,
       "required": ["shortest", "longest"],

@@ -2462,7 +2462,7 @@ def _describe(error: ValidationError, shapes: dict[str, dict[str, object]]) -> s
     """
     where = "".join(_inside("", part) for part in error.absolute_path) or "the FILE"
     if not error.context:
-        return f"{where}: {error.message}"
+        return f"{where}: {_message(error, shapes)}"
     misses = list(error.context)
     written: object = error.instance
     if isinstance(written, dict):
@@ -2516,4 +2516,17 @@ def _describe(error: ValidationError, shapes: dict[str, dict[str, object]]) -> s
     closest = max(misses, key=lambda miss: len(miss.absolute_path))
     inside = "".join(_inside("", part) for part in closest.absolute_path)
     at = "" if inside == where else f"at {inside}, "
-    return f"{where}: fits no known shape; the closest miss: {at}{closest.message}"
+    return f"{where}: fits no known shape; the closest miss: {at}{_message(closest, shapes)}"
+
+
+def _message(error: ValidationError, shapes: dict[str, dict[str, object]]) -> str:
+    """What is wrong, in words. Text that a shape's pattern refuses gets that shape's examples,
+    or its description where it has none: a pattern says little to a reader."""
+    if error.validator == "pattern":
+        for shape in shapes.values():
+            if shape.get("pattern") == error.validator_value:
+                examples = cast("list[str]", shape.get("examples", []))
+                if examples:
+                    return f"{error.instance!r} is not written like {' or '.join(examples)}"
+                return f"{error.instance!r} does not follow the format: {shape['description']}"
+    return error.message
