@@ -5,8 +5,8 @@ Saturday 15 May 2027 (times in America/Chicago)
   1:00 pm to 2:30 pm: Museum visit, Alex and Sam
   2:30 pm to 2:35 pm: Pick up at the cloakroom, Alex
     Alex takes the bags here.
-  2:30 pm to 3:30 pm: the Blue Line to O'Hare, Sam
-  2:35 pm to 3:35 pm: the Blue Line to O'Hare, Alex
+  2:30 pm to 3:30 pm: the Blue Line to O'Hare, from the Art Institute to O'Hare, Sam
+  2:35 pm to 3:35 pm: the Blue Line to O'Hare, from the Art Institute to O'Hare, Alex
   5:00 pm to 7:30 pm: Flight home, Alex and Sam
 
 The plan relies on these FACTs and DECISIONs:

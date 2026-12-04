@@ -16,6 +16,8 @@
     },
     {
       "way": "walk",
+      "from": "art-institute",
+      "to": "hotel",
       "persons": [
         "alex"
       ],
@@ -24,6 +26,8 @@
     },
     {
       "way": "blue-line",
+      "from": "art-institute",
+      "to": "ohare",
       "persons": [
         "sam"
       ],
@@ -43,6 +47,8 @@
     },
     {
       "way": "walk",
+      "from": "hotel",
+      "to": "art-institute",
       "persons": [
         "alex"
       ],
@@ -51,6 +57,8 @@
     },
     {
       "way": "blue-line",
+      "from": "art-institute",
+      "to": "ohare",
       "persons": [
         "alex"
       ],

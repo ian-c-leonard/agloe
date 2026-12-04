@@ -11,6 +11,8 @@
     },
     {
       "way": "walk-to-hotel",
+      "from": "river-north",
+      "to": "hotel",
       "persons": [
         "alex"
       ],
@@ -38,6 +40,8 @@
     },
     {
       "way": "walk-to-tower",
+      "from": "hotel",
+      "to": "willis-tower",
       "persons": [
         "alex"
       ],

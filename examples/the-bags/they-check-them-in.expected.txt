@@ -6,7 +6,7 @@ Saturday 15 May 2027 (times in America/Chicago)
     This carries the bags.
   7:30 pm to 7:40 pm: Baggage claim, Alex
     Alex takes the bags here.
-  7:40 pm to 8:20 pm: the cab home, Alex
+  7:40 pm to 8:20 pm: the cab home, from Denver to home, Alex
   8:20 pm to 8:50 pm: Unpacking, Alex
 
 The plan relies on these FACTs and DECISIONs:

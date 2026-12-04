@@ -24,6 +24,8 @@
     },
     {
       "way": "walk-from-tower",
+      "from": "willis-tower",
+      "to": "park",
       "persons": [
         "alex"
       ],
@@ -32,6 +34,8 @@
     },
     {
       "way": "walk-from-tower",
+      "from": "willis-tower",
+      "to": "park",
       "persons": [
         "sam"
       ],
@@ -40,6 +44,8 @@
     },
     {
       "way": "walk-from-museum",
+      "from": "art-institute",
+      "to": "park",
       "persons": [
         "jo"
       ],

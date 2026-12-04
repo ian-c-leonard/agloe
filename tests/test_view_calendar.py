@@ -241,7 +241,9 @@ def test_the_calendar_says_what_the_report_says() -> None:
                     seen.add(mark["step"])
                     # The report names the PERSONs of a step, and nobody where there are none.
                     who = "" if alone else f", {mark['who']}"
-                    words = f"  {mark['when']}: {mark['name']}{who}"
+                    # It says which way a WAY is taken, as the calendar does.
+                    way = f", from {mark['where']}" if mark["kind"] == "way" else ""
+                    words = f"  {mark['when']}: {mark['name']}{way}{who}"
                     in_calendar.append((each["name"], words))
         assert in_calendar == in_report, name
         assert calendar_of["untimed"] == [], name

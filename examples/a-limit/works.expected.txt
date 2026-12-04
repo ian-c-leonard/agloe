@@ -2,9 +2,9 @@ FEASIBLE: this trip works.
 
 Saturday 15 May 2027 (times in America/Chicago)
   10:00 am to 12:00 pm: Art Institute visit, Alex and Sam
-  12:00 pm to 12:20 pm: the bus between the Art Institute and the Field Museum, Alex and Sam
+  12:00 pm to 12:20 pm: the bus between the Art Institute and the Field Museum, from the Art Institute to the Field Museum, Alex and Sam
   1:00 pm to 3:00 pm: Field Museum visit, Alex and Sam
-  3:00 pm to 3:10 pm: the walk between the Field Museum and the Adler Planetarium, Alex
+  3:00 pm to 3:10 pm: the walk between the Field Museum and the Adler Planetarium, from the Field Museum to the Adler Planetarium, Alex
   3:30 pm to 5:00 pm: Adler Planetarium visit, Alex
 
 The plan relies on these FACTs, WANTs and DECISIONs:

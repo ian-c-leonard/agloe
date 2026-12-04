@@ -2,12 +2,12 @@ FEASIBLE: this trip works.
 
 Saturday 15 May 2027 (times in America/Chicago)
   1:00 pm to 2:30 pm: Museum visit, Alex and Sam
-  2:30 pm to 2:45 pm: the walk between the hotel and the Art Institute, Alex
-  2:30 pm to 3:30 pm: the Blue Line to O'Hare, Sam
+  2:30 pm to 2:45 pm: the walk between the hotel and the Art Institute, from the Art Institute to the hotel, Alex
+  2:30 pm to 3:30 pm: the Blue Line to O'Hare, from the Art Institute to O'Hare, Sam
   2:45 pm to 2:50 pm: Collect the bags, Alex
     Alex takes the bags here.
-  2:50 pm to 3:05 pm: the walk between the hotel and the Art Institute, Alex
-  3:05 pm to 4:05 pm: the Blue Line to O'Hare, Alex
+  2:50 pm to 3:05 pm: the walk between the hotel and the Art Institute, from the hotel to the Art Institute, Alex
+  3:05 pm to 4:05 pm: the Blue Line to O'Hare, from the Art Institute to O'Hare, Alex
   5:00 pm to 7:30 pm: Flight home, Alex and Sam
 
 The plan relies on these FACTs and DECISIONs:

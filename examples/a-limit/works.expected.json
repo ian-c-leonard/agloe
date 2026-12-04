@@ -16,6 +16,8 @@
     },
     {
       "way": "bus",
+      "from": "art-institute",
+      "to": "field-museum",
       "persons": [
         "alex"
       ],
@@ -24,6 +26,8 @@
     },
     {
       "way": "bus",
+      "from": "art-institute",
+      "to": "field-museum",
       "persons": [
         "sam"
       ],
@@ -45,6 +49,8 @@
     },
     {
       "way": "walk",
+      "from": "field-museum",
+      "to": "planetarium",
       "persons": [
         "alex"
       ],

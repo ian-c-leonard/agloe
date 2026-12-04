@@ -2,12 +2,12 @@ FEASIBLE, with a WARNING: this trip can work, but no plan is sure to hold.
 
 Friday 14 May 2027 (times in America/Chicago)
   7:00 pm to 8:30 pm: Dinner, Alex
-  8:30 pm to 8:55 pm: the walk between River North and the hotel, Alex
+  8:30 pm to 8:55 pm: the walk between River North and the hotel, from River North to the hotel, Alex
   11:30 pm to 7:30 am on 15 May: Night at the hotel, Alex
 
 Saturday 15 May 2027 (times in America/Chicago)
   8:00 am to 8:45 am: Breakfast, Alex
-  8:45 am to 9:00 am: the walk between the hotel and Willis Tower, Alex
+  8:45 am to 9:00 am: the walk between the hotel and Willis Tower, from the hotel to Willis Tower, Alex
     ! Alex would still be busy for 1 h 15 min when this starts.
   10:00 am to 11:30 am: Skydeck visit, Alex
 
