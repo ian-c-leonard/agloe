@@ -21,7 +21,7 @@
 // starts, how tall it is, whose columns it spans, and what its words are.
 
 import { casesAbout, casesIn, findsOf, listed, optionsOf, ruledOut, saidOf, someone, whyOf } from "./named.js";
-import { clock, clocksOf, dateName, takes } from "./times.js";
+import { clock, clocksOf, dateName, fromTo, takes } from "./times.js";
 
 const DAY = 24 * 60 * 60; // seconds
 const ROOM = 20 * 60; // seconds of room above the first step of a day and below the last
@@ -196,13 +196,13 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
       name: step.name ?? "another WAY",
       who: names(columns),
       where: step.from === step.to ? place.get(step.from) : `${place.get(step.from)} to ${place.get(step.to)}`,
-      when: step.start === null ? null : `${clock(step.start)} to ${step.end === null ? "an unknown time" : clock(step.end, step.start)}`,
+      when: step.start === null ? null : fromTo(step.start, step.end),
       late: later(step, step.start),
       // The same times as the column of one date reads them: a time has its date where that
       // is not the date of the column. On the day a step starts, these are the words above,
       // which are the report's. On a later day, the mark says when the step started.
       on: (date) => ({
-        when: `${clock(step.start, { at: date })} to ${step.end === null ? "an unknown time" : clock(step.end, { at: date })}`,
+        when: fromTo(step.start, step.end, { at: date }),
         late: later(step, { at: date }),
       }),
       stateOf: (at) => (step.option === null ? "way" : locked.has(at) ? "locked" : "planned"),

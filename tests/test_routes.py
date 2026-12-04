@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from agloe import answers, compiler, reference
+from agloe import answers, compiler, reference, report
 from agloe.answers import Answer
 from agloe.file import File
 from agloe.reference import (
@@ -47,14 +47,18 @@ from tests.test_where_a_path_ends import checked, has_no_record_to_spare
 
 
 def a_visit_then_a_show(
-    ways: list[Document], facts: list[Document], show_at: tuple[int, int] = (11, 0)
+    ways: list[Document],
+    facts: list[Document],
+    show_at: tuple[int, int] = (11, 0),
+    places: Sequence[str] = (),
 ) -> File:
     """Sam visits a museum from 9:00 to 10:00 am, then has a show at a hall somewhere else."""
     options = [stays("visit", "museum"), stays("show", "hall")]
     timed = [starts_at("visit", 9), lasts("visit", "PT1H"), cutoff("visit", "PT0S")]
     timed += [starts_at("show", *show_at), lasts("show", "PT1H"), cutoff("show", "PT0S")]
     locked = [lock("visit", "sam"), lock("show", "sam")]
-    return trip(["sam"], ["museum", "hall"], options, [*timed, *facts], locked, ways=ways)
+    every_place = ["museum", "hall", *places]
+    return trip(["sam"], every_place, options, [*timed, *facts], locked, ways=ways)
 
 
 def names(found: list[tuple[tuple[str | None, str, str], ...]]) -> list[list[str | None]]:
@@ -142,6 +146,40 @@ def test_a_conflict_still_holds_the_way_that_was_left_out() -> None:
     # Without the length of either WAY, that WAY might be quick enough.
     assert {"first-length", "second-length"} <= set(found.conflict)
     assert has_no_record_to_spare(file, found.conflict)
+
+
+def test_a_conflict_that_holds_how_long_a_way_takes_says_why() -> None:
+    """The show starts fifteen minutes after the visit. The bus to the hall takes thirty
+    minutes. The walk to a cafe takes ten, and the walk from the cafe to the hall ten more, so
+    the quickest route to the show takes twenty minutes and does not take the bus. Each of the
+    three lengths is among the records that conflict: without it, that WAY might take no time.
+    The report says so, since nothing else would tell a reader why the bus is there."""
+    ways = [
+        way("bus", "museum", "hall"),
+        way("to-cafe", "museum", "cafe"),
+        way("from-cafe", "cafe", "hall"),
+    ]
+    facts = [takes("bus", "PT30M"), takes("to-cafe", "PT10M"), takes("from-cafe", "PT10M")]
+    facts.append(complete(None, None))
+    file = a_visit_then_a_show(ways, facts, show_at=(10, 15), places=["cafe"])
+    found = checked(file)
+    assert found.answer is Answer.INFEASIBLE
+    assert {"bus-length", "to-cafe-length", "from-cafe-length"} <= set(found.conflict)
+    assert report.as_text(file, found).rstrip().split("\n\n")[2:] == [
+        "A FACT about how long a WAY takes is among these because, taken away, it would let"
+        " that WAY take no time. A route that takes that WAY, even as one leg of several,"
+        " might then be quick enough."
+    ]
+
+
+def test_a_conflict_that_holds_no_length_of_a_way_does_not_speak_of_one() -> None:
+    """The show starts before the visit ends. No WAY is in the conflict."""
+    ways = [way("bus", "museum", "hall")]
+    file = a_visit_then_a_show(ways, [takes("bus", "PT30M")], show_at=(9, 30))
+    found = checked(file)
+    assert found.answer is Answer.INFEASIBLE
+    assert "bus-length" not in found.conflict
+    assert "how long a WAY takes" not in report.as_text(file, found)
 
 
 # ------------------------------- Against the search that skips nothing -------------------------

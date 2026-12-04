@@ -45,6 +45,18 @@ export function clock(time, from = null) {
   return `${shown} on ${at.day} ${MONTHS[at.month - 1]}${at.year === day.year ? "" : ` ${at.year}`}`;
 }
 
+/**
+ * When a step happens, as the report writes it: 2:00 pm to 3:30 pm, or to an unknown time where
+ * it has no end. Where both times give the same offset from UTC, it follows the second only:
+ * 2:00 pm to 3:30 pm (UTC-5). The times have their dates as `clock` gives them, from `from`
+ * for the first and from `until`, or else the first, for the second.
+ */
+export function fromTo(start, end, from = null, until = from) {
+  if (end === null) return `${clock(start, from)} to an unknown time`;
+  const once = start.offset !== null && start.offset === end.offset;
+  return `${clock(once ? { ...start, offset: null } : start, from)} to ${clock(end, until ?? start)}`;
+}
+
 /** Whose clocks the times on the page are on. A part that shows a time says so. */
 export function clocksOf(zone) {
   return ` Times are on the clocks of ${zone}.`;

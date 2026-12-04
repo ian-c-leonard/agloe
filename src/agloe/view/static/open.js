@@ -15,11 +15,11 @@
 // is in the FILE, and the view sends it with each step.
 
 import { casesIn, listed, ruledOut, someone, termsIn, toBuyIn } from "./named.js";
-import { clock, clocksOf, dateName } from "./times.js";
+import { clocksOf, dateName, fromTo } from "./times.js";
 
 /** When a step of a plan happens: Saturday 15 May 2027, 3:00 pm to 4:00 pm. */
 function whenOf(step) {
-  return `${dateName(step.start.at)}, ${clock(step.start)} to ${step.end === null ? "an unknown time" : clock(step.end, step.start)}`;
+  return `${dateName(step.start.at)}, ${fromTo(step.start, step.end)}`;
 }
 
 /**

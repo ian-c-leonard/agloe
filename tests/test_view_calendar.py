@@ -1526,10 +1526,11 @@ def test_a_day_on_which_the_clocks_go_back_has_a_column_before_and_one_after() -
     assert laid["hours"] == {"from": 0, "to": 2 * 60}
     assert marks(laid, 0) == [(0, "planned", 0, 0, 70, 5, True, True)]
     assert marks(laid, 1) == [(1, "planned", 0, 0, 70, 5, True, True)]
-    # The times of this TRIP are not all at one offset from UTC, so each says its own.
+    # The times of this TRIP are not all at one offset from UTC, so each step says its own:
+    # once, after its second time, where both have the same one.
     assert [day["marks"][0]["when"] for day in laid["days"]] == [
-        "1:10 am (UTC-5) to 1:15 am (UTC-5)",
-        "1:10 am (UTC-6) to 1:15 am (UTC-6)",
+        "1:10 am to 1:15 am (UTC-5)",
+        "1:10 am to 1:15 am (UTC-6)",
     ]
     # The first column has every hour that is shown. The second starts at 1:00 am: the hour
     # before that is not on its clocks.
@@ -1575,6 +1576,23 @@ def test_a_step_that_goes_on_at_an_earlier_time_of_day_is_shown_there() -> None:
     assert marks(laid, 0) == [(0, "planned", 0, 0, 100, 5, True, False)]
     assert marks(laid, 1) == [(0, "planned", 0, 0, 45, 5, False, True)]
     assert laid["days"][0]["marks"][0]["when"] == "3:40 am (UTC+13:45) to 2:50 am (UTC+12:45)"
+
+
+def test_a_step_gives_the_offset_of_both_its_times_once_as_the_report_does() -> None:
+    """Alex plans in January, when Chicago is at UTC-6, a stay in May, when it is at UTC-5. The
+    report gives each time with its offset, and a step whose two times have the same one gives
+    it once. So does its mark."""
+    when = {"id": "stay-time", "option": "stay", "starts_at": at(10)}
+    facts = [
+        when,
+        lasts("stay", "PT1H"),
+        {"id": "today", "now": "2027-01-10T09:00:00-06:00[America/Chicago]"},
+    ]
+    file = trip(["alex"], ["hotel"], [stays("stay", "hotel")], facts, [lock("stay", "alex")])
+    found = compiler.check(file)
+    assert "  10:00 am to 11:00 am (UTC-5): stay, alex" in report.as_text(file, found)
+    laid = calendar(sent_for(file, found))
+    assert laid["days"][0]["marks"][0]["when"] == "10:00 am to 11:00 am (UTC-5)"
 
 
 def test_a_date_that_a_time_zone_left_out_has_no_column() -> None:

@@ -775,7 +775,8 @@ def test_a_time_on_another_clock_shows_offsets() -> None:
         if "starts_at" in fact:
             fact["starts_at"] = "2027-11-09T23:30:00-06:00[America/Chicago]"
     assert "uses 9:00 am (UTC-5) on Friday 5 November 2027 as the time now" in words(early)
-    assert "  11:30 pm (UTC-6) to 7:30 am (UTC-6) on 10 November: night, alex" in words(early)
+    # A step whose two times have one offset gives it once, after the second.
+    assert "  11:30 pm to 7:30 am (UTC-6) on 10 November: night, alex" in words(early)
     # So does a DEADLINE: here it is the only time after they change.
     late = a_night(term(FREE), term(ALL, after), now="2027-11-05T12:00:00-05:00[America/Chicago]")
     for fact in late["facts"]:
@@ -820,7 +821,7 @@ def test_a_time_that_the_clocks_show_twice_has_its_offset() -> None:
     early = a_night()
     early["facts"][0]["starts_at"] = first
     early["facts"][1]["duration"] = "PT10M"
-    assert "  1:30 am (UTC-5) to 1:40 am (UTC-5): night, alex" in words(early)
+    assert "  1:30 am to 1:40 am (UTC-5): night, alex" in words(early)
 
 
 def test_the_time_now_does_not_decide_the_zone_of_a_report() -> None:

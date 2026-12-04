@@ -8,3 +8,5 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   all-ways: every way from one PLACE straight to another that leaves between 12:00 am on Saturday 15 May 2027 and 11:59 pm is listed
   lock-skydeck: Alex and Sam take part in Skydeck visit
   lock-lunch: Alex, Sam and Jo take part in Lunch in the park
+
+A FACT about how long a WAY takes is among these because, taken away, it would let that WAY take no time. A route that takes that WAY, even as one leg of several, might then be quick enough.
