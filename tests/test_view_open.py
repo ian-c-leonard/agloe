@@ -842,6 +842,7 @@ def test_every_example_lists_what_its_report_says() -> None:
             for group in listed_of["groups"]
             if group["kind"] != "deadlines"
             for line in [
+                *(line["says"] for lines in group["first"] for line in lines),
                 group["says"],
                 *(
                     words

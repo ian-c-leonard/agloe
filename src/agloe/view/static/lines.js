@@ -601,16 +601,25 @@ export function statedIn(all) {
   // The line over the records that rule out every plan: the lines under it name them.
   const over = tied.findIndex((line, at) => CONFLICT.test(line.text) && at + 1 < tied.length && tied[at + 1].record !== null);
   if (over >= 0) for (last = over; last + 1 < tied.length && tied[last + 1].record !== null; last += 1);
-  const also = [];
-  let more = false; // whether the line before this one is of the same paragraph
+  // Lines in paragraphs: each paragraph is the list of its lines, and a blank line ends one.
+  const paragraphs = (lines) => {
+    const out = [];
+    let more = false; // whether the line before this one is of the same paragraph
+    for (const line of lines) {
+      if (line.text.trim() !== "" && !more) out.push([]);
+      more = line.text.trim() !== "";
+      if (more) out[out.length - 1].push(said(line));
+    }
+    return out;
+  };
+  // What the report says after the line of its answer and before its cases, or before the
+  // records that rule out every plan: the plain reason, where it gives one.
+  const opens = tied.findIndex((line, at) => line.case !== null || line === heading || at === over);
+  const first = paragraphs(last < 0 || opens < 0 ? [] : tied.slice(1, opens));
   // The last part of a report is about the time now and what cancelling costs: it says
   // nothing more of a case, or of the records that rule out every plan.
   const ends = termsFrom(tied.map((line) => line.text));
-  for (const line of last < 0 ? [] : tied.slice(last + 1, ends)) {
-    if (line.text.trim() !== "" && !more) also.push([]);
-    more = line.text.trim() !== "";
-    if (more) also[also.length - 1].push(said(line));
-  }
+  const also = paragraphs(last < 0 ? [] : tied.slice(last + 1, ends));
   const whole = tied.every((line) => line.warns || !WARNING.test(line.text));
   const explains = tied.flatMap((line) => (line.text.startsWith(EXPLAINS) ? [line.text] : []));
   // The DEADLINEs are under their one heading in the last part of the report, set in. The
@@ -619,7 +628,7 @@ export function statedIn(all) {
   const due = [];
   for (let at = heads[0] + 1; heads.length === 1 && at < tied.length && tied[at].text.startsWith("  "); at += 1) due.push(said(tied[at]));
   const deadlines = heads.length === 1 ? { over: [...new Set([tied[ends].text, tied[heads[0]].text])], lines: due } : null;
-  return { heading: cases.length > 1 && heading !== undefined ? heading.text : null, cases, under, also, charged, records, conflict: over < 0 ? null : tied[over].text, warnings, explains, whole, deadlines };
+  return { heading: cases.length > 1 && heading !== undefined ? heading.text : null, cases, under, first, also, charged, records, conflict: over < 0 ? null : tied[over].text, warnings, explains, whole, deadlines };
 }
 
 /**

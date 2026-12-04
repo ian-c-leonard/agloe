@@ -1820,6 +1820,11 @@ def test_pointing_ties_an_object_to_the_calendar_and_the_report(
         asked.wait_for()
         assert asked.locator(".item-name").all_text_contents() == ["Flight home"]
         assert page.locator("#calendar .mark.asked").count() == 1
+        # What is open says first the plain reason, as the report does: nothing moves the bags.
+        assert page.locator("#open > p").first.text_content() == (
+            "The FILE puts the bags at the hotel when the trip starts, and no OPTION of the FILE"
+            " is said to hand over or carry the bags."
+        )
     # Nobody collects the bags, and the flight requires them. The report shows no plan, so
     # the card says nothing of one.
     with opened(chromium, EXAMPLES / "the-bags" / "nobody-collects-them.json") as page:

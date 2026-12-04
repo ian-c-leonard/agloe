@@ -6,7 +6,7 @@ from collections.abc import Set as AbstractSet
 from dataclasses import replace
 from itertools import combinations, pairwise, permutations, product
 from random import Random
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from ortools.sat.python import cp_model
@@ -1077,6 +1077,7 @@ def test_with_the_transfers_left_open_the_compiler_says_what_it_has_not_worked_o
                     {"option": "desk-a", "check": "requires", "stated": True, "covered": False},
                     {"option": "desk-b", "check": "requires", "stated": True, "covered": False},
                 ],
+                "moved_by": [],
                 "settled": False,
             }
         ]
@@ -2325,6 +2326,66 @@ def test_another_transfer_is_worded_by_what_it_has_to_do_at_each_option() -> Non
         "another transfer puts bags at hand for check-in, and leaves bags out of lunch and"
         " check-in if they refuse bags.",
     )
+
+
+def a_flight_with_a_suitcase(*facts: Document, more: Sequence[Document] = ()) -> File:
+    """Alex has breakfast at the hotel at 8:00 am and flies at noon with the suitcase, which
+    lies at the hotel. Breakfast and the flight leave it alone and do not refuse it."""
+    options = [stays("breakfast", "hotel"), stays("flight", "airport"), *more]
+    stated = [*at("breakfast", 8), *at("flight", 12), takes("walk", "PT30M")]
+    stated += [lies_at("suitcase", "hotel"), requires_object("flight", "suitcase")]
+    stated += [requires_object("breakfast", "suitcase", False)]
+    for option in ("breakfast", "flight"):
+        stated += [
+            does_with(option, "suitcase", "nothing"),
+            refuses_object(option, "suitcase", False),
+        ]
+    locks = [lock("breakfast", "alex"), lock("flight", "alex")]
+    ways = [way_between("walk", "hotel", "airport")]
+    return trip(
+        ["alex"],
+        ["hotel", "airport"],
+        options,
+        [*stated, *facts],
+        locks,
+        ways,
+        objects=["suitcase"],
+    )
+
+
+def test_a_report_says_first_that_no_option_moves_an_object_that_lies_somewhere() -> None:
+    """Nothing the FILE lists brings the suitcase from the hotel to the flight, so the trip
+    might work only if another transfer does. The report says first, in plain words, that no
+    OPTION is said to hand the suitcase over or to carry it, and where it lies. The JSON says
+    where it lies and which OPTIONs are said to move it: none."""
+    file = a_flight_with_a_suitcase()
+    found = checked(file)
+    assert asked(found) == [(Unknown("another transfer", about="suitcase"),)]
+    assert report.as_text(file, found).splitlines()[:5] == [
+        "UNDETERMINED: the FILE does not say enough to tell.",
+        "",
+        "The FILE puts suitcase at hotel when the trip starts, and no OPTION of the FILE is"
+        " said to hand over or carry suitcase.",
+        "",
+        "The trip might work if another transfer puts suitcase at hand for flight.",
+    ]
+    [[condition]] = cast("list[list[dict[str, Any]]]", report.as_json(file, found)["missing"])
+    assert condition["lies_at"] == "hotel"
+    assert condition["moved_by"] == []
+    # A shuttle from the airport to the hotel carries the suitcase, and cannot help: the
+    # suitcase is not at the airport. It is still said to move the suitcase, so the report
+    # does not say that nothing is.
+    shuttle = [*at("shuttle", 9), carries("shuttle", "suitcase")]
+    shuttle += [
+        requires_object("shuttle", "suitcase", False),
+        refuses_object("shuttle", "suitcase", False),
+    ]
+    file = a_flight_with_a_suitcase(*shuttle, more=[moves("shuttle", "airport", "hotel")])
+    found = checked(file)
+    assert asked(found) == [(Unknown("another transfer", about="suitcase"),)]
+    assert "no OPTION of the FILE" not in report.as_text(file, found)
+    [[condition]] = cast("list[list[dict[str, Any]]]", report.as_json(file, found)["missing"])
+    assert condition["moved_by"] == ["shuttle"]
 
 
 def test_a_refusing_option_is_not_credited_with_what_it_cannot_do() -> None:

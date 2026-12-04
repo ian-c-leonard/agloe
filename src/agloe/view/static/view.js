@@ -417,7 +417,15 @@ function drawOpen(shown) {
     if (line.of.length) words.dataset.of = line.of.join(" ");
     return words;
   };
+  // A paragraph that the report sets out of a list, a line of it to a line.
+  const paragraph = (lines) => {
+    const words = made("p", "open-also");
+    for (const line of lines) words.append(further(line));
+    return words;
+  };
   for (const group of shown.groups) {
+    // What the report says before the heading of the group, a paragraph for each of its own.
+    for (const lines of group.first ?? []) box.append(paragraph(lines));
     if (group.says) box.append(made("p", "open-kind", group.says));
     const list = made("ul", "card-options");
     // A list that shows no bullets is no list to some browsers. This one says that it is one,
@@ -457,11 +465,7 @@ function drawOpen(shown) {
     }
     box.append(list);
     // What the report says after these, a paragraph for each of its own.
-    for (const lines of group.also) {
-      const more = made("p", "open-also");
-      for (const line of lines) more.append(further(line));
-      box.append(more);
-    }
+    for (const lines of group.also) box.append(paragraph(lines));
   }
 }
 
