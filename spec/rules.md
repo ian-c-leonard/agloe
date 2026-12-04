@@ -372,6 +372,10 @@ A plan's worst shortfall is the most that another plan's total can be above its 
 
 The sets of weights that agree with one PERSON's ranking have corners: the WANTs of the first so many places of the ranking share 100 equally, and the rest weigh nothing. The most that one plan's SCORE can be above another's for a PERSON is the most at one of these corners. Each PERSON's weights are their own, so the most that one plan's total can be above another's adds up that most for each PERSON. These are worked out in fractions, so the same FILE gives the same ranking on any machine. With each PERSON's SCORE, the OPTIMIZER gives the one under the middle weights of their ranking: the mean of its corners.
 
+### The OPTIMIZER's report
+
+The OPTIMIZER's report says whether the plan shown first is first for sure, and otherwise its worst shortfall. It gives each PERSON's SCORE for that plan under the middle weights, and the total. In words each is rounded to a tenth, with a half going to the even tenth. As JSON each is exact, a fraction written as text, such as "670/9". A NOTE names the PERSONs who hold a WANT that they have not ranked. Then comes the COMPILER's report on that plan, with the ITINERARY that the OPTIMIZER shows. Where no plan works, the report is the COMPILER's report on the TRIP, and it ranks nothing. As JSON, the report has the answer, what it says of the plan shown first under `first`, or null where no plan works, and the COMPILER's report under `report`.
+
 ## Examples
 
 In every story but the one about a ticket, each FILE says whether each of its OPTIONs needs a right. The museum, the boat tour, the Skydeck, the blues show, the night at the hotel, the flight, the kayak tour, the luggage service and the car ferry need one. A BOOKING covers each PERSON the story has in them, unless a row says otherwise: the luggage service takes nobody. The rest need none. The story about a ticket is about the rights themselves, and its FILEs leave some of this out.

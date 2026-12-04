@@ -10,11 +10,21 @@ import pytest
 
 from agloe import answers, compiler, optimizer
 from agloe.answers import Answer
-from agloe.file import File, Lock, Ranking, Satisfies, Want, read
+from agloe.file import File, Lock, Ranking, Satisfies, Want, load, read
 from agloe.optimizer import Ranked, TooLarge, delivered, holders, plans_that_work, rank, smaller
 from agloe.reference import Who, broken, worst_case
 from agloe.weights import Holder, shortfall
-from tests.stories import cutoff, lasts, lock, must, ranks, satisfies, starts_at, stays, trip
+from tests.stories import (
+    cutoff,
+    lasts,
+    lock,
+    must,
+    ranks,
+    satisfies,
+    starts_at,
+    stays,
+    trip_document,
+)
 from tests.test_cross_check import random_trip
 from tests.test_preferences import with_preferences
 
@@ -44,11 +54,21 @@ def evening(
     degrees: tuple[Any, ...] = tuple(DEGREES),
 ) -> File:
     """Sam's evening in one town, with whatever Sam has ranked."""
+    return load(evening_document(*decisions, persons=persons, wants=wants, degrees=degrees))
+
+
+def evening_document(
+    *decisions: Any,
+    persons: tuple[str, ...] = ("sam",),
+    wants: tuple[Any, ...] | None = None,
+    degrees: tuple[Any, ...] = tuple(DEGREES),
+) -> dict[str, Any]:
+    """The FILE of ``evening``, as JSON."""
     liked = tuple(must(want, likes=("sam",)) for want in ("blues", "pizza", "view"))
     timed: list[Any] = []
     for option, (hour, length) in TIMES.items():
         timed += [starts_at(option, hour), lasts(option, length), cutoff(option, "PT0S")]
-    return trip(
+    return trip_document(
         list(persons),
         ["town"],
         [stays(option, "town") for option in EVENING],

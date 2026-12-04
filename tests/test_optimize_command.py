@@ -1,0 +1,147 @@
+"""``agloe optimize`` and the MCP tool ``optimize``: the OPTIMIZER's report on one FILE."""
+
+import json
+from fractions import Fraction
+from pathlib import Path
+
+import pytest
+
+from agloe import compiler, report
+from agloe.cli import main
+from agloe.file import read
+from agloe.optimizer import rank
+from agloe.optimizer_report import points
+from tests.stories import EXAMPLES, flight_home, ranks
+from tests.test_mcp import call
+from tests.test_optimizer import THREE_TRAVELERS, evening_document
+
+CANNOT_WORK = EXAMPLES / "a-must" / "cannot-work.json"
+
+
+def written(tmp_path: Path, document: object) -> Path:
+    path = tmp_path / "trip.json"
+    path.write_text(json.dumps(document))
+    return path
+
+
+def test_a_score_is_written_to_a_tenth() -> None:
+    assert [points(Fraction(each)) for each in (95, -3, 0)] == ["95", "-3", "0"]
+    assert points(Fraction(670, 9)) == "74.4"
+    assert points(Fraction(-10, 3)) == "-3.3"
+    # A half goes to the even tenth.
+    assert [points(Fraction(each, 100)) for each in (25, 35, -25)] == ["0.2", "0.4", "-0.2"]
+
+
+def test_the_command_ranks_the_plans_of_the_three_travelers(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["optimize", str(THREE_TRAVELERS)]) == 0
+    said = capsys.readouterr().out
+    file = read(THREE_TRAVELERS)
+    found = rank(file)
+    assert found is not None
+    plan = report.as_text(file, found.report)
+    # The COMPILER shows the plan with the tavern for Jo, and the OPTIMIZER the one with the
+    # club for Sam and Jo.
+    assert "Dinner at the tavern, Jo" in report.as_text(file, compiler.check(file))
+    assert "  9:00 pm to 11:00 pm: Blues show at the club, Sam and Jo\n" in plan
+    assert said == (
+        "Of the plans that work, this one comes first for sure: no set of weights that agrees"
+        " with every PERSON's ranking gives another a higher total.\n"
+        "\n"
+        "SCOREs under the middle weights of each PERSON's ranking:\n"
+        "  Alex: 95\n"
+        "  Sam: 90\n"
+        "  Jo: 45\n"
+        "  in all: 230\n"
+        "\n"
+        "NOTE: Alex, Sam and Jo hold WANTs that they have not ranked. Those WANTs tie at the"
+        " bottom of each one's ranking.\n"
+        "\n"
+        "The plan shown first:\n"
+        "\n" + plan
+    )
+
+
+def test_the_command_says_when_the_plan_is_not_first_for_sure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Sam ranks blues first: the pizzeria and the rooftop come first, and the club is close."""
+    document = evening_document(ranks("sam", "blues", "pizza", "view"))
+    document["persons"] = [{"id": "sam", "name": "Sam"}]
+    assert main(["optimize", str(written(tmp_path, document))]) == 0
+    said = capsys.readouterr().out.splitlines()
+    assert said[:6] == [
+        "Of the plans that work, this one comes first, though not for sure: under some sets of"
+        " weights that agree with every PERSON's ranking, another plan has a"
+        " higher total, by 20 at most. Each other plan can fall at least as far behind.",
+        "",
+        "SCOREs under the middle weights of each PERSON's ranking:",
+        "  Sam: 74.4",
+        "  in all: 74.4",
+        "",
+    ]
+    # Sam has ranked every WANT they hold, so there is no NOTE.
+    assert said[6] == "The plan shown first:"
+    assert main(["optimize", str(written(tmp_path, document)), "--json"]) == 0
+    shape = json.loads(capsys.readouterr().out)
+    assert shape["answer"] == "FEASIBLE"
+    assert shape["first"] == {
+        "sure": False,
+        "shortfall": "20",
+        "scores": [{"person": "sam", "score": "670/9"}],
+        "total": "670/9",
+        "unranked": [],
+    }
+    steps = [step["option"] for step in shape["report"]["itinerary"]]
+    assert steps == ["pizzeria", "rooftop"]
+
+
+def test_a_trip_with_no_plan_that_works_gets_the_compilers_report(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["optimize", str(CANNOT_WORK)]) == 1
+    file = read(CANNOT_WORK)
+    assert capsys.readouterr().out == report.as_text(file, compiler.check(file))
+    assert main(["optimize", str(CANNOT_WORK), "--json"]) == 1
+    shape = json.loads(capsys.readouterr().out)
+    expected = json.loads(CANNOT_WORK.with_name("cannot-work.expected.json").read_text())
+    assert shape == {"answer": "INFEASIBLE", "first": None, "report": expected}
+
+
+def test_a_trip_with_too_many_plans_is_not_ranked(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = written(tmp_path, evening_document(persons=("sam", "p0", "p1", "p2", "p3", "p4")))
+    assert main(["optimize", str(path)]) == 2
+    printed = capsys.readouterr()
+    assert printed.out == ""
+    assert printed.err == (
+        f"{path}: this TRIP has too many plans for the OPTIMIZER to try one by one\n"
+    )
+    assert main(["optimize", str(path), "--json"]) == 2
+    assert json.loads(capsys.readouterr().out) == {
+        "too_many_plans": "this TRIP has too many plans for the OPTIMIZER to try one by one"
+    }
+
+
+def test_a_file_that_breaks_the_format_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = flight_home()
+    del document["places"][0]["name"]
+    path = written(tmp_path, document)
+    assert main(["optimize", str(path), "--json"]) == 2
+    assert json.loads(capsys.readouterr().out) == {
+        "refused": ["/places/0: 'name' is a required property"]
+    }
+
+
+def test_the_mcp_tool_gives_what_the_command_prints(capsys: pytest.CaptureFixture[str]) -> None:
+    main(["optimize", str(THREE_TRAVELERS), "--json"])
+    printed = json.loads(capsys.readouterr().out)
+    result = call("optimize", {"path": str(THREE_TRAVELERS)})
+    assert not result.is_error
+    assert result.structured_content == printed
+    result = call("optimize", {"file": json.loads(THREE_TRAVELERS.read_text())})
+    assert result.structured_content == printed
