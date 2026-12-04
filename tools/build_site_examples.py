@@ -3,7 +3,9 @@
 The rules page, ``spec/rules.md``, ends with the examples: a story in words, then a table with
 one row for each FILE of that story, what the FILE says and the answer. This script reads that
 section and writes it as a page of the site, with the report of each FILE beside it. So the page
-says what the rules page says, and nobody has to keep the two in step.
+says what the rules page says, and nobody has to keep the two in step. Where the last column of a
+table is "Answer and the plan shown first", the report beside each FILE is the OPTIMIZER's, as
+``agloe optimize`` prints it, and otherwise the COMPILER's, as ``agloe check`` prints it.
 
 The page is not committed. The pages workflow runs this before it publishes agloe.ai:
 
@@ -31,6 +33,8 @@ SOURCE = "https://github.com/ian-c-leonard/agloe/blob/main"
 FOLDER = "https://github.com/ian-c-leonard/agloe/tree/main"
 HEADING = "\n## Examples\n"
 COLUMNS = "| FILE | What it says | Answer |"
+# The columns of a table whose FILEs have the OPTIMIZER's report beside them.
+OPTIMIZED = "| FILE | What it says | Answer and the plan shown first |"
 # The first cell of a row: the name of a FILE, as a link to it.
 FILE = re.compile(r"^\[(?P<name>[^\]]+)\]\(\.\./(?P<file>examples/[\w-]+/[\w-]+\.json)\)$")
 # The class of an answer on the page, by the answer in the report as data.
@@ -44,7 +48,7 @@ CASE = Template("""\
             <details>
               <summary>The report</summary>
               <div class="terminal">
-                <p class="command"><span aria-hidden="true">$$ </span>uv run agloe check $file</p>
+                <p class="command"><span aria-hidden="true">$$ </span>uv run agloe $run</p>
                 <pre tabindex="0">$report</pre>
               </div>
               <p class="small"><a href="$source/$file">FILE</a>
@@ -82,6 +86,8 @@ class Case:
     answer: str
     kind: str
     report: str
+    # The command whose report stands beside the FILE: check or optimize.
+    command: str
 
 
 @dataclass(frozen=True)
@@ -114,9 +120,9 @@ def stories(rules: str) -> dict[str, list[Part]]:
             told.append(block)
             continue
         head, rule, *rows = block.split("\n")
-        if head != COLUMNS or not set(rule) <= set("|-") or not told or not rows:
+        if head not in (COLUMNS, OPTIMIZED) or not set(rule) <= set("|-") or not told or not rows:
             raise wrong(f"a table does not follow a story with the columns {COLUMNS}")
-        cases = [case(row) for row in rows]
+        cases = [case(row, "optimize" if head == OPTIMIZED else "check") for row in rows]
         folders = {each.file.split("/")[1] for each in cases}
         if len(folders) != 1:
             raise wrong(f"one table names FILEs of several folders: {sorted(folders)}")
@@ -133,10 +139,12 @@ def stories(rules: str) -> dict[str, list[Part]]:
     return found
 
 
-def case(row: str) -> Case:
-    """One row of a table, with the report that stands beside its FILE.
+def case(row: str, command: str) -> Case:
+    """One row of a table, with the report of this command that stands beside its FILE.
 
-    A row has three cells. A pipe inside a cell is written with a backslash before it.
+    A row has three cells. A pipe inside a cell is written with a backslash before it. Every
+    FILE has the COMPILER's expected report beside it, and a FILE of a table of the OPTIMIZER
+    has the OPTIMIZER's too.
     """
     cells = [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", row)]
     read = FILE.match(cells[1]) if len(cells) == 5 and not (cells[0] or cells[4]) else None
@@ -148,6 +156,13 @@ def case(row: str) -> Case:
     as_data = file.with_name(file.stem + ".expected.json")
     if not (file.is_file() and in_words.is_file() and as_data.is_file()):
         raise wrong(f"{read['file']} or its expected report is missing")
+    optimized = file.with_name(file.stem + ".optimize.expected.txt")
+    if command == "optimize":
+        if not (optimized.is_file() and optimized.with_suffix(".json").is_file()):
+            raise wrong(f"{read['file']} is missing the OPTIMIZER's expected report")
+        in_words = optimized
+    elif optimized.is_file():
+        raise wrong(f"{read['file']} has the OPTIMIZER's report, in a table of the COMPILER")
     report = in_words.read_text()
     expected = json.loads(as_data.read_text())["answer"]
     if expected not in KINDS:
@@ -159,7 +174,7 @@ def case(row: str) -> Case:
     # A FEASIBLE answer with a WARNING says so in the first line of its report.
     if kind == "feasible" and "WARNING" in report.split("\n")[0]:
         kind = "feasible warned"
-    return Case(read["name"], read["file"], says, answer, kind, report)
+    return Case(read["name"], read["file"], says, answer, kind, report, command)
 
 
 def words(markdown: str) -> str:
@@ -258,7 +273,10 @@ def in_page(each: Case, needed: set[str], to: dict[str, str]) -> str:
         says=says,
         answer=words(each.answer),
         file=each.file,
-        data=f"{stem}.expected.json",
+        run=f"{each.command} {each.file}",
+        data=f"{stem}.optimize.expected.json"
+        if each.command == "optimize"
+        else f"{stem}.expected.json",
         report=html.escape(each.report, quote=False),
         source=SOURCE,
     )

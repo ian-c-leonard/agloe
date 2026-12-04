@@ -1,0 +1,43 @@
+{
+  "persons": [
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "river-north", "name": "River North" }
+  ],
+  "options": [
+    { "id": "dinner-pizzeria", "name": "Dinner at the deep-dish place", "place": "river-north" },
+    { "id": "rooftop-band", "name": "Rooftop band", "place": "river-north" },
+    { "id": "blues-bar", "name": "Show at the blues bar", "place": "river-north" }
+  ],
+  "ways": [],
+  "wants": [
+    { "id": "blues", "name": "live blues", "holders": [{ "person": "sam", "degree": "like" }] },
+    { "id": "deep-dish", "name": "deep-dish pizza", "holders": [{ "person": "sam", "degree": "like" }] },
+    { "id": "view", "name": "a view of the skyline", "holders": [{ "person": "sam", "degree": "like" }] }
+  ],
+  "facts": [
+    { "id": "pizzeria-time", "option": "dinner-pizzeria", "starts_at": "2027-05-15T19:00:00-05:00[America/Chicago]" },
+    { "id": "pizzeria-length", "option": "dinner-pizzeria", "duration": "PT1H30M" },
+    { "id": "pizzeria-arrival", "option": "dinner-pizzeria", "arrive_before_start": "PT0S" },
+    { "id": "pizzeria-is-walk-up", "option": "dinner-pizzeria", "needs_right": false },
+    { "id": "rooftop-time", "option": "rooftop-band", "starts_at": "2027-05-15T21:00:00-05:00[America/Chicago]" },
+    { "id": "rooftop-length", "option": "rooftop-band", "duration": "PT2H" },
+    { "id": "rooftop-arrival", "option": "rooftop-band", "arrive_before_start": "PT0S" },
+    { "id": "rooftop-is-walk-up", "option": "rooftop-band", "needs_right": false },
+    { "id": "bar-time", "option": "blues-bar", "starts_at": "2027-05-15T20:00:00-05:00[America/Chicago]" },
+    { "id": "bar-length", "option": "blues-bar", "duration": "PT2H" },
+    { "id": "bar-arrival", "option": "blues-bar", "arrive_before_start": "PT0S" },
+    { "id": "bar-is-walk-up", "option": "blues-bar", "needs_right": false },
+    { "id": "pizzeria-serves-it", "option": "dinner-pizzeria", "satisfies": { "want": "deep-dish", "degree": 9 } },
+    { "id": "rooftop-band-plays-blues", "option": "rooftop-band", "satisfies": { "want": "blues", "degree": 7 } },
+    { "id": "rooftop-has-a-view", "option": "rooftop-band", "satisfies": { "want": "view", "degree": 6 } },
+    { "id": "bar-plays-blues", "option": "blues-bar", "satisfies": { "want": "blues", "degree": 9 } },
+    { "id": "every-blues", "complete": { "satisfies": "blues" } },
+    { "id": "every-deep-dish", "complete": { "satisfies": "deep-dish" } },
+    { "id": "every-view", "complete": { "satisfies": "view" } }
+  ],
+  "decisions": [
+    { "id": "sam-ranks", "person": "sam", "ranking": [["blues"], ["deep-dish"], ["view"]] }
+  ]
+}

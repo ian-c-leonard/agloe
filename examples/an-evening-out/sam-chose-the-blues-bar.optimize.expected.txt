@@ -1,0 +1,28 @@
+Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Sam: 78.2
+  in all: 78.2
+
+Ranked 2nd: another plan can have a higher total, by 20 at most.
+  Dinner at the deep-dish place: Sam
+  Rooftop band: Sam
+  SCOREs: Sam 71.6; in all 71.6
+
+Ranked 3rd: another plan can have a higher total, by 20 at most.
+  Rooftop band: Sam
+  SCOREs: Sam 63; in all 63
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  8:00 pm to 10:00 pm: Show at the blues bar, Sam
+
+The plan relies on these FACTs:
+  bar-time: Show at the blues bar starts at 8:00 pm on Saturday 15 May 2027
+  bar-length: Show at the blues bar takes 2 h
+  bar-arrival: nobody has to be at River North before Show at the blues bar starts
+  bar-is-walk-up: nobody needs a right to take part in Show at the blues bar
+  bar-plays-blues: Show at the blues bar SATISFIES live blues, 9 out of 10
