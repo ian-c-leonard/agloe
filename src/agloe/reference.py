@@ -773,21 +773,42 @@ def with_these_at_best(file: File, unknown: Iterable[Unknown]) -> World:
     return _world(file, kind)
 
 
+def as_well_as(file: File, unknown: Iterable[Unknown]) -> World:
+    """An upper bound: these unknown FACTs turned out well, and every other one at its worst.
+
+    Where two of them say different things about one unknown, both count, as far as one
+    world can hold them: an OPTION SATISFIES a WANT for a must and not for a must-not, it does
+    whichever thing with an OBJECT suits the plan, and an OBJECT starts wherever suits the
+    plan. No possible world is like that. Whatever works where a set of them that says one
+    thing about each unknown turns out well works here too. So this can show that no such
+    set is enough, and nothing else is read from it.
+    """
+    return _world(file, frozenset(unknown))
+
+
 def one_way_each(unknown: Iterable[Unknown]) -> bool:
     """Whether no two of these say different things about one and the same unknown.
 
     Those are whether one OPTION SATISFIES one WANT, what one OPTION does with one OBJECT, and
     where one OBJECT starts.
     """
-    said: list[tuple[str, str | None, str | None]] = []
-    for each in unknown:
-        if each.what in ("satisfies", "does not satisfy"):
-            said.append(("satisfies", each.option, each.want))
-        elif each.what in _ACTIONS:
-            said.append(("does", each.option, each.about))
-        elif each.what in _STARTS:
-            said.append(("starts", None, each.about))
+    said = [about for each in unknown if (about := said_about(each)) is not None]
     return len(said) == len(set(said))
+
+
+def said_about(unknown: Unknown) -> tuple[str, str | None, str | None] | None:
+    """What this unknown FACT says one thing about, where another can say another, or None.
+
+    That is whether an OPTION SATISFIES a WANT, what an OPTION does with an OBJECT, or where
+    an OBJECT starts. No possible world has two FACTs that say different things about it.
+    """
+    if unknown.what in ("satisfies", "does not satisfy"):
+        return ("satisfies", unknown.option, unknown.want)
+    if unknown.what in _ACTIONS:
+        return ("does", unknown.option, unknown.about)
+    if unknown.what in _STARTS:
+        return ("starts", None, unknown.about)
+    return None
 
 
 def no_better_than(file: File, found: Iterable[Unknown]) -> World:
@@ -1128,6 +1149,9 @@ def _world(
                 found = [what for what in _ACTIONS if (what, *pair) in favoured]
                 if not found:
                     action = "might_take" if required else "might_keep"
+                elif len(found) > 1:
+                    # Only in an upper bound do two of them hold: whichever suits the plan.
+                    action = "any"
                 elif found[0] == "does not keep" and required:
                     action = "might_carry"
                 else:
@@ -1139,9 +1163,11 @@ def _world(
         start = file.object_starts(thing.id)
         with_whom = favoured.get(("starts with", None, thing.id))
         lies_at = favoured.get(("starts at", None, thing.id))
+        # Only in an upper bound does an OBJECT start in two places: whichever suits the plan.
+        starting = [each for each in kind or () if each.what in _STARTS and each.about == thing.id]
         if start is not None:
             begins[thing.id] = Where(start.person, start.place)
-        elif kind is None:
+        elif kind is None or len(starting) > 1:
             begins_anywhere.add(thing.id)
         elif with_whom is not None:
             begins[thing.id] = Where(person=with_whom.person)
