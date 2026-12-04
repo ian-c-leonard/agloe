@@ -220,15 +220,25 @@ def rank(file: File) -> Ranked | None:
         return None
     asked = holders(file)
     found = [delivered(file, who) for who in ranked]
-    best, sure = first(asked, found)
+    best, _ = first(asked, found)
     who = ranked[best]
     report = answers.check(
         file,
         shown=first_shown_with(who),
         works=lambda file, world: works_with(file, world, who),
     )
+    return shown_first(file, who, shortfall(asked, found[best], found), report)
+
+
+def shown_first(file: File, who: Who, behind: Fraction, report: Report) -> Ranked:
+    """What the OPTIMIZER says of the plan it shows first, given its worst shortfall and report.
+
+    It is first for sure where its worst shortfall is 0. Each PERSON's SCORE is worked out
+    under the middle weights of their ranking.
+    """
+    gives = delivered(file, who)
     scores = tuple(
-        (holder.person, score(holder, middle(holder.ranking), found[best][holder.person]))
-        for holder in asked
+        (holder.person, score(holder, middle(holder.ranking), gives[holder.person]))
+        for holder in holders(file)
     )
-    return Ranked(who, sure, shortfall(asked, found[best], found), scores, unranked(file), report)
+    return Ranked(who, behind <= 0, behind, scores, unranked(file), report)

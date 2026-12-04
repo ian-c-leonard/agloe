@@ -57,7 +57,8 @@ async def check(
         "`agloe optimize --json` prints: whether the plan shown first comes first for sure, "
         "each PERSON's SCORE for it, and the COMPILER's report on it; or "
         '{"refused": [...]} where the FILE does not follow the format, or {"too_many_plans": '
-        "...} where the TRIP has too many plans to try one by one."
+        "...} where the TRIP is too large for the solver and has too many plans to try one by "
+        "one."
     ),
     annotations=_READS_ONLY,
 )
