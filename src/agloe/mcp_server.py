@@ -1,7 +1,8 @@
 """``agloe mcp``: the command line for an AI agent that speaks MCP, over standard input and output.
 
 Each tool runs the command that a shell would run, so an agent gets exactly what
-``agloe check --json``, ``agloe optimize --json`` and ``agloe schema`` print. A check runs in a
+``agloe check --json``, ``agloe optimize --json``, ``agloe starters --json`` and ``agloe schema``
+print. A check runs in a
 process of its own, because a check can only be stopped by ending its process: when the agent
 cancels the call, or goes away, the process is ended with it. So does the OPTIMIZER.
 """
@@ -24,7 +25,9 @@ INSTRUCTIONS = (
     "Agloe checks a TRIP written as one JSON FILE. The tool schema gives the format, and "
     "check says whether the TRIP is FEASIBLE, INFEASIBLE or UNDETERMINED, with the evidence: "
     "the plan, the records that conflict, or what is still to be found out. optimize says "
-    "which of the plans that work comes first, by what each PERSON wants and how they rank it."
+    "which of the plans that work comes first, by what each PERSON wants and how they rank it. "
+    "starters gives the WANTs for basic needs that fit the TRIP, such as a bed each night, for "
+    "the agent to add to the FILE where they fit."
 )
 
 server: MCPServer[Any] = MCPServer(name="agloe", instructions=INSTRUCTIONS)
@@ -78,6 +81,39 @@ async def optimize(
     ] = 3,
 ) -> dict[str, Any]:
     return await _command("optimize", file, path, ["--plans", str(plans)])
+
+
+@server.tool(
+    description=(
+        "The starter WANTs for basic needs that fit a TRIP, for the agent to add to the FILE "
+        "where they fit, with the PERSON: a bed each night, breakfast, lunch and dinner each "
+        "day, and getting back to where each PERSON starts from. Give the FILE in `file`, as a "
+        "JSON object or as its text, or the path of a FILE on this machine in `path`, not "
+        "both, and the time zone by whose clocks the PERSONs count their days in `time_zone`. "
+        "Returns what `agloe starters --json` prints: `wants`, each as the FILE would hold it, "
+        "`rankings`, each PERSON's ranking with a bed each night first, which takes the place "
+        "of their ranking in the FILE, and `not_yet`, what it leaves out and why; or "
+        '{"refused": [...]} where the FILE does not follow the format. It never changes the '
+        "FILE."
+    ),
+    annotations=_READS_ONLY,
+)
+async def starters(
+    time_zone: Annotated[
+        str,
+        Field(
+            description=(
+                "the time zone by whose clocks the PERSONs count their days, where they spend "
+                "their nights, such as Asia/Tokyo"
+            )
+        ),
+    ],
+    file: Annotated[
+        dict[str, Any] | str | None, Field(description="the FILE, as a JSON object or its text")
+    ] = None,
+    path: Annotated[str | None, Field(description="the path of a FILE on this machine")] = None,
+) -> dict[str, Any]:
+    return await _command("starters", file, path, ["--time-zone", time_zone])
 
 
 async def _command(

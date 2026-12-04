@@ -385,11 +385,26 @@ def _without(file: File, without: Sequence[Without]) -> list[str]:
     line for each PERSON and WANT."""
     names = to_show(file.persons)
     wants = to_show(file.wants)
-    return [
-        f"  {names[each.person]}, {wants[each.want]}:"
-        f" {_listed([report.date_name(date.fromordinal(day)) for day in each.days])}"
-        for each in without
-    ]
+    return [f"  {names[each.person]}, {wants[each.want]}: {_days(each.days)}" for each in without]
+
+
+def _days(days: Sequence[int]) -> str:
+    """Days in their order, as a sentence names them. Three or more one after another are
+    named by the first and the last: Friday 2 April 2027 to Sunday 4 April 2027."""
+    runs: list[list[int]] = []
+    for day in days:
+        if runs and runs[-1][-1] + 1 == day:
+            runs[-1].append(day)
+        else:
+            runs.append([day])
+    named: list[str] = []
+    for run in runs:
+        ends = [report.date_name(date.fromordinal(day)) for day in (run[0], run[-1])]
+        if len(run) >= 3:
+            named.append(" to ".join(ends))
+        else:
+            named += [report.date_name(date.fromordinal(day)) for day in run]
+    return _listed(named)
 
 
 def _sides(

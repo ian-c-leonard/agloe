@@ -874,6 +874,8 @@ class File:
     rankings: tuple[Ranking, ...] = ()
     # The choices that hold, in the FILE's order, kept apart as the rankings are.
     choices: tuple[Choice, ...] = ()
+    # Every id of the FILE, of each record, those that are undone among them.
+    ids: frozenset[str] = frozenset()
 
     @property
     def locks(self) -> tuple[Lock, ...]:
@@ -2801,6 +2803,7 @@ def load(document: object) -> File:
         tuple(undone[each["id"]] for each in raw["decisions"] if each["id"] in undone),
         tuple(rankings),
         tuple(choices),
+        frozenset(seen),
     )
 
 

@@ -12,6 +12,7 @@ import pytest
 from agloe import compiler, optimizer_report
 from agloe.file import FileError, instant, load, moment_on, read
 from agloe.optimizer import Gain, Without, could_gain, days_without, delivered, rank
+from agloe.optimizer_report import _days  # pyright: ignore[reportPrivateUsage]
 from tests.stories import (
     EXAMPLES,
     any_time,
@@ -178,6 +179,15 @@ def test_the_report_names_the_days_on_which_a_plan_delivers_nothing_of_a_like() 
     shape = optimizer_report.as_json(nights, ranked)["first"]
     assert isinstance(shape, dict)
     assert shape["days_without"] == [{"person": "jo", "want": "bed", "days": ["2027-05-15"]}]
+
+
+def test_in_words_three_days_or_more_one_after_another_are_named_by_the_first_and_last() -> None:
+    days = [date(2027, 4, day).toordinal() for day in (2, 3, 4, 5, 7, 9, 10)]
+    assert _days(days) == (
+        "Friday 2 April 2027 to Monday 5 April 2027, Wednesday 7 April 2027, Friday 9 April 2027"
+        " and Saturday 10 April 2027"
+    )
+    assert _days(days[:1]) == "Friday 2 April 2027"
 
 
 def test_a_dislike_for_each_day_counts_what_the_plan_keeps_clear_of_each_day() -> None:

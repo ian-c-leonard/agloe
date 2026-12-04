@@ -1,0 +1,189 @@
+"""The starter WANTs: ``agloe starters`` prints those that fit a TRIP, as spec/starters.md says,
+and never changes the FILE."""
+
+import json
+from pathlib import Path
+from typing import Any, cast
+
+import pytest
+
+from agloe import compiler, optimizer
+from agloe.cli import main
+from agloe.file import load, read
+from agloe.starters import as_json, fit
+from tests.stories import EXAMPLES, at, must, ranks, starts_from, stays, trip_document
+
+NIGHTS = EXAMPLES / "a-bed-each-night"
+FILES = sorted(
+    path for path in EXAMPLES.rglob("*.json") if not path.name.endswith(".expected.json")
+)
+
+
+def weekend(
+    *records: dict[str, Any], decisions: bool = True, places: tuple[str, ...] = ()
+) -> dict[str, Any]:
+    """Kai and Jo's weekend from noon on Friday until 2:00 pm on Monday, with these WANTs,
+    FACTs and DECISIONs, as JSON. Kai starts from home. ``places`` are more PLACEs."""
+    wants = [each for each in records if "holders" in each]
+    facts = [each for each in records if "option" in each or "starts_from" in each]
+    rest = [each for each in records if each not in wants and each not in facts]
+    times = [
+        {"id": "trip-start", "trip_starts_at": at(12, day=14)},
+        {"id": "trip-end", "trip_ends_at": at(14, day=17)},
+    ]
+    return trip_document(
+        ["kai", "jo"],
+        ["home", "inn", *places],
+        [stays("inn-night", "inn")],
+        [starts_from("kai", "home"), *facts],
+        [*(times if decisions else []), *rest],
+        wants=wants,
+    )
+
+
+def added(document: dict[str, Any], zone: str = "America/Chicago") -> dict[str, Any]:
+    """The FILE with every starter WANT that fits it added, and each ranking in place of the
+    PERSON's own."""
+    shape = cast("dict[str, list[dict[str, Any]]]", as_json(fit(load(document), zone)))
+    wants, rankings = shape["wants"], shape["rankings"]
+    replaced = {each["id"] for each in rankings}
+    decisions = [each for each in document["decisions"] if each["id"] not in replaced]
+    return {
+        **document,
+        "wants": [*document["wants"], *wants],
+        "decisions": [*decisions, *rankings],
+    }
+
+
+def test_the_starters_are_a_bed_meals_and_getting_back_with_a_bed_ranked_first() -> None:
+    document = weekend(must("museum", likes=("jo",)), ranks("jo", "museum"))
+    shape = cast("dict[str, Any]", as_json(fit(load(document), "America/Chicago")))
+    assert [(each["id"], each["name"]) for each in shape["wants"]] == [
+        ("bed-each-night", "a bed each night"),
+        ("breakfast-each-day", "breakfast each day"),
+        ("lunch-each-day", "lunch each day"),
+        ("dinner-each-day", "dinner each day"),
+        ("back-to-home", "getting back to home"),
+    ]
+    bed, *_, back = shape["wants"]
+    assert bed == {
+        "id": "bed-each-night",
+        "name": "a bed each night",
+        "each_day": {"from": "15:00", "until": "06:00", "time_zone": "America/Chicago"},
+        "holders": [{"person": "kai", "degree": "like"}, {"person": "jo", "degree": "like"}],
+    }
+    # Only Kai starts from somewhere, so getting back is for Kai alone, as a must.
+    assert back == {
+        "id": "back-to-home",
+        "name": "getting back to home",
+        "itinerary": {"ends_at": "home"},
+        "holders": [{"person": "kai", "degree": 10}],
+    }
+    # Jo's ranking keeps its id, with a bed each night first. Kai has none, and gets one.
+    assert shape["rankings"] == [
+        {"id": "kai-ranks", "person": "kai", "ranking": [["bed-each-night"]]},
+        {"id": "jo-ranks", "person": "jo", "ranking": [["bed-each-night"], ["museum"]]},
+    ]
+    assert shape["not_yet"] == ["getting back: no FACT says where jo starts from"]
+
+
+def test_the_file_with_the_starters_follows_the_format_and_counts_them() -> None:
+    """With the starters added, the weekend is a FILE like any other. Nothing in it is a bed,
+    so the plan shown first leaves both of them without one on each of three nights."""
+    file = load(added(weekend()))
+    assert file.days("bed-each-night").count == 3
+    ranked = optimizer.rank(file)
+    assert ranked is not None
+    without = optimizer.days_without(file, ranked.who)
+
+    def days(want: str) -> tuple[int, ...]:
+        found = file.days(want)
+        return tuple(range(found.first, found.first + found.count))
+
+    # Friday to Sunday nights, and breakfast from Saturday to Monday.
+    assert [(each.person, each.want, each.days) for each in without][:2] == [
+        ("kai", "bed-each-night", days("bed-each-night")),
+        ("kai", "breakfast-each-day", days("breakfast-each-day")),
+    ]
+    assert days("bed-each-night")[0] + 1 == days("breakfast-each-day")[0]
+    assert compiler.check(file).answer.value == ranked.report.answer.value
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda path: f"{path.parent.name}/{path.stem}")
+def test_every_example_with_its_starters_follows_the_format(path: Path) -> None:
+    document = json.loads(path.read_text())
+    load(added(document, "Asia/Tokyo"))
+
+
+def test_a_trip_with_no_start_or_end_gets_getting_back_alone() -> None:
+    fitted = fit(load(weekend(decisions=False)), "America/Chicago")
+    assert [each.id for each in fitted.wants] == ["back-to-home"]
+    assert fitted.rankings == ()
+    assert fitted.not_yet[0] == (
+        "a bed each night, breakfast each day, lunch each day and dinner each day count the"
+        " days of the TRIP: they need a DECISION about when the TRIP starts and one about when"
+        " it ends"
+    )
+
+
+def test_a_starter_the_file_has_is_left_out() -> None:
+    """The FILE has a WANT bed-each-night already, so the command leaves it out, and has no
+    ranking to put it first."""
+    bed = {**must("bed-each-night", likes=("kai",)), "name": "a bed"}
+    fitted = fit(load(weekend(bed)), "America/Chicago")
+    assert [each.id for each in fitted.wants] == [
+        "breakfast-each-day",
+        "lunch-each-day",
+        "dinner-each-day",
+        "back-to-home",
+    ]
+    assert fitted.rankings == ()
+    assert fitted.not_yet[0] == "a bed each night: the FILE already has a WANT bed-each-night"
+
+
+def test_an_id_that_another_record_has_is_not_taken() -> None:
+    """A PLACE has the id lunch-each-day, and another kai-ranks."""
+    fitted = fit(load(weekend(places=("lunch-each-day", "kai-ranks"))), "America/Chicago")
+    assert [each.id for each in fitted.wants][2] == "lunch-each-day-2"
+    assert [each.id for each in fitted.rankings] == ["kai-ranks-2", "jo-ranks"]
+
+
+def test_a_person_who_says_where_they_end_the_trip_gets_no_getting_back() -> None:
+    ends = {**must("end-at-the-inn", likes=("kai",)), "itinerary": {"ends_at": "inn"}}
+    fitted = fit(load(weekend(ends)), "America/Chicago")
+    assert all(each.id != "back-to-home" for each in fitted.wants)
+    assert fitted.not_yet[0] == (
+        "getting back: kai already holds a WANT about where the TRIP ends, end-at-the-inn"
+    )
+
+
+def test_the_command_prints_the_starters_in_words_and_as_json(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    path = NIGHTS / "three-nights.json"
+    before = path.read_bytes()
+    assert main(["starters", str(path), "--time-zone", "America/Chicago"]) == 0
+    printed = capsys.readouterr().out
+    assert printed.startswith("Starter WANTs for this TRIP.")
+    assert (
+        "a bed each night: each day from 3:00 pm until 6:00 am on the clocks of America/Chicago,"
+        " a like for Jo\n"
+        '  {"id": "bed-each-night", "name": "a bed each night", "each_day": {"from": "15:00",'
+    ) in printed
+    assert "Not yet:\n  getting back: no FACT says where Jo starts from\n" in printed
+    assert main(["starters", str(path), "--time-zone", "America/Chicago", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == as_json(fit(read(path), "America/Chicago"))
+    # The command never changes the FILE.
+    assert path.read_bytes() == before
+
+
+def test_the_command_refuses_a_time_zone_it_does_not_know_and_a_file_it_cannot_read(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    path = NIGHTS / "three-nights.json"
+    assert main(["starters", str(path), "--time-zone", "Mars/Base"]) == 2
+    assert capsys.readouterr().err == ("Mars/Base is not a time zone in the time-zone database\n")
+    broken = tmp_path / "trip.json"
+    broken.write_text("{")
+    assert main(["starters", str(broken), "--time-zone", "UTC", "--json"]) == 2
+    assert json.loads(capsys.readouterr().out)["refused"][0].startswith("not readable as JSON")

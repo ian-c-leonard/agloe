@@ -16,6 +16,7 @@ Agloe grows in releases, each built on one that already works. Before 1.0, anyth
 
 - The OPTIMIZER: ranking FEASIBLE ITINERARIES by SCORE, with each PERSON's SCORE shown beside the total.
 - Comparing VARIANTs side by side, fairness reporting, and repair when the agreed ITINERARY stops working.
+- Starter WANTs for basic needs, such as a bed each night, which an agent adds to a FILE where they fit, and the OPTIMIZER counts.
 
 Later releases are planned once 0.2 works.
 

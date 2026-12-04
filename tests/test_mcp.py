@@ -13,6 +13,7 @@ from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters
 from mcp.types import CallToolResult, TextContent
 
+from agloe.cli import main
 from agloe.file import the_schema
 from agloe.mcp_server import _run, server  # pyright: ignore[reportPrivateUsage]
 from tests.stories import EXAMPLES, flight_home
@@ -44,9 +45,10 @@ def words(result: CallToolResult) -> str:
     return "".join(block.text for block in result.content if isinstance(block, TextContent))
 
 
-def test_the_tools_are_check_optimize_and_schema() -> None:
+def test_the_tools_are_check_optimize_starters_and_schema() -> None:
     listed = talk(server, lambda client: client.list_tools())
-    assert sorted(tool.name for tool in listed.tools) == ["check", "optimize", "schema"]
+    names = sorted(tool.name for tool in listed.tools)
+    assert names == ["check", "optimize", "schema", "starters"]
     for tool in listed.tools:
         assert tool.annotations is not None
         assert tool.annotations.read_only_hint is True
@@ -95,6 +97,17 @@ def test_a_path_that_is_not_there_is_an_error(tmp_path: Path) -> None:
     result = call("check", {"path": str(tmp_path / "-")})
     assert result.is_error
     assert "No such file" in words(result)
+
+
+def test_the_starters_are_those_the_command_prints(capsys: pytest.CaptureFixture[str]) -> None:
+    path = EXAMPLES / "a-bed-each-night" / "three-nights.json"
+    result = call("starters", {"path": str(path), "time_zone": "America/Chicago"})
+    assert not result.is_error
+    assert main(["starters", str(path), "--time-zone", "America/Chicago", "--json"]) == 0
+    assert result.structured_content == json.loads(capsys.readouterr().out)
+    unknown = call("starters", {"path": str(path), "time_zone": "Mars/Base"})
+    assert unknown.is_error
+    assert "Mars/Base is not a time zone" in words(unknown)
 
 
 def test_the_schema_is_the_one_the_command_prints() -> None:
