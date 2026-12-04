@@ -13,10 +13,12 @@ from agloe import answers, compiler, optimizer
 from agloe.answers import Answer
 from agloe.file import File, Lock, Ranking, Satisfies, Want, load, read
 from agloe.optimizer import (
+    Placed,
     Ranked,
     Rival,
     TooLarge,
     delivered,
+    fairer,
     far_behind,
     holders,
     plans_that_work,
@@ -33,7 +35,10 @@ from agloe.reference import (
 )
 from agloe.weights import Holder, shortfall
 from tests.stories import (
+    can,
+    cannot,
     cutoff,
+    every_requirement,
     every_right,
     lasts,
     lock,
@@ -41,6 +46,7 @@ from tests.stories import (
     needs_right,
     offer,
     ranks,
+    requires,
     satisfies,
     starts_at,
     stays,
@@ -97,6 +103,37 @@ def evening_document(
         [*timed, *degrees],
         list(decisions),
         wants=liked if wants is None else wants,
+    )
+
+
+def lake_document() -> dict[str, Any]:
+    """A night out for three, as JSON. Alex and Sam like live blues, and Jo likes a swim.
+
+    From 9:00 pm to 11:00 pm, the club has a band that is a 9 for blues. At the same time, a
+    drive to the lake gives a 4 for a swim and a 4 for blues, from a busker. Only Sam can drive.
+    """
+    timed: list[Any] = []
+    for option in ("club", "lake"):
+        timed += [starts_at(option, 21), lasts(option, "PT2H"), cutoff(option, "PT0S")]
+    return trip_document(
+        ["alex", "sam", "jo"],
+        ["town"],
+        [stays("club", "town"), stays("lake", "town")],
+        [
+            *timed,
+            satisfies("club", "blues", 9),
+            satisfies("club", "swim", 0),
+            satisfies("lake", "blues", 4),
+            satisfies("lake", "swim", 4),
+            requires("lake", "drive"),
+            every_requirement("drive"),
+            can("sam", "drive"),
+            cannot("alex", "drive"),
+            cannot("jo", "drive"),
+        ],
+        [ranks("alex", "blues"), ranks("sam", "blues"), ranks("jo", "swim")],
+        wants=[must("blues", likes=("alex", "sam")), must("swim", likes=("jo",))],
+        capabilities=["drive"],
     )
 
 
@@ -239,6 +276,48 @@ def test_a_plan_leaves_far_behind_whom_it_gives_less_than_half_the_others_averag
     assert (
         far_behind(asked, {"alex": Fraction(-50), "sam": Fraction(50), "jo": Fraction(-90)}) == ()
     )
+
+
+def test_the_best_fair_plan_gives_whoever_is_far_behind_more() -> None:
+    """Plan X gives Alex 95, Sam 90 and Jo 10, and leaves Jo far behind. Plan Y gives 65, 65
+    and 60, and leaves nobody. Plan Z gives Sam 70 instead of 90 and Jo 10 again: half the
+    average of 95 and 70 is 41 1/4, so Z leaves Jo far behind too. A plan that gives Alex 20
+    and Sam 15 leaves nobody far behind, but Jo has no more, so it is not the best fair
+    plan.
+    """
+    asked = [Holder(person, (("view",),), {"view": 1}) for person in ("alex", "sam", "jo")]
+
+    def plan(alex: int, sam: int, jo: int) -> Placed:
+        scores = {"alex": Fraction(alex), "sam": Fraction(sam), "jo": Fraction(jo)}
+        return Placed(((),), Fraction(0), tuple(scores.items()), far_behind(asked, scores))
+
+    x = plan(95, 90, 10)
+    assert x.far_behind == ("jo",)
+    assert fairer(x, plan(65, 65, 60))
+    assert plan(95, 70, 10).far_behind == ("jo",)
+    assert not fairer(x, plan(95, 70, 10))
+    assert plan(20, 15, 10).far_behind == ()
+    assert not fairer(x, plan(20, 15, 10))
+
+
+def test_the_best_fair_plan_can_cost_the_others_more_than_it_gives() -> None:
+    """At the club, Alex and Sam have 90 each and Jo has nothing: Jo is far behind. Where Sam
+    drives Jo to the lake instead, Sam and Jo have 40 each, and nobody is far behind. Sam gives
+    up 50 for Jo's 40, so that plan comes after the club, as the best fair plan."""
+    file = load(lake_document())
+    club = (("alex", "sam"), ())
+    lake = (("alex",), ("sam", "jo"))
+    for found in (ranked(file, 1), compiler.rank(file, 1)):
+        assert found is not None
+        assert (found.who, found.sure, found.far_behind, found.next) == (club, True, ("jo",), ())
+        assert found.fair is not None
+        assert (found.fair.who, found.fair.shortfall, found.fair.far_behind) == (lake, 10, ())
+        assert found.fair.scores == (("alex", 90), ("sam", 40), ("jo", 40))
+    # With more plans asked for, the lake comes next, and the report names its place.
+    for found in (ranked(file), compiler.rank(file)):
+        assert found is not None
+        assert [plan.who for plan in found.next] == [lake, (("alex",), ("sam",))]
+        assert found.fair == found.next[0]
 
 
 def test_a_ranking_can_settle_it() -> None:
@@ -511,7 +590,7 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
     in each OPTION tell them apart.
     """
     rng = Random(20261206)
-    shown = alike = listed = behind = fair = 0
+    shown = alike = listed = behind = 0
     for number in range(240):
         plain = random_trip(
             rng,
@@ -531,7 +610,6 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
             continue
         listed += len(expected.next)
         behind += bool(expected.far_behind)
-        fair += expected.fair is not None
         shown += 1
         asked = holders(file)
         gives = {who: delivered(file, who) for who in plans_that_work(file)}
@@ -545,9 +623,11 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
         alike += tied > 1
     # 57 of the 240 TRIPs have a plan that works, and in one of them the PERSONs decide. The
     # two tables above are another such TRIP. 62 plans come next in all. In 23 TRIPs the plan
-    # shown first leaves somebody far behind, and in 6 of those another plan leaves nobody.
+    # shown first leaves somebody far behind, and both look for the best plan that leaves
+    # nobody far behind. In these TRIPs no such plan gives whoever is behind more: what one
+    # PERSON does seldom costs another anything. The night at the lake above is a TRIP where it
+    # does.
     assert shown > 50
     assert alike == 1
     assert listed > 50
     assert behind > 20
-    assert fair > 5

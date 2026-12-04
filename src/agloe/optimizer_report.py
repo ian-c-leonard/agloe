@@ -58,15 +58,17 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
         lines += ["", f"Ranked {_ordinal(place)}: {_behind(plan.shortfall)}", *_placed(file, plan)]
     if ranked.far_behind:
         listed = [plan.who for plan in ranked.next]
+        behind = _listed([names[person] for person in ranked.far_behind])
+        fairer = f"leaves nobody far behind and gives {behind} a higher SCORE"
         if ranked.fair is None:
-            lines += ["", "Every plan that works leaves somebody far behind."]
+            lines += ["", f"No plan that works {fairer}."]
         elif ranked.fair.who in listed:
             place = _ordinal(listed.index(ranked.fair.who) + 2)
-            lines += ["", f"The best plan that leaves nobody far behind is the one ranked {place}."]
+            lines += ["", f"The best plan that {fairer} is the one ranked {place}."]
         else:
             lines += [
                 "",
-                f"The best plan that leaves nobody far behind: {_behind(ranked.fair.shortfall)}",
+                f"The best plan that {fairer}: {_behind(ranked.fair.shortfall)}",
                 *_placed(file, ranked.fair),
             ]
     if ranked.unranked:
@@ -93,7 +95,8 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
     of each WANT they hold, where the two plans differ.
     ``far_behind`` names the PERSONs whom the plan leaves far behind. ``next`` lists the
     plans ranked next, in order, and ``fair`` is the best plan that leaves nobody far behind,
-    where the plan shown first leaves somebody far behind and some plan leaves nobody. Each of
+    where the plan shown first leaves somebody far behind and such a plan works, as
+    ``optimizer.fairer`` says. Each of
     these has who takes part in which OPTION, its worst shortfall, each PERSON's SCORE, the
     total and the PERSONs it leaves far behind.
     ``report`` is the COMPILER's report on the plan shown first, or on the TRIP where no

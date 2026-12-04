@@ -22,7 +22,7 @@ from tests.stories import (
     way,
 )
 from tests.test_mcp import call
-from tests.test_optimizer import THREE_TRAVELERS, evening_document
+from tests.test_optimizer import THREE_TRAVELERS, evening_document, lake_document
 
 CANNOT_WORK = EXAMPLES / "a-must" / "cannot-work.json"
 
@@ -52,7 +52,7 @@ def test_the_command_ranks_the_plans_of_the_three_travelers(
     plan = report.as_text(file, found.report)
     # The COMPILER shows the plan with the tavern for Jo, and the OPTIMIZER the one with the
     # club for Sam and Jo. Jo's 45 is less than half the average of 95 and 90. With Sam on the
-    # rooftop instead, it is not, though Jo has no more.
+    # rooftop instead, it is not, but Jo has no more: no plan gives Jo more than 45.
     assert "Dinner at the tavern, Jo" in report.as_text(file, compiler.check(file))
     assert "  9:00 pm to 11:00 pm: Blues show at the club, Sam and Jo\n" in plan
     assert said == (
@@ -81,7 +81,7 @@ def test_the_command_ranks_the_plans_of_the_three_travelers(
         "  Blues show at the club: Sam and Jo\n"
         "  SCOREs: Alex 75; Sam 90; Jo 45; in all 210\n"
         "\n"
-        "The best plan that leaves nobody far behind is the one ranked 2nd.\n"
+        "No plan that works leaves nobody far behind and gives Jo a higher SCORE.\n"
         "\n"
         "NOTE: Alex, Sam and Jo hold WANTs that they have not ranked. Those WANTs tie at the"
         " bottom of each one's ranking.\n"
@@ -173,6 +173,41 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
     assert json.loads(capsys.readouterr().out)["first"]["next"] == []
     steps = [step["option"] for step in shape["report"]["itinerary"]]
     assert steps == ["pizzeria", "rooftop"]
+
+
+def test_the_command_gives_the_best_plan_that_leaves_nobody_far_behind(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """At the club, jo has nothing. Where sam drives jo to the lake, nobody is far behind."""
+    path = written(tmp_path, lake_document())
+    assert main(["optimize", str(path), "--plans", "1"]) == 0
+    said = capsys.readouterr().out.split("\n")
+    assert said[2:16] == [
+        "SCOREs under the middle weights of each PERSON's ranking:",
+        "  alex: 90",
+        "  sam: 90",
+        "  jo: 0",
+        "  in all: 180",
+        "",
+        "This plan leaves jo far behind: jo's SCORE is less than half the average of the"
+        " others' SCOREs.",
+        "",
+        "The best plan that leaves nobody far behind and gives jo a higher SCORE: another plan"
+        " can have a higher total, by 10 at most.",
+        "  club: alex",
+        "  lake: sam and jo",
+        "  SCOREs: alex 90; sam 40; jo 40; in all 170",
+        "",
+        "The plan shown first:",
+    ]
+    assert main(["optimize", str(path), "--json"]) == 0
+    first = json.loads(capsys.readouterr().out)["first"]
+    assert first["fair"] == first["next"][0]
+    assert first["fair"]["scores"] == [
+        {"person": "alex", "score": "90"},
+        {"person": "sam", "score": "40"},
+        {"person": "jo", "score": "40"},
+    ]
 
 
 def test_a_trip_with_no_plan_that_works_gets_the_compilers_report(

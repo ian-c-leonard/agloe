@@ -53,9 +53,9 @@ class Placed:
     """A plan in the OPTIMIZER's ranking.
 
     ``who`` is the plan, as for ``Ranked``. ``shortfall`` is its worst shortfall, against
-    every plan that works. ``scores`` gives each
-    PERSON's SCORE for it under the middle weights, in the FILE's order of PERSONs, and
-    ``far_behind`` names the PERSONs it leaves far behind, in the same order.
+    every plan that works. ``scores`` gives each PERSON's SCORE for it under the middle
+    weights, in the FILE's order of PERSONs, and ``far_behind`` names the PERSONs it leaves
+    far behind, in the same order.
     """
 
     who: Who
@@ -83,8 +83,8 @@ class Ranked:
     ranked, in the FILE's order. ``report`` is the COMPILER's report on the plan: it shows the
     ITINERARY with those PERSONs in those OPTIONs that "Which ITINERARY is shown" puts first.
     ``next`` holds the plans ranked next, as many as were asked for. ``fair`` is the best plan
-    that leaves nobody far behind, where this plan leaves somebody far behind and some plan
-    leaves nobody.
+    that leaves nobody far behind, where this plan leaves somebody far behind and such a plan
+    works, as ``fairer`` says.
     """
 
     who: Who
@@ -289,7 +289,7 @@ def rank(file: File, plans: int = 3) -> Ranked | None:
     rival = ranked[min(beating, key=lambda index: -totals[index])] if beating else None
     fair = None
     if places[0].far_behind:
-        fair = next((each for each in places if not each.far_behind), None)
+        fair = next((each for each in places if fairer(places[0], each)), None)
     return shown_first(file, report, places[0], rival, tuple(places[1:plans]), fair)
 
 
@@ -320,6 +320,17 @@ def far_behind(asked: Sequence[Holder], scores: Mapping[str, Fraction]) -> tuple
         if average > 0 and scores[person] < average / 2:
             found.append(person)
     return tuple(found)
+
+
+def fairer(shown: Placed, other: Placed) -> bool:
+    """Whether another plan can be the best plan that leaves nobody far behind, for the plan
+    shown first.
+
+    It leaves nobody far behind, and it gives each PERSON whom the plan shown first leaves
+    far behind a higher SCORE than that plan does.
+    """
+    before, after = dict(shown.scores), dict(other.scores)
+    return not other.far_behind and all(after[each] > before[each] for each in shown.far_behind)
 
 
 def shown_first(

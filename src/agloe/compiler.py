@@ -269,9 +269,9 @@ def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
     places = [optimizer.placed(file, who, ranking.points(behind)) for who, behind in listed]
     fair = None
     if places[0].far_behind:
-        fair = next((each for each in places if not each.far_behind), None)
+        fair = next((each for each in places if optimizer.fairer(places[0], each)), None)
         if fair is None:
-            found = ranking.next_plan([], fair=True)
+            found = ranking.next_plan([], fair=ranking.raising(first[0], places[0].far_behind))
             if found is not None:
                 fair = optimizer.placed(file, found[0], ranking.points(found[1]))
     who, behind = first
@@ -323,7 +323,8 @@ class _Ranking:
     the model. Each worst shortfall is still against every plan that works, so the rivals
     are asked about every plan. The best plan that leaves nobody far behind is found the
     same way too, with each PERSON's SCORE under the middle weights held to at least half the
-    average of the others'.
+    average of the others', and the SCORE of each PERSON whom the plan shown first leaves far
+    behind held above theirs for that plan.
 
     The rules rank the plans that work and hold nothing needless. Such a plan has a smaller
     plan that works and gives no PERSON a lower SCORE under any set of weights. That smaller
@@ -405,13 +406,14 @@ class _Ranking:
         self.rivals: list[_Scores] = []
 
     def next_plan(
-        self, shown: Sequence[reference.Who], fair: bool = False
+        self, shown: Sequence[reference.Who], fair: Mapping[int, int] | None = None
     ) -> tuple[reference.Who, int] | None:
         """The first plan in the ranking that is not one of ``shown``, with its worst
         shortfall, or None where there is none.
 
         It holds nothing needless. With ``fair``, it is the first that leaves nobody far
-        behind. Each plan's worst shortfall is against every plan that works.
+        behind and gives each PERSON in ``fair`` more, as ``_leave_nobody_far_behind`` says.
+        Each plan's worst shortfall is against every plan that works.
         """
         file, world = self.file, self.world
         if reference.passed_by_the_bookings(file, world):
@@ -432,6 +434,16 @@ class _Ranking:
                 else:
                     return who, behind
 
+    def raising(self, who: reference.Who, persons: Sequence[str]) -> dict[int, int]:
+        """For each of these PERSONs, by position, their SCORE for this plan under the middle
+        weights, as ``_middle`` counts it."""
+        scored = self._scored(who)
+        return {
+            number: sum(each * (self.middle // len(scored[number])) for each in scored[number])
+            for number, holder in enumerate(self.holders)
+            if holder.person in persons
+        }
+
     def points(self, behind: int) -> Fraction:
         """A worst shortfall in the whole numbers of the model, as the rules count it."""
         return Fraction(behind * 10, self.scale)
@@ -449,9 +461,11 @@ class _Ranking:
             if self._works(search, choice):
                 return choice[0]
 
-    def _least_shortfall(self, left_out: Sequence[reference.Who], fair: bool) -> int | None:
+    def _least_shortfall(
+        self, left_out: Sequence[reference.Who], fair: Mapping[int, int] | None
+    ) -> int | None:
         """The smallest worst shortfall of a plan that is not left out, or None where there
-        is no such plan. With ``fair``, of a plan that leaves nobody far behind.
+        is no such plan. With ``fair``, of a plan as ``_leave_nobody_far_behind`` says.
 
         It can be the worst shortfall of a plan that holds something needless.
         """
@@ -482,7 +496,7 @@ class _Ranking:
         return False
 
     def _model(
-        self, left_out: Sequence[reference.Who] = (), fair: bool = False
+        self, left_out: Sequence[reference.Who] = (), fair: Mapping[int, int] | None = None
     ) -> tuple[_Search, list[list[cp_model.LinearExprT]]]:
         """The model of the plans that might work, with each PERSON's SCORE at each corner.
 
@@ -524,8 +538,8 @@ class _Ranking:
                 for number, person in enumerate(persons)
             ]
             model.add_bool_or([each.negated() for each in same])
-        if fair:
-            self._leave_nobody_far_behind(model, sums)
+        if fair is not None:
+            self._leave_nobody_far_behind(model, sums, fair)
         return search, sums
 
     def _take_nothing_for_nothing(self, search: _Search) -> None:
@@ -582,14 +596,21 @@ class _Ranking:
         return search.first_in_plan_order()
 
     def _leave_nobody_far_behind(
-        self, model: cp_model.CpModel, sums: Sequence[Sequence[cp_model.LinearExprT]]
+        self,
+        model: cp_model.CpModel,
+        sums: Sequence[Sequence[cp_model.LinearExprT]],
+        raising: Mapping[int, int],
     ) -> None:
-        """The plan leaves nobody far behind, as ``optimizer.far_behind`` says.
+        """The plan leaves nobody far behind, as ``optimizer.far_behind`` says, and gives
+        each PERSON in ``raising``, by position, a SCORE under the middle weights above theirs
+        there, as ``optimizer.fairer`` says.
 
         Each PERSON's SCORE under the middle weights is the mean of their SCOREs at the
         corners. Here it is that times ``self.middle``, to keep it a whole number.
         """
         middle = self._middle(sums)
+        for number, before in raising.items():
+            model.add(middle[number] > before)
         counted = list(middle)
         if len(counted) < 2:
             return
@@ -637,12 +658,12 @@ class _Ranking:
         return behind
 
     def _candidate(
-        self, left_out: Sequence[reference.Who], fair: bool
+        self, left_out: Sequence[reference.Who], fair: Mapping[int, int] | None
     ) -> tuple[reference.Who, int] | None:
         """The plan whose worst shortfall against the rivals is smallest, with that shortfall.
 
-        It is not left out, and with ``fair`` it leaves nobody far behind. None where no
-        such plan works.
+        It is not left out, and with ``fair`` it is as ``_leave_nobody_far_behind`` says.
+        None where no such plan works.
         """
         while True:
             search, sums = self._model(left_out, fair)
@@ -684,13 +705,13 @@ class _Ranking:
                 return -behind, self._scored(choice[0])
 
     def _first_within(
-        self, least: int, left_out: Sequence[reference.Who], fair: bool
+        self, least: int, left_out: Sequence[reference.Who], fair: Mapping[int, int] | None
     ) -> reference.Who | None:
         """Of the plans whose worst shortfall against the rivals is ``least`` or less, the one
         with the highest total under the middle weights, and of those the first in plan
         order. None where there is none.
 
-        It is not left out, and with ``fair`` it leaves nobody far behind.
+        It is not left out, and with ``fair`` it is as ``_leave_nobody_far_behind`` says.
         """
         while True:
             search, sums = self._model(left_out, fair)
