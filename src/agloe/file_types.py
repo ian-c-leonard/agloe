@@ -99,7 +99,7 @@ class WayBothWays(TypedDict):
 
 class Holder(TypedDict):
     person: Id
-    degree: Literal[10, 0, -10]
+    degree: Literal[10, "like", 0, "dislike", -10]
 
 
 class Range(TypedDict):
@@ -453,6 +453,15 @@ class Undoing(TypedDict):
     why: NotRequired[Name]
 
 
+type Rank = list[Id]
+
+
+class Ranking(TypedDict):
+    id: Id
+    person: Id
+    ranking: list[Rank]
+
+
 class Lock(TypedDict):
     id: Id
     lock: Id
@@ -531,4 +540,4 @@ class File(TypedDict):
         | DurationKnownFrom
         | CutoffKnownFrom
     ]
-    decisions: list[Lock | TripStart | TripEnd | Cap | Undoing]
+    decisions: list[Lock | TripStart | TripEnd | Cap | Ranking | Undoing]

@@ -93,6 +93,7 @@ from agloe.file import (
     Money,
     NeedsRight,
     Offer,
+    Ranking,
     Start,
     TripStart,
     Unwritable,
@@ -141,7 +142,8 @@ _TRIP: _Shape = {
 _LOCK: _Shape = {"id": str, "option": str, "persons": list}
 _NOW: _Shape = {"record": str, "at": str}
 # A DECISION that is undone, with the one that undoes it and the reason, where one is stated.
-# What it said is one of four: a LOCK, a cap, or a time at which the TRIP starts or ends.
+# What it said is one of five: a LOCK, a cap, a time at which the TRIP starts or ends, or a
+# ranking.
 _UNDONE: _Shape = {
     "decision": str,
     "by": str,
@@ -150,9 +152,11 @@ _UNDONE: _Shape = {
     "cap": (dict, _NONE),
     "starts": (str, _NONE),
     "ends": (str, _NONE),
+    "ranking": (dict, _NONE),
 }
 _UNDONE_LOCK: _Shape = {"option": str, "persons": list}
 _UNDONE_CAP: _Shape = {"budget": str, "limit": dict}
+_UNDONE_RANKING: _Shape = {"person": str, "order": list}
 _WAY: _Shape = {
     "id": str,
     "name": str,
@@ -202,6 +206,8 @@ _WANT: _Shape = {
     "name": str,
     "musts": list,
     "must_nots": list,
+    "likes": list,
+    "dislikes": list,
     "indifferent": list,
     "ends_at": (str, _NONE),
     "at_most": (dict, _NONE),
@@ -631,8 +637,9 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     the WANT, where it holds one. ``at_most`` is the limit that the WANT sets, where it sets
     one: how many times at most, the id of the WANT that it counts, and for a limit for each
     day the time zone whose clocks tell the days apart. ``shares_with`` holds the PERSONs
-    whom a WANT to share names, in the FILE's order. ``indifferent`` holds the PERSONs who
-    said that they do not mind the WANT: its holders at 0.
+    whom a WANT to share names, in the FILE's order. ``likes`` and ``dislikes`` hold the
+    PERSONs for whom the WANT is a like or a dislike, and ``indifferent`` those who said that
+    they do not mind it: its holders at 0.
     """
     wants: list[Trip] = []
     called = _names(file.wants)
@@ -646,6 +653,8 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 # The PERSONs come in the order of the FILE.
                 "musts": [each.id for each in file.persons if each.id in want.musts],
                 "must_nots": [each.id for each in file.persons if each.id in want.must_nots],
+                "likes": [each.id for each in file.persons if each.id in want.likes],
+                "dislikes": [each.id for each in file.persons if each.id in want.dislikes],
                 # The holders at 0: those who said that they do not mind.
                 "indifferent": [each.id for each in file.persons if each.id in want.indifferent],
                 "ends_at": want.ends_at,
@@ -1253,22 +1262,26 @@ def _undone(file: File) -> list[Trip]:
     """Each DECISION of the FILE that is undone: what it said, the one that undoes it, and why.
 
     In the FILE's order of the DECISIONs that undo, as a report lists them. ``why`` is the
-    reason, or None where none is stated. One of four says what the DECISION said. ``lock``:
+    reason, or None where none is stated. One of five says what the DECISION said. ``lock``:
     the OPTION and the PERSONs that a LOCK named, in the FILE's order of PERSONs. ``cap``: the
     BUDGET and the most that the TRIP was to spend from it. ``starts`` or ``ends``: the time at
     which the TRIP was to start or end, in the words of a report. That time is no time of the
     TRIP, so it is always written with its offset from UTC, as the report writes it.
+    ``ranking``: the PERSON and the WANTs that a ranking ranked, place by place.
     """
     clock = reports.Clock(file.zone, True)
     undone: list[Trip] = []
     for each in file.undone:
         made = each.decision
-        said: Trip = {"lock": None, "cap": None, "starts": None, "ends": None}
+        said: Trip = {"lock": None, "cap": None, "starts": None, "ends": None, "ranking": None}
         if isinstance(made, Lock):
             named = [person.id for person in file.persons if person.id in made.persons]
             said["lock"] = {"option": made.option, "persons": named}
         elif isinstance(made, Cap):
             said["cap"] = {"budget": made.budget, "limit": _money(made.limit)}
+        elif isinstance(made, Ranking):
+            order = [list(rank) for rank in made.order]
+            said["ranking"] = {"person": made.person, "order": order}
         else:
             said["starts" if isinstance(made, TripStart) else "ends"] = clock.moment(made.at)
         undone.append({"decision": made.id, "by": each.by.id, "why": each.by.why, **said})
@@ -1324,7 +1337,7 @@ def holds(trip: object) -> bool:
         and _are_objects(sent["objects"], persons, places, options)
         and _is_the_time_now(sent["now"])
         and _are_locks(sent["locks"], persons, options)
-        and _are_undone(sent["undone"], persons, options, budgets)
+        and _are_undone(sent["undone"], persons, options, budgets, _want_ids(sent["wants"]))
     )
 
 
@@ -1360,29 +1373,39 @@ def _are_locks(locks: object, persons: frozenset[str], options: frozenset[str]) 
     return _all_different(ids) is not None
 
 
+def _want_ids(wants: object) -> frozenset[str]:
+    """The ids of the WANTs of such a TRIP, once ``_are_wants`` has found that they are."""
+    return frozenset(cast("str", cast("Trip", each)["id"]) for each in cast("list[object]", wants))
+
+
 def _are_undone(
-    undone: object, persons: frozenset[str], options: frozenset[str], budgets: frozenset[str]
+    undone: object,
+    persons: frozenset[str],
+    options: frozenset[str],
+    budgets: frozenset[str],
+    wants: frozenset[str],
 ) -> bool:
     """Whether these are the DECISIONs of such a TRIP that are undone.
 
     Each has an id, and so has the DECISION that undoes it: no two of all those ids are the
     same. A reason is words that show something, and a LOCK that is undone has one. What a
-    DECISION said is one thing: a LOCK
-    for an OPTION and PERSONs of the TRIP, a cap on a BUDGET of the TRIP, or a time in words.
+    DECISION said is one thing: a LOCK for an OPTION and PERSONs of the TRIP, a cap on a
+    BUDGET of the TRIP, a time in words, or a ranking of WANTs of the TRIP for a PERSON of
+    the TRIP, with at least one WANT in each place and each WANT once.
     """
     ids: list[object] = []
     for each in cast("list[object]", undone):
         if not _fits(each, _UNDONE):
             return False
         said = cast("dict[str, object]", each)
-        why, lock, cap = said["why"], said["lock"], said["cap"]
+        why, lock, cap, ranking = said["why"], said["lock"], said["cap"], said["ranking"]
         times = [said[which] for which in ("starts", "ends") if said[which] is not None]
         if (
             not cast("str", said["decision"]).strip()
             or not cast("str", said["by"]).strip()
             # A reason is for a person to read, and a LOCK is undone only with one.
             or not (seen_as(cast("str", why)) if why is not None else lock is None)
-            or sum(what is not None for what in (lock, cap, *times)) != 1
+            or sum(what is not None for what in (lock, cap, ranking, *times)) != 1
             or not all(cast("str", time).strip() for time in times)
         ):
             return False
@@ -1398,6 +1421,18 @@ def _are_undone(
                 return False
             capped = cast("dict[str, object]", cap)
             if capped["budget"] not in budgets or not _is_money(capped["limit"]):
+                return False
+        if ranking is not None:
+            if not _fits(ranking, _UNDONE_RANKING):
+                return False
+            ranked = cast("dict[str, object]", ranking)
+            order = cast("list[object]", ranked["order"])
+            if not all(
+                isinstance(rank, list) and len(cast("list[object]", rank)) for rank in order
+            ):
+                return False
+            named = _all_different([want for rank in order for want in cast("list[object]", rank)])
+            if ranked["person"] not in persons or not order or named is None or not named <= wants:
                 return False
         ids += [said["decision"], said["by"]]
     return _all_different(ids) is not None
@@ -1951,11 +1986,12 @@ def _are_wants(
 ) -> bool:
     """Whether these are the WANTs of such a TRIP, each with an id of its own.
 
-    A WANT is a must for some of the PERSONs and a must-not for others, and some hold it at 0:
-    they do not mind. It names nobody twice, and somebody holds it. No OPTION delivers a WANT
-    about the whole ITINERARY: one about where the TRIP ends, one that sets a limit, and one
-    to share a place. So no FACT states every OPTION that SATISFIES such a WANT. The first two
-    are a must-not for nobody. A limit is of one time or more, and it counts another WANT of
+    A WANT is a must for some of the PERSONs and a must-not for others, a like or a dislike
+    for others, and some hold it at 0: they do not mind. It names nobody twice, and somebody
+    holds it. No OPTION delivers a WANT about the whole ITINERARY: one about where the TRIP
+    ends, one that sets a limit, and one to share a place. So no FACT states every OPTION that
+    SATISFIES such a WANT, and it is a like or a dislike for nobody. The first two are a
+    must-not for nobody. A limit is of one time or more, and it counts another WANT of
     the TRIP, one that an OPTION can deliver. A WANT to share names PERSONs of the TRIP.
     It names each OPTION once, an OPTION of the TRIP, with a DEGREE OF SATISFACTION from 0 to 10.
     """
@@ -1996,10 +2032,15 @@ def _are_wants(
             [
                 *cast("list[object]", said["musts"]),
                 *_listed(said["must_nots"]),
+                *_listed(said["likes"]),
+                *_listed(said["dislikes"]),
                 *_listed(said["indifferent"]),
             ]
         )
         ends_at = said["ends_at"]
+        whole = ends_at is not None or limit is not None or bool(said["shares_with"])
+        if whole and (said["likes"] or said["dislikes"]):
+            return False
         # A WANT to share names PERSONs of the TRIP, each once. It is about the whole
         # ITINERARY, so no OPTION delivers it.
         sharing = _all_different(said["shares_with"])

@@ -99,16 +99,33 @@ def lock(option: str, *persons: str) -> Document:
 
 
 def must(
-    id: str, *persons: str, never: Sequence[str] = (), indifferent: Sequence[str] = ()
+    id: str,
+    *persons: str,
+    never: Sequence[str] = (),
+    indifferent: Sequence[str] = (),
+    likes: Sequence[str] = (),
+    dislikes: Sequence[str] = (),
 ) -> Document:
     """A WANT that is a must for these PERSONs, and a must-not for those in ``never``.
 
-    Those in ``indifferent`` are holders at 0: they said that they do not mind.
+    Those in ``indifferent`` are holders at 0: they said that they do not mind. It is a like
+    for those in ``likes``, and a dislike for those in ``dislikes``.
     """
     holders = [{"person": person, "degree": 10} for person in persons]
     holders += [{"person": person, "degree": -10} for person in never]
+    holders += [{"person": person, "degree": "like"} for person in likes]
+    holders += [{"person": person, "degree": "dislike"} for person in dislikes]
     holders += [{"person": person, "degree": 0} for person in indifferent]
     return {"id": id, "name": id, "holders": holders}
+
+
+def ranks(person: str, *places: str | Sequence[str], id: str | None = None) -> Document:
+    """A DECISION: how a PERSON ranks the WANTs they hold, most important first.
+
+    Each place is one WANT, or several that tie there.
+    """
+    order = [[place] if isinstance(place, str) else list(place) for place in places]
+    return {"id": id or f"{person}-ranks", "person": person, "ranking": order}
 
 
 def must_not(id: str, *persons: str) -> Document:

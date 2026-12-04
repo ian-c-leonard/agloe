@@ -42,7 +42,7 @@ These follow from the foundation as written, and the proposal keeps them.
 
 ### 1. How do PERSONs say how much they want things?
 
-Nobody types a number. People are poor at absolute scores: the numbers drift, everything ends up a 7, and one PERSON's 7 is not another's. They are good at choosing between two concrete things, which is how Beli builds a ranking of restaurants: "which did you like more, this or that?" A PERSON says how much they want things in two ways, and both are records of their own in the FILE:
+Nobody types a number. People are poor at absolute scores: the numbers drift, everything ends up a 7, and one PERSON's 7 is not another's. They are good at choosing between two concrete things, which is how Beli builds a ranking of restaurants: "which did you like more, this or that?" A PERSON says how much they want things in two ways, and both are DECISIONs in the FILE, as a LOCK is. The COMPILER never reads them:
 
 - **A ranking.** Their WANTs in order, most important first, with ties allowed. It can be partial, and it can be built by forced choice, one pair at a time, the way Beli places a new restaurant by halving the list.
 - **A choice between two plans, for them alone.** "Sam: the pizzeria with Alex, then the rooftop band, which is decent, with a view? Or eat on your own, then the club, where the band is great?" Each answer is dated, and a later answer about the same two plans replaces an earlier one.
@@ -159,5 +159,5 @@ The slices, each working from FILE to report before the next:
 
 - The vocabulary, the foundation (C1, C2) and the rules change their words for preferences: a PERSON gives a ranking and choices between plans, never a DEGREE OF WANT from 1 to 9.
 - `agloe check`, its reports and the examples of 0.1 stay as they are, apart from calling the plan shown a plan that works.
-- The FILE gains two kinds of record of a PERSON's own: a ranking, and a choice between two plans.
+- The FILE gains two kinds of DECISION of a PERSON's own: a ranking, and a choice between two plans. Like any DECISION, each can be undone, and the FILE keeps both.
 - The home page's two plans are scored by the new rule, and the page says so.

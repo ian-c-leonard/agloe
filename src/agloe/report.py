@@ -67,6 +67,7 @@ from agloe.file import (
     ObjectStarts,
     Offer,
     Payment,
+    Ranking,
     RefusesObject,
     Requires,
     RequiresObject,
@@ -2380,6 +2381,10 @@ def _record(file: File, clock: Clock, record: str) -> str:
             asked = f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"
         elif found.shares_with:
             asked = f"{asked}: to share a place with {_sharing_with(file, found)}"
+        for persons, verb in ((found.likes, "like"), (found.dislikes, "dislike")):
+            # A like and a dislike ask nothing of the COMPILER: they come after what it asks.
+            if persons:
+                asked += f"; {_people(file, persons)} {verb if len(persons) > 1 else f'{verb}s'} it"
         if found.indifferent:
             # The holders at 0. A report names a WANT that somebody must have or must not
             # have, so these come last, after what the WANT asks of those.
@@ -2401,6 +2406,16 @@ def _record(file: File, clock: Clock, record: str) -> str:
         return f"{ways} that leaves between {span} is listed"
     if isinstance(found, Cap):
         return f"the TRIP spends at most {found.limit} from {_names(file.budgets)[found.budget]}"
+    if isinstance(found, Ranking):
+        # Each place of the ranking in turn: one WANT, or several that tie there.
+        places = [_listed([_want(file, want) for want in rank]) for rank in found.order]
+        tied = [len(rank) > 1 for rank in found.order]
+        first = f"{places[0]} tied for first" if tied[0] else f"{places[0]} first"
+        later = "".join(
+            f", then {place} tied" if tie else f", then {place}"
+            for place, tie in zip(places[1:], tied[1:], strict=True)
+        )
+        return f"{_people(file, (found.person,))} ranks {first}{later}"
     if isinstance(found, TripStart):
         return f"the TRIP starts at {clock.moment(found.at)}"
     if isinstance(found, TripEnd):
