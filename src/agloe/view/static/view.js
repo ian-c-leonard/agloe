@@ -529,7 +529,7 @@ function drawPersons(shown) {
 
 /**
  * Every PLACE of the FILE, a card for each: who starts from it, which OBJECTs are there when
- * the TRIP starts, and who must end the TRIP there, and under that the OPTIONs and the WAYs
+ * the TRIP starts, and who must or would rather end the TRIP there, and under that the OPTIONs and the WAYs
  * that are at it or go from it or to it. An OPTION that the calendar holds is tied to its
  * step, and a WAY to each step in which somebody takes it, so pointing at one lights up those
  * steps.

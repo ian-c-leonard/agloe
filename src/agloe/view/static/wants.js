@@ -2,7 +2,7 @@
 // as it is.
 //
 // The view sends the WANTs with each report: for whom each is a must, a must-not, a like or a
-// dislike, who does not mind it, the PLACE where a WANT has those for whom it is a must end the TRIP, the PERSONs
+// dislike, who does not mind it, the PLACE where a WANT has those who hold it end the TRIP, the PERSONs
 // with whom a WANT to share has them share a place, and each
 // OPTION that a FACT says SATISFIES the WANT or does not. This puts them in words. Beside each of those OPTIONs it says who takes
 // part in it in the plan of the report, or whom a LOCK names for it where the report shows no
@@ -18,11 +18,11 @@ import { whoIsIn } from "./who.js";
 /**
  * For whom a WANT is a must, for whom a must-not, a like or a dislike, and who does not mind
  * it: its holders at 0. A dislike is only ever on a WANT that an OPTION delivers, and so is a
- * like, but for a WANT that sets a limit.
- * A WANT about where the TRIP ends says what it asks of those for whom it is a must: another
- * WANT can ask other PERSONs to end somewhere else. So does a WANT that sets a limit: it says
- * how many OPTIONs at most, and names the WANT that it counts, as the report does, and it says
- * who would rather keep to that limit: those for whom it is a like. A WANT to
+ * like, but for a WANT about where the TRIP ends and one that sets a limit.
+ * A WANT about where the TRIP ends says what it asks of those for whom it is a must, and who
+ * would rather end there: those for whom it is a like. Another WANT can ask other PERSONs to
+ * end somewhere else. So does a WANT that sets a limit: it says how many OPTIONs at most, and
+ * names the WANT that it counts, as the report does. A WANT to
  * share says with whom those for whom it is a must share a place, and with whom those for whom
  * it is a must-not share none. Where such a WANT asks nothing of anybody, this says what it is
  * about, and then who does not mind.
@@ -31,8 +31,13 @@ function holdsOf(want, name, place, called) {
   const free = want.indifferent.length ? `${listed(want.indifferent.map(name))} ${want.indifferent.length > 1 ? "do" : "does"} not mind.` : null;
   const after = (said) => (free === null ? said : `${said} ${free}`);
   if (want.ends_at !== null) {
-    if (!want.musts.length) return `To end the TRIP at ${place(want.ends_at)}: ${free}`;
-    return after(`${listed(want.musts.map(name))} must end the TRIP at ${place(want.ends_at)}.`);
+    const end = `end the TRIP at ${place(want.ends_at)}`;
+    const asks = [
+      ...(want.musts.length ? [`${listed(want.musts.map(name))} must ${end}.`] : []),
+      ...(want.likes.length ? [`${listed(want.likes.map(name))} would rather ${end}.`] : []),
+    ];
+    if (!asks.length) return `To ${end}: ${free}`;
+    return after(asks.join(" "));
   }
   if (want.at_most !== null) {
     const options = want.at_most.times === 1 ? "1 OPTION that SATISFIES" : `${want.at_most.times} OPTIONs that SATISFY`;

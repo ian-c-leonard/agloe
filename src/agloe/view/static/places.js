@@ -57,9 +57,10 @@ export function places(trip, report = null, stated = null) {
     const holds = [
       ...(from.length ? [`${listed(from)} ${from.length === 1 ? "starts" : "start"} from here.`] : []),
       ...things.map((thing) => `The TRIP starts with ${thing.name} here.`),
-      // A WANT about where the TRIP ends says so of each PERSON for whom it is a must. It
-      // asks nothing of a holder at 0, who does not mind.
+      // A WANT about where the TRIP ends says so of each PERSON for whom it is a must, and of
+      // each PERSON for whom it is a like. It asks nothing of a holder at 0, who does not mind.
       ...ends.filter((want) => want.musts.length).map((want) => `${listed(want.musts.map((person) => people.get(person)))} must end the TRIP here.`),
+      ...ends.filter((want) => want.likes.length).map((want) => `${listed(want.likes.map((person) => people.get(person)))} would rather end the TRIP here.`),
     ];
     const options = trip.options
       .filter((option) => option.from === id || option.to === id)
@@ -95,7 +96,7 @@ export function places(trip, report = null, stated = null) {
   const clash = shown.some((each) => each.clash.length > 0);
   const asked = shown.some((each) => each.cases.length > 0);
   const says =
-    "Every PLACE of the FILE, with what the FILE puts there: the PERSONs and the OBJECTs that start there, the PERSONs who must end the TRIP there, and the OPTIONs and the WAYs that are at it or go from it or to it." +
+    "Every PLACE of the FILE, with what the FILE puts there: the PERSONs and the OBJECTs that start there, the PERSONs who must or would rather end the TRIP there, and the OPTIONs and the WAYs that are at it or go from it or to it." +
     (clash ? " A red edge marks what the report names among what rules out every plan." : "") +
     (asked ? " A yellow edge marks what the report names in what the FILE does not say." : "");
   return { says, clash, asked, places: shown };

@@ -307,7 +307,7 @@
     },
     "want": {
       "title": "Want",
-      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes, or with whom they share a place. Each holder is a PERSON with their own DEGREE OF WANT, and a WANT names each PERSON at most once. A WANT about where the TRIP ends is a must for a holder or is at 0 for them. A WANT with a limit can also be a like. A WANT to share is a like or a dislike for nobody.",
+      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes, or with whom they share a place. Each holder is a PERSON with their own DEGREE OF WANT, and a WANT names each PERSON at most once. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder. A WANT to share is a like or a dislike for nobody.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name", "holders"],
@@ -326,18 +326,9 @@
         {
           "if": {
             "required": ["itinerary"],
-            "properties": { "itinerary": { "required": ["ends_at"] } }
-          },
-          "then": {
             "properties": {
-              "holders": { "items": { "properties": { "degree": { "enum": [10, 0] } } } }
+              "itinerary": { "anyOf": [{ "required": ["ends_at"] }, { "required": ["at_most"] }] }
             }
-          }
-        },
-        {
-          "if": {
-            "required": ["itinerary"],
-            "properties": { "itinerary": { "required": ["at_most"] } }
           },
           "then": {
             "properties": {
@@ -389,7 +380,7 @@
     },
     "ending": {
       "title": "Ending",
-      "description": "What a WANT about where the TRIP ends asks: each PERSON for whom it is a must ends the TRIP at this PLACE.",
+      "description": "What a WANT about where the TRIP ends asks: each PERSON for whom it is a must ends the TRIP at this PLACE. A PERSON for whom it is a like would rather do so, and the OPTIMIZER counts it.",
       "type": "object",
       "additionalProperties": false,
       "required": ["ends_at"],

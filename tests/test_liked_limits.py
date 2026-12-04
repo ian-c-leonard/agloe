@@ -10,11 +10,11 @@ from agloe.file import AtMost, File, Want, instant, load
 from agloe.optimizer import (
     delivered,
     keeping,
-    liked_limits,
     plan_order,
     plans_that_work,
     rank,
     ranked_plans,
+    whole_likes,
 )
 from agloe.reference import broken, worst_case
 from tests.stories import (
@@ -78,7 +78,7 @@ def museum_day(*decisions: Any) -> File:
 
 def test_a_plan_delivers_a_liked_limit_where_it_keeps_it() -> None:
     file = museum_day()
-    assert liked_limits(file) == (TWO_AT_MOST,)
+    assert whole_likes(file) == (TWO_AT_MOST,)
     assert delivered(file, ART_AND_HISTORY, (TWO_AT_MOST,))["sam"]["few-museum"] == 10
     assert delivered(file, ART_AND_HISTORY)["sam"]["few-museum"] == 0
     # Kept, the limit is a must for Sam, and three museums break it.
@@ -140,7 +140,8 @@ def test_the_report_names_the_liked_limits_that_each_plan_keeps() -> None:
     found = rank(kept)
     assert found is not None
     text = optimizer_report.as_text(kept, found)
-    assert "\nThis plan keeps limits that a PERSON likes:\n  few-museum: kept for sam\n" in text
+    heading = "\nThis plan keeps WANTs about the whole ITINERARY that a PERSON likes:\n"
+    assert heading + "  few-museum: kept for sam\n" in text
     first = cast("dict[str, Any]", optimizer_report.as_json(kept, found)["first"])
     assert first["keeps"] == [{"want": "few-museum", "person": "sam"}]
     assert json.loads(json.dumps(first))["keeps"] == first["keeps"]
@@ -313,7 +314,7 @@ def test_the_solver_keeps_liked_limits_as_the_reference_does_on_museum_days() ->
             continue
         shown += 1
         kept += bool(expected.keeps)
-        dropped += len(expected.keeps) < len(liked_limits(file))
+        dropped += len(expected.keeps) < len(whole_likes(file))
         found = rank(unliked(file), 3)
         moved += found is None or found.who != expected.who
         itinerary = expected.report.itinerary
@@ -393,7 +394,7 @@ def test_the_solver_keeps_liked_limits_as_the_reference_does() -> None:
         if expected is None:
             continue
         shown += 1
-        liked += bool(liked_limits(file))
+        liked += bool(whole_likes(file))
         kept += bool(expected.keeps)
     # 48 of the 160 TRIPs have a plan that works, and 22 of those have a limit that
     # somebody likes. The plan shown first keeps one in each of them.
@@ -404,7 +405,7 @@ def test_the_solver_keeps_liked_limits_as_the_reference_does() -> None:
 
 def unliked(file: File) -> File:
     """The same FILE where nobody likes a limit, and no ranking lists one that they did."""
-    liked = {want for want, _ in liked_limits(file)}
+    liked = {want for want, _ in whole_likes(file)}
     wants = tuple(replace(want, likes=()) if want.id in liked else want for want in file.wants)
     rankings = tuple(
         replace(

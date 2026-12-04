@@ -32,12 +32,14 @@ export function persons(trip, report = null, stated = null) {
   const places = new Map(trip.places.map((each) => [each.id, each.name]));
   const start = new Map(trip.starts_from.map((fact) => [fact.person, fact]));
   const marked = marksBy(report, stated);
-  // A WANT about where the TRIP ends asks it of each PERSON for whom it is a must.
+  // A WANT about where the TRIP ends asks it of each PERSON for whom it is a must, and each
+  // PERSON for whom it is a like would rather end there.
   const endsOf = (id) =>
     trip.wants.flatMap((want) => {
       if (want.ends_at === null) return [];
       const at = places.get(want.ends_at);
-      return want.musts.includes(id) ? [`Must end the TRIP at ${at}.`] : [];
+      if (want.musts.includes(id)) return [`Must end the TRIP at ${at}.`];
+      return want.likes.includes(id) ? [`Would rather end the TRIP at ${at}.`] : [];
     });
   // The BUDGETs that list a PERSON can pay for what they still have to buy. Each has a
   // sentence of its own: a name can hold the word that would join two. A FILE with no BUDGET
