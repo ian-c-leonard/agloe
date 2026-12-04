@@ -17,6 +17,7 @@ from agloe.optimizer import (
     Rival,
     TooLarge,
     delivered,
+    far_behind,
     holders,
     plans_that_work,
     rank,
@@ -99,8 +100,8 @@ def evening_document(
     )
 
 
-def ranked(file: File) -> Ranked:
-    found = rank(file)
+def ranked(file: File, plans: int = 3) -> Ranked:
+    found = rank(file, plans)
     assert found is not None
     return found
 
@@ -202,6 +203,42 @@ def test_a_ranking_alone_does_not_settle_the_evening_for_sam() -> None:
     assert found.total == middle
     # Five plans work, and none holds anything needless.
     assert len(ranked_plans(evening())) == 5
+
+
+def test_the_other_plans_come_by_their_worst_shortfalls() -> None:
+    """After P come the club (Q), which P can beat by 43 1/3, and then the rooftop alone."""
+    found = ranked(evening(ranks("sam", "blues", "pizza", "view")))
+    assert [(plan.who, plan.shortfall) for plan in found.next] == [
+        (Q, Fraction(130, 3)),
+        (((), ("sam",), ()), 45),
+    ]
+    # Where blues comes first and nothing more is said, the rooftop alone can lose by less than
+    # the club. The pizzeria alone and staying in can both lose by 90, and the pizzeria comes
+    # first: it has the higher total under the middle weights, and nothing worse anywhere.
+    assert [plan.who for plan in ranked(evening(ranks("sam", "blues")), plans=5).next] == [
+        ((), ("sam",), ()),
+        Q,
+        (("sam",), (), ()),
+        ((), (), ()),
+    ]
+    assert ranked(evening(), plans=1).next == ()
+
+
+def test_a_plan_leaves_far_behind_whom_it_gives_less_than_half_the_others_average() -> None:
+    asked = [
+        Holder("alex", (("view",),), {"view": 1}),
+        Holder("sam", (("blues",),), {"blues": 1}),
+        Holder("jo", (("blues",),), {"blues": 1}),
+        Holder("kim", (), {}),
+    ]
+    scores = {"alex": Fraction(95), "sam": Fraction(90), "jo": Fraction(45), "kim": Fraction(0)}
+    # Half the average of 95 and 90 is 46 1/4. Kim holds no WANT, and counts for nothing.
+    assert far_behind(asked, scores) == ("jo",)
+    assert far_behind(asked, {**scores, "sam": Fraction(80)}) == ()
+    # Where the others' average is not above 0, nobody is far behind them.
+    assert (
+        far_behind(asked, {"alex": Fraction(-50), "sam": Fraction(50), "jo": Fraction(-90)}) == ()
+    )
 
 
 def test_a_ranking_can_settle_it() -> None:
@@ -466,13 +503,15 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
     """On random small TRIPs with likes, dislikes and rankings, some with three PERSONs and
     some with OFFERs of places.
 
-    The OPTIMIZER with the solver finds the plan that the OPTIMIZER finds by trying every plan,
-    with the same worst shortfall, SCOREs and report. Where several plans have the smallest
-    worst shortfall, plan order decides. Sometimes they are alike in how often PERSONs take
-    part and in which OPTIONs, and only the PERSONs in each OPTION tell them apart.
+    The OPTIMIZER with the solver ranks the plans as the OPTIMIZER does by trying every plan:
+    the same plan shown first, with the same worst shortfall, SCOREs, rival and report, the
+    same three plans next, and the same best plan that leaves nobody far behind. Where several
+    plans have the smallest worst shortfall and the same total, plan order decides. Sometimes
+    they are alike in how often PERSONs take part and in which OPTIONs, and only the PERSONs
+    in each OPTION tell them apart.
     """
     rng = Random(20261206)
-    shown = alike = 0
+    shown = alike = listed = behind = fair = 0
     for number in range(240):
         plain = random_trip(
             rng,
@@ -486,10 +525,13 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
             with_rights=0.6 if number % 3 == 0 else 0,
         )
         file = with_trade_offs(rng, with_preferences(rng, plain)) if number % 5 else plain
-        expected = rank(file)
-        assert compiler.rank(file) == expected
+        expected = rank(file, 4)
+        assert compiler.rank(file, 4) == expected
         if expected is None:
             continue
+        listed += len(expected.next)
+        behind += bool(expected.far_behind)
+        fair += expected.fair is not None
         shown += 1
         asked = holders(file)
         gives = {who: delivered(file, who) for who in plans_that_work(file)}
@@ -502,6 +544,10 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
         )
         alike += tied > 1
     # 57 of the 240 TRIPs have a plan that works, and in one of them the PERSONs decide. The
-    # two tables above are another such TRIP.
+    # two tables above are another such TRIP. 62 plans come next in all. In 23 TRIPs the plan
+    # shown first leaves somebody far behind, and in 6 of those another plan leaves nobody.
     assert shown > 50
     assert alike == 1
+    assert listed > 50
+    assert behind > 20
+    assert fair > 5

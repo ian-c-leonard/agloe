@@ -120,15 +120,30 @@ def shortfall(holders: Sequence[Holder], plan: Delivered, plans: Sequence[Delive
     )
 
 
+def total(holders: Sequence[Holder], plan: Delivered) -> Fraction:
+    """A plan's total under the middle weights: each PERSON's SCORE under theirs, added up."""
+    return sum(
+        (score(holder, middle(holder.ranking), plan.get(holder.person, {})) for holder in holders),
+        Fraction(0),
+    )
+
+
 def first(holders: Sequence[Holder], plans: Sequence[Delivered]) -> tuple[int, bool]:
     """The plan to show first, by its number in ``plans``, and whether it is first for sure.
 
-    It is the plan whose worst shortfall is smallest. Of two with the same, the one that comes
-    first in ``plans`` comes first. It is first for sure where no agreeing set of weights puts
-    another plan above it.
+    It is the plan whose worst shortfall is smallest. Of two with the same, the one with the
+    higher total under the middle weights comes first, and of two with the same total too,
+    the one that comes first in ``plans``. It is first for sure where no agreeing set of
+    weights puts another plan above it.
+
+    A plan that is no worse than another under any agreeing set of weights, and better under
+    some, has no larger worst shortfall, and a higher total under the middle weights: they
+    lie inside the sets that agree. So it comes before that plan.
     """
     if not plans:
         raise ValueError("there is no plan to rank")
     shortfalls = [shortfall(holders, plan, plans) for plan in plans]
-    best = min(range(len(plans)), key=shortfalls.__getitem__)
+    best = min(
+        range(len(plans)), key=lambda number: (shortfalls[number], -total(holders, plans[number]))
+    )
     return best, shortfalls[best] <= 0
