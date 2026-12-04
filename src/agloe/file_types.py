@@ -102,6 +102,9 @@ class Holder(TypedDict):
     degree: Literal[10, "like", 0, "dislike", -10]
 
 
+type Clock = str
+
+
 class Range(TypedDict):
     shortest: Length
     longest: Length
@@ -464,7 +467,7 @@ class Ranking(TypedDict):
 
 class Delivered(TypedDict):
     want: Id
-    degree: int
+    degree: int | str
 
 
 class PlanSeen(TypedDict):
@@ -478,11 +481,14 @@ class Lock(TypedDict):
     persons: list[Id]
 
 
-class Want(TypedDict):
-    id: Id
-    name: Name
-    itinerary: NotRequired[Ending | Limiting | Sharing]
-    holders: list[Holder]
+EachDay = TypedDict(
+    "EachDay",
+    {
+        "from": Clock,
+        "until": Clock,
+        "time_zone": str,
+    },
+)
 
 
 class StartInAWindow(TypedDict):
@@ -509,6 +515,14 @@ class Choice(TypedDict):
     person: Id
     chose: PlanSeen
     over: PlanSeen
+
+
+class Want(TypedDict):
+    id: Id
+    name: Name
+    each_day: NotRequired[EachDay]
+    itinerary: NotRequired[Ending | Limiting | Sharing]
+    holders: list[Holder]
 
 
 class File(TypedDict):

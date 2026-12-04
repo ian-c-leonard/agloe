@@ -218,11 +218,16 @@ _WANT: _Shape = {
     "ends_at": (str, _NONE),
     "at_most": (dict, _NONE),
     "shares_with": list,
+    "each_day": (dict, _NONE),
     "complete": (str, _NONE),
     "options": list,
 }
 # The limit that a WANT sets: at most so many OPTIONs that SATISFY another WANT, by its id.
 _LIMIT: _Shape = {"times": int, "of": str, "time_zone": (str, _NONE)}
+# The stretch of each day of a WANT for each day: from a time on the clock until another, by
+# the clocks of a time zone.
+_EACH_DAY: _Shape = {"from": str, "until": str, "time_zone": str}
+_CLOCK = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
 _MOST_TIMES = 999_999_999  # the most times that the format takes for a limit
 _DELIVERY: _Shape = {"option": str, "name": str, "degree": int, "record": str}
 _RIGHTS: _Shape = {
@@ -645,7 +650,8 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     day the time zone whose clocks tell the days apart. ``shares_with`` holds the PERSONs
     whom a WANT to share names, in the FILE's order. ``likes`` and ``dislikes`` hold the
     PERSONs for whom the WANT is a like or a dislike, and ``indifferent`` those who said that
-    they do not mind it: its holders at 0.
+    they do not mind it: its holders at 0. ``each_day`` is the stretch of each day of a WANT
+    for each day, as the FILE writes it.
     """
     wants: list[Trip] = []
     called = _names(file.wants)
@@ -672,6 +678,13 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                     "time_zone": want.at_most.zone,
                 },
                 "shares_with": [each.id for each in file.persons if each.id in want.shares_with],
+                "each_day": None
+                if want.each_day is None
+                else {
+                    "from": _clock(want.each_day.starts),
+                    "until": _clock(want.each_day.ends),
+                    "time_zone": want.each_day.zone,
+                },
                 "complete": None if complete is None else complete.id,
                 "options": [
                     {
@@ -686,6 +699,11 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
             }
         )
     return wants
+
+
+def _clock(seconds: int) -> str:
+    """A time of day as the FILE writes it: 15:00."""
+    return f"{seconds // 3600:02}:{seconds % 3600 // 60:02}"
 
 
 def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
@@ -2052,7 +2070,9 @@ def _are_wants(
     ends, one that sets a limit, and one to share a place. So no FACT states every OPTION that
     SATISFIES such a WANT. The first two can be a like for somebody, and are a must-not or a
     dislike for nobody. A limit is of one time or more, and it counts another WANT of the
-    TRIP, one that an OPTION can deliver. A WANT to share names PERSONs of the TRIP.
+    TRIP, one that an OPTION can deliver. A WANT to share names PERSONs of the TRIP. A WANT
+    for each day is one that an OPTION can deliver, with a stretch from one time on the clock
+    until another in a time zone, and it is a must and a must-not for nobody.
     It names each OPTION once, an OPTION of the TRIP, with a DEGREE OF SATISFACTION from 0 to 10.
     """
     seen: set[str] = set()
@@ -2101,6 +2121,21 @@ def _are_wants(
         whole = ends_at is not None or limit is not None or bool(said["shares_with"])
         if whole and said["dislikes"] and not said["shares_with"]:
             return False
+        # A WANT for each day is one that an OPTION can deliver, and a like, a dislike or at
+        # 0 for each holder.
+        stretch = said["each_day"]
+        if stretch is not None:
+            parts = cast("dict[str, object]", stretch)
+            if (
+                not _fits(stretch, _EACH_DAY)
+                or not _CLOCK.fullmatch(cast("str", parts["from"]))
+                or not _CLOCK.fullmatch(cast("str", parts["until"]))
+                or not is_a_time_zone(cast("str", parts["time_zone"]))
+                or whole
+                or said["musts"]
+                or said["must_nots"]
+            ):
+                return False
         # A WANT to share names PERSONs of the TRIP, each once. It is about the whole
         # ITINERARY, so no OPTION delivers it.
         sharing = _all_different(said["shares_with"])

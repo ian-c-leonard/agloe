@@ -6,14 +6,24 @@ print it. For a TRIP with no plan that works, the report is the COMPILER's alone
 """
 
 from collections.abc import Mapping, Sequence
+from datetime import date
 from decimal import Decimal
 from fractions import Fraction
 
 from agloe import report
 from agloe.answers import Report
-from agloe.file import File
+from agloe.file import Degree, File
 from agloe.names import to_show
-from agloe.optimizer import Keeps, Placed, Plan, Ranked, delivered, holders
+from agloe.optimizer import (
+    Keeps,
+    Placed,
+    Plan,
+    Ranked,
+    Without,
+    days_without,
+    delivered,
+    holders,
+)
 from agloe.reference import Who
 
 
@@ -53,6 +63,13 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
             "What nobody has said yet could raise these SCOREs:",
             *_gains(file, ranked),
             f"  If each turns out so: {reach}",
+        ]
+    if without := days_without(file, ranked.who):
+        lines += [
+            "",
+            "Days on which this plan is not known to deliver a WANT for each day that somebody"
+            " likes:",
+            *_without(file, without),
         ]
     if ranked.far_behind:
         lines += ["", _left_behind(file, ranked.far_behind, "This plan")]
@@ -136,6 +153,9 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
     PERSON and WANT, the OPTIONs that nobody has said about, whether one of them would have to
     SATISFY the WANT at 10 or none of them SATISFY it, and how much the PERSON's SCORE could
     rise by. ``could_reach`` gives the SCORE that each of those PERSONs could reach.
+    ``days_without`` gives, for each PERSON and each WANT for each day that they like, the
+    days on which the plan delivers nothing of it, as it counts what it is sure of, each a date
+    on the WANT's clocks: "2027-05-15".
     ``far_behind`` names the PERSONs whom the plan leaves far behind. ``next`` lists the
     plans ranked next, in order, and ``fair`` is the best plan that leaves nobody far behind,
     where the plan shown first leaves somebody far behind and such a plan works, as
@@ -172,6 +192,14 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
             "could_reach": [
                 {"person": person, "score": str(score)} for person, score in ranked.could_reach
             ],
+            "days_without": [
+                {
+                    "person": each.person,
+                    "want": each.want,
+                    "days": [date.fromordinal(day).isoformat() for day in each.days],
+                }
+                for each in days_without(file, ranked.who)
+            ],
             "far_behind": list(ranked.far_behind),
             "next": [_placed_as_json(file, plan) for plan in ranked.next],
             "fair": None if ranked.fair is None else _placed_as_json(file, ranked.fair),
@@ -194,7 +222,9 @@ def _rival_as_json(file: File, ranked: Ranked) -> dict[str, object]:
         mine, other = (
             {
                 "options": options,
-                "delivers": [{"want": want, "degree": gives.get(want, 0)} for want in differ],
+                "delivers": [
+                    {"want": want, "degree": _degree_as_json(gives.get(want, 0))} for want in differ
+                ],
             }
             for options, gives in sides
         )
@@ -319,7 +349,7 @@ def _questions(file: File, ranked: Ranked) -> list[tuple[str, str, str]]:
         for taken, gives in sides:
             parts = [
                 f"{wants[want]}{' (disliked)' if signs[person][want] < 0 else ''} at"
-                f" {gives.get(want, 0)}"
+                f" {_degree(gives.get(want, 0))}"
                 for want in differ
             ]
             where = _listed([options[option] for option in taken]) or "no OPTION"
@@ -350,9 +380,21 @@ def _gains(file: File, ranked: Ranked) -> list[str]:
     return lines
 
 
+def _without(file: File, without: Sequence[Without]) -> list[str]:
+    """The days on which the plan shown first delivers nothing of a WANT for each day, one
+    line for each PERSON and WANT."""
+    names = to_show(file.persons)
+    wants = to_show(file.wants)
+    return [
+        f"  {names[each.person]}, {wants[each.want]}:"
+        f" {_listed([report.date_name(date.fromordinal(day)) for day in each.days])}"
+        for each in without
+    ]
+
+
 def _sides(
     file: File, shown: Plan, rival: Plan, person: str
-) -> tuple[list[str], list[tuple[list[str], Mapping[str, int]]]]:
+) -> tuple[list[str], list[tuple[list[str], Mapping[str, Degree]]]]:
     """The two plans for one PERSON alone.
 
     First the WANTs they hold, not at 0, on which the two plans differ, in the FILE's order.
@@ -373,6 +415,19 @@ def _sides(
     held = next(holder.signs for holder in holders(file) if holder.person == person)
     (_, mine), (_, theirs) = sides
     return [want for want in held if mine.get(want, 0) != theirs.get(want, 0)], sides
+
+
+def _degree(degree: Degree) -> str:
+    """What a plan delivers of a WANT, in words: a whole number, or for a WANT for each day a
+    mean, to a tenth."""
+    return points(Fraction(degree))
+
+
+def _degree_as_json(degree: Degree) -> int | str:
+    """What a plan delivers of a WANT, as JSON: a whole number, or a fraction written as text,
+    as a choice records it."""
+    exact = Fraction(degree)
+    return exact.numerator if exact.denominator == 1 else str(exact)
 
 
 def points(amount: Fraction) -> str:

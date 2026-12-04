@@ -1,0 +1,122 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "shortfall": "0",
+    "keeps": [],
+    "rival": null,
+    "scores": [
+      {
+        "person": "jo",
+        "score": "8750/141"
+      }
+    ],
+    "total": "8750/141",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [
+      {
+        "person": "jo",
+        "want": "bed",
+        "days": [
+          "2027-05-15",
+          "2027-05-16"
+        ]
+      }
+    ],
+    "far_behind": [],
+    "next": [
+      {
+        "plan": [
+          {
+            "option": "jazz-until-dawn",
+            "persons": [
+              "jo"
+            ]
+          }
+        ],
+        "keeps": [],
+        "shortfall": "1000/47",
+        "scores": [
+          {
+            "person": "jo",
+            "score": "2025/47"
+          }
+        ],
+        "total": "2025/47",
+        "far_behind": []
+      },
+      {
+        "plan": [
+          {
+            "option": "inn-friday",
+            "persons": [
+              "jo"
+            ]
+          },
+          {
+            "option": "night-boat",
+            "persons": [
+              "jo"
+            ]
+          },
+          {
+            "option": "cottage-sunday",
+            "persons": [
+              "jo"
+            ]
+          }
+        ],
+        "keeps": [],
+        "shortfall": "65/3",
+        "scores": [
+          {
+            "person": "jo",
+            "score": "4815/94"
+          }
+        ],
+        "total": "4815/94",
+        "far_behind": []
+      }
+    ],
+    "fair": null,
+    "unranked": [],
+    "contradicting": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "inn-friday",
+        "persons": [
+          "jo"
+        ],
+        "start": "2027-05-14T23:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T08:00:00-05:00[America/Chicago]"
+      },
+      {
+        "option": "jazz-until-dawn",
+        "persons": [
+          "jo"
+        ],
+        "start": "2027-05-15T21:00:00-05:00[America/Chicago]",
+        "end": "2027-05-16T05:00:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "inn-when",
+      "inn-length",
+      "inn-arrival",
+      "inn-is-booked-by-phone",
+      "inn-has-a-bed",
+      "jazz-time",
+      "jazz-length",
+      "jazz-arrival",
+      "jazz-is-walk-in",
+      "jazz-plays-jazz",
+      "trip-start",
+      "trip-end"
+    ],
+    "robust": true
+  }
+}

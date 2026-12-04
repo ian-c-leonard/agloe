@@ -571,6 +571,7 @@ def test_the_wants_of_the_file_are_sent_with_the_options_that_satisfy_each() -> 
             "at_most": None,
             # It is no WANT to share: it names nobody to share a place with.
             "shares_with": [],
+            "each_day": None,
             # The FILE does not say that these are all the OPTIONs that SATISFY it.
             "complete": None,
             # Each OPTION that a FACT says SATISFIES the WANT or does not, in the FILE's order
@@ -1127,6 +1128,7 @@ def test_a_want_about_where_the_trip_ends_names_the_place() -> None:
         "ends_at": "denver",
         "at_most": None,
         "shares_with": [],
+        "each_day": None,
         "complete": None,
         "options": [],
     }
@@ -2223,6 +2225,7 @@ WANT: dict[str, Any] = {
     "ends_at": None,
     "at_most": None,
     "shares_with": [],
+    "each_day": None,
     "complete": "every-bed",
     "options": [{"option": "night", "name": "night", "degree": 8, "record": "night-is-a-bed"}],
 }
@@ -2835,6 +2838,14 @@ def test_a_trip_with_a_want_is_a_trip() -> None:
     for degree in (0, 10):
         _delivery(degree=degree)(sent)
         assert holds(sent)
+    # A WANT for each day has its stretch of each day, and is a like, a dislike or at 0.
+    for stretch in (EACH_NIGHT, {**EACH_NIGHT, "from": "00:00", "until": "00:00"}):
+        _want(musts=[], must_nots=[], likes=["alex"], dislikes=["sam"], each_day=stretch)(sent)
+        assert holds(sent)
+
+
+# A stretch of each day: from 3:00 pm until 6:00 am the next day, on Chicago's clocks.
+EACH_NIGHT = {"from": "15:00", "until": "06:00", "time_zone": "America/Chicago"}
 
 
 BROKEN: dict[str, Callable[[Trip], None]] = {
@@ -2915,6 +2926,25 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
         ends_at="hotel", must_nots=[], options=[]
     ),
     "a want whose complete set is no id": _want(complete=7),
+    "a want for each day that is a must for somebody": _want(must_nots=[], each_day=EACH_NIGHT),
+    "a want for each day that is a must-not for somebody": _want(
+        musts=[], likes=["alex"], each_day=EACH_NIGHT
+    ),
+    "a want for each day about where the trip ends": _want(
+        musts=[], must_nots=[], likes=["alex"], ends_at="hotel", options=[], each_day=EACH_NIGHT
+    ),
+    "a want for each day whose stretch is no record": _want(
+        musts=[], must_nots=[], likes=["alex"], each_day="15:00"
+    ),
+    "a want for each day from a time that is no time of day": _want(
+        musts=[], must_nots=[], likes=["alex"], each_day={**EACH_NIGHT, "from": "24:00"}
+    ),
+    "a want for each day in a time zone that does not exist": _want(
+        musts=[], must_nots=[], likes=["alex"], each_day={**EACH_NIGHT, "time_zone": "Mars/Base"}
+    ),
+    "a want for each day with one thing more": _want(
+        musts=[], must_nots=[], likes=["alex"], each_day={**EACH_NIGHT, "more": 1}
+    ),
     "a want whose options are no list": _want(options={}),
     "an option of a want that is no record": _want(options=["night"]),
     "an option of a want with a degree above ten": _delivery(degree=11),

@@ -307,24 +307,40 @@
     },
     "want": {
       "title": "Want",
-      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes, or with whom they share a place. Each holder is a PERSON with their own DEGREE OF WANT, and a WANT names each PERSON at most once. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder.",
+      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes, or with whom they share a place. A WANT that an OPTION can deliver can be one for each day, with `each_day`: a bed each night. Each holder is a PERSON with their own DEGREE OF WANT, and a WANT names each PERSON at most once. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder. A WANT for each day can be a like, a dislike or at 0.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name", "holders"],
-      "if": {
-        "required": ["itinerary"],
-        "properties": {
-          "itinerary": { "anyOf": [{ "required": ["ends_at"] }, { "required": ["at_most"] }] }
+      "not": { "required": ["itinerary", "each_day"] },
+      "allOf": [
+        {
+          "if": {
+            "required": ["itinerary"],
+            "properties": {
+              "itinerary": { "anyOf": [{ "required": ["ends_at"] }, { "required": ["at_most"] }] }
+            }
+          },
+          "then": {
+            "properties": {
+              "holders": { "items": { "properties": { "degree": { "enum": [10, "like", 0] } } } }
+            }
+          }
+        },
+        {
+          "if": { "required": ["each_day"] },
+          "then": {
+            "properties": {
+              "holders": {
+                "items": { "properties": { "degree": { "enum": ["like", 0, "dislike"] } } }
+              }
+            }
+          }
         }
-      },
-      "then": {
-        "properties": {
-          "holders": { "items": { "properties": { "degree": { "enum": [10, "like", 0] } } } }
-        }
-      },
+      ],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "name": { "$ref": "#/$defs/name" },
+        "each_day": { "$ref": "#/$defs/each_day" },
         "itinerary": {
           "description": "What the WANT asks of the whole ITINERARY: one of the three. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them.",
           "oneOf": [
@@ -351,6 +367,28 @@
           }
         }
       }
+    },
+    "each_day": {
+      "title": "EachDay",
+      "description": "What makes a WANT one for each day: a stretch of each day, by the clocks of `time_zone`, from `from` until `until`. A stretch that ends no later on the clock than it starts ends on the next day: from 15:00 until 06:00 runs past midnight, and from 12:00 until 12:00 is a whole day. The WANT's days are the dates whose stretch lies wholly within the TRIP, so a FILE with such a WANT has a DECISION about when the TRIP starts and one about when it ends. An OPTION counts on a day where every start that it can take lies within that day's stretch. On each day, a plan delivers to a holder the highest DEGREE OF SATISFACTION of an OPTION they take part in that counts on that day, and what it delivers of the WANT is the mean over its days.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "until", "time_zone"],
+      "properties": {
+        "from": { "$ref": "#/$defs/clock" },
+        "until": { "$ref": "#/$defs/clock" },
+        "time_zone": {
+          "description": "The time zone whose clocks give the days and their stretches: a name from the time-zone database, such as Asia/Tokyo.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "clock": {
+      "description": "A time of day on a clock, in hours and minutes from 00:00 to 23:59.",
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+      "examples": ["15:00"]
     },
     "range": {
       "title": "Range",
@@ -1234,7 +1272,13 @@
             "required": ["want", "degree"],
             "properties": {
               "want": { "$ref": "#/$defs/id" },
-              "degree": { "type": "integer", "minimum": 0, "maximum": 10 }
+              "degree": {
+                "description": "A DEGREE OF SATISFACTION from 0 to 10. For a WANT for each day, it is the mean over the WANT's days, and can be a fraction written as text, such as \"60/7\".",
+                "type": ["integer", "string"],
+                "minimum": 0,
+                "maximum": 10,
+                "pattern": "^[0-9]{1,9}/[1-9][0-9]{0,8}$"
+              }
             }
           }
         }

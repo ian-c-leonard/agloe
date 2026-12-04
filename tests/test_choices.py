@@ -13,7 +13,7 @@ from random import Random
 from typing import Any, cast
 
 from agloe import compiler, optimizer_report, report
-from agloe.file import Choice, File, FileError, PlanSeen, Undoing, Undone, load
+from agloe.file import Choice, Degree, File, FileError, PlanSeen, Undoing, Undone, load
 from agloe.optimizer import (
     TooLarge,
     contradicting,
@@ -232,7 +232,7 @@ def test_choices_that_contradict_the_ranking_agree_with_no_weights() -> None:
     assert contradicting(file) == ("sam",)
 
 
-def share(sign: int, degree: int) -> int:
+def share(sign: int, degree: Degree) -> Degree:
     """What a WANT counts for, out of 10: what is delivered of a must or a like, and what is
     kept clear of a must-not or a dislike."""
     return degree if sign > 0 else 10 - degree

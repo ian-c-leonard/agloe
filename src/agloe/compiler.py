@@ -380,9 +380,22 @@ class _Ranking:
         # The likes and dislikes of WANTs about the whole ITINERARY, which a plan may keep.
         self.liked = optimizer.whole_preferences(file)
         found = [weights.corners_of(holder) for holder in self.holders]
-        # Each size of a weight, times ``scale`` / 100, is a whole number.
+        # For each WANT for each day, how many days it has, where it has any. What a plan
+        # delivers of it is the sum of what it delivers on each day, over that many.
+        self.days = {
+            want.id: file.days(want.id).count
+            for want in file.wants
+            if want.each_day is not None and file.days(want.id).count
+        }
+        # Each size of a weight, times ``scale`` / 100, is a whole number, and so is that over
+        # the days of a WANT for each day.
         self.scale = lcm(
-            *((size / 100).denominator for theirs in found for at in theirs for size in at.values())
+            *(
+                (size / 100 / self.days.get(want, 1)).denominator
+                for theirs in found
+                for at in theirs
+                for want, size in at.items()
+            )
         )
         self.most = 20 * self.scale  # the most that one PERSON's SCORE can differ by
         # What a SCORE under the middle weights is multiplied by, on top of ``scale``.
@@ -423,9 +436,16 @@ class _Ranking:
                     # the plan keeps of it: the model says so.
                     self.delivers[number, want.id] = 10 if sign > 0 else 0
                     continue
+                if want.each_day is not None and want.id not in self.days:
+                    # A WANT for each day with none of its days in the TRIP asks nothing.
+                    self.delivers[number, want.id] = 10 if sign > 0 else 0
+                    continue
                 unknown = 0 if sign > 0 or file.complete_for(want.id) is not None else 10
                 options: list[tuple[int, int]] = []
+                on = file.days(want.id).on if want.each_day is not None else None
                 for index, option in enumerate(file.options):
+                    if on is not None and option.id not in on:
+                        continue  # it counts on none of the WANT's days
                     stated = file.satisfies(option.id, want.id)
                     degree = unknown if stated is None else stated.degree
                     if degree:
@@ -434,6 +454,15 @@ class _Ranking:
                             gaining.add((number, index))
                 self.delivers[number, want.id] = options
         self.gaining = frozenset(gaining)
+        # For each WANT for each day, the day on which each OPTION counts, by position.
+        self.on_day = {
+            want: {
+                index: day
+                for index, option in enumerate(file.options)
+                if (day := file.days(want).on.get(option.id)) is not None
+            }
+            for want in self.days
+        }
         self.learned: list[_Learned] = []
         # The rivals found so far: each PERSON's SCOREs for each plan that beat some plan.
         self.rivals: list[_Scores] = []
@@ -593,14 +622,29 @@ class _Ranking:
             if not open_to:
                 got[number, want] = 0
                 continue
-            degree = model.new_int_var(0, 10, f"{self.holders[number].person} gets {want}")
-            model.add_max_equality(
-                degree, [0, *(takes[number][index] * each for index, each in open_to)]
-            )
-            got[number, want] = degree
+            # A WANT for each day delivers on each day what the best OPTION of that day does,
+            # and the model counts the sum over its days. Any other has one such day.
+            on = self.on_day.get(want)
+            by_day: dict[int, list[tuple[int, int]]] = {}
+            for index, each in open_to:
+                by_day.setdefault(0 if on is None else on[index], []).append((index, each))
+            summed: list[cp_model.IntVar] = []
+            for day, there in by_day.items():
+                degree = model.new_int_var(
+                    0, 10, f"{self.holders[number].person} gets {want} on {day}"
+                )
+                model.add_max_equality(
+                    degree, [0, *(takes[number][index] * each for index, each in there)]
+                )
+                summed.append(degree)
+            got[number, want] = sum(summed)
         sums = [
             [
-                sum(each * got[number, want] for want, each in corner.items()) + clear
+                sum(
+                    each // self.days.get(want, 1) * got[number, want]
+                    for want, each in corner.items()
+                )
+                + clear
                 for corner, clear in zip(theirs, self.clear[number], strict=True)
             ]
             for number, theirs in enumerate(self.corners)
@@ -665,8 +709,12 @@ class _Ranking:
                 here = dict(delivers).get(index, 0)
                 if not here:
                     continue
+                # For a WANT for each day, only an OPTION on the same day delivers as much.
+                on = self.on_day.get(want)
                 most = model.new_bool_var(f"{number} gets the most {want} at {index}")
                 for other, degree in delivers:
+                    if on is not None and on[other] != on[index]:
+                        continue
                     if other != index and degree >= here:
                         model.add_implication(most, takes[number][other].negated())
                 reasons.append(most)
@@ -726,9 +774,16 @@ class _Ranking:
     def _scored(self, plan: optimizer.Plan) -> _Scores:
         """Each PERSON's SCORE for this plan at each corner of their weights."""
         gives = optimizer.delivered(self.file, *plan)
+        # What a plan delivers of a WANT for each day is a mean, and its weight here is a
+        # whole number of times its days, so each SCORE is a whole number.
         return [
             [
-                sum(each * gives[holder.person].get(want, 0) for want, each in corner.items())
+                int(
+                    sum(
+                        (each * gives[holder.person].get(want, 0) for want, each in corner.items()),
+                        Fraction(0),
+                    )
+                )
                 + clear
                 for corner, clear in zip(theirs, clears, strict=True)
             ]

@@ -14,6 +14,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from fractions import Fraction
 from functools import cache, cached_property
 from importlib import resources
 from itertools import pairwise
@@ -165,6 +166,20 @@ class AtMost:
 
 
 @dataclass(frozen=True)
+class EachDay:
+    """What makes a WANT one for each day: a stretch of each day, by the clocks of ``zone``.
+
+    ``starts`` and ``ends`` are the times on the clock at which the stretch starts and ends,
+    as seconds after midnight. A stretch that ends no later on the clock than it starts ends
+    on the next day.
+    """
+
+    starts: int
+    ends: int
+    zone: str
+
+
+@dataclass(frozen=True)
 class Want:
     """Something PERSONs want, or want to avoid, from the TRIP."""
 
@@ -190,6 +205,9 @@ class Want:
     # like and no dislike, and one to share can be either.
     likes: tuple[str, ...] = ()
     dislikes: tuple[str, ...] = ()
+    # For a WANT for each day, its stretch of each day. Such a WANT is one that an OPTION can
+    # deliver, and it is a like, a dislike or at 0 for each holder.
+    each_day: EachDay | None = None
 
     @property
     def delivered(self) -> bool:
@@ -757,6 +775,26 @@ class Ranking:
 
 
 @dataclass(frozen=True)
+class Days:
+    """The days of a WANT for each day: the dates whose stretch lies wholly within the TRIP.
+
+    ``first`` is the number of the first of them, as ``day_of`` gives it, and ``count`` how
+    many there are, one after another. ``on`` gives the day on which each OPTION counts, for
+    each OPTION that counts on one of them: every start that it can take lies within that
+    day's stretch.
+    """
+
+    first: int
+    count: int
+    on: dict[str, int]
+
+
+# What a plan delivers of a WANT: a DEGREE OF SATISFACTION from 0 to 10, which is a whole
+# number but for a WANT for each day, where it is the mean over the WANT's days.
+type Degree = int | Fraction
+
+
+@dataclass(frozen=True)
 class PlanSeen:
     """One plan of a choice, for one PERSON alone, as they saw it when they chose.
 
@@ -766,10 +804,13 @@ class PlanSeen:
     """
 
     options: tuple[str, ...]
-    delivers: tuple[tuple[str, int], ...]
+    delivers: tuple[tuple[str, Degree], ...]
 
-    def degree(self, want: str) -> int:
-        """The DEGREE OF SATISFACTION that the plan delivered of a WANT: 0 where it lists none."""
+    def degree(self, want: str) -> Degree:
+        """The DEGREE OF SATISFACTION that the plan delivered of a WANT: 0 where it lists none.
+
+        For a WANT for each day, it is the mean over the WANT's days, and can be a fraction.
+        """
         return next((degree for each, degree in self.delivers if each == want), 0)
 
 
@@ -942,6 +983,19 @@ class File:
     def starts_from(self, person: str) -> StartsFrom | None:
         """The FACT about where this PERSON starts from, if the FILE states one."""
         return self._starts.get(person)
+
+    def days(self, want: str) -> Days:
+        """The days of a WANT for each day, and the day on which each OPTION counts for it."""
+        return self._days[want]
+
+    @cached_property
+    def _days(self) -> dict[str, Days]:
+        """The days of each WANT for each day, worked out once."""
+        return {
+            want.id: _days_of(self, want.each_day)
+            for want in self.wants
+            if want.each_day is not None
+        }
 
     @cached_property
     def _starts(self) -> dict[str, StartsFrom]:
@@ -1542,6 +1596,142 @@ def local(moment: int, zone: str) -> datetime:
         raise Unwritable(message) from None
 
 
+def stretch_of(each: EachDay, day: int) -> tuple[int, int]:
+    """The stretch of one day for a WANT for each day: its first instant, and the instant just
+    after its last. Raises Unwritable where either is outside the years 0001 to 9999.
+
+    A stretch that ends no later on the clock than it starts ends on the next day.
+    """
+    later = 1 if each.ends <= each.starts else 0
+    return moment_on(day, each.starts, each.zone), moment_on(day + later, each.ends, each.zone)
+
+
+def _days_of(file: File, each: EachDay) -> Days:
+    """The days of a WANT for each day in this FILE, and where each OPTION counts.
+
+    The first instant of a day's stretch and the instant after its last come later from one
+    date to the next. So the dates whose stretch starts no earlier than the TRIP starts, and
+    ends no later than it ends, follow one another. The first of them is within two days of
+    the date on which the TRIP starts, and the last within three days of the date on which
+    it ends.
+    """
+    starts, ends = file.trip_start(), file.trip_end()
+    if starts is None or ends is None:
+        return Days(0, 0, {})
+
+    def near(moment: int) -> int:
+        try:
+            return day_of(moment, each.zone)
+        except Unwritable:
+            return day_of(moment, "UTC")
+
+    begins, closes = near(starts.at), near(ends.at)
+    first = next(
+        (
+            day
+            for day in range(begins - 2, begins + 3)
+            if (found := _stretch_or_none(each, day)) is not None and found[0] >= starts.at
+        ),
+        None,
+    )
+    last = next(
+        (
+            day
+            for day in range(closes + 1, closes - 4, -1)
+            if (found := _stretch_or_none(each, day)) is not None and found[1] <= ends.at
+        ),
+        None,
+    )
+    if first is None or last is None or last < first:
+        return Days(0, 0, {})
+    on: dict[str, int] = {}
+    for option in file.options:
+        day = _counts_on(file, each, option.id, starts.at, ends.at)
+        if day is not None and first <= day <= last:
+            on[option.id] = day
+    return Days(first, last - first + 1, on)
+
+
+def _counts_on(file: File, each: EachDay, option: str, starts: int, ends: int) -> int | None:
+    """The day on which an OPTION counts for a WANT for each day, or None where it counts on
+    none: every start that it can take lies within that day's stretch.
+
+    An OPTION with a fixed start can take that start, also one that a fixed end gives. One
+    with windows can take each start in one of them within the TRIP. One whose start the
+    planners choose freely can take each start within the TRIP. A start is no later than
+    the TRIP's end less the OPTION's shortest duration, and in a window also no later than
+    its latest end less that duration. An OPTION whose start nobody knows counts on no day.
+    """
+    start = file.start_given(option)
+    if start is None:
+        return None
+    duration = file.duration_given(option)
+    shortest = 0 if duration is None else duration.shortest
+    spans: list[tuple[int, int]] = []
+    if start.at is not None:
+        spans.append((start.at, start.at))
+    else:
+        for window in start.windows or (Window(),):
+            low = max(starts, window.earliest if window.earliest is not None else starts)
+            highs = [ends - shortest]
+            if window.latest is not None:
+                highs.append(window.latest)
+            if window.ends_by is not None:
+                highs.append(window.ends_by - shortest)
+            high = min(highs)
+            if low <= high:
+                spans.append((low, high))
+    found: set[int] = set()
+    for low, high in spans:
+        try:
+            near = day_of(low, each.zone)
+        except Unwritable:
+            return None
+        day = next(
+            (
+                day
+                for day in (near - 1, near)
+                if (stretch := _stretch_or_none(each, day)) is not None
+                and stretch[0] <= low
+                and high < stretch[1]
+            ),
+            None,
+        )
+        if day is None:
+            return None
+        found.add(day)
+    return found.pop() if len(found) == 1 else None
+
+
+def _stretch_or_none(each: EachDay, day: int) -> tuple[int, int] | None:
+    """The stretch of one day, or None where it is outside the years 0001 to 9999."""
+    try:
+        return stretch_of(each, day)
+    except Unwritable:
+        return None
+
+
+def moment_on(day: int, seconds: int, zone: str) -> int:
+    """The time at which the clocks of a zone show a time of day on a date.
+
+    ``day`` is the number of the date, as ``day_of`` gives it, and ``seconds`` the time of
+    day, as seconds after midnight. Where the clocks skip that time, it is read with the
+    offset that they had just before the skip. Where they show it twice, it is the first.
+    Raises Unwritable where the date, or the time in UTC, is outside the years 0001 to 9999.
+    """
+    try:
+        on = date.fromordinal(day)
+        at = datetime(on.year, on.month, on.day, tzinfo=_zone(zone)) + timedelta(seconds=seconds)
+        found = round((at - _EPOCH).total_seconds())
+    except ValueError, OverflowError:
+        raise Unwritable(
+            f"day {day} at {seconds} seconds is outside the years 0001 to 9999"
+        ) from None
+    if not _FIRST_TIME <= found <= _LAST_TIME:
+        raise Unwritable(f"day {day} at {seconds} seconds is outside the years 0001 to 9999")
+    return found
+
+
 def day_of(moment: int, zone: str) -> int:
     """The day that a time falls on, on the clocks of a time zone: its date, as a number.
 
@@ -1668,6 +1858,35 @@ def _zone_problem(text: str) -> str | None:
 @cache
 def _zone_names() -> frozenset[str]:
     return frozenset(resources.files("tzdata").joinpath("zones").read_text().split())
+
+
+def _on_the_clock(text: str) -> int:
+    """A time of day on a clock, such as 15:00, as seconds after midnight."""
+    hours, minutes = text.split(":")
+    return int(hours) * 3600 + int(minutes) * 60
+
+
+def _degree_seen(
+    where: str, each: shape.Delivered, for_each_day: set[str], problems: list[str]
+) -> Degree:
+    """What a plan of a choice delivered of one WANT, as the choice writes it.
+
+    A whole number is a DEGREE OF SATISFACTION. Text is a fraction, such as 60/7, and is for
+    a WANT for each day alone. Either lies from 0 to 10.
+    """
+    written = each["degree"]
+    if isinstance(written, int | float):
+        return int(written)  # a whole number can come as 2.0 from a document that is no text
+    top, bottom = str(written).split("/")
+    found = Fraction(int(top), int(bottom))
+    if found > 10:
+        problems.append(f"{where}: {written} is more than 10")
+    elif each["want"] not in for_each_day:
+        problems.append(
+            f"{where}: what a plan delivers of {each['want']} is a whole number: it is no WANT"
+            " for each day"
+        )
+    return found
 
 
 @cache
@@ -1945,6 +2164,7 @@ def load(document: object) -> File:
     way_ids = {way.id for way in ways}
 
     wants: list[Want] = []
+    each_day_at: list[str] = []  # where each WANT for each day is
     # The DEGREE OF WANT of each holder, by the WANT and the PERSON.
     degree_of: dict[tuple[str, str], int | str] = {}
     for index, want in enumerate(raw["wants"]):
@@ -1977,6 +2197,17 @@ def load(document: object) -> File:
         shares_with = tuple(asks.get("shares_with", ()))
         for person in shares_with:
             known(where, person, "PERSON", person_ids)
+        each_day = None
+        stretch = want.get("each_day")
+        if stretch is not None:
+            zone = stretch["time_zone"]
+            if is_a_time_zone(zone):
+                each_day = EachDay(
+                    _on_the_clock(stretch["from"]), _on_the_clock(stretch["until"]), zone
+                )
+            else:
+                problems.append(f"{where}: {zone} is not a time zone in the time-zone database")
+            each_day_at.append(where)
         wants.append(
             Want(
                 want["id"],
@@ -1989,9 +2220,11 @@ def load(document: object) -> File:
                 shares_with,
                 likes,
                 dislikes,
+                each_day,
             )
         )
     want_ids = {want.id for want in wants}
+    for_each_day = {want.id for want in wants if want.each_day is not None}
     not_delivered = {want.id for want in wants if not want.delivered}
     # A limit names a WANT of the FILE that an OPTION can deliver.
     for index, want in enumerate(wants):
@@ -2509,7 +2742,10 @@ def load(document: object) -> File:
                         problems.append(f"{where}/{side}: {want} is listed more than once")
                     # Only a choice that holds weighs the WANTs, as a ranking does.
                     held_by(f"{where}/{side}", person, want, holds)
-                delivers = tuple((each["want"], each["degree"]) for each in plan["delivers"])
+                delivers = tuple(
+                    (each["want"], _degree_seen(f"{where}/{side}", each, for_each_day, problems))
+                    for each in plan["delivers"]
+                )
                 sides.append(PlanSeen(tuple(plan["options"]), delivers))
             pair = frozenset(frozenset(plan.options) for plan in sides)
             if len(pair) < 2:
@@ -2538,6 +2774,14 @@ def load(document: object) -> File:
     ends = next((each.at for each in decisions if isinstance(each, TripEnd)), None)
     if starts is not None and ends is not None and ends < starts:
         problems.append("/decisions: the TRIP ends before it starts")
+    # A WANT for each day counts the days whose stretch lies within the TRIP.
+    for where in each_day_at:
+        missing = [what for what, at in (("starts", starts), ("ends", ends)) if at is None]
+        if missing:
+            problems.append(
+                f"{where}: a WANT for each day needs to know when the TRIP {' and '.join(missing)}:"
+                " no DECISION says so"
+            )
     if problems:
         raise FileError(problems)
     zone = next(iter([*zones, *clocks]), "UTC")
@@ -2656,6 +2900,13 @@ def _describe(error: ValidationError, shapes: dict[str, dict[str, object]]) -> s
 def _message(error: ValidationError, shapes: dict[str, dict[str, object]]) -> str:
     """What is wrong, in words. Text that a shape's pattern refuses gets that shape's examples,
     or its description where it has none: a pattern says little to a reader."""
+    if error.validator == "not" and error.validator_value == {
+        "required": ["itinerary", "each_day"]
+    }:
+        return (
+            "a WANT for each day is one that an OPTION can deliver: it asks nothing of the"
+            " whole ITINERARY"
+        )
     if error.validator == "pattern":
         for shape in shapes.values():
             if shape.get("pattern") == error.validator_value:

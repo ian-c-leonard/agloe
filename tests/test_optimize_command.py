@@ -166,6 +166,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "total": "670/9",
         "could_gain": [],
         "could_reach": [],
+        "days_without": [],
         "far_behind": [],
         "next": [club, shape["first"]["next"][1]],
         "fair": None,

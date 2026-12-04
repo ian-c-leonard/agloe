@@ -1,0 +1,3 @@
+FEASIBLE: this trip works.
+
+Nobody has to do anything.

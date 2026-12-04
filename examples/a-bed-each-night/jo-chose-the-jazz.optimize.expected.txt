@@ -1,0 +1,42 @@
+Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Jo: 62.1
+  in all: 62.1
+
+Days on which this plan is not known to deliver a WANT for each day that somebody likes:
+  Jo, a bed each night: Saturday 15 May 2027 and Sunday 16 May 2027
+
+Ranked 2nd: another plan can have a higher total, by 21.3 at most.
+  Jazz until dawn: Jo
+  SCOREs: Jo 43.1; in all 43.1
+
+Ranked 3rd: another plan can have a higher total, by 21.7 at most.
+  Friday night at the inn: Jo
+  The night boat to the island: Jo
+  Sunday night at the cottage: Jo
+  SCOREs: Jo 51.2; in all 51.2
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Friday 14 May 2027 (times in America/Chicago)
+  11:00 pm to 8:00 am on 15 May: Friday night at the inn, Jo
+
+Saturday 15 May 2027 (times in America/Chicago)
+  9:00 pm to 5:00 am on 16 May: Jazz until dawn, Jo
+
+The plan relies on these FACTs and DECISIONs:
+  inn-when: Friday night at the inn starts no earlier than 3:00 pm on Friday 14 May 2027 and no later than 11:00 pm
+  inn-length: Friday night at the inn takes 9 h
+  inn-arrival: nobody has to be at the city before Friday night at the inn starts
+  inn-is-booked-by-phone: nobody needs a right to take part in Friday night at the inn
+  inn-has-a-bed: Friday night at the inn SATISFIES a bed each night, 10 out of 10
+  jazz-time: Jazz until dawn starts at 9:00 pm on Saturday 15 May 2027
+  jazz-length: Jazz until dawn takes 8 h
+  jazz-arrival: nobody has to be at the city before Jazz until dawn starts
+  jazz-is-walk-in: nobody needs a right to take part in Jazz until dawn
+  jazz-plays-jazz: Jazz until dawn SATISFIES live jazz, 10 out of 10
+  trip-start: the TRIP starts at 12:00 pm on Friday 14 May 2027
+  trip-end: the TRIP ends at 2:00 pm on Monday 17 May 2027

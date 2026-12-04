@@ -1,0 +1,49 @@
+{
+  "persons": [
+    { "id": "jo", "name": "Jo" }
+  ],
+  "places": [
+    { "id": "city", "name": "the city" },
+    { "id": "island", "name": "the island" }
+  ],
+  "options": [
+    { "id": "inn-friday", "name": "Friday night at the inn", "place": "city" },
+    { "id": "night-boat", "name": "The night boat to the island", "from": "city", "to": "island" },
+    { "id": "cottage-sunday", "name": "Sunday night at the cottage", "place": "island" },
+    { "id": "jazz-until-dawn", "name": "Jazz until dawn", "place": "city" }
+  ],
+  "ways": [],
+  "wants": [
+    { "id": "bed", "name": "a bed each night", "each_day": { "from": "15:00", "until": "06:00", "time_zone": "America/Chicago" }, "holders": [{ "person": "jo", "degree": "like" }] },
+    { "id": "jazz", "name": "live jazz", "holders": [{ "person": "jo", "degree": "like" }] }
+  ],
+  "facts": [
+    { "id": "inn-when", "option": "inn-friday", "starts_within": [{ "earliest_start": "2027-05-14T15:00:00-05:00[America/Chicago]", "latest_start": "2027-05-14T23:00:00-05:00[America/Chicago]" }] },
+    { "id": "inn-length", "option": "inn-friday", "duration": "PT9H" },
+    { "id": "inn-arrival", "option": "inn-friday", "arrive_before_start": "PT0S" },
+    { "id": "inn-is-booked-by-phone", "option": "inn-friday", "needs_right": false },
+    { "id": "boat-time", "option": "night-boat", "starts_at": "2027-05-15T22:00:00-05:00[America/Chicago]" },
+    { "id": "boat-length", "option": "night-boat", "duration": "PT9H" },
+    { "id": "boat-arrival", "option": "night-boat", "arrive_before_start": "PT0S" },
+    { "id": "boat-is-walk-on", "option": "night-boat", "needs_right": false },
+    { "id": "cottage-when", "option": "cottage-sunday", "starts_within": [{ "earliest_start": "2027-05-16T15:00:00-05:00[America/Chicago]", "latest_start": "2027-05-16T23:00:00-05:00[America/Chicago]" }] },
+    { "id": "cottage-length", "option": "cottage-sunday", "duration": "PT12H" },
+    { "id": "cottage-arrival", "option": "cottage-sunday", "arrive_before_start": "PT0S" },
+    { "id": "cottage-is-booked-by-phone", "option": "cottage-sunday", "needs_right": false },
+    { "id": "inn-has-a-bed", "option": "inn-friday", "satisfies": { "want": "bed", "degree": 10 } },
+    { "id": "cottage-has-a-bed", "option": "cottage-sunday", "satisfies": { "want": "bed", "degree": 10 } },
+    { "id": "boat-has-cabins", "option": "night-boat", "satisfies": { "want": "bed", "degree": 7 } },
+    { "id": "jazz-time", "option": "jazz-until-dawn", "starts_at": "2027-05-15T21:00:00-05:00[America/Chicago]" },
+    { "id": "jazz-length", "option": "jazz-until-dawn", "duration": "PT8H" },
+    { "id": "jazz-arrival", "option": "jazz-until-dawn", "arrive_before_start": "PT0S" },
+    { "id": "jazz-is-walk-in", "option": "jazz-until-dawn", "needs_right": false },
+    { "id": "jazz-plays-jazz", "option": "jazz-until-dawn", "satisfies": { "want": "jazz", "degree": 10 } },
+    { "id": "every-bed", "complete": { "satisfies": "bed" } },
+    { "id": "every-jazz", "complete": { "satisfies": "jazz" } }
+  ],
+  "decisions": [
+    { "id": "trip-start", "trip_starts_at": "2027-05-14T12:00:00-05:00[America/Chicago]" },
+    { "id": "trip-end", "trip_ends_at": "2027-05-17T14:00:00-05:00[America/Chicago]" },
+    { "id": "jo-ranks", "person": "jo", "ranking": [["bed"], ["jazz"]] }
+  ]
+}
