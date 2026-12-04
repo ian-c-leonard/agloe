@@ -35,7 +35,7 @@ from agloe.reference import (
     groups_for_each_option,
     worst_case,
 )
-from agloe.weights import Holder, middle, shortfall
+from agloe.weights import Holder, middle, shortfall, to_the_millionth
 from tests.stories import (
     any_time,
     can,
@@ -265,7 +265,7 @@ def test_the_other_plans_come_by_their_worst_shortfalls() -> None:
     """After P come the club (Q), which P can beat by 43 1/3, and then the rooftop alone."""
     found = ranked(evening(ranks("sam", "blues", "pizza", "view")))
     assert [(plan.who, plan.shortfall) for plan in found.next] == [
-        (Q, Fraction(130, 3)),
+        (Q, to_the_millionth(Fraction(130, 3))),
         (((), ("sam",), ()), 45),
     ]
     # Where blues comes first and nothing more is said, the rooftop alone can lose by less than
@@ -432,7 +432,7 @@ def test_a_dislike_counts_against_a_plan() -> None:
     # Where heights weigh most, the rooftop scores -60, and the club 0. Where all three weigh
     # the same, the rooftop with the pizzeria scores 33 1/3 and the club 30. So the club comes
     # first, and the rooftop can beat it by 3 1/3 at most.
-    assert (found.who, found.sure, found.shortfall) == (Q, False, Fraction(10, 3))
+    assert (found.who, found.sure, found.shortfall) == (Q, False, to_the_millionth(Fraction(10, 3)))
     # With nothing said of heights at the pizzeria and the club, either might be high up:
     # only a plan with neither is sure to keep Sam low.
     found = ranked(evening(ranks("sam", "view", "blues", "pizza"), wants=wants))
@@ -553,7 +553,7 @@ def test_the_plan_shown_first_is_one_the_compiler_finds_works() -> None:
         every = plans_that_work(file)
         gives = {plan: delivered(file, *plan) for plan in every}
         least = min(shortfall(asked, gives[plan], list(gives.values())) for plan in every)
-        assert found.shortfall == least
+        assert found.shortfall == to_the_millionth(least)
         assert found.sure == (found.shortfall == 0)
     # Of the 200 TRIPs, 70 have a plan that works. In 64 the plan shown first is first for
     # sure, and in 6 another plan could beat it under some weights.
@@ -677,7 +677,7 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
         every = list(gives.values())
         same = optimizer.plan_order(file, expected.who, expected.keeps)[:3]
         tied = sum(
-            shortfall(asked, given, every) == expected.shortfall
+            to_the_millionth(shortfall(asked, given, every)) == expected.shortfall
             and optimizer.plan_order(file, *plan)[:3] == same
             for plan, given in gives.items()
         )

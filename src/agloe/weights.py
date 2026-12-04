@@ -21,6 +21,9 @@ is at least as good. What is left of the simplex has corners of its own, which
 
 Each PERSON's weights are their own, so the most that one plan can beat another by, over the
 weights that agree with everybody, is the sum over the PERSONs of the most for each.
+
+The OPTIMIZER compares worst shortfalls and totals to the millionth of a point, as
+``to_the_millionth`` rounds them: decision 0014.
 """
 
 from collections.abc import Mapping, Sequence
@@ -49,6 +52,12 @@ class Holder:
     ranking: tuple[tuple[str, ...], ...]
     signs: Mapping[str, int]
     choices: tuple[tuple[Mapping[str, Degree], Mapping[str, Degree]], ...] = ()
+
+
+def to_the_millionth(value: Fraction) -> Fraction:
+    """A worst shortfall or a total as the OPTIMIZER compares it: rounded to the nearest
+    millionth of a point, a half going to the even millionth."""
+    return round(value, 6)
 
 
 def corners(ranking: Sequence[Sequence[str]]) -> list[dict[str, Fraction]]:
@@ -275,19 +284,21 @@ def total(holders: Sequence[Holder], plan: Delivered) -> Fraction:
 def first(holders: Sequence[Holder], plans: Sequence[Delivered]) -> tuple[int, bool]:
     """The plan to show first, by its number in ``plans``, and whether it is first for sure.
 
-    It is the plan whose worst shortfall is smallest. Of two with the same, the one with the
-    higher total under the middle weights comes first, and of two with the same total too,
-    the one that comes first in ``plans``. It is first for sure where no agreeing set of
-    weights puts another plan above it.
+    It is the plan whose worst shortfall is smallest, to the millionth. Of two with the same,
+    the one with the higher total under the middle weights, to the millionth, comes first,
+    and of two with the same total too, the one that comes first in ``plans``. It is first
+    for sure where its worst shortfall comes to 0.
 
     A plan that is no worse than another under any agreeing set of weights, and better under
     some, has no larger worst shortfall, and a higher total under the middle weights: they
-    lie inside the sets that agree. So it comes before that plan.
+    lie inside the sets that agree. So it comes before that plan, unless both come to the
+    same millionth.
     """
     if not plans:
         raise ValueError("there is no plan to rank")
-    shortfalls = [shortfall(holders, plan, plans) for plan in plans]
+    shortfalls = [to_the_millionth(shortfall(holders, plan, plans)) for plan in plans]
     best = min(
-        range(len(plans)), key=lambda number: (shortfalls[number], -total(holders, plans[number]))
+        range(len(plans)),
+        key=lambda number: (shortfalls[number], -to_the_millionth(total(holders, plans[number]))),
     )
     return best, shortfalls[best] <= 0

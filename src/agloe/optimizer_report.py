@@ -146,8 +146,9 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
 def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
     """The OPTIMIZER's report as JSON.
 
-    ``first`` is about the plan shown first, or None where no plan works. Each SCORE, the
-    total and the worst shortfall are exact, as fractions written as text: "95", or "670/9".
+    ``first`` is about the plan shown first, or None where no plan works. Each SCORE and the
+    total are exact, as fractions written as text: "95", or "670/9". The worst shortfall is
+    the millionth it comes to, written the same way: "21666667/1000000".
     ``rival`` is the plan that can beat it by its worst shortfall, or None where it is first
     for sure: who takes part in which OPTION, and for each PERSON for whom it can be better,
     the OPTIONs that each plan has them in and the DEGREE OF SATISFACTION that each delivers

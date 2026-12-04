@@ -3,7 +3,17 @@
 from fractions import Fraction
 from random import Random
 
-from agloe.weights import Delivered, Holder, corners, first, middle, most_ahead, score, shortfall
+from agloe.weights import (
+    Delivered,
+    Holder,
+    corners,
+    first,
+    middle,
+    most_ahead,
+    score,
+    shortfall,
+    to_the_millionth,
+)
 
 
 def test_three_wants_ranked_one_after_another_have_three_corners() -> None:
@@ -120,6 +130,24 @@ def test_a_dislike_counts_against_the_plan_that_delivers_it() -> None:
 
 def test_two_plans_alike_for_everybody_leave_the_first_one_first() -> None:
     assert first(HOLDERS, [C, dict(C)]) == (0, True)
+
+
+def test_worst_shortfalls_and_totals_are_compared_to_the_millionth() -> None:
+    """Decision 0014: each is rounded to the nearest millionth of a point, a half going to
+    the even millionth."""
+    assert to_the_millionth(Fraction(65, 3)) == Fraction(21666667, 1000000)
+    assert to_the_millionth(Fraction(1, 2_000_000)) == 0
+    assert to_the_millionth(Fraction(3, 2_000_000)) == Fraction(2, 1_000_000)
+    assert to_the_millionth(Fraction(-1, 3_000_000)) == 0
+    # Sam likes blues. A mean over many days can deliver a little less than 9 of it: here a
+    # hundred-millionth less. That is a tenth of a millionth of a point, so the two plans tie,
+    # and the first of them comes first, for sure.
+    blues = Holder("sam", (("blues",),), {"blues": 1})
+    nine: Delivered = {"sam": {"blues": 9}}
+    nearly: Delivered = {"sam": {"blues": 9 - Fraction(1, 10**8)}}
+    assert shortfall([blues], nearly, [nine, nearly]) == Fraction(1, 10**7)
+    assert first([blues], [nearly, nine]) == (0, True)
+    assert first([blues], [nine, nearly]) == (0, True)
 
 
 def test_the_corners_find_the_most_that_any_agreeing_weights_give() -> None:
