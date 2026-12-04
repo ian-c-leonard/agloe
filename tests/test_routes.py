@@ -1,6 +1,7 @@
 """The routes between two PLACEs: which are worth trying, and what the search skips."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 from itertools import pairwise, product
 from random import Random
 from typing import Any
@@ -99,6 +100,28 @@ def test_a_way_both_ways_is_compared_in_the_direction_it_is_taken() -> None:
     assert names(routes(file, worst, "museum", "hall")) == [["path"]]
     assert names(routes(file, worst, "hall", "museum")) == [["path"]]
     assert names(routes(file, worst, "hall", "museum", thin=False)) == [["path"], ["shuttle"]]
+
+
+def test_worlds_whose_ways_take_as_long_share_their_routes() -> None:
+    """A check asks about many worlds. Where two have the same WAYs, each taking as long, the
+    routes between two PLACEs are worked out once for both. Where a WAY takes longer in one,
+    that world has its own."""
+    ways = [way("steady", "museum", "hall"), way("uneven", "museum", "hall")]
+    facts = [takes("steady", "PT10M"), takes_between("uneven", "PT5M", "PT20M")]
+    file = a_visit_then_a_show(ways, facts)
+    worst = worst_case(file)
+    found = Routes(file, worst).between("museum", "hall")
+    assert names(found) == [["steady"], ["uneven"]]
+    # The show needs a right in this world: that changes nothing about the WAYs.
+    other = replace(worst, needs_right=frozenset({"show"}))
+    assert other != worst
+    assert Routes(file, other).between("museum", "hall") is found
+    # At its longest the uneven WAY is never quicker.
+    longest = Routes(file, longest_case(file)).between("museum", "hall")
+    assert names(longest) == [["steady"]]
+    # Another FILE with the same WAYs has its own routes.
+    again = a_visit_then_a_show(ways, facts)
+    assert Routes(again, worst_case(again)).between("museum", "hall") is not found
 
 
 def test_the_plan_takes_the_way_listed_first_of_two_that_are_alike() -> None:
