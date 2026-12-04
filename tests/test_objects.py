@@ -39,6 +39,7 @@ from agloe.reference import (
     Unknown,
     Where,
     World,
+    as_well_as,
     best_case,
     best_cases,
     broken,
@@ -2608,24 +2609,34 @@ def carried_by_alex(things: Sequence[str], person: str = "alex") -> list[Documen
     return [{**has_object(person, thing), "id": f"{thing}-start"} for thing in things]
 
 
-def sets_tried_for(monkeypatch: pytest.MonkeyPatch, file: File) -> tuple[Report, int]:
-    """The COMPILER's report on a FILE, and how many sets of unknown FACTs it tried for it.
+def sets_tried_for(
+    monkeypatch: pytest.MonkeyPatch, file: File
+) -> tuple[Report, list[tuple[Unknown, ...]], int]:
+    """The COMPILER's report on a FILE, the sets of unknown FACTs it tried for it, and how
+    many times it asked about the upper bound of a set while it grew one.
 
     The reference checker's own search gives the same report.
     """
-    tried = 0
-    its_own = answers.with_these_at_best
+    tried: list[tuple[Unknown, ...]] = []
+    grown = 0
+    its_own, its_bound = answers.with_these_at_best, answers.as_well_as
 
     def counted(given: File, unknown: Iterable[Unknown]) -> World:
-        nonlocal tried
-        tried += 1
-        return its_own(given, unknown)
+        tried.append(tuple(unknown))
+        return its_own(given, tried[-1])
+
+    def bounded(given: File, unknown: Iterable[Unknown]) -> World:
+        nonlocal grown
+        grown += 1
+        return its_bound(given, unknown)
 
     monkeypatch.setattr(answers, "with_these_at_best", counted)
+    monkeypatch.setattr(answers, "as_well_as", bounded)
     found = compiler.check(file)
     monkeypatch.setattr(answers, "with_these_at_best", its_own)
+    monkeypatch.setattr(answers, "as_well_as", its_bound)
     assert answers.check(file) == found
-    return found, tried
+    return found, tried, grown
 
 
 def test_two_things_that_a_drive_might_take_along_are_explained_at_once(
@@ -2635,7 +2646,9 @@ def test_two_things_that_a_drive_might_take_along_are_explained_at_once(
     it does with them. Jo's errand at the hotel requires both an hour later. The trip works
     if the drive carries neither. The search knows before it tries a set that every set
     holds a FACT about what the drive does with each of the two: at its worst the drive
-    might take the thing along, because it requires it. So it tries no set of one FACT."""
+    might take the thing along, because it requires it. So it tries no set of one FACT. The
+    thirty-six sets of two such FACTs are more than it tries one by one: it learns from each
+    set that is not enough, and asks fewer than fifty questions in all."""
     options = [moves("drive", "hotel", "dunes"), stays("errand", "hotel")]
     facts = [*at("drive", 8, 0, "PT1H"), *at("errand", 9)]
     for thing in ("car", "trailer"):
@@ -2646,14 +2659,15 @@ def test_two_things_that_a_drive_might_take_along_are_explained_at_once(
     file = trip(
         ["alex", "jo"], ["hotel", "dunes"], options, facts, locks, objects=["car", "trailer"]
     )
-    found, tried = sets_tried_for(monkeypatch, file)
+    found, tried, grown = sets_tried_for(monkeypatch, file)
     assert asked(found) == [
         (
             Unknown("does not carry", "drive", about="car"),
             Unknown("does not carry", "drive", about="trailer"),
         )
     ]
-    assert tried == 21
+    assert min(len(each) for each in tried) == 2
+    assert len(tried) + grown < 50
 
 
 def test_a_visit_with_five_things_is_explained_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -2667,11 +2681,11 @@ def test_a_visit_with_five_things_is_explained_at_once(monkeypatch: pytest.Monke
     options, locks = [stays("visit", "museum")], [lock("visit", "alex")]
     file = trip(["alex"], ["museum"], options, facts, locks, objects=things)
     assert len(unknowns(file)) > 20
-    found, tried = sets_tried_for(monkeypatch, file)
+    found, tried, grown = sets_tried_for(monkeypatch, file)
     assert asked(found) == [
         tuple(Unknown("does not refuse", "visit", about=thing) for thing in things)
     ]
-    assert tried < 10
+    assert len(tried) + grown < 10
 
 
 def test_two_options_for_one_want_are_explained_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -2692,12 +2706,12 @@ def test_two_options_for_one_want_are_explained_at_once(monkeypatch: pytest.Monk
     options = [stays("matinee", "hall"), stays("evening", "hall")]
     wants = [must("show", "alex")]
     file = trip(["alex"], ["hall"], options, facts, [], wants=wants, objects=things)
-    found, tried = sets_tried_for(monkeypatch, file)
+    found, tried, grown = sets_tried_for(monkeypatch, file)
     assert asked(found) == [
         tuple(Unknown("does not refuse", show, about=thing) for thing in things)
         for show in ("matinee", "evening")
     ]
-    assert tried <= 16
+    assert len(tried) + grown <= 16
 
 
 def test_a_cloakroom_and_a_gallery_are_explained_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -2707,16 +2721,18 @@ def test_a_cloakroom_and_a_gallery_are_explained_at_once(monkeypatch: pytest.Mon
     the cloakroom can carry it, or the gallery does not refuse it: eighty-one cases. The
     search finds those four groups, each with the six FACTs about what the cloakroom does
     and the one about the gallery. Of the six, three say more than any other: that it keeps
-    the thing, hands it over or carries it. Handing over is not enough, so nothing that says
-    less is tried in its place. That leaves four FACTs to try in each group, and 256 sets,
-    where the sets of four FACTs are tens of thousands."""
+    the thing, hands it over or carries it. A set that says more is tried first, and where it
+    is not enough, nothing that says less in its place is tried. Of the 2,401 sets with a
+    FACT of each group, the search tries fewer than a hundred, and asks about the upper
+    bound fewer than 120 times as it learns from those that are not enough. The sets of four
+    FACTs are tens of thousands."""
     things = ["daypack", "camera", "stroller", "umbrella"]
     facts = [*at("cloakroom", 9), *at("gallery", 10), *carried_by_alex(things)]
     for thing in things:
         facts += lets_in(thing, "cloakroom")
     options = [stays("cloakroom", "museum"), stays("gallery", "museum")]
     file = trip(["alex"], ["museum"], options, facts, [lock("gallery", "alex")], objects=things)
-    found, tried = sets_tried_for(monkeypatch, file)
+    found, tried, grown = sets_tried_for(monkeypatch, file)
     either = [
         (
             Unknown("keeps", "cloakroom", about=thing),
@@ -2729,7 +2745,8 @@ def test_a_cloakroom_and_a_gallery_are_explained_at_once(monkeypatch: pytest.Mon
     assert {frozenset(named) for named in asked(found)} == {
         frozenset(chosen) for chosen in product(*either)
     }
-    assert tried == 256
+    assert len(tried) < 100
+    assert grown < 120
 
 
 def test_each_choice_of_new_things_has_its_own_facts_that_no_set_can_do_without(
@@ -2765,16 +2782,16 @@ def test_each_choice_of_new_things_has_its_own_facts_that_no_set_can_do_without(
     def another_for(person: str) -> Unknown:
         return Unknown("another option", want="music", person=person)
 
-    found, tried = sets_tried_for(monkeypatch, a_recital("alex"))
+    found, tried, grown = sets_tried_for(monkeypatch, a_recital("alex"))
     assert asked(found) == [
         (*not_required(things), another_for("alex")),
         (*not_refused(things), another_for("jo")),
     ]
-    assert tried < 10
+    assert len(tried) + grown < 10
     # The sets are listed in the order of their FACTs, whichever new thing each comes with.
     # Where Jo brings the five things, the set that comes first is the one with another
     # OPTION for Jo, though Alex is listed before Jo.
-    found, tried = sets_tried_for(monkeypatch, a_recital("jo"))
+    found, _, _ = sets_tried_for(monkeypatch, a_recital("jo"))
     assert asked(found) == [
         (*not_required(things), another_for("jo")),
         (*not_refused(things), another_for("alex")),
@@ -2783,9 +2800,9 @@ def test_each_choice_of_new_things_has_its_own_facts_that_no_set_can_do_without(
     # place, two FACTs are left to ask, and where Alex takes it, five. The report names the
     # smaller set, and the search tries no set of two FACTs for the choice that asks five.
     stated = [requires_object("recital", thing, False) for thing in things[:3]]
-    found, tried = sets_tried_for(monkeypatch, a_recital("alex", *stated))
+    found, tried, grown = sets_tried_for(monkeypatch, a_recital("alex", *stated))
     assert asked(found) == [(*not_required(things[3:]), another_for("alex"))]
-    assert tried < 10
+    assert len(tried) + grown < 10
 
 
 def test_a_hand_over_that_comes_later_puts_no_earlier_refusal_in_the_order() -> None:
@@ -3665,6 +3682,27 @@ def smallest_sets(file: File) -> list[tuple[Unknown, ...]]:
                         if not any(other in enough for other in said_with_less(some))
                     ]
     return []
+
+
+def test_what_works_where_a_set_turns_out_well_works_in_the_upper_bound_of_more() -> None:
+    """Whatever works where some unknown FACTs turn out well, and no two of them say different
+    things about one unknown, works in the upper bound where more of them do. Two of those
+    may say different things about one unknown."""
+    rng = Random(808)
+    checked = both = 0
+    for file in trips_with_objects(rng)[::4]:
+        every = [unknown for unknown in unknowns(file) if unknown.what not in NEW]
+        more = rng.sample(every, rng.randrange(len(every) + 1))
+        some: list[Unknown] = []
+        for unknown in more:
+            if rng.random() < 0.6 and one_way_each([*some, unknown]):
+                some.append(unknown)
+        if itineraries(file, with_these_at_best(file, some)):
+            checked += 1
+            both += not one_way_each(more)
+            assert itineraries(file, as_well_as(file, more))
+    assert checked > 40
+    assert both > 10
 
 
 def test_the_sets_named_for_objects_are_all_the_smallest_that_are_enough(

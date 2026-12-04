@@ -7,11 +7,11 @@ search is the reference checker's, which tries everything. The COMPILER passes i
 search instead, and the answers and the evidence are worked out here in either case.
 """
 
-from collections.abc import Callable, Container, Iterable, Iterator, Sequence, Set
+from collections.abc import Callable, Collection, Container, Iterable, Iterator, Sequence, Set
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from enum import Enum
-from itertools import chain, combinations
+from itertools import combinations, islice
 
 from agloe.file import (
     FIRST_TIME,
@@ -56,6 +56,7 @@ from agloe.reference import (
     World,
     any_works,
     arrived,
+    as_well_as,
     broken_as_listed,
     brought_in,
     can_work,
@@ -67,8 +68,8 @@ from agloe.reference import (
     just_before,
     longest_case,
     no_better_than,
-    one_way_each,
     places_taken,
+    said_about,
     shared_way_to_pay,
     taking_a_place,
     unknowns,
@@ -1343,17 +1344,9 @@ def _missing(file: File, works: Works, shown: Shown) -> tuple[tuple[Missing, ...
     is listed only where "this OPTION does not keep the OBJECT" is not enough in its place:
     the second is true of more FILEs. "This OPTION carries the OBJECT" is the same.
 
-    Not every set is tried. Take two sets that differ in one FACT about what an OPTION does
-    with an OBJECT, where one FACT says more than the other: whatever turns out, the one
-    that says more leaves the other true. Every way the set that says more can turn out is
-    a way the other set can turn out. A set is enough where a plan holds whichever way it
-    turns out, so where the set that says more is not enough, the other is not either. The
-    sets are made one at a time, and each comes after every set that says more than it in
-    one place: ``_with_enough_of_each`` keeps to the order of the FACTs it is given, and
-    the FACTs that say most are given first. So a set is tried only where each of those
-    sets was enough. The sets that were enough are kept once, as they were before there
-    was this short cut, and nothing else is kept. This only saves work: a FILE that says
-    little about its OBJECTs has six unknown FACTs about each thing that an OPTION does.
+    The sets are not tried one by one in order of size: ``_EnoughSets`` learns from each
+    set that is not enough which FACTs every set that is enough holds one of, and tries the
+    smallest set that has one of each.
     """
     every = unknowns(file)
     new = ("another option", "another transfer")
@@ -1379,43 +1372,24 @@ def _missing(file: File, works: Works, shown: Shown) -> tuple[tuple[Missing, ...
                 alone_in_one = (unknown for group in groups if len(group) == 1 for unknown in group)
                 several = [(group, 1) for group in groups if len(group) > 1]
                 asked.append((by_a_lock.union(alone_in_one), [*at_least_by_a_lock, *several]))
-            fewest = [len(held) + sum(number for _, number in groups) for held, groups in asked]
-            for size in range(min(fewest, default=0), len(facts) + 1 if those else 0):
+            searches = [
+                _EnoughSets(file, works, some, held, groups, facts)
+                for some, (held, groups) in zip(those, asked, strict=True)
+            ]
+            sizes = [search.fewest() for search in searches]
+            size = min((each for each in sizes if each is not None), default=None)
+            if size is not None:
                 # The sets of this size that are enough, each with where a report lists it:
-                # in the order of its FACTs, as if every set had been tried, and then in
-                # the order of the new things.
-                # They are kept by the new things and the FACTs, so that the same collection
-                # tells whether a set that says more was enough.
-                found: dict[
-                    tuple[int, frozenset[Unknown]], tuple[list[int], tuple[Unknown, ...]]
-                ] = {}
-                for number, (some, (in_every_set, at_least)) in enumerate(
-                    zip(those, asked, strict=True)
-                ):
-                    if size < fewest[number]:
+                # in the order of its FACTs, and then in the order of the new things.
+                found: list[tuple[list[int], int, tuple[Unknown, ...]]] = []
+                for number, (some, search) in enumerate(zip(those, searches, strict=True)):
+                    if sizes[number] != size:
                         continue
-                    # The FACTs that say most come first. Then a set comes only after each
-                    # set that says more than it in one place.
-                    others = sorted(
-                        (unknown for unknown in facts if unknown not in in_every_set),
-                        key=lambda unknown: len(_more_than(unknown.what)),
-                    )
-                    for more in _with_enough_of_each(others, at_least, size - len(in_every_set)):
-                        stated = sorted((*in_every_set, *more), key=place.__getitem__)
-                        if not one_way_each(stated):
-                            continue
-                        if not all(
-                            (number, stronger) in found for stronger in _saying_more(stated, place)
-                        ) or not works(file, with_these_at_best(file, (*stated, *some))):
-                            continue
-                        listed = [place[fact] for fact in stated]
-                        found[number, frozenset(stated)] = (listed, (*stated, *some))
-                enough = [
-                    named
-                    for _, (_, named) in sorted(
-                        found.items(), key=lambda each: (each[1][0], each[0][0])
-                    )
-                ]
+                    for stated in search.every_set(size):
+                        listed = sorted(place[fact] for fact in stated)
+                        named = (*sorted(stated, key=place.__getitem__), *some)
+                        found.append((listed, number, named))
+                enough = [named for _, _, named in sorted(found, key=lambda each: each[:2])]
                 if enough:
                     alone = count + size == 1
                     return tuple(
@@ -1433,6 +1407,246 @@ def _missing(file: File, works: Works, shown: Shown) -> tuple[tuple[Missing, ...
                         for some in _worth_listing(enough)
                     )
     raise AssertionError("the best case works, so some unknown FACTs make it work")
+
+
+class _EnoughSets:
+    """The smallest sets of unknown FACTs that are enough with some new things.
+
+    ``held`` is what every such set holds, and each of ``groups`` gives FACTs of which it
+    holds at least so many. No two of ``groups`` share a FACT. The others come from
+    ``facts``. A set says one thing at most about each unknown: see ``one_way_each``.
+
+    Each set that is tried and is not enough teaches something. Whatever works for a set
+    works for every set that holds it: each FACT that turns out well makes the world no
+    worse. Whatever works for a set works for a set that says more than it about what an
+    OPTION does with an OBJECT, too: see ``_SAYS_MORE_THAN``. So every set that is enough
+    holds a FACT that is neither in the set that was not enough nor says less than one of
+    its FACTs. Those FACTs are a group that every set that is enough holds one FACT of. The
+    next set tried is a smallest one with a FACT from each such group and enough from each
+    of ``groups``. Where that set is enough, no smaller one can be. This is the method of
+    implicit hitting sets. A group with no FACT in it shows that no set is enough.
+
+    While there are few sets of a size, each is tried, and a set comes after each set that
+    says more than it in one place. A FILE that says little has hundreds of unknown FACTs,
+    and its sets of ten of them are too many to try. There, a set that is not enough is
+    first grown, one FACT after another, while nothing works in the upper bound where all of
+    them turn out well, and as far as it will go: ``as_well_as``. No set within it is
+    enough. The FACTs it could not take are a smaller group, which rules out many more sets.
+    Trying each set asks one question for each, and growing one asks as many as it takes:
+    ``_few`` weighs the two. Of the sets that might be tried, one that says most comes first,
+    so that each that says less than it is ruled out with it.
+    """
+
+    def __init__(
+        self,
+        file: File,
+        works: Works,
+        some: Sequence[Unknown],
+        held: Collection[Unknown],
+        groups: Sequence[tuple[frozenset[Unknown], int]],
+        facts: Sequence[Unknown],
+    ) -> None:
+        self.file, self.works, self.some, self.held = file, works, tuple(some), tuple(held)
+        # The FACTs a set can take beside those it holds: none that says something other
+        # than a FACT it holds about the same unknown.
+        taken = {said_about(each) for each in held} - {None}
+        self.facts = [
+            fact
+            for fact in facts
+            if fact not in self.held and (said_about(fact) is None or said_about(fact) not in taken)
+        ]
+        index = {fact: number for number, fact in enumerate(self.facts)}
+        self.groups = [
+            (tuple(sorted(index[fact] for fact in group if fact in index)), number)
+            for group, number in groups
+        ]
+        # For each FACT, the others that say something else about the same unknown, and
+        # those of them that say less.
+        alike: dict[object, list[int]] = {}
+        for number, fact in enumerate(self.facts):
+            if (about := said_about(fact)) is not None:
+                alike.setdefault(about, []).append(number)
+        self.rivals = {
+            number: frozenset(each for each in same if each != number)
+            for same in alike.values()
+            for number in same
+        }
+        self.weaker = {
+            number: frozenset(
+                other
+                for other in self.rivals.get(number, ())
+                if self.facts[other].what in _SAYS_MORE_THAN.get(fact.what, ())
+            )
+            for number, fact in enumerate(self.facts)
+        }
+        # How often a set was grown, and how many questions about the upper bound that took.
+        self.grown = self.asked = 0
+        # Each group of FACTs that every set that is enough holds one of.
+        self.cores: list[frozenset[int]] = []
+        self.tried: dict[frozenset[int], bool] = {}
+        self.least: int | None = None
+        self.none = False
+
+    def _enough(self, chosen: frozenset[int]) -> bool:
+        if chosen not in self.tried:
+            stated = (*self.held, *(self.facts[number] for number in sorted(chosen)), *self.some)
+            self.tried[chosen] = self.works(self.file, with_these_at_best(self.file, stated))
+        return self.tried[chosen]
+
+    def _bound_works(self, chosen: Iterable[int]) -> bool:
+        stated = (*self.held, *(self.facts[number] for number in sorted(chosen)), *self.some)
+        return self.works(self.file, as_well_as(self.file, stated))
+
+    def _learn(self, chosen: frozenset[int], grow: bool) -> None:
+        """Keep the FACTs that a set that is not enough leaves for a set that is enough.
+
+        Where ``grow`` is true, the set is grown first.
+        """
+        grown = set(chosen)
+        # Halves at a time: a half that keeps nothing working is taken whole, and a half
+        # that makes something work is split, down to the single FACTs that do.
+        to_try = [[number for number in range(len(self.facts)) if number not in grown]]
+        self.grown += grow
+        while grow and to_try:
+            part = to_try.pop()
+            self.asked += 1
+            if not self._bound_works((*grown, *part)):
+                grown.update(part)
+            elif len(part) > 1:
+                half = len(part) // 2
+                to_try += [part[half:], part[:half]]
+        weaker = frozenset[int]().union(*(self.weaker[number] for number in grown))
+        self.cores.append(frozenset(range(len(self.facts))) - grown - weaker)
+        self.none = not self.cores[-1]
+
+    def _few(self) -> int:
+        """How many sets of a size are few: no more than the questions that growing a set
+        takes, on average so far. Before any set is grown, it is the most that it can take."""
+        return self.asked // self.grown if self.grown else 2 * len(self.facts)
+
+    def _says_more(self, chosen: frozenset[int]) -> int:
+        return sum(len(_SAYS_MORE_THAN.get(self.facts[number].what, ())) for number in chosen)
+
+    def _enough_sets(self, size: int) -> Iterator[frozenset[int]]:
+        """Each set of so many FACTs that is enough, where none with fewer FACTs is."""
+        found: set[frozenset[int]] = set()
+        # The sets of this size that are left to try: all of them, or more than are few.
+        sets: list[frozenset[int]] = []
+        every, known = False, 0
+        while True:
+            sets = [
+                chosen
+                for chosen in sets
+                if chosen not in found and all(core & chosen for core in self.cores[known:])
+            ]
+            known = len(self.cores)
+            if not every and len(sets) <= self._few():
+                sets = list(islice(self._hitting(size, found), self._few() + 1))
+                every = len(sets) <= self._few()
+            if not sets:
+                return
+            # A set that says most comes first.
+            chosen = max(sets, key=self._says_more)
+            if self._enough(chosen):
+                found.add(chosen)
+                yield chosen
+            else:
+                self._learn(chosen, grow=not every)
+                if self.none:
+                    return
+
+    def fewest(self) -> int | None:
+        """How many FACTs the smallest sets that are enough hold, or None where none is."""
+        size = owed = sum(number for _, number in self.groups)
+        # A smallest set with a FACT of each group, and enough of each of ``groups``, has
+        # each of its FACTs for a group of its own, or for one of ``groups``. So where no
+        # set as large as that is left, none larger is.
+        while self.least is None and not self.none and size <= len(self.cores) + owed:
+            if next(self._enough_sets(size), None) is not None:
+                self.least = len(self.held) + size
+            size += 1
+        return self.least
+
+    def every_set(self, size: int) -> Iterator[tuple[Unknown, ...]]:
+        """Every set of so many FACTs that is enough. None is smaller."""
+        for chosen in self._enough_sets(size - len(self.held)):
+            yield (*self.held, *(self.facts[number] for number in sorted(chosen)))
+
+    def _hitting(self, size: int, found: Collection[frozenset[int]]) -> Iterator[frozenset[int]]:
+        """Sets of so many FACTs with one of each group and enough of each of ``groups``.
+
+        Where no set with fewer FACTs has all that, these are every such set. None in
+        ``found`` is given, and none that says two things about one unknown. Each set
+        comes once: where a choice is made among the FACTs of a group, the FACTs passed over
+        are left out of what follows it. The choices are kept in a list and not in calls
+        within calls, so a thousand of them go no deeper.
+        """
+        # Each entry: the FACTs chosen, those left out, the FACTs to choose among next, and
+        # which of them comes next. The FACTs to choose among are worked out when it is met.
+        stack: list[tuple[frozenset[int], frozenset[int], tuple[int, ...] | None, int]] = [
+            (frozenset(), frozenset(), None, 0)
+        ]
+        while stack:
+            chosen, out, pick, at = stack.pop()
+            if pick is None:
+                pick = self._choices(chosen, out, size)
+                if pick is None:
+                    continue
+                if not pick:
+                    if chosen not in found:
+                        yield chosen
+                    continue
+            if at < len(pick):
+                number = pick[at]
+                stack.append((chosen, out, pick, at + 1))
+                left_out = out.union(pick[:at], self.rivals.get(number, ()))
+                stack.append((chosen | {number}, left_out, None, 0))
+
+    def _choices(
+        self, chosen: frozenset[int], out: frozenset[int], size: int
+    ) -> tuple[int, ...] | None:
+        """The FACTs to choose one of next: those of the group that has the fewest left.
+
+        () where the set is whole, and None where no set of that size can follow from here.
+        """
+        left = size - len(chosen)
+        open_cores = [core - out for core in self.cores if not core & chosen]
+        short = [
+            (tuple(each for each in group if each not in out and each not in chosen), owed)
+            for group, number in self.groups
+            if (owed := number - len(chosen.intersection(group))) > 0
+        ]
+        if not open_cores and not short:
+            return () if left == 0 else None
+        if any(not core for core in open_cores) or any(len(group) < owed for group, owed in short):
+            return None
+        # Each FACT chosen from here on is of a group that is open: so many can follow at
+        # most. And so many at least.
+        if left > len(open_cores) + sum(owed for _, owed in short):
+            return None
+        if max(_apart(open_cores), _apart(open_cores, short)) > left:
+            return None
+        options = [tuple(sorted(core)) for core in open_cores] + [group for group, _ in short]
+        return min(options, key=len)
+
+
+def _apart(
+    cores: Sequence[frozenset[int]], groups: Sequence[tuple[tuple[int, ...], int]] = ()
+) -> int:
+    """How many FACTs a set holds at least, with one FACT of each of ``cores`` and so many of
+    each of ``groups``.
+
+    No two of ``groups`` share a FACT, so their numbers add up. So does each core that
+    shares nothing with them or with the cores counted before it: the cores are taken
+    greedily, the smallest first.
+    """
+    taken = set[int]().union(*(group for group, _ in groups))
+    count = sum(owed for _, owed in groups)
+    for core in sorted(cores, key=len):
+        if not core & taken:
+            taken |= core
+            count += 1
+    return count
 
 
 def _worth_listing(enough: Sequence[tuple[Unknown, ...]]) -> list[tuple[Unknown, ...]]:
@@ -1468,29 +1682,6 @@ _SAYS_MORE_THAN = {
     "keeps": ("does not carry",),
     "carries": ("does not keep",),
 }
-
-
-def _more_than(what: str) -> list[str]:
-    """Each unknown FACT about what an OPTION does with an OBJECT that says more than this.
-
-    A FACT that says more than another has fewer of these: whatever says more than it says
-    more than the other too.
-    """
-    return [more for more, less in _SAYS_MORE_THAN.items() if what in less]
-
-
-def _saying_more(
-    some: Sequence[Unknown], listed: Container[Unknown]
-) -> Iterator[frozenset[Unknown]]:
-    """The same set with a FACT that says more in the place of one of its FACTs, each way.
-
-    Only an unknown FACT of the FILE takes the place: ``listed`` holds those.
-    """
-    for asked in some:
-        for what in _more_than(asked.what):
-            more = replace(asked, what=what)
-            if more in listed:
-                yield frozenset(more if u == asked else u for u in some)
 
 
 def _to_bring(
@@ -1776,56 +1967,6 @@ def right_needed(file: File, cover: Cover) -> bool | None:
     return True if True in needs else None if None in needs else False
 
 
-def _with_enough_of_each(
-    facts: Sequence[Unknown], at_least: Sequence[tuple[frozenset[Unknown], int]], size: int
-) -> Iterator[tuple[Unknown, ...]]:
-    """Every way to pick so many FACTs with at least a stated number from each group.
-
-    No group shares a FACT with another. Only the picks that qualify are made: a pick takes
-    from a group no more than the later groups leave room for. So a FILE with many FACTs
-    outside the groups costs nothing for the sizes that the groups rule out.
-
-    The picks are made one at a time, and they keep to the order of ``facts``. Take a pick,
-    and put a FACT that comes earlier in ``facts`` in the place of one of its FACTs, from
-    the same group or, like it, from no group. That pick comes first. The groups are gone
-    through in their order, and then the FACTs of no group: what is picked from the first
-    counts most. From one group, the picks of one number of FACTs come in the order of
-    ``combinations``. The other pick takes as many from each group, takes the same from
-    every other group, and comes earlier among the picks of that number from that one.
-    """
-    grouped = frozenset[Unknown]().union(*(group for group, _ in at_least))
-    inside = [[fact for fact in facts if fact in group] for group, _ in at_least]
-    outside = [fact for fact in facts if fact not in grouped]
-    owed = [sum(number for _, number in at_least[index:]) for index in range(len(at_least) + 1)]
-
-    def from_part(index: int, left: int) -> Iterator[tuple[Unknown, ...]]:
-        """Each pick from one group, or from the FACTs of no group after the last one."""
-        if index == len(at_least):
-            return combinations(outside, left)
-        most = min(len(inside[index]), left - owed[index + 1])
-        counts = range(at_least[index][1], most + 1)
-        return chain.from_iterable(combinations(inside[index], count) for count in counts)
-
-    # One part after another, with no call inside a call: the picks so far, how many FACTs
-    # are still to pick after each, and what is still to try from each part.
-    picked: list[tuple[Unknown, ...]] = []
-    left = [size]
-    to_try = [from_part(0, size)]
-    while to_try:
-        chosen = next(to_try[-1], None)
-        if chosen is None:
-            to_try.pop()
-            left.pop()
-            if picked:
-                picked.pop()
-        elif len(to_try) > len(at_least):
-            yield tuple(fact for part in (*picked, chosen) for fact in part)
-        else:
-            picked.append(chosen)
-            left.append(left[-1] - len(chosen))
-            to_try.append(from_part(len(to_try), left[-1]))
-
-
 def _asked_by_a_lock(file: File) -> tuple[frozenset[Unknown], list[tuple[frozenset[Unknown], int]]]:
     """What the LOCKs ask of every set of unknown FACTs that is enough. It takes no search.
 
@@ -1914,14 +2055,16 @@ def _asked_of_objects(
     the bound. So every set that is enough holds one of their FACTs.
 
     The groups are found one after another. All the things that are left are tested
-    together. Where nothing works, they are taken out one at a time, in the FILE's order,
-    as long as nothing works without them. What stays is a group that nothing can leave,
-    and the search goes on with the things outside it. A group of one FACT is a FACT that
-    every set holds. Something works in the bound as it is: the search asks only about
-    new things that can be enough. So no group is empty.
+    together. Where nothing works, the fewest of them that leave nothing working are found
+    by halves: where one half of them is enough for that, the other is left out, and where
+    neither is, the fewest of each half are found with the other half. What stays is a
+    group that nothing can leave, and the search goes on with the things outside it. A
+    group of one FACT is a FACT that every set holds. Something works in the bound as it
+    is: the search asks only about new things that can be enough. So no group is empty.
 
     This only saves work. A FILE that says little about its OBJECTs has many unknown FACTs
-    about them, and the sets of a size are too many to try one by one.
+    about them, and the sets of a size are too many to try one by one. Finding a group by
+    halves asks about a few things at a time, and not about each thing in the FILE.
     """
     bound = no_better_than(file, some)
     kinds = {"does not require": "requires", "does not refuse": "refuses"}
@@ -1958,16 +2101,27 @@ def _asked_of_objects(
         )
         return not works(file, harder)
 
+    def needed(
+        kept: list[tuple[str, str, str]], tested: list[tuple[str, str, str]]
+    ) -> list[tuple[str, str, str]]:
+        """The fewest of ``tested`` that leave nothing working with ``kept``.
+
+        Something works with ``kept`` alone, and nothing with all of ``tested`` as well.
+        """
+        if len(tested) == 1:
+            return tested
+        first, second = tested[: len(tested) // 2], tested[len(tested) // 2 :]
+        if nothing_works([*kept, *first]):
+            return needed(kept, first)
+        if nothing_works([*kept, *second]):
+            return needed(kept, second)
+        from_second = needed([*kept, *first], second)
+        return [*needed([*kept, *from_second], first), *from_second]
+
     groups: list[frozenset[Unknown]] = []
     left = list(facts)
     while left and nothing_works(left):
-        group = left
-        for thing in left:
-            fewer = [each for each in group if each != thing]
-            if nothing_works(fewer):
-                group = fewer
-        if not group:
-            raise AssertionError("nothing works in the upper bound, so no set is enough")
+        group = needed([], left)
         groups.append(frozenset(unknown for thing in group for unknown in facts[thing]))
         left = [each for each in left if each not in group]
     return groups

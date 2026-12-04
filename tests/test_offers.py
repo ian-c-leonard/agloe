@@ -25,6 +25,7 @@ from agloe.reference import (
     broken,
     first_shown,
     longest_case,
+    one_way_each,
     with_no_offer,
     with_these_at_best,
     worst_case,
@@ -472,52 +473,74 @@ def test_a_shortage_among_many_locked_persons_takes_few_searches(
     assert calls < 20
 
 
-def test_only_the_sets_with_enough_of_each_group_are_made() -> None:
-    """The picks are those a search of every pick would keep, each made once."""
-    facts = [right("tour", f"person-{number}") for number in range(6)]
-    facts += [Unknown("start", "tour"), Unknown("cutoff", "tour")]
-    groups = [(frozenset(facts[:3]), 2), (frozenset(facts[3:5]), 1)]
-    for size in range(8):
-        made = list(answers._with_enough_of_each(facts, groups, size))  # pyright: ignore[reportPrivateUsage]
-        kept = [
-            pick
-            for pick in combinations(facts, size)
-            if all(len(group.intersection(pick)) >= number for group, number in groups)
+def sets_of(
+    facts: Sequence[Unknown],
+    groups: Sequence[tuple[frozenset[Unknown], int]] = (),
+    held: Sequence[Unknown] = (),
+) -> answers._EnoughSets:  # pyright: ignore[reportPrivateUsage]
+    """A search for the smallest sets among these FACTs, where nothing is ever enough.
+
+    Its groups of FACTs that every set holds one of are set by hand.
+    """
+
+    def never(file: File, world: World) -> bool:
+        return False
+
+    file = trip(["alex"], ["town"], [stays("tour", "town")], [], [])
+    return answers._EnoughSets(file, never, (), held, groups, facts)  # pyright: ignore[reportPrivateUsage]
+
+
+def test_the_smallest_sets_with_one_fact_of_each_group_are_each_made_once() -> None:
+    """The smallest sets made are those a search of every set would keep, each made once.
+
+    A set has one FACT at least of each group that every set holds one of, enough of each
+    group with a number, and says one thing at most about whether an OPTION SATISFIES a WANT.
+    A larger set is made only where it has all that too.
+    """
+    rng = Random(4)
+    facts = [right("tour", f"person-{number}") for number in range(5)]
+    facts += [
+        Unknown(what, "tour", want=want)
+        for want in ("view", "food")
+        for what in ("satisfies", "does not satisfy")
+    ]
+    for _ in range(60):
+        search = sets_of(facts, [(frozenset(facts[:3]), rng.randrange(3))])
+        search.cores = [
+            frozenset(rng.sample(range(len(facts)), rng.randrange(1, 4)))
+            for _ in range(rng.randrange(4))
         ]
-        assert len(made) == len(kept)
-        assert {frozenset(pick) for pick in made} == {frozenset(pick) for pick in kept}
-    assert list(answers._with_enough_of_each(facts, [], 2)) == list(combinations(facts, 2))  # pyright: ignore[reportPrivateUsage]
+        smallest = None
+        for size in range(len(facts) + 1):
+            made = list(search._hitting(size, ()))  # pyright: ignore[reportPrivateUsage]
+            kept = [
+                frozenset(pick)
+                for pick in combinations(range(len(facts)), size)
+                if all(core & set(pick) for core in search.cores)
+                and all(len(set(pick) & set(group)) >= number for group, number in search.groups)
+                and one_way_each(facts[number] for number in pick)
+            ]
+            assert len(made) == len(set(made))
+            if smallest is None:
+                assert set(made) == set(kept)
+                smallest = size if kept else None
+            else:
+                assert set(made) <= set(kept)
 
 
-def test_a_pick_comes_after_each_pick_with_an_earlier_fact_in_its_place() -> None:
-    """The picks keep to the order of the FACTs. Take a pick, and put a FACT that comes
-    earlier in the place of one of its FACTs, from the same group or, like it, from no group.
-    That pick was made before. The search for the sets of unknown FACTs counts on it: it
-    gives the FACTs that say most first, and tries a set only after each set that says more."""
-    facts = [right("tour", f"person-{number}") for number in range(6)]
-    facts += [Unknown("start", "tour"), Unknown("cutoff", "tour")]
-    groups = [(frozenset({facts[4], facts[0], facts[2]}), 1), (frozenset({facts[5], facts[1]}), 1)]
-    part = {fact: number for number, (group, _) in enumerate(groups) for fact in group}
-    compared = 0
-    for size in range(8):
-        made = [frozenset(pick) for pick in answers._with_enough_of_each(facts, groups, size)]  # pyright: ignore[reportPrivateUsage]
-        place = {pick: number for number, pick in enumerate(made)}
-        assert len(place) == len(made)
-        for pick in made:
-            for later in pick:
-                for earlier in facts[: facts.index(later)]:
-                    if earlier not in pick and part.get(earlier) == part.get(later):
-                        assert place[pick - {later} | {earlier}] < place[pick]
-                        compared += 1
-    assert compared > 300
+def test_a_fact_that_says_another_thing_than_one_held_is_never_taken() -> None:
+    held = Unknown("satisfies", "tour", want="view")
+    other = Unknown("does not satisfy", "tour", want="view")
+    search = sets_of([held, other, right("tour", "alex")], held=[held])
+    assert search.facts == [right("tour", "alex")]
 
 
 def test_a_thousand_groups_are_picked_from_without_going_deeper_each_time() -> None:
-    """A thousand LOCKed visits that each need one more right give one pick of a thousand FACTs."""
+    """1,200 LOCKed visits that each need one more right give one set of 1,200 FACTs."""
     rights = [right(f"visit-{number}", "alex") for number in range(1200)]
-    groups = [(frozenset({each}), 1) for each in rights]
-    picks = list(answers._with_enough_of_each(rights, groups, len(rights)))  # pyright: ignore[reportPrivateUsage]
-    assert [set(pick) for pick in picks] == [set(rights)]
+    search = sets_of(rights, [(frozenset({each}), 1) for each in rights])
+    picks = list(search._hitting(len(rights), ()))  # pyright: ignore[reportPrivateUsage]
+    assert picks == [frozenset(range(len(rights)))]
 
 
 def named(*names: str) -> list[Document]:
