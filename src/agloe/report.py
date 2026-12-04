@@ -820,16 +820,17 @@ class Clock:
         there = local(moment, self.zone)
         return f"{_DAYS[there.weekday()]} {there.day} {_MONTHS[there.month - 1]} {there.year}"
 
-    def time(self, moment: int, day: date | None = None) -> str:
+    def time(self, moment: int, day: date | None = None, offset: bool = True) -> str:
         """A time of day: 2:00 pm. The date is added when it is not the day given.
 
-        The year is added too when it is not that day's year.
+        The year is added too when it is not that day's year. Without ``offset``, the time
+        leaves out its offset from UTC, as the first of two times that give the same one.
         """
         there = local(moment, self.zone)
         seconds = f":{there.second:02d}" if there.second else ""
         half = "am" if there.hour < 12 else "pm"
         clock = f"{there.hour % 12 or 12}:{there.minute:02d}{seconds} {half}"
-        if self.offsets or comes_twice(moment, self.zone):
+        if offset and self.gives_offset(moment):
             clock += f" ({offset_from_utc(there.utcoffset() or timedelta())})"
         if day is None or there.date() == day:
             return clock
@@ -839,6 +840,21 @@ class Clock:
     def moment(self, moment: int) -> str:
         """A time with its day: 2:00 pm on Saturday 15 May 2027."""
         return f"{self.time(moment)} on {self.day_name(moment)}"
+
+    def gives_offset(self, moment: int) -> bool:
+        """Whether a time gives its offset from UTC."""
+        return self.offsets or comes_twice(moment, self.zone)
+
+    def steps(self, start: int, end: int | None, day: date | None) -> str:
+        """When a step of the plan on this day happens: 2:00 pm to 3:30 pm.
+
+        Where both times give the same offset from UTC, it follows the second only.
+        """
+        if end is None:
+            return f"{self.time(start)} to an unknown time"
+        same = local(start, self.zone).utcoffset() == local(end, self.zone).utcoffset()
+        once = same and self.gives_offset(start) and self.gives_offset(end)
+        return f"{self.time(start, offset=not once)} to {self.time(end, day)}"
 
 
 def offset_from_utc(ahead: timedelta) -> str:
@@ -1638,7 +1654,6 @@ def _feasible(file: File, clock: Clock, report: Report) -> list[str]:
         if clock.day(step.start) != day:
             day = clock.day(step.start)
             lines += ["", f"{clock.day_name(step.start)} (times in {file.zone})"]
-        end = "an unknown time" if step.end is None else clock.time(step.end, day)
         what = _name(file, step.option or step.way)
         if step.option is None:
             # A WAY can be taken both ways: the line says which.
@@ -1646,7 +1661,7 @@ def _feasible(file: File, clock: Clock, report: Report) -> list[str]:
             what += f", from {places[step.origin]} to {places[step.destination]}"
         # An OPTION can happen with nobody in it: then the line names nobody.
         who = f", {_people(file, step.persons)}" if step.persons else ""
-        lines.append(f"  {clock.time(step.start)} to {end}: {what}{who}")
+        lines.append(f"  {clock.steps(step.start, step.end, day)}: {what}{who}")
         lines += [f"    ! {mark}" for mark in marks.get(number, [])]
         for thing, person in step.handed:
             taker = _people(file, (person,))
