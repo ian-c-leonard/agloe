@@ -17,10 +17,12 @@ import { whoIsIn } from "./who.js";
 
 /**
  * For whom a WANT is a must, for whom a must-not, a like or a dislike, and who does not mind
- * it: its holders at 0. A like and a dislike are only ever on a WANT that an OPTION delivers.
+ * it: its holders at 0. A dislike is only ever on a WANT that an OPTION delivers, and so is a
+ * like, but for a WANT that sets a limit.
  * A WANT about where the TRIP ends says what it asks of those for whom it is a must: another
  * WANT can ask other PERSONs to end somewhere else. So does a WANT that sets a limit: it says
- * how many OPTIONs at most, and names the WANT that it counts, as the report does. A WANT to
+ * how many OPTIONs at most, and names the WANT that it counts, as the report does, and it says
+ * who would rather keep to that limit: those for whom it is a like. A WANT to
  * share says with whom those for whom it is a must share a place, and with whom those for whom
  * it is a must-not share none. Where such a WANT asks nothing of anybody, this says what it is
  * about, and then who does not mind.
@@ -35,8 +37,12 @@ function holdsOf(want, name, place, called) {
   if (want.at_most !== null) {
     const options = want.at_most.times === 1 ? "1 OPTION that SATISFIES" : `${want.at_most.times} OPTIONs that SATISFY`;
     const most = `take part in at most ${options} ${called(want.at_most.of)}${want.at_most.time_zone === null ? "" : ` on any one day, by the clocks of ${want.at_most.time_zone}`}`;
-    if (!want.musts.length) return `To ${most}: ${free}`;
-    return after(`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${most}.`);
+    const asks = [
+      ...(want.musts.length ? [`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${most}.`] : []),
+      ...(want.likes.length ? [`${listed(want.likes.map(name))} would rather ${want.likes.length > 1 ? "each " : ""}${most}.`] : []),
+    ];
+    if (!asks.length) return `To ${most}: ${free}`;
+    return after(asks.join(" "));
   }
   if (want.shares_with.length) {
     // It can name its own holders, and nobody shares with themselves. So two or more holders

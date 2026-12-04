@@ -3,6 +3,7 @@
   "first": {
     "sure": true,
     "shortfall": "0",
+    "keeps": [],
     "rival": null,
     "scores": [
       {
@@ -24,6 +25,7 @@
             ]
           }
         ],
+        "keeps": [],
         "shortfall": "130/3",
         "scores": [
           {
@@ -43,6 +45,7 @@
             ]
           }
         ],
+        "keeps": [],
         "shortfall": "130/3",
         "scores": [
           {

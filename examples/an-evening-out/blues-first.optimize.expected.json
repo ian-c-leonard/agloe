@@ -3,6 +3,7 @@
   "first": {
     "sure": false,
     "shortfall": "20",
+    "keeps": [],
     "rival": {
       "plan": [
         {
@@ -12,6 +13,7 @@
           ]
         }
       ],
+      "keeps": [],
       "questions": [
         {
           "person": "sam",
@@ -77,6 +79,7 @@
             ]
           }
         ],
+        "keeps": [],
         "shortfall": "130/3",
         "scores": [
           {
@@ -96,6 +99,7 @@
             ]
           }
         ],
+        "keeps": [],
         "shortfall": "45",
         "scores": [
           {

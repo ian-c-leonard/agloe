@@ -444,7 +444,7 @@ def with_choices(rng: Random, file: File) -> File:
     choices agree with each other. One choice in eight goes the other way, and can contradict.
     """
     try:
-        plans = plans_that_work(file)
+        plans = [who for who, _ in plans_that_work(file)]
     except TooLarge:
         return file
     if len(plans) < 2:
@@ -552,7 +552,9 @@ def test_the_solver_weighs_choices_on_evenings_as_the_reference_does() -> None:
         sizes = some_weights(rng, sam)
         made = (
             as_chosen(file, sam, sizes, [one, other], f"sam-chose-{number}", rng.random() < 0.05)
-            for number, (one, other) in enumerate(combinations(plans_that_work(file), 2))
+            for number, (one, other) in enumerate(
+                combinations([who for who, _ in plans_that_work(file)], 2)
+            )
             if rng.random() < 0.6
         )
         file = replace(file, choices=tuple(each for each in made if each is not None))

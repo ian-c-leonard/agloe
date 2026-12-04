@@ -125,7 +125,7 @@ def test_a_limit_is_a_must_not_for_nobody() -> None:
     never = at_most(2, "museum", "sam")
     never["holders"][0]["degree"] = -10
     assert refused(ALEX_WANTS_ONE, never) == (
-        "/wants/1/holders/0/degree: -10 is not one of [10, 0]",
+        "/wants/1/holders/0/degree: -10 is not one of [10, 'like', 0]",
     )
 
 

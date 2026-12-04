@@ -2,17 +2,18 @@
 
 The COMPILER answers whether any plan works. This tries every plan, keeps those that work and
 hold nothing needless, and finds the one to show first, as "How the OPTIMIZER ranks the plans
-that work" in spec/rules.md says. A plan is who takes part in which OPTION. Like the reference
-checker, it tries everything, so it is for small TRIPs: it defines the right ranking.
+that work" in spec/rules.md says. A plan is who takes part in which OPTION, and which of the
+limits that a PERSON likes it keeps for them. Like the reference checker, it tries everything,
+so it is for small TRIPs: it defines the right ranking.
 
 The weights come from ``weights``: every set that agrees with each PERSON's ranking counts,
 and everything is worked out in fractions.
 """
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from fractions import Fraction
-from itertools import product
+from itertools import combinations, product
 from math import prod
 
 from agloe import answers
@@ -39,6 +40,12 @@ from agloe.weights import (
 
 MOST_PLANS_TO_TRY = 65_536  # the most choices of who takes part that the OPTIMIZER tries
 
+# The limits that a plan keeps for a PERSON who likes them: each a WANT and the PERSON, in the
+# order in which ``liked_limits`` lists them.
+type Keeps = tuple[tuple[str, str], ...]
+# A plan: who takes part in which OPTION, and the limits it keeps for a PERSON who likes them.
+type Plan = tuple[Who, Keeps]
+
 
 class TooLarge(ValueError):
     """The TRIP has more choices of who takes part than the OPTIMIZER here tries."""
@@ -48,29 +55,32 @@ class TooLarge(ValueError):
 class Rival:
     """The plan that can beat the plan shown first by the most: by its worst shortfall.
 
-    ``who`` is the plan, as for ``Ranked``. ``closer`` names the PERSONs whose SCORE for it
-    can be above their SCORE for the plan shown first, under some set of weights that agrees
-    with them, in the FILE's order. For each of them, one question would settle the two plans.
+    ``who`` and ``keeps`` are the plan, as for ``Ranked``. ``closer`` names the PERSONs whose
+    SCORE for it can be above their SCORE for the plan shown first, under some set of weights
+    that agrees with them, in the FILE's order. For each of them, one question would settle
+    the two plans.
     """
 
     who: Who
     closer: tuple[str, ...]
+    keeps: Keeps = ()
 
 
 @dataclass(frozen=True)
 class Placed:
     """A plan in the OPTIMIZER's ranking.
 
-    ``who`` is the plan, as for ``Ranked``. ``shortfall`` is its worst shortfall, against
-    every plan that works. ``scores`` gives each PERSON's SCORE for it under the middle
-    weights, in the FILE's order of PERSONs, and ``far_behind`` names the PERSONs it leaves
-    far behind, in the same order.
+    ``who`` and ``keeps`` are the plan, as for ``Ranked``. ``shortfall`` is its worst
+    shortfall, against every plan that works. ``scores`` gives each PERSON's SCORE for it
+    under the middle weights, in the FILE's order of PERSONs, and ``far_behind`` names the
+    PERSONs it leaves far behind, in the same order.
     """
 
     who: Who
     shortfall: Fraction
     scores: tuple[tuple[str, Fraction], ...]
     far_behind: tuple[str, ...]
+    keeps: Keeps = ()
 
     @property
     def total(self) -> Fraction:
@@ -100,7 +110,8 @@ class Gain:
 class Ranked:
     """The plan that the OPTIMIZER shows first, with what it found on the way.
 
-    ``who`` is the plan: the PERSONs in each OPTION, in the FILE's order of OPTIONs. ``sure``
+    ``who`` is the plan: the PERSONs in each OPTION, in the FILE's order of OPTIONs. With it,
+    ``keeps`` names the limits that the plan keeps for a PERSON who likes them. ``sure``
     says whether it is first for sure: no set of weights that agrees with everybody gives
     another plan a higher total. ``shortfall`` is its worst shortfall: the most that another
     plan's total can be above its own. ``rival`` is the plan that can beat it by that much,
@@ -109,7 +120,8 @@ class Ranked:
     leaves far behind. ``unranked`` names the PERSONs who hold a WANT that they have not
     ranked, in the FILE's order, and ``contradicting`` those whose choices contradict each
     other or their ranking. ``report`` is the COMPILER's report on the plan: it shows the
-    ITINERARY with those PERSONs in those OPTIONs that "Which ITINERARY is shown" puts first.
+    ITINERARY with those PERSONs in those OPTIONs that "Which ITINERARY is shown" puts first,
+    with those limits as musts.
     ``next`` holds the plans ranked next, as many as were asked for. ``fair`` is the best plan
     that leaves nobody far behind, where this plan leaves somebody far behind and such a plan
     works, as ``fairer`` says. ``gains`` says what this plan could deliver more of, where
@@ -128,6 +140,7 @@ class Ranked:
     report: Report
     next: tuple[Placed, ...]
     fair: Placed | None
+    keeps: Keeps = ()
 
     @property
     def total(self) -> Fraction:
@@ -202,14 +215,16 @@ def unranked(file: File) -> tuple[str, ...]:
     )
 
 
-def delivered(file: File, who: Who) -> Delivered:
+def delivered(file: File, who: Who, keeps: Keeps = ()) -> Delivered:
     """What a plan delivers to each PERSON: a DEGREE OF SATISFACTION for each WANT they hold.
 
     It is the highest that a FACT states for an OPTION they take part in. Where no FACT says
     whether an OPTION SATISFIES the WANT, and the FILE does not state every OPTION that does,
     the plan counts what it is sure of: nothing for a must or a like, and 10 for a dislike or
-    a must-not. Every plan that works keeps each WANT about the whole ITINERARY: it delivers
-    10 to a holder for whom it is a must, and nothing to one for whom it is a must-not.
+    a must-not. Every plan that works keeps each WANT about the whole ITINERARY for a holder
+    for whom it is a must or a must-not: it delivers 10 to a holder for whom it is a must,
+    and nothing to one for whom it is a must-not. Of a limit that a PERSON likes, it delivers
+    10 where it is one of ``keeps``, and nothing where it is not.
     """
     found: dict[str, dict[str, int]] = {}
     for person in file.persons:
@@ -219,7 +234,8 @@ def delivered(file: File, who: Who) -> Delivered:
             if not sign:
                 continue
             if not want.delivered:
-                got[want.id] = 10 if sign > 0 else 0
+                kept = person.id not in want.likes or (want.id, person.id) in keeps
+                got[want.id] = 10 if sign > 0 and kept else 0
                 continue
             unknown = 0 if sign > 0 else 10
             closed = file.complete_for(want.id) is not None
@@ -274,8 +290,58 @@ def _degree(file: File, option: str, want: str, unknown: int) -> int:
     return stated.degree if isinstance(stated, Satisfies) else unknown
 
 
-def plans_that_work(file: File) -> list[Who]:
-    """Every plan that works in the worst case, in the order in which "plan order" puts them.
+def liked_limits(file: File) -> Keeps:
+    """Each limit that a PERSON likes: its WANT and the PERSON, in the FILE's order of WANTs,
+    and for one WANT in the FILE's order of PERSONs."""
+    return tuple(
+        (want.id, person.id)
+        for want in file.wants
+        if want.at_most is not None
+        for person in file.persons
+        if person.id in want.likes
+    )
+
+
+def keeping(file: File, keeps: Iterable[tuple[str, str]]) -> File:
+    """The FILE with each of these limits a must for the PERSON who likes it, and no like."""
+    asked = set(keeps)
+    if not asked:
+        return file
+    wants: list[Want] = []
+    for want in file.wants:
+        mine = [person for person in want.likes if (want.id, person) in asked]
+        if mine:
+            others = tuple(person for person in want.likes if person not in mine)
+            want = replace(want, musts=(*want.musts, *mine), likes=others)
+        wants.append(want)
+    return replace(file, wants=tuple(wants))
+
+
+def most_kept(file: File, kept: Callable[[Keeps], bool]) -> list[Keeps]:
+    """The limits that a plan with some PERSONs in some OPTIONs can keep for a PERSON who
+    likes them, as few sets as there are ways to keep as many as it can.
+
+    ``kept`` says whether an ITINERARY with those PERSONs in those OPTIONs works in the worst
+    case, with these limits as musts. Each set is kept so, and no set holds another. Where
+    those PERSONs in those OPTIONs work, there is one set at least, which may be empty. The
+    sets come in the order in which "plan order" puts the plans that keep them.
+    """
+    if not kept(()):
+        return []
+    each = tuple(pair for pair in liked_limits(file) if kept((pair,)))
+    if kept(each):
+        return [each]
+    found: list[Keeps] = []
+    for size in range(len(each) - 1, 0, -1):
+        for chosen in combinations(each, size):
+            if not any(set(chosen) <= set(other) for other in found) and kept(chosen):
+                found.append(chosen)
+    return sorted(found, key=lambda keeps: _keeps_order(file, keeps))
+
+
+def plans_that_work(file: File) -> list[Plan]:
+    """Every plan that works in the worst case and keeps each limit that a PERSON likes
+    wherever it can, in the order in which "plan order" puts them.
 
     It tries every choice of PERSONs for every OPTION that honors the LOCKs. It raises
     ``TooLarge`` where there are more than ``MOST_PLANS_TO_TRY`` of them.
@@ -285,23 +351,36 @@ def plans_that_work(file: File) -> list[Who]:
     if prod(len(each) for each in groups) > MOST_PLANS_TO_TRY:
         raise TooLarge("this TRIP has too many plans for the OPTIMIZER to try one by one")
     known = Routes(file, world)
-    found = [who for who in product(*groups) if works_with(file, world, who, known)]
-    return sorted(found, key=lambda who: plan_order(file, who))
+
+    def kept(who: Who) -> Callable[[Keeps], bool]:
+        return lambda keeps: works_with(keeping(file, keeps), world, who, known)
+
+    found = [(who, keeps) for who in product(*groups) for keeps in most_kept(file, kept(who))]
+    return sorted(found, key=lambda plan: plan_order(file, *plan))
 
 
-def plan_order(file: File, who: Who) -> tuple[int, int, list[int], list[list[int]]]:
+def plan_order(
+    file: File, who: Who, keeps: Keeps = ()
+) -> tuple[int, int, list[int], list[list[int]], list[int]]:
     """The order of plans with the same worst shortfall.
 
     PERSONs take part fewer times first, then fewer OPTIONs, then the OPTIONs listed first in
     the FILE, and then, going through those OPTIONs in the FILE's order, the PERSONs in each,
     as lists in the FILE's order of PERSONs. Python compares lists as the rules do: one
-    PERSON at a time, and a list that is the start of the other comes first.
+    PERSON at a time, and a list that is the start of the other comes first. Last, the plan
+    that keeps a limit that a PERSON likes and the other does not comes first, the first
+    such limit in the order of ``liked_limits`` deciding.
     """
     people = [person.id for person in file.persons]
     used = [index for index, persons in enumerate(who) if persons]
     taking_part = sum(len(persons) for persons in who)
     persons = [sorted(people.index(person) for person in who[index]) for index in used]
-    return (taking_part, len(used), used, persons)
+    return (taking_part, len(used), used, persons, _keeps_order(file, keeps))
+
+
+def _keeps_order(file: File, keeps: Keeps) -> list[int]:
+    """For each limit that a PERSON likes, in order, 0 where it is kept and 1 where it is not."""
+    return [0 if pair in keeps else 1 for pair in liked_limits(file)]
 
 
 def smaller(who: Who) -> list[Who]:
@@ -317,21 +396,25 @@ def smaller(who: Who) -> list[Who]:
 
 
 def needless(
-    holders: Sequence[Holder], who: Who, plans: Mapping[Who, Delivered], delivers: Delivered
+    holders: Sequence[Holder],
+    who: Who,
+    plans: Mapping[Who, Sequence[Delivered]],
+    delivers: Delivered,
 ) -> bool:
     """Whether a plan holds something needless.
 
     It does where a plan that works has one PERSON out of one of its OPTIONs, or one OPTION
     out of it, and no PERSON's SCORE is lower in it under any set of weights that agrees with
-    everybody. ``plans`` holds every plan that works, with what it delivers.
+    everybody. ``plans`` holds, for each choice of who takes part that works, what each plan
+    with it delivers. ``delivers`` is what the plan delivers.
     """
     for less in smaller(who):
-        other = plans.get(less)
-        if other is not None and all(
-            _never_lower(holder, other.get(holder.person, {}), delivers.get(holder.person, {}))
-            for holder in holders
-        ):
-            return True
+        for other in plans.get(less, ()):
+            if all(
+                _never_lower(holder, other.get(holder.person, {}), delivers.get(holder.person, {}))
+                for holder in holders
+            ):
+                return True
     return False
 
 
@@ -340,15 +423,19 @@ def _never_lower(holder: Holder, then: Mapping[str, int], now: Mapping[str, int]
     return shortfall([holder], {holder.person: then}, [{holder.person: now}]) <= 0
 
 
-def ranked_plans(file: File) -> list[Who]:
-    """The plans that the OPTIMIZER ranks: those that work and hold nothing needless.
+def ranked_plans(file: File) -> list[Plan]:
+    """The plans that the OPTIMIZER ranks: those that work, hold nothing needless and keep
+    each limit that a PERSON likes wherever they can.
 
     They come in the order in which "plan order" puts them.
     """
     every = plans_that_work(file)
     asked = holders(file)
-    delivers = {who: delivered(file, who) for who in every}
-    return [who for who in every if not needless(asked, who, delivers, delivers[who])]
+    delivers = {plan: delivered(file, *plan) for plan in every}
+    by_who: dict[Who, list[Delivered]] = {}
+    for (who, _), gives in delivers.items():
+        by_who.setdefault(who, []).append(gives)
+    return [plan for plan in every if not needless(asked, plan[0], by_who, delivers[plan])]
 
 
 def rank(file: File, plans: int = 3) -> Ranked | None:
@@ -360,17 +447,17 @@ def rank(file: File, plans: int = 3) -> Ranked | None:
     if not ranked:
         return None
     asked = holders(file)
-    found = [delivered(file, who) for who in ranked]
+    found = [delivered(file, *plan) for plan in ranked]
     shortfalls = [shortfall(asked, gives, found) for gives in found]
     totals = [total(asked, gives) for gives in found]
     # The smallest worst shortfall first, then the highest total under the middle weights.
     # Ties keep plan order: the sort is stable.
     order = sorted(range(len(ranked)), key=lambda index: (shortfalls[index], -totals[index]))
-    places = [placed(file, ranked[index], shortfalls[index]) for index in order]
+    places = [placed(file, *ranked[index], behind=shortfalls[index]) for index in order]
     best = order[0]
-    who, behind = ranked[best], shortfalls[best]
+    (who, keeps), behind = ranked[best], shortfalls[best]
     report = answers.check(
-        file,
+        keeping(file, keeps),
         shown=first_shown_with(who),
         works=lambda file, world: works_with(file, world, who),
     )
@@ -388,14 +475,14 @@ def rank(file: File, plans: int = 3) -> Ranked | None:
     return shown_first(file, report, places[0], rival, tuple(places[1:plans]), fair)
 
 
-def placed(file: File, who: Who, behind: Fraction) -> Placed:
+def placed(file: File, who: Who, keeps: Keeps = (), *, behind: Fraction) -> Placed:
     """A plan in the ranking, with this worst shortfall."""
-    gives = delivered(file, who)
+    gives = delivered(file, who, keeps)
     asked = holders(file)
     scores = tuple(
         (holder.person, score(holder, middle_of(holder), gives[holder.person])) for holder in asked
     )
-    return Placed(who, behind, scores, far_behind(asked, dict(scores)))
+    return Placed(who, behind, scores, far_behind(asked, dict(scores)), keeps)
 
 
 def far_behind(asked: Sequence[Holder], scores: Mapping[str, Fraction]) -> tuple[str, ...]:
@@ -431,7 +518,7 @@ def shown_first(
     file: File,
     report: Report,
     first: Placed,
-    rival: Who | None,
+    rival: Plan | None,
     ranked_next: tuple[Placed, ...] = (),
     fair: Placed | None = None,
 ) -> Ranked:
@@ -442,13 +529,13 @@ def shown_first(
     beaten_by = None
     if rival is not None:
         asked = holders(file)
-        gives, theirs = delivered(file, first.who), delivered(file, rival)
+        gives, theirs = delivered(file, first.who, first.keeps), delivered(file, *rival)
         closer = tuple(
             holder.person
             for holder in asked
             if most_ahead(holder, theirs[holder.person], gives[holder.person]) > 0
         )
-        beaten_by = Rival(rival, closer)
+        beaten_by = Rival(rival[0], closer, rival[1])
     return Ranked(
         first.who,
         first.shortfall <= 0,
@@ -462,4 +549,5 @@ def shown_first(
         report,
         ranked_next,
         fair,
+        first.keeps,
     )

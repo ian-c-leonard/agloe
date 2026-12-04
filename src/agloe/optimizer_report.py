@@ -13,7 +13,7 @@ from agloe import report
 from agloe.answers import Report
 from agloe.file import File
 from agloe.names import to_show
-from agloe.optimizer import Placed, Ranked, delivered, holders
+from agloe.optimizer import Keeps, Placed, Plan, Ranked, delivered, holders
 from agloe.reference import Who
 
 
@@ -41,6 +41,8 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
         *(f"  {names[person]}: {points(score)}" for person, score in ranked.scores),
         f"  in all: {points(ranked.total)}",
     ]
+    if ranked.keeps:
+        lines += ["", "This plan keeps limits that a PERSON likes:", *_kept(file, ranked.keeps)]
     if ranked.gains:
         reach = "; ".join(
             f"{names[person]} {points(score)}" for person, score in ranked.could_reach
@@ -55,7 +57,7 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
         lines += ["", _left_behind(file, ranked.far_behind, "This plan")]
     if ranked.rival is not None:
         lines += ["", f"The plan that can beat it by {points(ranked.shortfall)}:"]
-        lines += _plan(file, ranked.rival.who)
+        lines += _plan(file, ranked.rival.who, ranked.rival.keeps)
         for person, shown, other in _questions(file, ranked):
             lines += [
                 "",
@@ -67,13 +69,13 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
     for place, plan in enumerate(ranked.next, 2):
         lines += ["", f"Ranked {_ordinal(place)}: {_behind(plan.shortfall)}", *_placed(file, plan)]
     if ranked.far_behind:
-        listed = [plan.who for plan in ranked.next]
+        listed = [(plan.who, plan.keeps) for plan in ranked.next]
         behind = _listed([names[person] for person in ranked.far_behind])
         fairer = f"leaves nobody far behind and gives {behind} a higher SCORE"
         if ranked.fair is None:
             lines += ["", f"No plan that works {fairer}."]
-        elif ranked.fair.who in listed:
-            place = _ordinal(listed.index(ranked.fair.who) + 2)
+        elif (fair := (ranked.fair.who, ranked.fair.keeps)) in listed:
+            place = _ordinal(listed.index(fair) + 2)
             lines += ["", f"The best plan that {fairer} is the one ranked {place}."]
         else:
             lines += [
@@ -127,6 +129,8 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
     for sure: who takes part in which OPTION, and for each PERSON for whom it can be better,
     the OPTIONs that each plan has them in and the DEGREE OF SATISFACTION that each delivers
     of each WANT they hold, where the two plans differ.
+    ``keeps`` lists the limits that the plan keeps for a PERSON who likes them, each a WANT
+    and the PERSON, as it does for each plan below.
     ``could_gain`` says what the plan could deliver more of, where nobody has said: for each
     PERSON and WANT, the OPTIONs that nobody has said about, whether one of them would have to
     SATISFY the WANT at 10 or none of them SATISFY it, and how much the PERSON's SCORE could
@@ -150,6 +154,7 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
         "first": {
             "sure": ranked.sure,
             "shortfall": str(ranked.shortfall),
+            "keeps": _keeps_as_json(ranked.keeps),
             "rival": None if ranked.rival is None else _rival_as_json(file, ranked),
             "scores": [{"person": person, "score": str(score)} for person, score in ranked.scores],
             "total": str(ranked.total),
@@ -182,23 +187,25 @@ def _rival_as_json(file: File, ranked: Ranked) -> dict[str, object]:
         raise ValueError("the plan shown first is first for sure")
     plan = _plan_as_json(file, ranked.rival.who)
     questions: list[dict[str, object]] = []
+    shown, rival = (ranked.who, ranked.keeps), (ranked.rival.who, ranked.rival.keeps)
     for person in ranked.rival.closer:
-        differ, sides = _sides(file, ranked.who, ranked.rival.who, person)
-        shown, other = (
+        differ, sides = _sides(file, shown, rival, person)
+        mine, other = (
             {
                 "options": options,
                 "delivers": [{"want": want, "degree": gives.get(want, 0)} for want in differ],
             }
             for options, gives in sides
         )
-        questions.append({"person": person, "shown": shown, "rival": other})
-    return {"plan": plan, "questions": questions}
+        questions.append({"person": person, "shown": mine, "rival": other})
+    return {"plan": plan, "keeps": _keeps_as_json(ranked.rival.keeps), "questions": questions}
 
 
 def _placed_as_json(file: File, plan: Placed) -> dict[str, object]:
     """A plan of the ranking, as JSON."""
     return {
         "plan": _plan_as_json(file, plan.who),
+        "keeps": _keeps_as_json(plan.keeps),
         "shortfall": str(plan.shortfall),
         "scores": [{"person": person, "score": str(score)} for person, score in plan.scores],
         "total": str(plan.total),
@@ -213,6 +220,11 @@ def _plan_as_json(file: File, who: Who) -> list[dict[str, object]]:
         for option, persons in zip(file.options, who, strict=True)
         if persons
     ]
+
+
+def _keeps_as_json(keeps: Keeps) -> list[dict[str, str]]:
+    """The limits that a plan keeps for a PERSON who likes them, as JSON."""
+    return [{"want": want, "person": person} for want, person in keeps]
 
 
 def _behind(shortfall: Fraction) -> str:
@@ -230,7 +242,7 @@ def _placed(file: File, plan: Placed) -> list[str]:
     names = to_show(file.persons, "and")
     scores = [f"{names[person]} {points(score)}" for person, score in plan.scores]
     lines = [
-        *_plan(file, plan.who),
+        *_plan(file, plan.who, plan.keeps),
         f"  SCOREs: {'; '.join([*scores, f'in all {points(plan.total)}'])}",
     ]
     if plan.far_behind:
@@ -255,8 +267,9 @@ def _ordinal(number: int) -> str:
     return f"{number}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th') }"
 
 
-def _plan(file: File, who: Who) -> list[str]:
-    """Who takes part in which OPTION of a plan, one OPTION to a line."""
+def _plan(file: File, who: Who, keeps: Keeps = ()) -> list[str]:
+    """Who takes part in which OPTION of a plan, one OPTION to a line, and then the limits it
+    keeps for a PERSON who likes them, one WANT to a line."""
     options = to_show(file.options)
     names = to_show(file.persons, "and")
     lines = [
@@ -264,7 +277,20 @@ def _plan(file: File, who: Who) -> list[str]:
         for option, persons in zip(file.options, who, strict=True)
         if persons
     ]
-    return lines or ["  nobody takes part in any OPTION"]
+    return (lines or ["  nobody takes part in any OPTION"]) + _kept(file, keeps)
+
+
+def _kept(file: File, keeps: Keeps) -> list[str]:
+    """The limits that a plan keeps for a PERSON who likes them, one WANT to a line, in the
+    FILE's order."""
+    wants = to_show(file.wants)
+    names = to_show(file.persons, "and")
+    lines: list[str] = []
+    for want in file.wants:
+        persons = [names[person] for each, person in keeps if each == want.id]
+        if persons:
+            lines.append(f"  {wants[want.id]}: kept for {_listed(persons)}")
+    return lines
 
 
 def _questions(file: File, ranked: Ranked) -> list[tuple[str, str, str]]:
@@ -280,8 +306,9 @@ def _questions(file: File, ranked: Ranked) -> list[tuple[str, str, str]]:
     wants = to_show(file.wants, "and")
     signs = {holder.person: holder.signs for holder in holders(file)}
     found: list[tuple[str, str, str]] = []
+    shown, rival = (ranked.who, ranked.keeps), (ranked.rival.who, ranked.rival.keeps)
     for person in ranked.rival.closer:
-        differ, sides = _sides(file, ranked.who, ranked.rival.who, person)
+        differ, sides = _sides(file, shown, rival, person)
         said: list[str] = []
         for taken, gives in sides:
             parts = [
@@ -318,7 +345,7 @@ def _gains(file: File, ranked: Ranked) -> list[str]:
 
 
 def _sides(
-    file: File, shown: Who, rival: Who, person: str
+    file: File, shown: Plan, rival: Plan, person: str
 ) -> tuple[list[str], list[tuple[list[str], Mapping[str, int]]]]:
     """The two plans for one PERSON alone.
 
@@ -333,9 +360,9 @@ def _sides(
                 for option, persons in zip(file.options, who, strict=True)
                 if person in persons
             ],
-            delivered(file, who)[person],
+            delivered(file, who, keeps)[person],
         )
-        for who in (shown, rival)
+        for who, keeps in (shown, rival)
     ]
     held = next(holder.signs for holder in holders(file) if holder.person == person)
     (_, mine), (_, theirs) = sides
