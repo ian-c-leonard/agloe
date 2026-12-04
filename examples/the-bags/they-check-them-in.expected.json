@@ -38,6 +38,8 @@
     },
     {
       "way": "cab-home",
+      "from": "denver",
+      "to": "home",
       "persons": [
         "alex"
       ],

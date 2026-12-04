@@ -2,7 +2,7 @@ FEASIBLE: this trip works.
 
 Friday 14 May 2027 (times in America/Chicago)
   7:00 pm to 8:30 pm: Dinner at the deep-dish place, Alex
-  8:30 pm to 8:45 pm: the walk between River North and the blues club, Alex
+  8:30 pm to 8:45 pm: the walk between River North and the blues club, from River North to the blues club, Alex
   9:00 pm to 11:00 pm: Blues show, Alex
 
 The plan relies on these FACTs, WANTs and DECISIONs:

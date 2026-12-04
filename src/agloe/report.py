@@ -159,6 +159,7 @@ def as_json(file: File, report: Report) -> dict[str, object]:
         out["itinerary"] = [
             {
                 ("way" if step.option is None else "option"): step.option or step.way,
+                **({} if step.option else {"from": step.origin, "to": step.destination}),
                 "persons": list(step.persons),
                 "start": written(step.start, file.zone),
                 "end": None if step.end is None else written(step.end, file.zone),
@@ -1604,6 +1605,10 @@ def _feasible(file: File, clock: Clock, report: Report) -> list[str]:
             lines += ["", f"{clock.day_name(step.start)} (times in {file.zone})"]
         end = "an unknown time" if step.end is None else clock.time(step.end, day)
         what = _name(file, step.option or step.way)
+        if step.option is None:
+            # A WAY can be taken both ways: the line says which.
+            places = _names(file.places)
+            what += f", from {places[step.origin]} to {places[step.destination]}"
         # An OPTION can happen with nobody in it: then the line names nobody.
         who = f", {_people(file, step.persons)}" if step.persons else ""
         lines.append(f"  {clock.time(step.start)} to {end}: {what}{who}")

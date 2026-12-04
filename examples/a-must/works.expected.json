@@ -11,6 +11,8 @@
     },
     {
       "way": "walk-to-club",
+      "from": "river-north",
+      "to": "blues-club",
       "persons": [
         "alex"
       ],

@@ -3,6 +3,8 @@
   "itinerary": [
     {
       "way": "walk",
+      "from": "hotel",
+      "to": "art-institute",
       "persons": [
         "alex"
       ],
@@ -11,6 +13,8 @@
     },
     {
       "way": "walk",
+      "from": "hotel",
+      "to": "art-institute",
       "persons": [
         "sam"
       ],

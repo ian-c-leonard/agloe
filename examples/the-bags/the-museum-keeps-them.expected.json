@@ -27,6 +27,8 @@
     },
     {
       "way": "blue-line",
+      "from": "art-institute",
+      "to": "ohare",
       "persons": [
         "sam"
       ],
@@ -35,6 +37,8 @@
     },
     {
       "way": "blue-line",
+      "from": "art-institute",
+      "to": "ohare",
       "persons": [
         "alex"
       ],

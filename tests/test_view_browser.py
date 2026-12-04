@@ -2190,7 +2190,7 @@ def test_pointing_ties_a_way_to_the_calendar_and_the_report(chromium: Browser) -
         row.hover()
         found = lit(page, ways=[walk], marks=[walk])
         assert found["rows"] == [
-            f"  11:30 am to 11:50 am: {walk}, Alex",
+            f"  11:30 am to 11:50 am: {walk}, from Willis Tower to Millennium Park, Alex",
             f"  walk-from-tower-length: {walk} takes 20 min",
         ]
         # Pointing at the step, or at the line of the FACT, lights up the WAY.
@@ -2236,7 +2236,10 @@ def test_a_way_that_somebody_takes_twice_is_tied_to_both_steps(
             "() => document.querySelectorAll('#calendar .mark.way.lit').length === 2"
         )
         found = lit(page, ways=["walk"])
-        assert [line.strip().split(": ")[1] for line in found["rows"][:2]] == ["walk, alex"] * 2
+        assert [line.strip().split(": ")[1] for line in found["rows"][:2]] == [
+            "walk, from hotel to pier, alex",
+            "walk, from pier to hotel, alex",
+        ]
         # Pointing at one of the steps lights up the WAY, and not the other step.
         walks.first.hover()
         page.wait_for_function(

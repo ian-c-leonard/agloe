@@ -176,21 +176,36 @@ def a_walk_to_dinner(*facts: dict[str, object]) -> File:
 
 
 def test_a_plan_shows_the_ways_people_take() -> None:
-    """In words, Alex and Sam share a line for the walk. As JSON, each one's walk is a step."""
+    """In words, Alex and Sam share a line for the walk. As JSON, each one's walk is a step.
+    Both say which way the walk is taken: it goes both ways."""
     file = a_walk_to_dinner(takes_between("walk", "PT10M", "PT20M"))
     found = compiler.check(file)
     words = report.as_text(file, found).splitlines()
     assert words[2:6] == [
         "Saturday 15 May 2027 (times in America/Chicago)",
         "  6:00 pm to 6:30 pm: drink, alex and sam",
-        "  6:30 pm to 6:50 pm: walk, alex and sam",
+        "  6:30 pm to 6:50 pm: walk, from hotel to restaurant, alex and sam",
         "  7:00 pm to 9:00 pm: dinner, alex and sam",
     ]
     assert "  walk-length: walk takes between 10 min and 20 min" in words
     assert report.as_json(file, found)["itinerary"] == [
         {"option": "drink", "persons": ["alex", "sam"], "start": at(18), "end": at(18, 30)},
-        {"way": "walk", "persons": ["alex"], "start": at(18, 30), "end": at(18, 50)},
-        {"way": "walk", "persons": ["sam"], "start": at(18, 30), "end": at(18, 50)},
+        {
+            "way": "walk",
+            "from": "hotel",
+            "to": "restaurant",
+            "persons": ["alex"],
+            "start": at(18, 30),
+            "end": at(18, 50),
+        },
+        {
+            "way": "walk",
+            "from": "hotel",
+            "to": "restaurant",
+            "persons": ["sam"],
+            "start": at(18, 30),
+            "end": at(18, 50),
+        },
         {"option": "dinner", "persons": ["alex", "sam"], "start": at(19), "end": at(21)},
     ]
 
@@ -312,7 +327,7 @@ def test_a_warning_is_printed_under_the_step_it_is_about() -> None:
     ]
     assert report.as_text(file, found).splitlines()[3:9] == [
         "  9:00 am to 9:30 am: visit, alex",
-        "  9:30 am to 10:00 am: walk, alex",
+        "  9:30 am to 10:00 am: walk, from gallery to pier, alex",
         "    ! alex would still be busy for 1 h when this starts.",
         "  10:30 am to 11:30 am: dinner, alex",
         "",
@@ -383,7 +398,7 @@ def test_the_same_way_taken_twice_has_a_line_each_time() -> None:
     )
     assert report.as_text(file, compiler.check(file)).splitlines()[3:6] == [
         "  7:00 pm to 9:00 pm: dinner, alex and sam",
-        "  9:00 pm to 9:20 pm: walk, alex and sam",
+        "  9:00 pm to 9:20 pm: walk, from restaurant to hotel, alex and sam",
         "  9:30 pm to 10:00 pm: nightcap, alex and sam",
     ]
     earlier = [starts_at("nightcap", 18), lasts("nightcap", "PT30M"), starts_at("dinner", 19)]
@@ -404,8 +419,8 @@ def test_the_same_way_taken_twice_has_a_line_each_time() -> None:
     )
     lines = report.as_text(there_and_back, compiler.check(there_and_back)).splitlines()
     assert [line for line in lines if ": walk, " in line] == [
-        "  6:30 pm to 6:50 pm: walk, alex and sam",
-        "  9:00 pm to 9:20 pm: walk, alex and sam",
+        "  6:30 pm to 6:50 pm: walk, from hotel to restaurant, alex and sam",
+        "  9:00 pm to 9:20 pm: walk, from restaurant to hotel, alex and sam",
     ]
 
 
@@ -461,9 +476,9 @@ def test_the_plan_in_words_keeps_every_step_in_its_order() -> None:
     found = compiler.check(file)
     assert report.as_text(file, found).splitlines()[3:8] == [
         "  8:00 am to 9:00 am: first, alex",
-        "  9:00 am to 9:00 am: ab, alex",
+        "  9:00 am to 9:00 am: ab, from a to b, alex",
         "  9:00 am to 9:00 am: ride, alex",
-        "  9:00 am to 9:00 am: ab, alex",
+        "  9:00 am to 9:00 am: ab, from a to b, alex",
         "  9:00 am to 10:00 am: last, alex",
     ]
     assert works_as_listed(file, worst_case(file), tuple(report.together(found.itinerary)))
@@ -510,7 +525,7 @@ def test_a_warning_names_together_the_persons_who_share_a_line() -> None:
         (2, ("sam",)),
     ]
     assert report.as_text(file, found).splitlines()[4:6] == [
-        "  6:30 pm to 6:50 pm: walk, alex and sam",
+        "  6:30 pm to 6:50 pm: walk, from hotel to restaurant, alex and sam",
         "    ! alex and sam would still be busy for 20 min when this starts.",
     ]
 
@@ -547,11 +562,11 @@ def test_warnings_on_two_lines_of_the_plan_stay_apart() -> None:
     ]
     assert marked == [
         (
-            "6:30 pm to 6:50 pm: walk, alex",
+            "6:30 pm to 6:50 pm: walk, from hotel to restaurant, alex",
             "! alex would still be busy for 20 min when this starts.",
         ),
         (
-            "6:30 pm to 6:50 pm: stroll, sam",
+            "6:30 pm to 6:50 pm: stroll, from bar to restaurant, sam",
             "! sam would still be busy for 20 min when this starts.",
         ),
     ]
@@ -591,7 +606,7 @@ def test_a_warning_sits_under_the_right_one_of_two_lines_that_read_the_same() ->
         [way("ab", "a", "b")],
     )
     words = report.as_text(file, compiler.check(file)).splitlines()
-    assert words[4] == words[6] == "  9:00 am to 9:00 am: ab, alex"
+    assert words[4] == words[6] == "  9:00 am to 9:00 am: ab, from a to b, alex"
     assert not words[5].startswith("    ! ")
     assert words[7] == "    ! alex would still be busy for 1 min when this starts."
 
@@ -645,7 +660,7 @@ def test_a_warning_names_only_the_persons_in_trouble_on_a_shared_line() -> None:
         [way_between("walk", "hotel", "restaurant")],
     )
     assert report.as_text(file, compiler.check(file)).splitlines()[5:8] == [
-        "  6:30 pm to 6:50 pm: walk, alex and sam",
+        "  6:30 pm to 6:50 pm: walk, from hotel to restaurant, alex and sam",
         "    ! sam would still be busy for 20 min when this starts.",
         "  7:00 pm to 9:00 pm: dinner, alex and sam",
     ]
@@ -688,7 +703,7 @@ def test_a_warning_follows_the_order_the_plan_shows() -> None:
     assert report.as_text(file, compiler.check(file)).splitlines()[2:10] == [
         "Friday 31 December 2027 (times in America/Chicago)",
         "  11:59:59 pm to 11:59:59 pm: back, Sam",
-        "  11:59:59 pm to 11:59:59 pm: ab, Sam",
+        "  11:59:59 pm to 11:59:59 pm: ab, from a to b, Sam",
         "    ! Sam would still be busy for 1 min when this starts.",
         "",
         "Saturday 1 January 2028 (times in America/Chicago)",
@@ -882,7 +897,7 @@ def test_a_warning_falls_under_the_day_it_is_about() -> None:
     marks = [number for number, line in enumerate(words) if line.startswith("    ! ")]
     assert len(marks) == 1
     assert saturday < sunday < marks[0]
-    assert words[marks[0] - 1] == "  9:00 am to 9:20 am: walk, Alex"
+    assert words[marks[0] - 1] == "  9:00 am to 9:20 am: walk, from the hotel to the pier, Alex"
 
 
 class _Input:

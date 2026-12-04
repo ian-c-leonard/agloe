@@ -14,6 +14,8 @@
     },
     {
       "way": "walk-from-tower",
+      "from": "willis-tower",
+      "to": "park",
       "persons": [
         "alex"
       ],

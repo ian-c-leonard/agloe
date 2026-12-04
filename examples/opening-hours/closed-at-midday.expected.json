@@ -11,6 +11,8 @@
     },
     {
       "way": "walk-to-museum",
+      "from": "hotel",
+      "to": "art-institute",
       "persons": [
         "alex"
       ],
@@ -19,6 +21,8 @@
     },
     {
       "way": "walk-to-park",
+      "from": "art-institute",
+      "to": "park",
       "persons": [
         "alex"
       ],
@@ -35,6 +39,8 @@
     },
     {
       "way": "walk-to-park",
+      "from": "park",
+      "to": "art-institute",
       "persons": [
         "alex"
       ],
