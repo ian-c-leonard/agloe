@@ -913,7 +913,10 @@ def _world(
         cutoff = file.cutoff(option.id)
         windows: tuple[Window, ...] = ()
         chosen = None
-        if start is not None:
+        if option.id in file.unavailable:
+            # An OPTION supposed UNAVAILABLE can take no start, so nobody takes part in it.
+            fixed, free = None, False
+        elif start is not None:
             fixed, free, windows = start.at, start.at is None, start.windows
         else:
             fixed, free = None, well(Unknown("start", option.id))

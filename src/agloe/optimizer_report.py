@@ -14,6 +14,7 @@ from fractions import Fraction
 from agloe import report
 from agloe.answers import Report
 from agloe.file import Degree, File
+from agloe.measures import Unavailable, Weighed
 from agloe.names import to_show
 from agloe.optimizer import (
     Fix,
@@ -778,3 +779,111 @@ def _listed(names: list[str], joins: str = "and") -> str:
     if len(names) < 2:
         return "".join(names)
     return f"{', '.join(names[:-1])} {joins} {names[-1]}"
+
+
+def weighed_as_text(file: File, weighed: Weighed) -> str:
+    """What each PIN rules out, and what hangs on the ways, in plain words, ending with a line
+    break, as "What a PIN rules out, and what hangs on the ways" says."""
+    if weighed.best is None:
+        return (
+            "No plan of the TRIP works in the worst case, so there is nothing to weigh."
+            " agloe check says why.\n"
+        )
+    persons, options = to_show(file.persons, "and"), to_show(file.options, "and")
+    lines = [
+        f"The best SCORE of a plan that works, under the middle weights: {points(weighed.best)}."
+    ]
+    if weighed.pins:
+        variants = to_show(file.variants)
+        lines += [
+            "",
+            "What each PIN rules out: each PERSON whom no plan that works then has in an OPTION"
+            " that some plan of the TRIP has them in. Then the best SCORE left:",
+        ]
+        for pin in weighed.pins:
+            if pin.asked:
+                what = f"VARIANT {pin.variant.id}, {variants[pin.variant.id]}"
+            else:
+                (lock,) = pin.variant.pins
+                what = f"{persons[lock.persons[0]]} in {options[lock.option]}"
+            if pin.best is None:
+                lines.append(
+                    f"  {what}: no plan works with it, so it rules out every PERSON in every"
+                    " OPTION."
+                )
+                continue
+            out = "; ".join(
+                f"{_listed([persons[person] for person in ruled])} in {options[option]}"
+                for option, ruled in pin.rules_out
+            )
+            said = f"rules out {out}" if out else "rules out nothing"
+            lines.append(f"  {what}: {said}. Best SCORE left: {points(pin.best)}.")
+    if weighed.unavailable:
+        lines += [
+            "",
+            "What hangs on the ways: the best SCORE with them UNAVAILABLE, in no ITINERARY:",
+        ]
+        for each in weighed.unavailable:
+            lines.append(f"  {_unavailable(file, each)}")
+    return "\n".join(lines) + "\n"
+
+
+def _unavailable(file: File, each: Unavailable) -> str:
+    """One set of OPTIONs and WAYs supposed UNAVAILABLE, and what hangs on them, in words."""
+    options, ways = to_show(file.options, "and"), to_show(file.ways, "and")
+    listed = _listed(
+        [
+            *(options[option] for option in each.options),
+            *(f"the WAY {ways[way]}" for way in each.ways),
+        ]
+    )
+    kind = each.about[0]
+    if kind == "option":
+        what, them = options[each.about[1]], "it"
+    elif kind == "want":
+        what, them = f"The ways to deliver {to_show(file.wants)[each.about[1]]}, {listed}", "them"
+    else:
+        places = to_show(file.places)
+        what = f"From {places[each.about[1]]} to {places[each.about[2]]}, {listed}"
+        them = "them"
+    if each.locks:
+        locks = _listed(list(each.locks))
+        naming = f"the LOCK {locks} names" if len(each.locks) == 1 else f"the LOCKs {locks} name"
+        return f"{what}: no plan works without {them}, since {naming} {them}."
+    if each.best is None:
+        return f"{what}: no plan works without {them}."
+    return f"{what}: {points(each.best)} without {them}."
+
+
+def weighed_as_json(file: File, weighed: Weighed) -> dict[str, object]:
+    """What each PIN rules out, and what hangs on the ways, as JSON."""
+
+    def score(best: Fraction | None) -> str | None:
+        return None if best is None else str(best)
+
+    pins: list[dict[str, object]] = []
+    for pin in weighed.pins:
+        if pin.asked:
+            what: dict[str, object] = {"variant": pin.variant.id}
+        else:
+            (lock,) = pin.variant.pins
+            what = {"option": lock.option, "person": lock.persons[0]}
+        ruled = [{"option": option, "persons": list(persons)} for option, persons in pin.rules_out]
+        pins.append({**what, "rules_out": ruled, "best": score(pin.best)})
+    unavailable: list[dict[str, object]] = []
+    for each in weighed.unavailable:
+        kind = each.about[0]
+        if kind == "travel":
+            about: dict[str, str] = {"origin": each.about[1], "destination": each.about[2]}
+        else:
+            about = {kind: each.about[1]}
+        unavailable.append(
+            {
+                "about": about,
+                "options": list(each.options),
+                "ways": list(each.ways),
+                "locks": list(each.locks),
+                "best": score(each.best),
+            }
+        )
+    return {"best": score(weighed.best), "pins": pins, "unavailable": unavailable}

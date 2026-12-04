@@ -5,11 +5,18 @@ which lives outside Agloe, decides what to settle next from the measures it care
 are the cheap ones, which every report gives: the ways left to deliver each WANT, to travel
 straight from one PLACE to another, and to get a right to an OPTION, and whether the FILE says
 that those are all, as "Ways left" in spec/rules.md says.
+
+Two more take a search for each thing that they weigh, so an agent asks for them: what a PIN
+rules out, and what hangs on the ways, as "What a PIN rules out, and what hangs on the ways"
+says. ``weigh`` works them out from two searches that it is given: the OPTIMIZER's, which
+tries every plan, or the solver's.
 """
 
+from collections.abc import Callable, Sequence, Set
 from dataclasses import dataclass
+from fractions import Fraction
 
-from agloe.file import Complete, File
+from agloe.file import Complete, File, Lock, Variant
 
 
 @dataclass(frozen=True)
@@ -162,3 +169,135 @@ def _rights(file: File) -> tuple[RightsLeft, ...]:
             )
         )
     return tuple(found)
+
+
+# Each OPTION and PERSON where some plan that works in the worst case has the PERSON in the
+# OPTION: by the ids of both.
+type TakingPart = Set[tuple[str, str]]
+
+
+@dataclass(frozen=True)
+class Pinned:
+    """What a VARIANT rules out, with its best SCORE.
+
+    ``variant`` is the VARIANT. ``asked`` says that it was asked about; otherwise ``weigh``
+    supposed it, with one PIN: one PERSON in one OPTION. ``rules_out`` holds each OPTION, in the
+    FILE's order, with the PERSONs, in the FILE's order, who can take part in it in the TRIP
+    and cannot in the VARIANT. ``best`` is the best SCORE of the VARIANT, or None where no
+    plan of it works.
+    """
+
+    variant: Variant
+    asked: bool
+    rules_out: tuple[tuple[str, tuple[str, ...]], ...]
+    best: Fraction | None
+
+
+@dataclass(frozen=True)
+class Unavailable:
+    """What hangs on some OPTIONs and WAYs: the best SCORE with them UNAVAILABLE.
+
+    ``about`` says why they are together: ("option", id) for one OPTION alone, ("want", id)
+    for the OPTIONs that deliver a WANT, or ("travel", origin, destination) for what goes
+    straight from one PLACE to another. ``options`` and ``ways`` are them, in the FILE's
+    order. ``best`` is the best SCORE without them, or None where no plan works. ``locks``
+    names each LOCK that names one of the OPTIONs, in the FILE's order: then no plan works.
+    """
+
+    about: tuple[str, ...]
+    options: tuple[str, ...]
+    ways: tuple[str, ...]
+    best: Fraction | None
+    locks: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Weighed:
+    """What ``weigh`` finds. ``best`` is the best SCORE of the TRIP, or None where no plan of it
+    works: then there is nothing to weigh."""
+
+    best: Fraction | None
+    pins: tuple[Pinned, ...]
+    unavailable: tuple[Unavailable, ...]
+
+
+def weigh(
+    file: File,
+    best: Callable[[File], Fraction | None],
+    taking_part: Callable[[File], TakingPart],
+    options: Sequence[str] | None = None,
+) -> Weighed:
+    """What each PIN rules out, and what hangs on the ways, as "What a PIN rules out, and what
+    hangs on the ways" says.
+
+    ``best`` gives the best SCORE of a TRIP: the highest total under the middle weights of a
+    plan that works in the worst case, to the millionth, or None where no plan works.
+    ``taking_part`` gives each OPTION and PERSON where some plan that works has the PERSON in
+    the OPTION. With ``options``, only the PINs of those OPTIONs, and those OPTIONs alone.
+    """
+    trip = file.without_variants()
+    now = best(trip)
+    if now is None:
+        return Weighed(None, (), ())
+    can = taking_part(trip)
+    chosen = {option.id for option in trip.options} if options is None else set(options)
+    locked = {(lock.option, person) for lock in trip.locks for person in lock.persons}
+    pins: list[Pinned] = []
+    for option in trip.options:
+        if option.id not in chosen:
+            continue
+        for person in trip.persons:
+            pair = (option.id, person.id)
+            if pair in can and pair not in locked:
+                pin = Lock(f"weigh:{option.id}:{person.id}", option.id, (person.id,))
+                supposed = Variant(pin.id, f"{person.id} in {option.id}", (pin,))
+                pins.append(_pinned(trip, supposed, False, can, best, taking_part))
+    for variant in file.variants:
+        pins.append(_pinned(trip, variant, True, can, best, taking_part))
+    sets: list[tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
+        (("option", option.id), (option.id,), ()) for option in trip.options if option.id in chosen
+    ]
+    if options is None:
+        found = ways_left(trip)
+        sets += [(("want", each.want), each.stated, ()) for each in found.wants if each.stated]
+        sets += [
+            (("travel", each.origin, each.destination), each.options, each.ways)
+            for each in found.travel
+            if each.options or each.ways
+        ]
+    unavailable: list[Unavailable] = []
+    for about, taken, ways in sets:
+        # No plan honors a LOCK of an OPTION that no ITINERARY has: that needs no search.
+        locks = tuple(lock.id for lock in trip.locks if lock.option in taken)
+        if locks:
+            unavailable.append(Unavailable(about, taken, ways, None, locks))
+            continue
+        between = (about[1], about[2]) if about[0] == "travel" else None
+        without = trip.supposing_unavailable((*taken, *ways), between)
+        unavailable.append(Unavailable(about, taken, ways, best(without)))
+    return Weighed(now, tuple(pins), tuple(unavailable))
+
+
+def _pinned(
+    trip: File,
+    variant: Variant,
+    asked: bool,
+    can: TakingPart,
+    best: Callable[[File], Fraction | None],
+    taking_part: Callable[[File], TakingPart],
+) -> Pinned:
+    """What one VARIANT rules out, with its best SCORE. Where no plan of it works, it rules
+    out every PERSON in every OPTION that they can take part in."""
+    supposing = trip.supposing(variant)
+    found = best(supposing)
+    left: TakingPart = taking_part(supposing) if found is not None else frozenset()
+    out: list[tuple[str, tuple[str, ...]]] = []
+    for option in trip.options:
+        persons = tuple(
+            person.id
+            for person in trip.persons
+            if (option.id, person.id) in can and (option.id, person.id) not in left
+        )
+        if persons:
+            out.append((option.id, persons))
+    return Pinned(variant, asked, tuple(out), found)

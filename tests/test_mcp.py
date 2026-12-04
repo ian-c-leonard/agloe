@@ -45,10 +45,10 @@ def words(result: CallToolResult) -> str:
     return "".join(block.text for block in result.content if isinstance(block, TextContent))
 
 
-def test_the_tools_are_check_optimize_starters_and_schema() -> None:
+def test_the_tools_are_check_optimize_weigh_starters_and_schema() -> None:
     listed = talk(server, lambda client: client.list_tools())
     names = sorted(tool.name for tool in listed.tools)
-    assert names == ["check", "optimize", "schema", "starters"]
+    assert names == ["check", "optimize", "schema", "starters", "weigh"]
     for tool in listed.tools:
         assert tool.annotations is not None
         assert tool.annotations.read_only_hint is True
@@ -112,6 +112,31 @@ def test_a_check_or_a_ranking_asks_about_the_variants_it_is_given(
     refused = call("check", {"path": str(path), "variants": [wrong]})
     assert refused.structured_content == {
         "refused": ["/variants/0/pins/0: ferry is not an OPTION in this FILE"]
+    }
+
+
+def test_the_weighing_is_what_the_command_prints(capsys: pytest.CaptureFixture[str]) -> None:
+    """The OPTIONs and the VARIANTs to weigh come as the command's --option and --variant."""
+    path = EXAMPLES / "an-evening-out" / "blues-first.json"
+    both = {
+        "id": "dinner-and-the-bar",
+        "name": "Sam has dinner and goes to the blues bar",
+        "pins": [
+            {"id": "pin-dinner", "lock": "dinner-pizzeria", "persons": ["sam"]},
+            {"id": "pin-the-bar", "lock": "blues-bar", "persons": ["sam"]},
+        ],
+    }
+    result = call("weigh", {"path": str(path), "options": ["blues-bar"], "variants": [both]})
+    assert not result.is_error
+    asked = ["--option", "blues-bar", "--variant", json.dumps(both)]
+    assert main(["weigh", "--json", str(path), *asked]) == 0
+    assert result.structured_content == json.loads(capsys.readouterr().out)
+    every = call("weigh", {"path": str(path)})
+    assert main(["weigh", "--json", str(path)]) == 0
+    assert every.structured_content == json.loads(capsys.readouterr().out)
+    refused = call("weigh", {"path": str(path), "options": ["ferry"]})
+    assert refused.structured_content == {
+        "refused": ["--option ferry: the FILE has no OPTION with this id"]
     }
 
 

@@ -1,8 +1,8 @@
 """``agloe mcp``: the command line for an AI agent that speaks MCP, over standard input and output.
 
 Each tool runs the command that a shell would run, so an agent gets exactly what
-``agloe check --json``, ``agloe optimize --json``, ``agloe starters --json`` and ``agloe schema``
-print. A check runs in a
+``agloe check --json``, ``agloe optimize --json``, ``agloe weigh --json``, ``agloe starters --json``
+and ``agloe schema`` print. A check runs in a
 process of its own, because a check can only be stopped by ending its process: when the agent
 cancels the call, or goes away, the process is ended with it. So does the OPTIMIZER.
 """
@@ -26,6 +26,7 @@ INSTRUCTIONS = (
     "check says whether the TRIP is FEASIBLE, INFEASIBLE or UNDETERMINED, with the evidence: "
     "the plan, the records that conflict, or what is still to be found out. optimize says "
     "which of the plans that work comes first, by what each PERSON wants and how they rank it. "
+    "weigh says what each PIN would rule out and what hangs on each OPTION, WANT and route. "
     "starters gives the WANTs for basic needs that fit the TRIP, such as a bed each night, for "
     "the agent to add to the FILE where they fit."
 )
@@ -114,6 +115,43 @@ async def optimize(
     variants: Annotated[list[dict[str, Any]] | None, _VARIANTS] = None,
 ) -> dict[str, Any]:
     return await _command("optimize", file, path, ["--plans", str(plans), *_asked(variants)])
+
+
+@server.tool(
+    description=(
+        "Weigh the open choices of a TRIP that has a plan that works: two measures that an "
+        "agent can plan by, each worked out with a search, so ask for them when they help. "
+        "Give the FILE in `file`, as a JSON object or as its text, or the path of a FILE on "
+        "this machine in `path`, not both. Returns what `agloe weigh --json` prints: `best`, "
+        "the best SCORE of a plan that works, as a fraction, or null where no plan works and "
+        "there is nothing to weigh; `pins`, what each PIN rules out: for each OPTION and each "
+        "PERSON who can take part in it and whom no LOCK names for it, supposing that they "
+        "take part, `rules_out` lists each OPTION with the PERSONs whom no plan that works "
+        "then has in it, beside its `best`; and `unavailable`, what hangs on the ways: the "
+        "`best` SCORE with each OPTION UNAVAILABLE, then with the OPTIONs that deliver each "
+        "WANT, then with what goes straight from one PLACE to another, null where no plan "
+        "works without them. With `options`, only the PINs of those OPTIONs and those OPTIONs "
+        "alone, which is quicker on a large TRIP. With `variants`, each VARIANT asked about is "
+        "weighed as a PIN is, such as one that pins an OPTION for several PERSONs at once. Or "
+        '{"refused": [...]} where the FILE, a VARIANT or an OPTION asked about cannot be read, '
+        'and {"too_many_plans": ...} where the TRIP is too large for the solver and has too '
+        "many plans to try one by one."
+    ),
+    annotations=_READS_ONLY,
+)
+async def weigh(
+    file: Annotated[
+        dict[str, Any] | str | None, Field(description="the FILE, as a JSON object or its text")
+    ] = None,
+    path: Annotated[str | None, Field(description="the path of a FILE on this machine")] = None,
+    options: Annotated[
+        list[str] | None,
+        Field(description="the ids of the OPTIONs to weigh, where not every one"),
+    ] = None,
+    variants: Annotated[list[dict[str, Any]] | None, _VARIANTS] = None,
+) -> dict[str, Any]:
+    chosen = [part for each in options or () for part in ("--option", each)]
+    return await _command("weigh", file, path, [*chosen, *_asked(variants)])
 
 
 @server.tool(
