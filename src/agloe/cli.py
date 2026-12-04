@@ -58,7 +58,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
         description=(
             "Reads one FILE and prints the OPTIMIZER's report: which of the plans that work it "
             "shows first, whether that plan comes first for sure, and each PERSON's SCORE for "
-            "it, then the COMPILER's report on that plan. Where no plan works, it "
+            "it, the plans ranked next, then the COMPILER's report on that plan. Where no plan "
+            "works, it "
             "prints the COMPILER's report on the trip. "
             "Ends with 0 where a plan is ranked, 1 for INFEASIBLE or UNDETERMINED, and 2 when "
             "the FILE could not be read, its report could not be written, or the trip is too "
@@ -72,6 +73,12 @@ def main(arguments: Sequence[str] | None = None) -> int:
         "file", type=Path, help="the trip, as a JSON FILE, or - to read it from standard input"
     )
     optimize.add_argument("--json", action="store_true", help="print the report as JSON")
+    optimize.add_argument(
+        "--plans",
+        type=_at_least_one,
+        default=3,
+        help="how many plans of the ranking to give, the plan shown first included (default 3)",
+    )
     commands.add_parser(
         "schema",
         help="print the JSON Schema that every FILE follows",
@@ -154,7 +161,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
             print(f"  {problem}", file=sys.stderr)
         return 2
     if chosen.command == "optimize":
-        return _optimize(file, name, chosen.json)
+        return _optimize(file, name, chosen.json, chosen.plans)
     # The answer comes ahead of the report where it is asked for. Each is written out at once,
     # so whoever reads the answer has it while the search for the evidence goes on.
     series = compiler.reports(file) if chosen.answer_first else iter([compiler.check(file)])
@@ -181,10 +188,24 @@ def main(arguments: Sequence[str] | None = None) -> int:
     return 0 if answer is Answer.FEASIBLE else 1
 
 
-def _optimize(file: File, name: str, as_json: bool) -> int:
-    """Print the OPTIMIZER's report on a FILE. Returns how the command ends."""
+def _at_least_one(written: str) -> int:
+    """A number of plans: a whole number, 1 or more."""
     try:
-        ranked = compiler.rank(file)
+        number = int(written)
+    except ValueError:
+        number = 0
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"{written!r} is not a whole number of 1 or more")
+    return number
+
+
+def _optimize(file: File, name: str, as_json: bool, plans: int) -> int:
+    """Print the OPTIMIZER's report on a FILE, with this many plans of the ranking.
+
+    Returns how the command ends.
+    """
+    try:
+        ranked = compiler.rank(file, plans)
     except optimizer.TooLarge as problem:
         if as_json:
             print(json.dumps({"too_many_plans": str(problem)}, ensure_ascii=False), flush=True)

@@ -8,6 +8,7 @@ cancels the call, or goes away, the process is ended with it. So does the OPTIMI
 
 import json
 import sys
+from collections.abc import Sequence
 from typing import Annotated, Any
 
 import anyio
@@ -55,7 +56,8 @@ async def check(
         "Rank the plans that work for a TRIP. Give the FILE in `file`, as a JSON object or as "
         "its text, or the path of a FILE on this machine in `path`, not both. Returns what "
         "`agloe optimize --json` prints: whether the plan shown first comes first for sure, "
-        "each PERSON's SCORE for it, and the COMPILER's report on it; or "
+        "each PERSON's SCORE for it, the plans ranked next, and the COMPILER's report on the "
+        "plan shown first; or "
         '{"refused": [...]} where the FILE does not follow the format, or {"too_many_plans": '
         "...} where the TRIP is too large for the solver and has too many plans to try one by "
         "one."
@@ -67,14 +69,18 @@ async def optimize(
         dict[str, Any] | str | None, Field(description="the FILE, as a JSON object or its text")
     ] = None,
     path: Annotated[str | None, Field(description="the path of a FILE on this machine")] = None,
+    plans: Annotated[
+        int, Field(ge=1, description="how many plans of the ranking to give, the first included")
+    ] = 3,
 ) -> dict[str, Any]:
-    return await _command("optimize", file, path)
+    return await _command("optimize", file, path, ["--plans", str(plans)])
 
 
 async def _command(
-    name: str, file: dict[str, Any] | str | None, path: str | None
+    name: str, file: dict[str, Any] | str | None, path: str | None, options: Sequence[str] = ()
 ) -> dict[str, Any]:
-    """What ``agloe NAME --json`` prints for the FILE, or for the FILE at the path."""
+    """What ``agloe NAME --json`` prints for the FILE, or for the FILE at the path, with these
+    options of the command."""
     if (file is None) == (path is None):
         raise ToolError("give the FILE in `file` or its path in `path`, and only one of them")
     # A path that is only a dash would be standard input: written as a path, it is the FILE.
@@ -82,7 +88,7 @@ async def _command(
     text = file if isinstance(file, str | None) else json.dumps(file, ensure_ascii=False)
     content = b"" if text is None else text.encode("utf-8")
     code, printed, problems = await _run(
-        [sys.executable, "-m", "agloe", name, named, "--json"], content
+        [sys.executable, "-m", "agloe", name, named, "--json", *options], content
     )
     if code == 2 and not printed:
         raise ToolError(problems.strip() or f"the {name} command ended with no report")

@@ -5,7 +5,7 @@ comes the COMPILER's report on that plan, which shows its ITINERARY, as ``agloe 
 print it. For a TRIP with no plan that works, the report is the COMPILER's alone.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from fractions import Fraction
 
@@ -13,7 +13,7 @@ from agloe import report
 from agloe.answers import Report
 from agloe.file import File
 from agloe.names import to_show
-from agloe.optimizer import Ranked, delivered, holders
+from agloe.optimizer import Placed, Ranked, delivered, holders
 from agloe.reference import Who
 
 
@@ -41,6 +41,8 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
         *(f"  {names[person]}: {points(score)}" for person, score in ranked.scores),
         f"  in all: {points(ranked.total)}",
     ]
+    if ranked.far_behind:
+        lines += ["", _left_behind(file, ranked.far_behind, "This plan")]
     if ranked.rival is not None:
         lines += ["", f"The plan that can beat it by {points(ranked.shortfall)}:"]
         lines += _plan(file, ranked.rival.who)
@@ -51,6 +53,23 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
                 f" {names[person]} rather have?",
                 f"  - this plan: {shown}",
                 f"  - the other plan: {other}",
+            ]
+    for place, plan in enumerate(ranked.next, 2):
+        lines += ["", f"Ranked {_ordinal(place)}: {_behind(plan.shortfall)}", *_placed(file, plan)]
+    if ranked.far_behind:
+        listed = [plan.who for plan in ranked.next]
+        behind = _listed([names[person] for person in ranked.far_behind])
+        fairer = f"leaves nobody far behind and gives {behind} a higher SCORE"
+        if ranked.fair is None:
+            lines += ["", f"No plan that works {fairer}."]
+        elif ranked.fair.who in listed:
+            place = _ordinal(listed.index(ranked.fair.who) + 2)
+            lines += ["", f"The best plan that {fairer} is the one ranked {place}."]
+        else:
+            lines += [
+                "",
+                f"The best plan that {fairer}: {_behind(ranked.fair.shortfall)}",
+                *_placed(file, ranked.fair),
             ]
     if ranked.unranked:
         who = [names[person] for person in ranked.unranked]
@@ -74,6 +93,12 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
     for sure: who takes part in which OPTION, and for each PERSON for whom it can be better,
     the OPTIONs that each plan has them in and the DEGREE OF SATISFACTION that each delivers
     of each WANT they hold, where the two plans differ.
+    ``far_behind`` names the PERSONs whom the plan leaves far behind. ``next`` lists the
+    plans ranked next, in order, and ``fair`` is the best plan that leaves nobody far behind,
+    where the plan shown first leaves somebody far behind and such a plan works, as
+    ``optimizer.fairer`` says. Each of
+    these has who takes part in which OPTION, its worst shortfall, each PERSON's SCORE, the
+    total and the PERSONs it leaves far behind.
     ``report`` is the COMPILER's report on the plan shown first, or on the TRIP where no
     plan works.
     """
@@ -88,6 +113,9 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
             "rival": None if ranked.rival is None else _rival_as_json(file, ranked),
             "scores": [{"person": person, "score": str(score)} for person, score in ranked.scores],
             "total": str(ranked.total),
+            "far_behind": list(ranked.far_behind),
+            "next": [_placed_as_json(file, plan) for plan in ranked.next],
+            "fair": None if ranked.fair is None else _placed_as_json(file, ranked.fair),
             "unranked": list(ranked.unranked),
         },
         "report": report.as_json(file, ranked.report),
@@ -98,11 +126,7 @@ def _rival_as_json(file: File, ranked: Ranked) -> dict[str, object]:
     """The rival of the plan shown first, as JSON."""
     if ranked.rival is None:
         raise ValueError("the plan shown first is first for sure")
-    plan = [
-        {"option": option.id, "persons": list(persons)}
-        for option, persons in zip(file.options, ranked.rival.who, strict=True)
-        if persons
-    ]
+    plan = _plan_as_json(file, ranked.rival.who)
     questions: list[dict[str, object]] = []
     for person in ranked.rival.closer:
         differ, sides = _sides(file, ranked.who, ranked.rival.who, person)
@@ -115,6 +139,63 @@ def _rival_as_json(file: File, ranked: Ranked) -> dict[str, object]:
         )
         questions.append({"person": person, "shown": shown, "rival": other})
     return {"plan": plan, "questions": questions}
+
+
+def _placed_as_json(file: File, plan: Placed) -> dict[str, object]:
+    """A plan of the ranking, as JSON."""
+    return {
+        "plan": _plan_as_json(file, plan.who),
+        "shortfall": str(plan.shortfall),
+        "scores": [{"person": person, "score": str(score)} for person, score in plan.scores],
+        "total": str(plan.total),
+        "far_behind": list(plan.far_behind),
+    }
+
+
+def _plan_as_json(file: File, who: Who) -> list[dict[str, object]]:
+    """Who takes part in which OPTION of a plan, as JSON: each OPTION with somebody in it."""
+    return [
+        {"option": option.id, "persons": list(persons)}
+        for option, persons in zip(file.options, who, strict=True)
+        if persons
+    ]
+
+
+def _behind(shortfall: Fraction) -> str:
+    """What a plan's worst shortfall says, in words."""
+    if shortfall <= 0:
+        return "no set of weights that agrees with every PERSON's ranking puts another above it."
+    return f"another plan can have a higher total, by {points(shortfall)} at most."
+
+
+def _placed(file: File, plan: Placed) -> list[str]:
+    """A plan of the ranking in words, after the line that gives its place."""
+    names = to_show(file.persons, "and")
+    scores = [f"{names[person]} {points(score)}" for person, score in plan.scores]
+    lines = [
+        *_plan(file, plan.who),
+        f"  SCOREs: {'; '.join([*scores, f'in all {points(plan.total)}'])}",
+    ]
+    if plan.far_behind:
+        lines.append(f"  {_left_behind(file, plan.far_behind, 'It')}")
+    return lines
+
+
+def _left_behind(file: File, persons: Sequence[str], plan: str) -> str:
+    """The sentence that names the PERSONs a plan leaves far behind."""
+    names = to_show(file.persons, "and")
+    who = _listed([names[person] for person in persons])
+    each = f"{who}'s SCORE is" if len(persons) == 1 else "each one's SCORE is"
+    return (
+        f"{plan} leaves {who} far behind: {each} less than half the average of the others' SCOREs."
+    )
+
+
+def _ordinal(number: int) -> str:
+    """1st, 2nd, 3rd, 4th, ..., 11th, 12th, 13th, ..., 21st."""
+    if number % 100 in (11, 12, 13):
+        return f"{number}th"
+    return f"{number}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th') }"
 
 
 def _plan(file: File, who: Who) -> list[str]:

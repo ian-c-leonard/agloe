@@ -233,27 +233,49 @@ def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
         refused.append((choice[1], choice[5], search.turned_out, None))
 
 
-def rank(file: File) -> optimizer.Ranked | None:
-    """The plan that the OPTIMIZER shows first, or None where no plan works in the worst case.
+def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
+    """The OPTIMIZER's ranking, or None where no plan works in the worst case.
 
-    It is the plan that ``optimizer.rank`` finds by trying every plan, found with the solver
-    instead: ``_Ranking`` says how. Its report is the COMPILER's, for the ITINERARY with those
-    PERSONs in those OPTIONs and nobody else that "Which ITINERARY is shown" puts first.
+    It is the ranking that ``optimizer.rank`` finds by trying every plan, found with the
+    solver instead: ``_Ranking`` says how. It gives ``plans`` plans in all. The report on the
+    plan shown first is the COMPILER's, for the ITINERARY with those PERSONs in those OPTIONs
+    and nobody else that "Which ITINERARY is shown" puts first.
 
     Where the numbers of a FILE do not fit the solver, ``optimizer.rank`` tries every plan.
     It raises ``optimizer.TooLarge`` where there are too many.
     """
     try:
-        found = _Ranking(file).first()
+        return _ranked(file, plans)
     except DoesNotFit:
         try:
-            return optimizer.rank(file)
+            return optimizer.rank(file, plans)
         except optimizer.TooLarge as problem:
             why = "the numbers of this TRIP do not fit the solver, and it has too many plans to try"
             raise optimizer.TooLarge(f"{why} one by one") from problem
-    if found is None:
+
+
+def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
+    """The OPTIMIZER's ranking with the solver, as ``rank`` gives it."""
+    ranking = _Ranking(file)
+    first = ranking.next_plan([])
+    if first is None:
         return None
-    who, behind, rival = found
+    listed = [first]
+    while len(listed) < plans:
+        found = ranking.next_plan([who for who, _ in listed])
+        if found is None:
+            break
+        listed.append(found)
+    places = [optimizer.placed(file, who, ranking.points(behind)) for who, behind in listed]
+    fair = None
+    if places[0].far_behind:
+        fair = next((each for each in places if optimizer.fairer(places[0], each)), None)
+        if fair is None:
+            found = ranking.next_plan([], fair=ranking.raising(first[0], places[0].far_behind))
+            if found is not None:
+                fair = optimizer.placed(file, found[0], ranking.points(found[1]))
+    who, behind = first
+    rival = ranking.first_rival(who, behind) if behind > 0 else None
     try:
         report = answers.check(
             file,
@@ -266,19 +288,20 @@ def rank(file: File) -> optimizer.Ranked | None:
             shown=reference.first_shown_with(who),
             works=lambda file, world: reference.works_with(file, world, who),
         )
-    return optimizer.shown_first(file, who, behind, report, rival)
+    return optimizer.shown_first(file, report, places[0], rival, tuple(places[1:]), fair)
 
 
 type _Scores = list[list[int]]  # each PERSON's SCORE at each corner of their weights
 
 
 class _Ranking:
-    """The search for the plan that the OPTIMIZER shows first, with the solver.
+    """The search for the plans that the OPTIMIZER ranks, with the solver.
 
     The plan shown first is the one whose worst shortfall is smallest: the most that another
     plan that works can beat it by, over every set of weights that agrees with everybody.
-    Of two with the same, the one that "plan order" puts first comes first. Two questions
-    find it, put in turn to the COMPILER's model of the TRIP in its worst case:
+    Of two with the same, the one with the higher total under the middle weights comes
+    first, and of two with the same total too, the one that "plan order" puts first. Two
+    questions find it, put in turn to the COMPILER's model of the TRIP in its worst case:
 
     - The rival of a plan: the plan that beats it by the most. That most is the plan's worst
       shortfall, and it is no less than the smallest worst shortfall.
@@ -288,19 +311,28 @@ class _Ranking:
 
     Each rival found is kept, and the candidate is asked for again. Once some plan's worst
     shortfall is no more than the candidate's against the rivals, it is the smallest there
-    is. Then the first plan in plan order whose shortfall against the rivals is no more than
-    that is found, and its own rival is asked for. Where that rival beats it by more, the
-    rival is kept and the plan is asked for again. Each time a rival is kept, the plan it
-    beats can never be asked for again, so this ends. It is the constraint generation of
-    Boutilier, Patrascu, Poupart and Schuurmans (2006), for choosing by the least worst-case
-    regret when the weights are only partly known.
+    is. Then the plan with the highest total, and of those the first in plan order, whose
+    shortfall against the rivals is no more than that is found, and its own rival is asked
+    for. Where that rival beats it by more, the rival is kept and the plan is asked for
+    again. Each time a rival is kept, the plan it beats can never be asked for again, so
+    this ends. It is the constraint generation of Boutilier, Patrascu, Poupart and
+    Schuurmans (2006), for choosing by the least worst-case regret when the weights are only
+    partly known.
 
-    The rules rank the plans that work and hold nothing needless. The plans that hold
-    something needless change nothing here. Such a plan has a smaller plan that works and
-    gives no PERSON a lower SCORE under any set of weights. That smaller plan beats every
-    plan by at least as much, and is beaten by no plan by more. It also comes first in plan
-    order: fewer PERSONs take part in it. So the rival and the candidate are asked about
-    every plan that works.
+    The plans ranked next are found the same way, with the plans already ranked left out of
+    the model. Each worst shortfall is still against every plan that works, so the rivals
+    are asked about every plan. The best plan that leaves nobody far behind is found the
+    same way too, with each PERSON's SCORE under the middle weights held to at least half the
+    average of the others', and the SCORE of each PERSON whom the plan shown first leaves far
+    behind held above theirs for that plan.
+
+    The rules rank the plans that work and hold nothing needless. Such a plan has a smaller
+    plan that works and gives no PERSON a lower SCORE under any set of weights. That smaller
+    plan beats every plan by at least as much, and is beaten by no plan by more. Its total
+    under the middle weights is no lower, and it comes first in plan order: fewer PERSONs
+    take part in it. So the rival and the candidate are asked about every plan that works,
+    and only a plan found to rank is checked for something needless. Where it holds
+    something, it is left out, and the next is asked for.
 
     The model leaves out each stay that gains a PERSON nothing, as ``_choose_who_takes_part``
     says. Here a stay also gains a PERSON something where a FACT says that the OPTION
@@ -328,7 +360,9 @@ class _Ranking:
         }
         self.scale = lcm(*counts)
         self.most = 20 * self.scale  # the most that one PERSON's SCORE can differ by
-        if self.most * max(len(self.holders), 1) >= _LARGEST_SCORE:
+        # What a SCORE under the middle weights is multiplied by, on top of ``scale``.
+        self.middle = lcm(*(len(holder.ranking) for holder in self.holders if holder.ranking))
+        if self.most * self.middle * max(len(self.holders), 1) >= _LARGEST_SCORE:
             raise DoesNotFit("the rankings of this TRIP need too many shares of a weight")
         # For each PERSON, at each corner of the weights that agree with their ranking, what
         # each WANT's DEGREE OF SATISFACTION counts for.
@@ -368,39 +402,107 @@ class _Ranking:
                 self.delivers[number, want.id] = options
         self.gaining = frozenset(gaining)
         self.learned: list[_Learned] = []
+        # The rivals found so far: each PERSON's SCOREs for each plan that beat some plan.
+        self.rivals: list[_Scores] = []
 
-    def first(self) -> tuple[reference.Who, Fraction, reference.Who | None] | None:
-        """The plan shown first, its worst shortfall and its rival, or None where no plan works.
+    def next_plan(
+        self, shown: Sequence[reference.Who], fair: Mapping[int, int] | None = None
+    ) -> tuple[reference.Who, int] | None:
+        """The first plan in the ranking that is not one of ``shown``, with its worst
+        shortfall, or None where there is none.
 
-        The rival is None where the plan is first for sure.
+        It holds nothing needless. With ``fair``, it is the first that leaves nobody far
+        behind and gives each PERSON in ``fair`` more, as ``_leave_nobody_far_behind`` says.
+        Each plan's worst shortfall is against every plan that works.
         """
         file, world = self.file, self.world
         if reference.passed_by_the_bookings(file, world):
             return None
         if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
             return None
-        rivals: list[_Scores] = []
+        left_out = list(shown)
+        while True:
+            least = self._least_shortfall(left_out, fair)
+            if least is None:
+                return None
+            while (who := self._first_within(least, left_out, fair)) is not None:
+                behind, rival = self._rival(who)
+                if behind > least:
+                    self.rivals.append(rival)
+                elif self._needless(who):
+                    left_out.append(who)
+                else:
+                    return who, behind
+
+    def raising(self, who: reference.Who, persons: Sequence[str]) -> dict[int, int]:
+        """For each of these PERSONs, by position, their SCORE for this plan under the middle
+        weights, as ``_middle`` counts it."""
+        scored = self._scored(who)
+        return {
+            number: sum(each * (self.middle // len(scored[number])) for each in scored[number])
+            for number, holder in enumerate(self.holders)
+            if holder.person in persons
+        }
+
+    def points(self, behind: int) -> Fraction:
+        """A worst shortfall in the whole numbers of the model, as the rules count it."""
+        return Fraction(behind * 10, self.scale)
+
+    def first_rival(self, who: reference.Who, behind: int) -> reference.Who:
+        """Of the plans that beat this plan by ``behind``, its worst shortfall, the one with
+        the highest total under the middle weights, and of those the first in plan order."""
+        theirs = self._scored(who)
+        while True:
+            search, sums = self._model()
+            search.model.add(sum(self._ahead(search, sums, theirs)) == behind)
+            choice = self._first_of(search, sums)
+            if choice is None:
+                raise AssertionError("the plan that beats the plan shown first is gone")
+            if self._works(search, choice):
+                return choice[0]
+
+    def _least_shortfall(
+        self, left_out: Sequence[reference.Who], fair: Mapping[int, int] | None
+    ) -> int | None:
+        """The smallest worst shortfall of a plan that is not left out, or None where there
+        is no such plan. With ``fair``, of a plan as ``_leave_nobody_far_behind`` says.
+
+        It can be the worst shortfall of a plan that holds something needless.
+        """
         least: int | None = None
         while True:
-            found = self._candidate(rivals)
+            found = self._candidate(left_out, fair)
             if found is None:
                 return None
             who, bound = found
             behind, rival = self._rival(who)
             least = behind if least is None else min(least, behind)
             if least <= bound:
-                break
-            rivals.append(rival)
-        while True:
-            who = self._first_within(rivals, least)
-            behind, rival = self._rival(who)
-            if behind <= least:
-                beaten_by = self._first_rival(who, behind) if behind > 0 else None
-                return who, Fraction(behind * 10, self.scale), beaten_by
-            rivals.append(rival)
+                return least
+            self.rivals.append(rival)
 
-    def _model(self) -> tuple[_Search, list[list[cp_model.LinearExprT]]]:
-        """The model of the plans that might work, with each PERSON's SCORE at each corner."""
+    def _needless(self, who: reference.Who) -> bool:
+        """Whether a plan that works holds something needless, as ``optimizer.needless`` says."""
+        mine = self._scored(who)
+        for less in optimizer.smaller(who):
+            theirs = self._scored(less)
+            never_lower = all(
+                then >= now
+                for corners, others in zip(mine, theirs, strict=True)
+                for now, then in zip(corners, others, strict=True)
+            )
+            if never_lower and works(self.file, self.world, only=less):
+                return True
+        return False
+
+    def _model(
+        self, left_out: Sequence[reference.Who] = (), fair: Mapping[int, int] | None = None
+    ) -> tuple[_Search, list[list[cp_model.LinearExprT]]]:
+        """The model of the plans that might work, with each PERSON's SCORE at each corner.
+
+        It leaves out the plans in ``left_out``. With ``fair``, it has only plans that leave
+        nobody far behind.
+        """
         search = _Search(
             self.file, self.world, plain=True, learned=self.learned, gaining=self.gaining
         )
@@ -427,7 +529,96 @@ class _Ranking:
             [sum(each * got[number, want] for want, each in corner.items()) for corner in theirs]
             for number, theirs in enumerate(self.corners)
         ]
+        self._take_nothing_for_nothing(search)
+        persons = [person.id for person in self.file.persons]
+        for who in left_out:
+            same = [
+                takes[number][index] if person in there else takes[number][index].negated()
+                for index, there in enumerate(who)
+                for number, person in enumerate(persons)
+            ]
+            model.add_bool_or([each.negated() for each in same])
+        if fair is not None:
+            self._leave_nobody_far_behind(model, sums, fair)
         return search, sums
+
+    def _take_nothing_for_nothing(self, search: _Search) -> None:
+        """No PERSON stays somewhere only for what it delivers, where it delivers nothing more.
+
+        The model keeps such a stay only for what the OPTION delivers to the PERSON. So
+        without it, the plan still works. Where another OPTION of theirs delivers as much of
+        each WANT that they hold as a must or a like, the plan without the stay gives them as
+        much of each of those, and no more of any WANT they dislike. So the plan holds
+        something needless, and the model leaves it out.
+        """
+        model, takes = search.model, search.takes
+        for number, index in search.for_what_it_delivers:
+            signs = self.holders[number].signs
+            reasons: list[cp_model.LiteralT] = [takes[number][index].negated()]
+            for want, sign in signs.items():
+                delivers = self.delivers[number, want]
+                if sign < 0 or isinstance(delivers, int):
+                    continue
+                here = dict(delivers).get(index, 0)
+                if not here:
+                    continue
+                most = model.new_bool_var(f"{number} gets the most {want} at {index}")
+                for other, degree in delivers:
+                    if other != index and degree >= here:
+                        model.add_implication(most, takes[number][other].negated())
+                reasons.append(most)
+            model.add_bool_or(reasons)
+
+    def _middle(
+        self, sums: Sequence[Sequence[cp_model.LinearExprT]]
+    ) -> dict[int, cp_model.LinearExprT]:
+        """Each PERSON's SCORE under the middle weights, times ``self.middle``, by position.
+
+        It is the mean of their SCOREs at the corners. Only the PERSONs who hold a WANT, not
+        at 0, are in it.
+        """
+        return {
+            number: sum(each * (self.middle // len(corners)) for each in corners)
+            for number, corners in enumerate(sums)
+            if corners
+        }
+
+    def _first_of(
+        self, search: _Search, sums: Sequence[Sequence[cp_model.LinearExprT]]
+    ) -> _Choice | None:
+        """Of the plans in the model, a choice for the one with the highest total under the
+        middle weights, and of those the first in plan order. None where there is none."""
+        total = sum(self._middle(sums).values())
+        most = search.best(-total)
+        if most is None:
+            return None
+        search.model.add(total == -most[1])
+        return search.first_in_plan_order()
+
+    def _leave_nobody_far_behind(
+        self,
+        model: cp_model.CpModel,
+        sums: Sequence[Sequence[cp_model.LinearExprT]],
+        raising: Mapping[int, int],
+    ) -> None:
+        """The plan leaves nobody far behind, as ``optimizer.far_behind`` says, and gives
+        each PERSON in ``raising``, by position, a SCORE under the middle weights above theirs
+        there, as ``optimizer.fairer`` says.
+
+        Each PERSON's SCORE under the middle weights is the mean of their SCOREs at the
+        corners. Here it is that times ``self.middle``, to keep it a whole number.
+        """
+        middle = self._middle(sums)
+        for number, before in raising.items():
+            model.add(middle[number] > before)
+        counted = list(middle)
+        if len(counted) < 2:
+            return
+        for number in counted:
+            others = sum(middle[other] for other in counted if other != number)
+            above = model.new_bool_var(f"the others of {number} are above 0")
+            _when(model.add(others <= 0), above.negated())
+            _when(model.add(2 * (len(counted) - 1) * middle[number] >= others), above)
 
     def _scored(self, who: reference.Who) -> _Scores:
         """Each PERSON's SCORE for this plan at each corner of their weights."""
@@ -466,14 +657,17 @@ class _Ranking:
             model.add(behind >= sum(ahead))
         return behind
 
-    def _candidate(self, rivals: list[_Scores]) -> tuple[reference.Who, int] | None:
+    def _candidate(
+        self, left_out: Sequence[reference.Who], fair: Mapping[int, int] | None
+    ) -> tuple[reference.Who, int] | None:
         """The plan whose worst shortfall against the rivals is smallest, with that shortfall.
 
-        None where no plan works.
+        It is not left out, and with ``fair`` it is as ``_leave_nobody_far_behind`` says.
+        None where no such plan works.
         """
         while True:
-            search, sums = self._model()
-            found = search.best(self._behind(search, sums, rivals))
+            search, sums = self._model(left_out, fair)
+            found = search.best(self._behind(search, sums, self.rivals))
             if found is None:
                 return None
             choice, behind = found
@@ -510,28 +704,21 @@ class _Ranking:
             if self._works(search, choice):
                 return -behind, self._scored(choice[0])
 
-    def _first_rival(self, who: reference.Who, behind: int) -> reference.Who:
-        """Of the plans that beat this plan by ``behind``, its worst shortfall, the first in
-        plan order."""
-        theirs = self._scored(who)
-        while True:
-            search, sums = self._model()
-            search.model.add(sum(self._ahead(search, sums, theirs)) == behind)
-            choice = search.first_in_plan_order()
-            if choice is None:
-                raise AssertionError("the plan that beats the plan shown first is gone")
-            if self._works(search, choice):
-                return choice[0]
+    def _first_within(
+        self, least: int, left_out: Sequence[reference.Who], fair: Mapping[int, int] | None
+    ) -> reference.Who | None:
+        """Of the plans whose worst shortfall against the rivals is ``least`` or less, the one
+        with the highest total under the middle weights, and of those the first in plan
+        order. None where there is none.
 
-    def _first_within(self, rivals: list[_Scores], least: int) -> reference.Who:
-        """The first plan in plan order whose worst shortfall against the rivals is ``least``
-        or less."""
+        It is not left out, and with ``fair`` it is as ``_leave_nobody_far_behind`` says.
+        """
         while True:
-            search, sums = self._model()
-            search.model.add(self._behind(search, sums, rivals) <= least)
-            choice = search.first_in_plan_order()
+            search, sums = self._model(left_out, fair)
+            search.model.add(self._behind(search, sums, self.rivals) <= least)
+            choice = self._first_of(search, sums)
             if choice is None:
-                raise AssertionError("the plan with the smallest worst shortfall is gone")
+                return None
             if self._works(search, choice):
                 return choice[0]
 
@@ -1028,6 +1215,9 @@ class _Search:
         ]
         self.used = [model.new_bool_var(f"used {option.id}") for option in file.options]
         self.left_out: set[tuple[int, int]] = set()  # each PERSON and OPTION that is ruled out
+        # Each PERSON and OPTION that the model keeps only for what the OPTION delivers to the
+        # PERSON. Without such a stay, a plan that works still works.
+        self.for_what_it_delivers: set[tuple[int, int]] = set()
         meets = self._hold_to_the_wants()
         carries = self._could_carry()
         supplies = self._could_supply(meets, carries)
@@ -1068,8 +1258,10 @@ class _Search:
                     continue
                 wanted = index in meets[number] or (number, index) in supplies
                 wanted = wanted or (number, index) in carries or self._could_pay(number, index)
-                wanted = wanted or (number, index) in self.gaining
-                if not self.usable[index] or (not self.moves[index] and not asked and not wanted):
+                left = not self.moves[index] and not asked and not wanted
+                if self.usable[index] and left and (number, index) in self.gaining:
+                    self.for_what_it_delivers.add((number, index))
+                elif not self.usable[index] or left:
                     self._rule_out(number, index)
         self._hold_to_the_requirements()
         self._hold_to_the_rights()

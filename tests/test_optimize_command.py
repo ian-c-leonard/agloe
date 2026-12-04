@@ -22,7 +22,7 @@ from tests.stories import (
     way,
 )
 from tests.test_mcp import call
-from tests.test_optimizer import THREE_TRAVELERS, evening_document
+from tests.test_optimizer import THREE_TRAVELERS, evening_document, lake_document
 
 CANNOT_WORK = EXAMPLES / "a-must" / "cannot-work.json"
 
@@ -51,7 +51,8 @@ def test_the_command_ranks_the_plans_of_the_three_travelers(
     assert found is not None
     plan = report.as_text(file, found.report)
     # The COMPILER shows the plan with the tavern for Jo, and the OPTIMIZER the one with the
-    # club for Sam and Jo.
+    # club for Sam and Jo. Jo's 45 is less than half the average of 95 and 90. With Sam on the
+    # rooftop instead, it is not, but Jo has no more: no plan gives Jo more than 45.
     assert "Dinner at the tavern, Jo" in report.as_text(file, compiler.check(file))
     assert "  9:00 pm to 11:00 pm: Blues show at the club, Sam and Jo\n" in plan
     assert said == (
@@ -63,6 +64,24 @@ def test_the_command_ranks_the_plans_of_the_three_travelers(
         "  Sam: 90\n"
         "  Jo: 45\n"
         "  in all: 230\n"
+        "\n"
+        "This plan leaves Jo far behind: Jo's SCORE is less than half the average of the"
+        " others' SCOREs.\n"
+        "\n"
+        "Ranked 2nd: another plan can have a higher total, by 10 at most.\n"
+        "  Skydeck visit: Alex\n"
+        "  Dinner at the deep-dish place: Alex and Sam\n"
+        "  Blues on the rooftop: Sam\n"
+        "  Blues show at the club: Jo\n"
+        "  SCOREs: Alex 95; Sam 80; Jo 45; in all 220\n"
+        "\n"
+        "Ranked 3rd: another plan can have a higher total, by 20 at most.\n"
+        "  Dinner at the deep-dish place: Alex and Sam\n"
+        "  Blues on the rooftop: Alex\n"
+        "  Blues show at the club: Sam and Jo\n"
+        "  SCOREs: Alex 75; Sam 90; Jo 45; in all 210\n"
+        "\n"
+        "No plan that works leaves nobody far behind and gives Jo a higher SCORE.\n"
         "\n"
         "NOTE: Alex, Sam and Jo hold WANTs that they have not ranked. Those WANTs tie at the"
         " bottom of each one's ranking.\n"
@@ -105,8 +124,19 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         " and a view at 6",
         "  - the other plan: the club, with live blues at 9, deep-dish pizza at 0 and a view at 0",
     ]
+    assert said[12:21] == [
+        "",
+        "Ranked 2nd: another plan can have a higher total, by 43.3 at most.",
+        "  the club: Sam",
+        "  SCOREs: Sam 55; in all 55",
+        "",
+        "Ranked 3rd: another plan can have a higher total, by 45 at most.",
+        "  the rooftop: Sam",
+        "  SCOREs: Sam 49.4; in all 49.4",
+        "",
+    ]
     # Sam has ranked every WANT they hold, so there is no NOTE.
-    assert said[12:14] == ["", "The plan shown first:"]
+    assert said[21] == "The plan shown first:"
     assert main(["optimize", str(written(tmp_path, document)), "--json"]) == 0
     shape = json.loads(capsys.readouterr().out)
     assert shape["answer"] == "FEASIBLE"
@@ -120,16 +150,64 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         },
         "rival": {"options": ["club"], "delivers": [*rival, {"want": "view", "degree": 0}]},
     }
+    club = {
+        "plan": [{"option": "club", "persons": ["sam"]}],
+        "shortfall": "130/3",
+        "scores": [{"person": "sam", "score": "55"}],
+        "total": "55",
+        "far_behind": [],
+    }
     assert shape["first"] == {
         "sure": False,
         "shortfall": "20",
-        "rival": {"plan": [{"option": "club", "persons": ["sam"]}], "questions": [question]},
+        "rival": {"plan": club["plan"], "questions": [question]},
         "scores": [{"person": "sam", "score": "670/9"}],
         "total": "670/9",
+        "far_behind": [],
+        "next": [club, shape["first"]["next"][1]],
+        "fair": None,
         "unranked": [],
     }
+    # With one plan asked for, none comes next.
+    assert main(["optimize", str(written(tmp_path, document)), "--json", "--plans", "1"]) == 0
+    assert json.loads(capsys.readouterr().out)["first"]["next"] == []
     steps = [step["option"] for step in shape["report"]["itinerary"]]
     assert steps == ["pizzeria", "rooftop"]
+
+
+def test_the_command_gives_the_best_plan_that_leaves_nobody_far_behind(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """At the club, jo has nothing. Where sam drives jo to the lake, nobody is far behind."""
+    path = written(tmp_path, lake_document())
+    assert main(["optimize", str(path), "--plans", "1"]) == 0
+    said = capsys.readouterr().out.split("\n")
+    assert said[2:16] == [
+        "SCOREs under the middle weights of each PERSON's ranking:",
+        "  alex: 90",
+        "  sam: 90",
+        "  jo: 0",
+        "  in all: 180",
+        "",
+        "This plan leaves jo far behind: jo's SCORE is less than half the average of the"
+        " others' SCOREs.",
+        "",
+        "The best plan that leaves nobody far behind and gives jo a higher SCORE: another plan"
+        " can have a higher total, by 10 at most.",
+        "  club: alex",
+        "  lake: sam and jo",
+        "  SCOREs: alex 90; sam 40; jo 40; in all 170",
+        "",
+        "The plan shown first:",
+    ]
+    assert main(["optimize", str(path), "--json"]) == 0
+    first = json.loads(capsys.readouterr().out)["first"]
+    assert first["fair"] == first["next"][0]
+    assert first["fair"]["scores"] == [
+        {"person": "alex", "score": "90"},
+        {"person": "sam", "score": "40"},
+        {"person": "jo", "score": "40"},
+    ]
 
 
 def test_a_trip_with_no_plan_that_works_gets_the_compilers_report(
@@ -189,3 +267,13 @@ def test_the_mcp_tool_gives_what_the_command_prints(capsys: pytest.CaptureFixtur
     assert result.structured_content == printed
     result = call("optimize", {"file": json.loads(THREE_TRAVELERS.read_text())})
     assert result.structured_content == printed
+    main(["optimize", str(THREE_TRAVELERS), "--json", "--plans", "1"])
+    printed = json.loads(capsys.readouterr().out)
+    result = call("optimize", {"path": str(THREE_TRAVELERS), "plans": 1})
+    assert result.structured_content == printed
+
+
+def test_a_number_of_plans_below_one_is_refused(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        main(["optimize", str(THREE_TRAVELERS), "--plans", "0"])
+    assert "'0' is not a whole number of 1 or more" in capsys.readouterr().err
