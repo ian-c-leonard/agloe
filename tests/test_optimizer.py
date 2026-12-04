@@ -14,6 +14,7 @@ from agloe.answers import Answer
 from agloe.file import File, Lock, Ranking, Satisfies, Want, load, read
 from agloe.optimizer import (
     Ranked,
+    Rival,
     TooLarge,
     delivered,
     holders,
@@ -193,6 +194,8 @@ def test_a_ranking_alone_does_not_settle_the_evening_for_sam() -> None:
     """Blues first: P is shown first, not for sure. Q beats it by 20 where only blues weighs."""
     found = ranked(evening(ranks("sam", "blues", "pizza", "view")))
     assert (found.who, found.sure, found.shortfall) == (P, False, 20)
+    # Q is the rival, and one question would settle the two plans for Sam.
+    assert found.rival == Rival(Q, ("sam",))
     # The middle weights are 61 1/9, 27 7/9 and 11 1/9.
     middle = Fraction(550, 9) * 7 / 10 + Fraction(250, 9) * 9 / 10 + Fraction(100, 9) * 6 / 10
     assert found.scores == (("sam", middle),)
@@ -204,7 +207,25 @@ def test_a_ranking_alone_does_not_settle_the_evening_for_sam() -> None:
 def test_a_ranking_can_settle_it() -> None:
     """Pizza first: P is ahead of Q under every set of weights that agrees."""
     found = ranked(evening(ranks("sam", "pizza", "blues", "view")))
-    assert (found.who, found.sure, found.shortfall) == (P, True, 0)
+    assert (found.who, found.sure, found.shortfall, found.rival) == (P, True, 0, None)
+
+
+def test_the_question_goes_to_each_person_for_whom_the_rival_can_be_better() -> None:
+    """Jo comes along and likes pizza only. Sam ranks blues first, as before.
+
+    The pizzeria and the rooftop, with Jo at the pizzeria, come first. The club for Sam, with
+    Jo at the pizzeria, can beat it by 20: only Sam's evening changes. So only Sam is asked.
+    """
+    wants = (
+        must("blues", likes=("sam",)),
+        must("pizza", likes=("sam", "jo")),
+        must("view", likes=("sam",)),
+    )
+    file = evening(ranks("sam", "blues", "pizza", "view"), persons=("sam", "jo"), wants=wants)
+    for found in (ranked(file), compiler.rank(file)):
+        assert found is not None
+        assert (found.who, found.shortfall) == ((("sam", "jo"), ("sam",), ()), 20)
+        assert found.rival == Rival((("jo",), (), ("sam",)), ("sam",))
 
 
 def test_the_plan_shown_first_has_its_itinerary_as_the_compiler_shows_it() -> None:

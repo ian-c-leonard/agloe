@@ -29,7 +29,7 @@ uv run agloe check examples/a-must/cannot-work.json
 
 With `--answer-first`, the command prints the answer as soon as it is proved, and the report when the check is done. With `--json`, it prints the report as JSON, and a FILE that does not follow the format as `{"refused": [...]}`. Give `-` in place of a path, and it reads the FILE from standard input. `agloe schema` prints the JSON Schema that every FILE follows.
 
-The OPTIMIZER says which of the plans that work comes first. Each person ranks the WANTs they hold, and a FILE can state likes and dislikes beside musts. `agloe optimize` finds that plan with the solver, and prints it, whether it comes first for sure, and each person's SCORE for it:
+The OPTIMIZER says which of the plans that work comes first. Each person ranks the WANTs they hold, and a FILE can state likes and dislikes beside musts. `agloe optimize` finds that plan with the solver, and prints it, whether it comes first for sure, and each person's SCORE for it. Where another plan could beat it, it names that plan and the question that would settle the two for each person:
 
 ```
 uv run agloe optimize pages/files/three-travelers.json

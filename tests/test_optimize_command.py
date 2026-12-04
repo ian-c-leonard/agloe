@@ -75,12 +75,20 @@ def test_the_command_ranks_the_plans_of_the_three_travelers(
 def test_the_command_says_when_the_plan_is_not_first_for_sure(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Sam ranks blues first: the pizzeria and the rooftop come first, and the club is close."""
+    """Sam ranks blues first: the pizzeria and the rooftop come first, and the club is close.
+
+    One question would settle it for Sam: the pizzeria and the rooftop band, or the club?
+    """
     document = evening_document(ranks("sam", "blues", "pizza", "view"))
     document["persons"] = [{"id": "sam", "name": "Sam"}]
+    for option in document["options"]:
+        option["name"] = f"the {option['id']}"
+    named = {"blues": "live blues", "pizza": "deep-dish pizza", "view": "a view"}
+    for want in document["wants"]:
+        want["name"] = named[want["id"]]
     assert main(["optimize", str(written(tmp_path, document))]) == 0
     said = capsys.readouterr().out.splitlines()
-    assert said[:6] == [
+    assert said[:12] == [
         "Of the plans that work, this one comes first, though not for sure: under some sets of"
         " weights that agree with every PERSON's ranking, another plan has a"
         " higher total, by 20 at most. Each other plan can fall at least as far behind.",
@@ -89,15 +97,33 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "  Sam: 74.4",
         "  in all: 74.4",
         "",
+        "The plan that can beat it by 20:",
+        "  the club: Sam",
+        "",
+        "One question would settle the two plans for Sam: which would Sam rather have?",
+        "  - this plan: the pizzeria and the rooftop, with live blues at 7, deep-dish pizza at 9"
+        " and a view at 6",
+        "  - the other plan: the club, with live blues at 9, deep-dish pizza at 0 and a view at 0",
     ]
     # Sam has ranked every WANT they hold, so there is no NOTE.
-    assert said[6] == "The plan shown first:"
+    assert said[12:14] == ["", "The plan shown first:"]
     assert main(["optimize", str(written(tmp_path, document)), "--json"]) == 0
     shape = json.loads(capsys.readouterr().out)
     assert shape["answer"] == "FEASIBLE"
+    shown = [{"want": "blues", "degree": 7}, {"want": "pizza", "degree": 9}]
+    rival = [{"want": "blues", "degree": 9}, {"want": "pizza", "degree": 0}]
+    question = {
+        "person": "sam",
+        "shown": {
+            "options": ["pizzeria", "rooftop"],
+            "delivers": [*shown, {"want": "view", "degree": 6}],
+        },
+        "rival": {"options": ["club"], "delivers": [*rival, {"want": "view", "degree": 0}]},
+    }
     assert shape["first"] == {
         "sure": False,
         "shortfall": "20",
+        "rival": {"plan": [{"option": "club", "persons": ["sam"]}], "questions": [question]},
         "scores": [{"person": "sam", "score": "670/9"}],
         "total": "670/9",
         "unranked": [],

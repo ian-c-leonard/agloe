@@ -253,7 +253,7 @@ def rank(file: File) -> optimizer.Ranked | None:
             raise optimizer.TooLarge(f"{why} one by one") from problem
     if found is None:
         return None
-    who, behind = found
+    who, behind, rival = found
     try:
         report = answers.check(
             file,
@@ -266,7 +266,7 @@ def rank(file: File) -> optimizer.Ranked | None:
             shown=reference.first_shown_with(who),
             works=lambda file, world: reference.works_with(file, world, who),
         )
-    return optimizer.shown_first(file, who, behind, report)
+    return optimizer.shown_first(file, who, behind, report, rival)
 
 
 type _Scores = list[list[int]]  # each PERSON's SCORE at each corner of their weights
@@ -369,8 +369,11 @@ class _Ranking:
         self.gaining = frozenset(gaining)
         self.learned: list[_Learned] = []
 
-    def first(self) -> tuple[reference.Who, Fraction] | None:
-        """The plan shown first and its worst shortfall, or None where no plan works."""
+    def first(self) -> tuple[reference.Who, Fraction, reference.Who | None] | None:
+        """The plan shown first, its worst shortfall and its rival, or None where no plan works.
+
+        The rival is None where the plan is first for sure.
+        """
         file, world = self.file, self.world
         if reference.passed_by_the_bookings(file, world):
             return None
@@ -392,7 +395,8 @@ class _Ranking:
             who = self._first_within(rivals, least)
             behind, rival = self._rival(who)
             if behind <= least:
-                return who, Fraction(behind * 10, self.scale)
+                beaten_by = self._first_rival(who, behind) if behind > 0 else None
+                return who, Fraction(behind * 10, self.scale), beaten_by
             rivals.append(rival)
 
     def _model(self) -> tuple[_Search, list[list[cp_model.LinearExprT]]]:
@@ -476,27 +480,48 @@ class _Ranking:
             if self._works(search, choice):
                 return choice[0], behind
 
+    def _ahead(
+        self, search: _Search, sums: Sequence[Sequence[cp_model.LinearExprT]], theirs: _Scores
+    ) -> list[cp_model.IntVar]:
+        """For each PERSON who holds a WANT, the most that the model's plan can beat a plan by,
+        given their SCOREs for that plan."""
+        model = search.model
+        ahead: list[cp_model.IntVar] = []
+        for person, corners in enumerate(sums):
+            if not corners:
+                continue
+            most = model.new_int_var(-self.most, self.most, f"ahead {person}")
+            model.add_max_equality(
+                most, [each - theirs[person][corner] for corner, each in enumerate(corners)]
+            )
+            ahead.append(most)
+        return ahead
+
     def _rival(self, who: reference.Who) -> tuple[int, _Scores]:
         """The worst shortfall of a plan, and each PERSON's SCORE for the plan that beats it."""
         theirs = self._scored(who)
         while True:
             search, sums = self._model()
-            model = search.model
-            ahead: list[cp_model.IntVar] = []
-            for person, corners in enumerate(sums):
-                if not corners:
-                    continue
-                most = model.new_int_var(-self.most, self.most, f"ahead {person}")
-                model.add_max_equality(
-                    most, [each - theirs[person][corner] for corner, each in enumerate(corners)]
-                )
-                ahead.append(most)
+            ahead = self._ahead(search, sums, theirs)
             found = search.best(-sum(ahead))
             if found is None:
                 raise AssertionError("a plan that works has no rival, not even itself")
             choice, behind = found
             if self._works(search, choice):
                 return -behind, self._scored(choice[0])
+
+    def _first_rival(self, who: reference.Who, behind: int) -> reference.Who:
+        """Of the plans that beat this plan by ``behind``, its worst shortfall, the first in
+        plan order."""
+        theirs = self._scored(who)
+        while True:
+            search, sums = self._model()
+            search.model.add(sum(self._ahead(search, sums, theirs)) == behind)
+            choice = search.first_in_plan_order()
+            if choice is None:
+                raise AssertionError("the plan that beats the plan shown first is gone")
+            if self._works(search, choice):
+                return choice[0]
 
     def _first_within(self, rivals: list[_Scores], least: int) -> reference.Who:
         """The first plan in plan order whose worst shortfall against the rivals is ``least``

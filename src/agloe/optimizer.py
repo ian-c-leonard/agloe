@@ -26,7 +26,7 @@ from agloe.reference import (
     works_with,
     worst_case,
 )
-from agloe.weights import Delivered, Holder, first, middle, score, shortfall
+from agloe.weights import Delivered, Holder, first, middle, most_ahead, score, shortfall
 
 MOST_PLANS_TO_TRY = 65_536  # the most choices of who takes part that the OPTIMIZER tries
 
@@ -36,13 +36,27 @@ class TooLarge(ValueError):
 
 
 @dataclass(frozen=True)
+class Rival:
+    """The plan that can beat the plan shown first by the most: by its worst shortfall.
+
+    ``who`` is the plan, as for ``Ranked``. ``closer`` names the PERSONs whose SCORE for it
+    can be above their SCORE for the plan shown first, under some set of weights that agrees
+    with them, in the FILE's order. For each of them, one question would settle the two plans.
+    """
+
+    who: Who
+    closer: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Ranked:
     """The plan that the OPTIMIZER shows first, with what it found on the way.
 
     ``who`` is the plan: the PERSONs in each OPTION, in the FILE's order of OPTIONs. ``sure``
     says whether it is first for sure: no set of weights that agrees with everybody gives
     another plan a higher total. ``shortfall`` is its worst shortfall: the most that another
-    plan's total can be above its own. ``scores`` gives each PERSON's SCORE for it under the
+    plan's total can be above its own. ``rival`` is the plan that can beat it by that much,
+    or None where it is first for sure. ``scores`` gives each PERSON's SCORE for it under the
     middle weights, in the FILE's order of PERSONs. ``unranked`` names the PERSONs who hold a
     WANT that they have not ranked, in the FILE's order. ``report`` is the COMPILER's report on
     the plan: it shows the ITINERARY with those PERSONs in those OPTIONs that "Which ITINERARY
@@ -52,6 +66,7 @@ class Ranked:
     who: Who
     sure: bool
     shortfall: Fraction
+    rival: Rival | None
     scores: tuple[tuple[str, Fraction], ...]
     unranked: tuple[str, ...]
     report: Report
@@ -228,18 +243,41 @@ def rank(file: File) -> Ranked | None:
         shown=first_shown_with(who),
         works=lambda file, world: works_with(file, world, who),
     )
-    return shown_first(file, who, shortfall(asked, found[best], found), report)
+    behind = shortfall(asked, found[best], found)
+    # The rival: of the plans that beat it by its worst shortfall, the first in plan order.
+    rival = next(
+        (
+            other
+            for other, gives in zip(ranked, found, strict=True)
+            if behind > 0 and shortfall(asked, found[best], [gives]) == behind
+        ),
+        None,
+    )
+    return shown_first(file, who, behind, report, rival)
 
 
-def shown_first(file: File, who: Who, behind: Fraction, report: Report) -> Ranked:
-    """What the OPTIMIZER says of the plan it shows first, given its worst shortfall and report.
+def shown_first(
+    file: File, who: Who, behind: Fraction, report: Report, rival: Who | None = None
+) -> Ranked:
+    """What the OPTIMIZER says of the plan it shows first, given its worst shortfall, its
+    report and its rival, where it is not first for sure.
 
     It is first for sure where its worst shortfall is 0. Each PERSON's SCORE is worked out
     under the middle weights of their ranking.
     """
     gives = delivered(file, who)
+    asked = holders(file)
     scores = tuple(
         (holder.person, score(holder, middle(holder.ranking), gives[holder.person]))
-        for holder in holders(file)
+        for holder in asked
     )
-    return Ranked(who, behind <= 0, behind, scores, unranked(file), report)
+    beaten_by = None
+    if rival is not None:
+        theirs = delivered(file, rival)
+        closer = tuple(
+            holder.person
+            for holder in asked
+            if most_ahead(holder, theirs[holder.person], gives[holder.person]) > 0
+        )
+        beaten_by = Rival(rival, closer)
+    return Ranked(who, behind <= 0, behind, beaten_by, scores, unranked(file), report)
