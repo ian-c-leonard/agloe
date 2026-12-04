@@ -1,0 +1,27 @@
+# Starter WANTs
+
+Every traveling PERSON starts with a few WANTs for basic needs ([foundation C8](foundation.md)). Agloe never adds them to a FILE. The command `agloe starters FILE --time-zone ZONE` prints them as records that fit the TRIP, and an agent adds those that fit, with the PERSON. Each is then an ordinary WANT, which anybody can change or drop. [Decision 0013](../docs/decisions/0013-starter-wants-are-records-that-a-command-prints.md) says why.
+
+## The set
+
+| WANT | Its id | What it asks | For each holder |
+|---|---|---|---|
+| a bed each night | `bed-each-night` | each day, from 15:00 until 06:00 | a like |
+| breakfast each day | `breakfast-each-day` | each day, from 06:00 until 11:00 | a like |
+| lunch each day | `lunch-each-day` | each day, from 11:00 until 15:00 | a like |
+| dinner each day | `dinner-each-day` | each day, from 17:00 until 22:00 | a like |
+| getting back to a PLACE | `back-to-` and the PLACE's id | the TRIP ends at the PLACE | a must |
+
+A bed each night ranks highest. The foundation also names rest and staying together, which the format cannot say yet, so the set leaves them out.
+
+## How the command fits them to a TRIP
+
+The holders of a bed each night and of each meal are the PERSONs of the FILE, in its order. Each of these WANTs is one for each day, with its stretch on the clocks of the time zone that the command is given: the clocks by which the PERSONs count their days, where they spend their nights. A WANT for each day needs a DECISION about when the TRIP starts and one about when it ends. Where the FILE lacks either, the command prints none of these WANTs, and says so.
+
+There is one WANT for getting back to each PLACE that a FACT says PERSONs start from, in the FILE's order of PLACEs. It ends the TRIP at that PLACE, and it is a must for each PERSON who starts there, in the FILE's order. Its name is "getting back to" and the PLACE's name. A PERSON who holds a WANT about where the TRIP ends, as a must or a like, already says where they end it, and the command leaves them out. For each PERSON whom it leaves out, and each whom no FACT starts anywhere, the command says so.
+
+For each PERSON who would hold a bed each night, the command prints a ranking with it first, and then the PERSON's ranking in the FILE as it is, so that the ranking in the FILE is replaced by it and keeps its id. A PERSON with no ranking gets one whose id is their own id and `-ranks`. The meals and getting back are left for the PERSON to rank.
+
+The command leaves out a starter WANT where the FILE already has a WANT with its id, and says so. Where another record has that id, the WANT takes the first id free of the id with `-2`, `-3` and so on after it, and so does a new ranking.
+
+The command reads the FILE as `agloe check` does, and never writes it. In words, it says what each WANT asks and who holds it, with the record on the line after it, as JSON. With `--json`, it prints `{"wants": [...], "rankings": [...], "not_yet": [...]}`: the WANTs, the rankings and, in words, what it leaves out and why. It ends with 0, and with 2 when the FILE could not be read or the time zone is not one of the time-zone database.

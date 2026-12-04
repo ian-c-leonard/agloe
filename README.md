@@ -35,7 +35,13 @@ The OPTIMIZER says which of the plans that work comes first. Each person ranks t
 uv run agloe optimize pages/files/three-travelers.json
 ```
 
-`agloe mcp` serves the check, the OPTIMIZER and the schema to an AI agent as MCP tools.
+Every traveler starts with a few WANTs for basic needs: a bed each night, breakfast, lunch and dinner each day, and getting back to where they start from. Agloe never adds them to a FILE. `agloe starters` prints those that fit a TRIP, as records for an agent to add with the traveler, on the clocks of the time zone where the travelers spend their nights:
+
+```
+uv run agloe starters examples/a-bed-each-night/three-nights.json --time-zone America/Chicago
+```
+
+`agloe mcp` serves the check, the OPTIMIZER, the starter WANTs and the schema to an AI agent as MCP tools.
 
 The view is a page for a person. It shows the COMPILER's answer and report on a FILE, with a calendar of the TRIP, and keeps them up to date while the FILE changes:
 

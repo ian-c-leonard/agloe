@@ -85,7 +85,7 @@ This document states what a TRIP means and what the COMPILER and the OPTIMIZER a
 **C7. A dislike cannot be dodged.** A dislike or a must-not never adds an OPTION to the TRIP. But when its holder takes part in an OPTION that SATISFIES it, because someone else wants that OPTION or as a side effect, it always counts against the SCORE.
 *Serves:* optimizer, multiplayer.
 
-**C8. Starter WANTs.** Each traveling PERSON starts with a small published set of WANTs for basic needs, each DECOMPOSED by its natural rhythm and stored as an ordinary visible WANT that anyone can re-rank or drop:
+**C8. Starter WANTs.** Each traveling PERSON starts with a small published set of WANTs for basic needs ([starter WANTs](starters.md)), each DECOMPOSED by its natural rhythm and stored as an ordinary visible WANT that anyone can re-rank or drop:
 
 - a bed each night, as a preference, ranked highest: a night without one counts heavily against the SCORE;
 - getting home at the end of the TRIP, +10;

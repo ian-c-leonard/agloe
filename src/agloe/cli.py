@@ -1,6 +1,7 @@
 """The command line: ``agloe check FILE`` prints the COMPILER's report for one FILE.
 
 ``agloe optimize FILE`` prints the OPTIMIZER's: which of the plans that work comes first.
+``agloe starters FILE --time-zone ZONE`` prints the starter WANTs that fit the TRIP.
 ``agloe view FILE`` serves a page that shows the report and follows the FILE as it changes.
 """
 
@@ -15,9 +16,9 @@ import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
 
-from agloe import compiler, optimizer, optimizer_report, report
+from agloe import compiler, optimizer, optimizer_report, report, starters
 from agloe.answers import Answer, Report
-from agloe.file import File, FileError, Unwritable, parse, read, the_schema
+from agloe.file import File, FileError, Unwritable, is_a_time_zone, parse, read, the_schema
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
@@ -79,6 +80,34 @@ def main(arguments: Sequence[str] | None = None) -> int:
         default=3,
         help="how many plans of the ranking to give, the plan shown first included (default 3)",
     )
+    starting = commands.add_parser(
+        "starters",
+        help="print the starter WANTs that fit a trip, for an agent to add",
+        description=(
+            "Reads one FILE and prints the starter WANTs for basic needs that fit the trip: a "
+            "bed each night, breakfast, lunch and dinner each day, and getting back to where "
+            "each PERSON starts from, each with its record as the FILE would hold it, and each "
+            "PERSON's ranking with a bed each night first. spec/starters.md gives the set. It "
+            "never changes the FILE: an agent adds the WANTs that fit, with the PERSON. "
+            "Ends with 0, and with 2 when the FILE could not be read or the time zone is not one "
+            'of the time-zone database. With --json, it prints {"wants": [...], "rankings": '
+            '[...], "not_yet": [...]}, and a FILE that does not follow the format gets the line '
+            '{"refused": [...]}. Give - for the FILE to read it from standard input, as UTF-8.'
+        ),
+    )
+    starting.add_argument(
+        "file", type=Path, help="the trip, as a JSON FILE, or - to read it from standard input"
+    )
+    starting.add_argument(
+        "--time-zone",
+        required=True,
+        metavar="ZONE",
+        help=(
+            "the time zone by whose clocks the PERSONs count their days, where they spend their "
+            "nights, such as Asia/Tokyo"
+        ),
+    )
+    starting.add_argument("--json", action="store_true", help="print the WANTs as JSON")
     commands.add_parser(
         "schema",
         help="print the JSON Schema that every FILE follows",
@@ -89,12 +118,16 @@ def main(arguments: Sequence[str] | None = None) -> int:
     )
     commands.add_parser(
         "mcp",
-        help="serve the check, the OPTIMIZER and the schema to an AI agent, as MCP tools",
+        help=(
+            "serve the check, the OPTIMIZER, the starter WANTs and the schema to an AI agent, "
+            "as MCP tools"
+        ),
         description=(
-            "Serves three MCP tools over standard input and output, for an AI agent: check, which "
+            "Serves four MCP tools over standard input and output, for an AI agent: check, which "
             "gives what agloe check --json prints, optimize, which gives what agloe optimize "
-            "--json prints, and schema, which gives what agloe schema prints. Each check and "
-            "each ranking runs in a process of its own, and ends when the agent cancels it."
+            "--json prints, starters, which gives what agloe starters --json prints, and "
+            "schema, which gives what agloe schema prints. Each check and each ranking runs in "
+            "a process of its own, and ends when the agent cancels it."
         ),
     )
     view = commands.add_parser(
@@ -143,6 +176,9 @@ def main(arguments: Sequence[str] | None = None) -> int:
         return 0
     if chosen.command == "view":
         return _view(chosen.file, chosen.port, not chosen.no_browser, chosen.allowed_host)
+    if chosen.command == "starters" and not is_a_time_zone(chosen.time_zone):
+        print(f"{chosen.time_zone} is not a time zone in the time-zone database", file=sys.stderr)
+        return 2
 
     from_input = str(chosen.file) == "-"
     name = "standard input" if from_input else str(chosen.file)
@@ -162,6 +198,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
         return 2
     if chosen.command == "optimize":
         return _optimize(file, name, chosen.json, chosen.plans)
+    if chosen.command == "starters":
+        return _starters(file, name, chosen.json, chosen.time_zone)
     # The answer comes ahead of the report where it is asked for. Each is written out at once,
     # so whoever reads the answer has it while the search for the evidence goes on.
     series = compiler.reports(file) if chosen.answer_first else iter([compiler.check(file)])
@@ -235,6 +273,27 @@ def _optimize(file: File, name: str, as_json: bool, plans: int) -> int:
         print(f"{name}: the output could not be written: {problem}", file=sys.stderr)
         return 2
     return 0 if ranked is not None else 1
+
+
+def _starters(file: File, name: str, as_json: bool, zone: str) -> int:
+    """Print the starter WANTs that fit a FILE, with each stretch on the clocks of ``zone``.
+
+    Returns how the command ends.
+    """
+    fitted = starters.fit(file, zone)
+    if as_json:
+        printed = json.dumps(starters.as_json(fitted), indent=2, ensure_ascii=False) + "\n"
+    else:
+        printed = starters.as_text(file, fitted)
+    try:
+        print(printed, end="", flush=True)
+    except BrokenPipeError:
+        _leave_the_output()
+        return 2
+    except (OSError, UnicodeError) as problem:
+        print(f"{name}: the output could not be written: {problem}", file=sys.stderr)
+        return 2
+    return 0
 
 
 def _view(path: Path, port: int, in_a_browser: bool, allowed_host: str | None = None) -> int:
