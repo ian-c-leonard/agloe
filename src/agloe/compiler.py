@@ -397,7 +397,10 @@ def _solver(relax: bool = True) -> cp_model.CpSolver:
     ``relax`` keeps its linear relaxation, which it needs to prove a best value in good
     time. The plain questions, with nothing to make smaller, are asked without it. On the
     trips measured that is as quick or quicker, with a model that says outright that no two
-    OPTIONs of a PERSON overlap.
+    OPTIONs of a PERSON overlap. A FILE with a cap is the exception: the solver needs the
+    relaxation to see that what is paid cannot fit the caps. Without it, one plain question
+    about a model of a few hundred choices with two caps took up to a minute, and a
+    hundred thousand conflicts.
 
     Its simplification step is switched off. In OR-Tools 9.15 that step reported that nothing
     works for a model that had an answer. A wrong "nothing works" is the one mistake nothing
@@ -2668,8 +2671,11 @@ class _Search:
         return self.read(*self.ask())
 
     def ask(self) -> tuple[cp_model.CpSolver, object]:
-        """The solver's answer to the plain question: does anything work?"""
-        return self._solve(relax=False)
+        """The solver's answer to the plain question: does anything work?
+
+        In a FILE with a cap, the solver keeps its linear relaxation for it: see ``_solver``.
+        """
+        return self._solve(relax=bool(self.file.caps))
 
     def read(self, solver: cp_model.CpSolver, status: object) -> _Choice | None:
         """The choice in an answer to the plain question, or None where nothing works.
