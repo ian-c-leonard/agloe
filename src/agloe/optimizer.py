@@ -115,6 +115,21 @@ class Gain:
 
 
 @dataclass(frozen=True)
+class Unknown:
+    """A FACT that nobody has stated, which could raise the best SCORE where it holds.
+
+    The FACT is that ``option`` SATISFIES ``want`` at ``degree``: 10 where a PERSON holds the
+    WANT as a must or a like, and 0 where a PERSON dislikes it. ``rise`` is how much the best
+    SCORE could rise, as "What any plan that works could gain" says: the millionth it comes to.
+    """
+
+    option: str
+    want: str
+    degree: int
+    rise: Fraction
+
+
+@dataclass(frozen=True)
 class Ranked:
     """The plan that the OPTIMIZER shows first, with what it found on the way.
 
@@ -134,7 +149,10 @@ class Ranked:
     ``next`` holds the plans ranked next, as many as were asked for. ``fair`` is the best plan
     that leaves nobody far behind, where this plan leaves somebody far behind and such a plan
     works, as ``fairer`` says. ``gains`` says what this plan could deliver more of, where
-    nobody has said, for each PERSON and WANT in the FILE's order.
+    nobody has said, for each PERSON and WANT in the FILE's order. ``best`` is the best SCORE:
+    the highest total under the middle weights of a plan that works, to the millionth. Each of
+    ``unknowns`` is a FACT that nobody has stated and that could raise it, as ``unknowns``
+    lists them.
     """
 
     who: Who
@@ -149,7 +167,9 @@ class Ranked:
     report: Report
     next: tuple[Placed, ...]
     fair: Placed | None
-    keeps: Keeps = ()
+    keeps: Keeps
+    best: Fraction
+    unknowns: tuple[Unknown, ...]
 
     @property
     def total(self) -> Fraction:
@@ -355,47 +375,107 @@ class Question:
     change the SCORE of ``person``.
 
     ``about`` is what it asks. None asks which of the plan shown first and its rival the
-    PERSON would rather have. A ``Gain`` asks whether the OPTIONs that nobody has said about
-    turn out so, and a ``Without`` asks what could deliver a WANT for each day on its days.
+    PERSON would rather have. An ``Unknown`` asks whether a FACT that nobody has stated holds,
+    and ``change`` is how much the best SCORE could rise; it has no ``person``. A ``Without``
+    asks what could deliver a WANT for each day on its days.
     """
 
-    person: str
+    person: str | None
     change: Fraction
-    about: Gain | Without | None
+    about: Unknown | Without | None
 
 
 def questions(file: File, ranked: Ranked) -> tuple[Question, ...]:
     """The questions of the OPTIMIZER's report on the plan shown first, the one whose answer
     could change a SCORE the most first.
 
-    Where two could change a SCORE by as much, one about the rival comes first, then one
-    about what the plan could gain, then one about days, and then the FILE's order of PERSONs
-    and then of WANTs decides.
+    Where two could change a SCORE by as much, to the millionth, one about the rival comes
+    first, then one about a FACT, then one about days. Of two about the rival, the FILE's
+    order of PERSONs decides; of two about a FACT, the order of ``Ranked.unknowns``; and of
+    two about days, the FILE's order of PERSONs and then of WANTs.
     """
-    found: list[tuple[int, Question]] = []
+    found: list[tuple[int, tuple[int, ...], Question]] = []
+    persons = {person.id: number for number, person in enumerate(file.persons)}
+    wants = {want.id: number for number, want in enumerate(file.wants)}
     if ranked.rival is not None:
         gives = delivered(file, ranked.who, ranked.keeps)
         theirs = delivered(file, ranked.rival.who, ranked.rival.keeps)
         for holder in holders(file):
             if holder.person in ranked.rival.closer:
                 ahead = most_ahead(holder, theirs[holder.person], gives[holder.person])
-                found.append((0, Question(holder.person, ahead, None)))
-    found += [(1, Question(gain.person, gain.rise, gain)) for gain in ranked.gains]
+                found.append((0, (persons[holder.person],), Question(holder.person, ahead, None)))
     found += [
-        (2, Question(each.person, each.rise, each))
+        (1, (number,), Question(None, each.rise, each))
+        for number, each in enumerate(ranked.unknowns)
+    ]
+    found += [
+        (2, (persons[each.person], wants[each.want]), Question(each.person, each.rise, each))
         for each in days_without(file, ranked.who)
         if each.rise
     ]
-    persons = {person.id: number for number, person in enumerate(file.persons)}
-    wants = {want.id: number for number, want in enumerate(file.wants)}
+    found.sort(key=lambda item: (-to_the_millionth(item[2].change), item[0], item[1]))
+    return tuple(question for _, _, question in found)
 
-    def order(item: tuple[int, Question]) -> tuple[Fraction, int, int, int]:
-        kind, question = item
-        about = question.about
-        want = -1 if about is None else wants[about.want]
-        return -question.change, kind, persons[question.person], want
 
-    return tuple(question for _, question in sorted(found, key=order))
+def supposable(file: File) -> list[tuple[str, str, int]]:
+    """Each FACT that nobody has stated and that the OPTIMIZER supposes, as "What any plan that
+    works could gain" says: an OPTION, a WANT and a DEGREE OF SATISFACTION. They come in the
+    FILE's order of OPTIONs, and of WANTs for one OPTION, a FACT at 10 before one at 0.
+    """
+    found: list[tuple[str, str, int]] = []
+    for option in file.options:
+        for want in file.wants:
+            if not want.delivered or file.complete_for(want.id) is not None:
+                continue
+            if file.satisfies(option.id, want.id) is not None:
+                continue
+            if want.each_day is not None and option.id not in file.days(want.id).on:
+                continue
+            if want.musts or want.likes:
+                found.append((option.id, want.id, 10))
+            if want.dislikes:
+                found.append((option.id, want.id, 0))
+    return found
+
+
+def supposing(file: File, option: str, want: str, degree: int) -> File:
+    """The FILE with one more FACT, not written in it: this OPTION SATISFIES this WANT at this
+    DEGREE OF SATISFACTION."""
+    fact = Satisfies(_unused_id(file), option, want, degree)
+    return replace(file, facts=(*file.facts, fact))
+
+
+def _unused_id(file: File) -> str:
+    """An id that no record of the FILE has."""
+    taken = set(file.ids)
+    number = 0
+    while f"supposed-{number}" in taken:
+        number += 1
+    return f"supposed-{number}"
+
+
+def best_score(file: File, every: Sequence[Plan]) -> Fraction:
+    """The best SCORE of these plans: the highest total under the middle weights, to the
+    millionth."""
+    asked = holders(file)
+    return to_the_millionth(max(total(asked, delivered(file, *plan)) for plan in every))
+
+
+def unknowns(file: File, every: Sequence[Plan]) -> tuple[Unknown, ...]:
+    """Each FACT that nobody has stated and that could raise the best SCORE of ``every``, the
+    plans that work, as "What any plan that works could gain" says.
+
+    The one that could raise it most comes first, and then the order of ``supposable``. Each
+    plan counts what it delivers with the FACT, as ``delivered`` does.
+    """
+    best = best_score(file, every)
+    found: list[Unknown] = []
+    for option, want, degree in supposable(file):
+        rise = best_score(supposing(file, option, want, degree), every) - best
+        if rise > 0:
+            found.append(Unknown(option, want, degree, rise))
+    # The sort is stable, so ties keep the order of ``supposable``.
+    return tuple(sorted(found, key=lambda each: -each.rise))
 
 
 def days_without(file: File, who: Who) -> tuple[Without, ...]:
@@ -596,13 +676,14 @@ def _never_lower(holder: Holder, then: Mapping[str, Degree], now: Mapping[str, D
     return shortfall([holder], {holder.person: then}, [{holder.person: now}]) <= 0
 
 
-def ranked_plans(file: File) -> list[Plan]:
+def ranked_plans(file: File, every: Sequence[Plan] | None = None) -> list[Plan]:
     """The plans that the OPTIMIZER ranks: those that work, hold nothing needless and keep
     each like and dislike of a WANT about the whole ITINERARY wherever they can.
 
-    They come in the order in which "plan order" puts them.
+    They come in the order in which "plan order" puts them. ``every`` is the plans that work,
+    as ``plans_that_work`` gives them, where they are known already.
     """
-    every = plans_that_work(file)
+    every = plans_that_work(file) if every is None else every
     asked = holders(file)
     delivers = {plan: delivered(file, *plan) for plan in every}
     by_who: dict[Who, list[Delivered]] = {}
@@ -616,7 +697,8 @@ def rank(file: File, plans: int = 3) -> Ranked | None:
 
     It gives the plan shown first and the plans ranked next: ``plans`` in all.
     """
-    ranked = ranked_plans(file)
+    every = plans_that_work(file)
+    ranked = ranked_plans(file, every)
     if not ranked:
         return None
     asked = holders(file)
@@ -647,7 +729,10 @@ def rank(file: File, plans: int = 3) -> Ranked | None:
     fair = None
     if places[0].far_behind:
         fair = next((each for each in places if fairer(places[0], each)), None)
-    return shown_first(file, report, places[0], rival, tuple(places[1:plans]), fair)
+    best = best_score(file, every)
+    return shown_first(
+        file, report, places[0], rival, tuple(places[1:plans]), fair, best, unknowns(file, every)
+    )
 
 
 @dataclass(frozen=True)
@@ -907,12 +992,14 @@ def shown_first(
     report: Report,
     first: Placed,
     rival: Plan | None,
-    ranked_next: tuple[Placed, ...] = (),
-    fair: Placed | None = None,
+    ranked_next: tuple[Placed, ...],
+    fair: Placed | None,
+    best: Fraction,
+    found: tuple[Unknown, ...],
 ) -> Ranked:
     """What the OPTIMIZER says of the plan it shows first, given what the ranking says of it,
-    its report, its rival where it is not first for sure, the plans ranked next, and the best
-    plan that leaves nobody far behind.
+    its report, its rival where it is not first for sure, the plans ranked next, the best
+    plan that leaves nobody far behind, the best SCORE and the FACTs that could raise it.
     """
     beaten_by = None
     if rival is not None:
@@ -938,4 +1025,6 @@ def shown_first(
         ranked_next,
         fair,
         first.keeps,
+        best,
+        found,
     )

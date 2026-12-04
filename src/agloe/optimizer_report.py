@@ -25,6 +25,7 @@ from agloe.optimizer import (
     Ranked,
     Repair,
     Supposed,
+    Unknown,
     Without,
     days_without,
     delivered,
@@ -89,6 +90,16 @@ def as_text(
             "Days on which this plan is not known to deliver a WANT for each day that somebody"
             " likes:",
             *_without(file, without),
+        ]
+    if ranked.unknowns:
+        lines += [
+            "",
+            f"The best SCORE of a plan that works, under the middle weights: {points(ranked.best)}."
+            " What nobody has said yet could raise it, in any plan that works:",
+            *(
+                f"  by up to {points(each.rise)}, if {_fact(file, each)}"
+                for each in ranked.unknowns
+            ),
         ]
     if ranked.far_behind:
         lines += ["", _left_behind(file, ranked.far_behind, "This plan")]
@@ -325,11 +336,16 @@ def as_json(
     days on which the plan delivers nothing of it, as it counts what it is sure of, each a date
     on the WANT's clocks: "2027-05-15", with how much the PERSON's SCORE could ``rise`` where
     the plan delivered it at 10 on each of them.
+    ``best`` is the best SCORE: the highest total under the middle weights of a plan that
+    works, to the millionth. ``unknowns`` lists each FACT that nobody has stated and that
+    could raise it: the ``option``, the ``want``, the ``degree`` that the FACT would state, and
+    how much the best SCORE could ``rise``, the one that could raise it most first.
     ``questions`` lists the questions of the report, the one whose answer could change a SCORE
     the most first: each with its ``kind``, ``choose`` for which of the plan and its rival the
-    PERSON would rather have, ``satisfies`` for what the plan could gain, and ``days`` for
-    days without, the PERSON, the most that their SCORE could ``change`` by, and what it is
-    about, as ``could_gain`` and ``days_without`` write it.
+    PERSON would rather have, ``satisfies`` for a FACT of ``unknowns``, and ``days`` for days
+    without, the most that a SCORE could ``change`` by, and what it is about: the PERSON whose
+    SCORE it is and, for days, the WANT and the days as ``days_without`` writes them, or the
+    FACT as ``unknowns`` writes it.
     ``far_behind`` names the PERSONs whom the plan leaves far behind. ``next`` lists the
     plans ranked next, in order, and ``fair`` is the best plan that leaves nobody far behind,
     where the plan shown first leaves somebody far behind and such a plan works, as
@@ -395,6 +411,16 @@ def as_json(
                 }
                 for each in days_without(file, ranked.who)
             ],
+            "best": str(ranked.best),
+            "unknowns": [
+                {
+                    "option": each.option,
+                    "want": each.want,
+                    "degree": each.degree,
+                    "rise": str(each.rise),
+                }
+                for each in ranked.unknowns
+            ],
             "questions": [_question_as_json(each) for each in questions(file, ranked)],
             "far_behind": list(ranked.far_behind),
             "next": [_placed_as_json(file, plan) for plan in ranked.next],
@@ -408,22 +434,18 @@ def as_json(
 
 
 def _question_as_json(question: Question) -> dict[str, object]:
-    """One question of the report as JSON: its kind, the PERSON, by how much their SCORE could
-    change, and what it is about."""
-    shape: dict[str, object] = {"person": question.person, "change": str(question.change)}
+    """One question of the report as JSON: its kind, by how much a SCORE could change, and
+    what it is about: the PERSON whose SCORE it is, or the FACT that nobody has stated."""
+    change = str(question.change)
     about = question.about
     if about is None:
-        return {"kind": "choose", **shape}
-    if isinstance(about, Gain):
-        return {
-            "kind": "satisfies",
-            **shape,
-            "want": about.want,
-            "options": list(about.options),
-            "satisfies": about.satisfies,
-        }
+        return {"kind": "choose", "person": question.person, "change": change}
+    if isinstance(about, Unknown):
+        fact = {"option": about.option, "want": about.want, "degree": about.degree}
+        return {"kind": "satisfies", "change": change, **fact}
     days = [date.fromordinal(day).isoformat() for day in about.days]
-    return {"kind": "days", **shape, "want": about.want, "days": days}
+    shape = {"person": question.person, "change": change, "want": about.want, "days": days}
+    return {"kind": "days", **shape}
 
 
 def _supposed_as_json(file: File, trip: Who, supposed: Supposed) -> dict[str, object]:
@@ -647,9 +669,18 @@ def _turns_out(file: File, gain: Gain) -> str:
     return f"none of {which} SATISFIES {wants[gain.want]}"
 
 
+def _fact(file: File, unknown: Unknown) -> str:
+    """The FACT that nobody has stated, in words."""
+    option = to_show(file.options)[unknown.option]
+    want = to_show(file.wants)[unknown.want]
+    if unknown.degree:
+        return f"{option} SATISFIES {want} at {unknown.degree}"
+    return f"{option} does not SATISFY {want}"
+
+
 def _asked(file: File, question: Question) -> str:
     """One question of the report, in words, with how much its answer could change a SCORE."""
-    name = to_show(file.persons)[question.person]
+    name = "" if question.person is None else to_show(file.persons)[question.person]
     by = points(question.change)
     about = question.about
     if about is None:
@@ -657,8 +688,8 @@ def _asked(file: File, question: Question) -> str:
             f"which of the two plans below {name} would rather have. {name}'s SCORE could be"
             f" up to {by} higher with the other one."
         )
-    if isinstance(about, Gain):
-        return f"whether {_turns_out(file, about)}. {name}'s SCORE could rise by up to {by}."
+    if isinstance(about, Unknown):
+        return f"whether {_fact(file, about)}. The best SCORE could rise by up to {by}."
     want = to_show(file.wants)[about.want]
     return (
         f"what could deliver {want} to {name} on {_days(about.days)}. {name}'s SCORE could rise"

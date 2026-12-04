@@ -69,6 +69,8 @@
     "could_gain": [],
     "could_reach": [],
     "days_without": [],
+    "best": "135/2",
+    "unknowns": [],
     "questions": [
       {
         "kind": "choose",
