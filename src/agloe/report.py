@@ -2369,14 +2369,16 @@ def _record(file: File, clock: Clock, record: str) -> str:
     records = (*file.facts, *file.wants, *file.decisions, *(each.decision for each in file.undone))
     found = next(each for each in records if each.id == record)
     if isinstance(found, Want):
-        said = [
-            f"a {kind} for {_people(file, persons)}"
-            for kind, persons in (("must", found.musts), ("must-not", found.must_nots))
-            if persons
-        ]
+        kinds = (("must", found.musts), ("must-not", found.must_nots))
+        preferred = not found.musts and not found.must_nots
+        if preferred:
+            # A WANT that asks nothing of the COMPILER is named where the plan of the
+            # OPTIMIZER keeps a like or a dislike of it: then what it asks is that.
+            kinds = (("like", found.likes), ("dislike", found.dislikes))
+        said = [f"a {kind} for {_people(file, persons)}" for kind, persons in kinds if persons]
         asked = f"{_want(file, found.id)} is {' and '.join(said)}"
         if found.at_most is not None:
-            each = "each " if len(found.musts) > 1 else ""
+            each = "each " if len(kinds[0][1]) > 1 else ""
             asked = f"{asked}: {each}to take part in {_limit(file, found.at_most)}"
         elif found.ends_at is not None:
             asked = f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"
@@ -2384,7 +2386,7 @@ def _record(file: File, clock: Clock, record: str) -> str:
             asked = f"{asked}: to share a place with {_sharing_with(file, found)}"
         for persons, verb in ((found.likes, "like"), (found.dislikes, "dislike")):
             # A like and a dislike ask nothing of the COMPILER: they come after what it asks.
-            if persons:
+            if persons and not preferred:
                 asked += f"; {_people(file, persons)} {verb if len(persons) > 1 else f'{verb}s'} it"
         if found.indifferent:
             # The holders at 0. A report names a WANT that somebody must have or must not
@@ -2862,9 +2864,10 @@ def _sharing_with(file: File, want: Want) -> str:
     """Whom a WANT to share names, as words: Sam, or each other, or each other and with Sam.
 
     It can name its own holders, and nobody shares with themselves. So two or more holders
-    whom it names share with each other. A holder whom it names alone is left out.
+    whom it names share with each other. A holder whom it names alone is left out. Where the
+    WANT is a must or a must-not for nobody, its holders are those who like or dislike it.
     """
-    holders = {*want.musts, *want.must_nots}
+    holders = {*want.musts, *want.must_nots} or {*want.likes, *want.dislikes}
     mutual = tuple(person for person in want.shares_with if person in holders)
     others = tuple(person for person in want.shares_with if person not in holders)
     if len(mutual) < 2:

@@ -13,7 +13,7 @@ from agloe.optimizer import (
     plans_that_work,
     rank,
     ranked_plans,
-    whole_likes,
+    whole_preferences,
 )
 from tests.stories import (
     Document,
@@ -74,7 +74,7 @@ def evening(
 
 def test_a_plan_delivers_a_liked_end_where_it_keeps_it() -> None:
     file = evening()
-    assert whole_likes(file) == (HOME,)
+    assert whole_preferences(file) == (HOME,)
     assert delivered(file, FERRY, (HOME,))["sam"]["home"] == 10
     assert delivered(file, FERRY)["sam"]["home"] == 0
     # Kept, the end is a must for Sam.
@@ -128,7 +128,7 @@ def test_the_report_names_the_liked_end_that_each_plan_keeps() -> None:
     assert (
         "The plan that can beat it by 5:\n"
         "  ferry: sam\n"
-        "  home: kept for sam\n"
+        "  home: liked by sam\n"
         "\n"
         "One question would settle the two plans for sam: which would sam rather have?\n"
         "  - this plan: show, with music at 9 and home at 0\n"
@@ -140,8 +140,8 @@ def test_the_report_names_the_liked_end_that_each_plan_keeps() -> None:
     kept = evening(ranks("sam", "home", "music"))
     found = rank(kept)
     assert found is not None
-    heading = "\nThis plan keeps WANTs about the whole ITINERARY that a PERSON likes:\n"
-    assert heading + "  home: kept for sam\n" in optimizer_report.as_text(kept, found)
+    heading = "\nThis plan keeps likes and dislikes about the whole ITINERARY:\n"
+    assert heading + "  home: liked by sam\n" in optimizer_report.as_text(kept, found)
     first = cast("dict[str, Any]", optimizer_report.as_json(kept, found)["first"])
     assert json.loads(json.dumps(first))["keeps"] == [{"want": "home", "person": "sam"}]
 
@@ -216,9 +216,9 @@ def test_the_solver_keeps_liked_ends_as_the_reference_does() -> None:
         if expected is None:
             continue
         shown += 1
-        liked += bool(whole_likes(file))
+        liked += bool(whole_preferences(file))
         kept += bool(expected.keeps)
-        dropped += len(expected.keeps) < len(whole_likes(file))
+        dropped += len(expected.keeps) < len(whole_preferences(file))
         plans = [expected.who, *(plan.who for plan in expected.next)]
         two_ways += len(plans) > len(set(plans))
     # 62 of the 240 TRIPs have a plan that works, and 53 of those have an end that somebody

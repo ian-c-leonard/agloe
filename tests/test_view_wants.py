@@ -136,6 +136,19 @@ def test_a_want_to_share_says_with_whom() -> None:
     assert shown["wants"][0]["holds"] == (
         "To share a place with Alex, Sam and Jo: Alex, Sam and Jo do not mind."
     )
+    # A PERSON who likes it would rather share, and one who dislikes it would rather not.
+    sent["wants"][0].update(
+        shares_with=["alex", "jo"], likes=["alex"], dislikes=["jo"], indifferent=[]
+    )
+    (shown,) = all_wants([sent])
+    assert shown["wants"][0]["holds"] == (
+        "Alex would rather share a place with Jo. Jo would rather not share a place with Alex."
+    )
+    sent["wants"][0].update(likes=["alex", "jo"], dislikes=[], shares_with=["alex", "jo", "sam"])
+    (shown,) = all_wants([sent])
+    assert shown["wants"][0]["holds"] == (
+        "Alex and Jo would rather share a place with each other and with Sam."
+    )
 
 
 def test_a_want_says_whether_its_options_are_all_that_satisfy_it() -> None:

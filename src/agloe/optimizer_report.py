@@ -43,7 +43,7 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
     ]
     if ranked.keeps:
         kept = _kept(file, ranked.keeps)
-        lines += ["", "This plan keeps WANTs about the whole ITINERARY that a PERSON likes:", *kept]
+        lines += ["", "This plan keeps likes and dislikes about the whole ITINERARY:", *kept]
     if ranked.gains:
         reach = "; ".join(
             f"{names[person]} {points(score)}" for person, score in ranked.could_reach
@@ -130,7 +130,7 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
     for sure: who takes part in which OPTION, and for each PERSON for whom it can be better,
     the OPTIONs that each plan has them in and the DEGREE OF SATISFACTION that each delivers
     of each WANT they hold, where the two plans differ.
-    ``keeps`` lists the WANTs that the plan keeps for a PERSON who likes them, each a WANT
+    ``keeps`` lists the likes and dislikes that the plan keeps, each a WANT
     and the PERSON, as it does for each plan below.
     ``could_gain`` says what the plan could deliver more of, where nobody has said: for each
     PERSON and WANT, the OPTIONs that nobody has said about, whether one of them would have to
@@ -224,7 +224,7 @@ def _plan_as_json(file: File, who: Who) -> list[dict[str, object]]:
 
 
 def _keeps_as_json(keeps: Keeps) -> list[dict[str, str]]:
-    """The WANTs that a plan keeps for a PERSON who likes them, as JSON."""
+    """The likes and dislikes of WANTs about the whole ITINERARY that a plan keeps, as JSON."""
     return [{"want": want, "person": person} for want, person in keeps]
 
 
@@ -269,8 +269,8 @@ def _ordinal(number: int) -> str:
 
 
 def _plan(file: File, who: Who, keeps: Keeps = ()) -> list[str]:
-    """Who takes part in which OPTION of a plan, one OPTION to a line, and then the WANTs it
-    keeps for a PERSON who likes them, one WANT to a line."""
+    """Who takes part in which OPTION of a plan, one OPTION to a line, and then the likes and
+    dislikes it keeps, one WANT to a line."""
     options = to_show(file.options)
     names = to_show(file.persons, "and")
     lines = [
@@ -282,15 +282,20 @@ def _plan(file: File, who: Who, keeps: Keeps = ()) -> list[str]:
 
 
 def _kept(file: File, keeps: Keeps) -> list[str]:
-    """The WANTs that a plan keeps for a PERSON who likes them, one WANT to a line, in the
-    FILE's order."""
+    """The likes and dislikes of WANTs about the whole ITINERARY that a plan keeps, one WANT
+    to a line, in the FILE's order: who likes it, and who dislikes it."""
     wants = to_show(file.wants)
     names = to_show(file.persons, "and")
     lines: list[str] = []
     for want in file.wants:
-        persons = [names[person] for each, person in keeps if each == want.id]
-        if persons:
-            lines.append(f"  {wants[want.id]}: kept for {_listed(persons)}")
+        kept = {person for each, person in keeps if each == want.id}
+        said = [
+            f"{how} by {_listed([names[person] for person in persons if person in kept])}"
+            for how, persons in (("liked", want.likes), ("disliked", want.dislikes))
+            if kept & set(persons)
+        ]
+        if said:
+            lines.append(f"  {wants[want.id]}: {', '.join(said)}")
     return lines
 
 
