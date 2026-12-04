@@ -1832,3 +1832,19 @@ def test_the_lines_of_the_ways_left_are_tied_to_what_each_is_about() -> None:
         ["want:deep-dish"],
         ["want:view"],
     ]
+
+
+def test_the_lines_of_what_a_place_costs_to_take_back_are_tied_to_each_offer() -> None:
+    """Sam may buy a Skydeck ticket that is free to cancel until noon on Friday. The line that
+    says what a place of the OFFER costs to take back is tied to the OFFER."""
+    asked = asked_of(EXAMPLES / "a-ticket" / "refundable-until-friday-noon.json")
+    (found,) = lines_of([asked])
+    heading = next(
+        at for at, line in enumerate(found) if line["text"].startswith("What a place of each OFFER")
+    )
+    rows = [line["about"] for line in found[heading + 1 :] if line["text"].strip()]
+    assert rows == [["offer:skydeck-tickets"]]
+    # Where the report as JSON lists another number of OFFERs than the words have lines, the
+    # line is tied to nothing.
+    (other,) = lines_of([{**asked, "report": {**asked["report"], "offer_terms": []}}])
+    assert [line["about"] for line in other[heading + 1 :] if line["text"].strip()] == [[]]

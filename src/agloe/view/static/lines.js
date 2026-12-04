@@ -13,7 +13,8 @@
 //
 // After everything else about the TRIP come the ways left: what is left to deliver each WANT,
 // to travel straight from one PLACE to another, and the rights left to each OPTION that needs
-// one. They are about no plan, no case and no conflict, so they are read by themselves.
+// one. What a place of each OFFER costs to take back once it is bought comes with them. They
+// are about no plan, no case and no conflict, so they are read by themselves.
 //
 // Last in a report comes the list of the DECISIONs that are undone. The report reads the FILE
 // without them, so everything before the list is as in the report of a FILE that never had
@@ -89,6 +90,18 @@ const CONFLICT = /^These .+ rule out every plan/;
 const A_BET = / (?:is|might be) a BET for /;
 /** How the second line of a BET starts: what a longer length does. */
 const THEN = /^(?:If|In that case, if) /;
+/** Whether the third line of a BET gives its STAKE by the terms of this OFFER, in one of the
+ * ways that the report says it: unknown, nothing, what the place cost, or what cancelling
+ * costs then. */
+const stakeOf = (line, offer) =>
+  [
+    `At STAKE: unknown. The FILE states no terms for cancelling a place of ${offer}.`,
+    `At STAKE: unknown. The terms of ${offer} say nothing of cancelling then.`,
+    `At STAKE: unknown. The terms of ${offer} do not say what cancelling costs then.`,
+    `At STAKE: what the place cost. The terms of ${offer} say that the seller accepts no cancellation then.`,
+    `Nothing is at STAKE: by the terms of ${offer}, cancelling costs nothing then.`,
+  ].includes(line) ||
+  (line.startsWith("At STAKE: ") && line.endsWith(`, what cancelling a place of ${offer} costs then, by its terms.`));
 /** How a line starts that says what the lines marked "!" under the steps of a plan mean. */
 const EXPLAINS = "WARNING: ";
 /**
@@ -129,11 +142,16 @@ const undoneFrom = (texts) => {
   return at >= 0 && UNDONE.test(texts[at]) ? at : texts.length;
 };
 
-/** The heading over each list of the ways left, in the order in which a report gives them. */
+/**
+ * How the heading over each list of the ways left reads, in the order in which a report gives
+ * them. What a place of each OFFER costs to take back comes last of them, and names the time
+ * zone where one of its terms states a time.
+ */
 const WAYS_LEFT = {
-  wants: "Ways left to deliver each WANT that somebody must have or likes:",
-  travel: "Ways left to travel straight from one PLACE to another:",
-  rights: "Rights left to each OPTION that needs one:",
+  wants: /^Ways left to deliver each WANT that somebody must have or likes:$/,
+  travel: /^Ways left to travel straight from one PLACE to another:$/,
+  rights: /^Rights left to each OPTION that needs one:$/,
+  offers: /^What a place of each OFFER costs to take back once it is bought(?: \(times in .+\))?:$/,
 };
 
 /**
@@ -151,7 +169,7 @@ const waysFrom = (texts, end) => {
   for (;;) {
     let top = at;
     while (top >= 0 && texts[top].startsWith("  ")) top -= 1;
-    const kind = top >= 1 ? headings.indexOf(texts[top]) : -1;
+    const kind = top >= 1 ? headings.findIndex((heading) => heading.test(texts[top])) : -1;
     if (kind < 0 || kind >= next || top === at || texts[top - 1] !== "") return from;
     from = top - 1;
     at = top - 2;
@@ -226,8 +244,9 @@ function listsOf(report) {
  *
  * The lines of the ways left are read by themselves, under their headings. Each list is tied
  * only where it has one line for each entry of its list in the report as JSON: a line of
- * `wants` to its WANT, `want:ID`, a line of `travel` to its two PLACEs, `place:ID`, and a
- * line of `rights` to its OPTION, as the page names it.
+ * `wants` to its WANT, `want:ID`, a line of `travel` to its two PLACEs, `place:ID`, a line
+ * of `rights` to its OPTION, as the page names it, and a line of `offer_terms` to its OFFER,
+ * `offer:ID`.
  *
  * The lines of the DECISIONs that are undone are the last of a report, under their heading.
  * Each is tied to what its DECISION was about: a LOCK to its OPTION, as the page names it, and
@@ -264,9 +283,10 @@ function waysLeft(all, report, trip) {
     wants: (want) => [`want:${want}`],
     travel: ({ origin, destination }) => [`place:${origin}`, `place:${destination}`],
     rights: (option) => [drawnAs(trip, option)],
+    offers: (offer) => [`offer:${offer}`],
   };
   for (const [kind, heading] of Object.entries(WAYS_LEFT)) {
-    const at = all.indexOf(heading);
+    const at = all.findIndex((text) => heading.test(text));
     if (at < 0) continue;
     const rows = [];
     for (let next = at + 1; next < found.length && found[next].text.startsWith("  "); next += 1) rows.push(found[next]);
@@ -424,7 +444,7 @@ function before(all, report, trip) {
         first.includes(` This plan takes the place from ${bet.offer}, which expires at `) &&
         THEN.test(second) &&
         bet.bought.every((offer) => second.includes(` from ${offer}`)) &&
-        stake === `At STAKE: unknown. The FILE states no terms for cancelling a place of ${bet.offer}.`
+        stakeOf(stake, bet.offer)
       );
     });
     if (!named) return;
