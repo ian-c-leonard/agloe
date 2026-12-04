@@ -8,6 +8,7 @@ search instead, and the answers and the evidence are worked out here in either c
 """
 
 from collections.abc import Callable, Collection, Container, Iterable, Iterator, Sequence, Set
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from enum import Enum
@@ -343,7 +344,9 @@ class Report:
     PERSON their right to each OPTION that needs one or might. INFEASIBLE: FACTs, WANTs and
     DECISIONs that conflict, and whether they conflict only ``given_budgets``: with the BUDGETs
     as the FILE lists them. UNDETERMINED: each smallest set of unknown FACTs that would be
-    enough.
+    enough. Where the search for those asked all the questions it may, ``smaller_may_exist``
+    is true, and ``missing`` holds one set that is enough, from which no FACT can be left
+    out. A set with fewer FACTs may be enough as well.
 
     In a FILE with a cap, a FEASIBLE Report has a row for each cap in ``caps``, and an
     UNDETERMINED one has a plan for each set of ``missing`` in ``plans``, in the same order.
@@ -372,10 +375,13 @@ class Report:
     before: tuple[int | None, ...] = ()
     supplies: tuple[Supply, ...] = ()
     objects: tuple[Carried, ...] = ()
+    smaller_may_exist: bool = False
 
 
 type Shown = Callable[[File, World], Itinerary | None]
 type Works = Callable[[File, World], bool]
+# Groups of unknown FACTs, each with how many of its FACTs a set holds at least.
+type Groups = list[tuple[frozenset[Unknown], int]]
 type CanWork = Callable[[Remaining], bool]
 
 
@@ -767,15 +773,21 @@ def reports(
     if ahead:
         yield Answer.UNDETERMINED
     if file.now() is None and file.dated_offers():
-        cases = _by_stretch(file, works, shown, can_work)
+        cases, smallest = _by_stretch(file, works, shown, can_work, _Asking(works, QUESTIONS))
         missing = tuple(some for some, _, _ in cases)
         before = tuple(until for _, _, until in cases)
         plans = tuple(plan for _, plan, _ in cases if plan is not None)
-        yield Report(Answer.UNDETERMINED, missing=missing, plans=plans, before=before)
+        yield Report(
+            Answer.UNDETERMINED,
+            missing=missing,
+            plans=plans,
+            before=before,
+            smaller_may_exist=not smallest,
+        )
         return
-    missing = _missing(file, works, shown)
+    missing, smallest = _missing(file, works, shown, _Asking(works, QUESTIONS))
     plans = tuple(_plan(file, some, shown) for some in missing) if file.caps else ()
-    yield Report(Answer.UNDETERMINED, missing=missing, plans=plans)
+    yield Report(Answer.UNDETERMINED, missing=missing, plans=plans, smaller_may_exist=not smallest)
 
 
 def as_seen(file: File, before: int | None) -> File:
@@ -792,9 +804,11 @@ def as_seen(file: File, before: int | None) -> File:
 
 
 def _by_stretch(
-    file: File, works: Works, shown: Shown, can_work: CanWork
-) -> list[tuple[tuple[Missing, ...], Plan | None, int | None]]:
+    file: File, works: Works, shown: Shown, can_work: CanWork, asking: _Asking
+) -> tuple[list[tuple[tuple[Missing, ...], Plan | None, int | None]], bool]:
     """The cases of a TRIP whose FILE states no time now, each with the time it holds until.
+
+    With them comes whether each stretch has its smallest sets: see ``_missing``.
 
     Nobody knows which OFFERs have expired. So the cases are worked out once for each
     stretch of time between two expiries, on the FILE as it is in that stretch, from the
@@ -823,6 +837,7 @@ def _by_stretch(
     cases: list[tuple[tuple[Missing, ...], Plan | None, int | None]] = []
     listed: dict[tuple[tuple[Missing, ...], Plan | None], int] = {}  # where each case is listed
     reach: list[int | None] = []  # for each case listed, the time its BETs hold from
+    smallest = True
     for until in (None, *reversed(ends)):
         if until is not None and until <= FIRST_TIME:
             # No time now is before the first time a FILE can state: this stretch is empty.
@@ -841,7 +856,9 @@ def _by_stretch(
             break
         if not can_work(Remaining(seen)):
             continue
-        for some in _missing(seen, works, shown):
+        found, fewest = _missing(seen, works, shown, asking)
+        smallest = smallest and fewest
+        for some in found:
             plan = _plan(seen, some, shown) if file.caps else None
             place = listed.get((some, plan))
             turns_on_the_time = any(needed.bets for needed in some)
@@ -854,7 +871,7 @@ def _by_stretch(
     return [
         (tuple(_since(needed, start) for needed in some), plan, until)
         for (some, plan, until), start in zip(cases, reach, strict=True)
-    ]
+    ], smallest
 
 
 def _since(needed: Missing, start: int | None) -> Missing:
@@ -1317,7 +1334,9 @@ def _records(file: File) -> list[str]:
     return [*(fact.id for fact in file.facts), *wants, *(each.id for each in file.decisions)]
 
 
-def _missing(file: File, works: Works, shown: Shown) -> tuple[tuple[Missing, ...], ...]:
+def _missing(
+    file: File, works: Works, shown: Shown, asking: _Asking
+) -> tuple[tuple[tuple[Missing, ...], ...], bool]:
     """The sets of unknown FACTs that would be enough if they turned out well.
 
     Each set makes the TRIP FEASIBLE with every other unknown FACT at its worst. A set of one
@@ -1347,6 +1366,13 @@ def _missing(file: File, works: Works, shown: Shown) -> tuple[tuple[Missing, ...
     The sets are not tried one by one in order of size: ``_EnoughSets`` learns from each
     set that is not enough which FACTs every set that is enough holds one of, and tries the
     smallest set that has one of each.
+
+    A FILE that leaves hundreds of FACTs unknown can need thousands of questions for that.
+    So the search asks ``QUESTIONS`` at most. Where it has not finished then, the report
+    names one set that is enough, from which no FACT can be left out: ``_one_set`` finds it
+    with far fewer questions. It is for the fewest new things still, since a search for
+    one set finds one wherever any is enough. With the sets comes whether they are the
+    smallest: false where the search stopped.
     """
     every = unknowns(file)
     new = ("another option", "another transfer")
@@ -1366,47 +1392,193 @@ def _missing(file: File, works: Works, shown: Shown) -> tuple[tuple[Missing, ...
         for those in (settled, [some for some in hopeful if some not in settled]):
             # What every set has to hold, for each choice of new things: what the LOCKs ask,
             # and what the OBJECTs ask of the sets that come with those new things.
-            asked: list[tuple[frozenset[Unknown], list[tuple[frozenset[Unknown], int]]]] = []
-            for some in those:
-                groups = _asked_of_objects(file, works, some)
-                alone_in_one = (unknown for group in groups if len(group) == 1 for unknown in group)
-                several = [(group, 1) for group in groups if len(group) > 1]
-                asked.append((by_a_lock.union(alone_in_one), [*at_least_by_a_lock, *several]))
-            searches = [
-                _EnoughSets(file, works, some, held, groups, facts)
-                for some, (held, groups) in zip(those, asked, strict=True)
-            ]
-            sizes = [search.fewest() for search in searches]
-            size = min((each for each in sizes if each is not None), default=None)
-            if size is not None:
-                # The sets of this size that are enough, each with where a report lists it:
-                # in the order of its FACTs, and then in the order of the new things.
-                found: list[tuple[list[int], int, tuple[Unknown, ...]]] = []
-                for number, (some, search) in enumerate(zip(those, searches, strict=True)):
-                    if sizes[number] != size:
-                        continue
-                    for stated in search.every_set(size):
-                        listed = sorted(place[fact] for fact in stated)
-                        named = (*sorted(stated, key=place.__getitem__), *some)
-                        found.append((listed, number, named))
-                enough = [named for _, _, named in sorted(found, key=lambda each: each[:2])]
-                if enough:
-                    alone = count + size == 1
-                    return tuple(
-                        tuple(
-                            Missing(
-                                u,
-                                limit := _limit(file, u, works) if alone else None,
-                                bought,
-                                _most_required(file, u, works) if alone else None,
-                                _to_bring(file, some, u, shown),
-                                _bets(file, u, limit, works, shown),
-                            )
-                            for u, bought in zip(some, _bought(file, some, shown), strict=True)
+            asked: dict[tuple[Unknown, ...], tuple[frozenset[Unknown], Groups]] = {}
+            enough: list[tuple[Unknown, ...]] = []
+            if not asking.out:
+                with suppress(_OutOfQuestions):
+                    for some in those:
+                        groups = _asked_of_objects(file, asking, some)
+                        alone = (
+                            unknown for group in groups if len(group) == 1 for unknown in group
                         )
-                        for some in _worth_listing(enough)
-                    )
+                        several = [(group, 1) for group in groups if len(group) > 1]
+                        asked[some] = (by_a_lock.union(alone), [*at_least_by_a_lock, *several])
+                    enough = _smallest(file, asking, those, list(asked.values()), facts)
+            if asking.out:
+                # One set, for the first new things with which any set is enough.
+                for some in those:
+                    held = asked[some][0] if some in asked else by_a_lock
+                    stated = _one_set(file, works, some, held, facts)
+                    if stated is not None:
+                        enough = [(*sorted(stated, key=place.__getitem__), *some)]
+                        break
+            if enough:
+                return tuple(_what_it_takes(file, works, shown, some) for some in enough), (
+                    not asking.out
+                )
     raise AssertionError("the best case works, so some unknown FACTs make it work")
+
+
+# The most questions that the search for the smallest sets of unknown FACTs asks in one
+# check: whether some set is enough, and whether anything works in an upper bound, with
+# those of the first pass over the OBJECTs. The reference checker and the COMPILER ask the
+# same questions in the same order, so both stop at the same one.
+QUESTIONS = 500
+
+
+class _OutOfQuestions(Exception):
+    """The search for the smallest sets has asked as many questions as it may."""
+
+
+class _Asking:
+    """``works``, where it answers so many questions at most.
+
+    ``out`` says that it was asked one more, and gave no answer.
+    """
+
+    def __init__(self, works: Works, most: int) -> None:
+        self.works, self.left, self.out = works, most, False
+
+    def __call__(self, file: File, world: World) -> bool:
+        if not self.left:
+            self.out = True
+            raise _OutOfQuestions
+        self.left -= 1
+        return self.works(file, world)
+
+
+def _smallest(
+    file: File,
+    works: Works,
+    those: Sequence[tuple[Unknown, ...]],
+    asked: Sequence[tuple[frozenset[Unknown], Groups]],
+    facts: Sequence[Unknown],
+) -> list[tuple[Unknown, ...]]:
+    """The smallest sets that are enough with any of ``those`` new things, as a report lists
+    them. ``asked`` says what each set holds for each of ``those``: see ``_EnoughSets``."""
+    place = {unknown: number for number, unknown in enumerate(facts)}
+    searches = [
+        _EnoughSets(file, works, some, held, groups, facts)
+        for some, (held, groups) in zip(those, asked, strict=True)
+    ]
+    sizes = [search.fewest() for search in searches]
+    size = min((each for each in sizes if each is not None), default=None)
+    if size is None:
+        return []
+    # The sets of this size that are enough, each with where a report lists it: in the order
+    # of its FACTs, and then in the order of the new things.
+    found: list[tuple[list[int], int, tuple[Unknown, ...]]] = []
+    for number, (some, search) in enumerate(zip(those, searches, strict=True)):
+        if sizes[number] != size:
+            continue
+        for stated in search.every_set(size):
+            listed = sorted(place[fact] for fact in stated)
+            named = (*sorted(stated, key=place.__getitem__), *some)
+            found.append((listed, number, named))
+    return _worth_listing([named for _, _, named in sorted(found, key=lambda each: each[:2])])
+
+
+def _what_it_takes(
+    file: File, works: Works, shown: Shown, enough: tuple[Unknown, ...]
+) -> tuple[Missing, ...]:
+    """A set of unknown FACTs that is enough, as a report gives it.
+
+    A set of one FACT gives how far it can go: how long a length of time can be, and how
+    much an OPTION can require.
+    """
+    alone = len(enough) == 1
+    return tuple(
+        Missing(
+            u,
+            limit := _limit(file, u, works) if alone else None,
+            bought,
+            _most_required(file, u, works) if alone else None,
+            _to_bring(file, enough, u, shown),
+            _bets(file, u, limit, works, shown),
+        )
+        for u, bought in zip(enough, _bought(file, enough, shown), strict=True)
+    )
+
+
+def _one_set(
+    file: File,
+    works: Works,
+    some: Sequence[Unknown],
+    held: Collection[Unknown],
+    facts: Sequence[Unknown],
+) -> list[Unknown] | None:
+    """One set of unknown FACTs that is enough with some new things, from which no FACT can
+    be left out. None where no set is enough with them.
+
+    ``held`` is what every such set holds, and the others come from ``facts``. A set says one
+    thing at most about each unknown: see ``one_way_each``. So the search starts from all
+    the FACTs and chooses one thing to say about each such unknown, one after another in the
+    order of the FILE. It takes the first FACT, among those that say least first, that
+    leaves something working in the upper bound of ``as_well_as``, where the unknowns after
+    it keep all their FACTs. Where none does, it says nothing about the unknown. Where that
+    does not work either, no set is enough with what was chosen before, and the search
+    chooses again for the unknown before. Once each unknown has its FACT, the bound is no
+    bound: it is the world where that set turns out well, and something works there.
+
+    Then FACTs are left out by halves, as long as the set stays enough: see
+    ``_fewest_of``. No FACT that is left can give way to one that says less, as a report
+    asks: see ``_worth_listing``. That FACT was tried first, with what was chosen before it
+    and more after it, and nothing worked. With less, nothing works either.
+    """
+    taken = {said_about(each) for each in held} - {None}
+    rest = [
+        fact
+        for fact in facts
+        if fact not in held and (said_about(fact) is None or said_about(fact) not in taken)
+    ]
+
+    def holds(chosen: Iterable[Unknown]) -> bool:
+        return works(file, as_well_as(file, (*held, *chosen, *some)))
+
+    def enough(chosen: Iterable[Unknown]) -> bool:
+        return works(file, with_these_at_best(file, (*held, *chosen, *some)))
+
+    plain = [fact for fact in rest if said_about(fact) is None]
+    alike: dict[tuple[str, str | None, str | None], list[Unknown]] = {}
+    for fact in rest:
+        if (about := said_about(fact)) is not None:
+            alike.setdefault(about, []).append(fact)
+    # For each such unknown, each thing to say about it in the order tried: one FACT, or none.
+    rivals = [[*((fact,) for fact in sorted(same, key=_how_much)), ()] for same in alike.values()]
+    if not holds(rest):
+        return None
+    # What is said about each unknown so far, with where it is in that unknown's list.
+    picked: list[tuple[tuple[Unknown, ...], int]] = []
+    start = 0
+    while len(picked) < len(rivals):
+        said = [fact for pick, _ in picked for fact in pick]
+        mine = rivals[len(picked)]
+        after = [fact for same in rivals[len(picked) + 1 :] for pick in same for fact in pick]
+        found = next(
+            (
+                number
+                for number in range(start, len(mine))
+                if holds([*plain, *said, *mine[number], *after])
+            ),
+            None,
+        )
+        if found is not None:
+            picked.append((mine[found], found))
+            start = 0
+        elif picked:
+            start = picked.pop()[1] + 1
+        else:
+            return None
+    position = {fact: number for number, fact in enumerate(rest)}
+    chosen = [*plain, *(fact for pick, _ in picked for fact in pick)]
+    chosen.sort(key=position.__getitem__)
+    kept = [] if enough([]) else _fewest_of([], chosen, enough)
+    return [*held, *kept]
+
+
+def _how_much(fact: Unknown) -> int:
+    """How many unknown FACTs this one says more than: see ``_SAYS_MORE_THAN``."""
+    return len(_SAYS_MORE_THAN.get(fact.what, ()))
 
 
 class _EnoughSets:
@@ -2101,30 +2273,32 @@ def _asked_of_objects(
         )
         return not works(file, harder)
 
-    def needed(
-        kept: list[tuple[str, str, str]], tested: list[tuple[str, str, str]]
-    ) -> list[tuple[str, str, str]]:
-        """The fewest of ``tested`` that leave nothing working with ``kept``.
-
-        Something works with ``kept`` alone, and nothing with all of ``tested`` as well.
-        """
-        if len(tested) == 1:
-            return tested
-        first, second = tested[: len(tested) // 2], tested[len(tested) // 2 :]
-        if nothing_works([*kept, *first]):
-            return needed(kept, first)
-        if nothing_works([*kept, *second]):
-            return needed(kept, second)
-        from_second = needed([*kept, *first], second)
-        return [*needed([*kept, *from_second], first), *from_second]
-
     groups: list[frozenset[Unknown]] = []
     left = list(facts)
     while left and nothing_works(left):
-        group = needed([], left)
+        group = _fewest_of([], left, nothing_works)
         groups.append(frozenset(unknown for thing in group for unknown in facts[thing]))
         left = [each for each in left if each not in group]
     return groups
+
+
+def _fewest_of[T](kept: list[T], tested: list[T], holds: Callable[[list[T]], bool]) -> list[T]:
+    """Some of ``tested`` that ``holds`` with ``kept``, where none of them can be left out.
+
+    ``holds`` is false of ``kept`` alone and true of it with all of ``tested``, and a list
+    that it is true of stays so with more in it. Where one half of ``tested`` is enough, the
+    other is left out. Where neither is, the fewest of the second half are found with the
+    first, and then the fewest of the first with those. This is the method of QuickXplain.
+    """
+    if len(tested) == 1:
+        return tested
+    first, second = tested[: len(tested) // 2], tested[len(tested) // 2 :]
+    if holds([*kept, *first]):
+        return _fewest_of(kept, first, holds)
+    if holds([*kept, *second]):
+        return _fewest_of(kept, second, holds)
+    from_second = _fewest_of([*kept, *first], second, holds)
+    return [*_fewest_of([*kept, *from_second], first, holds), *from_second]
 
 
 def _beyond(file: File) -> int:

@@ -17,6 +17,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from itertools import groupby
 
+from agloe import answers
 from agloe.answers import (
     KINDS_OF_TERMS,
     Answer,
@@ -291,6 +292,9 @@ def as_json(file: File, report: Report) -> dict[str, object]:
         if _bets_of(report):
             # The report looks for one kind of BET, and a reader of the JSON is told so too.
             out["other_bets_may_exist"] = True
+        if report.smaller_may_exist:
+            # The search for the smallest sets stopped: a reader of the JSON is told so too.
+            out["smaller_sets_may_exist"] = True
     if report.caps:
         out["caps"] = [_cap_as_json(file, row) for row in report.caps]
     if report.plans:
@@ -963,6 +967,14 @@ def as_text(file: File, report: Report) -> str:
             for number, (case, plan) in enumerate(zip(cases, plans, strict=True), 1):
                 lines.append(f"  {number}. {_with_a_capital(case)}.")
                 lines += [f"     {line}" for line in (*plan, *bets[number - 1])]
+        if report.smaller_may_exist:
+            each = "This set is" if len(cases) == 1 else "Each set listed is"
+            lines += [
+                "",
+                "The search for the smallest sets stopped after"
+                f" {answers.QUESTIONS:,} questions. {each} enough, and no FACT can be left out"
+                " of it. A set with fewer FACTs may be enough as well.",
+            ]
         if any(bets):
             lines += [
                 "",
