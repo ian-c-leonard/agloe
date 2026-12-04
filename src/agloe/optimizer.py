@@ -70,6 +70,24 @@ class Placed:
 
 
 @dataclass(frozen=True)
+class Gain:
+    """What the plan shown first could deliver more of to one PERSON, where nobody has said.
+
+    ``options`` are the OPTIONs of the plan that the PERSON takes part in and that no FACT
+    says whether they SATISFY ``want``, in the FILE's order. With ``satisfies``, the PERSON
+    holds the WANT as a must or a like, and one of these OPTIONs could SATISFY it at 10.
+    Without, they dislike it, and none of these OPTIONs might SATISFY it. ``rise`` is how much
+    the PERSON's SCORE under the middle weights could then rise by.
+    """
+
+    person: str
+    want: str
+    options: tuple[str, ...]
+    satisfies: bool
+    rise: Fraction
+
+
+@dataclass(frozen=True)
 class Ranked:
     """The plan that the OPTIMIZER shows first, with what it found on the way.
 
@@ -84,7 +102,8 @@ class Ranked:
     ITINERARY with those PERSONs in those OPTIONs that "Which ITINERARY is shown" puts first.
     ``next`` holds the plans ranked next, as many as were asked for. ``fair`` is the best plan
     that leaves nobody far behind, where this plan leaves somebody far behind and such a plan
-    works, as ``fairer`` says.
+    works, as ``fairer`` says. ``gains`` says what this plan could deliver more of, where
+    nobody has said, for each PERSON and WANT in the FILE's order.
     """
 
     who: Who
@@ -92,6 +111,7 @@ class Ranked:
     shortfall: Fraction
     rival: Rival | None
     scores: tuple[tuple[str, Fraction], ...]
+    gains: tuple[Gain, ...]
     far_behind: tuple[str, ...]
     unranked: tuple[str, ...]
     report: Report
@@ -102,6 +122,17 @@ class Ranked:
     def total(self) -> Fraction:
         """The plan's total: the SCOREs of the PERSONs added up."""
         return sum((each for _, each in self.scores), Fraction(0))
+
+    @property
+    def could_reach(self) -> tuple[tuple[str, Fraction], ...]:
+        """The SCORE that each PERSON with something to gain could reach, where each of their
+        gains turns out so, in the FILE's order of PERSONs."""
+        rises: dict[str, Fraction] = {}
+        for gain in self.gains:
+            rises[gain.person] = rises.get(gain.person, Fraction(0)) + gain.rise
+        return tuple(
+            (person, score + rises[person]) for person, score in self.scores if person in rises
+        )
 
 
 def holders(file: File) -> list[Holder]:
@@ -171,6 +202,39 @@ def delivered(file: File, who: Who) -> Delivered:
             )
         found[person.id] = got
     return found
+
+
+def could_gain(file: File, who: Who) -> tuple[Gain, ...]:
+    """What a plan could deliver more of, where nobody has said, as "What the plan shown first
+    could gain" says: for each PERSON in the FILE's order, and each WANT in the FILE's order.
+
+    It counts what the plan is sure of, as ``delivered`` does, and what it would deliver where
+    each OPTION that nobody has said about turns out as well as it can.
+    """
+    gives = delivered(file, who)
+    found: list[Gain] = []
+    for holder in holders(file):
+        sizes = middle(holder.ranking)
+        theirs = [
+            option.id
+            for option, persons in zip(file.options, who, strict=True)
+            if holder.person in persons
+        ]
+        for want in file.wants:
+            sign = holder.signs.get(want.id, 0)
+            if not sign or not want.delivered or file.complete_for(want.id) is not None:
+                continue
+            unknown = tuple(option for option in theirs if file.satisfies(option, want.id) is None)
+            if not unknown:
+                continue
+            known = (
+                _degree(file, option, want.id, 0) for option in theirs if option not in unknown
+            )
+            best = 10 if sign > 0 else max(known, default=0)
+            rise = sizes[want.id] * abs(best - gives[holder.person][want.id]) / 10
+            if rise:
+                found.append(Gain(holder.person, want.id, unknown, sign > 0, rise))
+    return tuple(found)
 
 
 def _degree(file: File, option: str, want: str, unknown: int) -> int:
@@ -361,6 +425,7 @@ def shown_first(
         first.shortfall,
         beaten_by,
         first.scores,
+        could_gain(file, first.who),
         first.far_behind,
         unranked(file),
         report,

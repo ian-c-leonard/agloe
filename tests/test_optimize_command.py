@@ -14,15 +14,18 @@ from agloe.optimizer_report import points
 from tests.stories import (
     EXAMPLES,
     any_time,
+    every,
     flight_home,
+    must,
     ranks,
+    satisfies,
     stays,
     takes,
     trip_document,
     way,
 )
 from tests.test_mcp import call
-from tests.test_optimizer import THREE_TRAVELERS, evening_document, lake_document
+from tests.test_optimizer import DEGREES, THREE_TRAVELERS, evening_document, lake_document
 
 CANNOT_WORK = EXAMPLES / "a-must" / "cannot-work.json"
 
@@ -97,8 +100,10 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
     """Sam ranks blues first: the pizzeria and the rooftop come first, and the club is close.
 
     One question would settle it for Sam: the pizzeria and the rooftop band, or the club?
+    The FILE states every OPTION that SATISFIES each WANT, so nothing more could be gained.
     """
     document = evening_document(ranks("sam", "blues", "pizza", "view"))
+    document["facts"] += [every(want) for want in ("blues", "pizza", "view")]
     document["persons"] = [{"id": "sam", "name": "Sam"}]
     for option in document["options"]:
         option["name"] = f"the {option['id']}"
@@ -163,6 +168,8 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "rival": {"plan": club["plan"], "questions": [question]},
         "scores": [{"person": "sam", "score": "670/9"}],
         "total": "670/9",
+        "could_gain": [],
+        "could_reach": [],
         "far_behind": [],
         "next": [club, shape["first"]["next"][1]],
         "fair": None,
@@ -173,6 +180,57 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
     assert json.loads(capsys.readouterr().out)["first"]["next"] == []
     steps = [step["option"] for step in shape["report"]["itinerary"]]
     assert steps == ["pizzeria", "rooftop"]
+
+
+def test_the_command_says_what_nobody_has_said_could_raise_a_score(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Sam also likes a good cocktail and dislikes noise. Nobody has said whether the rooftop
+    serves cocktails, or whether either place is noisy. The plan counts what it is sure of:
+    no cocktail at the rooftop, and noise at both."""
+    wants = [*(must(want, likes=("sam",)) for want in ("blues", "pizza", "view", "cocktail"))]
+    wants.append(must("noise", dislikes=("sam",)))
+    facts = [satisfies("pizzeria", "cocktail", 0), satisfies("club", "cocktail", 8)]
+    document = evening_document(
+        ranks("sam", "blues", "pizza", "view", "cocktail", "noise"),
+        wants=tuple(wants),
+        degrees=(*DEGREES, *facts),
+    )
+    document["facts"] += [every(want) for want in ("blues", "pizza", "view")]
+    document["persons"] = [{"id": "sam", "name": "Sam"}]
+    for option in document["options"]:
+        option["name"] = f"the {option['id']}"
+    assert main(["optimize", str(written(tmp_path, document)), "--plans", "1"]) == 0
+    said = capsys.readouterr().out.splitlines()
+    assert said[2:10] == [
+        "SCOREs under the middle weights of each PERSON's ranking:",
+        "  Sam: 60.5",
+        "  in all: 60.5",
+        "",
+        "What nobody has said yet could raise these SCOREs:",
+        "  Sam, by up to 9, if the rooftop SATISFIES cocktail at 10",
+        "  Sam, by up to 4, if none of the pizzeria and the rooftop SATISFIES noise",
+        "  If each turns out so: Sam 73.5",
+    ]
+    assert main(["optimize", str(written(tmp_path, document)), "--json", "--plans", "1"]) == 0
+    first = json.loads(capsys.readouterr().out)["first"]
+    assert first["could_gain"] == [
+        {
+            "person": "sam",
+            "want": "cocktail",
+            "options": ["rooftop"],
+            "satisfies": True,
+            "rise": "9",
+        },
+        {
+            "person": "sam",
+            "want": "noise",
+            "options": ["pizzeria", "rooftop"],
+            "satisfies": False,
+            "rise": "4",
+        },
+    ]
+    assert first["could_reach"] == [{"person": "sam", "score": "1102/15"}]
 
 
 def test_the_command_gives_the_best_plan_that_leaves_nobody_far_behind(

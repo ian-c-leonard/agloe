@@ -13,10 +13,12 @@ from agloe import answers, compiler, optimizer
 from agloe.answers import Answer
 from agloe.file import File, Lock, Ranking, Satisfies, Want, load, read
 from agloe.optimizer import (
+    Gain,
     Placed,
     Ranked,
     Rival,
     TooLarge,
+    could_gain,
     delivered,
     fairer,
     far_behind,
@@ -33,11 +35,12 @@ from agloe.reference import (
     groups_for_each_option,
     worst_case,
 )
-from agloe.weights import Holder, shortfall
+from agloe.weights import Holder, middle, shortfall
 from tests.stories import (
     can,
     cannot,
     cutoff,
+    every,
     every_requirement,
     every_right,
     lasts,
@@ -318,6 +321,44 @@ def test_the_best_fair_plan_can_cost_the_others_more_than_it_gives() -> None:
         assert found is not None
         assert [plan.who for plan in found.next] == [lake, (("alex",), ("sam",))]
         assert found.fair == found.next[0]
+
+
+def test_a_plan_could_gain_where_nobody_has_said_what_an_option_delivers() -> None:
+    """Sam also likes a good cocktail and dislikes noise, and ranks them last.
+
+    Nobody has said whether the pizzeria or the rooftop serves cocktails: either could serve
+    one at 10. The pizzeria is known to be a 3 for noise, and nobody has said about the
+    rooftop. The plan counts it as a 10, and it could turn out to be no noisier than the
+    pizzeria.
+    """
+    wants = (
+        *(must(want, likes=("sam",)) for want in ("blues", "pizza", "view", "cocktail")),
+        must("noise", dislikes=("sam",)),
+    )
+    order = ("blues", "pizza", "view", "cocktail", "noise")
+    sizes = middle([(want,) for want in order])
+    file = evening(
+        ranks("sam", *order), wants=wants, degrees=(*DEGREES, satisfies("pizzeria", "noise", 3))
+    )
+    assert could_gain(file, P) == (
+        Gain("sam", "blues", ("pizzeria",), True, sizes["blues"] * 3 / 10),
+        Gain("sam", "pizza", ("rooftop",), True, sizes["pizza"] / 10),
+        Gain("sam", "view", ("pizzeria",), True, sizes["view"] * 4 / 10),
+        Gain("sam", "cocktail", ("pizzeria", "rooftop"), True, sizes["cocktail"]),
+        Gain("sam", "noise", ("rooftop",), False, sizes["noise"] * 7 / 10),
+    )
+    # Where the FILE states every OPTION that SATISFIES a WANT, nothing more is to be found.
+    known = (*DEGREES, *(every(want) for want in order))
+    assert could_gain(evening(ranks("sam", *order), wants=wants, degrees=known), P) == ()
+    # Where Sam stays in, no OPTION of the plan is left to find out about.
+    assert could_gain(file, ((), (), ())) == ()
+    # The OPTIMIZER says so of the plan it shows first, with the solver too.
+    for found in (ranked(file), compiler.rank(file)):
+        assert found is not None
+        assert found.who == P
+        assert found.gains == could_gain(file, P)
+        rises = sum((gain.rise for gain in found.gains), Fraction(0))
+        assert found.could_reach == (("sam", found.scores[0][1] + rises),)
 
 
 def test_a_ranking_can_settle_it() -> None:
