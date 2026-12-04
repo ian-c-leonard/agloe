@@ -114,8 +114,11 @@ def reports(file: File, ahead: bool = True) -> Iterator[Answer | Report]:
         yield from rest
 
 
-def shown(file: File, world: World) -> Itinerary | None:
+def shown(file: File, world: World, only: reference.Who | None = None) -> Itinerary | None:
     """The ITINERARY that "Which ITINERARY is shown" puts first in this world, or None.
+
+    With ``only``, it is the first of the ITINERARIES with these PERSONs in these OPTIONs
+    and nobody else in them, as ``reference.first_shown_with`` gives it.
 
     Where an OPTION has windows, the plain question is asked first: does anything work?
     A window makes that a matter of fitting OPTIONs into stretches of time, and the model
@@ -129,11 +132,11 @@ def shown(file: File, world: World) -> Itinerary | None:
         return None
     if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
         return None
-    if any(terms.windows for terms in world.terms.values()) and not works(file, world):
+    if any(terms.windows for terms in world.terms.values()) and not works(file, world, only=only):
         return None
     learned: list[_Learned] = []
     while True:
-        search = _Search(file, world, learned=learned)
+        search = _Search(file, world, learned=learned, only=only)
         choice = search.first_in_file_order()
         if choice is None:
             return None
@@ -160,8 +163,13 @@ def _counted(file: File, itinerary: Itinerary) -> int:
     return taking_part * (len(file.options) + 1) + happening
 
 
-def works(file: File, world: World, asked: _Asked | None = None) -> bool:
-    """Whether any ITINERARY works in this world. ``asked`` is as for ``can_work``."""
+def works(
+    file: File, world: World, asked: _Asked | None = None, only: reference.Who | None = None
+) -> bool:
+    """Whether any ITINERARY works in this world. ``asked`` is as for ``can_work``.
+
+    With ``only``, whether one with these PERSONs in these OPTIONs, and nobody else, works.
+    """
     world = _with_the_ways_that_can_start(file, world)
     if reference.passed_by_the_bookings(file, world):
         return False
@@ -169,7 +177,7 @@ def works(file: File, world: World, asked: _Asked | None = None) -> bool:
         return False
     refused: list[_Learned] = []
     while True:
-        search = _Search(file, world, plain=True, learned=refused)
+        search = _Search(file, world, plain=True, learned=refused, only=only)
         choice = _plan(search, asked)
         if choice is None:
             return False
@@ -471,8 +479,12 @@ class _Search:
         open_pairs: Sequence[tuple[str, str]] = (),
         plain: bool = False,
         learned: Sequence[_Learned] = (),
+        only: reference.Who | None = None,
     ) -> None:
         """Build the model of this world.
+
+        With ``only``, the model has these PERSONs in these OPTIONs and nobody else in them,
+        in the FILE's order of OPTIONs.
 
         ``open_pairs`` are left to the solver: each an OPTION and a WANT, and whether the
         OPTION SATISFIES the WANT. The world must say that they do not. ``plain`` says that
@@ -492,7 +504,7 @@ class _Search:
         gives the choice no less. So the first choice whose plan counts what the model
         thought is the first by the rules.
         """
-        self.file, self.world, self.plain = file, world, plain
+        self.file, self.world, self.plain, self.only = file, world, plain, only
         self.counts_less = False
         # The least that rules 4 and 5 count in this model, once ``first_in_file_order``
         # has worked it out.
@@ -731,6 +743,15 @@ class _Search:
                 # or they can pay for a place there that others share. Without the stay they
                 # are in the same PLACE at the same times, and every CONSTRAINT is as easy to
                 # meet or easier. So the model leaves such stays out.
+                if self.only is not None:
+                    # The plan is given. An OPTION that cannot happen leaves it no answer.
+                    if person.id not in self.only[index]:
+                        self._rule_out(number, index)
+                        continue
+                    model.add(takes == 1)
+                    if not self.usable[index]:
+                        model.add(takes == 0)
+                    continue
                 wanted = index in meets[number] or (number, index) in supplies
                 wanted = wanted or (number, index) in carries or self._could_pay(number, index)
                 if not self.usable[index] or (not self.moves[index] and not asked and not wanted):
