@@ -56,8 +56,10 @@ async def check(
         "Rank the plans that work for a TRIP. Give the FILE in `file`, as a JSON object or as "
         "its text, or the path of a FILE on this machine in `path`, not both. Returns what "
         "`agloe optimize --json` prints: whether the plan shown first comes first for sure, "
-        "each PERSON's SCORE for it, the plans ranked next, and the COMPILER's report on the "
-        "plan shown first; or "
+        "each PERSON's SCORE for it, what nobody has said yet could raise those SCOREs, the "
+        "plan that could beat it with the question that would settle the two for each PERSON, "
+        "whom it leaves far behind, the plans ranked next, the best plan that leaves nobody "
+        "far behind, and the COMPILER's report on the plan shown first; or "
         '{"refused": [...]} where the FILE does not follow the format, or {"too_many_plans": '
         "...} where the TRIP is too large for the solver and has too many plans to try one by "
         "one."
