@@ -438,18 +438,20 @@ class Term:
 
 @dataclass(frozen=True)
 class Booking:
-    """A FACT: a BOOKING. It secures a right to one OPTION for each PERSON it covers.
+    """A FACT: a BOOKING. It secures a right to each of its OPTIONs for each PERSON it covers.
 
-    ``paid`` is what it paid: its whole price, in one payment or in parts that add up to it,
-    in the order the FILE states them. None: nobody knows. ``objects`` are the OBJECTs it
-    covers: it gives a right for each of them where the OPTION needs one. ``cancelling``
+    ``options`` are its OPTIONs in the order the FILE states them: one, or several bought
+    together, such as two nights of one stay. ``paid`` is what it paid for all of them: its
+    whole price, in one payment or in parts that add up to it, in the order the FILE states
+    them. None: nobody knows. ``objects`` are the OBJECTs it covers: it gives a right for
+    each of them where one of its OPTIONs needs one. ``cancelling``
     holds its terms for cancelling, in the order of time. Empty: it states none.
     ``changing`` holds its terms for changing in the same way: what the seller charges for a
     change.
     """
 
     id: str
-    option: str
+    options: tuple[str, ...]
     covers: tuple[str, ...]
     paid: tuple[Payment, ...] | None = None
     objects: tuple[str, ...] = ()
@@ -780,6 +782,14 @@ class File:
     def option(self, id: str) -> Option:
         return next(option for option in self.options if option.id == id)
 
+    def first_option(self, booking: Booking) -> str:
+        """The first of a BOOKING's OPTIONs in the FILE's order of OPTIONs."""
+        return min(booking.options, key=self._option_number.__getitem__)
+
+    @cached_property
+    def _option_number(self) -> dict[str, int]:
+        return {option.id: number for number, option in enumerate(self.options)}
+
     def way(self, id: str) -> Way:
         return next(way for way in self.ways if way.id == id)
 
@@ -946,7 +956,8 @@ class File:
         found: dict[str, tuple[Booking, ...]] = {}
         for fact in self.facts:
             if isinstance(fact, Booking):
-                found[fact.option] = (*found.get(fact.option, ()), fact)
+                for option in fact.options:
+                    found[option] = (*found.get(option, ()), fact)
         return found
 
     def charge_is_open(self, booking: Booking) -> bool:
@@ -1093,8 +1104,9 @@ class File:
         first: dict[tuple[str, str], Booking] = {}
         for fact in self.facts:
             if isinstance(fact, Booking):
-                for person in fact.covers:
-                    first.setdefault((fact.option, person), fact)
+                for option in fact.options:
+                    for person in fact.covers:
+                        first.setdefault((option, person), fact)
         return first
 
     @cached_property
@@ -1367,8 +1379,9 @@ class File:
         first: dict[tuple[str, str], Booking] = {}
         for fact in self.facts:
             if isinstance(fact, Booking):
-                for thing in fact.objects:
-                    first.setdefault((fact.option, thing), fact)
+                for option in fact.options:
+                    for thing in fact.objects:
+                        first.setdefault((option, thing), fact)
         return first
 
     @cached_property
@@ -2027,7 +2040,8 @@ def load(document: object) -> File:
             continue
         if "booking" in fact:
             agreed = fact["booking"]
-            known(where, agreed["option"], "OPTION", option_ids)
+            for option in agreed["options"]:
+                known(where, option, "OPTION", option_ids)
             covered = list(agreed["covers"])
             # A BOOKING covers PERSONs and OBJECTs. Every id is unique in the FILE, so each
             # one says which it is.
@@ -2053,7 +2067,7 @@ def load(document: object) -> File:
             facts.append(
                 Booking(
                     fact["id"],
-                    agreed["option"],
+                    tuple(agreed["options"]),
                     tuple(covers),
                     paid,
                     tuple(things),

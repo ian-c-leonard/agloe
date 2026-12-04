@@ -32,7 +32,7 @@
     { "id": "flight-length", "option": "flight", "duration": "PT2H30M" },
     { "id": "boarding", "option": "flight", "arrive_before_start": "PT45M" },
     { "id": "flight-needs-a-ticket", "option": "flight", "needs_right": true },
-    { "id": "flight-tickets", "booking": { "option": "flight", "covers": ["alex", "sam"] } },
+    { "id": "flight-tickets", "booking": { "options": ["flight"], "covers": ["alex", "sam"] } },
     { "id": "every-flight-ticket", "complete": { "rights_to": "flight" } },
     { "id": "claim-time", "option": "baggage-claim", "starts_any_time": true },
     { "id": "claim-length", "option": "baggage-claim", "duration": "PT10M" },

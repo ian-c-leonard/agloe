@@ -74,7 +74,7 @@ def test_a_booking_can_state_what_it_paid_from_which_budget_and_who_paid() -> No
         (Payment(Money(Decimal(5), "EUR")),),
     ]
     assert a_tour_and_a_talk(booking("tour", "alex")).booking("tour", "alex") == Booking(
-        "tour-booking", "tour", ("alex",), None
+        "tour-booking", ("tour",), ("alex",), None
     )
 
 
@@ -93,7 +93,10 @@ def test_a_payment_can_come_from_a_budget_that_lists_neither_payer_nor_covered()
     paid = booking("tour", "alex", paid="32.00 USD", budget="sams", by="jo")
     file = a_tour_and_a_talk(paid, budgets=pots)
     assert file.booking("tour", "alex") == Booking(
-        "tour-booking", "tour", ("alex",), (Payment(Money(Decimal("32.00"), "USD"), "sams", "jo"),)
+        "tour-booking",
+        ("tour",),
+        ("alex",),
+        (Payment(Money(Decimal("32.00"), "USD"), "sams", "jo"),),
     )
 
 

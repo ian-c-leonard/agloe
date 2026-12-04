@@ -1233,8 +1233,7 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
     if not _states_terms(file):
         return []
     held = {
-        id: f"{id}, the BOOKING for {_name(file, booking.option)}"
-        for id, booking in bookings.items()
+        id: f"{id}, the BOOKING for {_booked(file, booking)}" for id, booking in bookings.items()
     }
     offers = {fact.id: fact for fact in file.facts if isinstance(fact, Offer)}
     rows = [
@@ -1479,7 +1478,7 @@ def _terms_as_json(file: File) -> dict[str, object]:
             "at": written(each.at, file.zone),
             "kind": each.kind,
             "booking": each.booking,
-            "option": bookings[each.booking].option,
+            "options": _in_file_order(file, bookings[each.booking]),
             "before": amounts(each.before),
             "from_then": amounts(each.after),
             "change": each.change,
@@ -1500,7 +1499,7 @@ def _terms_as_json(file: File) -> dict[str, object]:
             out[f"{kind}_now"] = [
                 {
                     "booking": id,
-                    "option": bookings[id].option,
+                    "options": _in_file_order(file, bookings[id]),
                     "costs": amounts(cost),
                     **({"accepted": False} if id in refused else {}),
                 }
@@ -1511,7 +1510,7 @@ def _terms_as_json(file: File) -> dict[str, object]:
             out[f"{kind}_at_any_time"] = [
                 {
                     "booking": id,
-                    "option": bookings[id].option,
+                    "options": _in_file_order(file, bookings[id]),
                     "costs": amounts(cost),
                     **({"accepted": False} if cost is None else {}),
                 }
@@ -2409,6 +2408,19 @@ def _record(file: File, clock: Clock, record: str) -> str:
         return f"the time now is {clock.moment(found.at)}"
     if isinstance(found, KnownFrom):
         return _known_from(file, clock, found)
+    if isinstance(found, Booking):
+        # One list of PERSONs and OBJECTs: no two of them show the same name.
+        shown = _names([*file.persons, *file.objects], "and")
+        covered = [shown[person.id] for person in file.persons if person.id in found.covers]
+        covered += [shown[thing.id] for thing in file.objects if thing.id in found.objects]
+        covers = f"a BOOKING for {_booked(file, found)} covers {_listed(covered)}"
+        if not file.caps:
+            return covers
+        if found.paid is None:
+            return f"{covers}; it states no payment"
+        people, pots = _names(file.persons, "and"), _names(file.budgets)
+        payment = "its payment" if len(found.paid) == 1 else "its payments"
+        return f"{covers}; {payment}: {_payments(found.paid, people, pots)}"
     name = _name(file, found.option)
     if isinstance(found, NeedsRightFor):
         needs = "needs a right" if found.needed else "needs no right"
@@ -2433,19 +2445,6 @@ def _record(file: File, clock: Clock, record: str) -> str:
     if isinstance(found, NeedsRight):
         who = "people need" if found.needed else "nobody needs"
         return f"{who} a right to take part in {name}"
-    if isinstance(found, Booking):
-        # One list of PERSONs and OBJECTs: no two of them show the same name.
-        shown = _names([*file.persons, *file.objects], "and")
-        covered = [shown[person.id] for person in file.persons if person.id in found.covers]
-        covered += [shown[thing.id] for thing in file.objects if thing.id in found.objects]
-        covers = f"a BOOKING for {name} covers {_listed(covered)}"
-        if not file.caps:
-            return covers
-        if found.paid is None:
-            return f"{covers}; it states no payment"
-        people, pots = _names(file.persons, "and"), _names(file.budgets)
-        payment = "its payment" if len(found.paid) == 1 else "its payments"
-        return f"{covers}; {payment}: {_payments(found.paid, people, pots)}"
     if isinstance(found, Offer):
         each = " each" if found.places > 1 else ""
         price = "; nobody knows the price" if found.price is None else f", for {found.price}{each}"
@@ -2670,6 +2669,16 @@ def _starts_at(file: File, option: str | None) -> str:
 def _name(file: File, id: str | None, joins: str | None = None) -> str:
     """The name of an OPTION or a WAY. ``joins`` is the word of the list it is for, if any."""
     return _names((*file.options, *file.ways), joins).get(id or "", "another WAY")
+
+
+def _in_file_order(file: File, booking: Booking) -> list[str]:
+    """A BOOKING's OPTIONs in the FILE's order of OPTIONs."""
+    return [option.id for option in file.options if option.id in booking.options]
+
+
+def _booked(file: File, booking: Booking) -> str:
+    """The names of a BOOKING's OPTIONs, in the FILE's order: Friday night and Saturday night."""
+    return _listed([_name(file, option, "and") for option in _in_file_order(file, booking)])
 
 
 def _want(file: File, id: str | None) -> str:

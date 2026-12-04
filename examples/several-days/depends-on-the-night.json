@@ -25,7 +25,7 @@
     { "id": "night-time", "option": "night", "starts_at": "2027-05-14T23:30:00-05:00[America/Chicago]" },
     { "id": "night-arrival", "option": "night", "arrive_before_start": "PT0S" },
     { "id": "night-needs-a-room", "option": "night", "needs_right": true },
-    { "id": "room", "booking": { "option": "night", "covers": ["alex"] } },
+    { "id": "room", "booking": { "options": ["night"], "covers": ["alex"] } },
     { "id": "breakfast-time", "option": "breakfast", "starts_at": "2027-05-15T08:00:00-05:00[America/Chicago]" },
     { "id": "breakfast-length", "option": "breakfast", "duration": "PT45M" },
     { "id": "breakfast-arrival", "option": "breakfast", "arrive_before_start": "PT0S" },
@@ -34,7 +34,7 @@
     { "id": "skydeck-length", "option": "skydeck", "duration": "PT1H30M" },
     { "id": "skydeck-arrival", "option": "skydeck", "arrive_before_start": "PT0S" },
     { "id": "skydeck-needs-a-ticket", "option": "skydeck", "needs_right": true },
-    { "id": "skydeck-ticket", "booking": { "option": "skydeck", "covers": ["alex"] } },
+    { "id": "skydeck-ticket", "booking": { "options": ["skydeck"], "covers": ["alex"] } },
     { "id": "walk-to-hotel-length", "way": "walk-to-hotel", "duration": "PT25M" },
     { "id": "walk-to-tower-length", "way": "walk-to-tower", "duration": "PT15M" }
   ],

@@ -1,0 +1,11 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "saturday-needs-a-room",
+    "saturday-rooms",
+    "lock-saturday"
+  ],
+  "caps": [],
+  "payments": [],
+  "not_stated": []
+}

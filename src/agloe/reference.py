@@ -580,13 +580,11 @@ class Remaining:
         """What is left with one more FACT, WANT or DECISION taken out."""
         found = [fact for fact in self.file.facts if fact.id == record]
         taken = {(fact.option, fact.want) for fact in found if isinstance(fact, Satisfies)}
-        opened = {
-            fact.option
-            for fact in found
-            if isinstance(fact, Booking) or (isinstance(fact, Offer) and not fact.objects)
+        booked = {option for fact in found if isinstance(fact, Booking) for option in fact.options}
+        opened = booked | {
+            fact.option for fact in found if isinstance(fact, Offer) and not fact.objects
         }
         acted = {(fact.option, fact.object) for fact in found if isinstance(fact, WithObject)}
-        booked = {fact.option for fact in found if isinstance(fact, Booking)}
         named = {
             (fact.option, thing)
             for fact in found
@@ -1006,7 +1004,7 @@ def _world(
         for fact in file.facts:
             if not isinstance(fact, Booking):
                 continue
-            charged_nothing = well(Unknown("charged", fact.option, about=fact.id))
+            charged_nothing = well(Unknown("charged", file.first_option(fact), about=fact.id))
             if fact.paid is None:
                 no_bound = no_bound or not charged_nothing
                 continue

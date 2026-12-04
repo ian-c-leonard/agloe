@@ -417,7 +417,7 @@ def test_the_report_as_json_names_the_kind_of_each_term() -> None:
             "at": TUESDAY,
             "kind": "changing",
             "booking": "room",
-            "option": "night",
+            "options": ["night"],
             "before": [],
             "from_then": [{"amount": "25.00", "currency": "USD"}],
             "change": "rises",
@@ -428,7 +428,7 @@ def test_the_report_as_json_names_the_kind_of_each_term() -> None:
             "at": WEDNESDAY,
             "kind": "cancelling",
             "booking": "room",
-            "option": "night",
+            "options": ["night"],
             "before": [],
             "from_then": [{"amount": "189.00", "currency": "USD"}],
             "change": "rises",
@@ -436,8 +436,8 @@ def test_the_report_as_json_names_the_kind_of_each_term() -> None:
             "first_term": False,
         },
     ]
-    assert shown["cancelling_now"] == [{"booking": "room", "option": "night", "costs": []}]
-    assert shown["changing_now"] == [{"booking": "room", "option": "night", "costs": []}]
+    assert shown["cancelling_now"] == [{"booking": "room", "options": ["night"], "costs": []}]
+    assert shown["changing_now"] == [{"booking": "room", "options": ["night"], "costs": []}]
     assert "changing_at_any_time" not in shown
     assert "no_terms_for_changing" not in shown
     assert "no_terms_for_cancelling" not in shown
@@ -446,7 +446,7 @@ def test_the_report_as_json_names_the_kind_of_each_term() -> None:
 def test_the_report_as_json_has_the_fee_at_any_time_only_with_no_time_now() -> None:
     untimed = as_json(a_room(term(FEE), cancelling=(term(ALL),)))
     fee = [
-        {"booking": "room", "option": "night", "costs": [{"amount": "25.00", "currency": "USD"}]}
+        {"booking": "room", "options": ["night"], "costs": [{"amount": "25.00", "currency": "USD"}]}
     ]
     assert untimed["changing_at_any_time"] == fee
     assert "changing_now" not in untimed

@@ -85,7 +85,7 @@ def checked(file: File) -> Report:
 
 
 def booking(option: str, *covers: str) -> Document:
-    return {"id": f"{option}-booking", "booking": {"option": option, "covers": list(covers)}}
+    return {"id": f"{option}-booking", "booking": {"options": [option], "covers": list(covers)}}
 
 
 def a_ferry(*facts: Document, holds: bool = True, drive: bool = True, rights: bool = False) -> File:
@@ -150,13 +150,13 @@ def test_a_file_says_whether_an_option_needs_a_right_for_an_object() -> None:
 def test_a_booking_covers_persons_and_objects() -> None:
     file = a_ferry(TICKET, booking("ferry", "alex", "car"))
     covering = file.booking_for("ferry", "car")
-    assert covering == Booking("ferry-booking", "ferry", ("alex",), None, ("car",))
+    assert covering == Booking("ferry-booking", ("ferry",), ("alex",), None, ("car",))
     assert file.booking("ferry", "alex") == covering
     assert file.booking_for("drive", "car") is None
     # A BOOKING can cover an OBJECT alone.
     alone = a_ferry(TICKET, booking("ferry", "car"))
     assert alone.booking_for("ferry", "car") == Booking(
-        "ferry-booking", "ferry", (), None, ("car",)
+        "ferry-booking", ("ferry",), (), None, ("car",)
     )
 
 
@@ -1229,7 +1229,7 @@ def with_rights(rng: Random, file: File) -> File:
             # A BOOKING can cover the OBJECT whatever the FILE says about the right.
             if rng.random() < 0.3:
                 covers = f"{option.id}-covers-{thing.id}"
-                facts.append(Booking(covers, option.id, (), None, (thing.id,)))
+                facts.append(Booking(covers, (option.id,), (), None, (thing.id,)))
             # And the FILE can list every right for the OBJECT, with a BOOKING or with none.
             if rng.random() < 0.3:
                 full = f"{option.id}-full-for-{thing.id}"

@@ -41,7 +41,8 @@ export function budgets(trip, report = null, stated = null) {
   const person = (id) => people.get(id);
   const marked = marksBy(report, stated);
   const charged = stated !== null && typeof stated === "object" && stated.charged !== null && typeof stated.charged === "object" ? stated.charged : {};
-  const bookings = trip.rights.flatMap((each) => each.bookings).filter((booking) => booking.paid !== null);
+  // A BOOKING for several OPTIONs is under each of them, and it paid once.
+  const bookings = [...new Map(trip.rights.flatMap((each) => each.bookings).map((booking) => [booking.id, booking])).values()].filter((booking) => booking.paid !== null);
   // The payments of a BOOKING from one BUDGET, or that name none where `budget` is null. A
   // BOOKING that paid in parts from several BUDGETs is shown under each, with its part there.
   const paymentsFrom = (budget) =>

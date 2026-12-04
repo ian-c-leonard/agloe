@@ -280,7 +280,7 @@ def test_a_booking_names_the_objects_that_it_covers(tmp_path: Path) -> None:
     assert tickets["says"] == "a BOOKING that covers Alex, Sam and the car"
     assert tickets["uses"] == "In the plan: Alex, Sam and the car use it."
     content = json.loads((EXAMPLES / "a-car-ferry" / "booked.json").read_text())
-    alone = {"id": "car-ticket", "booking": {"option": "ferry", "covers": ["car"]}}
+    alone = {"id": "car-ticket", "booking": {"options": ["ferry"], "covers": ["car"]}}
     content["facts"].append(alone)
     path = tmp_path / "trip.json"
     path.write_text(json.dumps(content))
@@ -378,7 +378,9 @@ def test_the_rights_card_says_what_it_does_not_cover_for_an_object(tmp_path: Pat
     for fact in content["facts"]:
         if fact["id"] == "ferry-tickets":
             fact["booking"]["covers"] = ["alex", "sam"]
-    content["facts"].append({"id": "car-ticket", "booking": {"option": "ferry", "covers": ["car"]}})
+    content["facts"].append(
+        {"id": "car-ticket", "booking": {"options": ["ferry"], "covers": ["car"]}}
+    )
     path.write_text(json.dumps(content))
     sent, found, text = in_words(path)
     (ferry,) = all_rights([sent], [found], [text])[0]["rights"]
@@ -806,7 +808,7 @@ def test_every_example_shows_its_rights_in_the_words_of_the_report(tmp_path: Pat
         for fact in content["facts"]:
             if fact["id"] == "ferry-tickets":
                 fact["booking"]["covers"] = ["alex", "sam"]
-        receipt = {"id": "car-ticket", "booking": {"option": "ferry", "covers": ["car"]}}
+        receipt = {"id": "car-ticket", "booking": {"options": ["ferry"], "covers": ["car"]}}
         content["facts"].append(receipt)
 
     def a_name_with_nobody_in_it(content: Any) -> None:
@@ -867,9 +869,12 @@ def test_every_example_shows_its_rights_in_the_words_of_the_report(tmp_path: Pat
                 # Where the report has a line about this BOOKING, the page says the same.
                 if f"  {booking['id']}: a BOOKING" in words:
                     bookings += 1
-                    said = booking["says"][len("a BOOKING that covers ") :]
+                    # A BOOKING for several OPTIONs names them all, as the report does.
+                    said = booking["says"].removeprefix("a BOOKING ")
+                    named, _, said = said.partition("that covers ")
                     covered, _, payment = said.partition("; ")
-                    stated = f"  {booking['id']}: a BOOKING for {called} covers {covered}"
+                    named = named or f"for {called} "
+                    stated = f"  {booking['id']}: a BOOKING {named}covers {covered}"
                     # The list of who is covered ends there: the line ends, or says more.
                     assert f"{stated}\n" in words or f"{stated}; " in words, name
                     # A report on a FILE with a cap says what the BOOKING paid on that line.
@@ -915,3 +920,21 @@ def test_every_example_shows_its_rights_in_the_words_of_the_report(tmp_path: Pat
     assert (cards["free-entry"], cards["two-receipts"]) == (["ferry"], ["ferry"])
     # Few examples have an OFFER, or a FACT that the FILE lists every right.
     assert min(offers, sets) > 1
+
+
+def test_a_booking_for_several_options_is_under_each_of_them() -> None:
+    """One BOOKING is Alex's stay of two nights. Each night says so, and Alex uses it."""
+    shown = rights_of("a-weekend-stay/the-stay-is-booked")
+    both = "Friday night at the hotel and Saturday night at the hotel"
+    says = f"a BOOKING for {both} that covers Alex; its payment: 300.00 USD, from Alex's card"
+    assert [night["option"] for night in shown["rights"]] == ["friday-night", "saturday-night"]
+    for night in shown["rights"]:
+        (stay,) = night["bookings"]
+        assert (stay["id"], stay["says"], stay["uses"]) == (
+            "the-stay",
+            says,
+            "In the plan: Alex uses it.",
+        )
+    # A BOOKING for one OPTION names none.
+    (friday,) = rights_of("a-weekend-stay/booked-for-friday-only")["rights"][:1]
+    assert friday["bookings"][0]["says"].startswith("a BOOKING that covers Alex;")

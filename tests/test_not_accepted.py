@@ -169,7 +169,7 @@ def test_the_seller_can_take_it_again_from_a_later_term() -> None:
         assert as_json(at(later))["cancelling_now"] == [
             {
                 "booking": "room",
-                "option": "night",
+                "options": ["night"],
                 "costs": [{"amount": "189.00", "currency": "USD"}],
             }
         ]
@@ -181,7 +181,7 @@ def test_a_term_that_says_it_again_changes_nothing_for_any_time() -> None:
     assert not_accepted_at_any_time(load(document), "cancelling") == ("room",)
     assert "  room, the BOOKING for night: the seller accepts no cancellation\n" in words(document)
     assert as_json(document)["cancelling_at_any_time"] == [
-        {"booking": "room", "option": "night", "costs": None, "accepted": False}
+        {"booking": "room", "options": ["night"], "costs": None, "accepted": False}
     ]
 
 
@@ -306,7 +306,7 @@ def test_a_deadline_as_json_says_which_side_accepts_none() -> None:
         "at": WEDNESDAY,
         "kind": "cancelling",
         "booking": "room",
-        "option": "night",
+        "options": ["night"],
         "before": [],
         "from_then": None,
         "change": "ends",
@@ -319,7 +319,7 @@ def test_a_deadline_as_json_says_which_side_accepts_none() -> None:
         "at": TUESDAY,
         "kind": "changing",
         "booking": "room",
-        "option": "night",
+        "options": ["night"],
         "before": None,
         "from_then": [{"amount": "25.00", "currency": "USD"}],
         "change": "starts",
@@ -336,18 +336,26 @@ def test_a_deadline_as_json_says_which_side_accepts_none() -> None:
 def test_what_holds_now_and_at_any_time_as_json() -> None:
     timed = as_json(a_room(none(), now=MONDAY, cancelling=(term(ALL),)))
     assert timed["changing_now"] == [
-        {"booking": "room", "option": "night", "costs": None, "accepted": False}
+        {"booking": "room", "options": ["night"], "costs": None, "accepted": False}
     ]
     assert timed["cancelling_now"] == [
-        {"booking": "room", "option": "night", "costs": [{"amount": "189.00", "currency": "USD"}]}
+        {
+            "booking": "room",
+            "options": ["night"],
+            "costs": [{"amount": "189.00", "currency": "USD"}],
+        }
     ]
     untimed = as_json(a_room(none(), cancelling=(term(ALL),)))
     assert untimed["changing_at_any_time"] == [
-        {"booking": "room", "option": "night", "costs": None, "accepted": False}
+        {"booking": "room", "options": ["night"], "costs": None, "accepted": False}
     ]
     assert untimed["cancelling_at_any_time"] == [
-        {"booking": "room", "option": "night", "costs": [{"amount": "189.00", "currency": "USD"}]}
+        {
+            "booking": "room",
+            "options": ["night"],
+            "costs": [{"amount": "189.00", "currency": "USD"}],
+        }
     ]
     # A cost that the FILE does not state for the time now is not a refusal.
     early = as_json(a_night(none(WEDNESDAY), now=MONDAY))
-    assert early["cancelling_now"] == [{"booking": "room", "option": "night", "costs": None}]
+    assert early["cancelling_now"] == [{"booking": "room", "options": ["night"], "costs": None}]

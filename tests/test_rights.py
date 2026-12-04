@@ -124,7 +124,7 @@ def test_a_file_says_whether_an_option_needs_a_right() -> None:
 
 def test_a_booking_covers_the_persons_it_names() -> None:
     file = a_boat_tour(booking("tour", "alex", "sam"))
-    assert file.booking("tour", "alex") == Booking("tour-booking", "tour", ("alex", "sam"))
+    assert file.booking("tour", "alex") == Booking("tour-booking", ("tour",), ("alex", "sam"))
     assert file.booking("tour", "sam") == file.booking("tour", "alex")
     assert file.booking("tour", "jo") is None
 

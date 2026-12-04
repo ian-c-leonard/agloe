@@ -90,7 +90,9 @@
   "cancelling_now": [
     {
       "booking": "room",
-      "option": "night",
+      "options": [
+        "night"
+      ],
       "costs": [
         {
           "amount": "189.00",
@@ -100,7 +102,9 @@
     },
     {
       "booking": "skydeck-ticket",
-      "option": "skydeck",
+      "options": [
+        "skydeck"
+      ],
       "costs": [
         {
           "amount": "32.00",

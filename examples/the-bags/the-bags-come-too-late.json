@@ -29,7 +29,7 @@
     { "id": "flight-length", "option": "flight", "duration": "PT2H30M" },
     { "id": "boarding", "option": "flight", "arrive_before_start": "PT45M" },
     { "id": "flight-needs-a-ticket", "option": "flight", "needs_right": true },
-    { "id": "flight-tickets", "booking": { "option": "flight", "covers": ["alex", "sam"] } },
+    { "id": "flight-tickets", "booking": { "options": ["flight"], "covers": ["alex", "sam"] } },
     { "id": "every-flight-ticket", "complete": { "rights_to": "flight" } },
     { "id": "jo-start", "person": "jo", "starts_from": "denver" },
     { "id": "collection-time", "option": "collection", "starts_at": "2027-05-15T19:00:00-05:00[America/Chicago]" },

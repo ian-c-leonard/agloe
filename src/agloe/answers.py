@@ -1812,7 +1812,7 @@ def _asked_by_a_lock(file: File) -> tuple[frozenset[Unknown], list[tuple[frozens
     locked: dict[str, set[str]] = {}
     for fact in file.facts:
         if isinstance(fact, Booking) and fact.paid is None and file.caps:
-            asked.add(Unknown("charged", fact.option, about=fact.id))
+            asked.add(Unknown("charged", file.first_option(fact), about=fact.id))
     for lock in file.locks:
         # A fixed end and an exact duration give the start: then no set has to hold it.
         if file.start_given(lock.option) is None:
@@ -2107,7 +2107,7 @@ def _once_bought(file: File, bought: Sequence[Cover], moment: int) -> File:
         paid = None if cover.price is None else (Payment(cover.price, cover.budget),)
         if cover.shared_by:
             paid = tuple(Payment(part, budget) for budget, part in cover.shared_by)
-        made.append(Booking(id, cover.option, sharers, paid))
+        made.append(Booking(id, (cover.option,), sharers, paid))
     later = file.as_of(moment)
     return replace(later, facts=(*later.facts, *made))
 

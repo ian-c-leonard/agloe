@@ -289,3 +289,11 @@ def test_every_example_shows_its_budgets_in_the_words_of_the_report() -> None:
                         assert f"{said}, from {budget['name']}" in parts, name
     assert min(pots, caps, payments) > 1
     assert charged > 0
+
+
+def test_a_booking_for_several_options_paid_once() -> None:
+    """Alex's stay of two nights is under each night, and it is one payment from the card."""
+    sent, found, text = in_words(EXAMPLES / "a-weekend-stay" / "the-stay-is-booked.json")
+    (shown,) = all_budgets([sent], [found], [text])
+    (card,) = shown["budgets"]
+    assert [(paid["id"], paid["says"]) for paid in card["payments"]] == [("the-stay", "300.00 USD")]

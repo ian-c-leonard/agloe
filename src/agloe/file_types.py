@@ -473,7 +473,7 @@ class StartInAWindow(TypedDict):
 
 
 class Booking(TypedDict):
-    option: Id
+    options: list[Id]
     covers: list[Id]
     paid: NotRequired[list[Payment]]
     cancelling: NotRequired[list[TermForCancelling]]

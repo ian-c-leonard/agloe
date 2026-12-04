@@ -44,7 +44,7 @@
     { "id": "everything-that-moves-jos-car", "complete": { "transfers": "jos-car" } },
     { "id": "ferry-needs-a-ticket-for-jos-car", "option": "ferry", "needs_right_for": { "object": "jos-car", "needed": true } },
     { "id": "every-ticket-for-jos-car", "complete": { "needs_right_for": "jos-car" } },
-    { "id": "ferry-tickets", "booking": { "option": "ferry", "covers": ["alex", "sam", "jo"] } },
+    { "id": "ferry-tickets", "booking": { "options": ["ferry"], "covers": ["alex", "sam", "jo"] } },
     { "id": "car-deck", "offer": { "option": "ferry", "places": 1, "for_objects": ["car", "jos-car"], "prices": [{ "amount": "90.00", "currency": "USD" }] } },
     { "id": "every-place-for-the-car", "complete": { "rights_to": "ferry", "for_object": "car", "offers": ["car-deck"] } },
     { "id": "every-place-for-jos-car", "complete": { "rights_to": "ferry", "for_object": "jos-car", "offers": ["car-deck"] } }

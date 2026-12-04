@@ -1125,7 +1125,7 @@ def with_offers(rng: Random, file: File, tight: bool = False) -> File:
                 facts.append(NeedsRightFor(name, option.id, thing, False))
             if rng.random() < 0.1:
                 facts.append(
-                    Booking(f"{option.id}-covers-{thing}", option.id, (), NOTHING, (thing,))
+                    Booking(f"{option.id}-covers-{thing}", (option.id,), (), NOTHING, (thing,))
                 )
             if rng.random() < (0.8 if tight else 0.35):
                 # The set names exactly the OFFERs for its OPTION that name its OBJECT.

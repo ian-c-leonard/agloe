@@ -39,14 +39,14 @@ take it in both directions, and how long it takes. It is sent each FACT that the
 every way of some travel: from which PLACE, to which, and within which span of time.
 
 The page is sent what the FILE says of the rights to each OPTION: whether a PERSON needs a
-right to take part, each BOOKING with the PERSONs it covers, what it paid and its terms for
-cancelling and for changing, each OFFER with its places and the price of one, and the FACT
-that the FILE lists every right to the OPTION. It is sent the time now, where a FACT states
-it: which term of a BOOKING holds, and whether an OFFER has expired, turns on it. Which
-DEADLINEs are still to come, and what cancelling costs now, is for the COMPILER to say.
-Who uses which right in a plan is for the COMPILER to say, and the page reads it from the
-report. The page is sent the BUDGETs of the FILE: the PERSONs who may draw on each, the
-currencies it holds, and each cap on what the TRIP spends from it.
+right to take part, each BOOKING with its OPTIONs, the PERSONs it covers, what it paid and
+its terms for cancelling and for changing, each OFFER with its places and the price of
+one, and the FACT that the FILE lists every right to the OPTION. It is sent the time now,
+where a FACT states it: which term of a BOOKING holds, and whether an OFFER has expired,
+turns on it. Which DEADLINEs are still to come, and what cancelling costs now, is for the
+COMPILER to say. Who uses which right in a plan is for the COMPILER to say, and the page
+reads it from the report. The page is sent the BUDGETs of the FILE: the PERSONs who may
+draw on each, the currencies it holds, and each cap on what the TRIP spends from it.
 
 The page is sent the CAPABILITIES of the FILE as well: each PERSON of whom a FACT says that
 they have the CAPABILITY or do not, each OPTION of which a FACT says what it requires of the
@@ -83,6 +83,7 @@ from typing import cast
 from agloe import report as reports
 from agloe.answers import KINDS_OF_TERMS, Answer, Report
 from agloe.file import (
+    Booking,
     Cap,
     Complete,
     Duration,
@@ -222,12 +223,14 @@ _RIGHTS: _Shape = {
 _NEEDS: _Shape = {"needed": bool, "record": str}
 _BOOKING: _Shape = {
     "id": str,
+    "options": list,
     "covers": list,
     "objects": list,
     "names": dict,
     "paid": (list, _NONE),
     "terms": dict,
 }
+_BOOKED: _Shape = {"option": str, "name": str}
 _TERMS: _Shape = {"cancelling": list, "changing": list}
 _TERM: _Shape = {"since": (str, _NONE), "costs": (list, _NONE), "refused": bool}
 _PAID: _Shape = {"amount": str, "currency": str, "budget": (str, _NONE), "by": (str, _NONE)}
@@ -377,6 +380,10 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
         named: object = getattr(record, "option", None)
         if isinstance(named, str):
             about.setdefault(named, []).append(record.id)
+        if isinstance(record, Booking):
+            # A BOOKING names each of its OPTIONs.
+            for option in record.options:
+                about.setdefault(option, []).append(record.id)
     # Every time that the page is sent, and every moment that its days have to hold.
     times = [
         moment
@@ -686,6 +693,8 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
     """
     needs = {fact.option: fact for fact in file.facts if isinstance(fact, NeedsRight)}
     holders = _names([*file.persons, *file.objects], "and")
+    # The names of OPTIONs in a list that "and" joins: those of a BOOKING.
+    listed = _names((*file.options, *file.ways), "and")
     either = _names([*file.persons, *file.objects], "or")
     rights: list[Trip] = []
     for option in file.options:
@@ -709,6 +718,13 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
                 "bookings": [
                     {
                         "id": booking.id,
+                        # Its OPTIONs in the order of the FILE, as the report names them, each
+                        # with its name in such a list: this one, or several bought together.
+                        "options": [
+                            {"option": each.id, "name": listed[each.id]}
+                            for each in file.options
+                            if each.id in booking.options
+                        ],
                         # The PERSONs come in the order of the FILE, as they do in the report.
                         "covers": [each.id for each in file.persons if each.id in booking.covers],
                         # The OBJECTs it covers, in the order of the FILE.
@@ -1660,15 +1676,18 @@ def _are_rights(
 ) -> bool:
     """Whether this is what such a TRIP says of the rights to its OPTIONs.
 
-    Each OPTION of the TRIP is there once at most, and each BOOKING and each OFFER once. A
-    BOOKING covers PERSONs and OBJECTs of the TRIP, each once and one at least, with a name
-    to show for each, and each of its payments names a BUDGET and a PERSON of the TRIP, or
-    none. An OFFER has one place at least, and a price that is an amount in a currency. It
-    names OBJECTs of the TRIP, each once, with a name to show for each, or none. A FACT that
-    the FILE lists every right to an OPTION names OFFERs for that OPTION that name no OBJECT.
+    Each OPTION of the TRIP is there once at most, and each OFFER once. A BOOKING names one
+    OPTION of the TRIP or several, the one it is under among them, and it is the same under
+    each OPTION where it is. It covers PERSONs and OBJECTs of the TRIP, each once and one at
+    least, with a name to show for each, and each of its payments names a BUDGET and a
+    PERSON of the TRIP, or none. An OFFER has one place at least, and a price that is an
+    amount in a currency. It names OBJECTs of the TRIP, each once, with a name to show for
+    each, or none. A FACT that the FILE lists every right to an OPTION names OFFERs for that
+    OPTION that name no OBJECT.
     """
     which: list[object] = []
     ids: list[object] = []
+    booked: dict[object, dict[str, object]] = {}
     for each in cast("list[object]", rights):
         if not _fits(each, _RIGHTS):
             return False
@@ -1681,10 +1700,20 @@ def _are_rights(
         ):
             return False
         on_offer: list[object] = []
+        here: list[object] = []
         for booking in cast("list[object]", said["bookings"]):
             if not _fits(booking, _BOOKING):
                 return False
             stated = cast("dict[str, object]", booking)
+            here.append(stated["id"])
+            if not _are_booked(stated["options"], said["option"], options):
+                return False
+            # A BOOKING for several OPTIONs is under each of them, the same each time.
+            if stated["id"] in booked:
+                if booked[stated["id"]] != stated:
+                    return False
+                continue
+            booked[stated["id"]] = stated
             covered, things = _all_different(stated["covers"]), _all_different(stated["objects"])
             if not stated["id"] or covered is None or things is None:
                 return False
@@ -1700,6 +1729,8 @@ def _are_rights(
             if not _are_terms(stated["terms"]):
                 return False
             ids.append(stated["id"])
+        if _all_different(here) is None:
+            return False
         for offer in cast("list[object]", said["offers"]):
             if not _fits(offer, _OFFER):
                 return False
@@ -1732,6 +1763,21 @@ def _are_rights(
         which.append(said["option"])
     found = _all_different(which)
     return found is not None and found <= options and _all_different(ids) is not None
+
+
+def _are_booked(booked: object, option: object, options: frozenset[str]) -> bool:
+    """Whether these are the OPTIONs of a BOOKING under this OPTION, as such a TRIP holds them.
+
+    Each is an OPTION of the TRIP, once, with a name to show, and this OPTION is one of them.
+    """
+    stated = cast("list[object]", booked)
+    if not all(_fits(each, _BOOKED) for each in stated):
+        return False
+    named = [cast("dict[str, object]", each) for each in stated]
+    ids = _all_different([each["option"] for each in named])
+    if ids is None or option not in ids or not ids <= options:
+        return False
+    return all(cast("str", each["name"]).strip() for each in named)
 
 
 def _are_terms(terms: object) -> bool:

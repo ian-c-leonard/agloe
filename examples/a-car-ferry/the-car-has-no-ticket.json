@@ -33,7 +33,7 @@
     { "id": "everything-that-moves-the-car", "complete": { "transfers": "car" } },
     { "id": "ferry-needs-a-car-ticket", "option": "ferry", "needs_right_for": { "object": "car", "needed": true } },
     { "id": "every-ticket-for-the-car", "complete": { "needs_right_for": "car" } },
-    { "id": "ferry-tickets", "booking": { "option": "ferry", "covers": ["alex", "sam"] } }
+    { "id": "ferry-tickets", "booking": { "options": ["ferry"], "covers": ["alex", "sam"] } }
   ],
   "decisions": [
     { "id": "lock-ferry", "lock": "ferry", "persons": ["alex", "sam"] },

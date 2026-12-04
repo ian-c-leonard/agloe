@@ -1,0 +1,76 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "friday-night",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T23:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T07:00:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "the-stay"
+      }
+    },
+    {
+      "option": "saturday-night",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-15T23:00:00-05:00[America/Chicago]",
+      "end": "2027-05-16T07:00:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "the-stay"
+      }
+    }
+  ],
+  "relies_on": [
+    "friday-time",
+    "friday-length",
+    "friday-arrival",
+    "friday-needs-a-room",
+    "saturday-time",
+    "saturday-length",
+    "saturday-arrival",
+    "saturday-needs-a-room",
+    "the-stay",
+    "lock-friday",
+    "lock-saturday",
+    "alex-card-cap"
+  ],
+  "robust": true,
+  "money": {
+    "paid": [
+      {
+        "booking": "the-stay",
+        "amount": "300.00",
+        "currency": "USD",
+        "budget": "alex-card",
+        "by": null
+      }
+    ],
+    "not_stated": [],
+    "totals": [
+      {
+        "currency": "USD",
+        "paid": "300.00",
+        "to_buy": "0",
+        "to_buy_at_most_if_needed": "0"
+      }
+    ]
+  },
+  "caps": [
+    {
+      "cap": "alex-card-cap",
+      "budget": "alex-card",
+      "currency": "USD",
+      "limit": "300.00",
+      "paid": "300.00",
+      "might_be_paid": [],
+      "asked": [],
+      "to_buy": "0.00",
+      "to_buy_at_most_if_needed": "0.00",
+      "left": "0.00"
+    }
+  ]
+}
