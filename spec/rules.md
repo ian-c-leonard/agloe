@@ -356,7 +356,7 @@ A plan holds nothing needless. Where an OPTION could be taken out of it, or a PE
 
 ### What a plan delivers
 
-A WANT counts for each of its holders who is not at 0. A must and a like count by a weight above zero, and a must-not and a dislike by a weight below zero. For a WANT that an OPTION can deliver, what a plan delivers to a holder is the highest DEGREE OF SATISFACTION that a FACT states for an OPTION they take part in, and nothing where they take part in none that SATISFIES it. A WANT counts once for each holder, however many of their OPTIONs SATISFY it. Every plan that works keeps each WANT about the whole ITINERARY: it delivers 10 to each holder for whom it is a must, and nothing to one for whom it is a must-not.
+A WANT counts for each of its holders who is not at 0. A must and a like count by what a plan delivers of them, and a must-not and a dislike by what it keeps clear of. For a WANT that an OPTION can deliver, what a plan delivers to a holder is the highest DEGREE OF SATISFACTION that a FACT states for an OPTION they take part in, and nothing where they take part in none that SATISFIES it. A WANT counts once for each holder, however many of their OPTIONs SATISFY it. Every plan that works keeps each WANT about the whole ITINERARY: it delivers 10 to each holder for whom it is a must, and nothing to one for whom it is a must-not.
 
 Where no FACT says whether an OPTION SATISFIES a WANT, and the FILE does not state every OPTION that SATISFIES it, the plan counts what it is sure of. For a must or a like, the OPTION delivers nothing. For a dislike, it delivers 10. A must-not needs no rule of its own: in the worst case such an OPTION SATISFIES it, so no plan that works has its holder there.
 
@@ -364,7 +364,7 @@ Where no FACT says whether an OPTION SATISFIES a WANT, and the FILE does not sta
 
 A PERSON's ranking lists the WANTs they hold, most important first, with WANTs that weigh the same for them tied in one place. A WANT that they hold at 0 is in it nowhere. The WANTs that they hold and have left out of their ranking, or all the WANTs they hold where they have no ranking, are tied at the bottom of it.
 
-A set of weights agrees with a PERSON where each WANT in their ranking has a weight whose size is no larger than that of a WANT ranked above it, WANTs tied in one place have the same size, and the sizes add up to 100. A plan's SCORE for a PERSON, under a set of weights, adds up each weight times what the plan delivers out of 10. A PERSON who holds no WANT, or holds each at 0, has a SCORE of 0. A plan's total adds up the SCOREs of the PERSONs.
+A set of weights agrees with a PERSON where each WANT in their ranking has a weight whose size is no larger than that of a WANT ranked above it, WANTs tied in one place have the same size, and the sizes add up to 100. A plan's SCORE for a PERSON, under a set of weights, adds up each weight times a share out of 10: for a must or a like, what the plan delivers, and for a must-not or a dislike, 10 less that. So a PERSON's SCORE lies between 0 and 100. A PERSON who holds no WANT, or holds each at 0, has a SCORE of 0. A plan's total adds up the SCOREs of the PERSONs.
 
 ### The plan shown first
 

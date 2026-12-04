@@ -2,9 +2,10 @@
 
 Nobody types a weight. A PERSON ranks the WANTs they hold, most important first, with ties
 allowed. A set of weights agrees with the ranking where the sizes of the weights follow it,
-the largest first, with equal sizes for WANTs tied in it, and add up to 100. Its sign is the
-holder's: above zero for a must or a like, below zero for a must-not or a dislike. See SCORE
-in spec/vocabulary.md, and decision 0009.
+the largest first, with equal sizes for WANTs tied in it, and add up to 100. A must or a like
+counts its weight by how much of it a plan delivers, and a must-not or a dislike by how much
+a plan keeps clear of it. So each PERSON's SCORE lies between 0 and 100. See SCORE in
+spec/vocabulary.md, and decision 0009.
 
 The sets of weights that agree with one ranking form a simplex. Its corners are the sets that
 share 100 equally among the first so many places of the ranking and give the rest nothing: for
@@ -74,16 +75,23 @@ def middle(ranking: Sequence[Sequence[str]]) -> dict[str, Fraction]:
 def score(holder: Holder, sizes: Mapping[str, Fraction], delivered: Mapping[str, int]) -> Fraction:
     """A PERSON's SCORE for what a plan delivers to them, under these sizes of weights.
 
-    Each WANT counts its weight times the share of it that the plan delivers: its DEGREE OF
-    SATISFACTION out of 10.
+    A must or a like counts its weight times the share of it that the plan delivers: its
+    DEGREE OF SATISFACTION out of 10. A must-not or a dislike counts its weight times the
+    share that the plan keeps clear of: 10 less its DEGREE OF SATISFACTION, out of 10.
     """
     return sum(
         (
-            holder.signs[want] * size * Fraction(delivered.get(want, 0), 10)
+            size * Fraction(_share(holder.signs[want], delivered.get(want, 0)), 10)
             for want, size in sizes.items()
         ),
         Fraction(0),
     )
+
+
+def _share(sign: int, degree: int) -> int:
+    """What a WANT counts for, out of 10: what is delivered of a must or a like, and what is
+    kept clear of a must-not or a dislike."""
+    return degree if sign > 0 else 10 - degree
 
 
 def most_ahead(holder: Holder, better: Mapping[str, int], worse: Mapping[str, int]) -> Fraction:

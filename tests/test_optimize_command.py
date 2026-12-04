@@ -54,8 +54,7 @@ def test_the_command_ranks_the_plans_of_the_three_travelers(
     assert found is not None
     plan = report.as_text(file, found.report)
     # The COMPILER shows the plan with the tavern for Jo, and the OPTIMIZER the one with the
-    # club for Sam and Jo. Jo's 45 is less than half the average of 95 and 90. With Sam on the
-    # rooftop instead, it is not, but Jo has no more: no plan gives Jo more than 45.
+    # club for Sam and Jo. Jo hears blues at 9 and keeps away from heights: 45 and 50.
     assert "Dinner at the tavern, Jo" in report.as_text(file, compiler.check(file))
     assert "  9:00 pm to 11:00 pm: Blues show at the club, Sam and Jo\n" in plan
     assert said == (
@@ -65,26 +64,21 @@ def test_the_command_ranks_the_plans_of_the_three_travelers(
         "SCOREs under the middle weights of each PERSON's ranking:\n"
         "  Alex: 95\n"
         "  Sam: 90\n"
-        "  Jo: 45\n"
-        "  in all: 230\n"
-        "\n"
-        "This plan leaves Jo far behind: Jo's SCORE is less than half the average of the"
-        " others' SCOREs.\n"
+        "  Jo: 95\n"
+        "  in all: 280\n"
         "\n"
         "Ranked 2nd: another plan can have a higher total, by 10 at most.\n"
         "  Skydeck visit: Alex\n"
         "  Dinner at the deep-dish place: Alex and Sam\n"
         "  Blues on the rooftop: Sam\n"
         "  Blues show at the club: Jo\n"
-        "  SCOREs: Alex 95; Sam 80; Jo 45; in all 220\n"
+        "  SCOREs: Alex 95; Sam 80; Jo 95; in all 270\n"
         "\n"
         "Ranked 3rd: another plan can have a higher total, by 20 at most.\n"
         "  Dinner at the deep-dish place: Alex and Sam\n"
         "  Blues on the rooftop: Alex\n"
         "  Blues show at the club: Sam and Jo\n"
-        "  SCOREs: Alex 75; Sam 90; Jo 45; in all 210\n"
-        "\n"
-        "No plan that works leaves nobody far behind and gives Jo a higher SCORE.\n"
+        "  SCOREs: Alex 75; Sam 90; Jo 95; in all 260\n"
         "\n"
         "NOTE: Alex, Sam and Jo hold WANTs that they have not ranked. Those WANTs tie at the"
         " bottom of each one's ranking.\n"
@@ -187,7 +181,8 @@ def test_the_command_says_what_nobody_has_said_could_raise_a_score(
 ) -> None:
     """Sam also likes a good cocktail and dislikes noise. Nobody has said whether the rooftop
     serves cocktails, or whether either place is noisy. The plan counts what it is sure of:
-    no cocktail at the rooftop, and noise at both."""
+    no cocktail at the rooftop, and noise at both, which counts nothing of the 4 that keeping
+    clear of noise would."""
     wants = [*(must(want, likes=("sam",)) for want in ("blues", "pizza", "view", "cocktail"))]
     wants.append(must("noise", dislikes=("sam",)))
     facts = [satisfies("pizzeria", "cocktail", 0), satisfies("club", "cocktail", 8)]
@@ -204,13 +199,13 @@ def test_the_command_says_what_nobody_has_said_could_raise_a_score(
     said = capsys.readouterr().out.splitlines()
     assert said[2:10] == [
         "SCOREs under the middle weights of each PERSON's ranking:",
-        "  Sam: 60.5",
-        "  in all: 60.5",
+        "  Sam: 64.5",
+        "  in all: 64.5",
         "",
         "What nobody has said yet could raise these SCOREs:",
         "  Sam, by up to 9, if the rooftop SATISFIES cocktail at 10",
         "  Sam, by up to 4, if none of the pizzeria and the rooftop SATISFIES noise",
-        "  If each turns out so: Sam 73.5",
+        "  If each turns out so: Sam 77.5",
     ]
     assert main(["optimize", str(written(tmp_path, document)), "--json", "--plans", "1"]) == 0
     first = json.loads(capsys.readouterr().out)["first"]
@@ -230,7 +225,7 @@ def test_the_command_says_what_nobody_has_said_could_raise_a_score(
             "rise": "4",
         },
     ]
-    assert first["could_reach"] == [{"person": "sam", "score": "1102/15"}]
+    assert first["could_reach"] == [{"person": "sam", "score": "1162/15"}]
 
 
 def test_the_command_gives_the_best_plan_that_leaves_nobody_far_behind(
