@@ -106,10 +106,13 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         want["name"] = named[want["id"]]
     assert main(["optimize", str(written(tmp_path, document))]) == 0
     said = capsys.readouterr().out.splitlines()
-    assert said[:12] == [
+    assert said[:14] == [
         "Of the plans that work, this one comes first, though not for sure: under some sets of"
         " weights that agree with every PERSON's ranking and choices, another plan has a"
         " higher total, by 20 at most. Each other plan can fall at least as far behind.",
+        "",
+        "The question that could change a SCORE the most: which of the two plans below Sam"
+        " would rather have. Sam's SCORE could be up to 20 higher with the other one.",
         "",
         "SCOREs under the middle weights of each PERSON's ranking and choices:",
         "  Sam: 74.4",
@@ -123,7 +126,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         " and a view at 6",
         "  - the other plan: the club, with live blues at 9, deep-dish pizza at 0 and a view at 0",
     ]
-    assert said[12:21] == [
+    assert said[14:23] == [
         "",
         "Ranked 2nd: another plan can have a higher total, by 43.3 at most.",
         "  the club: Sam",
@@ -135,7 +138,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "",
     ]
     # Sam has ranked every WANT they hold, so there is no NOTE.
-    assert said[21] == "The plan shown first:"
+    assert said[23] == "The plan shown first:"
     assert main(["optimize", str(written(tmp_path, document)), "--json"]) == 0
     shape = json.loads(capsys.readouterr().out)
     assert shape["answer"] == "FEASIBLE"
@@ -167,6 +170,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "could_gain": [],
         "could_reach": [],
         "days_without": [],
+        "questions": [{"kind": "choose", "person": "sam", "change": "20"}],
         "far_behind": [],
         "next": [club, shape["first"]["next"][1]],
         "fair": None,
@@ -232,7 +236,9 @@ def test_the_command_says_what_nobody_has_said_could_raise_a_score(
         option["name"] = f"the {option['id']}"
     assert main(["optimize", str(written(tmp_path, document)), "--plans", "1"]) == 0
     said = capsys.readouterr().out.splitlines()
-    assert said[2:10] == [
+    # Sam could rather have the other plan, by more than any of this could raise the SCORE.
+    assert said[2].startswith("The question that could change a SCORE the most: which of")
+    assert said[4:12] == [
         "SCOREs under the middle weights of each PERSON's ranking and choices:",
         "  Sam: 64.5",
         "  in all: 64.5",
@@ -324,8 +330,8 @@ def test_a_trip_too_large_for_the_solver_and_with_too_many_plans_is_not_ranked(
     document = trip_document(["sam"], places, visits, facts, [], ways=[way("far", "p1", "p2")])
     path = written(tmp_path, document)
     why = (
-        "the numbers of this TRIP do not fit the solver, and it has too many plans to try"
-        " one by one"
+        "the numbers of this TRIP's model are too large to add up, so the solver cannot rank"
+        " it, and this TRIP has too many plans for the OPTIMIZER to try one by one"
     )
     assert main(["optimize", str(path)]) == 2
     printed = capsys.readouterr()

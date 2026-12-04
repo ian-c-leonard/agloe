@@ -58,10 +58,10 @@ def main(arguments: Sequence[str] | None = None) -> int:
         help="say which of the plans that work comes first, with each PERSON's SCORE",
         description=(
             "Reads one FILE and prints the OPTIMIZER's report: which of the plans that work it "
-            "shows first, whether that plan comes first for sure, and each PERSON's SCORE for "
-            "it, the plans ranked next, then the COMPILER's report on that plan. Where no plan "
-            "works, it "
-            "prints the COMPILER's report on the trip. "
+            "shows first, whether that plan comes first for sure, the question whose answer "
+            "could change a SCORE the most, and each PERSON's SCORE for it, the plans ranked "
+            "next, then the COMPILER's report on that plan. Where no plan works, it prints the "
+            "COMPILER's report on the trip. "
             "Ends with 0 where a plan is ranked, 1 for INFEASIBLE or UNDETERMINED, and 2 when "
             "the FILE could not be read, its report could not be written, or the trip is too "
             "large for the solver and has too many plans to try one by one. "

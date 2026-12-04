@@ -69,6 +69,13 @@
     "could_gain": [],
     "could_reach": [],
     "days_without": [],
+    "questions": [
+      {
+        "kind": "choose",
+        "person": "sam",
+        "change": "20"
+      }
+    ],
     "far_behind": [],
     "next": [
       {

@@ -1,5 +1,7 @@
 Of the plans that work, this one comes first, though not for sure: under some sets of weights that agree with every PERSON's ranking and choices, another plan has a higher total, by 21.7 at most. Each other plan can fall at least as far behind.
 
+The question that could change a SCORE the most: which of the two plans below Jo would rather have. Jo's SCORE could be up to 21.7 higher with the other one.
+
 SCOREs under the middle weights of each PERSON's ranking and choices:
   Jo: 67.5
   in all: 67.5
