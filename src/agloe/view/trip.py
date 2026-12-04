@@ -2050,8 +2050,9 @@ def _are_wants(
     for others, and some hold it at 0: they do not mind. It names nobody twice, and somebody
     holds it. No OPTION delivers a WANT about the whole ITINERARY: one about where the TRIP
     ends, one that sets a limit, and one to share a place. So no FACT states every OPTION that
-    SATISFIES such a WANT, and it is a like or a dislike for nobody. The first two are a
-    must-not for nobody. A limit is of one time or more, and it counts another WANT of
+    SATISFIES such a WANT, and it is a dislike for nobody. Only one that sets a limit is a
+    like for somebody. The first two are a must-not for nobody. A limit is of one time or
+    more, and it counts another WANT of
     the TRIP, one that an OPTION can deliver. A WANT to share names PERSONs of the TRIP.
     It names each OPTION once, an OPTION of the TRIP, with a DEGREE OF SATISFACTION from 0 to 10.
     """
@@ -2099,7 +2100,7 @@ def _are_wants(
         )
         ends_at = said["ends_at"]
         whole = ends_at is not None or limit is not None or bool(said["shares_with"])
-        if whole and (said["likes"] or said["dislikes"]):
+        if whole and (said["dislikes"] or (said["likes"] and limit is None)):
             return False
         # A WANT to share names PERSONs of the TRIP, each once. It is about the whole
         # ITINERARY, so no OPTION delivers it.

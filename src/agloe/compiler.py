@@ -70,7 +70,12 @@ type _Choice = tuple[_Who, _Orders, _By | None, _Falls | None, _InOrder | None, 
 # OPTIONs that happen with nobody in them, and the open pairs that the solver chose to hold.
 # Then None where the rules refuse the choice, or what rules 4 and 5 count for the first
 # ITINERARY that the rules make of it, where that is more than the model thought.
-type _Learned = tuple[_Orders, _Empty, frozenset[tuple[str, str]], int | None]
+# What the rules said of one choice: its orders, the OPTIONs that happen with nobody in them,
+# the open pairs that held, what rules 4 and 5 count for it or None where they refuse it, and
+# the limits that it kept for a PERSON who likes them.
+type _Learned = tuple[
+    _Orders, _Empty, frozenset[tuple[str, str]], int | None, frozenset[tuple[str, str]]
+]
 # What the solver answered for each model it was asked about, by the digest of the model.
 type _Asked = dict[bytes, tuple[cp_model.CpSolver, object]]
 type _Amount = cp_model.LinearExpr | int  # seconds: a plain number, or one the solver works out
@@ -155,7 +160,7 @@ def shown(file: File, world: World, only: reference.Who | None = None) -> Itiner
             raise AssertionError("the rules made a plan that the model says takes more")
         # The rules refuse the choice, or their plan for it takes part more often than the
         # model thought. The next model knows that, and the choice comes where it belongs.
-        learned.append((choice[1], choice[5], search.turned_out, counted))
+        learned.append((choice[1], choice[5], search.turned_out, counted, frozenset()))
 
 
 def _counted(file: File, itinerary: Itinerary) -> int:
@@ -191,7 +196,7 @@ def works(
         loose = search.counts_less
         if _checked(file, world, choice, any_will_do=True, counts_less=loose) is not None:
             return True
-        refused.append((choice[1], choice[5], search.turned_out, None))
+        refused.append((choice[1], choice[5], search.turned_out, None, frozenset()))
 
 
 def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
@@ -230,7 +235,7 @@ def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
         loose = search.counts_less
         if _checked(file, chosen, choice, any_will_do=True, counts_less=loose) is not None:
             return True
-        refused.append((choice[1], choice[5], search.turned_out, None))
+        refused.append((choice[1], choice[5], search.turned_out, None, frozenset()))
 
 
 def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
@@ -239,7 +244,8 @@ def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
     It is the ranking that ``optimizer.rank`` finds by trying every plan, found with the
     solver instead: ``_Ranking`` says how. It gives ``plans`` plans in all. The report on the
     plan shown first is the COMPILER's, for the ITINERARY with those PERSONs in those OPTIONs
-    and nobody else that "Which ITINERARY is shown" puts first.
+    and nobody else that "Which ITINERARY is shown" puts first, with the limits that the plan
+    keeps for a PERSON who likes them as musts.
 
     Where the numbers of a FILE do not fit the solver, ``optimizer.rank`` tries every plan.
     It raises ``optimizer.TooLarge`` where there are too many.
@@ -262,29 +268,32 @@ def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
         return None
     listed = [first]
     while len(listed) < plans:
-        found = ranking.next_plan([who for who, _ in listed])
+        found = ranking.next_plan([plan for plan, _ in listed])
         if found is None:
             break
         listed.append(found)
-    places = [optimizer.placed(file, who, ranking.points(behind)) for who, behind in listed]
+    places = [
+        optimizer.placed(file, *plan, behind=ranking.points(behind)) for plan, behind in listed
+    ]
     fair = None
     if places[0].far_behind:
         fair = next((each for each in places if optimizer.fairer(places[0], each)), None)
         if fair is None:
             found = ranking.next_plan([], fair=ranking.raising(first[0], places[0].far_behind))
             if found is not None:
-                fair = optimizer.placed(file, found[0], ranking.points(found[1]))
-    who, behind = first
-    rival = ranking.first_rival(who, behind) if behind > 0 else None
+                fair = optimizer.placed(file, *found[0], behind=ranking.points(found[1]))
+    (who, keeps), behind = first
+    rival = ranking.first_rival(first[0], behind) if behind > 0 else None
+    kept = optimizer.keeping(file, keeps)
     try:
         report = answers.check(
-            file,
+            kept,
             shown=lambda file, world: shown(file, world, only=who),
             works=lambda file, world: works(file, world, only=who),
         )
     except DoesNotFit:
         report = answers.check(
-            file,
+            kept,
             shown=reference.first_shown_with(who),
             works=lambda file, world: reference.works_with(file, world, who),
         )
@@ -334,6 +343,12 @@ class _Ranking:
     and only a plan found to rank is checked for something needless. Where it holds
     something, it is left out, and the next is asked for.
 
+    A plan also says which limits that a PERSON likes it keeps, and the model chooses that
+    too: where it keeps one, the limit is a must for that PERSON. A plan that could keep one
+    more is not ranked. The plan with the same PERSONs that keeps it too is beaten by no
+    plan by more, beats every plan by at least as much, has no lower total, and comes first
+    in plan order. So a plan that keeps fewer than it could is left out in the same way.
+
     The model leaves out each stay that gains a PERSON nothing, as ``_choose_who_takes_part``
     says. Here a stay also gains a PERSON something where a FACT says that the OPTION
     SATISFIES a WANT that they hold as a must or a like. A plan with any other stay holds
@@ -357,6 +372,8 @@ class _Ranking:
         self.file = file
         self.world = _with_the_ways_that_can_start(file, reference.worst_case(file))
         self.holders = optimizer.holders(file)
+        # The limits that a PERSON likes, which a plan may keep for them.
+        self.liked = optimizer.liked_limits(file)
         found = [weights.corners_of(holder) for holder in self.holders]
         # Each size of a weight, times ``scale`` / 100, is a whole number.
         self.scale = lcm(
@@ -397,6 +414,8 @@ class _Ranking:
                 if not sign:
                     continue
                 if not want.delivered:
+                    # A limit that the PERSON likes delivers 10 where the plan keeps it: the
+                    # model says so.
                     self.delivers[number, want.id] = 10 if sign > 0 else 0
                     continue
                 unknown = 0 if sign > 0 or file.complete_for(want.id) is not None else 10
@@ -415,8 +434,8 @@ class _Ranking:
         self.rivals: list[_Scores] = []
 
     def next_plan(
-        self, shown: Sequence[reference.Who], fair: Mapping[int, int] | None = None
-    ) -> tuple[reference.Who, int] | None:
+        self, shown: Sequence[optimizer.Plan], fair: Mapping[int, int] | None = None
+    ) -> tuple[optimizer.Plan, int] | None:
         """The first plan in the ranking that is not one of ``shown``, with its worst
         shortfall, or None where there is none.
 
@@ -434,19 +453,19 @@ class _Ranking:
             least = self._least_shortfall(left_out, fair)
             if least is None:
                 return None
-            while (who := self._first_within(least, left_out, fair)) is not None:
-                behind, rival = self._rival(who)
+            while (plan := self._first_within(least, left_out, fair)) is not None:
+                behind, rival = self._rival(plan)
                 if behind > least:
                     self.rivals.append(rival)
-                elif self._needless(who):
-                    left_out.append(who)
+                elif self._needless(plan):
+                    left_out.append(plan)
                 else:
-                    return who, behind
+                    return plan, behind
 
-    def raising(self, who: reference.Who, persons: Sequence[str]) -> dict[int, int]:
+    def raising(self, plan: optimizer.Plan, persons: Sequence[str]) -> dict[int, int]:
         """For each of these PERSONs, by position, their SCORE for this plan under the middle
         weights, as ``_middle`` counts it."""
-        scored = self._scored(who)
+        scored = self._scored(plan)
         return {
             number: sum(each * (self.middle // len(scored[number])) for each in scored[number])
             for number, holder in enumerate(self.holders)
@@ -457,10 +476,10 @@ class _Ranking:
         """A worst shortfall in the whole numbers of the model, as the rules count it."""
         return Fraction(behind * 10, self.scale)
 
-    def first_rival(self, who: reference.Who, behind: int) -> reference.Who:
+    def first_rival(self, plan: optimizer.Plan, behind: int) -> optimizer.Plan:
         """Of the plans that beat this plan by ``behind``, its worst shortfall, the one with
         the highest total under the middle weights, and of those the first in plan order."""
-        theirs = self._scored(who)
+        theirs = self._scored(plan)
         while True:
             search, sums = self._model()
             search.model.add(sum(self._ahead(search, sums, theirs)) == behind)
@@ -468,10 +487,14 @@ class _Ranking:
             if choice is None:
                 raise AssertionError("the plan that beats the plan shown first is gone")
             if self._works(search, choice):
-                return choice[0]
+                return self._plan(search, choice)
+
+    def _plan(self, search: _Search, choice: _Choice) -> optimizer.Plan:
+        """The plan of the solver's choice: who takes part, and the limits it keeps."""
+        return choice[0], tuple(pair for pair in self.liked if pair in search.kept)
 
     def _least_shortfall(
-        self, left_out: Sequence[reference.Who], fair: Mapping[int, int] | None
+        self, left_out: Sequence[optimizer.Plan], fair: Mapping[int, int] | None
     ) -> int | None:
         """The smallest worst shortfall of a plan that is not left out, or None where there
         is no such plan. With ``fair``, of a plan as ``_leave_nobody_far_behind`` says.
@@ -483,29 +506,48 @@ class _Ranking:
             found = self._candidate(left_out, fair)
             if found is None:
                 return None
-            who, bound = found
-            behind, rival = self._rival(who)
+            plan, bound = found
+            behind, rival = self._rival(plan)
             least = behind if least is None else min(least, behind)
             if least <= bound:
                 return least
             self.rivals.append(rival)
 
-    def _needless(self, who: reference.Who) -> bool:
-        """Whether a plan that works holds something needless, as ``optimizer.needless`` says."""
-        mine = self._scored(who)
-        for less in optimizer.smaller(who):
-            theirs = self._scored(less)
-            never_lower = all(
+    def _needless(self, plan: optimizer.Plan) -> bool:
+        """Whether a plan that works holds something needless, as ``optimizer.needless`` says,
+        or could keep one more limit that a PERSON likes."""
+        who, keeps = plan
+        if any(pair not in keeps and self._keeps(who, (*keeps, pair)) for pair in self.liked):
+            return True
+        mine = self._scored(plan)
+
+        def never_lower(other: optimizer.Plan) -> bool:
+            theirs = self._scored(other)
+            return all(
                 then >= now
                 for corners, others in zip(mine, theirs, strict=True)
                 for now, then in zip(corners, others, strict=True)
             )
-            if never_lower and works(self.file, self.world, only=less):
+
+        for less in optimizer.smaller(who):
+            # A plan delivers no less where it keeps more: try the most it could keep first.
+            if never_lower((less, self.liked)) and any(
+                never_lower((less, kept)) for kept in self._most_kept(less)
+            ):
                 return True
         return False
 
+    def _most_kept(self, who: reference.Who) -> list[optimizer.Keeps]:
+        """The limits that these PERSONs in these OPTIONs can keep, as ``optimizer.most_kept``
+        gives them."""
+        return optimizer.most_kept(self.file, lambda keeps: self._keeps(who, keeps))
+
+    def _keeps(self, who: reference.Who, keeps: optimizer.Keeps) -> bool:
+        """Whether these PERSONs in these OPTIONs work, with these limits as musts."""
+        return works(optimizer.keeping(self.file, keeps), self.world, only=who)
+
     def _model(
-        self, left_out: Sequence[reference.Who] = (), fair: Mapping[int, int] | None = None
+        self, left_out: Sequence[optimizer.Plan] = (), fair: Mapping[int, int] | None = None
     ) -> tuple[_Search, list[list[cp_model.LinearExprT]]]:
         """The model of the plans that might work, with each PERSON's SCORE at each corner.
 
@@ -513,11 +555,20 @@ class _Ranking:
         nobody far behind.
         """
         search = _Search(
-            self.file, self.world, plain=True, learned=self.learned, gaining=self.gaining
+            self.file,
+            self.world,
+            plain=True,
+            learned=self.learned,
+            gaining=self.gaining,
+            keeping=self.liked,
         )
         model, takes = search.model, search.takes
         got: dict[tuple[int, str], cp_model.LinearExprT] = {}
         for (number, want), delivers in self.delivers.items():
+            keep = search.keep.get((want, self.holders[number].person))
+            if keep is not None:
+                got[number, want] = 10 * keep
+                continue
             if isinstance(delivers, int):
                 got[number, want] = delivers
                 continue
@@ -543,11 +594,14 @@ class _Ranking:
         ]
         self._take_nothing_for_nothing(search)
         persons = [person.id for person in self.file.persons]
-        for who in left_out:
+        for who, keeps in left_out:
             same = [
                 takes[number][index] if person in there else takes[number][index].negated()
                 for index, there in enumerate(who)
                 for number, person in enumerate(persons)
+            ]
+            same += [
+                keep if pair in keeps else keep.negated() for pair, keep in search.keep.items()
             ]
             model.add_bool_or([each.negated() for each in same])
         if fair is not None:
@@ -632,9 +686,9 @@ class _Ranking:
             _when(model.add(others <= 0), above.negated())
             _when(model.add(2 * (len(counted) - 1) * middle[number] >= others), above)
 
-    def _scored(self, who: reference.Who) -> _Scores:
+    def _scored(self, plan: optimizer.Plan) -> _Scores:
         """Each PERSON's SCORE for this plan at each corner of their weights."""
-        gives = optimizer.delivered(self.file, who)
+        gives = optimizer.delivered(self.file, *plan)
         return [
             [
                 sum(each * gives[holder.person].get(want, 0) for want, each in corner.items())
@@ -645,11 +699,13 @@ class _Ranking:
         ]
 
     def _works(self, search: _Search, choice: _Choice) -> bool:
-        """Whether the rules accept the solver's choice. Where they refuse it, it is learned."""
+        """Whether the rules accept the solver's choice, with the limits it keeps as musts.
+        Where they refuse it, it is learned."""
         loose = search.counts_less
-        if _checked(self.file, self.world, choice, any_will_do=True, counts_less=loose) is not None:
+        file = optimizer.keeping(self.file, search.kept)
+        if _checked(file, self.world, choice, any_will_do=True, counts_less=loose) is not None:
             return True
-        self.learned.append((choice[1], choice[5], search.turned_out, None))
+        self.learned.append((choice[1], choice[5], search.turned_out, None, search.kept))
         return False
 
     def _behind(
@@ -671,8 +727,8 @@ class _Ranking:
         return behind
 
     def _candidate(
-        self, left_out: Sequence[reference.Who], fair: Mapping[int, int] | None
-    ) -> tuple[reference.Who, int] | None:
+        self, left_out: Sequence[optimizer.Plan], fair: Mapping[int, int] | None
+    ) -> tuple[optimizer.Plan, int] | None:
         """The plan whose worst shortfall against the rivals is smallest, with that shortfall.
 
         It is not left out, and with ``fair`` it is as ``_leave_nobody_far_behind`` says.
@@ -685,7 +741,7 @@ class _Ranking:
                 return None
             choice, behind = found
             if self._works(search, choice):
-                return choice[0], behind
+                return self._plan(search, choice), behind
 
     def _ahead(
         self, search: _Search, sums: Sequence[Sequence[cp_model.LinearExprT]], theirs: _Scores
@@ -704,9 +760,9 @@ class _Ranking:
             ahead.append(most)
         return ahead
 
-    def _rival(self, who: reference.Who) -> tuple[int, _Scores]:
+    def _rival(self, plan: optimizer.Plan) -> tuple[int, _Scores]:
         """The worst shortfall of a plan, and each PERSON's SCORE for the plan that beats it."""
-        theirs = self._scored(who)
+        theirs = self._scored(plan)
         while True:
             search, sums = self._model()
             ahead = self._ahead(search, sums, theirs)
@@ -715,11 +771,11 @@ class _Ranking:
                 raise AssertionError("a plan that works has no rival, not even itself")
             choice, behind = found
             if self._works(search, choice):
-                return -behind, self._scored(choice[0])
+                return -behind, self._scored(self._plan(search, choice))
 
     def _first_within(
-        self, least: int, left_out: Sequence[reference.Who], fair: Mapping[int, int] | None
-    ) -> reference.Who | None:
+        self, least: int, left_out: Sequence[optimizer.Plan], fair: Mapping[int, int] | None
+    ) -> optimizer.Plan | None:
         """Of the plans whose worst shortfall against the rivals is ``least`` or less, the one
         with the highest total under the middle weights, and of those the first in plan
         order. None where there is none.
@@ -733,7 +789,7 @@ class _Ranking:
             if choice is None:
                 return None
             if self._works(search, choice):
-                return choice[0]
+                return self._plan(search, choice)
 
 
 def _with_the_ways_that_can_start(file: File, world: World) -> World:
@@ -991,6 +1047,7 @@ class _Search:
         learned: Sequence[_Learned] = (),
         only: reference.Who | None = None,
         gaining: Set[tuple[int, int]] = frozenset(),
+        keeping: Sequence[tuple[str, str]] = (),
     ) -> None:
         """Build the model of this world.
 
@@ -1002,7 +1059,9 @@ class _Search:
         ``open_pairs`` are left to the solver: each an OPTION and a WANT, and whether the
         OPTION SATISFIES the WANT. The world must say that they do not. ``plain`` says that
         the model is for the plain question whether anything works, with nothing to make
-        smaller.
+        smaller. ``keeping`` holds limits that a PERSON likes, each a WANT and the PERSON:
+        the solver chooses whether to keep each, and where it does, the limit is a must for
+        them.
 
         The model says what the rules say, with one exception: ``_place_the_objects`` can
         count less against a cap than the rules do, and then ``counts_less`` says so. A
@@ -1029,6 +1088,12 @@ class _Search:
             pair: self.model.new_bool_var(f"{pair[0]} satisfies {pair[1]}") for pair in open_pairs
         }
         self.turned_out: frozenset[tuple[str, str]] = frozenset()
+        # The choice for each limit that a PERSON likes, whether it is kept, and the limits
+        # kept in the last answer.
+        self.keep = {
+            pair: self.model.new_bool_var(f"keeps {pair[0]} for {pair[1]}") for pair in keeping
+        }
+        self.kept: frozenset[tuple[str, str]] = frozenset()
         # For each OPTION that a limit for each day counts, the choice of its day.
         self._days: dict[int, list[tuple[int, cp_model.IntVar]]] = {}
         self._read_the_world()
@@ -1064,8 +1129,8 @@ class _Search:
         if world.offered:
             self._place_the_objects()
             self._hold_to_the_caps()
-        for orders, empty, held, counted in learned:
-            self._learn(orders, empty, held, counted)
+        for orders, empty, held, counted, kept in learned:
+            self._learn(orders, empty, held, counted, kept)
 
     def _counted(self) -> cp_model.LinearExprT:
         """What rules 4 and 5 make least, as one number: ``_counted`` says what it is."""
@@ -1074,7 +1139,12 @@ class _Search:
         return taking_part * (len(self.file.options) + 1) + sum(self.used)
 
     def _learn(
-        self, orders: _Orders, empty: _Empty, held: Set[tuple[str, str]], counted: int | None
+        self,
+        orders: _Orders,
+        empty: _Empty,
+        held: Set[tuple[str, str]],
+        counted: int | None,
+        kept: Set[tuple[str, str]],
     ) -> None:
         """What the rules said of one choice: each PERSON does these OPTIONs in this order,
         and these OPTIONs happen with nobody in them.
@@ -1084,7 +1154,8 @@ class _Search:
         Every other choice stays as it was. A PERSON's order is the arcs of their path,
         and an OPTION that nobody does happens or not. The rules spoke of the world where
         the open pairs in ``held`` hold and the others do not, so this is about the choice
-        with those pairs only.
+        with those pairs only. They spoke of the choice with the limits in ``kept`` as musts.
+        Each more limit kept asks more, so this is about the choice wherever it keeps those.
         """
         count = len(self.file.options)
         same: list[cp_model.LiteralT] = []
@@ -1107,6 +1178,8 @@ class _Search:
                 holds(self.used[index], index in empty)
         for pair, does in self.does.items():
             holds(does, pair in held)
+        for pair in kept:
+            holds(self.keep[pair])
         if counted is None:
             self.model.add_bool_or(differs)
         else:
@@ -2687,7 +2760,7 @@ class _Search:
 
     def _keep_to_the_limits(self) -> None:
         """Every limit is kept: nobody for whom it is a must takes part in more OPTIONs that
-        SATISFY the named WANT.
+        SATISFY the named WANT. Nor does anybody for whom the solver chooses to keep it.
 
         An OPTION counts where it SATISFIES that WANT or nobody knows. An OPTION of an open
         pair counts where the solver chooses that it SATISFIES the WANT. Another OPTION for
@@ -2695,8 +2768,9 @@ class _Search:
         """
         model, file, world = self.model, self.file, self.world
         for want in file.wants:
-            # A limit that is a must for nobody limits nobody.
-            if want.at_most is None or not want.musts:
+            # A limit that is a must for nobody, and that the model may keep for nobody,
+            # limits nobody.
+            if want.at_most is None or not self._limited_by(want):
                 continue
             counted = want.at_most.of
             options = list(enumerate(file.options))
@@ -2712,7 +2786,8 @@ class _Search:
                 self._keep_to_a_limit_each_day(want, might, open_here)
                 continue
             for number, person in enumerate(file.persons):
-                if person.id not in want.musts:
+                kept = self._kept_when(want, person.id)
+                if kept is None:
                     continue
                 takes = self.takes[number]
                 times: list[cp_model.IntVar] = [takes[index] for index in might]
@@ -2721,18 +2796,31 @@ class _Search:
                     model.add_bool_or([takes[index].negated(), does.negated(), both])
                     times.append(both)
                 if len(times) > want.at_most.times:
-                    model.add(sum(times) <= want.at_most.times)
+                    _when(model.add(sum(times) <= want.at_most.times), *kept)
+
+    def _limited_by(self, want: Want) -> bool:
+        """Whether this limit is a must for somebody, or the model may keep it for somebody."""
+        return bool(want.musts) or any(each == want.id for each, _ in self.keep)
+
+    def _kept_when(self, want: Want, person: str) -> list[cp_model.IntVar] | None:
+        """When the model keeps this limit for this PERSON: always, where it is a must for
+        them, which is no condition, where the solver chooses to keep it for them, or never,
+        which is None."""
+        if person in want.musts:
+            return []
+        keep = self.keep.get((want.id, person))
+        return None if keep is None else [keep]
 
     def _counted_each_day(self) -> list[int]:
         """The OPTIONs that a limit for each day counts or might count, by position.
 
-        Such a limit is a must for somebody, and the OPTION SATISFIES the WANT that it
-        names, or nobody knows, or the solver chooses.
+        Such a limit is a must for somebody, or the model may keep it for somebody, and the
+        OPTION SATISFIES the WANT that it names, or nobody knows, or the solver chooses.
         """
         named = {
             want.at_most.of
             for want in self.file.wants
-            if want.at_most is not None and want.at_most.each_day and want.musts
+            if want.at_most is not None and want.at_most.each_day and self._limited_by(want)
         }
         return [
             index
@@ -2744,12 +2832,15 @@ class _Search:
         ]
 
     def _day_zones(self) -> list[str]:
-        """The time zones of the limits for each day that are a must for somebody."""
+        """The time zones of the limits for each day that are a must for somebody, or that
+        the model may keep for somebody."""
         return sorted(
             {
                 want.at_most.zone
                 for want in self.file.wants
-                if want.at_most is not None and want.at_most.zone is not None and want.musts
+                if want.at_most is not None
+                and want.at_most.zone is not None
+                and self._limited_by(want)
             }
         )
 
@@ -2813,8 +2904,8 @@ class _Search:
     def _keep_to_a_limit_each_day(
         self, want: Want, might: Sequence[int], open_here: Sequence[tuple[int, cp_model.IntVar]]
     ) -> None:
-        """Nobody for whom a limit for each day is a must takes part in more OPTIONs that
-        SATISFY the named WANT and start on one day.
+        """Nobody for whom a limit for each day is a must, or for whom the solver chooses to
+        keep it, takes part in more OPTIONs that SATISFY the named WANT and start on one day.
 
         ``might`` holds the OPTIONs that count wherever the PERSON takes part, and
         ``open_here`` those that count where the solver chooses that they SATISFY the WANT.
@@ -2827,7 +2918,8 @@ class _Search:
         on_days = {index: self._on_each_day(index, zone) for index, _ in counted}
         days = sorted({day for found in on_days.values() for day in found})
         for number, person in enumerate(file.persons):
-            if person.id not in want.musts:
+            kept = self._kept_when(want, person.id)
+            if kept is None:
                 continue
             takes = self.takes[number]
             for day in days:
@@ -2845,7 +2937,7 @@ class _Search:
                     model.add(both >= sum(counted_here) - len(parts))
                     times.append(both)
                 if len(times) > want.at_most.times:
-                    model.add(sum(times) <= want.at_most.times)
+                    _when(model.add(sum(times) <= want.at_most.times), *kept)
 
     def _delivered(self) -> list[Want]:
         """The WANTs about something an OPTION can deliver.
@@ -3242,9 +3334,13 @@ class _Search:
         return solver, status
 
     def _found(self, solver: cp_model.CpSolver, status: object) -> _Choice:
-        """The choice of PERSONs and orders in the answer the solver gave."""
+        """The choice of PERSONs and orders in the answer the solver gave.
+
+        The limits that it keeps for a PERSON who likes them go into ``kept``.
+        """
         if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             raise AssertionError("the solver stopped early")
+        self.kept = frozenset(pair for pair, yes in self.keep.items() if solver.boolean_value(yes))
         count = len(self.file.options)
         orders: list[tuple[int, ...]] = []
         by: _By = {}
@@ -3355,8 +3451,9 @@ class _Search:
         PERSONs take part fewer times first, then fewer OPTIONs have somebody in them, then
         the OPTIONs listed first in the FILE, and then, going through those OPTIONs in the
         FILE's order, the PERSONs listed first in it. Each is made least in turn, and fixed.
-        That fixes who takes part in which OPTION. The orders and WAYs of the choice are any
-        that the model allows.
+        That fixes who takes part in which OPTION. Then each limit that a PERSON likes is
+        kept where it can be, in the order of ``keeping``. The orders and WAYs of the choice
+        are any that the model allows.
         """
         model, file = self.model, self.file
         columns = [[row[index] for row in self.takes] for index in range(len(file.options))]
@@ -3377,6 +3474,7 @@ class _Search:
                 if least is None:
                     raise AssertionError("a model that had an answer has none now")
                 model.add(place == least)
+        self._settle(list(self.keep.values()))
         return self.any()
 
     def _place_of(self, column: Sequence[cp_model.IntVar]) -> cp_model.LinearExprT:

@@ -175,11 +175,18 @@ def ends_at(place: str, *persons: str, id: str = "ending") -> Document:
 
 
 def at_most(
-    times: int, of: str, *persons: str, id: str | None = None, each_day: bool = False
+    times: int,
+    of: str,
+    *persons: str,
+    id: str | None = None,
+    each_day: bool = False,
+    likes: Sequence[str] = (),
 ) -> Document:
-    """A WANT with a limit, as a must for these PERSONs: at most so many OPTIONs that
-    SATISFY another WANT. With ``each_day``, so many that start on any one day in Chicago."""
+    """A WANT with a limit, as a must for these PERSONs and a like for those in ``likes``: at
+    most so many OPTIONs that SATISFY another WANT. With ``each_day``, so many that start on
+    any one day in Chicago."""
     holders = [{"person": person, "degree": 10} for person in persons]
+    holders += [{"person": person, "degree": "like"} for person in likes]
     limit: Document = {"at_most": {"times": times, "of": of}}
     if each_day:
         limit["at_most"].update(per="day", time_zone="America/Chicago")

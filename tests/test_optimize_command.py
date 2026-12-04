@@ -151,6 +151,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
     }
     club = {
         "plan": [{"option": "club", "persons": ["sam"]}],
+        "keeps": [],
         "shortfall": "130/3",
         "scores": [{"person": "sam", "score": "55"}],
         "total": "55",
@@ -159,7 +160,8 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
     assert shape["first"] == {
         "sure": False,
         "shortfall": "20",
-        "rival": {"plan": club["plan"], "questions": [question]},
+        "keeps": [],
+        "rival": {"plan": club["plan"], "keeps": [], "questions": [question]},
         "scores": [{"person": "sam", "score": "670/9"}],
         "total": "670/9",
         "could_gain": [],

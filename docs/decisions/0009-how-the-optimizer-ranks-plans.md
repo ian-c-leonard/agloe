@@ -130,7 +130,8 @@ Say Sam would also like a good cocktail, and nobody has said whether the rooftop
 
 These follow the decisions above, and they are made this way unless Ian says otherwise.
 
-- **What counts as a different plan.** Two plans differ when different PERSONs take part in different OPTIONs, or share different places. Plans that differ only in start times, in WAYs or in who pays are one plan, shown by the fixed rule that exists today.
+- **What counts as a different plan.** Two plans differ when different PERSONs take part in different OPTIONs, share different places, or keep different WANTs about the whole ITINERARY that a PERSON likes. Plans that differ only in start times, in WAYs or in who pays are one plan, shown by the fixed rule that exists today.
+- **Whole-ITINERARY WANTs that a PERSON likes.** A plan counts such a WANT where some way of doing it keeps it, and the plan shown keeps it: its ITINERARY is found with that WANT as a must. Where one way keeps one such WANT and another way another, they are two plans. A plan that could keep one more is not ranked. A limit is the first such WANT that a PERSON can like.
 - **Nothing needless.** A ranked plan holds no OPTION, and no PERSON in an OPTION, that could be taken out with the plan still working and its total no lower. That is the foundation's rule that an OPTION belongs only if something needs it (E7), and it keeps "Plan C plus a pointless walk" off the list.
 - **Ties.** Plans with the same total come in the order of the COMPILER's fixed rule, so the same FILE always gives the same ranking.
 - **WANTs that a PERSON has not ranked.** They count as one tie at the bottom of that PERSON's ranking, and the report adds a NOTE saying so. A PERSON who has ranked nothing has all their WANTs in one tie.

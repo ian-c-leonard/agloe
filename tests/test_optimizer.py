@@ -153,15 +153,16 @@ def test_a_plan_works_where_an_itinerary_with_just_those_persons_works() -> None
     plans = plans_that_work(evening())
     # Nothing at all, each OPTION alone, and the pizzeria with the rooftop. The club fits
     # with neither of the others.
+    # Nobody likes a limit, so no plan keeps one.
     assert plans == [
-        ((), (), ()),
-        (("sam",), (), ()),
-        ((), ("sam",), ()),
-        ((), (), ("sam",)),
-        (("sam",), ("sam",), ()),
+        (((), (), ()), ()),
+        ((("sam",), (), ()), ()),
+        (((), ("sam",), ()), ()),
+        (((), (), ("sam",)), ()),
+        ((("sam",), ("sam",), ()), ()),
     ]
     # A LOCK puts Sam in the club in every plan.
-    assert plans_that_work(evening(lock("club", "sam"))) == [((), (), ("sam",))]
+    assert plans_that_work(evening(lock("club", "sam"))) == [(((), (), ("sam",)), ())]
 
 
 def test_a_plan_has_one_person_or_one_option_less_in_each_smaller_plan() -> None:
@@ -535,8 +536,8 @@ def test_the_plan_shown_first_is_one_the_compiler_finds_works() -> None:
         assert compiler.check(locked).answer is Answer.FEASIBLE
         asked = holders(file)
         every = plans_that_work(file)
-        gives = {who: delivered(file, who) for who in every}
-        least = min(shortfall(asked, gives[who], list(gives.values())) for who in every)
+        gives = {plan: delivered(file, *plan) for plan in every}
+        least = min(shortfall(asked, gives[plan], list(gives.values())) for plan in every)
         assert found.shortfall == least
         assert found.sure == (found.shortfall == 0)
     # Of the 200 TRIPs, 70 have a plan that works. In 64 the plan shown first is first for
@@ -657,13 +658,13 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
         behind += bool(expected.far_behind)
         shown += 1
         asked = holders(file)
-        gives = {who: delivered(file, who) for who in plans_that_work(file)}
+        gives = {plan: delivered(file, *plan) for plan in plans_that_work(file)}
         every = list(gives.values())
-        same = optimizer.plan_order(file, expected.who)[:3]
+        same = optimizer.plan_order(file, expected.who, expected.keeps)[:3]
         tied = sum(
             shortfall(asked, given, every) == expected.shortfall
-            and optimizer.plan_order(file, who)[:3] == same
-            for who, given in gives.items()
+            and optimizer.plan_order(file, *plan)[:3] == same
+            for plan, given in gives.items()
         )
         alike += tied > 1
     # 57 of the 240 TRIPs have a plan that works, and in one of them the PERSONs decide. The

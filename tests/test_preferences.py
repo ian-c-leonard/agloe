@@ -58,17 +58,20 @@ def test_a_want_names_a_person_once_whatever_their_degree() -> None:
         assert refused(held) == ("/wants/0: sam is a holder more than once",)
 
 
-def test_a_want_about_the_whole_itinerary_is_a_like_or_a_dislike_for_nobody() -> None:
+def test_only_a_limit_is_a_like_of_the_wants_about_the_whole_itinerary() -> None:
     limit = at_most(2, "museum", "sam")
     limit["holders"].append({"person": "alex", "degree": "like"})
+    assert a_day(*EVERY, wants=(SAM_LIKES_IT, limit)).wants[1].likes == ("alex",)
+    limit["holders"][1]["degree"] = "dislike"
     assert refused(SAM_LIKES_IT, limit) == (
-        "/wants/1/holders/1/degree: 'like' is not one of [10, 0]",
+        "/wants/1/holders/1/degree: 'dislike' is not one of [10, 'like', 0]",
     )
     home = ends_at("town", "alex")
-    home["holders"].append({"person": "sam", "degree": "dislike"})
-    assert refused(SAM_LIKES_IT, home) == (
-        "/wants/1/holders/1/degree: 'dislike' is not one of [10, 0]",
-    )
+    for degree in ("like", "dislike"):
+        home["holders"] = [{"person": "sam", "degree": degree}]
+        assert refused(SAM_LIKES_IT, home) == (
+            f"/wants/1/holders/0/degree: '{degree}' is not one of [10, 0]",
+        )
     share = {"id": "share", "name": "share", "itinerary": {"shares_with": ["alex"]}}
     for degree in ("like", "dislike"):
         held = {**share, "holders": [{"person": "sam", "degree": degree}]}
@@ -336,6 +339,33 @@ def test_the_page_is_sent_who_likes_and_dislikes_and_says_so() -> None:
     assert said() == ["A like for sam and alex.", "A dislike for sam. alex does not mind."]
 
 
+def test_the_page_says_who_would_rather_keep_to_a_limit() -> None:
+    few = at_most(2, "museum", "alex", likes=("sam",))
+    file = a_day(*EVERY, locks=in_each("alex", "art"), wants=(SAM_LIKES_IT, few))
+    sent = sent_for(file, checked(file))
+    limit = cast("list[dict[str, Any]]", sent["wants"])[1]
+    assert (limit["musts"], limit["likes"]) == (["alex"], ["sam"])
+
+    def said() -> str:
+        assert holds(sent)
+        (shown,) = all_wants([sent])
+        return shown["wants"][1]["holds"]
+
+    assert said() == (
+        "alex must take part in at most 2 OPTIONs that SATISFY museum."
+        " sam would rather take part in at most 2 OPTIONs that SATISFY museum."
+    )
+    limit.update(musts=[], likes=["sam", "alex"])
+    assert (
+        said()
+        == "sam and alex would rather each take part in at most 2 OPTIONs that SATISFY museum."
+    )
+    limit.update(likes=["sam"], indifferent=["alex"])
+    assert said() == (
+        "sam would rather take part in at most 2 OPTIONs that SATISFY museum. alex does not mind."
+    )
+
+
 def test_the_page_refuses_likes_that_no_file_states() -> None:
     file = a_day(
         *EVERY, locks=in_each("alex", "art"), wants=(SAM_LIKES_IT, at_most(2, "museum", "sam"))
@@ -352,8 +382,8 @@ def test_the_page_refuses_likes_that_no_file_states() -> None:
     assert not changed(likes=["sam", "sam"])
     assert not changed(dislikes=["nobody"])
     assert not changed(likes="sam")
-    # A WANT about the whole ITINERARY is a like or a dislike for nobody.
-    assert not changed(1, likes=["alex"])
+    # A WANT with a limit can be a like, and it is a dislike for nobody.
+    assert changed(1, musts=[], likes=["sam"])
     assert not changed(1, dislikes=["alex"])
 
 

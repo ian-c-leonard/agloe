@@ -96,7 +96,7 @@ def test_a_want_about_the_whole_itinerary_is_a_must_or_is_at_zero_for_a_holder()
     never = at_most(2, "museum", "sam")
     never["holders"][0]["degree"] = -10
     assert refused(SAM_DOES_NOT_MIND, never) == (
-        "/wants/1/holders/0/degree: -10 is not one of [10, 0]",
+        "/wants/1/holders/0/degree: -10 is not one of [10, 'like', 0]",
     )
 
 
