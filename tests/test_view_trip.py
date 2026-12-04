@@ -3461,7 +3461,7 @@ def test_an_offer_for_several_options_is_sent_the_same_under_each() -> None:
     weekend = saturday["offers"][0]
     saturday["offers"][0] = {**weekend, "places": 2}
     assert not holds(sent)
-    # A place of it is for one PERSON, under each night.
+    # A place of it can hold two PERSONs, the same under each night.
     for night in (friday, saturday):
         night["offers"][0] = {**weekend, "holds": 2}
-    assert not holds(sent)
+    assert holds(sent)
