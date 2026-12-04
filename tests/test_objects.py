@@ -2521,8 +2521,8 @@ def the_solver_gives_up_after(monkeypatch: pytest.MonkeyPatch, conflicts: int) -
     """
     its_own = compiler._solver  # pyright: ignore[reportPrivateUsage]
 
-    def capped(relax: bool = True) -> cp_model.CpSolver:
-        solver = its_own(relax)
+    def capped() -> cp_model.CpSolver:
+        solver = its_own()
         solver.parameters.max_number_of_conflicts = conflicts
         return solver
 
@@ -6062,7 +6062,7 @@ def answered_at_once(search: compiler._Search) -> tuple[bool, int]:  # pyright: 
     The solver gives the same count every time. It gives up after a thousand conflicts,
     and the test fails here: an answer that takes more is not one the solver sees at once.
     """
-    solver = compiler._solver(relax=False)  # pyright: ignore[reportPrivateUsage]
+    solver = compiler._solver()  # pyright: ignore[reportPrivateUsage]
     solver.parameters.max_number_of_conflicts = 1000
     status = solver.solve(search.model)
     assert status != cp_model.UNKNOWN, "the solver went through a thousand conflicts"
