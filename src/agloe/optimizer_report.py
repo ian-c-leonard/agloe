@@ -24,6 +24,7 @@ from agloe.optimizer import (
     Question,
     Ranked,
     Repair,
+    Supposed,
     Without,
     days_without,
     delivered,
@@ -33,11 +34,17 @@ from agloe.optimizer import (
 from agloe.reference import Who
 
 
-def as_text(file: File, ranked: Ranked | Report, repair: Repair | None = None) -> str:
+def as_text(
+    file: File,
+    ranked: Ranked | Report,
+    repair: Repair | None = None,
+    variants: Sequence[Supposed] = (),
+) -> str:
     """The OPTIMIZER's report in plain words, ending with a line break.
 
     ``ranked`` is what the OPTIMIZER found, or the COMPILER's report where no plan works.
-    ``repair`` gives the fixes of an INFEASIBLE TRIP, which come before the COMPILER's report on it.
+    ``variants`` gives the plan that comes first for each VARIANT, beside it. ``repair``
+    gives the fixes of an INFEASIBLE TRIP, which come before the COMPILER's report on it.
     """
     if isinstance(ranked, Report):
         if repair is None:
@@ -146,8 +153,56 @@ def as_text(file: File, ranked: Ranked | Report, repair: Repair | None = None) -
                 " has said. The OPTIMIZER weighs each one's WANTs by their ranking alone."
             )
         lines += ["", f"NOTE: {said}"]
+    lines += _side_by_side(file, ranked.who, variants)
     lines += ["", "The plan shown first:", ""]
     return "\n".join(lines) + "\n" + report.as_text(file, ranked.report)
+
+
+def _side_by_side(file: File, trip: Who, variants: Sequence[Supposed]) -> list[str]:
+    """Each VARIANT asked about by the plan that comes first for it: first how it differs from
+    ``trip``, the TRIP's plan shown first, then the plan with its SCOREs and its money. Where
+    no plan of it works, its answer."""
+    if not variants:
+        return []
+    shown = to_show(file.variants)
+    lines = [
+        "",
+        "Each VARIANT asked about, by the plan that comes first for it: the TRIP with each PIN"
+        " of the VARIANT as one more LOCK. Its SCOREs are under the same middle weights as those"
+        " above. agloe check with the same VARIANTs gives the COMPILER's whole report on each.",
+    ]
+    names, options = to_show(file.persons, "and"), to_show(file.options, "and")
+    for supposed in variants:
+        variant = next(each for each in file.variants if each.id == supposed.variant)
+        lines += ["", f"VARIANT {variant.id}: {shown[variant.id]}"]
+        found = supposed.found
+        if isinstance(found, Report):
+            lines.append(f"  {found.answer.value}: no plan of it works.")
+            continue
+        differs = _differs(file, trip, found.who)
+        if differs:
+            lines.append("  Beside the TRIP's plan shown first:")
+        else:
+            lines.append(
+                "  It has the same PERSONs in the same OPTIONs as the TRIP's plan shown first."
+            )
+        for person, joins, leaves in differs:
+            joined = _listed([options[option] for option in joins])
+            left = _listed([options[option] for option in leaves])
+            if joins and leaves:
+                said = f"takes part in {joined} instead of {left}"
+            elif joins:
+                said = f"also takes part in {joined}"
+            else:
+                said = f"does not take part in {left}"
+            lines.append(f"    {names[person]} {said}")
+        sure = "for sure." if found.sure else f"though not for sure: {_behind(found.shortfall)}"
+        first = Placed(found.who, found.shortfall, found.scores, found.far_behind, found.keeps)
+        lines += [f"  It comes first {sure}", *_placed(file, first)]
+        money = report.money_by_currency(file, found.report)
+        if money:
+            lines += ["  The money of this plan, by currency:", *(f"  {line}" for line in money)]
+    return lines
 
 
 def _repair(file: File, repair: Repair) -> list[str]:
@@ -224,7 +279,33 @@ def _decisions(file: File, fix: Fix) -> list[tuple[str, str, tuple[str, ...]]]:
     return found
 
 
-def as_json(file: File, ranked: Ranked | Report, repair: Repair | None = None) -> dict[str, object]:
+def _differs(file: File, trip: Who, plan: Who) -> list[tuple[str, list[str], list[str]]]:
+    """How a plan differs from the TRIP's plan shown first: for each PERSON who is in other
+    OPTIONs, in the FILE's order, the OPTIONs that only the plan has them in and those that
+    only the TRIP's plan has them in, each in the FILE's order."""
+    differs: list[tuple[str, list[str], list[str]]] = []
+    for person in file.persons:
+        joins = [
+            option.id
+            for option, was, now in zip(file.options, trip, plan, strict=True)
+            if person.id in now and person.id not in was
+        ]
+        leaves = [
+            option.id
+            for option, was, now in zip(file.options, trip, plan, strict=True)
+            if person.id in was and person.id not in now
+        ]
+        if joins or leaves:
+            differs.append((person.id, joins, leaves))
+    return differs
+
+
+def as_json(
+    file: File,
+    ranked: Ranked | Report,
+    repair: Repair | None = None,
+    variants: Sequence[Supposed] = (),
+) -> dict[str, object]:
     """The OPTIMIZER's report as JSON.
 
     ``first`` is about the plan shown first, or None where no plan works. Each SCORE and the
@@ -259,6 +340,13 @@ def as_json(file: File, ranked: Ranked | Report, repair: Repair | None = None) -
     those whose choices contradict each other or their ranking.
     ``report`` is the COMPILER's report on the plan shown first, or on the TRIP where no
     plan works.
+    ``variants`` is there where ``variants`` are given: for each VARIANT asked about, its id,
+    its name, its answer, and the plan that comes first for it, or None where no plan of it
+    works. That plan has first, under ``differs``, each PERSON whom it has in other OPTIONs
+    than the TRIP's plan shown first: the OPTIONs that only it has them in, under ``joins``,
+    and those that only the TRIP's plan has them in, under ``leaves``. Then it is written as
+    each plan ranked next is, with whether it comes first for sure, its money by currency as
+    the COMPILER's report on it gives it under ``totals``, and that whole ``report``.
     ``repair`` is there where ``repair`` is given, for an INFEASIBLE TRIP: under ``fixes``,
     each fix with the PERSONs it takes ``out`` of each LOCK, the BOOKINGs it leaves
     ``unused``, its number of ``changes``, the PERSONs ``affected``, the ``decisions`` that
@@ -271,6 +359,11 @@ def as_json(file: File, ranked: Ranked | Report, repair: Repair | None = None) -
         found = report.as_json(file, ranked)
         mended = {} if repair is None else {"repair": _repair_as_json(file, repair)}
         return {"answer": found["answer"], "first": None, **mended, "report": found}
+    side = (
+        {"variants": [_supposed_as_json(file, ranked.who, each) for each in variants]}
+        if variants
+        else {}
+    )
     return {
         "answer": ranked.report.answer.value,
         "first": {
@@ -309,6 +402,7 @@ def as_json(file: File, ranked: Ranked | Report, repair: Repair | None = None) -
             "unranked": list(ranked.unranked),
             "contradicting": list(ranked.contradicting),
         },
+        **side,
         "report": report.as_json(file, ranked.report),
     }
 
@@ -330,6 +424,31 @@ def _question_as_json(question: Question) -> dict[str, object]:
         }
     days = [date.fromordinal(day).isoformat() for day in about.days]
     return {"kind": "days", **shape, "want": about.want, "days": days}
+
+
+def _supposed_as_json(file: File, trip: Who, supposed: Supposed) -> dict[str, object]:
+    """One VARIANT by the plan that comes first for it, as JSON. ``trip`` is the TRIP's plan
+    shown first."""
+    variant = next(each for each in file.variants if each.id == supposed.variant)
+    found = supposed.found
+    first = None
+    checked = found if isinstance(found, Report) else found.report
+    if not isinstance(found, Report):
+        placed = Placed(found.who, found.shortfall, found.scores, found.far_behind, found.keeps)
+        money = report.money_totals(file, found.report)
+        differs = [
+            {"person": person, "joins": joins, "leaves": leaves}
+            for person, joins, leaves in _differs(file, trip, found.who)
+        ]
+        first = {"differs": differs, "sure": found.sure, **_placed_as_json(file, placed)}
+        first["money"] = money
+    return {
+        "id": variant.id,
+        "name": variant.name,
+        "answer": checked.answer.value,
+        "first": first,
+        "report": report.as_json(file.supposing(variant), checked),
+    }
 
 
 def _repair_as_json(file: File, repair: Repair) -> dict[str, object]:

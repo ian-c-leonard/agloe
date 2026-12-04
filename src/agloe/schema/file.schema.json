@@ -1284,6 +1284,38 @@
         }
       }
     },
+    "variant": {
+      "title": "Variant",
+      "description": "A VARIANT: a named what-if version of the TRIP, such as \"suppose Sam goes to the blues bar\". A VARIANT is never written in a FILE: it comes with a question about one, as `agloe check FILE --variant VARIANT` or `agloe optimize FILE --variant VARIANT` asks it, the VARIANT as JSON text. Each of its `pins` is a PIN: a LOCK that applies only inside this VARIANT, with an id of its own. The id of the VARIANT and of each PIN is used nowhere in the FILE, and once among the VARIANTs asked about. The COMPILER checks the TRIP, and then each VARIANT as the TRIP with each of its PINs as one more LOCK. One VARIANT never changes another, or the TRIP's own answer.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "pins"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/name" },
+        "pins": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "title": "Pin",
+            "description": "A PIN: inside its VARIANT, the TRIP includes this OPTION, and these PERSONs take part.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "lock", "persons"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "lock": { "$ref": "#/$defs/id" },
+              "persons": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/id" }
+              }
+            }
+          }
+        }
+      }
+    },
     "lock": {
       "title": "Lock",
       "description": "A LOCK: the TRIP includes this OPTION, and these PERSONs take part.",

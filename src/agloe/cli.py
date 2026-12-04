@@ -18,7 +18,32 @@ from pathlib import Path
 
 from agloe import compiler, optimizer, optimizer_report, report, starters
 from agloe.answers import Answer, Report
-from agloe.file import File, FileError, Unwritable, is_a_time_zone, parse, read, the_schema
+from agloe.file import (
+    File,
+    FileError,
+    Unwritable,
+    asking,
+    is_a_time_zone,
+    parse,
+    read,
+    the_schema,
+)
+
+
+def _asks_about_variants(command: argparse.ArgumentParser) -> None:
+    """Let a check or a ranking ask about VARIANTs, as JSON text: they are never in the FILE."""
+    command.add_argument(
+        "--variant",
+        action="append",
+        default=[],
+        metavar="VARIANT",
+        help=(
+            "a what-if version of the trip to show beside it, as JSON text: "
+            '{"id": ..., "name": ..., "pins": [{"id": ..., "lock": OPTION, "persons": [...]}]}, '
+            "each PIN a LOCK that applies only inside the VARIANT. agloe schema gives its "
+            "shape, as variant. Give --variant again for each VARIANT"
+        ),
+    )
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
@@ -32,14 +57,17 @@ def main(arguments: Sequence[str] | None = None) -> int:
         "check",
         help="say whether a trip is FEASIBLE, INFEASIBLE or UNDETERMINED, with the evidence",
         description=(
-            "Reads one FILE and prints the COMPILER's report. "
+            "Reads one FILE and prints the COMPILER's report: on the trip, and then on each "
+            "VARIANT that --variant asks about, a what-if version of the trip that is not "
+            "written in the FILE. "
             "Ends with 0 for FEASIBLE, 1 for INFEASIBLE or UNDETERMINED, "
-            "and 2 when the FILE could not be read or its report could not be written. "
-            "With --answer-first, the answer is printed as soon as it is proved, and the "
+            "and 2 when the FILE or a VARIANT could not be read or the report could not be "
+            "written. The answer of the trip decides that, and a VARIANT's answer plays no part. "
+            "With --answer-first, the trip's answer is printed as soon as it is proved, and the "
             "report follows when the check is done. With --json as well, the answer is the "
             'line {"answer": ..., "unfinished": true}, and the report is one line after it. '
-            'With --json, a FILE that does not follow the format gets the line {"refused": [...]}, '
-            "with each problem in words. "
+            "With --json, a FILE or a VARIANT that does not follow the format gets the line "
+            '{"refused": [...]}, with each problem in words. '
             "To stop a check, end the command: closing its output does not stop the search. "
             "Give - for the FILE to read it from standard input, as UTF-8."
         ),
@@ -48,6 +76,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         "file", type=Path, help="the trip, as a JSON FILE, or - to read it from standard input"
     )
     check.add_argument("--json", action="store_true", help="print the report as JSON")
+    _asks_about_variants(check)
     check.add_argument(
         "--answer-first",
         action="store_true",
@@ -63,12 +92,16 @@ def main(arguments: Sequence[str] | None = None) -> int:
             "next, then the COMPILER's report on that plan. Where no plan works, it prints the "
             "COMPILER's report on the trip, and where the trip is INFEASIBLE, first the fixes "
             "that take PERSONs out of LOCKs so that a plan works, each with the DECISIONs that "
-            "would make it. "
+            "would make it. It ranks the plans of the trip. Then, for each VARIANT that "
+            "--variant asks about, a what-if version of the trip that is not written in the "
+            "FILE, it shows how the plan that comes first for it differs from the trip's plan "
+            "shown first, and that plan with each PERSON's SCORE and its money. With --json, "
+            "each VARIANT also has the COMPILER's whole report on that plan. "
             "Ends with 0 where a plan is ranked, 1 for INFEASIBLE or UNDETERMINED, and 2 when "
             "the FILE could not be read, its report could not be written, or the trip is too "
             "large for the solver and has too many plans to try one by one. "
-            'With --json, a FILE that does not follow the format gets the line {"refused": [...]}, '
-            'and a trip that is too large the line {"too_many_plans": ...}. '
+            "With --json, a FILE or a VARIANT that does not follow the format gets the line "
+            '{"refused": [...]}, and a trip that is too large the line {"too_many_plans": ...}. '
             "Give - for the FILE to read it from standard input, as UTF-8."
         ),
     )
@@ -76,6 +109,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         "file", type=Path, help="the trip, as a JSON FILE, or - to read it from standard input"
     )
     optimize.add_argument("--json", action="store_true", help="print the report as JSON")
+    _asks_about_variants(optimize)
     optimize.add_argument(
         "--plans",
         type=_at_least_one,
@@ -201,6 +235,19 @@ def main(arguments: Sequence[str] | None = None) -> int:
         for problem in refused.problems:
             print(f"  {problem}", file=sys.stderr)
         return 2
+    if chosen.command in ("check", "optimize") and chosen.variant:
+        try:
+            file = asking(file, chosen.variant)
+        except FileError as refused:
+            if chosen.json:
+                print(json.dumps({"refused": refused.problems}, ensure_ascii=False), flush=True)
+                return 2
+            print(
+                f"The VARIANTs asked about with {name} do not follow the format:", file=sys.stderr
+            )
+            for problem in refused.problems:
+                print(f"  {problem}", file=sys.stderr)
+            return 2
     if chosen.command == "optimize":
         return _optimize(file, name, chosen.json, chosen.plans)
     if chosen.command == "starters":
@@ -243,16 +290,20 @@ def _at_least_one(written: str) -> int:
 
 
 def _optimize(file: File, name: str, as_json: bool, plans: int) -> int:
-    """Print the OPTIMIZER's report on a FILE, with this many plans of the ranking.
+    """Print the OPTIMIZER's report on a FILE, with this many plans of the ranking, and each
+    VARIANT asked about beside it.
 
     Returns how the command ends.
     """
+    the_trip = file.without_variants()
     try:
-        ranked = compiler.rank(file, plans)
-        found = ranked if ranked is not None else compiler.check(file)
+        ranked = compiler.rank(the_trip, plans)
+        # A PIN only adds a LOCK: where no plan of the TRIP works, none of a VARIANT does.
+        beside = () if ranked is None else compiler.side_by_side(file)
+        found = ranked if ranked is not None else compiler.check(the_trip)
         # An INFEASIBLE TRIP gets the fixes that take PERSONs out of LOCKs.
         infeasible = isinstance(found, Report) and found.answer is Answer.INFEASIBLE
-        mended = compiler.repair(file, plans) if infeasible else None
+        mended = compiler.repair(the_trip, plans) if infeasible else None
     except optimizer.TooLarge as problem:
         if as_json:
             print(json.dumps({"too_many_plans": str(problem)}, ensure_ascii=False), flush=True)
@@ -261,10 +312,10 @@ def _optimize(file: File, name: str, as_json: bool, plans: int) -> int:
         return 2
     try:
         if as_json:
-            shape = optimizer_report.as_json(file, found, mended)
+            shape = optimizer_report.as_json(file, found, mended, beside)
             printed = json.dumps(shape, indent=2, ensure_ascii=False) + "\n"
         else:
-            printed = optimizer_report.as_text(file, found, mended)
+            printed = optimizer_report.as_text(file, found, mended, beside)
     except Unwritable:
         print(
             f"{name}: the report holds a time outside the years 0001 to 9999, "

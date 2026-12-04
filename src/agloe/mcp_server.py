@@ -36,12 +36,32 @@ _READS_ONLY = ToolAnnotations(
 )
 
 
+# What a check or a ranking can ask about beside the TRIP: VARIANTs, never written in the FILE.
+_VARIANTS = Field(
+    description=(
+        "what-if versions of the TRIP to show beside it, each a VARIANT as the schema's "
+        '`variant` shapes it: {"id": ..., "name": ..., "pins": [{"id": ..., "lock": OPTION, '
+        '"persons": [...]}]}, each PIN a LOCK that applies only inside the VARIANT'
+    )
+)
+
+
+def _asked(variants: Sequence[dict[str, Any]] | None) -> list[str]:
+    """The options of the command that ask about these VARIANTs."""
+    found: list[str] = []
+    for variant in variants or ():
+        found += ["--variant", json.dumps(variant, ensure_ascii=False)]
+    return found
+
+
 @server.tool(
     description=(
         "Check a TRIP. Give the FILE in `file`, as a JSON object or as its text, or the path of "
         "a FILE on this machine in `path`, not both. Returns what `agloe check --json` prints: "
         "the report, with `answer` FEASIBLE, INFEASIBLE or UNDETERMINED and its evidence, or "
-        '{"refused": [...]} where the FILE does not follow the format.'
+        '{"refused": [...]} where the FILE or a VARIANT does not follow the format. With '
+        "`variants`, what-if versions of the TRIP that are not written in the FILE, the "
+        "report has `variants` too: each with its id, its name, its PINs and its own report."
     ),
     annotations=_READS_ONLY,
 )
@@ -50,8 +70,9 @@ async def check(
         dict[str, Any] | str | None, Field(description="the FILE, as a JSON object or its text")
     ] = None,
     path: Annotated[str | None, Field(description="the path of a FILE on this machine")] = None,
+    variants: Annotated[list[dict[str, Any]] | None, _VARIANTS] = None,
 ) -> dict[str, Any]:
-    return await _command("check", file, path)
+    return await _command("check", file, path, _asked(variants))
 
 
 @server.tool(
@@ -68,7 +89,10 @@ async def check(
         "far behind, and the COMPILER's report on the plan shown first; or "
         '{"refused": [...]} where the FILE does not follow the format, or {"too_many_plans": '
         "...} where the TRIP is too large for the solver and has too many plans to try one by "
-        "one. Where the TRIP is "
+        "one. With `variants`, what-if versions of the TRIP that are not written in the FILE, "
+        "`variants` gives the plan that comes first for each: first how it differs from the "
+        "TRIP's plan shown first, then each PERSON's SCORE, its money and the COMPILER's whole "
+        "report on it. Where the TRIP is "
         "INFEASIBLE, `repair` gives the fixes that take PERSONs out of LOCKs so that a plan "
         "works, the fewest changes first, each with the DECISIONs that would make it, for the "
         "PERSONs of each LOCK to accept or decline."
@@ -87,8 +111,9 @@ async def optimize(
             description="how many plans of the ranking to give, the first included, or fixes",
         ),
     ] = 3,
+    variants: Annotated[list[dict[str, Any]] | None, _VARIANTS] = None,
 ) -> dict[str, Any]:
-    return await _command("optimize", file, path, ["--plans", str(plans)])
+    return await _command("optimize", file, path, ["--plans", str(plans), *_asked(variants)])
 
 
 @server.tool(
