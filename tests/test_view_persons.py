@@ -118,6 +118,14 @@ def test_only_a_person_who_holds_the_want_must_end_the_trip_at_its_place() -> No
         ["Must end the TRIP at Denver."],
         [],
     ]
+    # A PERSON for whom it is a like would rather end the TRIP there.
+    want["likes"] = ["sam"]
+    (shown,) = all_persons([sent])
+    assert [person["ends"] for person in shown["persons"]] == [
+        ["Must end the TRIP at Denver."],
+        ["Would rather end the TRIP at Denver."],
+    ]
+    want["likes"] = []
     # A WANT that an OPTION can deliver says nothing of where a PERSON ends the TRIP.
     want["ends_at"] = None
     (shown,) = all_persons([sent])

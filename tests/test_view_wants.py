@@ -102,6 +102,15 @@ def test_a_want_about_where_the_trip_ends_says_so() -> None:
     sent["wants"][0].update(musts=["alex"])
     (shown,) = all_wants([sent])
     assert shown["wants"][0]["holds"] == "Alex must end the TRIP at Denver."
+    # A PERSON for whom it is a like would rather end the TRIP there.
+    sent["wants"][0].update(likes=["sam"])
+    (shown,) = all_wants([sent])
+    assert shown["wants"][0]["holds"] == (
+        "Alex must end the TRIP at Denver. Sam would rather end the TRIP at Denver."
+    )
+    sent["wants"][0].update(musts=[], likes=["alex", "sam"])
+    (shown,) = all_wants([sent])
+    assert shown["wants"][0]["holds"] == "Alex and Sam would rather end the TRIP at Denver."
 
 
 def test_a_want_to_share_says_with_whom() -> None:

@@ -186,7 +186,8 @@ class Want:
     shares_with: tuple[str, ...] = ()
     # The holders for whom it is a like, and those for whom it is a dislike: preferences. The
     # WANT asks nothing of the COMPILER for them, and the OPTIMIZER counts it. Of the WANTs
-    # about the whole ITINERARY, only one with a limit can be a like, and none is a dislike.
+    # about the whole ITINERARY, one about where the TRIP ends and one with a limit can be a
+    # like, and none is a dislike.
     likes: tuple[str, ...] = ()
     dislikes: tuple[str, ...] = ()
 

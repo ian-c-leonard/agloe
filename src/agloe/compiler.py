@@ -72,7 +72,7 @@ type _Choice = tuple[_Who, _Orders, _By | None, _Falls | None, _InOrder | None, 
 # ITINERARY that the rules make of it, where that is more than the model thought.
 # What the rules said of one choice: its orders, the OPTIONs that happen with nobody in them,
 # the open pairs that held, what rules 4 and 5 count for it or None where they refuse it, and
-# the limits that it kept for a PERSON who likes them.
+# the WANTs about the whole ITINERARY that it kept for a PERSON who likes them.
 type _Learned = tuple[
     _Orders, _Empty, frozenset[tuple[str, str]], int | None, frozenset[tuple[str, str]]
 ]
@@ -343,11 +343,12 @@ class _Ranking:
     and only a plan found to rank is checked for something needless. Where it holds
     something, it is left out, and the next is asked for.
 
-    A plan also says which limits that a PERSON likes it keeps, and the model chooses that
-    too: where it keeps one, the limit is a must for that PERSON. A plan that could keep one
-    more is not ranked. The plan with the same PERSONs that keeps it too is beaten by no
-    plan by more, beats every plan by at least as much, has no lower total, and comes first
-    in plan order. So a plan that keeps fewer than it could is left out in the same way.
+    A plan also says which WANTs about the whole ITINERARY that a PERSON likes it keeps, and
+    the model chooses that too: where it keeps one, the WANT is a must for that PERSON. A
+    plan that could keep one more is not ranked. The plan with the same PERSONs that keeps it
+    too is beaten by no plan by more, beats every plan by at least as much, has no lower
+    total, and comes first in plan order. So a plan that keeps fewer than it could is left out
+    in the same way.
 
     The model leaves out each stay that gains a PERSON nothing, as ``_choose_who_takes_part``
     says. Here a stay also gains a PERSON something where a FACT says that the OPTION
@@ -372,8 +373,8 @@ class _Ranking:
         self.file = file
         self.world = _with_the_ways_that_can_start(file, reference.worst_case(file))
         self.holders = optimizer.holders(file)
-        # The limits that a PERSON likes, which a plan may keep for them.
-        self.liked = optimizer.liked_limits(file)
+        # The WANTs about the whole ITINERARY that a PERSON likes, which a plan may keep.
+        self.liked = optimizer.whole_likes(file)
         found = [weights.corners_of(holder) for holder in self.holders]
         # Each size of a weight, times ``scale`` / 100, is a whole number.
         self.scale = lcm(
@@ -414,8 +415,8 @@ class _Ranking:
                 if not sign:
                     continue
                 if not want.delivered:
-                    # A limit that the PERSON likes delivers 10 where the plan keeps it: the
-                    # model says so.
+                    # A WANT about the whole ITINERARY that the PERSON likes delivers 10
+                    # where the plan keeps it: the model says so.
                     self.delivers[number, want.id] = 10 if sign > 0 else 0
                     continue
                 unknown = 0 if sign > 0 or file.complete_for(want.id) is not None else 10
@@ -490,7 +491,7 @@ class _Ranking:
                 return self._plan(search, choice)
 
     def _plan(self, search: _Search, choice: _Choice) -> optimizer.Plan:
-        """The plan of the solver's choice: who takes part, and the limits it keeps."""
+        """The plan of the solver's choice: who takes part, and the WANTs it keeps."""
         return choice[0], tuple(pair for pair in self.liked if pair in search.kept)
 
     def _least_shortfall(
@@ -515,7 +516,7 @@ class _Ranking:
 
     def _needless(self, plan: optimizer.Plan) -> bool:
         """Whether a plan that works holds something needless, as ``optimizer.needless`` says,
-        or could keep one more limit that a PERSON likes."""
+        or could keep one more WANT about the whole ITINERARY that a PERSON likes."""
         who, keeps = plan
         if any(pair not in keeps and self._keeps(who, (*keeps, pair)) for pair in self.liked):
             return True
@@ -538,12 +539,12 @@ class _Ranking:
         return False
 
     def _most_kept(self, who: reference.Who) -> list[optimizer.Keeps]:
-        """The limits that these PERSONs in these OPTIONs can keep, as ``optimizer.most_kept``
-        gives them."""
+        """The WANTs that these PERSONs in these OPTIONs can keep for a PERSON who likes them,
+        as ``optimizer.most_kept`` gives them."""
         return optimizer.most_kept(self.file, lambda keeps: self._keeps(who, keeps))
 
     def _keeps(self, who: reference.Who, keeps: optimizer.Keeps) -> bool:
-        """Whether these PERSONs in these OPTIONs work, with these limits as musts."""
+        """Whether these PERSONs in these OPTIONs work, with these WANTs as musts."""
         return works(optimizer.keeping(self.file, keeps), self.world, only=who)
 
     def _model(
@@ -699,7 +700,7 @@ class _Ranking:
         ]
 
     def _works(self, search: _Search, choice: _Choice) -> bool:
-        """Whether the rules accept the solver's choice, with the limits it keeps as musts.
+        """Whether the rules accept the solver's choice, with the WANTs it keeps as musts.
         Where they refuse it, it is learned."""
         loose = search.counts_less
         file = optimizer.keeping(self.file, search.kept)
@@ -1059,9 +1060,9 @@ class _Search:
         ``open_pairs`` are left to the solver: each an OPTION and a WANT, and whether the
         OPTION SATISFIES the WANT. The world must say that they do not. ``plain`` says that
         the model is for the plain question whether anything works, with nothing to make
-        smaller. ``keeping`` holds limits that a PERSON likes, each a WANT and the PERSON:
-        the solver chooses whether to keep each, and where it does, the limit is a must for
-        them.
+        smaller. ``keeping`` holds WANTs about the whole ITINERARY that a PERSON likes, each
+        a WANT and the PERSON: the solver chooses whether to keep each, and where it does, the
+        WANT is a must for them.
 
         The model says what the rules say, with one exception: ``_place_the_objects`` can
         count less against a cap than the rules do, and then ``counts_less`` says so. A
@@ -1088,8 +1089,8 @@ class _Search:
             pair: self.model.new_bool_var(f"{pair[0]} satisfies {pair[1]}") for pair in open_pairs
         }
         self.turned_out: frozenset[tuple[str, str]] = frozenset()
-        # The choice for each limit that a PERSON likes, whether it is kept, and the limits
-        # kept in the last answer.
+        # The choice for each WANT about the whole ITINERARY that a PERSON likes, whether it
+        # is kept, and those kept in the last answer.
         self.keep = {
             pair: self.model.new_bool_var(f"keeps {pair[0]} for {pair[1]}") for pair in keeping
         }
@@ -1154,8 +1155,8 @@ class _Search:
         Every other choice stays as it was. A PERSON's order is the arcs of their path,
         and an OPTION that nobody does happens or not. The rules spoke of the world where
         the open pairs in ``held`` hold and the others do not, so this is about the choice
-        with those pairs only. They spoke of the choice with the limits in ``kept`` as musts.
-        Each more limit kept asks more, so this is about the choice wherever it keeps those.
+        with those pairs only. They spoke of the choice with the WANTs in ``kept`` as musts.
+        Each more WANT kept asks more, so this is about the choice wherever it keeps those.
         """
         count = len(self.file.options)
         same: list[cp_model.LiteralT] = []
@@ -1269,9 +1270,10 @@ class _Search:
         room = sum(each.shortest for each in terms) + sum(each.margin or 0 for each in terms) + 1
         slowest = max([world.unlisted_takes, *(shortest for shortest, _ in world.takes.values())])
         # Travel after each OPTION, and at each end of a path that the FILE gives an end. A
-        # WANT gives a path an end only for a PERSON for whom it is a must.
+        # WANT gives a path an end only for a PERSON for whom it is a must, or for whom the
+        # model may keep it.
         ends = any(isinstance(fact, StartsFrom) for fact in self.file.facts)
-        ends += any(want.ends_at is not None and want.musts for want in self.file.wants)
+        ends += any(want.ends_at is not None and self._asks(want) for want in self.file.wants)
         room += (len(options) + ends) * max(len(self.file.places), 1) * slowest
         # A limit for each day can move an OPTION on to another day: by no more days than
         # the rule for start times tries.
@@ -2770,7 +2772,7 @@ class _Search:
         for want in file.wants:
             # A limit that is a must for nobody, and that the model may keep for nobody,
             # limits nobody.
-            if want.at_most is None or not self._limited_by(want):
+            if want.at_most is None or not self._asks(want):
                 continue
             counted = want.at_most.of
             options = list(enumerate(file.options))
@@ -2798,14 +2800,15 @@ class _Search:
                 if len(times) > want.at_most.times:
                     _when(model.add(sum(times) <= want.at_most.times), *kept)
 
-    def _limited_by(self, want: Want) -> bool:
-        """Whether this limit is a must for somebody, or the model may keep it for somebody."""
+    def _asks(self, want: Want) -> bool:
+        """Whether this WANT about the whole ITINERARY is a must for somebody, or the model
+        may keep it for somebody."""
         return bool(want.musts) or any(each == want.id for each, _ in self.keep)
 
     def _kept_when(self, want: Want, person: str) -> list[cp_model.IntVar] | None:
-        """When the model keeps this limit for this PERSON: always, where it is a must for
-        them, which is no condition, where the solver chooses to keep it for them, or never,
-        which is None."""
+        """When the model keeps this WANT about the whole ITINERARY for this PERSON: always,
+        where it is a must for them, which is no condition, where the solver chooses to keep
+        it for them, or never, which is None."""
         if person in want.musts:
             return []
         keep = self.keep.get((want.id, person))
@@ -2820,7 +2823,7 @@ class _Search:
         named = {
             want.at_most.of
             for want in self.file.wants
-            if want.at_most is not None and want.at_most.each_day and self._limited_by(want)
+            if want.at_most is not None and want.at_most.each_day and self._asks(want)
         }
         return [
             index
@@ -2838,9 +2841,7 @@ class _Search:
             {
                 want.at_most.zone
                 for want in self.file.wants
-                if want.at_most is not None
-                and want.at_most.zone is not None
-                and self._limited_by(want)
+                if want.at_most is not None and want.at_most.zone is not None and self._asks(want)
             }
         )
 
@@ -2985,16 +2986,22 @@ class _Search:
                 continue  # the PERSON does not take part in it, so they travel neither to it nor on
             between[ends, index] = self._sets_out(start, first, index, moved, arrived)
             between[index, ends] = []
-            for there in asked:
+            for there, when in asked:
+                if option.destination == there:
+                    continue
                 if done is not None:
-                    between[index, ends] += self._ends_there(last, there, option.destination, done)
-                elif option.destination != there:
+                    going = self._both(last, when)
+                    between[index, ends] += self._ends_there(going, there, option.destination, done)
+                else:
                     # Nobody knows when the OPTION ends, so the PERSON never leaves it.
-                    model.add(last == 0)
+                    _when(model.add(last == 0), *when)
         if start is not None:
             # A PERSON who takes part in nothing stays where they start from, or travels on.
             between[ends, ends] = [
-                taken for there in asked for taken in self._ends_there(nothing, there, start)
+                taken
+                for there, when in asked
+                if there != start
+                for taken in self._ends_there(self._both(nothing, when), there, start)
             ]
 
         for before, earlier in enumerate(options):
@@ -3229,18 +3236,45 @@ class _Search:
         stated = self.file.starts_from(person)
         return None if stated is None else stated.place
 
-    def _has_to_end_at(self, person: str) -> list[str]:
-        """Each PLACE where a PERSON's path has to end.
+    def _has_to_end_at(self, person: str) -> list[tuple[str, list[cp_model.IntVar]]]:
+        """Each PLACE where a PERSON's path has to end, and when: always, which is no
+        condition, or where the solver chooses to keep a WANT that the PERSON likes.
 
-        A WANT can ask those for whom it is a must to end the TRIP at a PLACE. No path ends at
-        two PLACEs, so nothing works where two WANTs name different ones for a PERSON. A PERSON
-        who does nothing, with no FACT about where they start from, is where they have to end.
+        A WANT can ask those for whom it is a must to end the TRIP at a PLACE, and the model
+        may keep one for a PERSON who likes it. No path ends at two PLACEs, so nothing works
+        where two WANTs that hold name different ones for a PERSON. A PERSON who does nothing,
+        with no FACT about where they start from, is where they have to end.
         """
-        wants = reference.has_to_end_at(self.file, person)
-        asked = list(dict.fromkeys(want.ends_at or "" for want in wants))
-        if len(asked) > 1:
-            self.model.add_bool_or([])
+        model = self.model
+        kept: dict[str, list[list[cp_model.IntVar]]] = {}
+        for want in self.file.wants:
+            when = None if want.ends_at is None else self._kept_when(want, person)
+            if want.ends_at is not None and when is not None:
+                kept.setdefault(want.ends_at, []).append(when)
+        asked: list[tuple[str, list[cp_model.IntVar]]] = []
+        for there, whens in kept.items():
+            if [] in whens:
+                asked.append((there, []))
+            elif len(whens) == 1:
+                asked.append((there, whens[0]))
+            else:
+                # The path ends there where the solver keeps any of those WANTs.
+                bound = model.new_bool_var(f"{person} ends at {there}")
+                model.add_max_equality(bound, [keep for when in whens for keep in when])
+                asked.append((there, [bound]))
+        for (_, one), (_, other) in combinations(asked, 2):
+            model.add_bool_or([each.negated() for each in (*one, *other)])
         return asked
+
+    def _both(self, taken: cp_model.IntVar, when: Sequence[cp_model.IntVar]) -> cp_model.IntVar:
+        """The choice that ``taken`` holds and each of ``when`` holds too."""
+        if not when:
+            return taken
+        model = self.model
+        both = model.new_bool_var(f"{taken.name} where kept")
+        _when(model.add_bool_and([taken, *when]), both)
+        model.add_bool_or([taken.negated(), *(each.negated() for each in when), both])
+        return both
 
     def _keep_within_a_window(self, index: int, lasts: int | None) -> None:
         """An OPTION that happens and has windows starts and ends inside one of them.
@@ -3336,7 +3370,8 @@ class _Search:
     def _found(self, solver: cp_model.CpSolver, status: object) -> _Choice:
         """The choice of PERSONs and orders in the answer the solver gave.
 
-        The limits that it keeps for a PERSON who likes them go into ``kept``.
+        The WANTs about the whole ITINERARY that it keeps for a PERSON who likes them go
+        into ``kept``.
         """
         if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             raise AssertionError("the solver stopped early")
@@ -3451,9 +3486,9 @@ class _Search:
         PERSONs take part fewer times first, then fewer OPTIONs have somebody in them, then
         the OPTIONs listed first in the FILE, and then, going through those OPTIONs in the
         FILE's order, the PERSONs listed first in it. Each is made least in turn, and fixed.
-        That fixes who takes part in which OPTION. Then each limit that a PERSON likes is
-        kept where it can be, in the order of ``keeping``. The orders and WAYs of the choice
-        are any that the model allows.
+        That fixes who takes part in which OPTION. Then each WANT about the whole ITINERARY
+        that a PERSON likes is kept where it can be, in the order of ``keeping``. The orders
+        and WAYs of the choice are any that the model allows.
         """
         model, file = self.model, self.file
         columns = [[row[index] for row in self.takes] for index in range(len(file.options))]

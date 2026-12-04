@@ -3,8 +3,8 @@
 The COMPILER answers whether any plan works. This tries every plan, keeps those that work and
 hold nothing needless, and finds the one to show first, as "How the OPTIMIZER ranks the plans
 that work" in spec/rules.md says. A plan is who takes part in which OPTION, and which of the
-limits that a PERSON likes it keeps for them. Like the reference checker, it tries everything,
-so it is for small TRIPs: it defines the right ranking.
+WANTs about the whole ITINERARY that a PERSON likes it keeps for them. Like the reference
+checker, it tries everything, so it is for small TRIPs: it defines the right ranking.
 
 The weights come from ``weights``: every set that agrees with each PERSON's ranking counts,
 and everything is worked out in fractions.
@@ -40,10 +40,10 @@ from agloe.weights import (
 
 MOST_PLANS_TO_TRY = 65_536  # the most choices of who takes part that the OPTIMIZER tries
 
-# The limits that a plan keeps for a PERSON who likes them: each a WANT and the PERSON, in the
-# order in which ``liked_limits`` lists them.
+# The WANTs about the whole ITINERARY that a plan keeps for a PERSON who likes them: each a
+# WANT and the PERSON, in the order in which ``whole_likes`` lists them.
 type Keeps = tuple[tuple[str, str], ...]
-# A plan: who takes part in which OPTION, and the limits it keeps for a PERSON who likes them.
+# A plan: who takes part in which OPTION, and those WANTs it keeps for a PERSON who likes them.
 type Plan = tuple[Who, Keeps]
 
 
@@ -111,7 +111,8 @@ class Ranked:
     """The plan that the OPTIMIZER shows first, with what it found on the way.
 
     ``who`` is the plan: the PERSONs in each OPTION, in the FILE's order of OPTIONs. With it,
-    ``keeps`` names the limits that the plan keeps for a PERSON who likes them. ``sure``
+    ``keeps`` names the WANTs about the whole ITINERARY that the plan keeps for a PERSON who
+    likes them. ``sure``
     says whether it is first for sure: no set of weights that agrees with everybody gives
     another plan a higher total. ``shortfall`` is its worst shortfall: the most that another
     plan's total can be above its own. ``rival`` is the plan that can beat it by that much,
@@ -121,7 +122,7 @@ class Ranked:
     ranked, in the FILE's order, and ``contradicting`` those whose choices contradict each
     other or their ranking. ``report`` is the COMPILER's report on the plan: it shows the
     ITINERARY with those PERSONs in those OPTIONs that "Which ITINERARY is shown" puts first,
-    with those limits as musts.
+    with those WANTs as musts.
     ``next`` holds the plans ranked next, as many as were asked for. ``fair`` is the best plan
     that leaves nobody far behind, where this plan leaves somebody far behind and such a plan
     works, as ``fairer`` says. ``gains`` says what this plan could deliver more of, where
@@ -223,8 +224,8 @@ def delivered(file: File, who: Who, keeps: Keeps = ()) -> Delivered:
     the plan counts what it is sure of: nothing for a must or a like, and 10 for a dislike or
     a must-not. Every plan that works keeps each WANT about the whole ITINERARY for a holder
     for whom it is a must or a must-not: it delivers 10 to a holder for whom it is a must,
-    and nothing to one for whom it is a must-not. Of a limit that a PERSON likes, it delivers
-    10 where it is one of ``keeps``, and nothing where it is not.
+    and nothing to one for whom it is a must-not. Of such a WANT that a PERSON likes, it
+    delivers 10 where it is one of ``keeps``, and nothing where it is not.
     """
     found: dict[str, dict[str, int]] = {}
     for person in file.persons:
@@ -290,20 +291,21 @@ def _degree(file: File, option: str, want: str, unknown: int) -> int:
     return stated.degree if isinstance(stated, Satisfies) else unknown
 
 
-def liked_limits(file: File) -> Keeps:
-    """Each limit that a PERSON likes: its WANT and the PERSON, in the FILE's order of WANTs,
-    and for one WANT in the FILE's order of PERSONs."""
+def whole_likes(file: File) -> Keeps:
+    """Each WANT about the whole ITINERARY that a PERSON likes: the WANT and the PERSON, in the
+    FILE's order of WANTs, and for one WANT in the FILE's order of PERSONs. Only a WANT about
+    where the TRIP ends and one with a limit can be a like."""
     return tuple(
         (want.id, person.id)
         for want in file.wants
-        if want.at_most is not None
+        if not want.delivered
         for person in file.persons
         if person.id in want.likes
     )
 
 
 def keeping(file: File, keeps: Iterable[tuple[str, str]]) -> File:
-    """The FILE with each of these limits a must for the PERSON who likes it, and no like."""
+    """The FILE with each of these WANTs a must for the PERSON who likes it, and no like."""
     asked = set(keeps)
     if not asked:
         return file
@@ -318,17 +320,17 @@ def keeping(file: File, keeps: Iterable[tuple[str, str]]) -> File:
 
 
 def most_kept(file: File, kept: Callable[[Keeps], bool]) -> list[Keeps]:
-    """The limits that a plan with some PERSONs in some OPTIONs can keep for a PERSON who
-    likes them, as few sets as there are ways to keep as many as it can.
+    """The WANTs about the whole ITINERARY that a plan with some PERSONs in some OPTIONs can
+    keep for a PERSON who likes them, as few sets as there are ways to keep as many as it can.
 
     ``kept`` says whether an ITINERARY with those PERSONs in those OPTIONs works in the worst
-    case, with these limits as musts. Each set is kept so, and no set holds another. Where
+    case, with these WANTs as musts. Each set is kept so, and no set holds another. Where
     those PERSONs in those OPTIONs work, there is one set at least, which may be empty. The
     sets come in the order in which "plan order" puts the plans that keep them.
     """
     if not kept(()):
         return []
-    each = tuple(pair for pair in liked_limits(file) if kept((pair,)))
+    each = tuple(pair for pair in whole_likes(file) if kept((pair,)))
     if kept(each):
         return [each]
     found: list[Keeps] = []
@@ -340,8 +342,8 @@ def most_kept(file: File, kept: Callable[[Keeps], bool]) -> list[Keeps]:
 
 
 def plans_that_work(file: File) -> list[Plan]:
-    """Every plan that works in the worst case and keeps each limit that a PERSON likes
-    wherever it can, in the order in which "plan order" puts them.
+    """Every plan that works in the worst case and keeps each WANT about the whole ITINERARY
+    that a PERSON likes wherever it can, in the order in which "plan order" puts them.
 
     It tries every choice of PERSONs for every OPTION that honors the LOCKs. It raises
     ``TooLarge`` where there are more than ``MOST_PLANS_TO_TRY`` of them.
@@ -368,8 +370,8 @@ def plan_order(
     the FILE, and then, going through those OPTIONs in the FILE's order, the PERSONs in each,
     as lists in the FILE's order of PERSONs. Python compares lists as the rules do: one
     PERSON at a time, and a list that is the start of the other comes first. Last, the plan
-    that keeps a limit that a PERSON likes and the other does not comes first, the first
-    such limit in the order of ``liked_limits`` deciding.
+    that keeps a WANT about the whole ITINERARY that a PERSON likes and the other does not
+    comes first, the first such WANT and PERSON in the order of ``whole_likes`` deciding.
     """
     people = [person.id for person in file.persons]
     used = [index for index, persons in enumerate(who) if persons]
@@ -379,8 +381,9 @@ def plan_order(
 
 
 def _keeps_order(file: File, keeps: Keeps) -> list[int]:
-    """For each limit that a PERSON likes, in order, 0 where it is kept and 1 where it is not."""
-    return [0 if pair in keeps else 1 for pair in liked_limits(file)]
+    """For each WANT about the whole ITINERARY that a PERSON likes, in order, 0 where it is
+    kept for them and 1 where it is not."""
+    return [0 if pair in keeps else 1 for pair in whole_likes(file)]
 
 
 def smaller(who: Who) -> list[Who]:
@@ -425,7 +428,7 @@ def _never_lower(holder: Holder, then: Mapping[str, int], now: Mapping[str, int]
 
 def ranked_plans(file: File) -> list[Plan]:
     """The plans that the OPTIMIZER ranks: those that work, hold nothing needless and keep
-    each limit that a PERSON likes wherever they can.
+    each WANT about the whole ITINERARY that a PERSON likes wherever they can.
 
     They come in the order in which "plan order" puts them.
     """

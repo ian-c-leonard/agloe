@@ -2,9 +2,9 @@
 
 The view sends the PLACEs, and with the other things of the FILE where each of them is.
 ``src/agloe/view/static/places.js`` says of each PLACE what the FILE puts there: who starts
-from it, which OBJECTs are there when the TRIP starts, who must end the TRIP there, and the
-OPTIONs and the WAYs that are at it or go from it or to it. It marks what the report names. It
-has no page in it, so Node runs it here, through ``view_part.mjs``.
+from it, which OBJECTs are there when the TRIP starts, who must or would rather end the TRIP
+there, and the OPTIONs and the WAYs that are at it or go from it or to it. It marks what the
+report names. It has no page in it, so Node runs it here, through ``view_part.mjs``.
 
 Nothing in it judges a TRIP. Who is at a PLACE at a time of a plan is for the COMPILER to say.
 """
@@ -22,8 +22,8 @@ FILES = sorted(
 )
 SAYS = (
     "Every PLACE of the FILE, with what the FILE puts there: the PERSONs and the OBJECTs that"
-    " start there, the PERSONs who must end the TRIP there, and the OPTIONs and the WAYs that"
-    " are at it or go from it or to it."
+    " start there, the PERSONs who must or would rather end the TRIP there, and the OPTIONs and"
+    " the WAYs that are at it or go from it or to it."
 )
 RED = " A red edge marks what the report names among what rules out every plan."
 YELLOW = " A yellow edge marks what the report names in what the FILE does not say."
@@ -158,6 +158,13 @@ def test_a_want_that_an_option_can_deliver_is_about_no_place() -> None:
     want["musts"] = ["sam"]
     (shown,) = all_places([sent])
     assert shown["places"][-1]["holds"] == ["Sam must end the TRIP here."]
+    # A PERSON for whom it is a like would rather end the TRIP there.
+    want["likes"] = ["alex"]
+    (shown,) = all_places([sent])
+    assert shown["places"][-1]["holds"] == [
+        "Sam must end the TRIP here.",
+        "Alex would rather end the TRIP here.",
+    ]
     want["ends_at"] = None
     (shown,) = all_places([sent])
     assert (shown["places"][-1]["holds"], shown["places"][-1]["records"]) == ([], [])

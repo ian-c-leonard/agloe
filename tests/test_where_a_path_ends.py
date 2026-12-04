@@ -173,7 +173,7 @@ def test_a_file_states_the_want_to_end_at_a_place_as_a_must_not_for_nobody() -> 
     never = ends_at("cottage", "alex")
     never["holders"][0]["degree"] = -10
     assert problems(day_out(wants=[never])) == (
-        "/wants/0/holders/0/degree: -10 is not one of [10, 0]"
+        "/wants/0/holders/0/degree: -10 is not one of [10, 'like', 0]"
     )
 
 
