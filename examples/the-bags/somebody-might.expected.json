@@ -13,6 +13,8 @@
             "covered": false
           }
         ],
+        "lies_at": "hotel",
+        "moved_by": [],
         "settled": false
       }
     ]

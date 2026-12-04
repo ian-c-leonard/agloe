@@ -710,6 +710,11 @@ def _missing_as_json(file: File, needed: Missing) -> dict[str, object]:
                 {"option": option, "check": check, "stated": stated, "covered": covered}
                 for option, check, stated, covered in needed.at_hand_for
             ]
+            # Where the OBJECT lies when the TRIP starts, and the OPTIONs that a FACT says
+            # hand it over or carry it.
+            if (place := _lies_at(file, unknown.about or "")) is not None:
+                out["lies_at"] = place
+            out["moved_by"] = _moved_by(file, unknown.about or "")
             out["settled"] = False
         return out
     if unknown.about is not None:
@@ -922,6 +927,23 @@ def as_text(file: File, report: Report) -> str:
             lines += ["", *_budgets(file)]
     else:
         lines = ["UNDETERMINED: the FILE does not say enough to tell.", ""]
+        # Where a case asks another transfer to bring an OBJECT that lies at a PLACE, and no
+        # OPTION is said to move it, the report says that first: it is the plain reason.
+        brought = {
+            needed.unknown.about
+            for enough in report.missing
+            for needed in enough
+            if needed.unknown.what == "another transfer"
+        }
+        for thing in file.objects:
+            place = _lies_at(file, thing.id)
+            if thing.id in brought and place is not None and not _moved_by(file, thing.id):
+                name = _names(file.objects)[thing.id]
+                lines += [
+                    f"The FILE puts {name} at {_names(file.places)[place]} when the trip starts,"
+                    f" and no OPTION of the FILE is said to hand over or carry {name}.",
+                    "",
+                ]
         # A FILE that states no time now is seen as it is in the stretch of each case: the
         # OFFERs that are open there are the ones its words count.
         untils = report.before or [None] * len(report.missing)
@@ -2713,6 +2735,24 @@ def _starts_at(file: File, option: str | None) -> str:
     """The name of the PLACE where an OPTION starts."""
     origin = next(each.origin for each in file.options if each.id == option)
     return _names(file.places)[origin]
+
+
+def _lies_at(file: File, thing: str) -> str | None:
+    """The PLACE where a FACT says that this OBJECT lies when the TRIP starts, if one does."""
+    start = file.object_starts(thing)
+    return None if start is None else start.place
+
+
+def _moved_by(file: File, thing: str) -> list[str]:
+    """The OPTIONs that a FACT says hand this OBJECT over or carry it, in the FILE's order."""
+    moving = {
+        fact.option
+        for fact in file.facts
+        if isinstance(fact, WithObject)
+        and fact.object == thing
+        and fact.does in ("hands_over", "carries")
+    }
+    return [option.id for option in file.options if option.id in moving]
 
 
 def _name(file: File, id: str | None, joins: str | None = None) -> str:

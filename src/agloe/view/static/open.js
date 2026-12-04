@@ -63,7 +63,9 @@ function whenOf(step) {
  * `inset`. Such a line is a drawing of what it is about itself, and not of what the item is.
  *
  * `also`, of a group, holds what the report says after the items: each of its paragraphs as
- * the list of its lines, like `more`. A report that shows no plan says nothing else before its
+ * the list of its lines, like `more`. `first` holds, in the same way, what the report says
+ * before the heading of the group and after the line of its answer, such as the plain reason
+ * why the FILE does not say enough. A report that shows no plan says nothing else before its
  * last part, which is about the time now and what cancelling costs. So the list leaves out no
  * condition under which a case holds or a record rules out every plan.
  *
@@ -76,7 +78,7 @@ export function open(trip, report = null, stated = null) {
   const item = (name, says, more = {}) => ({ name, says, when: null, of: [], records: [], mark: "", more: [], decide: null, ...more });
   // Lines that the list takes from the report as they are, each with what it is of.
   const further = (lines) => lines.map((line) => ({ says: line.says, of: line.about, inset: line.inset }));
-  const group = (kind, says, items, also = []) => ({ kind, says, items, also: also.map(further) });
+  const group = (kind, says, items, also = [], first = []) => ({ kind, first: first.map(further), says, items, also: also.map(further) });
   // The DEADLINEs that the report lists, as the last group of the list. The report as JSON
   // names the BOOKING or the OFFER of each, and the report in words has a line for each that
   // is tied to it. Where the two do not agree, the page cannot say which DEADLINEs there are.
@@ -90,13 +92,13 @@ export function open(trip, report = null, stated = null) {
     // cannot say what rules out every plan.
     if (!records.length || records.some((id) => typeof stated.records[id] !== "string")) return none;
     const items = records.map((id) => item(id, stated.records[id], { records: [id], mark: "clash" }));
-    return { says: "No plan works.", count: items.length, clash: true, asked: false, groups: [group("conflict", stated.conflict, items, stated.also), ...due] };
+    return { says: "No plan works.", count: items.length, clash: true, asked: false, groups: [group("conflict", stated.conflict, items, stated.also, stated.first), ...due] };
   }
   if (report.answer === "UNDETERMINED") {
     const cases = casesIn(report);
     if (!cases.length || cases.some((_, n) => typeof stated.cases[n] !== "string")) return none;
     const items = cases.map((_, n) => item("", stated.cases[n], { records: [`case:${n}`], mark: "asked", more: further(stated.under[n] ?? []) }));
-    return { says: "The FILE does not say enough to tell whether this trip works.", count: items.length, clash: false, asked: true, groups: [group("cases", stated.heading ?? "", items, stated.also), ...due] };
+    return { says: "The FILE does not say enough to tell whether this trip works.", count: items.length, clash: false, asked: true, groups: [group("cases", stated.heading ?? "", items, stated.also, stated.first), ...due] };
   }
   if (report.answer !== "FEASIBLE" || trip.itinerary !== true || !stated.whole) return none;
   const clocks = typeof trip.zone === "string" ? clocksOf(trip.zone) : "";
