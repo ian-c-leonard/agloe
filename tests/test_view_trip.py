@@ -564,6 +564,8 @@ def test_the_wants_of_the_file_are_sent_with_the_options_that_satisfy_each() -> 
             "name": "deep-dish pizza",
             "musts": ["alex"],
             "must_nots": [],
+            "likes": [],
+            "dislikes": [],
             "indifferent": [],
             "ends_at": None,
             "at_most": None,
@@ -784,12 +786,12 @@ def test_the_budgets_of_the_file_are_sent_with_their_caps() -> None:
 
 
 def undone(decision: str, by: str, why: str | None = None, **said: object) -> Trip:
-    """A DECISION that is undone, as a page is sent it: what it said is a LOCK, a cap or a time."""
+    """A DECISION that is undone, as a page is sent it: a LOCK, a cap, a time or a ranking."""
     return {
         "decision": decision,
         "by": by,
         "why": why,
-        **{"lock": None, "cap": None, "starts": None, "ends": None, **said},
+        **{"lock": None, "cap": None, "starts": None, "ends": None, "ranking": None, **said},
     }
 
 
@@ -1112,6 +1114,8 @@ def test_a_want_about_where_the_trip_ends_names_the_place() -> None:
         "name": "ending the trip in Denver",
         "musts": ["alex", "sam"],
         "must_nots": [],
+        "likes": [],
+        "dislikes": [],
         "indifferent": [],
         "ends_at": "denver",
         "at_most": None,
@@ -2206,6 +2210,8 @@ WANT: dict[str, Any] = {
     "name": "a bed",
     "musts": ["alex"],
     "must_nots": ["sam"],
+    "likes": [],
+    "dislikes": [],
     "indifferent": [],
     "ends_at": None,
     "at_most": None,
@@ -2448,6 +2454,7 @@ UNDONE: dict[str, Any] = {
     "cap": None,
     "starts": None,
     "ends": None,
+    "ranking": None,
 }
 AT_EIGHT = "8:00 am (UTC-5) on Saturday 15 May 2027"
 FIFTY = {"amount": "50.00", "currency": "USD"}
