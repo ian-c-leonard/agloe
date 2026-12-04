@@ -192,8 +192,8 @@ function listsOf(report) {
  *
  * The lines of the DECISIONs that are undone are the last of a report, under their heading.
  * Each is tied to what its DECISION was about: a LOCK to its OPTION, as the page names it, and
- * a cap to itself, `cap:ID`. A time of the TRIP and a ranking that are undone are on no
- * drawing, so their lines are tied to nothing. They are tied only where the words hold one line for each DECISION that
+ * a cap to itself, `cap:ID`. A time of the TRIP, a ranking and a choice that are undone are
+ * on no drawing, so their lines are tied to nothing. They are tied only where the words hold one line for each DECISION that
  * the report as JSON lists as undone, the view sent the same ones in the same order, and each
  * line starts with the id of its DECISION and ends with the one that undoes it and the reason.
  * No other line is looked for from the heading of that list on.

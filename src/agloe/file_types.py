@@ -462,6 +462,16 @@ class Ranking(TypedDict):
     ranking: list[Rank]
 
 
+class Delivered(TypedDict):
+    want: Id
+    degree: int
+
+
+class PlanSeen(TypedDict):
+    options: list[Id]
+    delivers: list[Delivered]
+
+
 class Lock(TypedDict):
     id: Id
     lock: Id
@@ -492,6 +502,13 @@ class Booking(TypedDict):
 class BookingFact(TypedDict):
     id: Id
     booking: Booking
+
+
+class Choice(TypedDict):
+    id: Id
+    person: Id
+    chose: PlanSeen
+    over: PlanSeen
 
 
 class File(TypedDict):
@@ -540,4 +557,4 @@ class File(TypedDict):
         | DurationKnownFrom
         | CutoffKnownFrom
     ]
-    decisions: list[Lock | TripStart | TripEnd | Cap | Ranking | Undoing]
+    decisions: list[Lock | TripStart | TripEnd | Cap | Ranking | Choice | Undoing]

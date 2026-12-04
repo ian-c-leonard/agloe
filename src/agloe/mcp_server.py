@@ -58,6 +58,7 @@ async def check(
         "`agloe optimize --json` prints: whether the plan shown first comes first for sure, "
         "each PERSON's SCORE for it, what nobody has said yet could raise those SCOREs, the "
         "plan that could beat it with the question that would settle the two for each PERSON, "
+        "whose answer goes into the FILE as a DECISION that says which plan they chose, "
         "whom it leaves far behind, the plans ranked next, the best plan that leaves nobody "
         "far behind, and the COMPILER's report on the plan shown first; or "
         '{"refused": [...]} where the FILE does not follow the format, or {"too_many_plans": '

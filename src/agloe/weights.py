@@ -15,6 +15,10 @@ PERSON, is largest at a corner. The middle of the simplex is the mean of its cor
 27 7/9, 11 1/9), the rank-order centroid weights. Everything here is exact, in fractions, so
 the same FILE gives the same answer on any machine.
 
+A PERSON's choice between two plans keeps only the weights under which the plan they chose
+is at least as good. What is left of the simplex has corners of its own, which
+``corners_of`` finds, and the middle of it is the mean of those corners.
+
 Each PERSON's weights are their own, so the most that one plan can beat another by, over the
 weights that agree with everybody, is the sum over the PERSONs of the most for each.
 """
@@ -35,11 +39,14 @@ class Holder:
     ``ranking`` holds the WANTs, most important first, each place a tuple of the WANTs tied
     there. Every WANT the PERSON holds and is not indifferent to is in it once. ``signs``
     gives each WANT of the ranking 1, for a must or a like, or -1, for a must-not or a dislike.
+    ``choices`` holds each choice of theirs between two plans: what the plan they chose
+    delivered to them, and what the other plan delivered, as they saw it.
     """
 
     person: str
     ranking: tuple[tuple[str, ...], ...]
     signs: Mapping[str, int]
+    choices: tuple[tuple[Mapping[str, int], Mapping[str, int]], ...] = ()
 
 
 def corners(ranking: Sequence[Sequence[str]]) -> list[dict[str, Fraction]]:
@@ -72,6 +79,129 @@ def middle(ranking: Sequence[Sequence[str]]) -> dict[str, Fraction]:
     }
 
 
+def corners_of(holder: Holder) -> list[dict[str, Fraction]]:
+    """The sizes of the weights at each corner of the sets that agree with a PERSON: with
+    their ranking and with each of their choices. None where no set agrees with all of them.
+
+    With no choice, these are the corners of the ranking. Each choice keeps the sets under
+    which the plan chosen has a SCORE at least as high as the other plan's. That cuts what is
+    left with one flat limit. The corners on the side kept stay, and each edge between a corner
+    on that side and one on the other is cut where the two plans have the same SCORE: there is
+    a new corner. This is the double description method (Motzkin, Raiffa, Thompson and Thrall,
+    1953), one limit at a time, in fractions. The corners come largest first, by the size of
+    each place of the ranking in turn.
+    """
+    found = holder.__dict__.get("_corners")
+    if found is None:
+        found = _cut(holder)
+        # A Holder is frozen, and its corners never change: they are worked out once.
+        holder.__dict__["_corners"] = found
+    return [dict(each) for each in found]
+
+
+def _cut(holder: Holder) -> list[dict[str, Fraction]]:
+    """The corners of ``corners_of``, worked out."""
+    places = holder.ranking
+    if not holder.choices or not places:
+        return corners(places)
+    count = len(places)
+    # Each limit, as how much each place's size counts for: together, at least 0. First a
+    # place weighs no less than the next, then the last weighs no less than nothing.
+    limits: list[tuple[Fraction, ...]] = []
+    for at in range(count):
+        row = [Fraction(0)] * count
+        row[at] = Fraction(1)
+        if at + 1 < count:
+            row[at + 1] = Fraction(-1)
+        limits.append(tuple(row))
+    # The sizes of all the WANTs add up to 100.
+    whole = tuple(Fraction(len(tied)) for tied in places)
+    # Each corner of the ranking, by the size of each place, with the limits it holds exactly:
+    # the first so many places share 100, so each limit holds but the one after the last.
+    shared = 0
+    corner: dict[tuple[Fraction, ...], set[int]] = {}
+    for last in range(count):
+        shared += len(places[last])
+        sizes = tuple(Fraction(100, shared) if at <= last else Fraction(0) for at in range(count))
+        corner[sizes] = set(range(count)) - {last}
+    for better, worse in holder.choices:
+        # A plan's SCORE adds each size times a share, so the plan chosen gains, over the
+        # other, each size times the difference in shares.
+        row = tuple(
+            sum(
+                (
+                    Fraction(_share(holder.signs[want], better.get(want, 0)))
+                    - _share(holder.signs[want], worse.get(want, 0))
+                    for want in tied
+                ),
+                Fraction(0),
+            )
+            for tied in places
+        )
+        if not any(row):
+            continue
+        number = len(limits)
+        limits.append(row)
+        gains = {sizes: _times(row, sizes) for sizes in corner}
+        kept = {sizes: exact for sizes, exact in corner.items() if gains[sizes] >= 0}
+        for sizes, exact in kept.items():
+            if gains[sizes] == 0:
+                exact.add(number)
+        ahead = [sizes for sizes in corner if gains[sizes] > 0]
+        behind = [sizes for sizes in corner if gains[sizes] < 0]
+        for one in ahead:
+            for other in behind:
+                both = corner[one] & corner[other]
+                # The two are the ends of an edge where the limits that both hold exactly
+                # leave a line, with the sizes adding up to 100.
+                if _rank([*(limits[each] for each in both), whole]) != count - 1:
+                    continue
+                part = gains[one] / (gains[one] - gains[other])
+                cut = tuple(a + part * (b - a) for a, b in zip(one, other, strict=True))
+                kept.setdefault(cut, set()).update(both | {number})
+        corner = kept
+    return [
+        {want: size for tied, size in zip(places, sizes, strict=True) for want in tied}
+        for sizes in sorted(corner, reverse=True)
+    ]
+
+
+def _times(row: Sequence[Fraction], sizes: Sequence[Fraction]) -> Fraction:
+    """A limit's row times the sizes of the places: at least 0 where the limit holds."""
+    return sum((each * size for each, size in zip(row, sizes, strict=True)), Fraction(0))
+
+
+def _rank(rows: list[tuple[Fraction, ...]]) -> int:
+    """How many of these rows are independent of each other: Gaussian elimination, in
+    fractions."""
+    grid = [list(row) for row in rows]
+    found = 0
+    for column in range(len(grid[0]) if grid else 0):
+        pivot = next((at for at in range(found, len(grid)) if grid[at][column]), None)
+        if pivot is None:
+            continue
+        grid[found], grid[pivot] = grid[pivot], grid[found]
+        for at in range(found + 1, len(grid)):
+            if grid[at][column]:
+                times = grid[at][column] / grid[found][column]
+                grid[at] = [
+                    each - times * other for each, other in zip(grid[at], grid[found], strict=True)
+                ]
+        found += 1
+    return found
+
+
+def middle_of(holder: Holder) -> dict[str, Fraction]:
+    """The sizes of the middle weights that agree with a PERSON: the mean of the corners of
+    ``corners_of``. With no choice, these are the middle weights of their ranking."""
+    found = corners_of(holder)
+    if not found:
+        return {}
+    return {
+        want: sum((each[want] for each in found), Fraction(0)) / len(found) for want in found[0]
+    }
+
+
 def score(holder: Holder, sizes: Mapping[str, Fraction], delivered: Mapping[str, int]) -> Fraction:
     """A PERSON's SCORE for what a plan delivers to them, under these sizes of weights.
 
@@ -97,10 +227,10 @@ def _share(sign: int, degree: int) -> int:
 def most_ahead(holder: Holder, better: Mapping[str, int], worse: Mapping[str, int]) -> Fraction:
     """The most that one plan's SCORE can be above another's for this PERSON.
 
-    It is over every set of weights that agrees with their ranking. Below zero, the first plan
-    is behind under every one of them. A PERSON who holds no WANT counts nothing.
+    It is over every set of weights that agrees with them. Below zero, the first plan is behind
+    under every one of them. A PERSON who holds no WANT counts nothing.
     """
-    found = corners(holder.ranking)
+    found = corners_of(holder)
     if not found:
         return Fraction(0)
     return max(score(holder, sizes, better) - score(holder, sizes, worse) for sizes in found)
@@ -131,7 +261,7 @@ def shortfall(holders: Sequence[Holder], plan: Delivered, plans: Sequence[Delive
 def total(holders: Sequence[Holder], plan: Delivered) -> Fraction:
     """A plan's total under the middle weights: each PERSON's SCORE under theirs, added up."""
     return sum(
-        (score(holder, middle(holder.ranking), plan.get(holder.person, {})) for holder in holders),
+        (score(holder, middle_of(holder), plan.get(holder.person, {})) for holder in holders),
         Fraction(0),
     )
 

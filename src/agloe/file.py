@@ -756,6 +756,37 @@ class Ranking:
 
 
 @dataclass(frozen=True)
+class PlanSeen:
+    """One plan of a choice, for one PERSON alone, as they saw it when they chose.
+
+    ``options`` are the OPTIONs it has them in, in the order of the choice. ``delivers`` gives
+    the DEGREE OF SATISFACTION that it delivered to them of each WANT it lists. It delivered
+    nothing of a WANT it does not list.
+    """
+
+    options: tuple[str, ...]
+    delivers: tuple[tuple[str, int], ...]
+
+    def degree(self, want: str) -> int:
+        """The DEGREE OF SATISFACTION that the plan delivered of a WANT: 0 where it lists none."""
+        return next((degree for each, degree in self.delivers if each == want), 0)
+
+
+@dataclass(frozen=True)
+class Choice:
+    """A DECISION: which of two plans one PERSON chose, for themselves alone.
+
+    ``chose`` is the plan they chose, and ``over`` the plan they chose it over. The COMPILER
+    never reads it: the OPTIMIZER weighs the PERSON's WANTs by it.
+    """
+
+    id: str
+    person: str
+    chose: PlanSeen
+    over: PlanSeen
+
+
+@dataclass(frozen=True)
 class Undoing:
     """A DECISION: it undoes another DECISION of the FILE, by its id.
 
@@ -771,7 +802,7 @@ class Undoing:
 class Undone:
     """A DECISION that is undone, with the DECISION that undoes it. Both stay in the FILE."""
 
-    decision: Decision | Ranking
+    decision: Decision | Ranking | Choice
     by: Undoing
 
 
@@ -799,6 +830,8 @@ class File:
     # The rankings that hold, in the FILE's order. They are DECISIONs, but the COMPILER never
     # reads them, so they are kept apart from those that it reads.
     rankings: tuple[Ranking, ...] = ()
+    # The choices that hold, in the FILE's order, kept apart as the rankings are.
+    choices: tuple[Choice, ...] = ()
 
     @property
     def locks(self) -> tuple[Lock, ...]:
@@ -2382,18 +2415,32 @@ def load(document: object) -> File:
     decisions: list[Decision] = []
     rankings: list[Ranking] = []
     ranks: set[str] = set()  # the PERSONs whose WANTs a ranking that holds ranks
+    choices: list[Choice] = []
+    # Each PERSON and the two sets of OPTIONs between which a choice that holds chose.
+    chosen_between: set[tuple[str, frozenset[frozenset[str]]]] = set()
     undone: dict[str, Undone] = {}  # by the id of the DECISION that undoes
     capped: set[tuple[str, str]] = set()
 
-    def decided(made: Decision | Ranking) -> None:
+    def decided(made: Decision | Ranking | Choice) -> None:
         """Keep a DECISION with those that hold, or with those that are undone."""
         by = undoings.get(made.id)
         if by is not None:
             undone[by.id] = Undone(made, by)
         elif isinstance(made, Ranking):
             rankings.append(made)
+        elif isinstance(made, Choice):
+            choices.append(made)
         else:
             decisions.append(made)
+
+    def held_by(where: str, person: str, want: str, holds: bool) -> None:
+        """Refuse a WANT that a ranking or a choice that holds names, where the PERSON holds
+        it not at all, or at 0."""
+        degree = degree_of.get((want, person))
+        if holds and person in person_ids and degree is None:
+            problems.append(f"{where}: {person} is no holder of {want}")
+        elif holds and degree == 0:
+            problems.append(f"{where}: {person} holds {want} at 0")
 
     for index, decision in enumerate(raw["decisions"]):
         where = f"/decisions/{index}"
@@ -2441,13 +2488,39 @@ def load(document: object) -> File:
                     problems.append(f"{where}: {want} is ranked more than once")
                 # Only a ranking that holds weighs the WANTs: it ranks only those that the
                 # PERSON holds, and not at 0.
-                degree = degree_of.get((want, person))
-                if holds and person in person_ids and degree is None:
-                    problems.append(f"{where}: {person} is no holder of {want}")
-                elif holds and degree == 0:
-                    problems.append(f"{where}: {person} holds {want} at 0")
+                held_by(where, person, want, holds)
             order = tuple(tuple(rank) for rank in decision["ranking"])
             decided(Ranking(decision["id"], person, order))
+            continue
+        if "chose" in decision:
+            person = decision["person"]
+            known(where, person, "PERSON", person_ids)
+            sides: list[PlanSeen] = []
+            for side in ("chose", "over"):
+                plan = decision[side]
+                for option in plan["options"]:
+                    known(f"{where}/{side}", option, "OPTION", option_ids)
+                listed = [each["want"] for each in plan["delivers"]]
+                for want in dict.fromkeys(listed):
+                    if not known(f"{where}/{side}", want, "WANT", want_ids):
+                        continue
+                    if listed.count(want) > 1:
+                        problems.append(f"{where}/{side}: {want} is listed more than once")
+                    # Only a choice that holds weighs the WANTs, as a ranking does.
+                    held_by(f"{where}/{side}", person, want, holds)
+                delivers = tuple((each["want"], each["degree"]) for each in plan["delivers"])
+                sides.append(PlanSeen(tuple(plan["options"]), delivers))
+            pair = frozenset(frozenset(plan.options) for plan in sides)
+            if len(pair) < 2:
+                problems.append(f"{where}: the two plans of a choice name the same OPTIONs")
+            elif holds and (person, pair) in chosen_between:
+                problems.append(
+                    f"{where}: another DECISION already says which of these two plans"
+                    f" {person} chose"
+                )
+            elif holds:
+                chosen_between.add((person, pair))
+            decided(Choice(decision["id"], person, *sides))
             continue
         if "trip_starts_at" in decision:
             kind, at = TripStart, when(where, decision["trip_starts_at"], counts=holds)
@@ -2482,6 +2555,7 @@ def load(document: object) -> File:
         # In the order of the DECISIONs that undo, as the FILE lists them.
         tuple(undone[each["id"]] for each in raw["decisions"] if each["id"] in undone),
         tuple(rankings),
+        tuple(choices),
     )
 
 

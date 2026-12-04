@@ -45,6 +45,7 @@ from agloe.file import (
     AtMost,
     Booking,
     Cap,
+    Choice,
     Complete,
     CompleteFor,
     CompleteNeedsRightFor,
@@ -2416,6 +2417,14 @@ def _record(file: File, clock: Clock, record: str) -> str:
             for place, tie in zip(places[1:], tied[1:], strict=True)
         )
         return f"{_people(file, (found.person,))} ranks {first}{later}"
+    if isinstance(found, Choice):
+        # Each plan as the PERSON saw it: its OPTIONs, and what it delivered of each WANT.
+        seen: list[str] = []
+        for plan in (found.chose, found.over):
+            where = _listed([_name(file, option, "and") for option in plan.options]) or "no OPTION"
+            gives = _listed([f"{_want(file, want)} at {degree}" for want, degree in plan.delivers])
+            seen.append(f"{where}, with {gives}" if gives else where)
+        return f"{_people(file, (found.person,))} chose {seen[0]}, over {seen[1]}"
     if isinstance(found, TripStart):
         return f"the TRIP starts at {clock.moment(found.at)}"
     if isinstance(found, TripEnd):

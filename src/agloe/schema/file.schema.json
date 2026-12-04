@@ -109,6 +109,7 @@
           { "$ref": "#/$defs/trip_end" },
           { "$ref": "#/$defs/cap" },
           { "$ref": "#/$defs/ranking" },
+          { "$ref": "#/$defs/choice" },
           { "$ref": "#/$defs/undoing" }
         ]
       }
@@ -1185,7 +1186,7 @@
     },
     "undoing": {
       "title": "Undoing",
-      "description": "A DECISION: it undoes another DECISION of the FILE, which stays in the FILE. The COMPILER reads the FILE as if the DECISION that is undone had never been made. `undoes` names a LOCK, a time at which the TRIP starts or ends, a cap or a ranking. `why` is the reason, in words: a DECISION that undoes a LOCK states it. A FILE undoes a DECISION at most once.",
+      "description": "A DECISION: it undoes another DECISION of the FILE, which stays in the FILE. The COMPILER reads the FILE as if the DECISION that is undone had never been made. `undoes` names a LOCK, a time at which the TRIP starts or ends, a cap, a ranking or a choice. `why` is the reason, in words: a DECISION that undoes a LOCK states it. A FILE undoes a DECISION at most once.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "undoes"],
@@ -1214,6 +1215,42 @@
             "minItems": 1,
             "uniqueItems": true,
             "items": { "$ref": "#/$defs/id" }
+          }
+        }
+      }
+    },
+    "choice": {
+      "title": "Choice",
+      "description": "A DECISION: which of two plans one PERSON chose, for themselves alone. `chose` is the plan they chose and `over` the plan they chose it over. The two plans name different OPTIONs. A FILE holds at most one choice of a PERSON between the same two sets of OPTIONs. The COMPILER never reads it: the OPTIMIZER weighs the PERSON's WANTs by it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "person", "chose", "over"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "person": { "$ref": "#/$defs/id" },
+        "chose": { "$ref": "#/$defs/plan_seen" },
+        "over": { "$ref": "#/$defs/plan_seen" }
+      }
+    },
+    "plan_seen": {
+      "title": "PlanSeen",
+      "description": "One plan of a choice, as the PERSON saw it: the OPTIONs it has them in, none or several, and the DEGREE OF SATISFACTION it delivered to them of WANTs they hold. It delivered nothing of a WANT it does not list.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["options", "delivers"],
+      "properties": {
+        "options": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "delivers": {
+          "type": "array",
+          "items": {
+            "title": "Delivered",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["want", "degree"],
+            "properties": {
+              "want": { "$ref": "#/$defs/id" },
+              "degree": { "type": "integer", "minimum": 0, "maximum": 10 }
+            }
           }
         }
       }

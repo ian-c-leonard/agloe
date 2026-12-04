@@ -341,9 +341,11 @@ class _Ranking:
     WANT they like and no more of one they dislike.
 
     Each SCORE is a whole number here. A SCORE at a corner of the weights gives each WANT
-    100 shared among the WANTs of the first so many places, times its DEGREE OF
-    SATISFACTION out of 10, or for a must-not or a dislike, 10 less that. ``scale`` is the
-    least number that each count of WANTs shared among divides. With every weight times
+    its size there, times its DEGREE OF SATISFACTION out of 10, or for a must-not or a
+    dislike, 10 less that. Where a PERSON has made no choice, a size at a corner is 100
+    shared among the WANTs of the first so many places. ``scale`` is the least number that
+    makes each size, times ``scale`` / 100, a whole number: for a ranking alone, the least
+    number that each count of WANTs shared among divides. With every weight times
     ``scale`` / 100, and every DEGREE OF SATISFACTION out of 1 instead of 10, a SCORE is
     ``scale`` / 10 times as large, and a whole number. A must-not or a dislike counts here
     as its whole weight, which ``clear`` holds, less its weight times what is delivered.
@@ -355,15 +357,14 @@ class _Ranking:
         self.file = file
         self.world = _with_the_ways_that_can_start(file, reference.worst_case(file))
         self.holders = optimizer.holders(file)
-        counts = {
-            sum(len(tied) for tied in holder.ranking[: place + 1])
-            for holder in self.holders
-            for place in range(len(holder.ranking))
-        }
-        self.scale = lcm(*counts)
+        found = [weights.corners_of(holder) for holder in self.holders]
+        # Each size of a weight, times ``scale`` / 100, is a whole number.
+        self.scale = lcm(
+            *((size / 100).denominator for theirs in found for at in theirs for size in at.values())
+        )
         self.most = 20 * self.scale  # the most that one PERSON's SCORE can differ by
         # What a SCORE under the middle weights is multiplied by, on top of ``scale``.
-        self.middle = lcm(*(len(holder.ranking) for holder in self.holders if holder.ranking))
+        self.middle = lcm(*(len(theirs) for theirs in found if theirs))
         if self.most * self.middle * max(len(self.holders), 1) >= _LARGEST_SCORE:
             raise DoesNotFit("the rankings of this TRIP need too many shares of a weight")
         # For each PERSON, at each corner of the weights that agree with their ranking, what
@@ -372,9 +373,9 @@ class _Ranking:
         # For each PERSON, at each corner, what the must-nots and dislikes count for where
         # nothing of them is delivered.
         self.clear: list[list[int]] = []
-        for holder in self.holders:
+        for holder, corners in zip(self.holders, found, strict=True):
             theirs: list[dict[str, int]] = []
-            for sizes in weights.corners(holder.ranking):
+            for sizes in corners:
                 counted = {
                     want: holder.signs[want] * size * self.scale / 100
                     for want, size in sizes.items()
