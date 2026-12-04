@@ -11,7 +11,16 @@ import pytest
 from agloe import answers, compiler, optimizer
 from agloe.answers import Answer
 from agloe.file import File, Lock, Ranking, Satisfies, Want, load, read
-from agloe.optimizer import Ranked, TooLarge, delivered, holders, plans_that_work, rank, smaller
+from agloe.optimizer import (
+    Ranked,
+    TooLarge,
+    delivered,
+    holders,
+    plans_that_work,
+    rank,
+    ranked_plans,
+    smaller,
+)
 from agloe.reference import Who, broken, worst_case
 from agloe.weights import Holder, shortfall
 from tests.stories import (
@@ -178,7 +187,7 @@ def test_a_ranking_alone_does_not_settle_the_evening_for_sam() -> None:
     assert found.scores == (("sam", middle),)
     assert found.total == middle
     # Five plans work, and none holds anything needless.
-    assert found.plans == 5
+    assert len(ranked_plans(evening())) == 5
 
 
 def test_a_ranking_can_settle_it() -> None:
@@ -202,7 +211,7 @@ def test_a_person_who_comes_along_for_nothing_is_never_ranked() -> None:
     """Jo holds no WANT. A plan with Jo in an OPTION holds something needless."""
     alone = ranked(evening(ranks("sam", "blues", "pizza", "view")))
     with_jo = ranked(evening(ranks("sam", "blues", "pizza", "view"), persons=("sam", "jo")))
-    assert with_jo.plans == alone.plans == 5
+    assert len(ranked_plans(evening(persons=("sam", "jo")))) == len(ranked_plans(evening())) == 5
     assert with_jo.who == (("sam",), ("sam",), ())
     assert with_jo.scores == (*alone.scores, ("jo", 0))
 

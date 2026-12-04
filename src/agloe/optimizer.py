@@ -43,18 +43,16 @@ class Ranked:
     says whether it is first for sure: no set of weights that agrees with everybody gives
     another plan a higher total. ``shortfall`` is its worst shortfall: the most that another
     plan's total can be above its own. ``scores`` gives each PERSON's SCORE for it under the
-    middle weights, in the FILE's order of PERSONs. ``plans`` counts the plans ranked: those
-    that work and hold nothing needless. ``unranked`` names the PERSONs who hold a WANT that
-    they have not ranked, in the FILE's order. ``report`` is the COMPILER's report on the plan:
-    it shows the ITINERARY with those PERSONs in those OPTIONs that "Which ITINERARY is shown"
-    puts first.
+    middle weights, in the FILE's order of PERSONs. ``unranked`` names the PERSONs who hold a
+    WANT that they have not ranked, in the FILE's order. ``report`` is the COMPILER's report on
+    the plan: it shows the ITINERARY with those PERSONs in those OPTIONs that "Which ITINERARY
+    is shown" puts first.
     """
 
     who: Who
     sure: bool
     shortfall: Fraction
     scores: tuple[tuple[str, Fraction], ...]
-    plans: int
     unranked: tuple[str, ...]
     report: Report
 
@@ -204,15 +202,24 @@ def _never_lower(holder: Holder, then: Mapping[str, int], now: Mapping[str, int]
     return shortfall([holder], {holder.person: then}, [{holder.person: now}]) <= 0
 
 
-def rank(file: File) -> Ranked | None:
-    """The plan to show first, or None where no plan works in the worst case."""
+def ranked_plans(file: File) -> list[Who]:
+    """The plans that the OPTIMIZER ranks: those that work and hold nothing needless.
+
+    They come in the order in which "plan order" puts them.
+    """
     every = plans_that_work(file)
-    if not every:
-        return None
     asked = holders(file)
     delivers = {who: delivered(file, who) for who in every}
-    ranked = [who for who in every if not needless(asked, who, delivers, delivers[who])]
-    found = [delivers[who] for who in ranked]
+    return [who for who in every if not needless(asked, who, delivers, delivers[who])]
+
+
+def rank(file: File) -> Ranked | None:
+    """The plan to show first, or None where no plan works in the worst case."""
+    ranked = ranked_plans(file)
+    if not ranked:
+        return None
+    asked = holders(file)
+    found = [delivered(file, who) for who in ranked]
     best, sure = first(asked, found)
     who = ranked[best]
     report = answers.check(
@@ -224,6 +231,4 @@ def rank(file: File) -> Ranked | None:
         (holder.person, score(holder, middle(holder.ranking), found[best][holder.person]))
         for holder in asked
     )
-    return Ranked(
-        who, sure, shortfall(asked, found[best], found), scores, len(ranked), unranked(file), report
-    )
+    return Ranked(who, sure, shortfall(asked, found[best], found), scores, unranked(file), report)
