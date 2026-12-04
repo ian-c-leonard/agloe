@@ -64,11 +64,11 @@ This document states what a TRIP means and what the COMPILER and the OPTIMIZER a
 
 ## C. WANTs
 
-**C1. One scale for every WANT.** Each holder gives each WANT a DEGREE OF WANT from −10 to +10. +10 makes it a CONSTRAINT that the ITINERARY SATISFIES the WANT; −10 a CONSTRAINT that it does not. Zero means indifferent. Everything between is a preference that adds to or subtracts from the SCORE.
+**C1. One scale for every WANT.** Each holder takes a DEGREE OF WANT toward each WANT they hold. +10 makes it a CONSTRAINT that the ITINERARY SATISFIES the WANT; −10 a CONSTRAINT that it does not. Zero means indifferent. A like or a dislike is a preference. Every WANT a holder is not indifferent to, a must or not, counts toward the SCORE by how well the ITINERARY delivers it: a must and a like add, a must-not and a dislike subtract. Meeting a must is not enough by itself: the blues club, a 9, beats the tavern's trio, a 3, for a PERSON who must hear blues.
 *Serves:* optimizer, multiplayer. *Source:* hard and soft constraints on one scale (Schiex, Fargier and Verfaillie, 1995); a signed scale with a neutral point (Bistarelli, Pini, Rossi and Venable, 2006).
 
-**C2. Ranked, not scored.** PERSONs rank their own WANTs instead of inventing numbers, and a fixed rule turns each ranking into DEGREEs OF WANT. Adding a WANT shifts the others, and the report shows the shift: adding a second-ranked WANT drops the top weight from 0.61 to 0.52.
-*Serves:* optimizer, multiplayer, intuitive. *Source:* rank-order centroid weights (Barron, 1992; earlier, Solymosi and Dombi, 1986). A 2023 study found the rule performs poorly on some real-world data.
+**C2. Ranked and compared, never scored.** Nobody types a number. People are poor at absolute scores and good at choosing between two concrete things. So each PERSON says how much they want things in two ways: a ranking of their own WANTs, most important first, with ties allowed, and a choice between two plans, for them alone. A ranking gives order, not size: "blues is everything to me" and "blues just edges out the pizza" are the same ranking. So the OPTIMIZER does not turn it into one set of weights. It considers every set of weights that agrees with all that the PERSON has said, and a plan is first for sure where it wins under all of them. Where none does, the report shows first the plan whose worst shortfall over those weights is smallest, and names the choice between two plans that would decide. Each PERSON's weights add up to the same total, so everybody counts the same, however many WANTs they wrote down. Where one number has to be shown, the report uses the middle of the weights that agree with a ranking, and says so.
+*Serves:* optimizer, multiplayer, intuitive, trustworthy. *Source:* preference elicitation by comparison questions, and minimax regret for choosing while some answers are missing (Wang and Boutilier, 2003); for the number shown, rank-order centroid weights (Barron, 1992; earlier, Solymosi and Dombi, 1986). A 2023 study found that rule performs poorly on some real-world data, so it gives only the number shown and never decides a ranking.
 
 **C3. Fit belongs to the pair.** How well an OPTION delivers a WANT is the DEGREE OF SATISFACTION on the SATISFIES link between them. No link means unknown, never zero, unless a FACT says that the FILE lists every OPTION that SATISFIES the WANT. A WANT about the whole ITINERARY has no such links: no OPTION delivers it.
 *Serves:* optimizer, self-explaining. *Source:* contribution links between tasks and goals (Mylopoulos, Chung and Nixon, 1992); numeric value scoring (Edwards, 1977); the open-world assumption (Reiter, 1978).
@@ -76,13 +76,13 @@ This document states what a TRIP means and what the COMPILER and the OPTIMIZER a
 **C4. Big WANTs are DECOMPOSED.** "Dinner each night" becomes one piece per night, and each piece is SATISFIED at most once.
 *Serves:* compiler, optimizer. *Source:* PDDL3's per-unit quantified preferences (Gerevini and Long, 2005); a reward collected at most once per place in the orienteering problem (Tsiligirides, 1984; Golden, Levy and Vohra, 1987).
 
-**C5. Not asked is not indifferent.** A holder who has not stated a DEGREE OF WANT is unelicited. That produces a NOTE, and is never treated as zero.
+**C5. Not asked is not indifferent.** A holder who has not stated a DEGREE OF WANT is unelicited. That produces a NOTE, and is never treated as zero. A WANT that a holder has not placed in their ranking counts as tied at the bottom of it, and that produces a NOTE too.
 *Serves:* multiplayer, self-explaining. *Source:* missing-but-applicable versus inapplicable values (Codd, 1986); unknown preferences in incremental elicitation (Wang and Boutilier, 2003).
 
 **C6. WANTs about the whole ITINERARY.** A WANT can be a property of the whole ITINERARY: never starting before 7, at most two hotel changes, a rest day after a long drive. These use the same scale, so each can be a CONSTRAINT or a preference. They are written with a fixed set of operators the COMPILER can check and explain: always, never, at most n times, at most a total amount per day or per TRIP ("at most 4 hours of driving a day"), after, within.
 *Serves:* flexible, optimizer, self-explaining. *Source:* based on PDDL3's trajectory constraints (Gerevini and Long, 2005), extended with "at most n times" and totals; temporal logic (Pnueli, 1977) as the deeper root.
 
-**C7. A dislike cannot be dodged.** A negative WANT never adds an OPTION to the TRIP. But when its holder takes part in an OPTION that SATISFIES it, because someone else wants that OPTION or as a side effect, it always counts against the SCORE.
+**C7. A dislike cannot be dodged.** A dislike or a must-not never adds an OPTION to the TRIP. But when its holder takes part in an OPTION that SATISFIES it, because someone else wants that OPTION or as a side effect, it always counts against the SCORE.
 *Serves:* optimizer, multiplayer.
 
 **C8. Starter WANTs.** Each traveling PERSON starts with a small published set of WANTs for basic needs, each DECOMPOSED by its natural rhythm and stored as an ordinary visible WANT that anyone can re-rank or drop:
@@ -239,13 +239,13 @@ O must be knowable by t, before any step that depends on it
 
 ## G. Ranking and fairness
 
-**G1. Rank by SCORE, and show every PERSON's SCORE.** The OPTIMIZER orders FEASIBLE ITINERARIES by total SCORE. Every ranking shows each PERSON's own SCORE beside the total, so nobody's loss hides in a sum.
+**G1. Rank by SCORE, and show every PERSON's SCORE.** The OPTIMIZER orders FEASIBLE ITINERARIES by total SCORE. Every ranking shows each PERSON's own SCORE beside the total, so nobody's loss hides in a sum. A better plan ranks above a safer one: a plan that cannot run late, or that buys nothing from an OFFER, ranks higher only among plans with the same SCORE, and every plan keeps its WARNINGs. Where somebody cares about risk, they say so as a WANT (G2).
 *Serves:* optimizer, multiplayer, self-explaining. *Source:* group recommender systems (Jameson and Smyth, 2007); PolyLens (O'Connor et al., 2001).
 
 **G2. Money, time and risk are WANTs too.** If you care about cost, you say so the way you would say anything else you want: "keep the trip cheap", ranked alongside seeing Iona or a good dinner. You also say what cheap means: under £1,500 is perfect, over £3,000 is no good. A £2,000 ITINERARY then counts partway, and how much that matters depends on where you ranked it. Driving time and risk work the same way. Hard limits on spending stay CONSTRAINTs. A cost WANT names its currency; other currencies convert at an exchange rate recorded as a dated FACT, never a live lookup, and points convert at the value their holder states ("I value a point at 1.2p"), because what a point is worth is personal. Conversions affect SCORE only, never FEASIBLE.
 *Serves:* optimizer, intuitive, trustworthy. *Source:* the additive value model (Keeney and Raiffa, 1976).
 
-**G3. Fairness is reported across the whole TRIP.** The ranking flags any ITINERARY in which one PERSON's SCORE trails far behind the others, or in which the same PERSON loses every choice. Shared rooms and costs are split so that nobody would rather swap.
+**G3. Fairness is reported across the whole TRIP.** The ranking flags any ITINERARY in which one PERSON's SCORE trails far behind the others: by default, less than half the average of the others', a SETTING. Beside a flagged ITINERARY, it shows the best one that is not flagged, and the group decides. It also flags a TRIP in which the same PERSON loses every choice. Shared rooms and costs are split so that nobody would rather swap.
 *Serves:* multiplayer. *Source:* perpetual voting (Lackner, 2020); rental harmony (Su, 1999; Alkan, Demange and Gale, 1991).
 
 **G4. Change has a cost.** Once an ITINERARY is agreed, the OPTIMIZER proposes a different one only if its SCORE beats the agreed one by more than a SETTING. Small gains do not justify reshuffling BOOKINGs.

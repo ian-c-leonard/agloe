@@ -43,6 +43,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import replace
+from fractions import Fraction
 from functools import cache
 from html.parser import HTMLParser
 from importlib.util import module_from_spec, spec_from_file_location
@@ -812,29 +813,37 @@ def test_the_evening_is_drawn_as_the_report_plans_it() -> None:
     )
 
 
-def score(document: dict[str, Any], plan: dict[str, list[str]]) -> dict[str, int]:
+def score(document: dict[str, Any], plan: dict[str, list[str]]) -> dict[str, Fraction]:
     """Each PERSON's SCORE for a plan, as the vocabulary defines SCORE, and the total.
 
-    A plan says who takes part in each OPTION. For every PERSON and every WANT they hold, the
-    DEGREE OF WANT times the DEGREE OF SATISFACTION that the plan delivers to them.
+    A plan says who takes part in each OPTION. For every PERSON and every WANT they hold that
+    is not at 0, the weight of the WANT for them times the share of it that the plan delivers:
+    the highest DEGREE OF SATISFACTION among their OPTIONs, out of 10. Nobody in the FILE has
+    ranked their WANTs, so all of a PERSON's WANTs are tied, and the middle of the weights
+    that agree with that gives each the same size. Each PERSON's sizes add up to 100.
     """
     delivered = {
         (fact["option"], fact["satisfies"]["want"]): fact["satisfies"]["degree"]
         for fact in document["facts"]
         if "satisfies" in fact
     }
-    scores = dict.fromkeys((person["id"] for person in document["persons"]), 0)
+    held: dict[str, list[tuple[str, int]]] = {person["id"]: [] for person in document["persons"]}
     for want in document["wants"]:
         for holder in want["holders"]:
+            if holder["degree"]:
+                held[holder["person"]].append((want["id"], 1 if holder["degree"] > 0 else -1))
+    scores: dict[str, Fraction] = {}
+    for person, wants in held.items():
+        size = Fraction(100, len(wants)) if wants else Fraction(0)
+        scores[person] = Fraction(0)
+        for want, sign in wants:
             got = [
-                delivered.get((option, want["id"]), 0)
+                delivered.get((option, want), 0)
                 for option, persons in plan.items()
-                if holder["person"] in persons
+                if person in persons
             ]
-            # In each plan of the page, a holder is in at most one OPTION that delivers the WANT.
-            assert sum(1 for degree in got if degree) <= 1
-            scores[holder["person"]] += holder["degree"] * max(got, default=0)
-    return scores | {"total": sum(scores.values())}
+            scores[person] += sign * size * Fraction(max(got, default=0), 10)
+    return scores | {"total": sum(scores.values(), Fraction(0))}
 
 
 def plan_of(file: Any, found: Any) -> dict[str, list[str]]:

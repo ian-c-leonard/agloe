@@ -170,20 +170,22 @@ A WANT is about one of two things:
 - something an OPTION can deliver, such as dinner, a bed or a visit; or
 - a property of the whole ITINERARY, such as "at most two hotel changes", written with a fixed set of operators (always, never, at most n times, at most a total amount per day or per TRIP, after, within). Ending the TRIP at a named PLACE is such a property.
 
-Each PERSON's ranking of their WANTs is recorded as a full snapshot; the latest applies. A negative WANT never adds an OPTION to a TRIP. Every traveling PERSON starts with a published set of starter WANTs for basic needs (a bed each night, getting home, meals, rest, staying together); they are stored like any other WANT and can be re-ranked or dropped.
+Each PERSON ranks the WANTs they hold, most important first, with ties allowed, and can choose between two plans for themselves alone. A ranking is recorded as a full snapshot, and the latest applies. A later choice between the same two plans replaces an earlier one. A dislike or a must-not never adds an OPTION to a TRIP. Every traveling PERSON starts with a published set of starter WANTs for basic needs (a bed each night, getting home, meals, rest, staying together); they are stored like any other WANT and can be re-ranked or dropped.
 
 *Uses:* PERSON, TRIP, OPTION, → DEGREE OF WANT, → ITINERARY.
 
 ### DEGREE OF WANT
 
-How strongly one holder feels about one WANT: a whole number from −10 to +10.
+How one holder stands toward one WANT.
 
 - **+10** is a must: a CONSTRAINT that the ITINERARY SATISFIES the WANT.
 - **−10** is a must-not: a CONSTRAINT that the ITINERARY does not SATISFY the WANT.
 - **0** is indifference.
-- **1 to 9 and −1 to −9** are preferences. They are not typed in: each PERSON ranks their own WANTs, and a fixed rule converts the ranking into DEGREEs OF WANT. Adding a WANT to a ranking shifts the others, and the report shows the shift.
+- **A like** and **a dislike** are preferences: an ITINERARY that SATISFIES the WANT is better for the holder, or worse.
 
-*Uses:* WANT, PERSON, → CONSTRAINT, → ITINERARY, → SATISFIES.
+Nobody gives a preference a number. How much a WANT counts for its holder, a must or a preference, comes from the holder's ranking of their WANTs and their choices between plans: see SCORE.
+
+*Uses:* WANT, PERSON, → CONSTRAINT, → ITINERARY, → SATISFIES, → SCORE.
 *Notes:* a DEGREE OF WANT belongs to one holder and one WANT. Two holders of the same WANT may differ.
 
 ### DECOMPOSED
@@ -331,13 +333,15 @@ A threshold the COMPILER uses, such as the minimum connection time or the slack 
 
 ### SCORE
 
-A number for one FEASIBLE ITINERARY: for every PERSON and every WANT they hold, the DEGREE OF WANT times the DEGREE OF SATISFACTION the ITINERARY delivers, all added up. A WANT the ITINERARY does not SATISFY adds nothing; a negative WANT it SATISFIES subtracts. Each PERSON also has their own SCORE, the same sum over only their WANTs, and every ranking shows it beside the total.
+A number for one FEASIBLE ITINERARY, under one set of weights: for every PERSON and every WANT they hold that is not at 0, the weight of the WANT for that PERSON times the share of it that the ITINERARY delivers to them, all added up. The share is the DEGREE OF SATISFACTION out of 10. A must and a like have a weight above zero, and a must-not and a dislike one below. The DEGREE OF SATISFACTION delivered to a PERSON is the highest among the OPTIONs they take part in that SATISFY the WANT, so a WANT counts once for each holder. A WANT the ITINERARY does not SATISFY for them adds nothing. Each PERSON also has their own SCORE, the same sum over only their WANTs, and every ranking shows it beside the total.
 
-*Uses:* FEASIBLE, ITINERARY, PERSON, WANT, DEGREE OF WANT, DEGREE OF SATISFACTION, SATISFIES.
+Nobody types a weight. A set of weights agrees with a PERSON where the sizes of their weights follow their ranking, the largest first, with equal sizes for WANTs tied in it, and where, of each two plans they chose between, the one they chose has the higher SCORE for them. The sizes of each PERSON's weights add up to 100, so everybody counts the same, and each PERSON's SCORE lies between −100 and 100. An ITINERARY is first for sure where its SCORE is the highest under every set of weights that agrees with every PERSON. Where one number has to be shown, the SCORE is worked out with the middle of the weights that agree with each ranking: for three WANTs ranked one after another, 61, 28 and 11, and for WANTs that are all tied, the same weight for each.
+
+*Uses:* FEASIBLE, ITINERARY, PERSON, WANT, DEGREE OF WANT, DEGREE OF SATISFACTION, SATISFIES, OPTION.
 
 ### OPTIMIZER
 
-The program that orders the FEASIBLE ITINERARIES of a TRIP by SCORE, and proposes repairs when the agreed ITINERARY stops working. It uses the COMPILER to check everything it proposes.
+The program that orders the FEASIBLE ITINERARIES of a TRIP by SCORE, and proposes repairs when the agreed ITINERARY stops working. It uses the COMPILER to check everything it proposes. Where the order turns on what a PERSON has not said, it does not guess: it names the choice between two plans that would decide.
 
 *Uses:* FEASIBLE, ITINERARY, TRIP, SCORE, COMPILER.
 
