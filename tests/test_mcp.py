@@ -44,9 +44,9 @@ def words(result: CallToolResult) -> str:
     return "".join(block.text for block in result.content if isinstance(block, TextContent))
 
 
-def test_the_tools_are_check_and_schema() -> None:
+def test_the_tools_are_check_optimize_and_schema() -> None:
     listed = talk(server, lambda client: client.list_tools())
-    assert sorted(tool.name for tool in listed.tools) == ["check", "schema"]
+    assert sorted(tool.name for tool in listed.tools) == ["check", "optimize", "schema"]
     for tool in listed.tools:
         assert tool.annotations is not None
         assert tool.annotations.read_only_hint is True

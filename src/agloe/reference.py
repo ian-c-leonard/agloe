@@ -122,6 +122,8 @@ class Where:
 
 
 type Itinerary = tuple[Step, ...]
+# Who takes part: the PERSONs in each OPTION, in the FILE's order of OPTIONs.
+type Who = tuple[tuple[str, ...], ...]
 type Leg = tuple[str | None, str, str]  # a WAY, or None for an unlisted one; from; to
 
 
@@ -5182,9 +5184,16 @@ def itineraries(file: File, world: World, known: Routes | None = None) -> list[I
 
 
 def _that_work(
-    file: File, world: World, known: Routes | None, which: Literal["any", "first", "all"]
+    file: File,
+    world: World,
+    known: Routes | None,
+    which: Literal["any", "first", "all"],
+    only: Who | None = None,
 ) -> list[Itinerary]:
     """The ITINERARIES of ``itineraries``, or one of them, or the first one that is found.
+
+    With ``only``, they are the ITINERARIES with these PERSONs in these OPTIONs and nobody
+    else in them: one choice of who takes part, in the FILE's order of OPTIONs.
 
     With "all", they are the ITINERARIES of ``itineraries``. With "any", the list holds the
     first one that is found. It works, like every one that ``scheduled`` returns. It need not
@@ -5212,7 +5221,7 @@ def _that_work(
         for option, terms in world.terms.items()
         if terms.fixed_start is not None
     }
-    for who in _who_takes_part(file, world):
+    for who in _who_takes_part(file, world) if only is None else iter((only,)):
         if fewest is not None and sum(len(persons) for persons in who) > fewest:
             break
         happening = {
@@ -5362,12 +5371,22 @@ def scheduled(
     return next(_schedules(file, world, who, orders, known, any_will_do, empty), None)
 
 
-def _who_takes_part(file: File, world: World) -> Iterator[tuple[tuple[str, ...], ...]]:
+def _who_takes_part(file: File, world: World) -> Iterator[Who]:
     """Every choice of PERSONs for every OPTION that honors the LOCKs, fewest PERSONs first.
 
     A PERSON whom ``stays_out`` names is in no choice.
     """
-    left_out = stays_out(file)
+    return _fewest_first(groups_for_each_option(file, world, stays_out(file)))
+
+
+def groups_for_each_option(
+    file: File, world: World, left_out: Set[str] = frozenset()
+) -> list[list[tuple[str, ...]]]:
+    """For each OPTION, in the FILE's order, every group of PERSONs that can take part in it.
+
+    Each group holds every PERSON whom a LOCK names for the OPTION, and none in ``left_out``.
+    An OPTION that has no start it can take has nobody in it.
+    """
     people = [person.id for person in file.persons if person.id not in left_out]
     choices: list[list[tuple[str, ...]]] = []
     for option in file.options:
@@ -5380,7 +5399,7 @@ def _who_takes_part(file: File, world: World) -> Iterator[tuple[tuple[str, ...],
         choices.append(
             [group for group in groups if must.issubset(group) and (can_happen or not group)]
         )
-    return _fewest_first(choices)
+    return choices
 
 
 def stays_out(file: File) -> frozenset[str]:
@@ -7124,3 +7143,22 @@ def first_shown(file: File, world: World) -> Itinerary | None:
 def any_works(file: File, world: World) -> bool:
     """Whether any ITINERARY works in this world. The search stops at the first that does."""
     return bool(_that_work(file, world, None, "any"))
+
+
+def first_shown_with(who: Who) -> Callable[[File, World], Itinerary | None]:
+    """``first_shown`` among the ITINERARIES with these PERSONs in these OPTIONs alone.
+
+    ``who`` names the PERSONs in each OPTION, in the FILE's order of OPTIONs. Nobody else
+    takes part in any of them. An OPTION can still happen with nobody in it.
+    """
+
+    def shown(file: File, world: World) -> Itinerary | None:
+        found = _that_work(file, world, None, "first", who)
+        return found[0] if found else None
+
+    return shown
+
+
+def works_with(file: File, world: World, who: Who, known: Routes | None = None) -> bool:
+    """Whether an ITINERARY with these PERSONs in these OPTIONs, and nobody else, works."""
+    return bool(_that_work(file, world, known, "any", who))

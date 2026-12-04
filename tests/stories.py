@@ -441,7 +441,40 @@ def trip(
     objects: Sequence[str] = (),
     object_rights: bool = False,
 ) -> File:
-    """A FILE. None of its OPTIONs needs a right, unless the story is about rights.
+    """The FILE that ``trip_document`` writes."""
+    return load(
+        trip_document(
+            persons,
+            places,
+            options,
+            facts,
+            decisions,
+            ways,
+            wants,
+            rights,
+            budgets,
+            capabilities,
+            objects,
+            object_rights,
+        )
+    )
+
+
+def trip_document(
+    persons: list[str],
+    places: list[str],
+    options: list[Document],
+    facts: list[Document],
+    decisions: list[Document],
+    ways: Sequence[Document] = (),
+    wants: Sequence[Document] = (),
+    rights: bool = False,
+    budgets: Sequence[Document] | None = None,
+    capabilities: Sequence[str] = (),
+    objects: Sequence[str] = (),
+    object_rights: bool = False,
+) -> Document:
+    """A FILE, as JSON. None of its OPTIONs needs a right, unless the story is about rights.
 
     After the FACTs given, one more for each OPTION says that nobody needs a right to it. With
     ``rights``, the FILE says about rights only what ``facts`` says.
@@ -460,20 +493,18 @@ def trip(
     stated = facts if rights else [*facts, *(needs_no_right(option["id"]) for option in options)]
     if not object_rights:
         stated = [*stated, *(every_right_for(thing) for thing in objects)]
-    return load(
-        {
-            "persons": named(*persons),
-            "places": named(*places),
-            "budgets": list(budgets),
-            "capabilities": named(*capabilities),
-            "objects": named(*objects),
-            "options": options,
-            "ways": list(ways),
-            "wants": list(wants),
-            "facts": stated,
-            "decisions": decisions,
-        }
-    )
+    return {
+        "persons": named(*persons),
+        "places": named(*places),
+        "budgets": list(budgets),
+        "capabilities": named(*capabilities),
+        "objects": named(*objects),
+        "options": options,
+        "ways": list(ways),
+        "wants": list(wants),
+        "facts": stated,
+        "decisions": decisions,
+    }
 
 
 def flight_home() -> Document:

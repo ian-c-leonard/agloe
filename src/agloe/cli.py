@@ -1,5 +1,6 @@
 """The command line: ``agloe check FILE`` prints the COMPILER's report for one FILE.
 
+``agloe optimize FILE`` prints the OPTIMIZER's: which of the plans that work comes first.
 ``agloe view FILE`` serves a page that shows the report and follows the FILE as it changes.
 """
 
@@ -14,7 +15,7 @@ import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
 
-from agloe import compiler, report
+from agloe import compiler, optimizer, optimizer_report, report
 from agloe.answers import Answer, Report
 from agloe.file import File, FileError, Unwritable, parse, read, the_schema
 
@@ -51,6 +52,26 @@ def main(arguments: Sequence[str] | None = None) -> int:
         action="store_true",
         help="print the answer as soon as it is proved, ahead of the report",
     )
+    optimize = commands.add_parser(
+        "optimize",
+        help="say which of the plans that work comes first, with each PERSON's SCORE",
+        description=(
+            "Reads one FILE and prints the OPTIMIZER's report: which of the plans that work it "
+            "shows first, whether that plan comes first for sure, and each PERSON's SCORE for "
+            "it, then the COMPILER's report on that plan. Where no plan works, it "
+            "prints the COMPILER's report on the trip. "
+            "Ends with 0 where a plan is ranked, 1 for INFEASIBLE or UNDETERMINED, and 2 when "
+            "the FILE could not be read, its report could not be written, or the trip has too "
+            "many plans to try one by one. "
+            'With --json, a FILE that does not follow the format gets the line {"refused": [...]}, '
+            'and a trip with too many plans the line {"too_many_plans": ...}. '
+            "Give - for the FILE to read it from standard input, as UTF-8."
+        ),
+    )
+    optimize.add_argument(
+        "file", type=Path, help="the trip, as a JSON FILE, or - to read it from standard input"
+    )
+    optimize.add_argument("--json", action="store_true", help="print the report as JSON")
     commands.add_parser(
         "schema",
         help="print the JSON Schema that every FILE follows",
@@ -61,11 +82,12 @@ def main(arguments: Sequence[str] | None = None) -> int:
     )
     commands.add_parser(
         "mcp",
-        help="serve the check and the schema to an AI agent, as MCP tools",
+        help="serve the check, the OPTIMIZER and the schema to an AI agent, as MCP tools",
         description=(
-            "Serves two MCP tools over standard input and output, for an AI agent: check, which "
-            "gives what agloe check --json prints, and schema, which gives what agloe schema "
-            "prints. Each check runs in a process of its own, and ends when the agent cancels it."
+            "Serves three MCP tools over standard input and output, for an AI agent: check, which "
+            "gives what agloe check --json prints, optimize, which gives what agloe optimize "
+            "--json prints, and schema, which gives what agloe schema prints. Each check and "
+            "each ranking runs in a process of its own, and ends when the agent cancels it."
         ),
     )
     view = commands.add_parser(
@@ -131,6 +153,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
         for problem in refused.problems:
             print(f"  {problem}", file=sys.stderr)
         return 2
+    if chosen.command == "optimize":
+        return _optimize(file, name, chosen.json)
     # The answer comes ahead of the report where it is asked for. Each is written out at once,
     # so whoever reads the answer has it while the search for the evidence goes on.
     series = compiler.reports(file) if chosen.answer_first else iter([compiler.check(file)])
@@ -155,6 +179,41 @@ def main(arguments: Sequence[str] | None = None) -> int:
             return 2
         answer = found if isinstance(found, Answer) else found.answer
     return 0 if answer is Answer.FEASIBLE else 1
+
+
+def _optimize(file: File, name: str, as_json: bool) -> int:
+    """Print the OPTIMIZER's report on a FILE. Returns how the command ends."""
+    try:
+        ranked = optimizer.rank(file)
+    except optimizer.TooLarge as problem:
+        if as_json:
+            print(json.dumps({"too_many_plans": str(problem)}, ensure_ascii=False), flush=True)
+        else:
+            print(f"{name}: {problem}", file=sys.stderr)
+        return 2
+    found = ranked if ranked is not None else compiler.check(file)
+    try:
+        if as_json:
+            shape = optimizer_report.as_json(file, found)
+            printed = json.dumps(shape, indent=2, ensure_ascii=False) + "\n"
+        else:
+            printed = optimizer_report.as_text(file, found)
+    except Unwritable:
+        print(
+            f"{name}: the report holds a time outside the years 0001 to 9999, "
+            "so it cannot be written",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        print(printed, end="", flush=True)
+    except BrokenPipeError:
+        _leave_the_output()
+        return 2
+    except (OSError, UnicodeError) as problem:
+        print(f"{name}: the output could not be written: {problem}", file=sys.stderr)
+        return 2
+    return 0 if ranked is not None else 1
 
 
 def _view(path: Path, port: int, in_a_browser: bool, allowed_host: str | None = None) -> int:

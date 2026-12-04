@@ -346,6 +346,36 @@ A check can give its answer as soon as the answer is proved, ahead of its report
 
 The ITINERARY that proved a TRIP FEASIBLE is not shown: it need not be the one the fixed rule shows. The answer is exact, so it is the answer of the report, and the same FILE gives it on any machine. Whoever asked can act on the answer at once, and can stop the check there.
 
+## How the OPTIMIZER ranks the plans that work
+
+The COMPILER answers whether any plan works. The OPTIMIZER answers which of the plans that work is best. It ranks only for a FEASIBLE TRIP: an INFEASIBLE or UNDETERMINED TRIP has no plan that works.
+
+A plan is who takes part in which OPTION. Two ITINERARIES with the same PERSONs in the same OPTIONs are one plan, whatever their times, their WAYs, their hand-overs and who pays. A plan works where some ITINERARY with those PERSONs in those OPTIONs, and nobody else in them, works in the worst case. An OPTION can still happen with nobody in it, as it can for the COMPILER. Of the ITINERARIES of a plan that work, the OPTIMIZER shows the one that "Which ITINERARY is shown" puts first.
+
+A plan holds nothing needless. Where an OPTION could be taken out of it, or a PERSON out of one of its OPTIONs, with the plan still working and no PERSON's SCORE lower under any set of weights that agrees with everybody, the plan with it is not ranked. So a PERSON who comes along to something they hold no WANT about does so only where the plan needs them there.
+
+### What a plan delivers
+
+A WANT counts for each of its holders who is not at 0. A must and a like count by a weight above zero, and a must-not and a dislike by a weight below zero. For a WANT that an OPTION can deliver, what a plan delivers to a holder is the highest DEGREE OF SATISFACTION that a FACT states for an OPTION they take part in, and nothing where they take part in none that SATISFIES it. A WANT counts once for each holder, however many of their OPTIONs SATISFY it. Every plan that works keeps each WANT about the whole ITINERARY: it delivers 10 to each holder for whom it is a must, and nothing to one for whom it is a must-not.
+
+Where no FACT says whether an OPTION SATISFIES a WANT, and the FILE does not state every OPTION that SATISFIES it, the plan counts what it is sure of. For a must or a like, the OPTION delivers nothing. For a dislike, it delivers 10. A must-not needs no rule of its own: in the worst case such an OPTION SATISFIES it, so no plan that works has its holder there.
+
+### How much each WANT weighs
+
+A PERSON's ranking lists the WANTs they hold, most important first, with WANTs that weigh the same for them tied in one place. A WANT that they hold at 0 is in it nowhere. The WANTs that they hold and have left out of their ranking, or all the WANTs they hold where they have no ranking, are tied at the bottom of it.
+
+A set of weights agrees with a PERSON where each WANT in their ranking has a weight whose size is no larger than that of a WANT ranked above it, WANTs tied in one place have the same size, and the sizes add up to 100. A plan's SCORE for a PERSON, under a set of weights, adds up each weight times what the plan delivers out of 10. A PERSON who holds no WANT, or holds each at 0, has a SCORE of 0. A plan's total adds up the SCOREs of the PERSONs.
+
+### The plan shown first
+
+A plan's worst shortfall is the most that another plan's total can be above its own, over every set of weights that agrees with everybody. The plan shown first is the one whose worst shortfall is smallest. It is first for sure where that is 0: no set of weights that agrees with everybody gives another plan a higher total. Of two plans with the same worst shortfall, the one in which PERSONs take part in OPTIONs fewer times comes first, then the one with fewer OPTIONs, then the one that uses the OPTIONs listed first in the FILE, and then, going through those OPTIONs in the FILE's order, the one with the PERSON listed first.
+
+The sets of weights that agree with one PERSON's ranking have corners: the WANTs of the first so many places of the ranking share 100 equally, and the rest weigh nothing. The most that one plan's SCORE can be above another's for a PERSON is the most at one of these corners. Each PERSON's weights are their own, so the most that one plan's total can be above another's adds up that most for each PERSON. These are worked out in fractions, so the same FILE gives the same ranking on any machine. With each PERSON's SCORE, the OPTIMIZER gives the one under the middle weights of their ranking: the mean of its corners.
+
+### The OPTIMIZER's report
+
+The OPTIMIZER's report says whether the plan shown first is first for sure, and otherwise its worst shortfall. It gives each PERSON's SCORE for that plan under the middle weights, and the total. In words each is rounded to a tenth, with a half going to the even tenth. As JSON each is exact, a fraction written as text, such as "670/9". A NOTE names the PERSONs who hold a WANT that they have not ranked. Then comes the COMPILER's report on that plan, with the ITINERARY that the OPTIMIZER shows. Where no plan works, the report is the COMPILER's report on the TRIP, and it ranks nothing. As JSON, the report has the answer, what it says of the plan shown first under `first`, or null where no plan works, and the COMPILER's report under `report`.
+
 ## Examples
 
 In every story but the one about a ticket, each FILE says whether each of its OPTIONs needs a right. The museum, the boat tour, the Skydeck, the blues show, the night at the hotel, the flight, the kayak tour, the luggage service and the car ferry need one. A BOOKING covers each PERSON the story has in them, unless a row says otherwise: the luggage service takes nobody. The rest need none. The story about a ticket is about the rights themselves, and its FILEs leave some of this out.

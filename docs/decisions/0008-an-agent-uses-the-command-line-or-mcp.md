@@ -22,8 +22,8 @@ The command line comes first, and it does everything an agent needs. The MCP too
 
 - `agloe check FILE --json` prints the report as JSON. With `-` for the FILE it reads the FILE from standard input. A FILE that does not follow the format gets `{"refused": [...]}` on the same output, with each problem in words, so an agent reads one shape.
 - `agloe schema` prints the JSON Schema that every FILE follows, so an agent can learn the format without a copy of the repository.
-- `agloe mcp` serves two tools over standard input and output. `check` takes the FILE as a JSON object, as its text, or as a path on the machine, and gives what `agloe check --json` prints. `schema` gives what `agloe schema` prints. Both say that they change nothing.
-- Each check of the MCP tools runs `agloe check` in a process of its own. Where the agent cancels the call, or goes away, the process is ended.
+- `agloe mcp` serves three tools over standard input and output. `check` takes the FILE as a JSON object, as its text, or as a path on the machine, and gives what `agloe check --json` prints. `optimize` takes the FILE the same way, and gives what `agloe optimize --json` prints. `schema` gives what `agloe schema` prints. All three say that they change nothing.
+- Each check of the MCP tools runs `agloe check` in a process of its own, and each ranking runs `agloe optimize` in one. Where the agent cancels the call, or goes away, the process is ended.
 - The server lives in [`src/agloe/mcp_server.py`](../../src/agloe/mcp_server.py), and the version of the library is pinned.
 
 ## Consequences
