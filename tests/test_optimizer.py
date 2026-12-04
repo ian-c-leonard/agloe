@@ -1,0 +1,324 @@
+"""The OPTIMIZER as the rules say it: which of the plans that work is best."""
+
+from dataclasses import replace
+from fractions import Fraction
+from pathlib import Path
+from random import Random
+from typing import Any
+
+import pytest
+
+from agloe import answers, compiler, optimizer
+from agloe.answers import Answer
+from agloe.file import File, Lock, Ranking, Satisfies, Want, read
+from agloe.optimizer import Ranked, TooLarge, delivered, holders, plans_that_work, rank, smaller
+from agloe.reference import Who, broken, worst_case
+from agloe.weights import Holder, shortfall
+from tests.stories import cutoff, lasts, lock, must, ranks, satisfies, starts_at, stays, trip
+from tests.test_cross_check import random_trip
+from tests.test_preferences import with_preferences
+
+ROOT = Path(__file__).resolve().parent.parent
+THREE_TRAVELERS = ROOT / "pages" / "files" / "three-travelers.json"
+
+# Decision 0009: Sam likes live blues, deep-dish pizza and a view. Dinner at the pizzeria runs
+# from 7:00 pm to 8:30 pm, the band on the rooftop from 9:00 pm to 11:00 pm, and the club's
+# show from 8:00 pm to 10:00 pm, so the club fits with neither. The rooftop band is a 7 for
+# blues and its view a 6, the pizzeria a 9 for pizza, and the club a 9 for blues.
+EVENING = ("pizzeria", "rooftop", "club")
+TIMES = {"pizzeria": (19, "PT1H30M"), "rooftop": (21, "PT2H"), "club": (20, "PT2H")}
+DEGREES = [
+    satisfies("pizzeria", "pizza", 9),
+    satisfies("rooftop", "blues", 7),
+    satisfies("rooftop", "view", 6),
+    satisfies("club", "blues", 9),
+]
+P: Who = (("sam",), ("sam",), ())  # the pizzeria and the rooftop
+Q: Who = ((), (), ("sam",))  # the club alone
+
+
+def evening(
+    *decisions: Any,
+    persons: tuple[str, ...] = ("sam",),
+    wants: tuple[Any, ...] | None = None,
+    degrees: tuple[Any, ...] = tuple(DEGREES),
+) -> File:
+    """Sam's evening in one town, with whatever Sam has ranked."""
+    liked = tuple(must(want, likes=("sam",)) for want in ("blues", "pizza", "view"))
+    timed: list[Any] = []
+    for option, (hour, length) in TIMES.items():
+        timed += [starts_at(option, hour), lasts(option, length), cutoff(option, "PT0S")]
+    return trip(
+        list(persons),
+        ["town"],
+        [stays(option, "town") for option in EVENING],
+        [*timed, *degrees],
+        list(decisions),
+        wants=liked if wants is None else wants,
+    )
+
+
+def ranked(file: File) -> Ranked:
+    found = rank(file)
+    assert found is not None
+    return found
+
+
+# Which plans there are.
+
+
+def test_a_plan_works_where_an_itinerary_with_just_those_persons_works() -> None:
+    plans = plans_that_work(evening())
+    # Nothing at all, each OPTION alone, and the pizzeria with the rooftop. The club fits
+    # with neither of the others.
+    assert plans == [
+        ((), (), ()),
+        (("sam",), (), ()),
+        ((), ("sam",), ()),
+        ((), (), ("sam",)),
+        (("sam",), ("sam",), ()),
+    ]
+    # A LOCK puts Sam in the club in every plan.
+    assert plans_that_work(evening(lock("club", "sam"))) == [((), (), ("sam",))]
+
+
+def test_a_plan_has_one_person_or_one_option_less_in_each_smaller_plan() -> None:
+    assert smaller((("sam",), ("sam", "jo"), ())) == [
+        ((), ("sam", "jo"), ()),
+        (("sam",), ("jo",), ()),
+        (("sam",), ("sam",), ()),
+        (("sam",), (), ()),
+    ]
+
+
+def test_a_trip_too_large_to_try_plan_by_plan_says_so() -> None:
+    people = ("sam", *(f"p{number}" for number in range(5)))
+    with pytest.raises(TooLarge):
+        plans_that_work(evening(persons=people))
+
+
+def test_no_plan_is_ranked_where_none_works() -> None:
+    both = evening(lock("club", "sam"), lock("rooftop", "sam"))
+    assert answers.check(both).answer is Answer.INFEASIBLE
+    assert rank(both) is None
+
+
+# What a plan delivers, and how much each WANT weighs.
+
+
+def test_a_plan_delivers_the_best_degree_of_each_want_once() -> None:
+    file = evening()
+    assert delivered(file, P) == {"sam": {"blues": 7, "pizza": 9, "view": 6}}
+    assert delivered(file, Q) == {"sam": {"blues": 9, "pizza": 0, "view": 0}}
+    both: Who = (("sam",), ("sam",), ("sam",))
+    assert delivered(file, both)["sam"]["blues"] == 9
+
+
+def test_a_plan_counts_only_what_it_is_sure_of() -> None:
+    """With no FACT about the view, the rooftop delivers none of it, and all of a dislike."""
+    sure = tuple(each for each in DEGREES if each["satisfies"]["want"] != "view")
+    assert delivered(evening(degrees=sure), P)["sam"]["view"] == 0
+    dislike = (
+        *(must(want, likes=("sam",)) for want in ("blues", "pizza")),
+        must("view", dislikes=("sam",)),
+    )
+    assert delivered(evening(wants=dislike, degrees=sure), P)["sam"]["view"] == 10
+    # Where the FILE states every OPTION that SATISFIES the WANT, the others deliver nothing.
+    closed = (*sure, {"id": "every-view", "complete": {"satisfies": "view"}})
+    assert delivered(evening(wants=dislike, degrees=closed), P)["sam"]["view"] == 0
+
+
+def test_each_person_ranks_what_they_hold_and_the_rest_ties_at_the_bottom() -> None:
+    signs = {"blues": 1, "pizza": 1, "view": 1}
+    assert holders(evening()) == [Holder("sam", (("blues", "pizza", "view"),), signs)]
+    file = evening(ranks("sam", "view"))
+    assert holders(file) == [Holder("sam", (("view",), ("blues", "pizza")), signs)]
+    assert optimizer.unranked(file) == ("sam",)
+    file = evening(ranks("sam", "blues", ("pizza", "view")))
+    assert holders(file) == [Holder("sam", (("blues",), ("pizza", "view")), signs)]
+    assert optimizer.unranked(file) == ()
+    # A dislike weighs below zero, and a PERSON who holds nothing has no ranking.
+    dislike = (must("blues", likes=("sam",)), must("view", dislikes=("sam",)))
+    no_pizza = tuple(each for each in DEGREES if each["satisfies"]["want"] != "pizza")
+    assert holders(evening(persons=("sam", "jo"), wants=dislike, degrees=no_pizza)) == [
+        Holder("sam", (("blues", "view"),), {"blues": 1, "view": -1}),
+        Holder("jo", (), {}),
+    ]
+
+
+# The plan shown first.
+
+
+def test_a_ranking_alone_does_not_settle_the_evening_for_sam() -> None:
+    """Blues first: P is shown first, not for sure. Q beats it by 20 where only blues weighs."""
+    found = ranked(evening(ranks("sam", "blues", "pizza", "view")))
+    assert (found.who, found.sure, found.shortfall) == (P, False, 20)
+    # The middle weights are 61 1/9, 27 7/9 and 11 1/9.
+    middle = Fraction(550, 9) * 7 / 10 + Fraction(250, 9) * 9 / 10 + Fraction(100, 9) * 6 / 10
+    assert found.scores == (("sam", middle),)
+    assert found.total == middle
+    # Five plans work, and none holds anything needless.
+    assert found.plans == 5
+
+
+def test_a_ranking_can_settle_it() -> None:
+    """Pizza first: P is ahead of Q under every set of weights that agrees."""
+    found = ranked(evening(ranks("sam", "pizza", "blues", "view")))
+    assert (found.who, found.sure, found.shortfall) == (P, True, 0)
+
+
+def test_the_plan_shown_first_has_its_itinerary_as_the_compiler_shows_it() -> None:
+    found = ranked(evening(ranks("sam", "blues", "pizza", "view")))
+    assert found.report.answer is Answer.FEASIBLE
+    assert [(step.option, step.persons) for step in found.report.itinerary] == [
+        ("pizzeria", ("sam",)),
+        ("rooftop", ("sam",)),
+    ]
+    # The COMPILER shows the plan in which Sam takes part the fewest times: no plan at all.
+    assert answers.check(evening()).itinerary == ()
+
+
+def test_a_person_who_comes_along_for_nothing_is_never_ranked() -> None:
+    """Jo holds no WANT. A plan with Jo in an OPTION holds something needless."""
+    alone = ranked(evening(ranks("sam", "blues", "pizza", "view")))
+    with_jo = ranked(evening(ranks("sam", "blues", "pizza", "view"), persons=("sam", "jo")))
+    assert with_jo.plans == alone.plans == 5
+    assert with_jo.who == (("sam",), ("sam",), ())
+    assert with_jo.scores == (*alone.scores, ("jo", 0))
+
+
+def test_a_dislike_counts_against_a_plan() -> None:
+    """Sam likes blues and pizza and dislikes heights: the club beats the rooftop."""
+    wants = (
+        *(must(want, likes=("sam",)) for want in ("blues", "pizza")),
+        must("view", dislikes=("sam",)),
+    )
+    low = (*DEGREES, satisfies("pizzeria", "view", 0), satisfies("club", "view", 0))
+    found = ranked(evening(ranks("sam", "view", "blues", "pizza"), wants=wants, degrees=low))
+    # Where heights weigh most, the rooftop scores -60, and the club 0. Where all three weigh
+    # the same, the rooftop with the pizzeria scores 33 1/3 and the club 30. So the club comes
+    # first, and the rooftop can beat it by 3 1/3 at most.
+    assert (found.who, found.sure, found.shortfall) == (Q, False, Fraction(10, 3))
+    # With nothing said of heights at the pizzeria and the club, either might be high up:
+    # only a plan with neither is sure to keep Sam low.
+    found = ranked(evening(ranks("sam", "view", "blues", "pizza"), wants=wants))
+    assert found.who == ((), (), ())
+
+
+def test_the_three_travelers_go_to_the_club() -> None:
+    """The home page: 95, 90 and 45 under weights of 50 each, 230 in all, first for sure."""
+    found = ranked(read(THREE_TRAVELERS))
+    assert found.sure
+    assert found.scores == (("alex", 95), ("sam", 90), ("jo", 45))
+    assert found.total == 230
+    assert found.unranked == ("alex", "sam", "jo")
+    assert [(step.option, step.persons) for step in found.report.itinerary if step.option] == [
+        ("skydeck", ("alex",)),
+        ("dinner-pizzeria", ("alex", "sam")),
+        ("blues-show", ("sam", "jo")),
+    ]
+
+
+# Against what the COMPILER says of each plan.
+
+
+def with_trade_offs(rng: Random, file: File) -> File:
+    """The same FILE with two WANTs more that each PERSON likes or dislikes, and new rankings.
+
+    Each OPTION SATISFIES each new WANT to some degree, or not at all, or the FILE says
+    nothing. Each PERSON ranks the WANTs they hold in some order, with a tie now and then, or
+    leaves some out. So one plan can give a PERSON much of one thing, and another a little of
+    several: their ranking alone does not always settle which is better.
+    """
+    wants = list(file.wants)
+    facts = list(file.facts)
+    people = [person.id for person in file.persons]
+    for name in ("extra-one", "extra-two"):
+        likes = tuple(person for person in people if rng.random() < 0.7)
+        dislikes = tuple(person for person in people if person not in likes and rng.random() < 0.5)
+        if not likes and not dislikes:
+            continue
+        wants.append(Want(name, name, (), likes=likes, dislikes=dislikes))
+        for option in file.options:
+            degree = rng.choice([None, 0, 3, 6, 9, 10])
+            if degree is not None:
+                facts.append(Satisfies(f"{option.id}-gives-{name}", option.id, name, degree))
+    rankings: list[Ranking] = []
+    for person in people:
+        held = [
+            want.id
+            for want in wants
+            if person in (*want.musts, *want.must_nots, *want.likes, *want.dislikes)
+        ]
+        rng.shuffle(held)
+        held = held[: rng.randrange(1, len(held) + 1)] if held else []
+        places: list[tuple[str, ...]] = []
+        for want in held:
+            if places and rng.random() < 0.2:
+                places[-1] = (*places[-1], want)
+            else:
+                places.append((want,))
+        if places:
+            rankings.append(Ranking(f"{person}-ranks", person, tuple(places)))
+    return replace(file, wants=tuple(wants), facts=tuple(facts), rankings=tuple(rankings))
+
+
+def test_the_plan_shown_first_is_one_the_compiler_finds_works() -> None:
+    """On random small TRIPs with likes, dislikes and rankings.
+
+    The OPTIMIZER ranks exactly where the COMPILER answers FEASIBLE. The plan shown first has
+    those PERSONs in those OPTIONs and nobody else, it works in the worst case, and the FILE
+    with a LOCK for each of them is FEASIBLE too. No plan that works has a smaller worst
+    shortfall, and none that comes before it in the order of plans has the same.
+    """
+    rng = Random(20261205)
+    shown = sure = close = 0
+    for number in range(200):
+        plain = random_trip(
+            rng,
+            0.15,
+            ["alex", "sam"],
+            count=3,
+            with_wants=1,
+            must_nots=0.2,
+            whole_sets=0.4,
+            with_ways=0.4 if number % 2 else 0,
+        )
+        file = with_trade_offs(rng, with_preferences(rng, plain))
+        found = rank(file)
+        answer = compiler.check(file).answer
+        assert (found is not None) == (answer is Answer.FEASIBLE)
+        if found is None:
+            continue
+        shown += 1
+        sure += found.sure
+        close += not found.sure
+        itinerary = found.report.itinerary
+        assert broken(file, worst_case(file), itinerary) == []
+        taking_part = tuple(
+            tuple(
+                person.id
+                for person in file.persons
+                if any(step.option == option.id and person.id in step.persons for step in itinerary)
+            )
+            for option in file.options
+        )
+        assert taking_part == found.who
+        locks = [
+            Lock(f"lock-{option.id}", option.id, persons)
+            for option, persons in zip(file.options, found.who, strict=True)
+            if persons
+        ]
+        locked = replace(file, decisions=(*file.decisions, *locks))
+        assert compiler.check(locked).answer is Answer.FEASIBLE
+        asked = holders(file)
+        every = plans_that_work(file)
+        gives = {who: delivered(file, who) for who in every}
+        least = min(shortfall(asked, gives[who], list(gives.values())) for who in every)
+        assert found.shortfall == least
+        assert found.sure == (found.shortfall == 0)
+    # Of the 200 TRIPs, 70 have a plan that works. In 64 the plan shown first is first for
+    # sure, and in 6 another plan could beat it under some weights.
+    assert shown > 60
+    assert sure > 55
+    assert close > 3
