@@ -39,6 +39,9 @@ from agloe.weights import (
 )
 
 MOST_PLANS_TO_TRY = 65_536  # the most choices of who takes part that the OPTIMIZER tries
+# The most OPTIONs that one PERSON can take part in, for the OPTIMIZER to try plan by plan. The
+# reference checker tries the orders of each PERSON's OPTIONs, which grow fast with them.
+MOST_OPTIONS_EACH = 8
 
 # The likes and dislikes of WANTs about the whole ITINERARY that a plan keeps: each a WANT and
 # the PERSON, in the order in which ``whole_preferences`` lists them.
@@ -440,12 +443,25 @@ def plans_that_work(file: File) -> list[Plan]:
     the whole ITINERARY wherever it can, in the order in which "plan order" puts them.
 
     It tries every choice of PERSONs for every OPTION that honors the LOCKs. It raises
-    ``TooLarge`` where there are more than ``MOST_PLANS_TO_TRY`` of them.
+    ``TooLarge`` where there are more than ``MOST_PLANS_TO_TRY`` of them, or where a PERSON
+    can take part in more than ``MOST_OPTIONS_EACH`` OPTIONs.
     """
     world = worst_case(file)
     groups = groups_for_each_option(file, world)
     if prod(len(each) for each in groups) > MOST_PLANS_TO_TRY:
         raise TooLarge("this TRIP has too many plans for the OPTIMIZER to try one by one")
+    most = max(
+        (
+            sum(any(person.id in group for group in each) for each in groups)
+            for person in file.persons
+        ),
+        default=0,
+    )
+    if most > MOST_OPTIONS_EACH:
+        raise TooLarge(
+            "a PERSON of this TRIP can take part in too many OPTIONs for the OPTIMIZER to try"
+            " its plans one by one"
+        )
     known = Routes(file, world)
 
     def kept(who: Who) -> Callable[[Keeps], bool]:

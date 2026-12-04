@@ -324,8 +324,8 @@ def test_a_trip_too_large_for_the_solver_and_with_too_many_plans_is_not_ranked(
     document = trip_document(["sam"], places, visits, facts, [], ways=[way("far", "p1", "p2")])
     path = written(tmp_path, document)
     why = (
-        "the numbers of this TRIP do not fit the solver, and it has too many plans to try"
-        " one by one"
+        "the numbers of this TRIP's model are too large to add up, so the solver cannot rank"
+        " it, and this TRIP has too many plans for the OPTIMIZER to try one by one"
     )
     assert main(["optimize", str(path)]) == 2
     printed = capsys.readouterr()

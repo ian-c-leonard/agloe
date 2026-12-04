@@ -37,6 +37,7 @@ from agloe.reference import (
 )
 from agloe.weights import Holder, middle, shortfall
 from tests.stories import (
+    any_time,
     can,
     cannot,
     cutoff,
@@ -178,6 +179,20 @@ def test_a_trip_too_large_to_try_plan_by_plan_says_so() -> None:
     people = ("sam", *(f"p{number}" for number in range(5)))
     with pytest.raises(TooLarge):
         plans_that_work(evening(persons=people))
+
+
+def test_a_trip_where_a_person_can_take_part_in_too_many_options_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sam can go to three places, at any time. With at most two OPTIONs for a PERSON, that
+    is too many to try the orders of each plan one by one."""
+    visits = [stays(f"visit-{number}", "town") for number in range(3)]
+    times = [any_time(each["id"]) for each in visits]
+    file = load(trip_document(["sam"], ["town"], visits, times, []))
+    assert plans_that_work(file)
+    monkeypatch.setattr(optimizer, "MOST_OPTIONS_EACH", 2)
+    with pytest.raises(TooLarge, match="can take part in too many OPTIONs"):
+        plans_that_work(file)
 
 
 def test_no_plan_is_ranked_where_none_works() -> None:

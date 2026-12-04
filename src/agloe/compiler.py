@@ -255,12 +255,12 @@ def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
     """
     try:
         return _ranked(file, plans)
-    except DoesNotFit:
+    except DoesNotFit as unfit:
         try:
             return optimizer.rank(file, plans)
         except optimizer.TooLarge as problem:
-            why = "the numbers of this TRIP do not fit the solver, and it has too many plans to try"
-            raise optimizer.TooLarge(f"{why} one by one") from problem
+            why = f"{unfit}, so the solver cannot rank it, and {problem}"
+            raise optimizer.TooLarge(why) from problem
 
 
 def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
@@ -401,7 +401,9 @@ class _Ranking:
         # What a SCORE under the middle weights is multiplied by, on top of ``scale``.
         self.middle = lcm(*(len(theirs) for theirs in found if theirs))
         if self.most * self.middle * max(len(self.holders), 1) >= _LARGEST_SCORE:
-            raise DoesNotFit("the rankings of this TRIP need too many shares of a weight")
+            raise DoesNotFit(
+                "the rankings and choices of this TRIP need too many shares of a weight"
+            )
         # For each PERSON, at each corner of the weights that agree with their ranking, what
         # each WANT's DEGREE OF SATISFACTION counts for.
         self.corners: list[list[dict[str, int]]] = []
@@ -3504,7 +3506,7 @@ class _Search:
             why = self.model.validate()
             if not why.startswith(_TOO_MANY_VALUES):
                 raise AssertionError(f"the solver refused the model: {why}")
-            raise DoesNotFit(why)
+            raise DoesNotFit("the numbers of this TRIP's model are too large to add up")
         return solver, status
 
     def _found(self, solver: cp_model.CpSolver, status: object) -> _Choice:
