@@ -378,7 +378,7 @@ Where the plan shown first is not first for sure, some other plan beats it under
 
 ### The plans that come next
 
-The OPTIMIZER ranks the other plans in the same way. Each plan that holds nothing needless has a worst shortfall, against every plan that works. The plans come in the order of their worst shortfalls, the smallest first, and plans with the same worst shortfall come in plan order. The plan shown first comes first.
+The OPTIMIZER ranks the other plans in the same way. Each plan that holds nothing needless has a worst shortfall, against every plan that works. The plans come in the order of their worst shortfalls, the smallest first. Plans with the same worst shortfall come as they do for the plan shown first: the higher total under the middle weights first, then plan order. The plan shown first comes first.
 
 A plan leaves a PERSON far behind where their SCORE under the middle weights is less than half the average of the others' SCOREs, and that average is above 0. Only the PERSONs who hold a WANT, not at 0, count here, on either side: a PERSON who wants nothing of the TRIP is behind nobody. Where the plan shown first leaves somebody far behind, the best plan that leaves nobody far behind is the first plan in the ranking that leaves nobody far behind and gives each PERSON whom the plan shown first leaves far behind a higher SCORE than that plan does. A plan that closes the gap only by giving the others less helps nobody, and it is not that plan.
 
