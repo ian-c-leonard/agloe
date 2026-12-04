@@ -58,7 +58,7 @@ def test_a_want_names_a_person_once_whatever_their_degree() -> None:
         assert refused(held) == ("/wants/0: sam is a holder more than once",)
 
 
-def test_an_end_and_a_limit_can_be_a_like_and_a_want_to_share_cannot() -> None:
+def test_an_end_and_a_limit_can_be_a_like_and_a_want_to_share_a_like_or_a_dislike() -> None:
     limit = at_most(2, "museum", "sam")
     limit["holders"].append({"person": "alex", "degree": "like"})
     assert a_day(*EVERY, wants=(SAM_LIKES_IT, limit)).wants[1].likes == ("alex",)
@@ -74,11 +74,10 @@ def test_an_end_and_a_limit_can_be_a_like_and_a_want_to_share_cannot() -> None:
         "/wants/1/holders/1/degree: 'dislike' is not one of [10, 'like', 0]",
     )
     share = {"id": "share", "name": "share", "itinerary": {"shares_with": ["alex"]}}
-    for degree in ("like", "dislike"):
-        held = {**share, "holders": [{"person": "sam", "degree": degree}]}
-        assert refused(SAM_LIKES_IT, held) == (
-            f"/wants/1/holders/0/degree: '{degree}' is not one of [10, 0, -10]",
-        )
+    held = {**share, "holders": [{"person": "sam", "degree": "like"}]}
+    assert a_day(*EVERY, wants=(SAM_LIKES_IT, held)).wants[1].likes == ("sam",)
+    held = {**share, "holders": [{"person": "sam", "degree": "dislike"}]}
+    assert a_day(*EVERY, wants=(SAM_LIKES_IT, held)).wants[1].dislikes == ("sam",)
     # A WANT to share can still be a must-not.
     never = {**share, "holders": [{"person": "sam", "degree": -10}]}
     assert a_day(*EVERY, wants=(SAM_LIKES_IT, never)).wants[1].must_nots == ("sam",)
@@ -386,10 +385,11 @@ def test_the_page_refuses_likes_that_no_file_states() -> None:
     # A WANT with a limit can be a like, and it is a dislike for nobody.
     assert changed(1, musts=[], likes=["sam"])
     assert not changed(1, dislikes=["alex"])
-    # So can a WANT about where the TRIP ends. A WANT to share is neither.
+    # So can a WANT about where the TRIP ends. A WANT to share can be either.
     assert changed(1, at_most=None, ends_at="town", musts=[], likes=["sam"])
     assert not changed(1, at_most=None, ends_at="town", musts=[], dislikes=["sam"])
-    assert not changed(1, at_most=None, shares_with=["alex"], musts=[], likes=["sam"])
+    assert changed(1, at_most=None, shares_with=["alex"], musts=[], likes=["sam"])
+    assert changed(1, at_most=None, shares_with=["alex"], musts=[], dislikes=["sam"])
 
 
 def test_the_page_is_sent_each_ranking_that_is_undone() -> None:

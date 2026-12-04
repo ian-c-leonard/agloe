@@ -17,14 +17,14 @@ import { whoIsIn } from "./who.js";
 
 /**
  * For whom a WANT is a must, for whom a must-not, a like or a dislike, and who does not mind
- * it: its holders at 0. A dislike is only ever on a WANT that an OPTION delivers, and so is a
- * like, but for a WANT about where the TRIP ends and one that sets a limit.
+ * it: its holders at 0. A WANT about where the TRIP ends and one that sets a limit are a
+ * dislike for nobody.
  * A WANT about where the TRIP ends says what it asks of those for whom it is a must, and who
  * would rather end there: those for whom it is a like. Another WANT can ask other PERSONs to
  * end somewhere else. So does a WANT that sets a limit: it says how many OPTIONs at most, and
  * names the WANT that it counts, as the report does. A WANT to
  * share says with whom those for whom it is a must share a place, and with whom those for whom
- * it is a must-not share none. Where such a WANT asks nothing of anybody, this says what it is
+ * it is a must-not share none, and who would rather share or would rather not. Where such a WANT asks nothing of anybody, this says what it is
  * about, and then who does not mind.
  */
 function holdsOf(want, name, place, called) {
@@ -51,16 +51,23 @@ function holdsOf(want, name, place, called) {
   }
   if (want.shares_with.length) {
     // It can name its own holders, and nobody shares with themselves. So two or more holders
-    // whom it names share with each other, and a holder whom it names alone is left out.
-    const holders = new Set([...want.musts, ...want.must_nots]);
-    const mutual = want.shares_with.filter((id) => holders.has(id));
-    const others = want.shares_with.filter((id) => !holders.has(id));
+    // of one kind whom it names share with each other, and a holder whom it names alone is
+    // left out.
     const people = (ids) => listed(ids.map(name));
-    const whom = mutual.length < 2 ? people(others.length ? others : want.shares_with) : `each other${others.length ? ` and with ${people(others)}` : ""}`;
+    const whomOf = (holders) => {
+      const mutual = want.shares_with.filter((id) => holders.includes(id));
+      const others = want.shares_with.filter((id) => !holders.includes(id));
+      return mutual.length < 2 ? people(others.length ? others : want.shares_with) : `each other${others.length ? ` and with ${people(others)}` : ""}`;
+    };
+    const whom = whomOf([]);
     const asks = [
-      ...(want.musts.length ? [`${listed(want.musts.map(name))} must share a place with ${whom}.`] : []),
-      ...(want.must_nots.length ? [`${listed(want.must_nots.map(name))} must not share a place with ${whom}.`] : []),
-    ];
+      [want.musts, "must share"],
+      [want.must_nots, "must not share"],
+      [want.likes, "would rather share"],
+      [want.dislikes, "would rather not share"],
+    ]
+      .filter(([holders]) => holders.length)
+      .map(([holders, how]) => `${people(holders)} ${how} a place with ${whomOf(holders)}.`);
     if (!asks.length) return `To share a place with ${whom}: ${free}`;
     return after(asks.join(" "));
   }

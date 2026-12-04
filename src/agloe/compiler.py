@@ -72,7 +72,10 @@ type _Choice = tuple[_Who, _Orders, _By | None, _Falls | None, _InOrder | None, 
 # ITINERARY that the rules make of it, where that is more than the model thought.
 # What the rules said of one choice: its orders, the OPTIONs that happen with nobody in them,
 # the open pairs that held, what rules 4 and 5 count for it or None where they refuse it, and
-# the WANTs about the whole ITINERARY that it kept for a PERSON who likes them.
+# the likes and dislikes of WANTs about the whole ITINERARY that it kept.
+# The pairs of PERSONs that WANTs ask to share a place in an OPTION, or not to, each with the
+# condition under which it is asked: none, or one choice of the solver.
+type _Pairs = dict[frozenset[str], list[cp_model.IntVar]]
 type _Learned = tuple[
     _Orders, _Empty, frozenset[tuple[str, str]], int | None, frozenset[tuple[str, str]]
 ]
@@ -244,8 +247,8 @@ def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
     It is the ranking that ``optimizer.rank`` finds by trying every plan, found with the
     solver instead: ``_Ranking`` says how. It gives ``plans`` plans in all. The report on the
     plan shown first is the COMPILER's, for the ITINERARY with those PERSONs in those OPTIONs
-    and nobody else that "Which ITINERARY is shown" puts first, with the limits that the plan
-    keeps for a PERSON who likes them as musts.
+    and nobody else that "Which ITINERARY is shown" puts first, with the likes that the plan
+    keeps as musts and the dislikes it keeps as must-nots.
 
     Where the numbers of a FILE do not fit the solver, ``optimizer.rank`` tries every plan.
     It raises ``optimizer.TooLarge`` where there are too many.
@@ -343,9 +346,10 @@ class _Ranking:
     and only a plan found to rank is checked for something needless. Where it holds
     something, it is left out, and the next is asked for.
 
-    A plan also says which WANTs about the whole ITINERARY that a PERSON likes it keeps, and
-    the model chooses that too: where it keeps one, the WANT is a must for that PERSON. A
-    plan that could keep one more is not ranked. The plan with the same PERSONs that keeps it
+    A plan also says which likes and dislikes of WANTs about the whole ITINERARY it keeps,
+    and the model chooses that too: where it keeps a like, the WANT is a must for that
+    PERSON, and where it keeps a dislike, a must-not. A plan that could keep one more is not
+    ranked. The plan with the same PERSONs that keeps it
     too is beaten by no plan by more, beats every plan by at least as much, has no lower
     total, and comes first in plan order. So a plan that keeps fewer than it could is left out
     in the same way.
@@ -373,8 +377,8 @@ class _Ranking:
         self.file = file
         self.world = _with_the_ways_that_can_start(file, reference.worst_case(file))
         self.holders = optimizer.holders(file)
-        # The WANTs about the whole ITINERARY that a PERSON likes, which a plan may keep.
-        self.liked = optimizer.whole_likes(file)
+        # The likes and dislikes of WANTs about the whole ITINERARY, which a plan may keep.
+        self.liked = optimizer.whole_preferences(file)
         found = [weights.corners_of(holder) for holder in self.holders]
         # Each size of a weight, times ``scale`` / 100, is a whole number.
         self.scale = lcm(
@@ -415,8 +419,8 @@ class _Ranking:
                 if not sign:
                     continue
                 if not want.delivered:
-                    # A WANT about the whole ITINERARY that the PERSON likes delivers 10
-                    # where the plan keeps it: the model says so.
+                    # A like or a dislike of a WANT about the whole ITINERARY delivers what
+                    # the plan keeps of it: the model says so.
                     self.delivers[number, want.id] = 10 if sign > 0 else 0
                     continue
                 unknown = 0 if sign > 0 or file.complete_for(want.id) is not None else 10
@@ -433,6 +437,9 @@ class _Ranking:
         self.learned: list[_Learned] = []
         # The rivals found so far: each PERSON's SCOREs for each plan that beat some plan.
         self.rivals: list[_Scores] = []
+        # For each choice of who takes part that works, what it can keep at most, as
+        # ``optimizer.most_kept`` gives it, once that is worked out.
+        self.maximal: dict[reference.Who, list[optimizer.Keeps]] = {}
 
     def next_plan(
         self, shown: Sequence[optimizer.Plan], fair: Mapping[int, int] | None = None
@@ -516,9 +523,9 @@ class _Ranking:
 
     def _needless(self, plan: optimizer.Plan) -> bool:
         """Whether a plan that works holds something needless, as ``optimizer.needless`` says,
-        or could keep one more WANT about the whole ITINERARY that a PERSON likes."""
+        or could keep one more like or dislike of a WANT about the whole ITINERARY."""
         who, keeps = plan
-        if any(pair not in keeps and self._keeps(who, (*keeps, pair)) for pair in self.liked):
+        if set(keeps) not in [set(each) for each in self._most_kept(who)]:
             return True
         mine = self._scored(plan)
 
@@ -539,9 +546,12 @@ class _Ranking:
         return False
 
     def _most_kept(self, who: reference.Who) -> list[optimizer.Keeps]:
-        """The WANTs that these PERSONs in these OPTIONs can keep for a PERSON who likes them,
+        """The likes and dislikes that these PERSONs in these OPTIONs can keep,
         as ``optimizer.most_kept`` gives them."""
-        return optimizer.most_kept(self.file, lambda keeps: self._keeps(who, keeps))
+        if who not in self.maximal:
+            kept = optimizer.most_kept(self.file, lambda keeps: self._keeps(who, keeps))
+            self.maximal[who] = kept
+        return self.maximal[who]
 
     def _keeps(self, who: reference.Who, keeps: optimizer.Keeps) -> bool:
         """Whether these PERSONs in these OPTIONs work, with these WANTs as musts."""
@@ -568,7 +578,9 @@ class _Ranking:
         for (number, want), delivers in self.delivers.items():
             keep = search.keep.get((want, self.holders[number].person))
             if keep is not None:
-                got[number, want] = 10 * keep
+                # A like kept delivers 10, and a dislike kept delivers nothing.
+                liked = self.holders[number].signs[want] > 0
+                got[number, want] = 10 * keep if liked else 10 - 10 * keep
                 continue
             if isinstance(delivers, int):
                 got[number, want] = delivers
@@ -594,6 +606,7 @@ class _Ranking:
             for number, theirs in enumerate(self.corners)
         ]
         self._take_nothing_for_nothing(search)
+        self._keep_the_most(search)
         persons = [person.id for person in self.file.persons]
         for who, keeps in left_out:
             same = [
@@ -608,6 +621,29 @@ class _Ranking:
         if fair is not None:
             self._leave_nobody_far_behind(model, sums, fair)
         return search, sums
+
+    def _keep_the_most(self, search: _Search) -> None:
+        """Each choice of who takes part whose most kept is known keeps one of those sets.
+
+        A plan that could keep one more like or dislike is not ranked. Without this, the
+        model could offer each smaller set of one choice of who takes part, one at a time.
+        """
+        model, takes = search.model, search.takes
+        persons = [person.id for person in self.file.persons]
+        for who, sets in self.maximal.items():
+            if not sets or not search.keep:
+                continue
+            same = [
+                takes[number][index] if person in there else takes[number][index].negated()
+                for index, there in enumerate(who)
+                for number, person in enumerate(persons)
+            ]
+            ways = [model.new_bool_var(f"keeps set {place}") for place in range(len(sets))]
+            # Where these PERSONs are in these OPTIONs, one of the sets is kept.
+            model.add_bool_or([*(each.negated() for each in same), *ways])
+            for way, kept in zip(ways, sets, strict=True):
+                for pair, keep in search.keep.items():
+                    model.add_implication(way, keep if pair in kept else keep.negated())
 
     def _take_nothing_for_nothing(self, search: _Search) -> None:
         """No PERSON stays somewhere only for what it delivers, where it delivers nothing more.
@@ -1060,9 +1096,9 @@ class _Search:
         ``open_pairs`` are left to the solver: each an OPTION and a WANT, and whether the
         OPTION SATISFIES the WANT. The world must say that they do not. ``plain`` says that
         the model is for the plain question whether anything works, with nothing to make
-        smaller. ``keeping`` holds WANTs about the whole ITINERARY that a PERSON likes, each
-        a WANT and the PERSON: the solver chooses whether to keep each, and where it does, the
-        WANT is a must for them.
+        smaller. ``keeping`` holds likes and dislikes of WANTs about the whole ITINERARY,
+        each a WANT and the PERSON: the solver chooses whether to keep each, and where it
+        does, the WANT is a must for them, or a must-not for a dislike.
 
         The model says what the rules say, with one exception: ``_place_the_objects`` can
         count less against a cap than the rules do, and then ``counts_less`` says so. A
@@ -1089,12 +1125,15 @@ class _Search:
             pair: self.model.new_bool_var(f"{pair[0]} satisfies {pair[1]}") for pair in open_pairs
         }
         self.turned_out: frozenset[tuple[str, str]] = frozenset()
-        # The choice for each WANT about the whole ITINERARY that a PERSON likes, whether it
-        # is kept, and those kept in the last answer.
+        # The choice for each like and dislike of a WANT about the whole ITINERARY, whether
+        # it is kept, and those kept in the last answer.
         self.keep = {
             pair: self.model.new_bool_var(f"keeps {pair[0]} for {pair[1]}") for pair in keeping
         }
         self.kept: frozenset[tuple[str, str]] = frozenset()
+        # For each OPTION, by position, the pairs that the WANTs ask to share a place there or
+        # not to, once ``_asked_to_share`` has worked them out.
+        self._pairs: dict[int, tuple[_Pairs, _Pairs]] = {}
         # For each OPTION that a limit for each day counts, the choice of its day.
         self._days: dict[int, list[tuple[int, cp_model.IntVar]]] = {}
         self._read_the_world()
@@ -2513,11 +2552,13 @@ class _Search:
         # No place of the OPTION's other OFFERs can hold two of them, so two whom a WANT asks
         # to share a place take one of an OFFER for several OPTIONs where both take part.
         self._share_held(index, without)
-        together, _ = self.file.sharing(option.id)
+        together, _ = self._asked_to_share(index)
         for first, second in combinations(without, 2):
-            if frozenset((people[first].id, people[second].id)) in together:
+            when = together.get(frozenset((people[first].id, people[second].id)))
+            if when is not None:
                 shared = self.uses.get((first, index), {}).values()
-                model.add(self.takes[first][index] + self.takes[second][index] - 1 <= sum(shared))
+                both = self.takes[first][index] + self.takes[second][index]
+                _when(model.add(both - 1 <= sum(shared)), *when)
         alone = {offer.id for offer in singles}
         pairs = {
             number: [
@@ -2580,6 +2621,52 @@ class _Search:
             if len(taken[offer.id]) > offer.places:
                 model.add(sum(taken[offer.id]) <= offer.places)
 
+    def _asked_to_share(self, index: int) -> tuple[_Pairs, _Pairs]:
+        """The pairs of PERSONs that the WANTs ask to share a place in this OPTION, and those
+        they ask not to, as ``File.sharing`` gives them, each with when it is asked: always,
+        which is no condition, or where the solver keeps a like or a dislike that asks it.
+
+        A like kept asks as a must does, and a dislike kept as a must-not does. Where several
+        ask one pair, it is asked where any of them is.
+        """
+        if index in self._pairs:
+            return self._pairs[index]
+        option = self.file.options[index].id
+        several = any(each.holds > 1 for each in self.file.offers_stated(option))
+        found: tuple[dict[frozenset[str], list[list[cp_model.IntVar]]], ...] = ({}, {})
+        for want in self.file.wants:
+            for side, holders in enumerate(
+                ((*want.musts, *want.likes), (*want.must_nots, *want.dislikes))
+            ):
+                for holder in holders if want.shares_with else ():
+                    when = self._kept_when(want, holder)
+                    if when is None or (side == 0 and not several):
+                        continue
+                    for other in want.shares_with:
+                        if other != holder:
+                            found[side].setdefault(frozenset((holder, other)), []).append(when)
+        together, apart = (
+            {
+                pair: self._any_of(f"{sorted(pair)} {side} in {option}", whens)
+                for pair, whens in asked.items()
+            }
+            for side, asked in zip(("together", "apart"), found, strict=True)
+        )
+        self._pairs[index] = together, apart
+        return together, apart
+
+    def _any_of(
+        self, name: str, whens: Sequence[Sequence[cp_model.IntVar]]
+    ) -> list[cp_model.IntVar]:
+        """The condition that holds where any of these does: none where one is no condition."""
+        if any(not when for when in whens):
+            return []
+        if len(whens) == 1:
+            return list(whens[0])
+        either = self.model.new_bool_var(name)
+        self.model.add_max_equality(either, [keep for when in whens for keep in when])
+        return [either]
+
     def _share_held(self, index: int, without: Sequence[int]) -> None:
         """What the WANTs to share ask of the PERSONs who take a place here that they hold.
 
@@ -2590,21 +2677,22 @@ class _Search:
         not to share never both take one.
         """
         model, people = self.model, self.file.persons
-        together, apart = self.file.sharing(self.file.options[index].id)
+        together, apart = self._asked_to_share(index)
         for first, second in permutations(without, 2):
             pair = frozenset((people[first].id, people[second].id))
             mine = self.uses.get((first, index), {})
             theirs = self.uses.get((second, index), {})
             takes = self.takes[second][index]
-            if pair in together:
+            if (when := together.get(pair)) is not None:
                 if (first, index) in self.held_here:
-                    model.add(self.held_here[first, index] - sum(mine.values()) + takes <= 1)
+                    alone = self.held_here[first, index] - sum(mine.values())
+                    _when(model.add(alone + takes <= 1), *when)
                 for place, use in mine.items():
-                    model.add(use + takes - 1 <= theirs.get(place, 0))
-            if pair in apart and first < second:
+                    _when(model.add(use + takes - 1 <= theirs.get(place, 0)), *when)
+            if (when := apart.get(pair)) is not None and first < second:
                 for place, use in mine.items():
                     if place in theirs:
-                        model.add(use + theirs[place] <= 1)
+                        _when(model.add(use + theirs[place] <= 1), *when)
 
     def _share_places(self, index: int, without: Sequence[int]) -> None:
         """``_share_out`` for an OPTION with an OFFER whose places hold several PERSONs.
@@ -2626,7 +2714,7 @@ class _Search:
             for number in without
             if (number, index) in self.held_here
         }
-        together, apart = self.file.sharing(option.id)
+        together, apart = self._asked_to_share(index)
         self._share_held(index, without)
         own = {
             number: set(reference.pairs_to_pay(self.file, world, option.id, people[number].id))
@@ -2653,11 +2741,13 @@ class _Search:
                 # take a place, and two whom it asks not to are never both in it.
                 for first, second in combinations(without, 2):
                     pair = frozenset((people[first].id, people[second].id))
-                    if pair in together:
-                        model.add(inside[first] + self.takes[second][index] - 1 <= inside[second])
-                        model.add(inside[second] + self.takes[first][index] - 1 <= inside[first])
-                    if pair in apart:
-                        model.add(inside[first] + inside[second] <= 1)
+                    if (when := together.get(pair)) is not None:
+                        joins = self.takes[second][index] - 1
+                        _when(model.add(inside[first] + joins <= inside[second]), *when)
+                        joins = self.takes[first][index] - 1
+                        _when(model.add(inside[second] + joins <= inside[first]), *when)
+                    if (when := apart.get(pair)) is not None:
+                        _when(model.add(inside[first] + inside[second] <= 1), *when)
                 able = sorted(
                     {pair for number in without for pair in own[number] if pair[0] == offer.id},
                     key=lambda pair: (pair[1] or "", pair[2] or ("", "")),
@@ -2808,8 +2898,9 @@ class _Search:
     def _kept_when(self, want: Want, person: str) -> list[cp_model.IntVar] | None:
         """When the model keeps this WANT about the whole ITINERARY for this PERSON: always,
         where it is a must for them, which is no condition, where the solver chooses to keep
-        it for them, or never, which is None."""
-        if person in want.musts:
+        it for them, or never, which is None. A WANT to share can be a must-not, and the model
+        keeps a dislike of it as one."""
+        if person in want.musts or person in want.must_nots:
             return []
         keep = self.keep.get((want.id, person))
         return None if keep is None else [keep]
@@ -3251,17 +3342,11 @@ class _Search:
             when = None if want.ends_at is None else self._kept_when(want, person)
             if want.ends_at is not None and when is not None:
                 kept.setdefault(want.ends_at, []).append(when)
-        asked: list[tuple[str, list[cp_model.IntVar]]] = []
-        for there, whens in kept.items():
-            if [] in whens:
-                asked.append((there, []))
-            elif len(whens) == 1:
-                asked.append((there, whens[0]))
-            else:
-                # The path ends there where the solver keeps any of those WANTs.
-                bound = model.new_bool_var(f"{person} ends at {there}")
-                model.add_max_equality(bound, [keep for when in whens for keep in when])
-                asked.append((there, [bound]))
+        # The path ends there where the solver keeps any of those WANTs.
+        asked = [
+            (there, self._any_of(f"{person} ends at {there}", whens))
+            for there, whens in kept.items()
+        ]
         for (_, one), (_, other) in combinations(asked, 2):
             model.add_bool_or([each.negated() for each in (*one, *other)])
         return asked
@@ -3370,8 +3455,8 @@ class _Search:
     def _found(self, solver: cp_model.CpSolver, status: object) -> _Choice:
         """The choice of PERSONs and orders in the answer the solver gave.
 
-        The WANTs about the whole ITINERARY that it keeps for a PERSON who likes them go
-        into ``kept``.
+        The likes and dislikes of WANTs about the whole ITINERARY that it keeps go into
+        ``kept``.
         """
         if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             raise AssertionError("the solver stopped early")
@@ -3486,8 +3571,8 @@ class _Search:
         PERSONs take part fewer times first, then fewer OPTIONs have somebody in them, then
         the OPTIONs listed first in the FILE, and then, going through those OPTIONs in the
         FILE's order, the PERSONs listed first in it. Each is made least in turn, and fixed.
-        That fixes who takes part in which OPTION. Then each WANT about the whole ITINERARY
-        that a PERSON likes is kept where it can be, in the order of ``keeping``. The orders
+        That fixes who takes part in which OPTION. Then each like and dislike of a WANT about
+        the whole ITINERARY is kept where it can be, in the order of ``keeping``. The orders
         and WAYs of the choice are any that the model allows.
         """
         model, file = self.model, self.file
