@@ -7,3 +7,13 @@ These FACTs, WANTs and DECISIONs rule out every plan by themselves. Take any one
   every-deep-dish-place: the FILE states every OPTION that SATISFIES deep-dish pizza: Dinner at the deep-dish place
   deep-dish: deep-dish pizza is a must for Alex
   lock-show: Alex takes part in Blues show
+
+Ways left to deliver each WANT that somebody must have or likes:
+  deep-dish pizza: Dinner at the deep-dish place. The FILE says that these are all (every-deep-dish-place).
+
+Ways left to travel straight from one PLACE to another:
+  From River North to the blues club: the WAY "the walk between River North and the blues club". Nobody has said that these are all.
+  From the blues club to River North: the WAY "the walk between River North and the blues club". Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Blues show: 0 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.

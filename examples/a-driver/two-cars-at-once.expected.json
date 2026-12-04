@@ -11,5 +11,30 @@
     "jo-does-not-drive-manual",
     "lock-drive-out",
     "lock-second-car"
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "hotel",
+        "destination": "dunes",
+        "options": [
+          "drive-out",
+          "second-car"
+        ],
+        "ways": [],
+        "complete": []
+      },
+      {
+        "origin": "dunes",
+        "destination": "hotel",
+        "options": [
+          "drive-back"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": []
+  }
 }

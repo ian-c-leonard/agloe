@@ -9,5 +9,49 @@
         "at_most": null
       }
     ]
-  ]
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "view",
+        "options": [
+          "skydeck"
+        ],
+        "might": [
+          "lunch"
+        ],
+        "complete": null
+      }
+    ],
+    "travel": [
+      {
+        "origin": "willis-tower",
+        "destination": "rooftop",
+        "options": [],
+        "ways": [
+          "walk-from-tower"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "rooftop",
+        "destination": "willis-tower",
+        "options": [],
+        "ways": [
+          "walk-from-tower"
+        ],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "skydeck",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }

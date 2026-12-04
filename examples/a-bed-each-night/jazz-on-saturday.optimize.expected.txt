@@ -55,3 +55,10 @@ The plan relies on these FACTs and DECISIONs:
   boat-has-cabins: The night boat to the island SATISFIES a bed each night, 7 out of 10
   trip-start: the TRIP starts at 12:00 pm on Friday 14 May 2027
   trip-end: the TRIP ends at 2:00 pm on Monday 17 May 2027
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a bed each night: Friday night at the inn, The night boat to the island and Sunday night at the cottage. The FILE says that these are all (every-bed).
+  live jazz: Jazz until dawn. The FILE says that these are all (every-jazz).
+
+Ways left to travel straight from one PLACE to another:
+  From the city to the island: The night boat to the island. Nobody has said that these are all.

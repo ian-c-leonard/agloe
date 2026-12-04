@@ -7,5 +7,25 @@
   ],
   "caps": [],
   "payments": [],
-  "not_stated": []
+  "not_stated": [],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "friday-night",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": "friday-rooms"
+      },
+      {
+        "option": "saturday-night",
+        "places": 0,
+        "booked": [],
+        "complete": "saturday-rooms"
+      }
+    ]
+  }
 }

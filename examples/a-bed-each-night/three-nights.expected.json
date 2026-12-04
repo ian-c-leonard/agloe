@@ -2,5 +2,32 @@
   "answer": "FEASIBLE",
   "itinerary": [],
   "relies_on": [],
-  "robust": true
+  "robust": true,
+  "ways_left": {
+    "wants": [
+      {
+        "want": "bed",
+        "options": [
+          "inn-friday",
+          "cottage-sunday"
+        ],
+        "might": [
+          "night-boat"
+        ],
+        "complete": null
+      }
+    ],
+    "travel": [
+      {
+        "origin": "city",
+        "destination": "island",
+        "options": [
+          "night-boat"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": []
+  }
 }

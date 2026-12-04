@@ -29,6 +29,7 @@ from agloe.reference import (
 )
 from tests.stories import (
     Document,
+    before_ways_left,
     cutoff,
     lasts,
     lock,
@@ -334,7 +335,7 @@ def test_unknown_facts_about_a_want_held_both_ways_come_in_the_order_of_the_rule
 def test_the_report_puts_a_must_not_in_words() -> None:
     file = both_on_the_rooftop(satisfies("rooftop", "view", 4))
     found = checked(file)
-    assert report.as_text(file, found).splitlines()[2:] == [
+    assert before_ways_left(report.as_text(file, found)).splitlines()[2:] == [
         "These FACTs, WANTs and DECISIONs rule out every plan by themselves. Take any one away"
         " and they no longer do. A FACT that is taken away leaves what it said unknown."
         " Times are in America/Chicago.",
@@ -348,7 +349,7 @@ def test_the_report_puts_a_must_not_in_words() -> None:
 def test_the_report_says_which_option_would_have_to_not_satisfy_the_want() -> None:
     file = a_morning_later()
     found = checked(file)
-    assert report.as_text(file, found).splitlines()[2:] == [
+    assert before_ways_left(report.as_text(file, found)).splitlines()[2:] == [
         "The trip works if lunch does not SATISFY view."
     ]
     assert report.as_json(file, found)["missing"] == [

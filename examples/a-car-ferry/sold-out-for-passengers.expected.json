@@ -5,5 +5,29 @@
     "ferry-tickets",
     "the-ferry-is-sold-out",
     "lock-ferry"
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "milwaukee",
+        "destination": "muskegon",
+        "options": [
+          "ferry"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "ferry",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": "the-ferry-is-sold-out"
+      }
+    ]
+  }
 }

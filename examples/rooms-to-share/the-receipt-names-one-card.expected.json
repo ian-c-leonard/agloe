@@ -83,5 +83,21 @@
         "EUR"
       ]
     }
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "night",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam",
+          "jo"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }

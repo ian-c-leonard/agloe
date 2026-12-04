@@ -49,5 +49,47 @@
     "view",
     "lock-lunch"
   ],
-  "robust": true
+  "robust": true,
+  "ways_left": {
+    "wants": [
+      {
+        "want": "view",
+        "options": [
+          "skydeck"
+        ],
+        "might": [],
+        "complete": null
+      }
+    ],
+    "travel": [
+      {
+        "origin": "willis-tower",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-from-tower"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "park",
+        "destination": "willis-tower",
+        "options": [],
+        "ways": [
+          "walk-from-tower"
+        ],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "skydeck",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }

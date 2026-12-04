@@ -9,3 +9,13 @@ These FACTs, WANTs and DECISIONs rule out every plan by themselves. Take any one
   ending-in-denver: ending the trip in Denver is a must for Alex and Sam: to end the TRIP at Denver
   trip-end: the TRIP ends at 7:30 pm on Saturday 15 May 2027
   lock-visit: Alex and Sam take part in Museum visit
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Art Institute: the WAY "the walk between the hotel and the Art Institute". Nobody has said that these are all.
+  From the Art Institute to the hotel: the WAY "the walk between the hotel and the Art Institute". Nobody has said that these are all.
+  From the Art Institute to O'Hare: Blue Line to O'Hare. Nobody has said that these are all.
+  From O'Hare to Denver: Flight home. The FILE says that these are all, for the starting times that every-way-to-denver covers.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.

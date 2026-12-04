@@ -4,3 +4,6 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   tour-needs-swimmers: Kayak tour requires swimming of each PERSON who takes part
   jo-does-not-swim: Jo does not have the CAPABILITY swimming
   lock-kayak-tour: Alex, Sam and Jo take part in Kayak tour
+
+Rights left to each OPTION that needs one:
+  Kayak tour: 0 places on offer, and a BOOKING for Alex, Sam and Jo. Nobody has said that there is no other right.

@@ -31,3 +31,13 @@ The plan relies on these FACTs and DECISIONs:
 Where each OBJECT is:
   the bags: with Alex when the TRIP starts
     Flight home requires the bags. Just before it starts: with Alex.
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Art Institute: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that every-way covers.
+  From the Art Institute to the hotel: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that every-way covers.
+  From the Art Institute to O'Hare: the WAY the Blue Line to O'Hare. The FILE says that these are all, for the starting times that every-way covers.
+  From O'Hare to Denver: Flight home. The FILE says that these are all, for the starting times that every-way covers.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. The FILE says that there is no other right (every-museum-ticket).
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. The FILE says that there is no other right (every-flight-ticket).

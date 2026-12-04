@@ -4,3 +4,7 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   saturday-needs-a-room: people need a right to take part in Saturday night at the hotel
   saturday-rooms: the FILE lists every right for a PERSON to take part in Saturday night at the hotel: nobody on the trip holds another or can get one
   lock-saturday: Alex takes part in Saturday night at the hotel
+
+Rights left to each OPTION that needs one:
+  Friday night at the hotel: 0 places on offer, and a BOOKING for Alex. The FILE says that there is no other right (friday-rooms).
+  Saturday night at the hotel: 0 places on offer. The FILE says that there is no other right (saturday-rooms).

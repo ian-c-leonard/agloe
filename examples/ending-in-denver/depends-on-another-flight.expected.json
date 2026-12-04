@@ -25,5 +25,66 @@
         "at_most": "PT3H30M"
       }
     ]
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "hotel",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "walk"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "art-institute",
+        "destination": "hotel",
+        "options": [],
+        "ways": [
+          "walk"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "art-institute",
+        "destination": "ohare",
+        "options": [
+          "blue-line"
+        ],
+        "ways": [],
+        "complete": []
+      },
+      {
+        "origin": "ohare",
+        "destination": "denver",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "museum-visit",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      },
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }

@@ -6,3 +6,8 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   rooftop-time: Rooftop band starts at 9:00 pm on Saturday 15 May 2027
   lock-dinner: Sam takes part in Dinner at the deep-dish place
   lock-rooftop: Sam takes part in Rooftop band
+
+Ways left to deliver each WANT that somebody must have or likes:
+  live blues: Rooftop band and Show at the blues bar. The FILE says that these are all (every-blues).
+  deep-dish pizza: Dinner at the deep-dish place. The FILE says that these are all (every-deep-dish).
+  a view of the skyline: Rooftop band. The FILE says that these are all (every-view).

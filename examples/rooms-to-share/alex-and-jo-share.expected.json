@@ -64,5 +64,17 @@
         "to_buy_at_most_if_needed": "0"
       }
     ]
+  },
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "night",
+        "places": 4,
+        "booked": [],
+        "complete": "no-other-room"
+      }
+    ]
   }
 }

@@ -21,3 +21,7 @@ The plan relies on these FACTs and DECISIONs:
 Who meets the requirements:
   Drive to the dunes requires driving a manual car of one PERSON. Sam meets that requirement.
   Drive back to the hotel requires driving a manual car of one PERSON. Sam meets that requirement.
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Indiana Dunes: Drive to the dunes. Nobody has said that these are all.
+  From the Indiana Dunes to the hotel: Drive back to the hotel. Nobody has said that these are all.

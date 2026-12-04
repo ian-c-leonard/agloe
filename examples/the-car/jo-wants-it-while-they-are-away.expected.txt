@@ -9,3 +9,6 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   everything-that-moves-the-car: the FILE states every OPTION that hands over, keeps or carries the car: Drive to the dunes
   lock-drive-out: Alex and Sam take part in Drive to the dunes
   lock-errand: Jo takes part in Jo's errand
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Indiana Dunes: Drive to the dunes. Nobody has said that these are all.

@@ -15,3 +15,6 @@ The plan relies on these FACTs and DECISIONs:
 
 Who meets the requirements:
   The FILE does not say whether Kayak tour requires swimming. Alex, Sam and Jo have that CAPABILITY, so the plan holds if it does.
+
+Rights left to each OPTION that needs one:
+  Kayak tour: 0 places on offer, and a BOOKING for Alex, Sam and Jo. Nobody has said that there is no other right.

@@ -3,3 +3,9 @@ UNDETERMINED: the FILE does not say enough to tell.
 The trip works if Car ferry to Muskegon needs no right for the car.
 
 If Car ferry to Muskegon does need a right for the car, a BOOKING for it that covers the car is enough instead.
+
+Ways left to travel straight from one PLACE to another:
+  From the ferry terminal in Milwaukee to Muskegon: Car ferry to Muskegon. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Car ferry to Muskegon: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.

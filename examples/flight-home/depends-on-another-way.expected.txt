@@ -3,3 +3,11 @@ UNDETERMINED: the FILE does not say enough to tell.
 The trip works if there are other WAYs from the Art Institute to O'Hare that take 45 min or less.
 
 Other WAYs help only if they can be taken when the plan needs them, with a right where they need one.
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to O'Hare: Blue Line to O'Hare. Nobody has said that these are all.
+  From O'Hare to home: Flight home. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.

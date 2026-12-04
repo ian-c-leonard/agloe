@@ -18,7 +18,7 @@ from agloe.answers import (
     with_no_terms,
 )
 from agloe.file import Booking, FileError, Money, Now, Term, instant, load, written
-from tests.stories import EXAMPLES, Document, lasts, lock, named, starts_at, stays
+from tests.stories import EXAMPLES, Document, before_ways_left, lasts, lock, named, starts_at, stays
 
 type Costs = list[tuple[str, str]]
 
@@ -90,8 +90,9 @@ def problems(document: Document) -> str:
 
 
 def words(document: Document) -> str:
+    """The report in words, up to the ways left."""
     file = load(document)
-    return report.as_text(file, check(file))
+    return before_ways_left(report.as_text(file, check(file)))
 
 
 def as_json(document: Document) -> dict[str, Any]:
@@ -544,7 +545,7 @@ def test_a_file_with_no_time_now_and_no_terms_has_the_report_it_had() -> None:
     assert "DEADLINE" not in words(document)
     assert "time now" not in words(document)
     assert "cancelling" not in words(document)
-    assert set(as_json(document)) == {"answer", "itinerary", "relies_on", "robust"}
+    assert set(as_json(document)) == {"answer", "itinerary", "relies_on", "robust", "ways_left"}
 
 
 def test_the_time_now_and_the_terms_change_no_answer_and_no_evidence() -> None:

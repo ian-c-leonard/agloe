@@ -117,5 +117,30 @@
         "to_buy_at_most_if_needed": "0"
       }
     ]
+  },
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "milwaukee",
+        "destination": "muskegon",
+        "options": [
+          "ferry"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "ferry",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
   }
 }

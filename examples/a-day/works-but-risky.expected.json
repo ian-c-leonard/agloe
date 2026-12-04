@@ -134,5 +134,100 @@
       ],
       "late": "PT30M"
     }
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "hotel",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "walk-to-museum"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "art-institute",
+        "destination": "hotel",
+        "options": [],
+        "ways": [
+          "walk-to-museum"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "art-institute",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-to-park"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "park",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "walk-to-park"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "park",
+        "destination": "dock",
+        "options": [],
+        "ways": [
+          "walk-to-dock"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "dock",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-to-dock"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "dock",
+        "destination": "river-north",
+        "options": [],
+        "ways": [
+          "walk-to-dinner"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "river-north",
+        "destination": "dock",
+        "options": [],
+        "ways": [
+          "walk-to-dinner"
+        ],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "museum",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      },
+      {
+        "option": "boat-tour",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }

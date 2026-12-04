@@ -12,6 +12,7 @@ from agloe.answers import Answer
 from agloe.file import Booking, File, FileError, Money, Payment, load
 from tests.stories import (
     Document,
+    before_ways_left,
     booking,
     budget,
     cutoff,
@@ -53,7 +54,8 @@ def a_tour_and_a_talk(*more: Document, budgets: Sequence[Document] | None = None
 
 
 def in_words(file: File) -> list[str]:
-    return report.as_text(file, checked(file)).splitlines()
+    """The report in words, up to the ways left."""
+    return before_ways_left(report.as_text(file, checked(file))).splitlines()
 
 
 def problems(*facts: Document) -> str:
@@ -253,7 +255,9 @@ def test_the_sums_do_not_depend_on_the_decimal_settings_of_the_caller() -> None:
         ["alex", "sam"], ["dock"], options, facts, [lock("tour", "alex", "sam")], rights=True
     )
     usual = report.as_text(file, checked(file))
-    assert usual.splitlines()[-1] == "  USD: 1999999999999.9998 still to buy (tour-offer)"
+    assert before_ways_left(usual).splitlines()[-1] == (
+        "  USD: 1999999999999.9998 still to buy (tour-offer)"
+    )
     with localcontext() as settings:
         settings.prec = 16
         assert report.as_text(file, checked(file)) == usual

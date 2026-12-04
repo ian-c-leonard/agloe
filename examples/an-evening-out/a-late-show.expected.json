@@ -2,5 +2,38 @@
   "answer": "FEASIBLE",
   "itinerary": [],
   "relies_on": [],
-  "robust": true
+  "robust": true,
+  "ways_left": {
+    "wants": [
+      {
+        "want": "blues",
+        "options": [
+          "rooftop-band",
+          "blues-bar"
+        ],
+        "might": [
+          "late-show"
+        ],
+        "complete": null
+      },
+      {
+        "want": "deep-dish",
+        "options": [
+          "dinner-pizzeria"
+        ],
+        "might": [],
+        "complete": "every-deep-dish"
+      },
+      {
+        "want": "view",
+        "options": [
+          "rooftop-band"
+        ],
+        "might": [],
+        "complete": "every-view"
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
 }

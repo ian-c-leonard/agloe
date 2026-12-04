@@ -106,6 +106,19 @@ def stated_of(asked: dict[str, Any]) -> dict[str, Any]:
     return stated
 
 
+WAYS_LEFT = (
+    "Ways left to deliver each WANT that somebody must have or likes:",
+    "Ways left to travel straight from one PLACE to another:",
+    "Rights left to each OPTION that needs one:",
+)
+
+
+def up_to_the_ways(found: list[Line]) -> list[Line]:
+    """The lines of a report before the ways left, which are tied by themselves."""
+    at = next((n for n, line in enumerate(found) if line["text"] in WAYS_LEFT), len(found))
+    return found[:at]
+
+
 def lines_of(asked: list[dict[str, Any]]) -> list[list[Line]]:
     """The lines of each report, by the page's own code."""
     done = subprocess.run(
@@ -300,7 +313,7 @@ def test_a_line_that_says_who_buys_a_place_is_tied_to_the_offer() -> None:
     # A warning about something else names no OFFER.
     (late,) = lines_of([asked_of(EXAMPLES / "flight-home" / "works-but-risky.json")])
     assert any(line["warns"] for line in late)
-    assert all(line["about"] == [] for line in late)
+    assert all(line["about"] == [] for line in up_to_the_ways(late))
 
 
 def bet_lines(found: list[Line]) -> list[Line]:
@@ -977,14 +990,14 @@ def test_the_line_about_bookings_that_state_no_payment_is_tied_to_each_of_them(
     asked = asked_of(path)
     assert asked["report"]["money"]["not_stated"] == ["sam-skydeck-ticket"]
     (found,) = lines_of([asked])
-    (unstated,) = [line for line in found if line["about"]]
+    (unstated,) = [line for line in up_to_the_ways(found) if line["about"]]
     assert unstated["text"] == "  No payment is stated for sam-skydeck-ticket."
     assert unstated["about"] == ["booking:sam-skydeck-ticket"]
     # A report that names other BOOKINGs than the line does ties it to none.
     for not_stated in (["alex-skydeck-ticket"], [], "sam-skydeck-ticket"):
         money = {**asked["report"]["money"], "not_stated": not_stated}
         (other,) = lines_of([{**asked, "report": {**asked["report"], "money": money}}])
-        assert all(line["about"] == [] for line in other)
+        assert all(line["about"] == [] for line in up_to_the_ways(other))
 
 
 def test_the_lines_about_cancelling_are_tied_to_their_bookings(tmp_path: Path) -> None:
@@ -992,7 +1005,11 @@ def test_the_lines_about_cancelling_are_tied_to_their_bookings(tmp_path: Path) -
 
     def about(asked: dict[str, Any]) -> dict[str, list[str]]:
         (found,) = lines_of([asked])
-        return {line["text"].strip()[:60]: line["about"] for line in found if line["about"]}
+        return {
+            line["text"].strip()[:60]: line["about"]
+            for line in up_to_the_ways(found)
+            if line["about"]
+        }
 
     start = "a term for cancelling room, the BOO"
     steps = asked_of(EXAMPLES / "the-room" / "in-steps.json")
@@ -1081,7 +1098,11 @@ def test_the_lines_about_changing_are_tied_to_their_bookings(tmp_path: Path) -> 
 
     def tied(asked: dict[str, Any]) -> list[tuple[str, list[str]]]:
         (found,) = lines_of([asked])
-        return [(line["text"].strip()[:52], line["about"]) for line in found if line["about"]]
+        return [
+            (line["text"].strip()[:52], line["about"])
+            for line in up_to_the_ways(found)
+            if line["about"]
+        ]
 
     change = "12:00 pm on Tuesday 11 May 2027: a term for changes to room, the BOOKING"[:52]
     cancel = "6:00 pm on Wednesday 12 May 2027: a term for cancelling room, the BOOKING"[:52]
@@ -1156,7 +1177,11 @@ def test_a_line_that_says_the_seller_accepts_none_is_tied_to_its_booking() -> No
 
     def tied(asked: dict[str, Any]) -> list[tuple[str, list[str]]]:
         (found,) = lines_of([asked])
-        return [(line["text"].strip()[:52], line["about"]) for line in found if line["about"]]
+        return [
+            (line["text"].strip()[:52], line["about"])
+            for line in up_to_the_ways(found)
+            if line["about"]
+        ]
 
     change = "12:00 pm on Tuesday 11 May 2027: a term for changes to room, the BOOKING"[:52]
     cancel = "6:00 pm on Wednesday 12 May 2027: a term for cancelling room, the BOOKING"[:52]
@@ -1298,7 +1323,7 @@ def test_the_lines_about_an_object_are_tied_to_it_and_to_the_step_they_are_about
     asked = asked_of(EXAMPLES / "the-bags" / "they-collect-them.json")
     (found,) = lines_of([asked])
     steps = {step["option"]: str(at) for at, step in enumerate(asked["trip"]["steps"])}
-    about = {line["text"].strip(): line["about"] for line in found if line["about"]}
+    about = {line["text"].strip(): line["about"] for line in up_to_the_ways(found) if line["about"]}
     assert about == {
         # Under the step in which Alex collects them.
         "Alex takes the bags here.": [steps["collect-bags"], "object:bags"],
@@ -1423,7 +1448,7 @@ def test_a_line_about_an_object_is_tied_whatever_the_names_in_it_start_with(tmp_
     assert "\n     Alex takes  the bags here.\n" in asked["text"]
     (found,) = lines_of([asked])
     steps = {step["option"]: str(at) for at, step in enumerate(asked["trip"]["steps"])}
-    about = [line["about"] for line in found if line["about"]]
+    about = [line["about"] for line in up_to_the_ways(found) if line["about"]]
     assert about == [
         [steps["collect-bags"], "object:bags"],
         ["object:bags"],
@@ -1767,3 +1792,43 @@ def test_the_lines_about_a_place_of_the_weekend_are_tied_to_its_offer() -> None:
     # Where the report as JSON buys no place of it, neither line is tied.
     (other,) = lines_of([{**asked, "report": {**asked["report"], "to_buy": []}}])
     assert all(line["about"] == [] for line in other if line["warns"])
+
+
+def test_the_lines_of_the_ways_left_are_tied_to_what_each_is_about() -> None:
+    """Alex and Sam fly home to Denver. Each line of the ways left is tied to its WANT, its two
+    PLACEs or its OPTION, one line to an entry of the report as JSON."""
+    asked = asked_of(EXAMPLES / "ending-in-denver" / "works.json")
+    (found,) = lines_of([asked])
+    steps = {step["option"]: str(at) for at, step in enumerate(asked["trip"]["steps"])}
+    ways = found[found.index(next(line for line in found if line["text"] in WAYS_LEFT)) :]
+    assert [line["about"] for line in ways if line["text"].startswith("  ")] == [
+        ["place:hotel", "place:art-institute"],
+        ["place:art-institute", "place:hotel"],
+        ["place:art-institute", "place:ohare"],
+        ["place:ohare", "place:denver"],
+        [steps["museum-visit"]],
+        [steps["flight"]],
+    ]
+    # Nothing else in the report is about them: they are read by themselves.
+    assert all(not line["about"] for line in up_to_the_ways(found) if line["text"].strip())
+    # Where a list of the report as JSON has another number of entries than the words have
+    # lines, its lines are tied to nothing. The other lists are tied as before.
+    left = asked["report"]["ways_left"]
+    fewer = {
+        **asked,
+        "report": {**asked["report"], "ways_left": {**left, "travel": left["travel"][1:]}},
+    }
+    (other,) = lines_of([fewer])
+    shown = other[other.index(next(line for line in other if line["text"] in WAYS_LEFT)) :]
+    assert [line["about"] for line in shown if line["text"].startswith("  ")] == [
+        *([[]] * 4),
+        [steps["museum-visit"]],
+        [steps["flight"]],
+    ]
+    # A WANT that somebody must have or likes is tied to its WANT.
+    (late,) = lines_of([asked_of(EXAMPLES / "an-evening-out" / "a-late-show.json")])
+    assert [line["about"] for line in late if line["about"]] == [
+        ["want:blues"],
+        ["want:deep-dish"],
+        ["want:view"],
+    ]

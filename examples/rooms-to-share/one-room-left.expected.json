@@ -5,5 +5,17 @@
     "rooms",
     "no-other-room",
     "lock-night"
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "night",
+        "places": 2,
+        "booked": [],
+        "complete": "no-other-room"
+      }
+    ]
+  }
 }

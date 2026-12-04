@@ -33,6 +33,7 @@ from agloe.reference import (
 from tests.stories import (
     EXAMPLES,
     Document,
+    before_ways_left,
     booking,
     budget,
     can,
@@ -489,7 +490,7 @@ def test_a_conflict_about_a_requirement_of_one_person_names_the_persons_of_the_f
     """With a fourth PERSON who might drive, the same records would rule nothing out."""
     locks = [lock("first-car", "alex"), lock("second-car", "jo")]
     file = two_drives(*SAM_DRIVES, locks=locks)
-    assert report.as_text(file, checked(file)).splitlines()[-2:] == [
+    assert before_ways_left(report.as_text(file, checked(file))).splitlines()[-2:] == [
         "",
         "Only a PERSON of this FILE can meet a requirement of one PERSON. The FILE lists alex,"
         " sam and jo.",
@@ -1166,7 +1167,7 @@ def test_a_stronger_requirement_is_never_easier_for_the_same_plan() -> None:
 
 def test_a_feasible_report_says_who_meets_each_requirement() -> None:
     path = EXAMPLES / "a-driver" / "works.json"
-    text = path.with_name("works.expected.txt").read_text()
+    text = before_ways_left(path.with_name("works.expected.txt").read_text())
     assert text.splitlines()[-3:] == [
         "Who meets the requirements:",
         "  Drive to the dunes requires driving a manual car of one PERSON. Sam meets that"
@@ -1288,7 +1289,7 @@ def test_a_must_for_another_option_says_what_that_option_has_to_meet() -> None:
     )
     found = checked(file)
     assert found.answer is Answer.UNDETERMINED
-    assert report.as_text(file, found).splitlines()[-1] == (
+    assert before_ways_left(report.as_text(file, found)).splitlines()[-1] == (
         "Another OPTION helps only if the PERSON it is for can take part in it and still do"
         " everything else the trip asks of them. Whatever it requires has to be met. Everybody"
         " who takes part in it has each CAPABILITY that it requires of each PERSON. For each"

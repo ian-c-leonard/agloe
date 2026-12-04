@@ -86,6 +86,7 @@ from agloe.file import (
     local,
     written,
 )
+from agloe.measures import ways_left
 from agloe.names import to_show as _names
 from agloe.reference import (
     Broken,
@@ -358,6 +359,7 @@ def as_json(file: File, report: Report) -> dict[str, object]:
             for each in file.budgets
         ]
     out.update(_terms_as_json(file))
+    out["ways_left"] = _ways_left_as_json(file)
     if report.variants:
         # The report on each VARIANT, in the order asked, after everything about the TRIP.
         out["variants"] = [_variant_as_json(file, each) for each in report.variants]
@@ -368,6 +370,41 @@ def as_json(file: File, report: Report) -> dict[str, object]:
             for each in file.undone
         ]
     return out
+
+
+def _ways_left_as_json(file: File) -> dict[str, object]:
+    """The ways left as JSON, as "Ways left" says."""
+    found = ways_left(file)
+    return {
+        "wants": [
+            {
+                "want": each.want,
+                "options": list(each.stated),
+                "might": list(each.might),
+                "complete": each.complete,
+            }
+            for each in found.wants
+        ],
+        "travel": [
+            {
+                "origin": each.origin,
+                "destination": each.destination,
+                "options": list(each.options),
+                "ways": list(each.ways),
+                "complete": list(each.complete),
+            }
+            for each in found.travel
+        ],
+        "rights": [
+            {
+                "option": each.option,
+                "places": each.places,
+                "booked": list(each.booked),
+                "complete": each.complete,
+            }
+            for each in found.rights
+        ],
+    }
 
 
 def _variant_as_json(file: File, supposed: Supposed) -> dict[str, object]:
@@ -1151,9 +1188,73 @@ def as_text(file: File, report: Report) -> str:
                     " them. Different PERSONs can meet different requirements."
                 )
     lines += _terms_in_words(file, clock)
+    lines += _ways_left_in_words(file)
     lines += _variants_in_words(file, report)
     lines += _undone_in_words(file, clock)
     return "\n".join(lines) + "\n"
+
+
+def _ways_left_in_words(file: File) -> list[str]:
+    """The ways left, as "Ways left" says: for each WANT that somebody must have or likes, for
+    travel straight from one PLACE to another, and for the rights to each OPTION that needs
+    one, with whether the FILE says that those are all."""
+    found = ways_left(file)
+    options, wants = _names(file.options, "and"), _names(file.wants)
+    places, ways = _names(file.places), _names(file.ways, "and")
+    persons = _names(file.persons, "and")
+
+    def closed(listed: bool, facts: Sequence[str], spans: bool = False) -> str:
+        """Whether a FACT says that what is listed is all, or that nothing is, where nothing
+        is listed. A COMPLETE set of travel says so for its span of starting times only."""
+        said = "these are all" if listed else "there is none"
+        if not facts:
+            return f"Nobody has said that {said}."
+        if spans:
+            cover = "covers" if len(facts) == 1 else "cover"
+            return (
+                f"The FILE says that {said}, for the starting times that {_listed(facts)} {cover}."
+            )
+        return f"The FILE says that {said} ({_listed(facts)})."
+
+    lines: list[str] = []
+    if found.wants:
+        lines += ["", "Ways left to deliver each WANT that somebody must have or likes:"]
+        for each in found.wants:
+            said: list[str] = []
+            if each.stated:
+                said.append(_listed([options[option] for option in each.stated]))
+            if each.might:
+                might = _listed([options[option] for option in each.might], "or")
+                said.append(f"perhaps {might}, which nobody has said about")
+            known = "; ".join(said) if said else "none listed"
+            facts = [] if each.complete is None else [each.complete]
+            lines.append(f"  {wants[each.want]}: {known}. {closed(bool(said), facts)}")
+    if found.travel:
+        lines += ["", "Ways left to travel straight from one PLACE to another:"]
+        for each in found.travel:
+            listed = [options[option] for option in each.options]
+            listed += [f"the WAY {ways[way]}" for way in each.ways]
+            known = _listed(listed) if listed else "none listed"
+            lines.append(
+                f"  From {places[each.origin]} to {places[each.destination]}: {known}."
+                f" {closed(bool(listed), each.complete, spans=True)}"
+            )
+    if found.rights:
+        lines += ["", "Rights left to each OPTION that needs one:"]
+        for each in found.rights:
+            on_offer = f"{each.places} {'place' if each.places == 1 else 'places'} on offer"
+            if each.booked:
+                held = _listed([persons[person] for person in each.booked])
+                on_offer += f", and a BOOKING for {held}"
+            other = "there is no other right"
+            if each.complete is None:
+                lines.append(f"  {options[each.option]}: {on_offer}. Nobody has said that {other}.")
+            else:
+                lines.append(
+                    f"  {options[each.option]}: {on_offer}."
+                    f" The FILE says that {other} ({each.complete})."
+                )
+    return lines
 
 
 def _variants_in_words(file: File, report: Report) -> list[str]:

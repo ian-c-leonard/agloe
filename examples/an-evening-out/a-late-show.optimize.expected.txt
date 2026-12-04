@@ -45,3 +45,8 @@ The plan relies on these FACTs:
   rooftop-band-plays-blues: Rooftop band SATISFIES live blues, 7 out of 10
   rooftop-has-a-view: Rooftop band SATISFIES a view of the skyline, 6 out of 10
   no-blues-at-dinner: Dinner at the deep-dish place does not SATISFY live blues
+
+Ways left to deliver each WANT that somebody must have or likes:
+  live blues: Rooftop band and Show at the blues bar; perhaps Late show at the jazz club, which nobody has said about. Nobody has said that these are all.
+  deep-dish pizza: Dinner at the deep-dish place. The FILE says that these are all (every-deep-dish).
+  a view of the skyline: Rooftop band. The FILE says that these are all (every-view).

@@ -11,13 +11,17 @@
 // step it shows or is about, to the record it names, or to the case it states, and to nothing
 // else.
 //
+// After everything else about the TRIP come the ways left: what is left to deliver each WANT,
+// to travel straight from one PLACE to another, and the rights left to each OPTION that needs
+// one. They are about no plan, no case and no conflict, so they are read by themselves.
+//
 // Last in a report comes the list of the DECISIONs that are undone. The report reads the FILE
 // without them, so everything before the list is as in the report of a FILE that never had
 // them. The list is read by itself, and nothing else is looked for in it.
 //
 // Nothing here judges a TRIP. It finds what the report already says, line by line.
 
-import { KINDS_OF_TERMS, betsIn, boughtIn, cappedIn, casesIn, chosenIn, listed, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans, undoneIn, whyOf } from "./named.js";
+import { KINDS_OF_TERMS, betsIn, boughtIn, cappedIn, casesIn, chosenIn, listed, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans, undoneIn, waysLeftIn, whyOf } from "./named.js";
 import { span } from "./times.js";
 
 /**
@@ -125,6 +129,36 @@ const undoneFrom = (texts) => {
   return at >= 0 && UNDONE.test(texts[at]) ? at : texts.length;
 };
 
+/** The heading over each list of the ways left, in the order in which a report gives them. */
+const WAYS_LEFT = {
+  wants: "Ways left to deliver each WANT that somebody must have or likes:",
+  travel: "Ways left to travel straight from one PLACE to another:",
+  rights: "Rights left to each OPTION that needs one:",
+};
+
+/**
+ * Where the ways left start among the lines of a report that come before `end`: at the blank
+ * line over their first heading, or at `end` where the report gives none. Each list is a
+ * blank line, its heading and the lines set in under it, and the lists are the last thing
+ * before `end`, in their order.
+ */
+const waysFrom = (texts, end) => {
+  const headings = Object.values(WAYS_LEFT);
+  let from = end;
+  let at = end - 1;
+  if (at >= 0 && texts[at] === "") at -= 1;
+  let next = headings.length; // the lists found so far are those from this one on
+  for (;;) {
+    let top = at;
+    while (top >= 0 && texts[top].startsWith("  ")) top -= 1;
+    const kind = top >= 1 ? headings.indexOf(texts[top]) : -1;
+    if (kind < 0 || kind >= next || top === at || texts[top - 1] !== "") return from;
+    from = top - 1;
+    at = top - 2;
+    next = kind;
+  }
+};
+
 /** A line of a report that is tied to nothing yet, or to the step that it shows. */
 const one = (text, at = null, warns = false) => ({ text, step: at, warns, record: null, case: null, under: null, meets: null, about: [] });
 
@@ -190,6 +224,11 @@ function listsOf(report) {
  * is tied to the OFFER only where the report as JSON names that OFFER for the same step, or
  * for the same case.
  *
+ * The lines of the ways left are read by themselves, under their headings. Each list is tied
+ * only where it has one line for each entry of its list in the report as JSON: a line of
+ * `wants` to its WANT, `want:ID`, a line of `travel` to its two PLACEs, `place:ID`, and a
+ * line of `rights` to its OPTION, as the page names it.
+ *
  * The lines of the DECISIONs that are undone are the last of a report, under their heading.
  * Each is tied to what its DECISION was about: a LOCK to its OPTION, as the page names it, and
  * a cap to itself, `cap:ID`. A time of the TRIP, a ranking and a choice that are undone are
@@ -201,7 +240,8 @@ function listsOf(report) {
 export function lines(text, report, trip) {
   const all = text.split("\n");
   const from = undoneFrom(all);
-  const found = [...before(all.slice(0, from), report, trip), ...all.slice(from).map((line) => one(line))];
+  const ways = waysFrom(all, from);
+  const found = [...before(all.slice(0, ways), report, trip), ...waysLeft(all.slice(ways, from), report, trip), ...all.slice(from).map((line) => one(line))];
   const listed = undoneIn(report);
   const sent = trip === null ? [] : trip.undone;
   const rows = found.slice(from + 1).filter((line) => line.text.startsWith("  "));
@@ -216,7 +256,26 @@ export function lines(text, report, trip) {
   return found;
 }
 
-/** The lines of a report before the list of the DECISIONs that are undone, each tied to what it is about. */
+/** The lines of the ways left, each tied to what it is about where its list agrees with the report as JSON. */
+function waysLeft(all, report, trip) {
+  const found = all.map((line) => one(line));
+  const listed = waysLeftIn(report);
+  const tiedTo = {
+    wants: (want) => [`want:${want}`],
+    travel: ({ origin, destination }) => [`place:${origin}`, `place:${destination}`],
+    rights: (option) => [drawnAs(trip, option)],
+  };
+  for (const [kind, heading] of Object.entries(WAYS_LEFT)) {
+    const at = all.indexOf(heading);
+    if (at < 0) continue;
+    const rows = [];
+    for (let next = at + 1; next < found.length && found[next].text.startsWith("  "); next += 1) rows.push(found[next]);
+    if (rows.length === listed[kind].length) rows.forEach((line, n) => (line.about = tiedTo[kind](listed[kind][n])));
+  }
+  return found;
+}
+
+/** The lines of a report before the ways left and the DECISIONs that are undone, each tied to what it is about. */
 function before(all, report, trip) {
   // A step is a line before the last part of the report: a DEADLINE there is none.
   const ends = termsFrom(all);
@@ -572,9 +631,11 @@ function before(all, report, trip) {
  *
  * The list of the DECISIONs that are undone is no part of any of this: the report reads the
  * FILE without them, and says of a plan, a case or a conflict what it would say without them.
+ * Nor are the ways left, which are about no plan, no case and no conflict.
  */
 export function statedIn(all) {
-  const tied = all.slice(0, undoneFrom(all.map((line) => line.text)));
+  const texts = all.map((line) => line.text);
+  const tied = all.slice(0, waysFrom(texts, undoneFrom(texts)));
   const cases = [];
   const under = [];
   const charged = {};

@@ -1,3 +1,7 @@
 UNDETERMINED: the FILE does not say enough to tell.
 
 The trip works if Drive to the dunes does not require driving a manual car and Drive back to the hotel does not require driving a manual car.
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Indiana Dunes: Drive to the dunes. Nobody has said that these are all.
+  From the Indiana Dunes to the hotel: Drive back to the hotel. Nobody has said that these are all.

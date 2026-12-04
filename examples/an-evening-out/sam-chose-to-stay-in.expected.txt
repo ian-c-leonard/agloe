@@ -1,3 +1,8 @@
 FEASIBLE: this trip works.
 
 Nobody has to do anything.
+
+Ways left to deliver each WANT that somebody must have or likes:
+  live blues: Rooftop band and Show at the blues bar. The FILE says that these are all (every-blues).
+  deep-dish pizza: Dinner at the deep-dish place. The FILE says that these are all (every-deep-dish).
+  a view of the skyline: Rooftop band. The FILE says that these are all (every-view).

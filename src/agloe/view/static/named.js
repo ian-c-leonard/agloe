@@ -205,6 +205,23 @@ export function undoneIn(report) {
 }
 
 /**
+ * The ways left that a report as JSON lists, each list in its order: in `wants`, the id of
+ * each WANT; in `travel`, the two PLACEs of each, `origin` and `destination`; in `rights`, the
+ * id of each OPTION. A list that holds anything but records with ids is none. lines.js ties
+ * each line of the ways left to these, one line to an entry.
+ */
+export function waysLeftIn(report) {
+  const isRecord = (each) => each !== null && typeof each === "object" && !Array.isArray(each);
+  const found = isRecord(report) && isRecord(report.ways_left) ? report.ways_left : {};
+  const listOf = (list, keys) => (Array.isArray(list) && list.every((each) => isRecord(each) && keys.every((key) => typeof each[key] === "string")) ? list : []);
+  return {
+    wants: listOf(found.wants, ["want"]).map((each) => each.want),
+    travel: listOf(found.travel, ["origin", "destination"]).map(({ origin, destination }) => ({ origin, destination })),
+    rights: listOf(found.rights, ["option"]).map((each) => each.option),
+  };
+}
+
+/**
  * The reason for which a DECISION is undone, as it follows a sentence that says so. It is
  * what a person wrote, so it is in quotation marks, as JSON writes a string and as the report
  * writes it: nothing in it reads as the page's own words. Nothing where none is stated.

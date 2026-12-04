@@ -18,7 +18,7 @@ from agloe.answers import Answer, Report
 from agloe.file import File, read
 from agloe.reference import Step
 from agloe.view.trip import shown
-from tests.stories import EXAMPLES, lock, moves, seconds, starts_at, stays, trip
+from tests.stories import EXAMPLES, before_ways_left, lock, moves, seconds, starts_at, stays, trip
 from tests.test_view_calendar import in_words, parts, sent_for
 
 FILES = sorted(
@@ -857,7 +857,7 @@ def test_every_example_lists_what_its_report_says() -> None:
             if line
         ]
         # The last part of a report is about no plan: the time now and what cancelling costs.
-        said_of_plans = text.split("\n")[1:]
+        said_of_plans = before_ways_left(text).split("\n")[1:]
         last_part = [
             at
             for at, line in enumerate(said_of_plans)

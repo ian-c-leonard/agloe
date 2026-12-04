@@ -124,6 +124,32 @@
       "trip-start",
       "trip-end"
     ],
-    "robust": true
+    "robust": true,
+    "ways_left": {
+      "wants": [
+        {
+          "want": "bed",
+          "options": [
+            "inn-friday",
+            "night-boat",
+            "cottage-sunday"
+          ],
+          "might": [],
+          "complete": null
+        }
+      ],
+      "travel": [
+        {
+          "origin": "city",
+          "destination": "island",
+          "options": [
+            "night-boat"
+          ],
+          "ways": [],
+          "complete": []
+        }
+      ],
+      "rights": []
+    }
   }
 }

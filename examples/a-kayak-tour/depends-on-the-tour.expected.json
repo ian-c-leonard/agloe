@@ -9,5 +9,21 @@
         "of_at_most": "one"
       }
     ]
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "kayak-tour",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam",
+          "jo"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }

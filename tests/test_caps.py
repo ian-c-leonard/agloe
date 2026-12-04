@@ -25,6 +25,7 @@ from agloe.reference import (
 from tests.stories import (
     Document,
     any_time,
+    before_ways_left,
     booking,
     budget,
     cap,
@@ -90,7 +91,8 @@ def asked(file: File) -> list[list[Unknown]]:
 
 
 def in_words(file: File) -> list[str]:
-    return report.as_text(file, checked(file)).splitlines()
+    """The report in words, up to the ways left."""
+    return before_ways_left(report.as_text(file, checked(file))).splitlines()
 
 
 def problems(*caps: Document, budgets: Sequence[Document] | None = None) -> str:

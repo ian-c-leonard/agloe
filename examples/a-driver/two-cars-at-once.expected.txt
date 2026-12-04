@@ -13,3 +13,7 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   lock-second-car: Jo takes part in Second car to the dunes
 
 Only a PERSON of this FILE can meet a requirement of one PERSON. The FILE lists Alex, Sam and Jo.
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Indiana Dunes: Drive to the dunes and Second car to the dunes. Nobody has said that these are all.
+  From the Indiana Dunes to the hotel: Drive back to the hotel. Nobody has said that these are all.

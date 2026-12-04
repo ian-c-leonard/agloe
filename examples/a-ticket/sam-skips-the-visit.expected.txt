@@ -25,5 +25,14 @@ The plan relies on these FACTs and DECISIONs:
   lock-lunch: Alex, Sam and Jo take part in Lunch in the park
   lock-skydeck-for-alex: Alex takes part in Skydeck visit
 
+Ways left to travel straight from one PLACE to another:
+  From Willis Tower to Millennium Park: the WAY "the walk between Willis Tower and Millennium Park". Nobody has said that these are all.
+  From the Art Institute to Millennium Park: the WAY "the walk between the Art Institute and Millennium Park". Nobody has said that these are all.
+  From Millennium Park to Willis Tower: the WAY "the walk between Willis Tower and Millennium Park". Nobody has said that these are all.
+  From Millennium Park to the Art Institute: the WAY "the walk between the Art Institute and Millennium Park". Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Skydeck visit: 0 places on offer, and a BOOKING for Alex. The FILE says that there is no other right (skydeck-sold-out).
+
 DECISIONs that are undone. This report reads the FILE without them:
   lock-skydeck: Alex and Sam take part in Skydeck visit. sam-skips-skydeck undoes it. Why: "The 10:00 am visit is sold out, so Sam skips it."

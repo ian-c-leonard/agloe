@@ -1,3 +1,9 @@
 UNDETERMINED: the FILE does not say enough to tell.
 
 The trip works if Museum visit takes 3 h 25 min or less.
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Art Institute: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that every-way covers.
+  From the Art Institute to the hotel: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that every-way covers.
+  From the Art Institute to Millennium Park: the WAY "the walk between the Art Institute and Millennium Park". The FILE says that these are all, for the starting times that every-way covers.
+  From Millennium Park to the Art Institute: the WAY "the walk between the Art Institute and Millennium Park". The FILE says that these are all, for the starting times that every-way covers.
