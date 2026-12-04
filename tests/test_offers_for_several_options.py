@@ -289,10 +289,7 @@ def test_an_offer_names_one_option_at_least_each_once_and_each_of_the_file() -> 
     assert "fits no known shape" in refused(alone)
 
 
-def test_a_place_of_an_offer_for_several_options_is_for_one_person() -> None:
-    shared = document()
-    the_weekend(shared)["holds"] = 2
-    assert "a place of an OFFER for several OPTIONs holds one PERSON" in refused(shared)
+def test_an_offer_for_several_options_is_for_persons() -> None:
     stated = document()
     stated["objects"] = [{"id": "car", "name": "the car"}]
     the_weekend(stated)["for_objects"] = ["car"]

@@ -233,7 +233,7 @@ def as_json(file: File, report: Report) -> dict[str, object]:
                         else {}
                     ),
                     **(
-                        {"places": [list(sharing) for sharing in _shares(covers)]}
+                        {"places": [list(sharing) for sharing in _shares(report.rights, covers)]}
                         if any(cover.place is not None for cover in covers)
                         else {}
                     ),
@@ -1915,7 +1915,11 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
         covered = [cover.object for cover in covers if cover.object is not None]
         one = len(covers) == 1
         price = covers[0].price
-        shares = _shares(covers) if any(cover.place is not None for cover in covers) else []
+        shares = (
+            _shares(report.rights, covers)
+            if any(cover.place is not None for cover in covers)
+            else []
+        )
         each = " a place" if shares else "" if one else " each"
         if price is not None and budget is not None:
             offer = f"{offer}, for {price}{each} from {_names(file.budgets)[budget]}"
@@ -1944,17 +1948,25 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
         marks.setdefault(line_of_option[option], []).append(
             f"{mark}, from {offer}{by_when}{sharing}."
         )
-    # At a later step, a PERSON has the place of an OFFER for several OPTIONs already.
-    held: dict[tuple[str, str, str], list[str]] = {}
+    # At a later step, PERSONs have the places of an OFFER for several OPTIONs already.
+    held: dict[tuple[str, str, str], list[Cover]] = {}
     for cover in report.rights:
         if cover.again is not None and cover.person is not None:
-            held.setdefault((cover.option, cover.by, cover.again), []).append(cover.person)
-    for (option, offer, bought), persons in held.items():
-        one = len(persons) == 1
-        has = f"{_people(file, tuple(persons))} {'has' if one else 'have'}"
-        places = "the place" if one else "the places"
+            held.setdefault((cover.option, cover.by, cover.again), []).append(cover)
+    for (option, offer, bought), covers in held.items():
+        persons = tuple(cover.person for cover in covers if cover.person is not None)
+        has = f"{_people(file, persons)} {'has' if len(persons) == 1 else 'have'}"
+        apart = {cover.person if cover.place is None else cover.place for cover in covers}
+        places = "the place" if len(apart) == 1 else "the places"
+        # Where they take several places that each hold several PERSONs, it says who shares.
+        sharing = ""
+        numbers = sorted({cover.place for cover in covers if cover.place is not None})
+        if len(numbers) > 1:
+            here = [tuple(c.person or "" for c in covers if c.place == n) for n in numbers]
+            sharing = f": {_sharing_in_words(file, here)}"
         marks.setdefault(line_of_option[option], []).append(
-            f"{has} a right to this with {places} from {offer} bought for {_name(file, bought)}."
+            f"{has} a right to this with {places} from {offer} bought for "
+            f"{_name(file, bought)}{sharing}."
         )
     for (number, constraint, late), persons in together.items():
         who = _people(file, tuple(persons))
@@ -2733,12 +2745,19 @@ def _people(file: File, persons: tuple[str, ...]) -> str:
     return _listed([shown[person.id] for person in file.persons if person.id in persons])
 
 
-def _shares(covers: Sequence[Cover]) -> list[tuple[str, ...]]:
-    """The PERSONs who share each place among these purchases, by the number of the place."""
-    places: dict[int, list[str]] = {}
+def _shares(rights: Sequence[Cover], covers: Sequence[Cover]) -> list[tuple[str, ...]]:
+    """The PERSONs who share each place among these purchases, by the number of the place.
+
+    ``rights`` are all the rights of the plan. A place of an OFFER for several OPTIONs is
+    shared by the PERSONs who take it in any of them, so they come from all of those.
+    """
+    places: dict[int, dict[str, None]] = {}
     for cover in covers:
         if cover.person is not None:
-            places.setdefault(cover.place or 0, []).append(cover.person)
+            places.setdefault(cover.place or 0, {})[cover.person] = None
+    for cover in rights:
+        if cover.by == covers[0].by and cover.place in places and cover.person is not None:
+            places[cover.place][cover.person] = None
     return [tuple(places[number]) for number in sorted(places)]
 
 

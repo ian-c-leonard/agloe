@@ -1,0 +1,10 @@
+INFEASIBLE: this trip cannot work.
+
+These FACTs and DECISIONs rule out every plan by themselves. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
+  friday-needs-a-room: people need a right to take part in Friday night at the hotel
+  friday-rooms: the FILE lists every right for a PERSON to take part in Friday night at the hotel: nobody on the trip holds another or can get one, except from the-weekend
+  saturday-needs-a-room: people need a right to take part in Saturday night at the hotel
+  saturday-rooms: the FILE lists every right for a PERSON to take part in Saturday night at the hotel: nobody on the trip holds another or can get one, except from the-weekend
+  the-weekend: an OFFER has 1 place that holds up to 2 PERSONs, for Friday night at the hotel and Saturday night at the hotel that can still be bought, for 300.00 USD
+  lock-friday: Alex and Sam take part in Friday night at the hotel
+  lock-saturday: Alex and Jo take part in Saturday night at the hotel

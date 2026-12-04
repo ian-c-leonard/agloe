@@ -33,6 +33,7 @@ from agloe.answers import Answer, Report
 from agloe.file import (
     Complete,
     File,
+    Offer,
     StartsFrom,
     Want,
 )
@@ -722,16 +723,31 @@ class _Search:
                     model.add(takes == 1)
                 # A PERSON gains nothing by staying somewhere unless a LOCK asks them to, the
                 # stay could meet a must of theirs, they have a CAPABILITY that the stay
-                # requires of one PERSON, or they can have an OBJECT that the stay requires,
-                # hands over, keeps or carries: they can bring it, take it or leave it there.
-                # Without the stay they are in the same PLACE at the same times, and every
-                # CONSTRAINT is as easy to meet or easier. So the model leaves such stays out.
+                # requires of one PERSON, they can have an OBJECT that the stay requires,
+                # hands over, keeps or carries: they can bring it, take it or leave it there,
+                # or they can pay for a place there that others share. Without the stay they
+                # are in the same PLACE at the same times, and every CONSTRAINT is as easy to
+                # meet or easier. So the model leaves such stays out.
                 wanted = index in meets[number] or (number, index) in supplies
-                wanted = wanted or (number, index) in carries
+                wanted = wanted or (number, index) in carries or self._could_pay(number, index)
                 if not self.usable[index] or (not self.moves[index] and not asked and not wanted):
                     self._rule_out(number, index)
         self._hold_to_the_requirements()
         self._hold_to_the_rights()
+
+    def _could_pay(self, number: int, index: int) -> bool:
+        """Whether this PERSON can pay for a place of this OPTION that others could share.
+
+        The place might cost something, and a BUDGET that lists the PERSON can pay for it. It
+        might list nobody else who takes part, so the PERSON can gain by coming to share it.
+        """
+        world, person = self.world, self.file.persons[number].id
+        return any(
+            offer.holds > 1
+            and (offer.price is None or offer.price.amount > 0)
+            and (offer.id, person) in world.payable
+            for offer in self.file.offers(self.file.options[index].id)
+        )
 
     def _could_carry(self) -> set[tuple[int, int]]:
         """Each PERSON and OPTION where the PERSON can gain by taking part because of an OBJECT.
@@ -1661,20 +1677,32 @@ class _Search:
         """Who holds a place of each OFFER for several OPTIONs, and where it gives their right.
 
         ``needing`` gives, for each OPTION that needs a right, the PERSONs with no right of
-        their own to it. A PERSON who can pay for a place of such an OFFER, and is among
-        those for one of its OPTIONs, can hold one: one choice for all of its OPTIONs. Where
-        a cap counts it, the choice is one of the ways to pay for it, so it is paid once. An
-        OFFER has no more holders than places.
+        their own to it. A PERSON who is among those for one of the OPTIONs of such an
+        OFFER can hold a place of it: one choice for all of its OPTIONs. An OFFER has no
+        more places taken than it has.
 
-        A holder who takes part in one of its OPTIONs has their place there:
-        ``self.held_here`` holds that choice for each PERSON and OPTION where it can be made. A
-        PERSON can hold two places that give them a right to one OPTION.
+        Where a place holds one PERSON, its holder can pay for it, and where a cap counts it,
+        the choice is one of the ways to pay for it, so it is paid once. Where a place holds
+        several, the model chooses which places are bought and who holds each, as many as it
+        holds at most, and who pays, as ``_share_places`` does: a pair of somebody who holds
+        it. A PERSON can hold two of its places, and takes each in one of its OPTIONs at
+        least: ``self.uses`` holds the choice that they take it in each.
+
+        A holder who takes part in one of its OPTIONs takes a place there that they hold:
+        ``self.held_here`` holds that choice for each PERSON and OPTION where it can be made.
+        A PERSON can hold two places that give them a right to one OPTION, and takes one of
+        them there.
         """
         model, file, world = self.model, self.file, self.world
         people = file.persons
         position = {option.id: index for index, option in enumerate(file.options)}
         self.holding: dict[tuple[str, int], cp_model.IntVar] = {}
         self.held_here: dict[tuple[int, int], cp_model.IntVar] = {}
+        # For each PERSON and OPTION: the places that hold several PERSONs that they can take
+        # there, by their OFFER and number, each with the choice that they take it there.
+        self.uses: dict[tuple[int, int], dict[tuple[str, int], cp_model.IntVar]] = {}
+        # For each PERSON and OPTION: the choice that they hold each such place.
+        members: dict[tuple[int, int], list[cp_model.IntVar]] = {}
         linked = {
             offer.id: offer
             for index in needing
@@ -1682,11 +1710,18 @@ class _Search:
             if len(offer.options) > 1 and offer.id not in world.closed
         }
         for offer in linked.values():
+            wanting = [
+                number
+                for number in range(len(people))
+                if any(number in needing.get(position[option], ()) for option in offer.options)
+            ]
+            if offer.holds > 1:
+                self._hold_shared(offer, wanting, needing, members)
+                continue
             holders: list[cp_model.IntVar] = []
-            for number, person in enumerate(people):
-                if (offer.id, person.id) not in world.payable or not any(
-                    number in needing.get(position[option], ()) for option in offer.options
-                ):
+            for number in wanting:
+                person = people[number]
+                if (offer.id, person.id) not in world.payable:
                     continue
                 who = f"{person.id} holds a place of {offer.id}"
                 hold = model.new_bool_var(who)
@@ -1709,15 +1744,86 @@ class _Search:
                     for offer in linked.values()
                     if option in offer.options and (offer.id, number) in self.holding
                 ]
-                if not held:
+                shared = members.get((number, index), [])
+                if not held and not shared:
                     continue
                 takes = self.takes[number][index]
                 here = model.new_bool_var(f"{people[number].id} has a held place in {option}")
                 model.add(here <= takes)
-                model.add(here <= sum(held))
-                for hold in held:
+                model.add(here <= sum(held) + sum(shared))
+                for hold in (*held, *shared):
                     model.add(here >= hold + takes - 1)
                 self.held_here[number, index] = here
+                if shared:
+                    # They take one place here that they hold: one that holds several
+                    # PERSONs, or one for them alone.
+                    uses = self.uses[number, index].values()
+                    model.add(sum(uses) <= here)
+                    model.add(here - sum(uses) <= sum(held))
+
+    def _hold_shared(
+        self,
+        offer: Offer,
+        wanting: Sequence[int],
+        needing: Mapping[int, Sequence[int]],
+        members: dict[tuple[int, int], list[cp_model.IntVar]],
+    ) -> None:
+        """``_hold_places`` for an OFFER for several OPTIONs whose places hold several PERSONs.
+
+        ``wanting`` holds the PERSONs who take a place in one of its OPTIONs, and ``members``
+        gathers the choices that each holds a place of it, for each of its OPTIONs.
+        """
+        model, file, world = self.model, self.file, self.world
+        people = file.persons
+        position = {option.id: index for index, option in enumerate(file.options)}
+        first = file.first_option(offer)
+        own = {
+            number: {
+                pair
+                for pair in reference.pairs_to_pay(file, world, first, people[number].id)
+                if pair[0] == offer.id
+            }
+            for number in wanting
+        }
+        able = sorted(
+            {pair for number in wanting for pair in own[number]},
+            key=lambda pair: (pair[1] or "", pair[2] or ("", "")),
+        )
+        if not able:
+            return
+        before: cp_model.IntVar | None = None
+        # A PERSON can hold two of its places, and share each with others: so there can be
+        # more places than PERSONs who hold them. Each takes each place they hold in one of
+        # its OPTIONs at least, so nobody holds more of them than it has OPTIONs.
+        for slot in range(min(offer.places, len(wanting) * len(offer.options))):
+            place = f"place {slot + 1} of {offer.id}"
+            bought = model.new_bool_var(f"{place} is bought")
+            if before is not None:
+                model.add(before >= bought)
+            before = bought
+            inside: dict[int, cp_model.IntVar] = {}
+            for number in wanting:
+                who = people[number].id
+                holds = model.new_bool_var(f"{who} holds {place}")
+                model.add(holds <= bought)
+                inside[number] = holds
+                takes: list[cp_model.IntVar] = []
+                for option in offer.options:
+                    index = position[option]
+                    if number not in needing.get(index, ()):
+                        continue
+                    use = model.new_bool_var(f"{who} takes {place} in {option}")
+                    model.add(use <= holds)
+                    model.add(use <= self.takes[number][index])
+                    takes.append(use)
+                    self.uses.setdefault((number, index), {})[offer.id, slot] = use
+                    members.setdefault((number, index), []).append(holds)
+                model.add(holds <= sum(takes))
+            model.add(sum(inside.values()) <= offer.holds * bought)
+            payers = {
+                pair: [inside[number] for number in wanting if pair in own[number]] for pair in able
+            }
+            model.add(sum(self._pay_for_a_place(place, able, payers)) == bought)
 
     def _hold_to_the_caps(self) -> None:
         """No cap is passed: what the BOOKINGs charged, plus what is bought, is within it.
@@ -1785,12 +1891,14 @@ class _Search:
         if any(offer.holds > 1 for offer in singles):
             self._share_places(index, without)
             return
-        # No place can hold two of them, so two whom a WANT asks to share a place do not both
-        # take one.
+        # No place of the OPTION's other OFFERs can hold two of them, so two whom a WANT asks
+        # to share a place take one of an OFFER for several OPTIONs where both take part.
+        self._share_held(index, without)
         together, _ = self.file.sharing(option.id)
         for first, second in combinations(without, 2):
             if frozenset((people[first].id, people[second].id)) in together:
-                model.add(self.takes[first][index] + self.takes[second][index] <= 1)
+                shared = self.uses.get((first, index), {}).values()
+                model.add(self.takes[first][index] + self.takes[second][index] - 1 <= sum(shared))
         alone = {offer.id for offer in singles}
         pairs = {
             number: [
@@ -1853,6 +1961,32 @@ class _Search:
             if len(taken[offer.id]) > offer.places:
                 model.add(sum(taken[offer.id]) <= offer.places)
 
+    def _share_held(self, index: int, without: Sequence[int]) -> None:
+        """What the WANTs to share ask of the PERSONs who take a place here that they hold.
+
+        Those are places of OFFERs for several OPTIONs. A PERSON who takes one for one PERSON
+        shares it with nobody, so nobody they are asked to share with takes part. Two whom a
+        WANT asks to share a place, and who both take part, take the same place: where one of
+        them takes a place that holds several, the other takes it too. Two whom a WANT asks
+        not to share never both take one.
+        """
+        model, people = self.model, self.file.persons
+        together, apart = self.file.sharing(self.file.options[index].id)
+        for first, second in permutations(without, 2):
+            pair = frozenset((people[first].id, people[second].id))
+            mine = self.uses.get((first, index), {})
+            theirs = self.uses.get((second, index), {})
+            takes = self.takes[second][index]
+            if pair in together:
+                if (first, index) in self.held_here:
+                    model.add(self.held_here[first, index] - sum(mine.values()) + takes <= 1)
+                for place, use in mine.items():
+                    model.add(use + takes - 1 <= theirs.get(place, 0))
+            if pair in apart and first < second:
+                for place, use in mine.items():
+                    if place in theirs:
+                        model.add(use + theirs[place] <= 1)
+
     def _share_places(self, index: int, without: Sequence[int]) -> None:
         """``_share_out`` for an OPTION with an OFFER whose places hold several PERSONs.
 
@@ -1874,11 +2008,7 @@ class _Search:
             if (number, index) in self.held_here
         }
         together, apart = self.file.sharing(option.id)
-        # A PERSON whose place here is of an OFFER for several OPTIONs has it alone: nobody
-        # who is asked to share a place with them takes one here.
-        for first, second in permutations(without, 2):
-            if first in held and frozenset((people[first].id, people[second].id)) in together:
-                model.add(held[first] + self.takes[second][index] <= 1)
+        self._share_held(index, without)
         own = {
             number: set(reference.pairs_to_pay(self.file, world, option.id, people[number].id))
             for number in without

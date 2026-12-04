@@ -1759,7 +1759,7 @@ def _are_rights(
                 continue
             offered[stated["id"]] = stated
             several = len(cast("list[object]", stated["options"])) > 1
-            if several and (stated["objects"] or stated["holds"] != 1):
+            if several and stated["objects"]:
                 return False
             if not stated["id"] or cast("int", stated["places"]) < 1:
                 return False

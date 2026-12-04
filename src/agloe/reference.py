@@ -31,7 +31,15 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 from functools import cache, lru_cache, partial
 from heapq import heapify, heappop, heappush
-from itertools import chain, combinations, groupby, pairwise, permutations, product
+from itertools import (
+    chain,
+    combinations,
+    combinations_with_replacement,
+    groupby,
+    pairwise,
+    permutations,
+    product,
+)
 from math import inf
 from typing import Literal, NamedTuple
 
@@ -1437,6 +1445,14 @@ def _rights(
     return out
 
 
+type _Holders = Mapping[str, tuple[frozenset[str], ...]]
+"""For each OFFER for several OPTIONs, the PERSONs who hold each of its places that are taken."""
+
+type _Uses = Mapping[tuple[str, str], tuple[str, int]]
+"""For an OPTION and a PERSON, the place of an OFFER for several OPTIONs they take there: the
+OFFER, and the number of the place among those that ``_Holders`` gives for it, from 0."""
+
+
 def _without_places(
     file: File, world: World, needing: Mapping[str, Sequence[str]]
 ) -> dict[str, list[Broken]]:
@@ -1445,13 +1461,14 @@ def _without_places(
     ``needing`` gives, for each OPTION that needs a right, the PERSONs who take part with no
     right of their own, in the FILE's order. Each OPTION shares out its places by itself, as
     ``_short_of_places`` says, unless an OFFER for several of them has places that one of
-    them can take. A place of such an OFFER is the place of its PERSON in each of its
-    OPTIONs. So the PERSONs who hold its places are chosen first, in every way they can be:
-    each PERSON who can pay for a place of it and takes a place in one of its OPTIONs, as
-    many of them as it has places. A PERSON can hold two that are both for one OPTION. Then
-    each OPTION shares out the places of its other OFFERs among the PERSONs who hold none. The
-    first way that leaves nothing lacking is the one, and where every way leaves something,
-    the first that leaves the fewest findings.
+    them can take. A place of such an OFFER is held by the same PERSONs in each of its
+    OPTIONs. So the PERSONs who hold its places are chosen first, in every way they can be,
+    as ``_groupings`` gives them. A PERSON can hold places of two such OFFERs that are both
+    for one OPTION. Then they take one of them there, and they take each place they hold in
+    one of its OPTIONs at least: ``_ways_to_take`` gives each way. Then each OPTION shares
+    out the places of its other OFFERs among the PERSONs who hold none for it. The first way
+    that leaves nothing lacking is the one, and where every way leaves something, the first
+    that leaves the fewest findings.
     """
     linked = [
         offer
@@ -1466,37 +1483,108 @@ def _without_places(
             for option, without in needing.items()
             if (found := _short_of_places(file, world, option, without))
         }
-    choices: list[list[frozenset[str]]] = []
+    choices: list[list[tuple[frozenset[str], ...]]] = []
     for offer in linked:
         wanting = [
             person.id
             for person in file.persons
-            if (offer.id, person.id) in world.payable
-            and any(person.id in needing.get(option, ()) for option in offer.options)
+            if any(person.id in needing.get(option, ()) for option in offer.options)
         ]
-        most = min(offer.places, len(wanting))
-        choices.append(
-            [
-                frozenset(chosen)
-                for size in range(most, -1, -1)
-                for chosen in combinations(wanting, size)
-            ]
-        )
+        choices.append(list(_groupings(world, offer, wanting)))
     best: dict[str, list[Broken]] | None = None
     for picked in product(*choices):
-        holders = {offer.id: chosen for offer, chosen in zip(linked, picked, strict=True)}
-        found = {
-            option: lacking
-            for option, without in needing.items()
-            if (lacking := _short_of_places(file, world, option, without, linked, holders))
-        }
-        if not found:
-            return found
-        if best is None or sum(map(len, found.values())) < sum(map(len, best.values())):
-            best = found
+        holders = {offer.id: groups for offer, groups in zip(linked, picked, strict=True)}
+        for taken in _ways_to_take(needing, linked, holders):
+            found = {
+                option: lacking
+                for option, without in needing.items()
+                if (
+                    lacking := _short_of_places(
+                        file, world, option, without, linked, holders, taken
+                    )
+                )
+            }
+            if not found:
+                return found
+            if best is None or sum(map(len, found.values())) < sum(map(len, best.values())):
+                best = found
     if best is None:
         raise AssertionError("every OFFER can have no holder, so there is a first way")
     return best
+
+
+def _groupings(
+    world: World, offer: Offer, wanting: Sequence[str]
+) -> Iterator[tuple[frozenset[str], ...]]:
+    """Each way to choose who holds the places of an OFFER for several OPTIONs.
+
+    ``wanting`` holds the PERSONs who could: those who take a place in one of its OPTIONs, in
+    the FILE's order. Each place that is taken holds one PERSON or more, and no more than the
+    OFFER says, and one of them can pay for it. No more places are taken than the OFFER has.
+
+    Where a place holds one PERSON, a PERSON holds at most one place of the OFFER: a second
+    one is for the same OPTIONs, and they would take only one of the two in each. The ways
+    with the most holders come first, and then those whose holders come first in the FILE's
+    order. Where a place holds several, a PERSON can hold two of them, and share each with
+    others: Alex shares one room of the weekend with Sam, who comes on Friday night, and
+    another with Jo, who comes on Saturday night. Two places can have the same holders:
+    where Alex and Jo are asked not to share a room and only Alex can pay, both hold two
+    rooms of the weekend, and on each night each of them takes another one. The ways with
+    the most places come first, and among them those whose places hold the most PERSONs,
+    then those whose holders come first in the FILE's order.
+    """
+    able = {person for person in wanting if (offer.id, person) in world.payable}
+    if offer.holds == 1:
+        wanting = [person for person in wanting if person in able]
+        for size in range(min(len(wanting), offer.places), -1, -1):
+            for chosen in combinations(wanting, size):
+                yield tuple(frozenset((person,)) for person in chosen)
+        return
+    groups = [
+        frozenset(chosen)
+        for size in range(min(offer.holds, len(wanting)), 0, -1)
+        for chosen in combinations(wanting, size)
+        if able.intersection(chosen)
+    ]
+    # Each holder takes each place they hold in one of its OPTIONs at least.
+    most = min(offer.places, len(wanting) * len(offer.options))
+    for count in range(most, -1, -1):
+        yield from combinations_with_replacement(groups, count)
+
+
+def _ways_to_take(
+    needing: Mapping[str, Sequence[str]], linked: Sequence[Offer], holders: _Holders
+) -> Iterator[dict[tuple[str, str], tuple[str, int]]]:
+    """Each way for the PERSONs who hold places of these OFFERs to take them.
+
+    Where a holder takes part in an OPTION with no right of their own, they take one place
+    there that they hold of an OFFER for it. And each holder takes each place they hold in
+    one of its OPTIONs at least: a place that a PERSON takes nowhere is not theirs. Where a
+    PERSON holds two places for one OPTION, the ways take the first of them there first.
+    """
+    candidates: dict[tuple[str, str], list[tuple[str, int]]] = {}
+    for option, without in needing.items():
+        for person in without:
+            theirs = [
+                (offer.id, number)
+                for offer in linked
+                if option in offer.options
+                for number, group in enumerate(holders[offer.id])
+                if person in group
+            ]
+            if theirs:
+                candidates[option, person] = theirs
+    held = {
+        (offer.id, number, person)
+        for offer in linked
+        for number, group in enumerate(holders[offer.id])
+        for person in group
+    }
+    keys = list(candidates)
+    for picked in product(*(candidates[key] for key in keys)):
+        taken = dict(zip(keys, picked, strict=True))
+        if {(*place, person) for (_, person), place in taken.items()} == held:
+            yield taken
 
 
 def _short_of_places(
@@ -1505,40 +1593,38 @@ def _short_of_places(
     option: str,
     without: Sequence[str],
     linked: Sequence[Offer] = (),
-    holders: Mapping[str, frozenset[str]] | None = None,
+    holders: _Holders | None = None,
+    taken: _Uses | None = None,
 ) -> list[Broken]:
     """What the PERSONs who take places in one OPTION lack: a place, a way to pay, a WANT met.
 
     ``without`` holds them, in the FILE's order. ``linked`` holds the OFFERs for several
-    OPTIONs, and ``holders`` the PERSONs who hold the places of each. A holder of one for this
-    OPTION has their place here. The others take the places of the OPTION's other OFFERs, as
-    ``placed`` shares them out: as many as can pay for one have one. The rest go in the
-    FILE's order. Each takes a place that is still free, and cannot pay for it. Once no place
-    is free, the rest have no right.
+    OPTIONs, ``holders`` the PERSONs who hold the places of each, and ``taken`` the place
+    that each of them takes where they take part, as ``_ways_to_take`` gives it. A holder of
+    a place for this OPTION takes that place here. The others take the places of the
+    OPTION's other OFFERs, as ``placed`` shares them out: as many as can pay for one have
+    one. The rest go in the FILE's order. Each takes a place that is still free, and cannot
+    pay for it. Once no place is free, the rest have no right.
     """
-    held_here = {
-        person
-        for offer in linked
-        if option in offer.options
-        for person in (holders or {}).get(offer.id, frozenset())
-    }
-    alone = [person for person in without if person in held_here]
-    rest = [person for person in without if person not in held_here]
+    uses: _Uses = taken or {}
+    here = {person: uses[option, person] for person in without if (option, person) in uses}
+    rest = [person for person in without if person not in here]
     offers = [offer for offer in file.offers(option) if len(offer.options) == 1] if linked else None
     listed = file.offers(option) if offers is None else offers
     if any(each.holds > 1 for each in listed):
         seats, held = shared(file, world, option, rest, offers=offers)
-        taken = {person: offer for person, (offer, _) in seats.items()}
+        seated = {person: offer for person, (offer, _) in seats.items()}
     else:
-        taken = placed(file, world, option, rest, offers)
-        held = len(taken)
-    # The places of an OFFER for several OPTIONs that are held are not free here.
+        seated = placed(file, world, option, rest, offers)
+        held = len(seated)
+    # The places of an OFFER for several OPTIONs that are held are not free here, whoever
+    # takes them.
     held += sum(
-        len((holders or {}).get(offer.id, frozenset()))
+        offer.holds * len((holders or {}).get(offer.id, ()))
         for offer in linked
         if option in offer.options
     )
-    left_out = tuple(person for person in rest if person not in taken)
+    left_out = tuple(person for person in rest if person not in seated)
     free = max(world.places.get(option, 0) - held, 0)
     out: list[Broken] = []
     if left_out[free:]:
@@ -1546,7 +1632,11 @@ def _short_of_places(
     if left_out[:free]:
         out.append(Broken(Constraint.PAID, option, left_out[:free]))
     if not left_out:
-        out += _sharing_broken(file, world, option, rest, offers, alone)
+        inside: dict[tuple[str, int], set[str]] = {}
+        for person, place in here.items():
+            inside.setdefault(place, set()).add(person)
+        sharing = [frozenset(each) for each in inside.values()]
+        out += _sharing_broken(file, world, option, rest, offers, sharing)
     return out
 
 
@@ -1556,7 +1646,7 @@ def _sharing_broken(
     option: str,
     without: Sequence[str],
     offers: Sequence[Offer] | None = None,
-    alone: Collection[str] = (),
+    held: Sequence[frozenset[str]] = (),
 ) -> list[Broken]:
     """A WANT to share that the places of an OPTION cannot meet, where everybody has a place.
 
@@ -1565,22 +1655,30 @@ def _sharing_broken(
     named: a must where the pairs it asks to share cannot, and a must-not otherwise. Where
     only several together cannot be met, the first that asks anything of these PERSONs is.
 
-    With ``offers``, the places are those of these OFFERs for the OPTION. ``alone`` holds the
-    PERSONs whose place here is of an OFFER for several OPTIONs: a place for one PERSON. The
-    first WANT that asks one of them to share a place with another PERSON who takes one here
-    cannot be met.
+    With ``offers``, the places are those of these OFFERs for the OPTION. ``held`` holds the
+    PERSONs who take each place here that is of an OFFER for several OPTIONs: they share it,
+    and nobody else. The first WANT that asks one of them to share a place with a PERSON who
+    takes another place here, or asks two of them who share one not to, cannot be met.
     """
     together, apart = file.sharing(option)
-    inside = set(without) | set(alone)
+    holding = {person for group in held for person in group}
+    inside = set(without) | holding
     together = {pair: want for pair, want in together.items() if pair <= inside}
     apart = {pair: want for pair, want in apart.items() if pair <= inside}
-    lone = {pair: want for pair, want in together.items() if pair & set(alone)}
-    if lone:
-        first = next(want.id for want in file.wants if want.id in lone.values())
+    lone = {
+        pair: want
+        for pair, want in together.items()
+        if pair & holding and not any(pair <= group for group in held)
+    }
+    close = {pair: want for pair, want in apart.items() if any(pair <= group for group in held)}
+    if lone or close:
+        first = next(want.id for want in file.wants if want.id in {*lone.values(), *close.values()})
         order = {person.id: number for number, person in enumerate(file.persons)}
-        pairs = [pair for pair, want in lone.items() if want == first]
+        broken_by = lone if first in lone.values() else close
+        pairs = [pair for pair, want in broken_by.items() if want == first]
         who = sorted({person for pair in pairs for person in pair}, key=order.__getitem__)
-        return [Broken(Constraint.MUST, option, tuple(who), want=first)]
+        constraint = Constraint.MUST if broken_by is lone else Constraint.MUST_NOT
+        return [Broken(constraint, option, tuple(who), want=first)]
     together = {pair: want for pair, want in together.items() if pair <= set(without)}
     apart = {pair: want for pair, want in apart.items() if pair <= set(without)}
     if not together and not apart:
@@ -1892,78 +1990,108 @@ def shared_way_to_pay(
     holds = {offer.id: offer.holds for _, _, offers in groups for offer in offers}
     order = {fact.id: number for number, fact in enumerate(file.facts) if isinstance(fact, Offer)}
     budgets = {budget.id: number for number, budget in enumerate(file.budgets)}
+    things = {thing.id for thing in file.objects}
+    # Where the group of each purchase starts: the PERSONs of an OPTION, or its OBJECTs.
+    begins: list[int] = []
+    for _, group, _ in groups:
+        begins += [len(begins)] * len(group)
+    # The OFFERs for several OPTIONs whose places hold several PERSONs. A place of one can be
+    # paid from a BUDGET that lists a PERSON still to come in any of its OPTIONs. By the last
+    # purchase of a PERSON in its OPTIONs, it has somebody who can pay for it.
+    widely = {id for id in multi if holds[id] > 1}
+    last_of = {
+        id: max(
+            purchase
+            for purchase, (option, buyer) in enumerate(buyers)
+            if option in offered[id].options and buyer not in things
+        )
+        if any(option in offered[id].options for option, _ in buyers)
+        else -1
+        for id in widely
+    }
 
     def choices(purchase: int) -> list[_PayChoice]:
-        """What this purchase can do: join each place of its OPTION that has room, then buy.
+        """What this purchase can do: take a place it holds, join one, or buy one.
 
-        A PERSON joins no place where a WANT to share would break, and buys none where
-        somebody they are asked to share with has a place already. A PERSON who holds a place
-        of an OFFER for several OPTIONs, this one among them, has it here too, and does
-        nothing else. Where they hold two, they have the first one bought.
+        A PERSON who holds a place of an OFFER for several OPTIONs, this one among them,
+        takes it here first: the first one bought first. Then they join each place that
+        gives a right here and has room, in the order they were bought, and then they buy.
+        A holder joins and buys only places of such OFFERs. A PERSON takes the place that
+        somebody they are asked to share with has here already, where somebody does, and no
+        place that somebody they are asked not to share with has here.
         """
         start, end = group_of[purchase]
         option, buyer = buyers[purchase]
-        holding = _holding(places, offered, multi, option, buyer)
-        if holding is not None:
-            if start >= 0:
-                together, _ = asked[option]
-                if any(
-                    place.option == option and frozenset((buyer, other)) in together
-                    for place in places
-                    for other in place.members
-                ):
-                    return []
-            return [_Again(holding)]
-        # A place of an OFFER for several OPTIONs would be theirs in each of them, so they buy
-        # none where they have a place of another OFFER in one of them already.
-        elsewhere = {
-            place.option
-            for place in places
-            if buyer in place.members and place.pair[0] not in multi
-        }
-        own_pairs = [
-            pair
-            for pair in pairs[purchase]
-            if pair[0] not in multi or not elsewhere.intersection(offered[pair[0]].options)
-        ]
-        if start < 0:
-            return [*own_pairs]
+        if buyer in things:
+            return [*pairs[purchase]]
         together, apart = asked[option]
-        if any(
-            frozenset((buyer, other)) in together
-            for place in places
-            if place.option == option and place.pair[0] in multi
-            for other in place.members
-        ):
-            # Somebody they are asked to share with has a place here for one PERSON.
+        # Who takes which place in this OPTION so far.
+        here = {buyers[before][1]: used[before] for before in range(begins[purchase], purchase)}
+        mates = {here[other] for other in here if frozenset((buyer, other)) in together}
+        if len(mates) > 1:
             return []
-        where = {
-            member: index
-            for index, place in enumerate(places)
-            if place.option == option
-            for member in place.members
-        }
-        mates = {where[other] for other in where if frozenset((buyer, other)) in together}
-        joins: list[_PayChoice] = [
+        held = [
             index
             for index, place in enumerate(places)
-            if place.option == option
-            and len(place.members) < holds[place.pair[0]]
-            and mates <= {index}
-            and not any(frozenset((buyer, other)) in apart for other in place.members)
+            if buyer in place.members and option in offered[place.pair[0]].options
         ]
+        # A place of an OFFER for several OPTIONs would be theirs in each of them, so they buy
+        # and join none where they have a place of an OFFER for one OPTION in one of them.
+        elsewhere = {
+            buyers[before][0]
+            for before in range(purchase)
+            if buyers[before][1] == buyer and places[used[before]].pair[0] not in multi
+        }
+
+        def may_have(offer: Offer) -> bool:
+            if offer.id in multi:
+                return not elsewhere.intersection(offer.options)
+            return not held
+
+        def can_take(index: int) -> bool:
+            place = places[index]
+            offer = offered[place.pair[0]]
+            if option not in offer.options or offer.objects or (mates and mates != {index}):
+                return False
+            if any(
+                spot == index and frozenset((buyer, other)) in apart for other, spot in here.items()
+            ):
+                return False
+            if buyer in place.members:
+                return True
+            return len(place.members) < offer.holds and may_have(offer)
+
+        takes: list[_PayChoice] = [index for index in held if can_take(index)]
+        takes += [index for index in range(len(places)) if index not in held and can_take(index)]
         if mates:
-            return joins
-        able = {pair for later in range(purchase, end) for pair in pairs[later]}
-        able = {pair for pair in able if holds[pair[0]] > 1 or pair in own_pairs}
+            return takes
+        own_pairs = [pair for pair in pairs[purchase] if may_have(offered[pair[0]])]
+        if start < 0:
+            return [*takes, *own_pairs]
+        able = {
+            pair
+            for later in range(purchase, end)
+            for pair in pairs[later]
+            if holds[pair[0]] > 1 and pair[0] not in multi
+        }
+        able |= {
+            pair
+            for later in range(purchase, len(buyers))
+            if buyers[later][1] not in things
+            for pair in pairs[later]
+            if pair[0] in widely and {option, buyers[later][0]} <= set(offered[pair[0]].options)
+        }
+        able = {pair for pair in able if may_have(offered[pair[0]])} | set(own_pairs)
         ranked = sorted(
             able, key=lambda pair: (order[pair[0]], -1 if pair[1] is None else budgets[pair[1]])
         )
-        return [*joins, *ranked]
+        return [*takes, *ranked]
 
     left = {offer.id: offer.places for _, _, offers in groups for offer in offers}
     caps = _Caps(room, buyers, together or {})
     places: list[_Bought] = []
+    # For each purchase made: the index of the place it takes.
+    used: list[int] = []
     # Each purchase: what it could do, which of those it did, and what it drew on its cap.
     picked: list[tuple[list[_PayChoice], int, int]] = []
     start = 0
@@ -1972,13 +2100,13 @@ def shared_way_to_pay(
     able_now: list[_PayChoice] | None = None
 
     def undo(purchase: int, choice: _PayChoice, drew: int) -> None:
-        if isinstance(choice, _Again):
-            places.pop()
-            return
+        index = used.pop()
+        place = places[index]
         if isinstance(choice, int):
-            place = places[choice]
-            place.members.pop()
-            place.paid.pop()
+            if place.since[-1] == purchase:
+                place.members.pop()
+                place.paid.pop()
+                place.since.pop()
             return
         offer, _, key, units = choice
         places.pop()
@@ -1988,41 +2116,52 @@ def shared_way_to_pay(
 
     def state(purchase: int) -> object:
         """What decides whether the purchases from this one on have a way to pay."""
-        start, _ = group_of[purchase] if purchase < len(buyers) else (-1, -1)
+        start = group_of[purchase][0] if purchase < len(buyers) else -1
         option = buyers[purchase][0] if start >= 0 else None
         # Where a WANT to share asks something of the PERSONs in the OPTION, who is in a place
         # matters to those to come, and not only how many are.
         named = option is not None and any(asked[option])
-        open_ = tuple(
-            (place.pair, tuple(place.members) if named else len(place.members), any(place.paid))
-            for place in places
-            if place.option == option
+        # The places that those to come can still take: those of this OPTION, and those of
+        # OFFERs for several OPTIONs. Who holds one of those matters to those to come.
+        open_ = [
+            index
+            for index, place in enumerate(places)
+            if place.option == option or place.pair[0] in multi
+        ]
+        seen = tuple(
+            (
+                places[index].pair,
+                tuple(places[index].members)
+                if named or places[index].pair[0] in multi
+                else len(places[index].members),
+                any(places[index].paid),
+            )
+            for index in open_
         )
-        # Who holds a place of an OFFER for several OPTIONs matters to those to come.
-        holding = tuple(
-            (place.pair[0], tuple(place.members))
-            for place in places
-            if place.pair[0] in multi and not place.again
+        number = {index: position for position, index in enumerate(open_)}
+        taking = (
+            tuple(number.get(used[before], -1) for before in range(begins[purchase], purchase))
+            if named
+            else ()
         )
-        return (purchase, _tried(left, caps), open_, holding)
+        return (purchase, _tried(left, caps), seen, taking)
 
     while len(picked) < len(buyers):
         purchase = len(picked)
         able = able_now if able_now is not None else choices(purchase)
         able_now = None
         found = None
+        option, buyer = buyers[purchase]
         for number in range(start, len(able)):
             choice = able[number]
             drew = 0
-            if isinstance(choice, _Again):
-                pair = places[choice.index].pair
-                places.append(
-                    _Bought(buyers[purchase][0], pair, [buyers[purchase][1]], [True], True)
-                )
-            elif isinstance(choice, int):
+            if isinstance(choice, int):
                 place = places[choice]
-                place.members.append(buyers[purchase][1])
-                place.paid.append(place.pair in own[purchase])
+                if buyer not in place.members:
+                    place.members.append(buyer)
+                    place.paid.append(place.pair in own[purchase])
+                    place.since.append(purchase)
+                used.append(choice)
             else:
                 offer, _, key, units = choice
                 if not left[offer] or (
@@ -2031,17 +2170,24 @@ def shared_way_to_pay(
                     continue
                 left[offer] -= 1
                 drew = 0 if key is None else caps.take(purchase, key, units)
-                pair = choice
                 places.append(
-                    _Bought(
-                        buyers[purchase][0], pair, [buyers[purchase][1]], [pair in own[purchase]]
-                    )
+                    _Bought(option, choice, [buyer], [choice in own[purchase]], [purchase])
                 )
+                used.append(len(places) - 1)
             group_start, group_end = group_of[purchase]
+            # Each place has somebody who can pay for it once nobody else can join it.
             settled = (
                 group_start < 0
                 or purchase + 1 < group_end
-                or all(any(place.paid) for place in places if place.option == buyers[purchase][0])
+                or all(
+                    any(place.paid)
+                    for place in places
+                    if place.option == option and place.pair[0] not in widely
+                )
+            ) and all(
+                any(place.paid)
+                for place in places
+                if place.pair[0] in widely and last_of[place.pair[0]] <= purchase
             )
             if settled and (
                 not looks_ahead
@@ -2054,7 +2200,7 @@ def shared_way_to_pay(
                         caps,
                         group_of,
                         multi,
-                        _covered(places, offered, multi, buyers, purchase + 1),
+                        _covered(places, offered, buyers, purchase + 1),
                     )
                 )
             ):
@@ -2077,32 +2223,31 @@ def shared_way_to_pay(
             continue
         picked.append(found)
         start = 0
-    out: dict[tuple[str, str], tuple[str, Paid, int | None]] = {}
+    # The places of an OFFER whose places hold several PERSONs are numbered, from 1.
     numbers: dict[int, int] = {}
-    counted: dict[tuple[str, str], int] = {}
+    counted: dict[str, int] = {}
     for index, place in enumerate(places):
         if holds[place.pair[0]] > 1:
-            key = (place.option, place.pair[0])
-            counted[key] = counted.get(key, 0) + 1
-            numbers[index] = counted[key]
-        for member in place.members:
-            out[place.option, member] = (place.pair[0], place.pair[1], numbers.get(index))
-    return {buyer: out[buyer] for buyer in buyers}
+            counted[place.pair[0]] = counted.get(place.pair[0], 0) + 1
+            numbers[index] = counted[place.pair[0]]
+    return {
+        buyer: (places[index].pair[0], places[index].pair[1], numbers.get(index))
+        for buyer, index in zip(buyers, used, strict=True)
+    }
 
 
 @dataclass
 class _PlaceBought:
-    """A place that a way to pay with shared prices buys: its OPTION and OFFER, and who takes
-    it. A place for an OBJECT has the ``pair`` that pays for it, and what it ``drew`` on its
-    cap. A place of an OFFER for several OPTIONs that its PERSON bought for another of them
-    is there ``again``: that is the index of the place as bought, and it is paid there."""
+    """A place that a way to pay with shared prices buys: the OPTION it is bought for, its
+    OFFER, who holds it, and the purchase at which each joined it. A place for an OBJECT has
+    the ``pair`` that pays for it, and what it ``drew`` on its cap."""
 
     option: str
     offer: Offer
     members: list[str]
+    since: list[int]
     pair: Pair | None = None
     drew: int = 0
-    again: int | None = None
 
 
 def _with_shared_prices(
@@ -2121,13 +2266,13 @@ def _with_shared_prices(
     where a place can hold several of them. ``room`` is what each cap allows once the
     BOOKINGs are counted. ``together`` is for an OBJECT, as for ``shared_way_to_pay``.
 
-    The purchases go in the same order. A PERSON who can share joins a place of the OPTION
-    that has room, in the order the places were bought, or buys a place of an OFFER in the
-    FILE's order. Any other PERSON buys a place of an OFFER, and an OBJECT takes a pair of an
-    OFFER and a BUDGET, as before. Each takes the first of these that leaves a way to pay for
-    every purchase after it: ``_can_pay`` says whether the places bought so far can be paid
-    for, and the search goes back where they cannot. Then ``_who_pays`` says who pays for
-    each place for PERSONs, in the order they were bought.
+    The purchases go in the same order. A PERSON takes a place they hold, or joins a place
+    that has room, in the order the places were bought, as for ``shared_way_to_pay``, or
+    buys a place of an OFFER in the FILE's order. An OBJECT takes a pair of an OFFER and a
+    BUDGET, as before. Each takes the first of these that leaves a way to pay for every
+    purchase after it: ``_can_pay`` says whether the places bought so far can be paid for,
+    and the search goes back where they cannot. Then ``_who_pays`` says who pays for each
+    place for PERSONs, in the order they were bought.
 
     A place can only share a price where two BUDGETs with a cap can pay for it. Where none
     can, a way to pay that shares a price has one BUDGET for each, so there is none.
@@ -2144,116 +2289,133 @@ def _with_shared_prices(
     asked = {option: file.sharing(option) for option, _, _ in groups}
     offered = {offer.id: offer for _, _, offers in groups for offer in offers}
     multi = {id for id, offer in offered.items() if len(offer.options) > 1 and not offer.objects}
+    # The OFFERs for several OPTIONs whose places hold several PERSONs, with the last
+    # purchase of a PERSON in any of their OPTIONs: nobody joins one of their places after it.
+    last_of = {
+        id: max(
+            (
+                purchase
+                for purchase, (option, buyer, *_) in enumerate(purchases)
+                if option in offered[id].options and buyer not in things
+            ),
+            default=-1,
+        )
+        for id in multi
+        if offered[id].holds > 1
+    }
     left = {offer.id: offer.places for offer in offered.values()}
     caps = _Caps(dict(room), [(option, buyer) for option, buyer, *_ in purchases], together or {})
     spots: list[_PlaceBought] = []
+    # For each purchase made: the index of the place it takes.
+    used: list[int] = []
     no_way: set[object] = set()
+
+    def is_open(spot: _PlaceBought, purchase: int) -> bool:
+        """Whether more PERSONs can still join this place for PERSONs after this purchase."""
+        if spot.offer.id in last_of:
+            return last_of[spot.offer.id] > purchase
+        option, _, _, _, end, shares = purchases[purchase]
+        return spot.option == option and shares and purchase + 1 < end
 
     def owed(purchase: int) -> list[tuple[frozenset[tuple[str, str]], int]]:
         """What the places for PERSONs bought so far owe the caps, once this purchase is made.
 
-        While a group that can share places is not done, more PERSONs can join its places,
-        and their BUDGETs can pay too. So its places count only once it is done.
+        While more PERSONs can join a place, their BUDGETs can pay too. So a place counts
+        only once nobody else can join it.
         """
-        option, _, _, _, end, shares = purchases[purchase]
-        open_ = option if shares and purchase + 1 < end else None
         return [
             owing
             for spot in spots
-            if not (spot.option == open_ and spot.pair is None)
+            if not (spot.pair is None and is_open(spot, purchase))
             and (owing := _owes(file, world, spot)) is not None
         ]
 
-    def choices(purchase: int) -> list[int | Offer | Pair | _Again]:
-        """Each place that this purchase can join, by its index, then each OFFER of a place
-        it can buy, or for an OBJECT each pair. A PERSON who holds a place of an OFFER for
-        several OPTIONs, this one among them, has it here too, as for ``shared_way_to_pay``."""
-        option, buyer, offers, _, end, shares = purchases[purchase]
+    def choices(purchase: int) -> list[int | Offer | Pair]:
+        """Each place that this purchase can take, by its index, then each OFFER of a place
+        it can buy, or for an OBJECT each pair, as for ``shared_way_to_pay``."""
+        option, buyer, offers, start, end, shares = purchases[purchase]
         if buyer in things:
             return list(pairs_to_pay(file, world, option, buyer))
         together, apart = asked[option]
-        holding = next(
-            (
-                index
-                for index, spot in enumerate(spots)
-                if spot.again is None
-                and spot.offer.id in multi
-                and option in spot.offer.options
-                and buyer in spot.members
-            ),
-            None,
-        )
-        here = [spot for spot in spots if spot.option == option]
-        if holding is not None:
-            if shares and any(
-                frozenset((buyer, other)) in together for spot in here for other in spot.members
-            ):
-                return []
-            return [_Again(holding)]
-        # A place of an OFFER for several OPTIONs would be theirs in each of them, as for
-        # ``shared_way_to_pay``.
-        elsewhere = {
-            spot.option for spot in spots if buyer in spot.members and spot.offer.id not in multi
-        }
-        offers = [
-            offer
-            for offer in offers
-            if offer.id not in multi or not elsewhere.intersection(offer.options)
-        ]
-        if not shares:
-            return [offer for offer in offers if (offer.id, buyer) in world.payable]
-        if any(
-            frozenset((buyer, other)) in together
-            for spot in here
-            if spot.offer.id in multi
-            for other in spot.members
-        ):
-            # Somebody they are asked to share with has a place here for one PERSON.
+        here = {purchases[before][1]: used[before] for before in range(start, purchase)}
+        mates = {here[other] for other in here if frozenset((buyer, other)) in together}
+        if len(mates) > 1:
             return []
-        where = {
-            member: index
-            for index, spot in enumerate(spots)
-            if spot.option == option and spot.pair is None
-            for member in spot.members
-        }
-        mates = {where[other] for other in where if frozenset((buyer, other)) in together}
-        joins: list[int | Offer | Pair | _Again] = [
+        held = [
             index
             for index, spot in enumerate(spots)
-            if spot.option == option
-            and spot.pair is None
-            and len(spot.members) < spot.offer.holds
-            and mates <= {index}
-            and not any(frozenset((buyer, other)) in apart for other in spot.members)
+            if buyer in spot.members and option in spot.offer.options
         ]
+        elsewhere = {
+            purchases[before][0]
+            for before in range(purchase)
+            if purchases[before][1] == buyer and spots[used[before]].offer.id not in multi
+        }
+
+        def may_have(offer: Offer) -> bool:
+            if offer.id in multi:
+                return not elsewhere.intersection(offer.options)
+            return not held
+
+        def can_take(index: int) -> bool:
+            spot = spots[index]
+            if spot.pair is not None or option not in spot.offer.options:
+                return False
+            if mates and mates != {index}:
+                return False
+            if any(
+                taken == index and frozenset((buyer, other)) in apart
+                for other, taken in here.items()
+            ):
+                return False
+            if buyer in spot.members:
+                return True
+            return len(spot.members) < spot.offer.holds and may_have(spot.offer)
+
+        takes: list[int | Offer | Pair] = [index for index in held if can_take(index)]
+        takes += [index for index in range(len(spots)) if index not in held and can_take(index)]
         if mates:
-            return joins
+            return takes
+        offers = [offer for offer in offers if may_have(offer)]
+        if not shares:
+            return [*takes, *(offer for offer in offers if (offer.id, buyer) in world.payable)]
         # A place can be paid for by somebody who joins it later.
-        coming = [each for _, each, *_ in purchases[purchase:end]]
+
+        def coming(offer: Offer) -> list[str]:
+            if offer.id in last_of:
+                return [
+                    each
+                    for later, (there, each, *_) in enumerate(purchases)
+                    if later >= purchase and there in offer.options and each not in things
+                ]
+            return [each for _, each, *_ in purchases[purchase:end]]
+
         buys = [
             offer
             for offer in offers
             if (offer.id, buyer) in world.payable
-            or (offer.holds > 1 and any((offer.id, each) in world.payable for each in coming))
+            or (
+                offer.holds > 1 and any((offer.id, each) in world.payable for each in coming(offer))
+            )
         ]
-        return [*joins, *buys]
+        return [*takes, *buys]
 
-    def make(purchase: int, choice: int | Offer | Pair | _Again) -> bool:
+    def make(purchase: int, choice: int | Offer | Pair) -> bool:
         """Makes this purchase in this way, where there is a place left and room on the cap."""
         option, buyer, *_ = purchases[purchase]
-        if isinstance(choice, _Again):
-            spots.append(
-                _PlaceBought(option, spots[choice.index].offer, [buyer], again=choice.index)
-            )
-            return True
         if isinstance(choice, int):
-            spots[choice].members.append(buyer)
+            spot = spots[choice]
+            if buyer not in spot.members:
+                spot.members.append(buyer)
+                spot.since.append(purchase)
+            used.append(choice)
             return True
         if isinstance(choice, Offer):
             if not left[choice.id]:
                 return False
             left[choice.id] -= 1
-            spots.append(_PlaceBought(option, choice, [buyer]))
+            spots.append(_PlaceBought(option, choice, [buyer], [purchase]))
+            used.append(len(spots) - 1)
             return True
         offer, _, key, units = choice
         if not left[offer] or (
@@ -2262,16 +2424,18 @@ def _with_shared_prices(
             return False
         left[offer] -= 1
         drew = 0 if key is None else caps.take(purchase, key, units)
-        spots.append(_PlaceBought(option, offered[offer], [buyer], choice, drew))
+        spots.append(_PlaceBought(option, offered[offer], [buyer], [purchase], choice, drew))
+        used.append(len(spots) - 1)
         return True
 
-    def unmake(purchase: int, choice: int | Offer | Pair | _Again) -> None:
+    def unmake(purchase: int, choice: int | Offer | Pair) -> None:
         """Undoes the last purchase made."""
-        if isinstance(choice, _Again):
-            spots.pop()
-            return
+        index = used.pop()
         if isinstance(choice, int):
-            spots[choice].members.pop()
+            spot = spots[index]
+            if spot.since[-1] == purchase:
+                spot.members.pop()
+                spot.since.pop()
             return
         spot = spots.pop()
         left[spot.offer.id] += 1
@@ -2279,36 +2443,37 @@ def _with_shared_prices(
             caps.give_back(purchase, spot.pair[2], spot.pair[3], spot.drew)
 
     def settled(purchase: int) -> bool:
-        """Whether each place of the group has somebody who can pay for it, once it is done."""
-        option, _, _, _, end, shares = purchases[purchase]
-        if not shares or purchase + 1 < end:
-            return True
+        """Whether each place that nobody else can join has somebody who can pay for it."""
         return all(
             any((spot.offer.id, member) in world.payable for member in spot.members)
             for spot in spots
-            if spot.option == option and spot.pair is None
+            if spot.pair is None and not is_open(spot, purchase)
         )
 
     def state(purchase: int) -> object:
         """What decides whether the purchases from this one on have a way to pay."""
-        option, buyer, *_ = purchases[purchase]
+        option, buyer, _, start, *_ = purchases[purchase]
         here = option if buyer not in things else None
+        # The places that those to come can still take: those of this OPTION, and those of
+        # OFFERs for several OPTIONs. Who holds one of those matters to those to come.
+        open_ = [
+            index
+            for index, spot in enumerate(spots)
+            if spot.pair is None and (spot.option == here or spot.offer.id in multi)
+        ]
         done = sorted(
             (tuple(sorted(owing[0])), owing[1])
-            for spot in spots
-            if spot.option != here and (owing := _owes(file, world, spot)) is not None
+            for index, spot in enumerate(spots)
+            if index not in open_ and (owing := _owes(file, world, spot)) is not None
         )
-        open_ = tuple(
-            (spot.offer.id, tuple(spot.members))
-            for spot in spots
-            if spot.option == here and spot.pair is None
+        seen = tuple((spots[index].offer.id, tuple(spots[index].members)) for index in open_)
+        number = {index: position for position, index in enumerate(open_)}
+        taking = (
+            tuple(number.get(used[before], -1) for before in range(start, purchase))
+            if here is not None
+            else ()
         )
-        holding = tuple(
-            (spot.offer.id, tuple(spot.members))
-            for spot in spots
-            if spot.offer.id in multi and spot.again is None
-        )
-        return (purchase, tuple(left.values()), caps.so_far(), tuple(done), open_, holding)
+        return (purchase, tuple(left.values()), caps.so_far(), tuple(done), seen, taking)
 
     def search(purchase: int) -> bool:
         if purchase == len(purchases):
@@ -2328,17 +2493,17 @@ def _with_shared_prices(
     if not search(0):
         return None
     paid = _who_pays(file, world, spots, caps.room)
-    out: dict[tuple[str, str], tuple[str, Paid, int | None]] = {}
-    counted: dict[tuple[str, str], int] = {}
+    # The places of an OFFER whose places hold several PERSONs are numbered, from 1.
+    numbers: dict[int, int] = {}
+    counted: dict[str, int] = {}
     for index, spot in enumerate(spots):
-        number = None
         if spot.offer.holds > 1:
-            key = (spot.option, spot.offer.id)
-            counted[key] = counted.get(key, 0) + 1
-            number = counted[key]
-        for member in spot.members:
-            out[spot.option, member] = (spot.offer.id, paid[index], number)
-    return {(option, buyer): out[option, buyer] for option, buyer, *_ in purchases}
+            counted[spot.offer.id] = counted.get(spot.offer.id, 0) + 1
+            numbers[index] = counted[spot.offer.id]
+    return {
+        (option, buyer): (spots[index].offer.id, paid[index], numbers.get(index))
+        for (option, buyer, *_), index in zip(purchases, used, strict=True)
+    }
 
 
 def _could_share(
@@ -2350,17 +2515,27 @@ def _could_share(
     """Whether a place that this purchase is for could be paid from two BUDGETs with a cap.
 
     A place for PERSONs is paid from BUDGETs that list somebody in it. Where places can
-    hold several of the group, that can be anybody in the group.
+    hold several of the group, that can be anybody in the group. Where a place of an OFFER
+    for several OPTIONs can hold several PERSONs, it can be anybody in any of them.
     """
     _, buyer, offers, start, end, shares = purchase
-    if any(buyer == thing.id for thing in file.objects):
+    things = {thing.id for thing in file.objects}
+    if buyer in things:
         return False
     for offer in offers:
         price = offer.price
         if price is None or not price.amount:
             continue
-        group = [each for _, each, *_ in purchases[start:end]]
-        inside = group if shares and offer.holds > 1 else [buyer]
+        if offer.holds > 1 and len(offer.options) > 1:
+            inside = [
+                each
+                for option, each, *_ in purchases
+                if option in offer.options and each not in things
+            ]
+        elif shares and offer.holds > 1:
+            inside = [each for _, each, *_ in purchases[start:end]]
+        else:
+            inside = [buyer]
         keys = {
             (budget.id, price.currency)
             for member in inside
@@ -2384,7 +2559,7 @@ def _owes(
     can pay all of it.
     """
     price = spot.offer.price
-    if spot.pair is not None or spot.again is not None or price is None or not price.amount:
+    if spot.pair is not None or price is None or not price.amount:
         return None
     keys: set[tuple[str, str]] = set()
     payers = [member for member in spot.members if (spot.offer.id, member) in world.payable]
@@ -2437,9 +2612,6 @@ def _who_pays(
     paid: list[Paid] = []
     for index, spot in enumerate(spots):
         price = spot.offer.price
-        if spot.again is not None:
-            paid.append(paid[spot.again])
-            continue
         if spot.pair is not None:
             paid.append(spot.pair[1])
             continue
@@ -2497,60 +2669,26 @@ def _who_pays(
     return paid
 
 
-@dataclass(frozen=True)
-class _Again:
-    """A purchase that buys nothing: the PERSON holds the place bought at this index, of an
-    OFFER for several OPTIONs, and it gives them their right here too."""
-
-    index: int
-
-
-type _PayChoice = int | Pair | _Again
-"""What one purchase does: join the place bought at this index, buy one with this pair, or
-use a place of an OFFER for several OPTIONs that the PERSON holds already."""
+type _PayChoice = int | Pair
+"""What one purchase does: take the place bought at this index, which the PERSON holds or
+joins, or buy one with this pair."""
 
 
 @dataclass
 class _Bought:
-    """A place that a way to pay buys: its OPTION, its pair, who shares it and who can pay.
-
-    A place of an OFFER for several OPTIONs that its PERSON bought for another of them is
-    there ``again``: it takes no place of the OFFER, and draws nothing on a cap.
-    """
+    """A place that a way to pay buys: the OPTION it is bought for, its pair, who holds it,
+    whether the pair's BUDGET lists each of them, and the purchase at which each joined it."""
 
     option: str
     pair: Pair
     members: list[str]
     paid: list[bool]
-    again: bool = False
-
-
-def _holding(
-    places: Sequence[_Bought],
-    offered: Mapping[str, Offer],
-    multi: Collection[str],
-    option: str,
-    buyer: str,
-) -> int | None:
-    """The index of the place that this PERSON holds of an OFFER for several OPTIONs, this one
-    among them, where they hold one. None: they hold none."""
-    return next(
-        (
-            index
-            for index, place in enumerate(places)
-            if not place.again
-            and place.pair[0] in multi
-            and option in offered[place.pair[0]].options
-            and buyer in place.members
-        ),
-        None,
-    )
+    since: list[int]
 
 
 def _covered(
     places: Sequence[_Bought],
     offered: Mapping[str, Offer],
-    multi: Collection[str],
     buyers: Sequence[tuple[str, str]],
     first: int,
 ) -> frozenset[int]:
@@ -2559,7 +2697,11 @@ def _covered(
     return frozenset(
         purchase
         for purchase in range(first, len(buyers))
-        if _holding(places, offered, multi, *buyers[purchase]) is not None
+        if any(
+            buyers[purchase][1] in place.members
+            and buyers[purchase][0] in offered[place.pair[0]].options
+            for place in places
+        )
     )
 
 
@@ -5230,13 +5372,22 @@ def stays_out(file: File) -> frozenset[str]:
     the fewest times: it loses nothing by leaving the PERSON out.
 
     With a CAPABILITY or an OBJECT in the FILE, nobody is named: a PERSON can drive for
-    the others, or bring them something.
+    the others, or bring them something. Nor with an OFFER whose places hold several
+    PERSONs at a price that might be above nothing: a PERSON can share a place to pay for
+    it, from a BUDGET that lists them and not the others.
     """
-    if file.capabilities or file.objects:
+    if file.capabilities or file.objects or any(map(_shared_and_paid, file.facts)):
         return frozenset()
     asked = {person for lock in file.locks for person in lock.persons}
     asked.update(person for want in file.wants for person in want.musts)
     return frozenset(person.id for person in file.persons if person.id not in asked)
+
+
+def _shared_and_paid(fact: object) -> bool:
+    """Whether a FACT is an OFFER whose places hold several PERSONs and might cost something."""
+    if not isinstance(fact, Offer) or fact.holds < 2:
+        return False
+    return fact.price is None or fact.price.amount > 0
 
 
 def _orders(
