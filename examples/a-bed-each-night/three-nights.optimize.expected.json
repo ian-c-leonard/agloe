@@ -29,6 +29,15 @@
         "score": "100"
       }
     ],
+    "days_without": [
+      {
+        "person": "jo",
+        "want": "bed",
+        "days": [
+          "2027-05-15"
+        ]
+      }
+    ],
     "far_behind": [],
     "next": [
       {

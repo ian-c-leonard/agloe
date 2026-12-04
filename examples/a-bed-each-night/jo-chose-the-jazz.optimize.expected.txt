@@ -4,6 +4,9 @@ SCOREs under the middle weights of each PERSON's ranking and choices:
   Jo: 62.1
   in all: 62.1
 
+Days on which this plan is not known to deliver a WANT for each day that somebody likes:
+  Jo, a bed each night: Saturday 15 May 2027 and Sunday 16 May 2027
+
 Ranked 2nd: another plan can have a higher total, by 21.3 at most.
   Jazz until dawn: Jo
   SCOREs: Jo 43.1; in all 43.1

@@ -326,6 +326,50 @@ def could_gain(file: File, who: Who) -> tuple[Gain, ...]:
     return tuple(found)
 
 
+@dataclass(frozen=True)
+class Without:
+    """The days on which a plan delivers nothing of a WANT for each day that a PERSON likes.
+
+    ``days`` are those days, in their order, each as the number that ``day_of`` gives it.
+    """
+
+    person: str
+    want: str
+    days: tuple[int, ...]
+
+
+def days_without(file: File, who: Who) -> tuple[Without, ...]:
+    """The days on which a plan delivers nothing of each WANT for each day that a PERSON
+    likes, for each PERSON in the FILE's order, and each WANT in the FILE's order.
+
+    It counts what the plan is sure of, as ``delivered`` does: on such a day, no OPTION that
+    the PERSON takes part in counts, or a FACT states that each one that does SATISFIES the
+    WANT at 0, or nobody has said.
+    """
+    found: list[Without] = []
+    for person in file.persons:
+        theirs = [
+            option.id
+            for option, persons in zip(file.options, who, strict=True)
+            if person.id in persons
+        ]
+        for want in file.wants:
+            if want.each_day is None or person.id not in want.likes:
+                continue
+            days = file.days(want.id)
+            delivers = {
+                days.on[option]
+                for option in theirs
+                if option in days.on and _degree(file, option, want.id, 0) > 0
+            }
+            empty = tuple(
+                day for day in range(days.first, days.first + days.count) if day not in delivers
+            )
+            if empty:
+                found.append(Without(person.id, want.id, empty))
+    return tuple(found)
+
+
 def _degree(file: File, option: str, want: str, unknown: int) -> int:
     """The DEGREE OF SATISFACTION that a FACT states, or ``unknown`` where none does."""
     stated = file.satisfies(option, want)

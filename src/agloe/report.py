@@ -113,6 +113,11 @@ _MONTHS = [
 ]
 
 
+def date_name(day: date) -> str:
+    """A date as the report writes it: Saturday 15 May 2027."""
+    return f"{_DAYS[day.weekday()]} {day.day} {_MONTHS[day.month - 1]} {day.year}"
+
+
 # What an answer says when it comes ahead of its Report. FEASIBLE promises no more than every
 # FEASIBLE Report says: the WARNINGs are known only once the plan to show is chosen. INFEASIBLE
 # leaves open whether the conflict turns on the BUDGETs, as the Report does until its last test.
@@ -819,8 +824,7 @@ class Clock:
 
     def day_name(self, moment: int) -> str:
         """A day: Saturday 15 May 2027."""
-        there = local(moment, self.zone)
-        return f"{_DAYS[there.weekday()]} {there.day} {_MONTHS[there.month - 1]} {there.year}"
+        return date_name(local(moment, self.zone).date())
 
     def time(self, moment: int, day: date | None = None, offset: bool = True) -> str:
         """A time of day: 2:00 pm. The date is added when it is not the day given.

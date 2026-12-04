@@ -1,6 +1,7 @@
 """A WANT for each day: its days, the day on which each OPTION counts, and what a plan delivers
 of it, as "What a FILE holds" and "What a plan delivers" say."""
 
+import json
 from datetime import date
 from fractions import Fraction
 from random import Random
@@ -8,9 +9,9 @@ from typing import Any
 
 import pytest
 
-from agloe import compiler
+from agloe import compiler, optimizer_report
 from agloe.file import FileError, instant, load, moment_on, read
-from agloe.optimizer import Gain, could_gain, delivered, rank
+from agloe.optimizer import Gain, Without, could_gain, days_without, delivered, rank
 from tests.stories import (
     EXAMPLES,
     any_time,
@@ -155,6 +156,28 @@ def test_a_plan_delivers_the_mean_over_the_days() -> None:
         Gain("jo", "bed", ("night-boat",), True, Fraction(100, 3)),
     )
     assert could_gain(cabins, ALL_THREE) == ()
+
+
+def test_the_report_names_the_days_on_which_a_plan_delivers_nothing_of_a_like() -> None:
+    """Nobody has said whether the boat has a bed, so Saturday is a night without one. With
+    cabins on the boat, no night is. A plan with the inn alone leaves Saturday and Sunday
+    without, and the dislike of an early start has no days without."""
+    nights = read(NIGHTS / "three-nights.json")
+    assert days_without(nights, ALL_THREE) == (Without("jo", "bed", (SATURDAY,)),)
+    assert days_without(nights, (("jo",), (), ())) == (Without("jo", "bed", (SATURDAY, SUNDAY)),)
+    assert days_without(read(NIGHTS / "the-boat-has-cabins.json"), ALL_THREE) == ()
+    # The boat stated at 0 leaves Saturday without, as a boat nobody has said about does.
+    document = json.loads((NIGHTS / "three-nights.json").read_text())
+    document["facts"].append(satisfies("night-boat", "bed", 0))
+    stated = load(document)
+    assert days_without(stated, ALL_THREE) == (Without("jo", "bed", (SATURDAY,)),)
+    early = each_day(must("early", dislikes=("jo",)), starts="05:00", until="09:00")
+    assert days_without(load(weekend([], [], [early])), ()) == ()
+    ranked = rank(nights)
+    assert ranked is not None
+    shape = optimizer_report.as_json(nights, ranked)["first"]
+    assert isinstance(shape, dict)
+    assert shape["days_without"] == [{"person": "jo", "want": "bed", "days": ["2027-05-15"]}]
 
 
 def test_a_dislike_for_each_day_counts_what_the_plan_keeps_clear_of_each_day() -> None:

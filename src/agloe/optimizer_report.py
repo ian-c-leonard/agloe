@@ -6,6 +6,7 @@ print it. For a TRIP with no plan that works, the report is the COMPILER's alone
 """
 
 from collections.abc import Mapping, Sequence
+from datetime import date
 from decimal import Decimal
 from fractions import Fraction
 
@@ -13,7 +14,16 @@ from agloe import report
 from agloe.answers import Report
 from agloe.file import Degree, File
 from agloe.names import to_show
-from agloe.optimizer import Keeps, Placed, Plan, Ranked, delivered, holders
+from agloe.optimizer import (
+    Keeps,
+    Placed,
+    Plan,
+    Ranked,
+    Without,
+    days_without,
+    delivered,
+    holders,
+)
 from agloe.reference import Who
 
 
@@ -53,6 +63,13 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
             "What nobody has said yet could raise these SCOREs:",
             *_gains(file, ranked),
             f"  If each turns out so: {reach}",
+        ]
+    if without := days_without(file, ranked.who):
+        lines += [
+            "",
+            "Days on which this plan is not known to deliver a WANT for each day that somebody"
+            " likes:",
+            *_without(file, without),
         ]
     if ranked.far_behind:
         lines += ["", _left_behind(file, ranked.far_behind, "This plan")]
@@ -136,6 +153,9 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
     PERSON and WANT, the OPTIONs that nobody has said about, whether one of them would have to
     SATISFY the WANT at 10 or none of them SATISFY it, and how much the PERSON's SCORE could
     rise by. ``could_reach`` gives the SCORE that each of those PERSONs could reach.
+    ``days_without`` gives, for each PERSON and each WANT for each day that they like, the
+    days on which the plan delivers nothing of it, as it counts what it is sure of, each a date
+    on the WANT's clocks: "2027-05-15".
     ``far_behind`` names the PERSONs whom the plan leaves far behind. ``next`` lists the
     plans ranked next, in order, and ``fair`` is the best plan that leaves nobody far behind,
     where the plan shown first leaves somebody far behind and such a plan works, as
@@ -171,6 +191,14 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
             ],
             "could_reach": [
                 {"person": person, "score": str(score)} for person, score in ranked.could_reach
+            ],
+            "days_without": [
+                {
+                    "person": each.person,
+                    "want": each.want,
+                    "days": [date.fromordinal(day).isoformat() for day in each.days],
+                }
+                for each in days_without(file, ranked.who)
             ],
             "far_behind": list(ranked.far_behind),
             "next": [_placed_as_json(file, plan) for plan in ranked.next],
@@ -350,6 +378,18 @@ def _gains(file: File, ranked: Ranked) -> list[str]:
             turns_out = f"none of {which} SATISFIES {wants[gain.want]}"
         lines.append(f"  {names[gain.person]}, by up to {points(gain.rise)}, if {turns_out}")
     return lines
+
+
+def _without(file: File, without: Sequence[Without]) -> list[str]:
+    """The days on which the plan shown first delivers nothing of a WANT for each day, one
+    line for each PERSON and WANT."""
+    names = to_show(file.persons)
+    wants = to_show(file.wants)
+    return [
+        f"  {names[each.person]}, {wants[each.want]}:"
+        f" {_listed([report.date_name(date.fromordinal(day)) for day in each.days])}"
+        for each in without
+    ]
 
 
 def _sides(
