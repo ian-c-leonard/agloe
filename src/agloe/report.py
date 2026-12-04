@@ -923,6 +923,19 @@ def as_text(file: File, report: Report) -> str:
                 "A fixed end counts only together with the fixed start or the exact duration"
                 f" that the FILE states with it. So {said}.",
             ]
+        # How long a WAY takes can be in a conflict though the quickest route does not take
+        # it: without the FACT, a route through that WAY might be quick enough.
+        ways = {way.id for way in file.ways}
+        if any(
+            isinstance(fact, Duration) and fact.option in ways and fact.id in report.conflict
+            for fact in file.facts
+        ):
+            lines += [
+                "",
+                "A FACT about how long a WAY takes is among these because, taken away, it would"
+                " let that WAY take no time. A route that takes that WAY, even as one leg of"
+                " several, might then be quick enough.",
+            ]
         if report.given_budgets:
             lines += ["", *_budgets(file)]
     else:
