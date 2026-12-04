@@ -41,6 +41,16 @@ def as_text(file: File, ranked: Ranked | Report) -> str:
         *(f"  {names[person]}: {points(score)}" for person, score in ranked.scores),
         f"  in all: {points(ranked.total)}",
     ]
+    if ranked.gains:
+        reach = "; ".join(
+            f"{names[person]} {points(score)}" for person, score in ranked.could_reach
+        )
+        lines += [
+            "",
+            "What nobody has said yet could raise these SCOREs:",
+            *_gains(file, ranked),
+            f"  If each turns out so: {reach}",
+        ]
     if ranked.far_behind:
         lines += ["", _left_behind(file, ranked.far_behind, "This plan")]
     if ranked.rival is not None:
@@ -93,6 +103,10 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
     for sure: who takes part in which OPTION, and for each PERSON for whom it can be better,
     the OPTIONs that each plan has them in and the DEGREE OF SATISFACTION that each delivers
     of each WANT they hold, where the two plans differ.
+    ``could_gain`` says what the plan could deliver more of, where nobody has said: for each
+    PERSON and WANT, the OPTIONs that nobody has said about, whether one of them would have to
+    SATISFY the WANT at 10 or none of them SATISFY it, and how much the PERSON's SCORE could
+    rise by. ``could_reach`` gives the SCORE that each of those PERSONs could reach.
     ``far_behind`` names the PERSONs whom the plan leaves far behind. ``next`` lists the
     plans ranked next, in order, and ``fair`` is the best plan that leaves nobody far behind,
     where the plan shown first leaves somebody far behind and such a plan works, as
@@ -113,6 +127,19 @@ def as_json(file: File, ranked: Ranked | Report) -> dict[str, object]:
             "rival": None if ranked.rival is None else _rival_as_json(file, ranked),
             "scores": [{"person": person, "score": str(score)} for person, score in ranked.scores],
             "total": str(ranked.total),
+            "could_gain": [
+                {
+                    "person": gain.person,
+                    "want": gain.want,
+                    "options": list(gain.options),
+                    "satisfies": gain.satisfies,
+                    "rise": str(gain.rise),
+                }
+                for gain in ranked.gains
+            ],
+            "could_reach": [
+                {"person": person, "score": str(score)} for person, score in ranked.could_reach
+            ],
             "far_behind": list(ranked.far_behind),
             "next": [_placed_as_json(file, plan) for plan in ranked.next],
             "fair": None if ranked.fair is None else _placed_as_json(file, ranked.fair),
@@ -238,6 +265,28 @@ def _questions(file: File, ranked: Ranked) -> list[tuple[str, str, str]]:
     return found
 
 
+def _gains(file: File, ranked: Ranked) -> list[str]:
+    """What the plan shown first could gain, one line for each PERSON and WANT."""
+    names = to_show(file.persons)
+    wants = to_show(file.wants)
+    lines: list[str] = []
+    for gain in ranked.gains:
+        if gain.satisfies:
+            options = to_show(file.options, "or")
+            which = _listed([options[option] for option in gain.options], "or")
+            turns_out = f"{which} SATISFIES {wants[gain.want]} at 10"
+        elif len(gain.options) == 1:
+            turns_out = (
+                f"{to_show(file.options)[gain.options[0]]} does not SATISFY {wants[gain.want]}"
+            )
+        else:
+            options = to_show(file.options, "and")
+            which = _listed([options[option] for option in gain.options])
+            turns_out = f"none of {which} SATISFIES {wants[gain.want]}"
+        lines.append(f"  {names[gain.person]}, by up to {points(gain.rise)}, if {turns_out}")
+    return lines
+
+
 def _sides(
     file: File, shown: Who, rival: Who, person: str
 ) -> tuple[list[str], list[tuple[list[str], Mapping[str, int]]]]:
@@ -269,8 +318,9 @@ def points(amount: Fraction) -> str:
     return str(Decimal(tenths).scaleb(-1)) if tenths % 10 else str(tenths // 10)
 
 
-def _listed(names: list[str]) -> str:
-    """Names joined as a sentence would: Alex, Sam and Jo."""
+def _listed(names: list[str], joins: str = "and") -> str:
+    """Names joined as a sentence would: Alex, Sam and Jo, or with ``joins`` "or", Alex, Sam
+    or Jo."""
     if len(names) < 2:
         return "".join(names)
-    return f"{', '.join(names[:-1])} and {names[-1]}"
+    return f"{', '.join(names[:-1])} {joins} {names[-1]}"
