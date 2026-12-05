@@ -571,6 +571,31 @@ def test_sets_tried_a_few_at_a_time_are_each_found_once(monkeypatch: pytest.Monk
         assert set(found) == enough
 
 
+def test_many_sets_of_one_fact_are_not_tried_one_by_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Of 64 FACTs, the first and the last are each enough. Where a set of one FACT is not
+    enough, the search grows it before it tries another: then the two are all that is left
+    to try. That asks fewer than half the questions of trying each set."""
+    facts = [right("tour", f"person-{number}") for number in range(64)]
+    search = sets_of(facts)
+    asked: list[str] = []
+
+    def enough(chosen: frozenset[int]) -> bool:
+        asked.append("enough")
+        return bool({0, 63} & chosen)
+
+    def bound_works(chosen: Iterable[int]) -> bool:
+        asked.append("bound")
+        return bool({0, 63}.intersection(chosen))
+
+    monkeypatch.setattr(search, "_asked_whether_enough", enough)
+    monkeypatch.setattr(search, "_bound_works", bound_works)
+    assert search.fewest() == 1
+    assert list(search.every_set(1)) == [(facts[0],), (facts[63],)]
+    assert len(asked) < 32
+
+
 def test_the_facts_a_grown_set_left_out_are_tried_last(monkeypatch: pytest.MonkeyPatch) -> None:
     """The first and the last of 64 FACTs each make something work, so a set grown leaves
     both out. When the next set is grown, those two come last and side by side, and

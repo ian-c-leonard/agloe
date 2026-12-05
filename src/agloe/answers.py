@@ -1660,8 +1660,11 @@ class _EnoughSets:
 
     def _few(self) -> int:
         """How many sets of a size are few: no more than the questions that growing a set
-        takes, on average so far. Before any set is grown, it is the most that it can take."""
-        return self.asked // self.grown if self.grown else 2 * len(self.facts)
+        takes, on average so far. Before any set is grown, it is the fewest that it can take:
+        two for each time the FACTs are halved, down to the one FACT that the set cannot
+        take. Where more sets than that are left, one that is not enough is grown, and what
+        that takes counts from then on."""
+        return self.asked // self.grown if self.grown else 2 * len(self.facts).bit_length()
 
     def _says_more(self, chosen: frozenset[int]) -> int:
         return sum(len(_SAYS_MORE_THAN.get(self.facts[number].what, ())) for number in chosen)
