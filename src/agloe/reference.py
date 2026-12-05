@@ -1499,7 +1499,9 @@ def _without_places(
     one of its OPTIONs at least: ``_ways_to_take`` gives each way. Then each OPTION shares
     out the places of its other OFFERs among the PERSONs who hold none for it. The first way
     that leaves nothing lacking is the one, and where every way leaves something, the first
-    that leaves the fewest findings.
+    that leaves the fewest findings. ``_holdings`` gives the choices of who holds what in
+    the order of every choice for each OFFER, one OFFER after another, and leaves out those
+    with no way to take what they hold, so the first way is the same.
     """
     linked = [
         offer
@@ -1523,8 +1525,7 @@ def _without_places(
         ]
         choices.append(list(_groupings(world, offer, wanting)))
     best: dict[str, list[Broken]] | None = None
-    for picked in product(*choices):
-        holders = {offer.id: groups for offer, groups in zip(linked, picked, strict=True)}
+    for holders in _holdings(needing, linked, choices):
         for taken in _ways_to_take(needing, linked, holders):
             found = {
                 option: lacking
@@ -1612,10 +1613,115 @@ def _ways_to_take(
         for person in group
     }
     keys = list(candidates)
-    for picked in product(*(candidates[key] for key in keys)):
-        taken = dict(zip(keys, picked, strict=True))
-        if {(*place, person) for (_, person), place in taken.items()} == held:
-            yield taken
+    # The ways come in the order of every choice for each key, one key after another. A
+    # choice is left out, with every way that follows from it, where the keys after it
+    # cannot take each place held that no key before it takes.
+    picked: list[tuple[str, int]] = []
+
+    def ways(at: int, left: frozenset[tuple[str, int, str]]) -> Iterator[dict[_Taker, _HeldPlace]]:
+        if at == len(keys):
+            if not left:
+                yield dict(zip(keys, picked, strict=True))
+            return
+        person = keys[at][1]
+        for place in candidates[keys[at]]:
+            still = left - {(*place, person)}
+            if _each_can_be_taken(still, keys[at + 1 :], candidates):
+                picked.append(place)
+                yield from ways(at + 1, still)
+                picked.pop()
+
+    if _each_can_be_taken(frozenset(held), keys, candidates):
+        yield from ways(0, frozenset(held))
+
+
+type _Taker = tuple[str, str]
+"""An OPTION and a PERSON who takes part in it with no right of their own."""
+
+type _HeldPlace = tuple[str, int]
+"""A place of an OFFER for several OPTIONs: the OFFER, and its number among those taken."""
+
+
+def _each_can_be_taken(
+    held: Set[tuple[str, int, str]],
+    keys: Sequence[_Taker],
+    candidates: Mapping[_Taker, Sequence[_HeldPlace]],
+) -> bool:
+    """Whether each of these places, held by a PERSON, can be taken by a key of its own: one
+    of these OPTIONs and that PERSON, where the place is among the key's candidates. A key
+    takes one place, so it is a matching of each place held to a key (Kuhn, 1955)."""
+    if len(held) > len(keys):
+        return False
+    takers: dict[tuple[str, int, str], list[int]] = {
+        each: [
+            number
+            for number, key in enumerate(keys)
+            if key[1] == each[2] and (each[0], each[1]) in candidates.get(key, ())
+        ]
+        for each in held
+    }
+    matched: dict[int, tuple[str, int, str]] = {}
+
+    def match(each: tuple[str, int, str], seen: set[int]) -> bool:
+        for number in takers[each]:
+            if number in seen:
+                continue
+            seen.add(number)
+            if number not in matched or match(matched[number], seen):
+                matched[number] = each
+                return True
+        return False
+
+    return all(match(each, set()) for each in held)
+
+
+def _holdings(
+    needing: Mapping[str, Sequence[str]],
+    linked: Sequence[Offer],
+    choices: Sequence[Sequence[tuple[frozenset[str], ...]]],
+) -> Iterator[_Holders]:
+    """Each choice of the PERSONs who hold the places of these OFFERs, one from ``choices``
+    for each OFFER, in the order of every choice for each OFFER, one OFFER after another.
+
+    A choice is left out, with every choice that follows from it, where its PERSONs cannot
+    each take each place they hold, in an OPTION where they take part with no right of their
+    own: ``_ways_to_take`` gives no way for it. Holding more places never makes that
+    possible again.
+    """
+    keys = [(option, person) for option, persons in needing.items() for person in persons]
+    picked: list[tuple[frozenset[str], ...]] = []
+
+    def chosen() -> dict[str, tuple[frozenset[str], ...]]:
+        return {offer.id: groups for offer, groups in zip(linked, picked, strict=False)}
+
+    def holdings(at: int) -> Iterator[_Holders]:
+        if at == len(linked):
+            yield chosen()
+            return
+        for groups in choices[at]:
+            picked.append(groups)
+            holders = chosen()
+            candidates = {
+                key: [
+                    (offer.id, number)
+                    for offer in linked[: at + 1]
+                    if key[0] in offer.options
+                    for number, group in enumerate(holders[offer.id])
+                    if key[1] in group
+                ]
+                for key in keys
+            }
+            held = {
+                (offer.id, number, person)
+                for offer in linked[: at + 1]
+                for number, group in enumerate(holders[offer.id])
+                for person in group
+            }
+            if _each_can_be_taken(held, keys, candidates):
+                yield from holdings(at + 1)
+            picked.pop()
+
+    yield from holdings(0)
 
 
 def _short_of_places(
