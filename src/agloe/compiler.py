@@ -217,7 +217,7 @@ def works(
         loose = search.counts_less
         if _checked(file, world, choice, any_will_do=True, counts_less=loose) is not None:
             if asked is not None and only is None:
-                asked.keep(file, choice)
+                asked.keep(file, world, choice)
             return True
         refused.append((choice[1], choice[5], search.turned_out, None, frozenset()))
 
@@ -1457,44 +1457,60 @@ class _Asked:
     the solver is asked once. The plan is read from that answer for what is left this time,
     and checked against it.
 
-    ``kept`` holds the choices that worked in some world of the check, by the rules: the
-    PERSONs in each OPTION, the orders of the PERSONs and the OPTIONs that happen with nobody
-    in them, the latest first. Many questions of a check are about worlds a little apart,
-    such as one length of time and another. Before ``works`` asks the solver about a world,
-    the reference checker tries each choice kept, with the WAYs and times that it gives
-    them itself. Where one works, an ITINERARY works, and nothing is asked. Only so many are
+    ``kept`` holds the choices of the solver that worked in some world of the check, by the
+    rules, the latest first, each with the WAYs of that world. Many questions of a check are
+    about worlds a little apart, such as one length of time and another. Before ``works``
+    asks the solver about a world with the same WAYs, the reference checker tries each
+    choice kept there: the same PERSONs in each OPTION, in the same orders, by the same WAYs,
+    at the times of this world. That is one ITINERARY to check, as for a choice the solver
+    has just made. Where it works, an ITINERARY works, and nothing is asked. Only so many are
     kept: ``_MOST_KEPT``. ``among`` names the OPTIONs and PERSONs of the FILE they are
     choices of, and a FILE with others starts the list over.
     """
 
     def __init__(self) -> None:
         self.answers: dict[bytes, tuple[cp_model.CpSolver, object]] = {}
-        self.kept: list[tuple[_Who, _Orders, _Empty]] = []
+        self.kept: list[tuple[_Choice, _Ways]] = []
         self.among: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
 
     def works_again(self, file: File, world: World) -> bool:
         """Whether a choice kept works in this world, by the rules."""
         if _among(file) != self.among:
             return False
+        ways = _ways(world)
         for kept in self.kept:
-            who, orders, empty = kept
-            found = reference.scheduled(file, world, who, orders, any_will_do=True, empty=empty)
+            (who, orders, by, falls, in_order, empty), theirs = kept
+            if by is None or theirs != ways:
+                continue
+            found = reference.scheduled(
+                file, world, who, orders, by, None, falls, True, in_order, empty
+            )
             if found is not None:
                 self.kept.remove(kept)
                 self.kept.insert(0, kept)
                 return True
         return False
 
-    def keep(self, file: File, choice: _Choice) -> None:
-        """Keep a choice that works by the rules, ahead of those kept before."""
+    def keep(self, file: File, world: World, choice: _Choice) -> None:
+        """Keep a choice that works by the rules in this world, ahead of those kept before."""
         among = _among(file)
         if among != self.among:
             self.among, self.kept = among, []
-        kept = (choice[0], choice[1], choice[5])
+        kept = (choice, _ways(world))
         if kept in self.kept:
             self.kept.remove(kept)
         self.kept.insert(0, kept)
         del self.kept[_MOST_KEPT:]
+
+
+# The WAYs of a world: the unlisted ones, how long those take, and how long each listed one
+# takes.
+type _Ways = tuple[frozenset[tuple[str, str]] | None, int, Mapping[str, tuple[int, int | None]]]
+
+
+def _ways(world: World) -> _Ways:
+    """The WAYs of a world, which a route of it takes."""
+    return world.unlisted, world.unlisted_takes, world.takes
 
 
 def _among(file: File) -> tuple[tuple[str, ...], tuple[str, ...]]:

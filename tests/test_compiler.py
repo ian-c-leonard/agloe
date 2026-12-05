@@ -304,6 +304,42 @@ def test_a_least_value_at_its_floor_is_asked_for_as_a_plain_question(
         assert again is not None and again[1] == fewest
 
 
+def test_a_choice_that_worked_is_tried_again_by_its_own_ways(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sam goes to a talk at noon that nobody knows the length of, and to dinner at 7:00 pm.
+    The report says how long the talk can be, and finds that out by asking about one length
+    after another. A plan that worked for one length is tried again for the next before the
+    solver is asked: as one ITINERARY, by the WAYs that the solver chose for it, as for a
+    plan that the solver has just found. The report is the reference checker's."""
+    options = [stays("talk", "hall"), stays("dinner", "hall")]
+    facts = [starts_at("talk", 12), starts_at("dinner", 19), lasts("dinner", "PT1H")]
+    file = trip(["sam"], ["hall"], options, facts, [lock("talk", "sam"), lock("dinner", "sam")])
+    expected = answers.check(file)
+    asked = compiler._Asked  # pyright: ignore[reportPrivateUsage]
+    again, scheduled = asked.works_again, reference.scheduled
+    trying: list[bool] = [False]
+    tried: list[object] = []
+
+    def works_again(self: Any, file: File, world: Any) -> bool:
+        trying[0] = True
+        try:
+            return again(self, file, world)
+        finally:
+            trying[0] = False
+
+    def counted(file: File, world: Any, who: Any, orders: Any, by: Any = None, *rest: Any) -> Any:
+        if trying[0]:
+            tried.append(by)
+        return scheduled(file, world, who, orders, by, *rest)
+
+    monkeypatch.setattr(asked, "works_again", works_again)
+    monkeypatch.setattr(reference, "scheduled", counted)
+    assert compiler.check(file) == expected
+    assert tried
+    assert all(by is not None for by in tried)
+
+
 def test_the_compiler_and_the_reference_checker_agree_on_random_trips() -> None:
     """The same Report for every TRIP: the answer, the ITINERARY shown and the evidence."""
     rng = Random(404)
