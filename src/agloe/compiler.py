@@ -57,6 +57,10 @@ _MOST_AT_ONCE = 16
 # with no limit took far longer: a TRIP that still works without hundreds of records is slow
 # to prove so.
 _LONGEST_RUN = 16
+# The most choices that worked which one check keeps, to try again before it asks the solver.
+# On a fortnight's trip with many unknowns, four answered two thirds of the questions to which
+# the answer was yes.
+_MOST_KEPT = 4
 _FURTHEST = 2**62  # a time further than this from the first fixed time does not fit in 64 bits
 # The most that the OPTIMIZER's SCOREs for a plan, in the model's whole numbers, can differ by,
 # added up over its PERSONs: below this, each is exact as a floating-point number too.
@@ -92,8 +96,6 @@ type _Pairs = dict[frozenset[str], list[cp_model.IntVar]]
 type _Learned = tuple[
     _Orders, _Empty, frozenset[tuple[str, str]], int | None, frozenset[tuple[str, str]]
 ]
-# What the solver answered for each model it was asked about, by the digest of the model.
-type _Asked = dict[bytes, tuple[cp_model.CpSolver, object]]
 type _Amount = cp_model.LinearExpr | int  # seconds: a plain number, or one the solver works out
 type _Taken = list[tuple[cp_model.IntVar, reference.Route]]  # routes, each with its choice
 # The same with the time each route arrives. None: nobody knows, and nothing follows it.
@@ -124,7 +126,7 @@ def reports(file: File, ahead: bool = True) -> Iterator[Answer | Report]:
     """
     given: list[Answer | Report] = []
     try:
-        asked: _Asked = {}
+        asked = _Asked()
         for report in answers.reports(
             file,
             shown,
@@ -195,7 +197,7 @@ def _counted(file: File, itinerary: Itinerary) -> int:
 def works(
     file: File, world: World, asked: _Asked | None = None, only: reference.Who | None = None
 ) -> bool:
-    """Whether any ITINERARY works in this world. ``asked`` is as for ``can_work``.
+    """Whether any ITINERARY works in this world. ``asked`` is as ``_Asked`` says.
 
     With ``only``, whether one with these PERSONs in these OPTIONs, and nobody else, works.
     """
@@ -204,6 +206,8 @@ def works(
         return False
     if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
         return False
+    if asked is not None and only is None and asked.works_again(file, world):
+        return True
     refused: list[_Learned] = []
     while True:
         search = _Search(file, world, plain=True, learned=refused, only=only)
@@ -212,6 +216,8 @@ def works(
             return False
         loose = search.counts_less
         if _checked(file, world, choice, any_will_do=True, counts_less=loose) is not None:
+            if asked is not None and only is None:
+                asked.keep(file, choice)
             return True
         refused.append((choice[1], choice[5], search.turned_out, None, frozenset()))
 
@@ -226,11 +232,7 @@ def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
     pairs are open. The reference checker then checks the plan in the best case the solver
     chose.
 
-    ``asked`` holds what the solver answered for each model it was given before in the same
-    check. A FACT that is taken out often changes nothing in the model: it said what the best
-    case takes anyway. The same model has the same answer, so the solver is asked once. The
-    plan is read from that answer for what is left this time, and checked against it.
-
+    ``asked`` is as ``_Asked`` says.
     """
     file = remaining.file
     world, open_pairs = reference.best_case_left(remaining)
@@ -1446,6 +1448,60 @@ def _have_to_take(
     return have_to
 
 
+class _Asked:
+    """What one check has learned, so as to ask the solver less.
+
+    ``answers`` holds what the solver answered for each model it was given before in the same
+    check, by the digest of the model. A FACT that is taken out often changes nothing in the
+    model: it said what the best case takes anyway. The same model has the same answer, so
+    the solver is asked once. The plan is read from that answer for what is left this time,
+    and checked against it.
+
+    ``kept`` holds the choices that worked in some world of the check, by the rules: the
+    PERSONs in each OPTION, the orders of the PERSONs and the OPTIONs that happen with nobody
+    in them, the latest first. Many questions of a check are about worlds a little apart,
+    such as one length of time and another. Before ``works`` asks the solver about a world,
+    the reference checker tries each choice kept, with the WAYs and times that it gives
+    them itself. Where one works, an ITINERARY works, and nothing is asked. Only so many are
+    kept: ``_MOST_KEPT``. ``among`` names the OPTIONs and PERSONs of the FILE they are
+    choices of, and a FILE with others starts the list over.
+    """
+
+    def __init__(self) -> None:
+        self.answers: dict[bytes, tuple[cp_model.CpSolver, object]] = {}
+        self.kept: list[tuple[_Who, _Orders, _Empty]] = []
+        self.among: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
+
+    def works_again(self, file: File, world: World) -> bool:
+        """Whether a choice kept works in this world, by the rules."""
+        if _among(file) != self.among:
+            return False
+        for kept in self.kept:
+            who, orders, empty = kept
+            found = reference.scheduled(file, world, who, orders, any_will_do=True, empty=empty)
+            if found is not None:
+                self.kept.remove(kept)
+                self.kept.insert(0, kept)
+                return True
+        return False
+
+    def keep(self, file: File, choice: _Choice) -> None:
+        """Keep a choice that works by the rules, ahead of those kept before."""
+        among = _among(file)
+        if among != self.among:
+            self.among, self.kept = among, []
+        kept = (choice[0], choice[1], choice[5])
+        if kept in self.kept:
+            self.kept.remove(kept)
+        self.kept.insert(0, kept)
+        del self.kept[_MOST_KEPT:]
+
+
+def _among(file: File) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The OPTIONs and the PERSONs of a FILE, in its order."""
+    return tuple(option.id for option in file.options), tuple(p.id for p in file.persons)
+
+
 def _plan(search: _Search, asked: _Asked | None) -> _Choice | None:
     """A choice that works in the model of this search, or None where none does.
 
@@ -1456,9 +1512,9 @@ def _plan(search: _Search, asked: _Asked | None) -> _Choice | None:
     if asked is None:
         return search.any()
     key = _digest(search.model)
-    if key not in asked:
-        asked[key] = search.ask()
-    return search.read(*asked[key])
+    if key not in asked.answers:
+        asked.answers[key] = search.ask()
+    return search.read(*asked.answers[key])
 
 
 def _digest(model: cp_model.CpModel) -> bytes:
