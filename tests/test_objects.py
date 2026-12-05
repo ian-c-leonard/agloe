@@ -6907,8 +6907,7 @@ def test_a_way_with_no_known_length_does_not_count_for_the_time_to_cross() -> No
     works, conflicts = conflicts_to_answer(file)
     assert not works
     assert conflicts < 1000
-    works, _ = conflicts_in_the_best_case(file)
-    assert works
+    assert compiler.can_work(Remaining(file))
     # The same for a ride at 9:02 am that nobody knows the length of.
     by_ride = eleven_signatures(
         starts_at("express", 9, 2),
@@ -6919,8 +6918,7 @@ def test_a_way_with_no_known_length_does_not_count_for_the_time_to_cross() -> No
     works, conflicts = conflicts_to_answer(by_ride)
     assert not works
     assert conflicts < 1000
-    works, _ = conflicts_in_the_best_case(by_ride)
-    assert works
+    assert compiler.can_work(Remaining(by_ride))
 
 
 def four_on_a_bus() -> File:
