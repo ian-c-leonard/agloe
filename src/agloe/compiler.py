@@ -1485,7 +1485,7 @@ def _checked(
     return itinerary
 
 
-def _solver(relax: bool = True) -> cp_model.CpSolver:
+def _solver(relax: bool = True, least: bool = False) -> cp_model.CpSolver:
     """A solver set up to give the same result every time.
 
     ``relax`` keeps its linear relaxation, which it needs to prove a best value in good
@@ -1495,6 +1495,14 @@ def _solver(relax: bool = True) -> cp_model.CpSolver:
     relaxation to see that what is paid cannot fit the caps. Without it, one plain question
     about a model of a few hundred choices with two caps took up to a minute, and a
     hundred thousand conflicts.
+
+    ``least`` is for a question with something to make least. Its relaxation is the fullest
+    the solver has, with the cuts it can add. A best value then needs the relaxation's bound
+    to meet the best answer found, and the cuts raise that bound. On a fortnight's trip for
+    one PERSON, with a hotel for each night in each of three cities and some OPTIONs that can
+    start on any of twelve days, asking for the fewest OPTIONs of the plan with the highest
+    total ran for more than a minute without proving it. With the cuts it took a fifth of a
+    second. On small trips the cuts can cost up to twice the time.
 
     Its simplification step is switched off. In OR-Tools 9.15 that step reported that nothing
     works for a model that had an answer. A wrong "nothing works" is the one mistake nothing
@@ -1510,8 +1518,7 @@ def _solver(relax: bool = True) -> cp_model.CpSolver:
     solver.parameters.cp_model_presolve = False
     solver.parameters.absolute_gap_limit = 0.0
     solver.parameters.relative_gap_limit = 0.0
-    if not relax:
-        solver.parameters.linearization_level = 0
+    solver.parameters.linearization_level = 2 if least else 1 if relax else 0
     return solver
 
 
@@ -3930,7 +3937,7 @@ class _Search:
 
     def _solve(self, relax: bool = True) -> tuple[cp_model.CpSolver, object]:
         """The solver's answer for the model as it stands."""
-        solver = _solver(relax)
+        solver = _solver(relax, least=self.model.has_objective())
         status = solver.solve(self.model)
         if status == cp_model.MODEL_INVALID:
             why = self.model.validate()
