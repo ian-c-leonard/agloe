@@ -2812,6 +2812,36 @@ def test_a_cloakroom_and_a_gallery_are_explained_at_once(monkeypatch: pytest.Mon
     assert grown < 120
 
 
+def test_a_set_that_says_more_than_one_that_is_enough_needs_no_question(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Alex is LOCKed into the ferry at 9:00 am, and Sam into the kiosk at the quay half an
+    hour later. Both require each of three things that lie at the quay, and nobody says
+    what the ferry does with them. For each thing, four FACTs are enough: that the ferry
+    does not carry it, and the three that say more than that: that it keeps it, that it
+    neither keeps nor carries it, and that it hands it over. Of the 64 sets that are enough,
+    the report names the one with the three FACTs that say least. A set that says more than
+    one found to be enough is not asked about, so the search asks about 52 sets where asking
+    about each would take 68."""
+    things = ["bag", "pram", "kite"]
+    options = [moves("ferry", "quay", "island"), stays("kiosk", "quay")]
+    facts = [*at("ferry", 9, 0, "PT1H"), *at("kiosk", 9, 30)]
+    for thing in things:
+        facts += [
+            lies_at(thing, "quay"),
+            requires_object("ferry", thing),
+            requires_object("kiosk", thing),
+            every_use(thing),
+        ]
+    locks = [lock("ferry", "alex"), lock("kiosk", "sam")]
+    file = trip(["alex", "sam"], ["quay", "island"], options, facts, locks, objects=things)
+    found, tried, _ = sets_tried_for(monkeypatch, file)
+    assert asked(found) == [
+        tuple(Unknown("does not carry", "ferry", about=thing) for thing in things)
+    ]
+    assert len(tried) == 52
+
+
 def test_each_choice_of_new_things_has_its_own_facts_that_no_set_can_do_without(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -3824,7 +3854,8 @@ def test_a_set_that_says_more_is_enough_where_the_set_that_says_less_is() -> Non
     whatever turns out, it leaves the other true. Then a set that is enough with the FACT
     that says less is enough with the one that says more. The search for the sets that a
     report names counts on it: it tries the sets that say most first, and leaves a set out
-    once the same set with a FACT that says more was not enough."""
+    once the same set with a FACT that says more was not enough. And it takes a set to be
+    enough, with no question asked, once the same set with a FACT that says less was."""
     rng = Random(77)
     neither = "does not keep or carry"
     less = {

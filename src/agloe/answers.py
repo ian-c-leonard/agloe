@@ -1523,7 +1523,10 @@ class _EnoughSets:
     close together, and the FACTs between them are taken in few questions.
     Trying each set asks one question for each, and growing one asks as many as it takes:
     ``_few`` weighs the two. Of the sets that might be tried, one that says most comes first,
-    so that each that says less than it is ruled out with it.
+    so that each that says less than it is ruled out with it. And a set is enough, with no
+    question asked, where the same set with a FACT that says less in one place was. A FILE
+    that leaves open what OPTIONs do with many OBJECTs has many such sets: on one test drive
+    draft, four of every five sets that were enough.
     """
 
     def __init__(
@@ -1586,10 +1589,19 @@ class _EnoughSets:
         self.none = False
 
     def _enough(self, chosen: frozenset[int]) -> bool:
+        """Whether a set is enough. Where the same set with a FACT that says less in the
+        place of one of its FACTs was, it is, and nothing is asked."""
         if chosen not in self.tried:
-            stated = (*self.held, *(self.facts[number] for number in sorted(chosen)), *self.some)
-            self.tried[chosen] = self.works(self.file, with_these_at_best(self.file, stated))
+            self.tried[chosen] = any(
+                self.tried.get(chosen - {number} | {less}, False)
+                for number in chosen
+                for less in self.weaker[number]
+            ) or self._asked_whether_enough(chosen)
         return self.tried[chosen]
+
+    def _asked_whether_enough(self, chosen: frozenset[int]) -> bool:
+        stated = (*self.held, *(self.facts[number] for number in sorted(chosen)), *self.some)
+        return self.works(self.file, with_these_at_best(self.file, stated))
 
     def _bound_works(self, chosen: Iterable[int]) -> bool:
         stated = (*self.held, *(self.facts[number] for number in sorted(chosen)), *self.some)
