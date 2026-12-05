@@ -1061,10 +1061,16 @@ class File:
 
     def satisfies(self, option: str, want: str) -> Satisfies | None:
         """The FACT about whether this OPTION SATISFIES this WANT, if the FILE states one."""
+        return self._satisfies.get((option, want))
+
+    @cached_property
+    def _satisfies(self) -> dict[tuple[str, str], Satisfies]:
+        """The first FACT about whether each OPTION SATISFIES each WANT, looked up once."""
+        found: dict[tuple[str, str], Satisfies] = {}
         for fact in self.facts:
-            if isinstance(fact, Satisfies) and (fact.option, fact.want) == (option, want):
-                return fact
-        return None
+            if isinstance(fact, Satisfies):
+                found.setdefault((fact.option, fact.want), fact)
+        return found
 
     def now(self) -> Now | None:
         """The FACT that states the time now, if the FILE holds one."""
@@ -1224,9 +1230,17 @@ class File:
 
     def offers_stated(self, option: str) -> tuple[Offer, ...]:
         """Every OFFER that the FILE states for this OPTION, expired or not, in its order."""
-        return tuple(
-            fact for fact in self.facts if isinstance(fact, Offer) and option in fact.options
-        )
+        return self._offers_stated.get(option, ())
+
+    @cached_property
+    def _offers_stated(self) -> dict[str, tuple[Offer, ...]]:
+        """Every OFFER stated for each OPTION, in the FILE's order, looked up once."""
+        found: dict[str, list[Offer]] = {}
+        for fact in self.facts:
+            if isinstance(fact, Offer):
+                for option in dict.fromkeys(fact.options):
+                    found.setdefault(option, []).append(fact)
+        return {option: tuple(offers) for option, offers in found.items()}
 
     def dated_offers(self) -> tuple[Offer, ...]:
         """The OFFERs that state when they expire, expired or not, in the FILE's order."""
@@ -1390,7 +1404,17 @@ class File:
 
     def complete_for(self, want: str) -> CompleteFor | None:
         """The FACT that the FILE states every OPTION that SATISFIES this WANT, if there is one."""
-        return next((f for f in self.facts if isinstance(f, CompleteFor) and f.want == want), None)
+        return self._complete_for.get(want)
+
+    @cached_property
+    def _complete_for(self) -> dict[str, CompleteFor]:
+        """The first FACT that the FILE states every OPTION that SATISFIES each WANT, looked up
+        once."""
+        found: dict[str, CompleteFor] = {}
+        for fact in self.facts:
+            if isinstance(fact, CompleteFor):
+                found.setdefault(fact.want, fact)
+        return found
 
     def says(self, option: str, want: str) -> bool | None:
         """Whether this OPTION SATISFIES this WANT, as far as the FILE says. None: nobody knows.
