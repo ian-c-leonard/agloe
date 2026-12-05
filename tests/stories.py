@@ -314,13 +314,14 @@ def offer(
     expires: str | None = None,
     also: Sequence[str] = (),
     holds: int = 1,
+    opens: str | None = None,
 ) -> Document:
     """An OFFER: this many PERSONs can still buy a right to an OPTION, at this price each.
 
     With no price, nobody knows what a place costs. With ``objects``, the places are for
-    those OBJECTs and not for PERSONs. ``expires`` is the time at which it expires. ``also``
-    are more OPTIONs that each place gives a right to. ``holds`` is how many PERSONs share
-    one place.
+    those OBJECTs and not for PERSONs. ``expires`` is the time at which it expires, and
+    ``opens`` the time at which it goes on sale. ``also`` are more OPTIONs that each place
+    gives a right to. ``holds`` is how many PERSONs share one place.
     """
     offered: Document = {"options": [option, *also], "places": places}
     if holds != 1:
@@ -332,6 +333,8 @@ def offer(
         offered["prices"] = [{"amount": amount, "currency": currency}]
     if expires is not None:
         offered["expires"] = expires
+    if opens is not None:
+        offered["opens"] = opens
     return {"id": id or f"{option}-offer", "offer": offered}
 
 

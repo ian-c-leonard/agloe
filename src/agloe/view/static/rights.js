@@ -27,7 +27,8 @@ const ABOUT_RIGHTS = new Set(["another right", "needs no right", "price", "fundi
  * An OFFER, as the report words it: its places, how many PERSONs one place holds, where
  * several can share one, until when they can be bought, where it states that, the OBJECTs
  * that a place can cover, where it names any, and what one place costs. An OFFER that has
- * expired by the time now of the FILE had its places.
+ * expired by the time now of the FILE had its places. One that goes on sale later says from
+ * when they can be bought.
  */
 function offerOf(offer) {
   const holds = offer.holds > 1 ? ` that ${offer.places === 1 ? "holds" : "each hold"} up to ${offer.holds} PERSONs,` : "";
@@ -40,6 +41,7 @@ function offerOf(offer) {
   if (offer.expired === true) return `an OFFER that had ${places} that could be bought${until}${covers}${price}`;
   // Where the FILE states no time now, nobody knows whether that time has passed.
   const still = offer.expired === null ? "" : " still";
+  if (typeof offer.opens === "string") return `an OFFER with ${places} that can be bought from ${offer.opens}${until}${covers}${price}`;
   return `an OFFER with ${places} that can${still} be bought${until}${covers}${price}`;
 }
 

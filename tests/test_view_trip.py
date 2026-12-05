@@ -740,6 +740,7 @@ def test_the_rights_to_each_option_are_sent_as_far_as_the_file_says() -> None:
                 # It states no time of expiry, and has not expired.
                 "until": None,
                 "expired": False,
+                "opens": None,
             }
         ],
         # The FILE does not say that these are all the rights to the visit.
@@ -1037,6 +1038,7 @@ def test_the_objects_of_the_file_are_sent_with_what_the_file_says_of_each() -> N
             "names": {"car": "the car"},
             "until": None,
             "expired": False,
+            "opens": None,
         }
     ]
     assert on_offer["objects"][0]["rights_closed"][0]["offers"] == ["car-deck"]
@@ -2371,6 +2373,7 @@ RIGHTS: dict[str, Any] = {
             "names": {},
             "until": None,
             "expired": False,
+            "opens": None,
         }
     ],
     "complete": {"record": "every-room", "offers": ["rooms"]},

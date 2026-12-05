@@ -566,17 +566,44 @@ def expiries(file: File) -> tuple[Expiry, ...]:
     return tuple(sorted(found, key=lambda each: each.at))
 
 
-def every_deadline(file: File) -> tuple[Deadline | Expiry, ...]:
+@dataclass(frozen=True)
+class Opening:
+    """A DEADLINE: the time at which an OFFER goes on sale. Its places can be bought from it."""
+
+    at: int
+    offer: str
+
+
+def openings(file: File) -> tuple[Opening, ...]:
+    """The times at which OFFERs go on sale that a report of this FILE lists, earliest first.
+
+    Each OFFER that states when it goes on sale has one. Where the FILE states the time now,
+    these are the ones after it: at that very time, the OFFER is on sale. Where it states
+    none, they are all of them. Those at one instant come in the FILE's order.
+    """
+    now = file.now()
+    found = [
+        Opening(fact.opens, fact.id)
+        for fact in file.facts
+        if isinstance(fact, Offer)
+        and fact.opens is not None
+        and (now is None or fact.opens > now.at)
+    ]
+    return tuple(sorted(found, key=lambda each: each.at))
+
+
+def every_deadline(file: File) -> tuple[Deadline | Expiry | Opening, ...]:
     """Every DEADLINE that a report of this FILE lists, earliest first.
 
     Those at one instant come in the FILE's order of FACTs, a BOOKING and an OFFER alike.
+    An OFFER goes on sale before it expires, so its two never come at one instant.
     """
     order = {fact.id: at for at, fact in enumerate(file.facts)}
 
-    def place(found: Deadline | Expiry) -> tuple[int, int]:
+    def place(found: Deadline | Expiry | Opening) -> tuple[int, int]:
         return found.at, order[found.booking if isinstance(found, Deadline) else found.offer]
 
-    return tuple(sorted([*deadlines(file), *expiries(file)], key=place))
+    return tuple(sorted([*deadlines(file), *expiries(file), *openings(file)], key=place))
 
 
 def with_no_expiry(file: File) -> tuple[str, ...]:

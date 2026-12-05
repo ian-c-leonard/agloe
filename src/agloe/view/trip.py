@@ -292,6 +292,7 @@ _OFFER: _Shape = {
     "names": dict,
     "until": (str, _NONE),
     "expired": (bool, _NONE),
+    "opens": (str, _NONE),
 }
 _MONEY: _Shape = {"amount": str, "currency": str}
 _ALL_RIGHTS: _Shape = {"record": str, "offers": list}
@@ -875,6 +876,14 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
                         and file.now() is None
                         and offer.id not in file.expired
                         else offer.id in file.expired,
+                        # From when its places can be bought, in the same words, where that
+                        # is after the time now or nobody knows the time now. None: they can
+                        # be bought already.
+                        "opens": None
+                        if offer.opens is None
+                        or offer.id in file.expired
+                        or ((now := file.now()) is not None and offer.opens <= now.at)
+                        else reports.Clock(file.zone, True).moment(offer.opens),
                     }
                     for offer in offers
                 ],

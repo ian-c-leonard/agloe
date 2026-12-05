@@ -22,3 +22,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0016](0016-a-method-of-planning-lives-in-a-skill.md) | A method of planning lives in a skill, and Agloe gives measures | Accepted |
 | [0017](0017-a-want-can-be-about-an-amount.md) | A WANT can be about an amount, and the first amount is what a plan spends | Accepted |
 | [0018](0018-a-later-statement-outranks-an-earlier-one.md) | A later statement outranks an earlier one | Accepted |
+| [0019](0019-an-offer-can-say-when-it-goes-on-sale.md) | An OFFER can say when it goes on sale | Accepted |
