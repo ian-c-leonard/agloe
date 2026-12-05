@@ -61,27 +61,36 @@ def test_the_command_ranks_the_plans_of_the_three_travelers(
         "Of the plans that work, this one comes first for sure: no set of weights that agrees"
         " with every PERSON's ranking and choices gives another a higher total.\n"
         "\n"
+        "OPEN: Alex has not ranked a view from high up and deep-dish pizza. Until Alex does, the"
+        " OPTIMIZER assumes nothing about how much they weigh for Alex beyond what Alex's"
+        " choices between two plans say.\n"
+        "\n"
+        "OPEN: Sam has not ranked deep-dish pizza and live blues. Until Sam does, the OPTIMIZER"
+        " assumes nothing about how much they weigh for Sam beyond what Sam's choices between"
+        " two plans say.\n"
+        "\n"
+        "OPEN: Jo has not ranked a view from high up and live blues. Until Jo does, the"
+        " OPTIMIZER assumes nothing about how much they weigh for Jo beyond what Jo's choices"
+        " between two plans say.\n"
+        "\n"
         "SCOREs under the middle weights of each PERSON's ranking and choices:\n"
         "  Alex: 95\n"
         "  Sam: 90\n"
         "  Jo: 95\n"
         "  in all: 280\n"
         "\n"
-        "Ranked 2nd: another plan can have a higher total, by 10 at most.\n"
+        "Ranked 2nd: another plan can have a higher total, by 20 at most.\n"
         "  Skydeck visit: Alex\n"
         "  Dinner at the deep-dish place: Alex and Sam\n"
         "  Blues on the rooftop: Sam\n"
         "  Blues show at the club: Jo\n"
         "  SCOREs: Alex 95; Sam 80; Jo 95; in all 270\n"
         "\n"
-        "Ranked 3rd: another plan can have a higher total, by 20 at most.\n"
+        "Ranked 3rd: another plan can have a higher total, by 40 at most.\n"
         "  Dinner at the deep-dish place: Alex and Sam\n"
         "  Blues on the rooftop: Alex\n"
         "  Blues show at the club: Sam and Jo\n"
         "  SCOREs: Alex 75; Sam 90; Jo 95; in all 260\n"
-        "\n"
-        "NOTE: Alex, Sam and Jo hold WANTs that they have not ranked. Those WANTs tie at the"
-        " bottom of each one's ranking.\n"
         "\n"
         "The plan shown first:\n"
         "\n" + plan
@@ -179,6 +188,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "next": [club, shape["first"]["next"][1]],
         "raising_the_lowest": [],
         "unranked": [],
+        "no_wants_yet": [],
         "contradicting": [],
     }
     # With one plan asked for, none comes next.

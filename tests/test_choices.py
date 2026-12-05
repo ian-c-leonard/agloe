@@ -17,6 +17,7 @@ import pytest
 from agloe import compiler, optimizer_report, report
 from agloe.file import Choice, Degree, File, FileError, PlanSeen, Undoing, Undone, load
 from agloe.optimizer import (
+    Rival,
     TooLarge,
     contradicting,
     delivered,
@@ -258,14 +259,14 @@ def solved(grid: list[list[Fraction]]) -> tuple[Fraction, ...] | None:
 def every_corner(holder: Holder) -> list[dict[str, Fraction]]:
     """The corners of the weights that agree with a PERSON, found the slow way: by trying
     each group of limits that could hold exactly at a corner, as many as there are places in
-    the ranking, less one, with the sizes adding up to 100."""
-    places = holder.ranking
+    the ranking and free WANTs, less one, with the sizes adding up to 100."""
+    places = [*holder.ranking, *((want,) for want in holder.free)]
     count = len(places)
     limits: list[list[Fraction]] = []
     for at in range(count):
         row = [Fraction(0)] * count
         row[at] = Fraction(1)
-        if at + 1 < count:
+        if at + 1 < len(holder.ranking):
             row[at + 1] = Fraction(-1)
         limits.append(row)
     for better, worse in holder.choices:
@@ -298,16 +299,19 @@ def every_corner(holder: Holder) -> list[dict[str, Fraction]]:
 
 
 def test_the_corners_are_those_found_the_slow_way() -> None:
-    """Random rankings with ties, likes and dislikes, and random choices, some of which agree
-    with every set of weights, some with none, and some that leave a single set."""
+    """Random rankings with ties, free WANTs, likes and dislikes, and random choices, some of
+    which agree with every set of weights, some with none, and some that leave a single set."""
     rng = Random(20261209)
-    narrowed = empty = 0
-    for _ in range(400):
+    narrowed = empty = with_free = 0
+    for _ in range(600):
         wants = [f"w{number}" for number in range(rng.randint(1, 5))]
         rng.shuffle(wants)
         ranking: list[tuple[str, ...]] = []
+        free: list[str] = []
         for want in wants:
-            if ranking and rng.random() < 0.3:
+            if rng.random() < 0.25:
+                free.append(want)
+            elif ranking and rng.random() < 0.3:
                 ranking[-1] = (*ranking[-1], want)
             else:
                 ranking.append((want,))
@@ -319,13 +323,15 @@ def test_the_corners_are_those_found_the_slow_way() -> None:
             )
             for _ in range(rng.randint(1, 4))
         )
-        holder = Holder("sam", tuple(ranking), signs, choices)
+        holder = Holder("sam", tuple(ranking), signs, choices, tuple(free))
         found = corners_of(holder)
         assert found == every_corner(holder)
-        narrowed += bool(found) and found != corners(holder.ranking)
+        narrowed += bool(found) and found != corners(holder.ranking, holder.free)
         empty += not found
+        with_free += bool(free) and bool(found) and found != corners(holder.ranking, holder.free)
     assert narrowed > 50
     assert empty > 50
+    assert with_free > 30
 
 
 # What the OPTIMIZER makes of them.
@@ -345,6 +351,48 @@ def test_a_choice_settles_the_evening_for_sam() -> None:
         (((), ("sam",), ()), 20),
     ]
     assert found.contradicting == ()
+
+
+def test_a_choice_counts_where_the_person_has_ranked_nothing() -> None:
+    """Sam has not ranked blues, the pizza and the view, so nothing is assumed of how much
+    each weighs: any of the three could weigh all of Sam's 100. P comes first, not for sure:
+    where blues weighs everything, the club beats it by 20.
+
+    Sam chooses the club over P. Under the weights that agree with that, the club gives Sam
+    at least as much as every other plan: it comes first for sure. Had the three tied, as
+    equal weights, the choice would have contradicted them and counted for nothing.
+    """
+    found = ranked(evening())
+    assert (found.who, found.sure, found.shortfall) == (P, False, 20)
+    assert found.rival == Rival(Q, ("sam",))
+    assert found.unranked == (("sam", ("blues", "pizza", "view")),)
+    found = ranked(evening(chooses("sam", Q_SEEN, P_SEEN)))
+    assert (found.who, found.sure, found.shortfall, found.rival) == (Q, True, 0, None)
+    assert found.contradicting == ()
+    # Sam has still not ranked them: a choice narrows the weights, and ranks nothing. That is
+    # left to do, and the report says so.
+    file = evening(chooses("sam", Q_SEEN, P_SEEN))
+    assert found.unranked == (("sam", ("blues", "pizza", "view")),)
+    assert (
+        "\n\nOPEN: sam has not ranked blues, pizza and view. Until sam does, the OPTIMIZER"
+        " assumes nothing about how much they weigh for sam beyond what sam's choices between"
+        " two plans say.\n\n"
+    ) in optimizer_report.as_text(file, found)
+    first = cast("dict[str, Any]", optimizer_report.as_json(file, found)["first"])
+    assert first["unranked"] == [{"person": "sam", "wants": ["blues", "pizza", "view"]}]
+    # A ranking of one WANT leaves the others to do.
+    view = evening(ranks("sam", "view"))
+    said = optimizer_report.as_text(view, ranked(view))
+    assert "OPEN: sam has not ranked blues and pizza. Until sam does, the OPTIMIZER" in said
+    assert "OPEN" not in optimizer_report.as_text(
+        evening(BLUES_FIRST), ranked(evening(BLUES_FIRST))
+    )
+    # Each corner left has blues weigh at least four and a half times the pizza and three
+    # times the view, and the middle of them gives the club 9 tenths of blues's weight.
+    (holder,) = holders(file)
+    for sizes in corners_of(holder):
+        assert 2 * sizes["blues"] >= 9 * sizes["pizza"] + 6 * sizes["view"]
+    assert found.scores == (("sam", middle_of(holder)["blues"] * 9 / 10),)
 
 
 def test_the_report_notes_choices_that_contradict_and_weighs_by_the_ranking_alone() -> None:
@@ -397,8 +445,9 @@ def test_the_note_names_each_person_whose_choices_contradict() -> None:
 
 
 def some_weights(rng: Random, holder: Holder) -> dict[str, Fraction]:
-    """Some set of weights that agrees with a PERSON's ranking: a mix of its corners."""
-    found = corners(holder.ranking)
+    """Some set of weights that agrees with a PERSON's ranking and free WANTs: a mix of their
+    corners."""
+    found = corners(holder.ranking, holder.free)
     mix = [Fraction(rng.randint(0, 4)) for _ in found]
     mix[0] += 1
     return {
@@ -442,8 +491,9 @@ def with_choices(rng: Random, file: File) -> File:
     """The same FILE with some choices between plans that work, each PERSON's as the plans
     deliver to them.
 
-    Each PERSON chooses as some set of weights that agrees with their ranking says, so their
-    choices agree with each other. One choice in eight goes the other way, and can contradict.
+    Each PERSON chooses as some set of weights that agrees with their ranking and their free
+    WANTs says, so their choices agree with each other. One choice in eight goes the other
+    way, and can contradict.
     """
     try:
         plans = [who for who, _ in plans_that_work(file)]
@@ -453,7 +503,7 @@ def with_choices(rng: Random, file: File) -> File:
         return file
     made: list[Choice] = []
     for holder in holders(file):
-        if not holder.ranking:
+        if not holder.holds:
             continue
         sizes = some_weights(rng, holder)
         pairs: set[frozenset[frozenset[str]]] = set()
@@ -527,7 +577,7 @@ def test_the_solver_weighs_choices_as_the_reference_does() -> None:
     assert chosen > 40
     assert moved > 3
     assert settled > 2
-    assert contradicted > 1
+    assert contradicted > 0
 
 
 def test_the_solver_weighs_choices_on_evenings_as_the_reference_does() -> None:

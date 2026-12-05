@@ -5,11 +5,11 @@ from fractions import Fraction
 from itertools import product
 from pathlib import Path
 from random import Random
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
-from agloe import answers, compiler, optimizer
+from agloe import answers, compiler, optimizer, optimizer_report
 from agloe.answers import Answer
 from agloe.file import File, Lock, Ranking, Satisfies, Want, load, read
 from agloe.optimizer import (
@@ -227,20 +227,22 @@ def test_a_plan_counts_only_what_it_is_sure_of() -> None:
     assert delivered(evening(wants=dislike, degrees=closed), P)["sam"]["view"] == 0
 
 
-def test_each_person_ranks_what_they_hold_and_the_rest_ties_at_the_bottom() -> None:
+def test_each_person_ranks_what_they_hold_and_the_rest_is_free() -> None:
     signs = {"blues": 1, "pizza": 1, "view": 1}
-    assert holders(evening()) == [Holder("sam", (("blues", "pizza", "view"),), signs)]
+    free = ("blues", "pizza", "view")
+    assert holders(evening()) == [Holder("sam", (), signs, free=free)]
+    assert optimizer.unranked(evening()) == (("sam", free),)
     file = evening(ranks("sam", "view"))
-    assert holders(file) == [Holder("sam", (("view",), ("blues", "pizza")), signs)]
-    assert optimizer.unranked(file) == ("sam",)
+    assert holders(file) == [Holder("sam", (("view",),), signs, free=("blues", "pizza"))]
+    assert optimizer.unranked(file) == (("sam", ("blues", "pizza")),)
     file = evening(ranks("sam", "blues", ("pizza", "view")))
     assert holders(file) == [Holder("sam", (("blues",), ("pizza", "view")), signs)]
     assert optimizer.unranked(file) == ()
-    # A dislike weighs below zero, and a PERSON who holds nothing has no ranking.
+    # A dislike weighs below zero, and a PERSON who holds nothing has nothing to rank.
     dislike = (must("blues", likes=("sam",)), must("view", dislikes=("sam",)))
     no_pizza = tuple(each for each in DEGREES if each["satisfies"]["want"] != "pizza")
     assert holders(evening(persons=("sam", "jo"), wants=dislike, degrees=no_pizza)) == [
-        Holder("sam", (("blues", "view"),), {"blues": 1, "view": -1}),
+        Holder("sam", (), {"blues": 1, "view": -1}, free=("blues", "view")),
         Holder("jo", (), {}),
     ]
 
@@ -269,16 +271,50 @@ def test_the_other_plans_come_by_their_worst_shortfalls() -> None:
         (Q, to_the_millionth(Fraction(130, 3))),
         (((), ("sam",), ()), 45),
     ]
-    # Where blues comes first and nothing more is said, the rooftop alone can lose by less than
-    # the club. The pizzeria alone and staying in can both lose by 90, and the pizzeria comes
-    # first: it has the higher total under the middle weights, and nothing worse anywhere.
-    assert [plan.who for plan in ranked(evening(ranks("sam", "blues")), plans=5).next] == [
-        ((), ("sam",), ()),
-        Q,
-        (("sam",), (), ()),
-        ((), (), ()),
-    ]
+    # Where Sam ranks blues alone, nothing is assumed of the pizza and the view: either could
+    # weigh all of Sam's 100, so the ranking says no more than none would. Each other plan can
+    # then lose by 90, and they come by their totals under the middle weights: the rooftop
+    # alone, then the pizzeria alone and the club, 30 each, in plan order, then staying in.
+    for file in (evening(ranks("sam", "blues")), evening()):
+        assert [(plan.who, plan.shortfall) for plan in ranked(file, plans=5).next] == [
+            (((), ("sam",), ()), 90),
+            ((("sam",), (), ()), 90),
+            (Q, 90),
+            (((), (), ()), 90),
+        ]
     assert ranked(evening(), plans=1).next == ()
+
+
+def test_a_person_who_holds_no_want_has_no_score_and_is_open() -> None:
+    """Kim comes on the evening and nobody has said what Kim wants. The plans are ranked by
+    what Sam wants, Kim has no SCORE rather than one of 0, and the report says it is open.
+
+    Jo has said that Jo does not mind the view: that is something said, so it is not open,
+    but nothing weighs for Jo either, so Jo has no SCORE.
+    """
+    wants = (
+        must("blues", likes=("sam",)),
+        must("pizza", likes=("sam",)),
+        must("view", likes=("sam",), indifferent=("jo",)),
+    )
+    blues_first = ranks("sam", "blues", "pizza", "view")
+    file = evening(blues_first, persons=("sam", "kim", "jo"), wants=wants)
+    alone = ranked(evening(blues_first))
+    found = ranked(file)
+    assert (found.who, found.sure, found.shortfall) == (alone.who, False, 20)
+    assert found.scores == alone.scores
+    assert [plan.scores for plan in found.next] == [plan.scores for plan in alone.next]
+    assert found.no_wants_yet == ("kim",)
+    assert found.unranked == ()
+    said = optimizer_report.as_text(file, found)
+    assert (
+        "\n\nOPEN: kim holds no WANT: nobody has said what kim wants. kim has no SCORE, and the"
+        " plans are ranked without them.\n\n"
+    ) in said
+    assert "  kim:" not in said and "  jo:" not in said
+    first = cast("dict[str, Any]", optimizer_report.as_json(file, found)["first"])
+    assert first["no_wants_yet"] == ["kim"]
+    assert [each["person"] for each in first["scores"]] == ["sam"]
 
 
 def test_a_plan_leaves_far_behind_whom_it_gives_less_than_half_the_others_average() -> None:
@@ -520,12 +556,14 @@ def test_the_plan_shown_first_has_its_itinerary_as_the_compiler_shows_it() -> No
 
 
 def test_a_person_who_comes_along_for_nothing_is_never_ranked() -> None:
-    """Jo holds no WANT. A plan with Jo in an OPTION holds something needless."""
+    """Jo holds no WANT. A plan with Jo in an OPTION holds something needless, and Jo has
+    no SCORE."""
     alone = ranked(evening(ranks("sam", "blues", "pizza", "view")))
     with_jo = ranked(evening(ranks("sam", "blues", "pizza", "view"), persons=("sam", "jo")))
     assert len(ranked_plans(evening(persons=("sam", "jo")))) == len(ranked_plans(evening())) == 5
     assert with_jo.who == (("sam",), ("sam",), ())
-    assert with_jo.scores == (*alone.scores, ("jo", 0))
+    assert with_jo.scores == alone.scores
+    assert with_jo.no_wants_yet == ("jo",)
 
 
 def test_a_dislike_counts_against_a_plan() -> None:
@@ -556,7 +594,11 @@ def test_the_three_travelers_go_to_the_club() -> None:
     assert found.scores == (("alex", 95), ("sam", 90), ("jo", 95))
     assert found.total == 280
     assert found.far_behind == ()
-    assert found.unranked == ("alex", "sam", "jo")
+    assert found.unranked == (
+        ("alex", ("view", "deep-dish")),
+        ("sam", ("deep-dish", "blues")),
+        ("jo", ("view", "blues")),
+    )
     assert [(step.option, step.persons) for step in found.report.itinerary if step.option] == [
         ("skydeck", ("alex",)),
         ("dinner-pizzeria", ("alex", "sam")),
@@ -743,7 +785,7 @@ def test_the_solver_ranks_a_trip_too_large_to_try_plan_by_plan() -> None:
     alone = ranked(evening(ranks("sam", "blues", "pizza", "view")))
     assert found is not None
     assert (found.who, found.sure, found.shortfall) == ((*P[:2], ()), False, 20)
-    assert found.scores == (*alone.scores, *((person, 0) for person in people[1:]))
+    assert found.scores == alone.scores
 
 
 def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
@@ -791,13 +833,13 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
         )
         alike += tied > 1
     # 57 of the 240 TRIPs have a plan that works, and in one of them the PERSONs decide. The
-    # two tables above are another such TRIP. 62 plans come next in all. In 15 TRIPs the plan
+    # two tables above are another such TRIP. 62 plans come next in all. In 8 TRIPs the plan
     # shown first leaves somebody far behind. In none does a plan raise the lowest SCORE: what
     # one PERSON does seldom costs another anything. The nights out above are TRIPs where it
     # does.
     assert shown > 50
     assert alike == 1
     assert listed > 50
-    assert behind > 10
-    # In 16, a FACT that nobody has stated could raise the best SCORE, and both find the same.
+    assert behind > 6
+    # In 17, a FACT that nobody has stated could raise the best SCORE, and both find the same.
     assert unknown > 12

@@ -65,6 +65,7 @@ def as_text(
         )
     names = to_show(file.persons, "and")
     lines = [f"Of the plans that work, this one {first}"]
+    lines += _open(file, ranked)
     if asked := questions(file, ranked):
         lines += ["", f"The question that could change a SCORE the most: {_asked(file, asked[0])}"]
     lines += [
@@ -139,15 +140,6 @@ def as_text(
                 lines += [f"{to}: the plan ranked {place}."]
             else:
                 lines += [f"{to}: {_behind(plan.shortfall)}", *_placed(file, plan)]
-    if ranked.unranked:
-        who = [names[person] for person in ranked.unranked]
-        holds = "holds" if len(who) == 1 else "hold"
-        their = "their ranking" if len(who) == 1 else "each one's ranking"
-        lines += [
-            "",
-            f"NOTE: {_listed(who)} {holds} WANTs that they have not ranked. Those WANTs tie at"
-            f" the bottom of {their}.",
-        ]
     if ranked.contradicting:
         who = [names[person] for person in ranked.contradicting]
         made = sum(each.person in ranked.contradicting for each in file.choices)
@@ -175,6 +167,33 @@ def as_text(
     lines += _side_by_side(file, ranked.who, variants)
     lines += ["", "The plan shown first:", ""]
     return "\n".join(lines) + "\n" + report.as_text(file, ranked.report)
+
+
+def _open(file: File, ranked: Ranked) -> list[str]:
+    """What is still open of what the PERSONs want, in the FILE's order of PERSONs: who holds
+    no WANT, and who has not ranked the WANTs they hold."""
+    names, wants = to_show(file.persons, "and"), to_show(file.wants, "and")
+    unranked = dict(ranked.unranked)
+    lines: list[str] = []
+    for person in (each.id for each in file.persons):
+        name = names[person]
+        if person in ranked.no_wants_yet:
+            said = (
+                f"{name} holds no WANT: nobody has said what {name} wants. {name} has no SCORE,"
+                " and the plans are ranked without them."
+            )
+        elif person in unranked:
+            free = unranked[person]
+            them = "it weighs" if len(free) == 1 else "they weigh"
+            said = (
+                f"{name} has not ranked {_listed([wants[want] for want in free])}. Until {name}"
+                f" does, the OPTIMIZER assumes nothing about how much {them} for {name} beyond"
+                f" what {name}'s choices between two plans say."
+            )
+        else:
+            continue
+        lines += ["", f"OPEN: {said}"]
+    return lines
 
 
 def _side_by_side(file: File, trip: Who, variants: Sequence[Supposed]) -> list[str]:
@@ -359,8 +378,9 @@ def as_json(
     SCORE, as ``optimizer.raising_the_lowest`` lists them. Each of
     these has who takes part in which OPTION, its worst shortfall, each PERSON's SCORE, the
     total and the PERSONs it leaves far behind.
-    ``unranked`` names the PERSONs who hold a WANT they have not ranked, and ``contradicting``
-    those whose choices contradict each other or their ranking.
+    ``unranked`` gives each PERSON who holds a WANT they have not ranked, with those WANTs:
+    what is left for them to rank. ``no_wants_yet`` names each PERSON who holds no WANT.
+    ``contradicting`` names those whose choices contradict each other or their ranking.
     ``report`` is the COMPILER's report on the plan shown first, or on the TRIP where no
     plan works.
     ``variants`` is there where ``variants`` are given: for each VARIANT asked about, its id,
@@ -434,7 +454,10 @@ def as_json(
             "raising_the_lowest": [
                 _placed_as_json(file, plan) for plan in ranked.raising_the_lowest
             ],
-            "unranked": list(ranked.unranked),
+            "unranked": [
+                {"person": person, "wants": list(free)} for person, free in ranked.unranked
+            ],
+            "no_wants_yet": list(ranked.no_wants_yet),
             "contradicting": list(ranked.contradicting),
         },
         **side,

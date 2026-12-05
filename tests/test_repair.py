@@ -213,7 +213,7 @@ Fix 1: take alex out of lock-visit
   The DECISIONs that would make it: undo lock-visit.
   With it, this plan comes first for sure.
   boat: alex and sam
-  SCOREs: alex 0; sam 0; in all 0
+  SCOREs: in all 0
 
 Fix 2: take alex out of lock-boat
   2 changes and 1 PERSON affected. It touches lock-boat, and leaves tickets unused.
@@ -221,7 +221,7 @@ Fix 2: take alex out of lock-boat
   With it, this plan comes first for sure.
   visit: alex
   boat: sam
-  SCOREs: alex 0; sam 0; in all 0
+  SCOREs: in all 0
 
 The COMPILER's report on the TRIP:
 
@@ -288,7 +288,8 @@ def test_the_report_as_json_has_the_fixes(
     assert ended == 1
     assert list(printed) == ["answer", "first", "repair", "report"]
     assert (printed["answer"], printed["first"]) == ("INFEASIBLE", None)
-    nobody = [{"person": "alex", "score": "0"}, {"person": "sam", "score": "0"}]
+    # Neither holds a WANT, so neither has a SCORE.
+    nobody: list[object] = []
     assert printed["repair"] == {
         "fixes": [
             {
