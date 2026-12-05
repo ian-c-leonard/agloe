@@ -240,6 +240,35 @@ def test_a_path_leaves_out_a_step_that_passes_over_an_option_the_person_has_to_t
     assert found.answer is Answer.FEASIBLE
 
 
+def test_an_option_that_overlaps_one_the_person_has_to_take_is_left_out_of_their_path() -> None:
+    """Sam goes to a talk from noon to 1:00 pm, and has to eat: lunch at 12:30 pm or dinner
+    at 7:00 pm, each for an hour. Lunch overlaps the talk however the two are timed, so Sam
+    is in no plan with it, in any question: the model leaves it out of Sam's path."""
+    options = [stays("talk", "hall"), stays("lunch", "hall"), stays("dinner", "hall")]
+    facts = [
+        starts_at("talk", 12),
+        lasts("talk", "PT1H"),
+        starts_at("lunch", 12, 30),
+        lasts("lunch", "PT1H"),
+        starts_at("dinner", 19),
+        lasts("dinner", "PT1H"),
+        satisfies("lunch", "food"),
+        satisfies("dinner", "food"),
+    ]
+    file = trip(
+        ["sam"], ["hall"], options, facts, [lock("talk", "sam")], wants=[must("food", "sam")]
+    )
+    talk, lunch, dinner = range(3)
+    for plain in (True, False):
+        search = compiler._Search(file, worst_case(file), plain=plain)  # pyright: ignore[reportPrivateUsage]
+        assert (0, lunch) in search.left_out
+        (follows,) = search.follows
+        assert {pair for pair in follows if len(options) not in pair} == {(talk, dinner)}
+    found = compiler.check(file)
+    assert found == answers.check(file)
+    assert found.answer is Answer.FEASIBLE
+
+
 def test_the_compiler_and_the_reference_checker_agree_on_random_trips() -> None:
     """The same Report for every TRIP: the answer, the ITINERARY shown and the evidence."""
     rng = Random(404)

@@ -1634,6 +1634,7 @@ class _Search:
         self._count_time()
         self._choose_who_takes_part()
         self.bounds = [self._start_bounds(index) for index in range(len(file.options))]
+        self._rule_out_what_overlaps()
         for index in range(len(file.options)):
             lasts = None if self.endless[index] else self.lasts[index]
             self._keep_within_the_trip(self.start[index], lasts, self.used[index])
@@ -3619,7 +3620,6 @@ class _Search:
         model.add_circuit(arcs)
         if self.plain:
             self._keep_apart(number)
-            self._take_one_of_two_apart(number)
         self.nothing.append(nothing)
         self.follows.append(follows)
         self.routes.append(between)
@@ -3653,6 +3653,33 @@ class _Search:
             None if latest is None else latest - self.zero,
         )
 
+    def _rule_out_what_overlaps(self) -> None:
+        """Each PERSON takes no part in an OPTION that overlaps one they have to take part in.
+
+        Where neither of two OPTIONs can end before the other can start at the latest, by the
+        bounds of ``_start_bounds``, the two overlap however they are timed. An OPTION with no
+        end comes before nothing. A PERSON who has to take part in one of them, as
+        ``_have_to_take`` says, is in no plan with the other, so no travel is built for them
+        to it or from it.
+        """
+        count = len(self.file.options)
+        for number, person in enumerate(self.file.persons):
+            for must in sorted(self.have_to.get(person.id, ())):
+                for index in range(count):
+                    if index == must or (number, index) in self.left_out:
+                        continue
+                    if self._cannot_come_before(index, must) and self._cannot_come_before(
+                        must, index
+                    ):
+                        self._rule_out(number, index)
+            if self.plain:
+                self._take_one_of_two_apart(number)
+
+    def _cannot_come_before(self, before: int, after: int) -> bool:
+        """Whether one OPTION can never end before another starts: it has no end, or it
+        cannot end before the other starts at the latest."""
+        return self.endless[before] or self._too_late(before, after)
+
     def _passes_over(self, number: int) -> list[int]:
         """For each OPTION, the OPTIONs that cannot come right after it on this PERSON's path,
         as the bits of a whole number.
@@ -3668,12 +3695,12 @@ class _Search:
         for must in self.have_to.get(self.file.persons[number].id, ()):
             later = 0  # the OPTIONs that come after this one
             for index in range(count):
-                if index != must and (self.endless[index] or self._too_late(index, must)):
+                if index != must and self._cannot_come_before(index, must):
                     later |= 1 << index
             if not later:
                 continue
             for index in range(count):
-                if index != must and (self.endless[must] or self._too_late(must, index)):
+                if index != must and self._cannot_come_before(must, index):
                     passes[index] |= later
         return passes
 
@@ -3695,16 +3722,16 @@ class _Search:
         ``reference.NoTimeBetween`` says which two OPTIONs are apart: both start at fixed
         times in this world, and neither leaves the time to do the other after it, with the
         travel between them. ``_have_to_take`` says which OPTIONs the PERSON has to take
-        part in. The path rules the other OPTION out too, but only route by route. Said
-        outright, the solver sees at once that the PERSON is in no plan with it, however
-        many OPTIONs with no fixed time could lie between the two on a path.
+        part in. The path would rule the other OPTION out too, but only route by route. Ruled
+        out before the path is laid out, the solver sees at once that the PERSON is in no plan
+        with it, however many OPTIONs with no fixed time could lie between the two on a path,
+        and no travel is built for the PERSON to it or from it.
 
-        Only the pairs with an OPTION that the PERSON has to take part in are stated. Stating
-        every pair made a day of many rides slower to check, and gained nothing there.
+        Only the pairs with an OPTION that the PERSON has to take part in are looked at.
+        Stating every pair made a day of many rides slower to check, and gained nothing there.
 
         Like ``_keep_apart``, this is only in the model of a plain question.
         """
-        takes = self.takes[number]
         theirs = self.have_to.get(self.file.persons[number].id, ())
         fixed = [
             index
@@ -3713,8 +3740,8 @@ class _Search:
         ]
         for one in sorted(theirs):
             for other in fixed:
-                if self.no_time.apart(one, other):
-                    self.model.add(takes[other] == 0)
+                if (number, other) not in self.left_out and self.no_time.apart(one, other):
+                    self._rule_out(number, other)
 
     def _keep_apart(self, number: int) -> None:
         """No two OPTIONs that this PERSON takes part in overlap.
