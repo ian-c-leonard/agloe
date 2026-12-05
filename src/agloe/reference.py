@@ -359,8 +359,9 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
     """Every FACT the FILE leaves out that could help, in the order of the rules page.
 
     That an OPTION SATISFIES a WANT can help only where the WANT is a must for some PERSON,
-    and that it does not only where the WANT is a must-not for some PERSON or a limit that
-    is a must for some PERSON names it. So only those are listed. Where a FACT says a WANT's
+    and that it does not only where the WANT is a must-not for some PERSON, a limit that is a
+    must for some PERSON names it, or a WANT to spend less with a most names it. So only
+    those are listed. Where a FACT says a WANT's
     set is COMPLETE, nothing about the WANT is unknown.
     That a PERSON has a CAPABILITY can help only where some OPTION requires it or might.
     A price and who pays can help only where somebody might have to pay for a place. So a
@@ -375,6 +376,7 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
     """
     sold = for_sale(file)
     to_pay = {offer.id for offer in sold}
+    spent_on = {want.spends.on for want in file.spending_limited if want.spends is not None}
     buyers = [
         person.id
         for person in file.persons
@@ -454,7 +456,7 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
             if file.says(option.id, want.id) is None:
                 if want.musts:
                     out.append(Unknown("satisfies", option.id, want=want.id))
-                if want.must_nots or file.limits_on(want.id):
+                if want.must_nots or file.limits_on(want.id) or want.id in spent_on:
                     out.append(Unknown("does not satisfy", option.id, want=want.id))
     for way in file.ways:
         if file.duration(way.id) is None:
@@ -672,11 +674,12 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
     leaves nothing unknown.
 
     An OPTION and a WANT that are reopened are different: nobody knows, and no other OPTION can
-    stand in. Where the WANT is a must for some PERSON and a must-not for nobody, and nobody
-    holds a limit on it that can be passed, the best case is that the OPTION SATISFIES it.
-    Where it is only a must-not, or only counted by a limit, the best case is that it does
-    not. Where it is both, a must may need what a must-not fears or what a limit counts, so
-    the pair is left open: it can turn out either way. The world returned says that an open
+    stand in. Where the WANT is a must for some PERSON and a must-not for nobody, nobody holds
+    a limit on it that can be passed, and no WANT to spend less with a most names it, the best
+    case is that the OPTION SATISFIES it. Where it is only a must-not, or only counted by a
+    limit or by a most, the best case is that it does not. Where it is both, a must may need
+    what a must-not fears or what a limit or a most counts, so the pair is left open: it can
+    turn out either way. The world returned says that an open
     pair does not SATISFY, and the pairs come with it, each an OPTION and a WANT.
 
     An OPTION and an OBJECT that are reopened are in the world itself: the OPTION does
@@ -702,9 +705,14 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
         )
 
     # That an OPTION SATISFIES a WANT helps a must on it. It hurts a must-not, and it counts
-    # toward a limit that can be passed: where the WANT has either, it can turn out one way
-    # or the other.
-    hurts = {want.id for want in file.wants if want.must_nots or can_be_passed(want.id)}
+    # toward a limit that can be passed and toward a most: where the WANT has any of them, it
+    # can turn out one way or the other.
+    spent_on = {want.spends.on for want in file.spending_limited if want.spends is not None}
+    hurts = {
+        want.id
+        for want in file.wants
+        if want.must_nots or can_be_passed(want.id) or want.id in spent_on
+    }
     helps = {pair for pair in reopened if pair[1] not in hurts}
     either = [pair for pair in reopened if pair[1] in hurts]
     world = replace(
@@ -1991,43 +1999,61 @@ def passed_by_the_bookings(file: File, world: World) -> list[str]:
 _SPENDING = ""
 
 
-def in_scope(file: File, spends: Spends, options: Iterable[str]) -> bool:
-    """Whether what is bought for these OPTIONs is in the scope of a WANT to spend less.
+def in_scope(world: World, spends: Spends, options: Iterable[str]) -> bool:
+    """Whether what is bought for these OPTIONs is in the scope of a WANT to spend less, in
+    this world.
 
     It is where the WANT names no other WANT, and otherwise where one of the OPTIONs might
-    SATISFY the WANT it names: a FACT says that it does, or no FACT says whether it does and
-    the FILE does not state every OPTION that does. That is the same in every world.
+    SATISFY the WANT it names in this world. In the worst case, that is where a FACT says that
+    it does, or no FACT says whether it does and the FILE does not state every OPTION that
+    does. In the best case, it is only where a FACT says that it does: a most is passed by
+    no more than that, so knowing less never makes the best case worse.
     """
-    return spends.on is None or any(file.says(option, spends.on) is not False for option in options)
+    return spends.on is None or any(
+        (option, spends.on) in world.might_satisfy for option in options
+    )
 
 
-def booked(file: File, spends: Spends) -> int | None:
-    """What the BOOKINGs in the scope of a WANT to spend less paid, in ten-thousandths of its
-    currency. Every BOOKING counts, whoever it covers. None: one of them states no payment."""
+def payments(spends: Spends, booking: Booking) -> int | None:
+    """What a BOOKING paid in the currency of a WANT to spend less, in ten-thousandths. None:
+    it states no payment."""
+    if booking.paid is None:
+        return None
+    return sum(part.money.units for part in booking.paid if part.money.currency == spends.currency)
+
+
+def booked(file: File, world: World, spends: Spends) -> int | None:
+    """What the BOOKINGs in the scope of a WANT to spend less paid in this world, in
+    ten-thousandths of its currency. Every BOOKING counts, whoever it covers. None: one of
+    them states no payment."""
     total = 0
     for fact in file.facts:
-        if isinstance(fact, Booking) and in_scope(file, spends, fact.options):
-            if fact.paid is None:
+        if isinstance(fact, Booking) and in_scope(world, spends, fact.options):
+            paid = payments(spends, fact)
+            if paid is None:
                 return None
-            total += sum(
-                part.money.units for part in fact.paid if part.money.currency == spends.currency
-            )
+            total += paid
     return total
 
 
-def price_in(file: File, spends: Spends, offer: Offer) -> int | None:
-    """What a place of this OFFER adds to what is spent in the scope of a WANT to spend less,
-    in ten-thousandths: nothing where it is not in the scope or its price is in another
-    currency. None: it is in the scope, and nobody knows its price."""
-    if not in_scope(file, spends, offer.options):
-        return 0
+def price_of(spends: Spends, offer: Offer) -> int | None:
+    """The price of a place of this OFFER in the currency of a WANT to spend less, in
+    ten-thousandths: nothing where it is in another currency. None: nobody knows it."""
     if offer.price is None:
         return None
     return offer.price.units if offer.price.currency == spends.currency else 0
 
 
-def room_to_spend(file: File) -> dict[tuple[str, str], int] | None:
-    """What each WANT to spend less with a most leaves for the places still to buy.
+def price_in(world: World, spends: Spends, offer: Offer) -> int | None:
+    """What a place of this OFFER adds to what is spent in the scope of a WANT to spend less
+    in this world, in ten-thousandths: nothing where it is not in the scope or its price is
+    in another currency. None: it is in the scope, and nobody knows its price."""
+    return price_of(spends, offer) if in_scope(world, spends, offer.options) else 0
+
+
+def room_to_spend(file: File, world: World) -> dict[tuple[str, str], int] | None:
+    """What each WANT to spend less with a most leaves for the places still to buy in this
+    world.
 
     It is that most, less what the BOOKINGs in the WANT's scope paid. The key is the WANT's
     id with ``_SPENDING``. None: the BOOKINGs pass a most by themselves, or one of them in a
@@ -2038,20 +2064,23 @@ def room_to_spend(file: File) -> dict[tuple[str, str], int] | None:
         spends = want.spends
         if spends is None or spends.most is None:
             continue
-        paid = booked(file, spends)
+        paid = booked(file, world, spends)
         if paid is None or paid > spends.most:
             return None
         room[want.id, _SPENDING] = spends.most - paid
     return room
 
 
-def drawn_to_spend(file: File, offer: Offer) -> tuple[tuple[tuple[str, str], int | None], ...]:
-    """What a place of this OFFER draws on the room of each WANT to spend less with a most,
-    where it draws anything: the key and the amount, or None where nobody knows its price."""
+def drawn_to_spend(
+    file: File, world: World, offer: Offer
+) -> tuple[tuple[tuple[str, str], int | None], ...]:
+    """What a place of this OFFER draws on the room of each WANT to spend less with a most in
+    this world, where it draws anything: the key and the amount, or None where nobody knows
+    its price."""
     return tuple(
         ((want.id, _SPENDING), units)
         for want in file.spending_limited
-        if want.spends is not None and (units := price_in(file, want.spends, offer)) != 0
+        if want.spends is not None and (units := price_in(world, want.spends, offer)) != 0
     )
 
 
@@ -2062,10 +2091,11 @@ in ten-thousandths of its currency. None: nobody knows what it spends there."""
 
 def spent_paying(
     file: File,
+    world: World,
     paying: Mapping[tuple[str, str], tuple[str, Paid, int | None]],
     together: Mapping[str, Collection[frozenset[str]]] | None = None,
 ) -> Spent:
-    """What a way to pay spends in the scope of each WANT to spend less.
+    """What a way to pay spends in the scope of each WANT to spend less, in this world.
 
     ``paying`` is the way, as ``shared_way_to_pay`` gives it, and ``together`` says where an
     OBJECT takes places together, as for it. Each BOOKING in a scope counts. A place counts
@@ -2080,7 +2110,7 @@ def spent_paying(
         spends = want.spends
         if spends is None:
             continue
-        total = booked(file, spends)
+        total = booked(file, world, spends)
         seen: set[tuple[str, ...]] = set()
         # For each OBJECT that takes places together: what each of its sets costs.
         sets: dict[str, list[int]] = {}
@@ -2095,7 +2125,7 @@ def spent_paying(
             if place in seen:
                 continue
             seen.add(place)
-            units = price_in(file, spends, offer)
+            units = price_in(world, spends, offer)
             if units is None or total is None:
                 total = None
                 continue
@@ -2119,7 +2149,7 @@ def spent(file: File, world: World, itinerary: Itinerary) -> Spent:
     paying = shared_way_to_pay(file, world, taking_part, taking, together)
     if paying is None:
         raise AssertionError("an ITINERARY that works has no way to pay")
-    return spent_paying(file, paying, together)
+    return spent_paying(file, world, paying, together)
 
 
 type Pair = tuple[str, str | None, tuple[str, str] | None, int]
@@ -2253,7 +2283,7 @@ def shared_way_to_pay(
     # The OFFERs for PERSONs that give a right to several OPTIONs with one place.
     offered = {offer.id: offer for _, _, offers in groups for offer in offers}
     multi = {id for id, offer in offered.items() if len(offer.options) > 1 and not offer.objects}
-    limited = room_to_spend(file)
+    limited = room_to_spend(file, world)
     if limited is None:
         return None
     if not file.caps and not limited and not any(sharing) and not multi:
@@ -2278,7 +2308,7 @@ def shared_way_to_pay(
     # its BUDGET pays, whoever pays.
     room.update(limited)
     # For each OFFER: what a place of it draws on the room of each such WANT.
-    to_spend = {id: drawn_to_spend(file, offer) for id, offer in offered.items()}
+    to_spend = {id: drawn_to_spend(file, world, offer) for id, offer in offered.items()}
     # What each cap allows before any purchase, for a way to pay that shares a price.
     whole_room = dict(room)
     pairs = [pairs_to_pay(file, world, option, buyer) for option, buyer in buyers]

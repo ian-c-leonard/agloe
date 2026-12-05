@@ -38,9 +38,11 @@ from ortools.sat.python import cp_model
 from agloe import answers, measures, optimizer, reference, weights
 from agloe.answers import Answer, Report
 from agloe.file import (
+    Booking,
     Complete,
     File,
     Offer,
+    Spends,
     StartsFrom,
     Want,
     Way,
@@ -585,15 +587,19 @@ class _Ranking:
             if want.each_day is not None and file.days(want.id).count
         }
         # For each WANT to spend less, how many steps there are from what is too much down to
-        # what is fine, and how much money one step is: the most that divides both, what the
-        # BOOKINGs in its scope paid and the price of each OFFER in its currency.
+        # what is fine, and how much money one step is: the most that divides both, what each
+        # BOOKING paid and the price of each OFFER in its currency.
         self.steps: dict[str, tuple[int, int]] = {}
         for want in file.spending:
             spends = want.spends
             if spends is None:
                 continue
             amounts = [spends.fine, spends.too_much]
-            amounts.append(reference.booked(file, spends) or 0)
+            amounts += [
+                reference.payments(spends, fact) or 0
+                for fact in file.facts
+                if isinstance(fact, Booking)
+            ]
             amounts += [
                 fact.price.units
                 for fact in file.facts
@@ -1953,7 +1959,7 @@ def _passed_before_buying(file: File, world: World) -> bool:
     """Whether the BOOKINGs pass a cap by themselves in this world, or might, or pass the most
     that a plan spends in the scope of a WANT to spend less, or might."""
     return bool(reference.passed_by_the_bookings(file, world)) or (
-        reference.room_to_spend(file) is None
+        reference.room_to_spend(file, world) is None
     )
 
 
@@ -3205,19 +3211,20 @@ class _Search:
                 filled.setdefault(offer, []).append(pick)
                 # What the place draws on its cap, and adds in the scope of each WANT to spend
                 # less: those are counted as a cap counts them.
-                draws = [] if key is None else [(key, units)]
-                for spent, price in self._prices(offer):
+                draws = [] if key is None else [(key, units, pick)]
+                for spent, price, when in self._prices(offer):
+                    counted = self._both(pick, [] if when is None else [when])
                     if price is None:
-                        self.unpriced.setdefault(spent, []).append(pick)
+                        self.unpriced.setdefault(spent, []).append(counted)
                     else:
-                        draws.append((spent, price))
-                for each, amount in draws:
+                        draws.append((spent, price, counted))
+                for each, amount, drawn in draws:
                     if counted_in_full:
-                        self.drawn[each].append((amount, pick))
+                        self.drawn[each].append((amount, drawn))
                     elif thing in self.still:
-                        with_one.setdefault((thing, each), []).append((amount, pick, index))
+                        with_one.setdefault((thing, each), []).append((amount, drawn, index))
                     else:
-                        unsure.setdefault((thing, each), []).append((amount, pick, index))
+                        unsure.setdefault((thing, each), []).append((amount, drawn, index))
             model.add(sum(picks) >= buys)
         for option in file.options:
             for offer in file.offers_for_objects(option.id):
@@ -3263,6 +3270,8 @@ class _Search:
         self.drawn: dict[tuple[str, str], list[tuple[int, cp_model.IntVar]]] = {
             key: [] for key in (*file.caps, *map(_spending_key, file.spending))
         }
+        if self.does:
+            self._book_in_open_scopes()
         # What the BUDGETs that share a price pay of it, from each cap: the most, and the part.
         self.parts: dict[tuple[str, str], list[tuple[int, cp_model.IntVar]]] = {
             key: [] for key in file.caps
@@ -3455,7 +3464,7 @@ class _Search:
             spends = want.spends
             if spends is None or spends.most is None:
                 continue
-            paid = reference.booked(file, spends)
+            paid = reference.booked(file, world, spends)
             if paid is None or paid > spends.most:
                 raise AssertionError("a model was built where the BOOKINGs pass a most")
             key = _spending_key(want)
@@ -3780,27 +3789,74 @@ class _Search:
             self._spend_on(pairs[0][0], ways)
         return ways
 
-    def _prices(self, offer: str) -> list[tuple[tuple[str, str], int | None]]:
+    def _prices(
+        self, offer: str
+    ) -> list[tuple[tuple[str, str], int | None, cp_model.IntVar | None]]:
         """What a place of this OFFER adds in the scope of each WANT to spend less, where it
-        adds anything, by the WANT's key: the amount, or None where nobody knows its price.
+        adds anything, by the WANT's key: the amount, or None where nobody knows its price,
+        and the choice that puts it in the scope, or None where it is there in this world.
         """
-        found: list[tuple[tuple[str, str], int | None]] = []
+        found: list[tuple[tuple[str, str], int | None, cp_model.IntVar | None]] = []
+        bought = self._offers[offer]
         for want in self.file.spending:
-            if want.spends is None:
+            spends = want.spends
+            if spends is None:
                 continue
-            units = reference.price_in(self.file, want.spends, self._offers[offer])
-            if units != 0:
-                found.append((_spending_key(want), units))
+            units = reference.price_of(spends, bought)
+            if units == 0:
+                continue
+            if reference.in_scope(self.world, spends, bought.options):
+                found.append((_spending_key(want), units, None))
+            elif (when := self._open_scope(spends, bought.options)) is not None:
+                found.append((_spending_key(want), units, when))
         return found
+
+    def _open_scope(self, spends: Spends, options: Sequence[str]) -> cp_model.IntVar | None:
+        """The choice that puts what is bought for these OPTIONs in the scope of a WANT to
+        spend less: that one of them SATISFIES the WANT it names, where that is an open pair.
+        None where no such pair is open."""
+        if spends.on is None:
+            return None
+        open_here = [
+            self.does[pair] for option in options if (pair := (option, spends.on)) in self.does
+        ]
+        if len(open_here) < 2:
+            return open_here[0] if open_here else None
+        some = self.model.new_bool_var(f"one of {', '.join(options)} satisfies {spends.on}")
+        self.model.add_max_equality(some, open_here)
+        return some
 
     def _spend_on(self, offer: str, ways: Sequence[cp_model.IntVar]) -> None:
         """Count these ways to pay for one place of this OFFER in the scope of each WANT to
         spend less: at most one of them holds, where the place is bought."""
-        for key, units in self._prices(offer):
+        for key, units, when in self._prices(offer):
+            counted = [self._both(way, [] if when is None else [when]) for way in ways]
             if units is None:
-                self.unpriced.setdefault(key, []).extend(ways)
+                self.unpriced.setdefault(key, []).extend(counted)
             else:
-                self.drawn[key].extend((units, way) for way in ways)
+                self.drawn[key].extend((units, way) for way in counted)
+
+    def _book_in_open_scopes(self) -> None:
+        """Count each BOOKING that is in the scope of a WANT to spend less only where an open
+        pair turns out to SATISFY the WANT it names: what it paid, or that nobody knows."""
+        for want in self.file.spending:
+            spends = want.spends
+            if spends is None:
+                continue
+            key = _spending_key(want)
+            for fact in self.file.facts:
+                if not isinstance(fact, Booking):
+                    continue
+                if reference.in_scope(self.world, spends, fact.options):
+                    continue
+                when = self._open_scope(spends, fact.options)
+                if when is None:
+                    continue
+                paid = reference.payments(spends, fact)
+                if paid is None:
+                    self.unpriced.setdefault(key, []).append(when)
+                elif paid:
+                    self.drawn[key].append((paid, when))
 
     def _count_spending(self) -> None:
         """What a plan of the model spends in the scope of each WANT to spend less, in the
@@ -3816,7 +3872,7 @@ class _Search:
             if want.spends is None:
                 continue
             key = _spending_key(want)
-            paid = reference.booked(file, want.spends)
+            paid = reference.booked(file, self.world, want.spends)
             drawn = self.drawn.get(key, [])
             besides = self.at_most.get(key, []) if self.world.offered else []
             highest = (paid or 0) + sum(units for units, _ in drawn)
