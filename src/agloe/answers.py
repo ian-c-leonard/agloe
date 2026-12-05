@@ -57,6 +57,7 @@ from agloe.reference import (
     any_works,
     arrived,
     as_well_as,
+    at_each_length,
     broken_as_listed,
     brought_in,
     can_work,
@@ -2375,30 +2376,34 @@ def _limit(file: File, unknown: Unknown, works: Works, again: Works | None = Non
     None for an unknown that is not a length of time, and None when any length would do.
     ``again`` is as ``check`` says.
     """
-    no_length = ("start", "satisfies", "does not satisfy", "another option")
-    no_length += ("requirement", "has", "does not require", "does not refuse", "keeps")
-    no_length += ("does not keep", "does not carry", "does not keep or carry", "carries")
-    no_length += ("hands over", "starts with", "starts at", "another transfer")
-    about_rights = ("needs no right", "another right", "price", "funding", "charged")
-    about_rights += ("needs no right for", "another right for")
-    if unknown.what in (*no_length, *about_rights):
+    if unknown.what not in ("duration", "cutoff", "other ways"):
         return None
+    at = at_each_length(file, unknown)
 
     def enough(seconds: int) -> bool:
-        return works(file, with_this_long(file, unknown, seconds))
+        return works(file, at(seconds))
 
     beyond = _beyond(file)
-    if enough(beyond):
-        return None
-    return _first_failing(enough, 0, beyond, _known_at(file, unknown, again)) - 1
+    known = _known_at(file, at, again)
+    if known is None:
+        if enough(beyond):
+            return None
+        return _first_failing(enough, 0, beyond) - 1
+    # The plans found before say how far the length can go, so whether any length would do
+    # is asked last: as a search up to one second past ``beyond``.
+    first = _first_failing(enough, 0, beyond + 1, known)
+    return None if first > beyond else first - 1
 
 
-def _known_at(file: File, unknown: Unknown, again: Works | None) -> Callable[[int], bool] | None:
+def _known_at(
+    file: File, at: Callable[[int], World], again: Works | None
+) -> Callable[[int], bool] | None:
     """Whether, with no search, a plan found before works where one unknown length of time is
-    so many seconds and every other unknown FACT is at its worst. None without ``again``."""
+    so many seconds and every other unknown FACT is at its worst. ``at`` gives that world for
+    each length. None without ``again``."""
     if again is None:
         return None
-    return lambda seconds: again(file, with_this_long(file, unknown, seconds))
+    return lambda seconds: again(file, at(seconds))
 
 
 def _first_failing(
@@ -2409,9 +2414,10 @@ def _first_failing(
 ) -> int:
     """The fewest seconds above ``under``, and up to ``over``, at which ``holds`` fails.
 
-    ``holds`` fails at ``over``, and wherever it fails it fails at every longer length. It is
-    not asked at ``under``. ``known`` says, with no search, that ``holds`` holds at a length:
-    where it is True, so is ``holds``. Where it is False, nothing is known.
+    Wherever ``holds`` fails, it fails at every longer length. It is not asked at ``under`` or
+    at ``over``: where it holds at every length between them, the answer is ``over``.
+    ``known`` says, with no search, that ``holds`` holds at a length: where it is True, so is
+    ``holds``. Where it is False, nothing is known.
 
     The search first halves the whole minutes between the two. Then it asks one second past
     the longest length left that holds: where that fails, it is the answer. So it is where
@@ -2665,21 +2671,22 @@ def _clash(
     ``again`` is as ``check`` says.
     """
 
-    def holds(kept: tuple[tuple[str, str], ...], seconds: int, with_it: bool = True) -> bool:
-        left = asking(file, kept, (option, person) if with_it else None)
-        return works(left, with_this_long(left, unknown, seconds))
-
     def fails_from(kept: tuple[tuple[str, str], ...], most: int) -> int | None:
         """The fewest seconds, over the limit and up to ``most``, at which this fails.
 
         One second past the limit is asked first: a clash most often starts there.
         """
-        if not holds(kept, limit + 1):
+        left = asking(file, kept, (option, person))
+        at = at_each_length(left, unknown)
+
+        def holds(seconds: int) -> bool:
+            return works(left, at(seconds))
+
+        if not holds(limit + 1):
             return limit + 1
-        if holds(kept, most):
+        if holds(most):
             return None
-        known = _known_at(asking(file, kept, (option, person)), unknown, again)
-        return _first_failing(lambda seconds: holds(kept, seconds), limit + 1, most, known)
+        return _first_failing(holds, limit + 1, most, _known_at(left, at, again))
 
     found: tuple[int, tuple[str, str] | None] | None = None
     at_all = fails_from((), beyond)
@@ -2690,6 +2697,9 @@ def _clash(
         if most <= limit:
             break
         seconds = fails_from((each,), most)
-        if seconds is not None and holds((each,), seconds, with_it=False):
+        if seconds is None:
+            continue
+        alone = asking(file, (each,), None)
+        if works(alone, with_this_long(alone, unknown, seconds)):
             found = (seconds, each)
     return None if found is None else (found[0] - 1, found[1])
