@@ -15,6 +15,7 @@ from tests.stories import (
     EXAMPLES,
     any_time,
     at,
+    before_ways_left,
     complete,
     cutoff,
     flight_home,
@@ -96,7 +97,7 @@ def with_a_cab(*facts: dict[str, object], only_listed_ways: bool = False) -> str
     if only_listed_ways:
         document["facts"].append(complete(None, "ohare"))
     file = load(document)
-    return report.as_text(file, compiler.check(file))
+    return before_ways_left(report.as_text(file, compiler.check(file)))
 
 
 def test_several_ways_to_make_a_trip_work_are_numbered() -> None:
@@ -213,7 +214,7 @@ def test_a_plan_shows_the_ways_people_take() -> None:
 def test_a_way_nobody_timed_is_named_in_what_is_missing() -> None:
     file = a_walk_to_dinner()
     found = compiler.check(file)
-    assert report.as_text(file, found).splitlines()[2:] == [
+    assert before_ways_left(report.as_text(file, found)).splitlines()[2:] == [
         "The trip works in any of these cases:",
         "  1. walk takes 30 min or less.",
         "  2. There are other WAYs from hotel to restaurant that take 30 min or less.",

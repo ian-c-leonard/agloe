@@ -139,5 +139,64 @@
   "no_terms_for_changing": [
     "room",
     "skydeck-ticket"
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "river-north",
+        "destination": "hotel",
+        "options": [],
+        "ways": [
+          "walk-to-hotel"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "hotel",
+        "destination": "river-north",
+        "options": [],
+        "ways": [
+          "walk-to-hotel"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "hotel",
+        "destination": "willis-tower",
+        "options": [],
+        "ways": [
+          "walk-to-tower"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "willis-tower",
+        "destination": "hotel",
+        "options": [],
+        "ways": [
+          "walk-to-tower"
+        ],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "night",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      },
+      {
+        "option": "skydeck",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }

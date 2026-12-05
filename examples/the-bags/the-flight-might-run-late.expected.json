@@ -140,5 +140,32 @@
       "late": "PT30M",
       "object": "bags"
     }
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "ohare",
+        "destination": "denver",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": [
+          "every-way"
+        ]
+      }
+    ],
+    "rights": [
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": "every-flight-ticket"
+      }
+    ]
+  }
 }

@@ -67,5 +67,55 @@
   "robust": true,
   "controllable": [
     "museum"
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "hotel",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "walk-to-museum"
+        ],
+        "complete": [
+          "every-way"
+        ]
+      },
+      {
+        "origin": "art-institute",
+        "destination": "hotel",
+        "options": [],
+        "ways": [
+          "walk-to-museum"
+        ],
+        "complete": [
+          "every-way"
+        ]
+      },
+      {
+        "origin": "art-institute",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-to-park"
+        ],
+        "complete": [
+          "every-way"
+        ]
+      },
+      {
+        "origin": "park",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "walk-to-park"
+        ],
+        "complete": [
+          "every-way"
+        ]
+      }
+    ],
+    "rights": []
+  }
 }

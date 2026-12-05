@@ -35,5 +35,10 @@
     "lock-pizza",
     "lock-steak"
   ],
-  "robust": true
+  "robust": true,
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": []
+  }
 }

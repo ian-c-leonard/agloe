@@ -26,3 +26,8 @@ The plan relies on these FACTs:
   bar-arrival: nobody has to be at River North before Show at the blues bar starts
   bar-is-walk-up: nobody needs a right to take part in Show at the blues bar
   bar-plays-blues: Show at the blues bar SATISFIES live blues, 9 out of 10
+
+Ways left to deliver each WANT that somebody must have or likes:
+  live blues: Rooftop band and Show at the blues bar. The FILE says that these are all (every-blues).
+  deep-dish pizza: Dinner at the deep-dish place. The FILE says that these are all (every-deep-dish).
+  a view of the skyline: Rooftop band. The FILE says that these are all (every-view).

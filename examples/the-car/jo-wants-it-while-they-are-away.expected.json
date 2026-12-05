@@ -9,5 +9,20 @@
     "everything-that-moves-the-car",
     "lock-drive-out",
     "lock-errand"
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "hotel",
+        "destination": "dunes",
+        "options": [
+          "drive-out"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": []
+  }
 }

@@ -8,5 +8,10 @@
     "one-a-day",
     "lock-pizza",
     "lock-steak"
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": []
+  }
 }

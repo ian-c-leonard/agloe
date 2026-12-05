@@ -27,5 +27,23 @@
         "USD"
       ]
     }
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "friday-night",
+        "places": 1,
+        "booked": [],
+        "complete": "friday-rooms"
+      },
+      {
+        "option": "saturday-night",
+        "places": 1,
+        "booked": [],
+        "complete": "saturday-rooms"
+      }
+    ]
+  }
 }

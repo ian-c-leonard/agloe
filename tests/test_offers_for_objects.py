@@ -55,6 +55,7 @@ from agloe.reference import (
 )
 from tests.stories import (
     Document,
+    before_ways_left,
     booking,
     budget,
     can,
@@ -894,7 +895,8 @@ def test_one_place_cannot_cover_two_objects() -> None:
 
 
 def in_words(file: File) -> list[str]:
-    return report.as_text(file, checked(file)).splitlines()
+    """The report in words, up to the ways left."""
+    return before_ways_left(report.as_text(file, checked(file))).splitlines()
 
 
 def test_the_report_names_the_offer_the_price_and_the_budget_for_an_object() -> None:

@@ -25,6 +25,7 @@ from agloe.reference import (
 )
 from tests.stories import (
     Document,
+    before_ways_left,
     complete,
     cutoff,
     ends_at,
@@ -165,7 +166,7 @@ def test_a_conflict_that_holds_how_long_a_way_takes_says_why() -> None:
     found = checked(file)
     assert found.answer is Answer.INFEASIBLE
     assert {"bus-length", "to-cafe-length", "from-cafe-length"} <= set(found.conflict)
-    assert report.as_text(file, found).rstrip().split("\n\n")[2:] == [
+    assert before_ways_left(report.as_text(file, found)).rstrip().split("\n\n")[2:] == [
         "A FACT about how long a WAY takes is among these because, taken away, it would let"
         " that WAY take no time. A route that takes that WAY, even as one leg of several,"
         " might then be quick enough."

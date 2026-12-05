@@ -8,5 +8,20 @@
         "object": "car"
       }
     ]
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "hotel",
+        "destination": "dunes",
+        "options": [
+          "drive-out"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": []
+  }
 }

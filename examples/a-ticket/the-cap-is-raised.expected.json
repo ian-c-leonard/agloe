@@ -133,6 +133,57 @@
       "left": "36.00"
     }
   ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "willis-tower",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-from-tower"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "art-institute",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-from-museum"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "park",
+        "destination": "willis-tower",
+        "options": [],
+        "ways": [
+          "walk-from-tower"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "park",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "walk-from-museum"
+        ],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "skydeck",
+        "places": 2,
+        "booked": [
+          "alex"
+        ],
+        "complete": "skydeck-is-sold-out-otherwise"
+      }
+    ]
+  },
   "undone": [
     {
       "decision": "trip-cap",

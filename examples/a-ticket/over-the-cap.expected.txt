@@ -10,3 +10,12 @@ These FACTs and DECISIONs rule out every plan, given the BUDGETs of this FILE. T
 
 A place with a price above nothing is paid from a BUDGET that lists the PERSON who takes it and holds the currency of the price. The BUDGETs of this FILE:
   the trip money: for Alex and Sam; it holds USD
+
+Ways left to travel straight from one PLACE to another:
+  From Willis Tower to Millennium Park: the WAY "the walk between Willis Tower and Millennium Park". Nobody has said that these are all.
+  From the Art Institute to Millennium Park: the WAY "the walk between the Art Institute and Millennium Park". Nobody has said that these are all.
+  From Millennium Park to Willis Tower: the WAY "the walk between Willis Tower and Millennium Park". Nobody has said that these are all.
+  From Millennium Park to the Art Institute: the WAY "the walk between the Art Institute and Millennium Park". Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Skydeck visit: 2 places on offer, and a BOOKING for Alex. The FILE says that there is no other right (skydeck-is-sold-out-otherwise).

@@ -22,3 +22,6 @@ The money of this plan, by currency:
 The caps:
   alex-card-cap: at most 150.00 USD from Alex's card: 150.00 paid; 0.00 still to buy; 0.00 left
   sam-card-cap: at most 150.00 USD from Sam's card: 50.00 paid; 0.00 still to buy; 100.00 left
+
+Rights left to each OPTION that needs one:
+  Night at the hotel: 0 places on offer, and a BOOKING for Alex, Sam and Jo. Nobody has said that there is no other right.

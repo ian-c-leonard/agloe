@@ -8,3 +8,14 @@ These FACTs, WANTs and DECISIONs rule out every plan by themselves. Take any one
   lock-art: Alex and Sam take part in Art Institute visit
   lock-field: Alex and Sam take part in Field Museum visit
   lock-adler: Alex and Sam take part in Adler Planetarium visit
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to the Field Museum: the WAY "the bus between the Art Institute and the Field Museum". Nobody has said that these are all.
+  From the Field Museum to the Art Institute: the WAY "the bus between the Art Institute and the Field Museum". Nobody has said that these are all.
+  From the Field Museum to the Adler Planetarium: the WAY "the walk between the Field Museum and the Adler Planetarium". Nobody has said that these are all.
+  From the Adler Planetarium to the Field Museum: the WAY "the walk between the Field Museum and the Adler Planetarium". Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Art Institute visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Field Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Adler Planetarium visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.

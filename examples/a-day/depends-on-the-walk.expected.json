@@ -8,5 +8,116 @@
         "at_most": "PT15M"
       }
     ]
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "hotel",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "walk-to-museum"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "art-institute",
+        "destination": "hotel",
+        "options": [],
+        "ways": [
+          "walk-to-museum"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "art-institute",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-to-park"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "park",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "walk-to-park"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "park",
+        "destination": "dock",
+        "options": [],
+        "ways": [
+          "walk-to-dock"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "dock",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-to-dock"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "dock",
+        "destination": "river-north",
+        "options": [],
+        "ways": [
+          "walk-to-dinner"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "river-north",
+        "destination": "dock",
+        "options": [],
+        "ways": [
+          "walk-to-dinner"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      }
+    ],
+    "rights": [
+      {
+        "option": "museum",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      },
+      {
+        "option": "boat-tour",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }

@@ -333,6 +333,9 @@ def test_the_report_puts_a_complete_set_for_a_want_in_words() -> None:
         " Times are in UTC.",
         "  every-deep-dish: the FILE states every OPTION that SATISFIES deep-dish: there is none",
         "  deep-dish: deep-dish is a must for alex",
+        "",
+        "Ways left to deliver each WANT that somebody must have or likes:",
+        "  deep-dish: none listed. The FILE says that there is none (every-deep-dish).",
     ]
 
 

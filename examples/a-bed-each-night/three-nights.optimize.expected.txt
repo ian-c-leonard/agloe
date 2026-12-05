@@ -54,3 +54,9 @@ The plan relies on these FACTs and DECISIONs:
   cottage-has-a-bed: Sunday night at the cottage SATISFIES a bed each night, 10 out of 10
   trip-start: the TRIP starts at 12:00 pm on Friday 14 May 2027
   trip-end: the TRIP ends at 2:00 pm on Monday 17 May 2027
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a bed each night: Friday night at the inn and Sunday night at the cottage; perhaps The night boat to the island, which nobody has said about. Nobody has said that these are all.
+
+Ways left to travel straight from one PLACE to another:
+  From the city to the island: The night boat to the island. Nobody has said that these are all.

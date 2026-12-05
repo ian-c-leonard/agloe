@@ -5,3 +5,13 @@ The FILE puts the bags at the hotel when the trip starts, and no OPTION of the F
 The trip might work if another transfer puts the bags at hand for Flight home.
 
 That is not settled. What the FILE lists does not do that for the bags, and the COMPILER has not worked out whether another transfer can.
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Art Institute: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that every-way covers.
+  From the Art Institute to the hotel: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that every-way covers.
+  From the Art Institute to O'Hare: the WAY the Blue Line to O'Hare. The FILE says that these are all, for the starting times that every-way covers.
+  From O'Hare to Denver: Flight home. The FILE says that these are all, for the starting times that every-way covers.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. The FILE says that there is no other right (every-museum-ticket).
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. The FILE says that there is no other right (every-flight-ticket).

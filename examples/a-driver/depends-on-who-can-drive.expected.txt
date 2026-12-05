@@ -3,3 +3,7 @@ UNDETERMINED: the FILE does not say enough to tell.
 The trip works in any of these cases:
   1. Alex has the CAPABILITY driving a manual car.
   2. Sam has the CAPABILITY driving a manual car.
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Indiana Dunes: Drive to the dunes. Nobody has said that these are all.
+  From the Indiana Dunes to the hotel: Drive back to the hotel. Nobody has said that these are all.

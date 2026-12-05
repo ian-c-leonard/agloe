@@ -7,3 +7,9 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   lunch-length: Lunch in the park takes 1 h
   lock-museum: Alex takes part in Museum visit
   lock-lunch: Alex takes part in Lunch in the park
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Art Institute: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that every-way covers.
+  From the Art Institute to the hotel: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that every-way covers.
+  From the Art Institute to Millennium Park: the WAY "the walk between the Art Institute and Millennium Park". The FILE says that these are all, for the starting times that every-way covers.
+  From Millennium Park to the Art Institute: the WAY "the walk between the Art Institute and Millennium Park". The FILE says that these are all, for the starting times that every-way covers.

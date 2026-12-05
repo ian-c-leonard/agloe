@@ -22,6 +22,7 @@ from agloe.reference import (
 )
 from tests.stories import (
     at,
+    before_ways_left,
     booking,
     budget,
     cap,
@@ -524,7 +525,7 @@ def test_an_offer_with_no_time_of_expiry_is_named() -> None:
     file = a_boat_tour(
         booking("tour", "alex"), offer("tour", 2, expires=THURSDAY), offer("tour", 1, id="spare")
     )
-    assert said(file).endswith("\nNo time of expiry is stated for spare.\n")
+    assert before_ways_left(said(file)).endswith("\nNo time of expiry is stated for spare.\n")
     assert as_json(file)["no_expiry_stated"] == ["spare"]
     assert "no_expiry_stated" not in as_json(tour(MONDAY))
     # A FILE that states no time now, no terms and no expiry has no such part.

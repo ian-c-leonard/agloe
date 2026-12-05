@@ -1,6 +1,7 @@
 """Small FILEs for the tests, built as the JSON documents an agent would write."""
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,12 @@ from agloe.file import File, instant, load
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
 type Document = dict[str, Any]
+
+
+def before_ways_left(text: str) -> str:
+    """A report in words up to the ways left, which come after everything else about it."""
+    parts = re.split(r"\n\n(?=Ways left to |Rights left to )", text, maxsplit=1)
+    return parts[0] if len(parts) == 1 else parts[0] + "\n"
 
 
 def at(hour: int, minute: int = 0, day: int = 15) -> str:

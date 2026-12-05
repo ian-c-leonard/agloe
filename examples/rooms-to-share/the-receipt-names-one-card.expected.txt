@@ -11,3 +11,6 @@ Who buys which place is from one plan that works in that case. A place with a pr
   Alex's card: for Alex; it holds USD
   Sam's card: for Sam; it holds USD
   Jo's money: for Jo; it holds EUR
+
+Rights left to each OPTION that needs one:
+  Night at the hotel: 0 places on offer, and a BOOKING for Alex, Sam and Jo. Nobody has said that there is no other right.

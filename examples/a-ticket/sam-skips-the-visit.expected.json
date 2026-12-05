@@ -70,6 +70,57 @@
     "lock-skydeck-for-alex"
   ],
   "robust": true,
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "willis-tower",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-from-tower"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "art-institute",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-from-museum"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "park",
+        "destination": "willis-tower",
+        "options": [],
+        "ways": [
+          "walk-from-tower"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "park",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "walk-from-museum"
+        ],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "skydeck",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": "skydeck-sold-out"
+      }
+    ]
+  },
   "undone": [
     {
       "decision": "lock-skydeck",

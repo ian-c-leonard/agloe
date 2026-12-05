@@ -47,3 +47,10 @@ Where each OBJECT is:
   the bags: with Alex when the TRIP starts; at O'Hare from 4:55 pm (kept by Bag drop); in Flight home from 5:00 pm (carried); at Denver from 7:30 pm (where Flight home ends); with Alex from 7:30 pm (handed over in Baggage claim)
     Flight home refuses the bags. Just before it starts: at O'Hare.
     Unpacking requires the bags. Just before it starts: with Alex.
+
+Ways left to travel straight from one PLACE to another:
+  From O'Hare to Denver: Flight home. The FILE says that these are all, for the starting times that every-way covers.
+  From Denver to home: the WAY the cab home. The FILE says that these are all, for the starting times that every-way covers.
+
+Rights left to each OPTION that needs one:
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. The FILE says that there is no other right (every-flight-ticket).

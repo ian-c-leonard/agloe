@@ -5,3 +5,12 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   alex-skydeck-ticket: a BOOKING for Skydeck visit covers Alex
   skydeck-sold-out: the FILE lists every right for a PERSON to take part in Skydeck visit: nobody on the trip holds another or can get one
   lock-skydeck: Alex and Sam take part in Skydeck visit
+
+Ways left to travel straight from one PLACE to another:
+  From Willis Tower to Millennium Park: the WAY "the walk between Willis Tower and Millennium Park". Nobody has said that these are all.
+  From the Art Institute to Millennium Park: the WAY "the walk between the Art Institute and Millennium Park". Nobody has said that these are all.
+  From Millennium Park to Willis Tower: the WAY "the walk between Willis Tower and Millennium Park". Nobody has said that these are all.
+  From Millennium Park to the Art Institute: the WAY "the walk between the Art Institute and Millennium Park". Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Skydeck visit: 0 places on offer, and a BOOKING for Alex. The FILE says that there is no other right (skydeck-sold-out).

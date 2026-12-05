@@ -5,3 +5,6 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   rooms: an OFFER has 1 place that holds up to 2 PERSONs, for Night at the hotel that can still be bought, for 200.00 USD
   no-other-room: the FILE lists every right for a PERSON to take part in Night at the hotel: nobody on the trip holds another or can get one, except from rooms
   lock-night: Alex, Sam and Jo take part in Night at the hotel
+
+Rights left to each OPTION that needs one:
+  Night at the hotel: 2 places on offer. The FILE says that there is no other right (no-other-room).

@@ -11,3 +11,17 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   lock-boat-tour: Alex takes part in Architecture boat tour
 
 A FACT about how long a WAY takes is among these because, taken away, it would let that WAY take no time. A route that takes that WAY, even as one leg of several, might then be quick enough.
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Art Institute: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that all-ways covers.
+  From the Art Institute to the hotel: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that all-ways covers.
+  From the Art Institute to Millennium Park: the WAY "the walk between the Art Institute and Millennium Park". The FILE says that these are all, for the starting times that all-ways covers.
+  From Millennium Park to the Art Institute: the WAY "the walk between the Art Institute and Millennium Park". The FILE says that these are all, for the starting times that all-ways covers.
+  From Millennium Park to the Riverwalk dock: the WAY "the walk between Millennium Park and the Riverwalk dock". The FILE says that these are all, for the starting times that all-ways covers.
+  From the Riverwalk dock to Millennium Park: the WAY "the walk between Millennium Park and the Riverwalk dock". The FILE says that these are all, for the starting times that all-ways covers.
+  From the Riverwalk dock to River North: the WAY "the walk between the Riverwalk dock and River North". The FILE says that these are all, for the starting times that all-ways covers.
+  From River North to the Riverwalk dock: the WAY "the walk between the Riverwalk dock and River North". The FILE says that these are all, for the starting times that all-ways covers.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.
+  Architecture boat tour: 0 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.

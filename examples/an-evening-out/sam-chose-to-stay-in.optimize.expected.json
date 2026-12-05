@@ -160,6 +160,37 @@
       "rooftop-band-plays-blues",
       "rooftop-has-a-view"
     ],
-    "robust": true
+    "robust": true,
+    "ways_left": {
+      "wants": [
+        {
+          "want": "blues",
+          "options": [
+            "rooftop-band",
+            "blues-bar"
+          ],
+          "might": [],
+          "complete": "every-blues"
+        },
+        {
+          "want": "deep-dish",
+          "options": [
+            "dinner-pizzeria"
+          ],
+          "might": [],
+          "complete": "every-deep-dish"
+        },
+        {
+          "want": "view",
+          "options": [
+            "rooftop-band"
+          ],
+          "might": [],
+          "complete": "every-view"
+        }
+      ],
+      "travel": [],
+      "rights": []
+    }
   }
 }

@@ -72,5 +72,27 @@
       "to_buy_at_most_if_needed": "0.00",
       "left": "0.00"
     }
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "friday-night",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": "friday-rooms"
+      },
+      {
+        "option": "saturday-night",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": "saturday-rooms"
+      }
+    ]
+  }
 }

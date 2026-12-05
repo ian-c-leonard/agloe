@@ -31,3 +31,7 @@ Where each OBJECT is:
   the car: at the hotel when the TRIP starts; in Drive to the dunes from 8:00 am (carried); at the Indiana Dunes from 9:00 am (where Drive to the dunes ends); in Drive back to the hotel from 11:00 am (carried); at the hotel from 12:00 pm (where Drive back to the hotel ends)
     Drive to the dunes requires the car. Just before it starts: at the hotel.
     Drive back to the hotel requires the car. Just before it starts: at the Indiana Dunes.
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Indiana Dunes: Drive to the dunes. Nobody has said that these are all.
+  From the Indiana Dunes to the hotel: Drive back to the hotel. Nobody has said that these are all.

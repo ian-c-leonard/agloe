@@ -8,3 +8,7 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   the-weekend: an OFFER has 1 place that holds up to 2 PERSONs, for Friday night at the hotel and Saturday night at the hotel that can still be bought, for 300.00 USD
   lock-friday: Alex and Sam take part in Friday night at the hotel
   lock-saturday: Alex and Jo take part in Saturday night at the hotel
+
+Rights left to each OPTION that needs one:
+  Friday night at the hotel: 2 places on offer. The FILE says that there is no other right (friday-rooms).
+  Saturday night at the hotel: 2 places on offer. The FILE says that there is no other right (saturday-rooms).

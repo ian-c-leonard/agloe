@@ -6,5 +6,29 @@
     "sam-does-not-drive-manual",
     "jo-does-not-drive-manual",
     "lock-drive-back"
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "hotel",
+        "destination": "dunes",
+        "options": [
+          "drive-out"
+        ],
+        "ways": [],
+        "complete": []
+      },
+      {
+        "origin": "dunes",
+        "destination": "hotel",
+        "options": [
+          "drive-back"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": []
+  }
 }

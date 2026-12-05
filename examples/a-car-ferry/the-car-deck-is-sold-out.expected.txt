@@ -7,3 +7,9 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   ferry-tickets: a BOOKING for Car ferry to Muskegon covers Alex and Sam
   the-car-deck-is-full: the FILE lists every right to Car ferry to Muskegon that covers the car: nobody on the trip holds another or can get one
   lock-ferry: Alex and Sam take part in Car ferry to Muskegon
+
+Ways left to travel straight from one PLACE to another:
+  From the ferry terminal in Milwaukee to Muskegon: Car ferry to Muskegon. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Car ferry to Muskegon: 20 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.

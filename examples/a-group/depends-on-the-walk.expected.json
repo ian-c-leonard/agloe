@@ -8,5 +8,65 @@
         "at_most": "PT15M"
       }
     ]
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "willis-tower",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-from-tower"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "art-institute",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-from-museum"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "park",
+        "destination": "willis-tower",
+        "options": [],
+        "ways": [
+          "walk-from-tower"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "park",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "walk-from-museum"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      }
+    ],
+    "rights": [
+      {
+        "option": "skydeck",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }

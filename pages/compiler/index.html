@@ -123,9 +123,54 @@ Saturday 15 May 2027 (times in America/Chicago)
         "at_most": "PT45M"
       }
     ]
-  ]
-}
-</pre>
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "art-institute",
+        "destination": "ohare",
+        "options": [
+          "blue-line",
+          "cab"
+        ],
+        "ways": [],
+        "complete": [
+          "ways-to-ohare"
+        ]
+      },
+      {
+        "origin": "ohare",
+        "destination": "home",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "museum-visit",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      },
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
+}</pre>
               </li>
               <li>
                 <p class="told">The traveler says the cab takes 40 minutes. The agent adds one FACT to <code>facts</code>, as the <a href="https://github.com/ian-c-leonard/agloe/blob/main/src/agloe/schema/file.schema.json">schema</a> defines it.</p>

@@ -7,5 +7,30 @@
     "ferry-tickets",
     "the-car-deck-is-full",
     "lock-ferry"
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "milwaukee",
+        "destination": "muskegon",
+        "options": [
+          "ferry"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "ferry",
+        "places": 20,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }

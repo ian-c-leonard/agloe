@@ -284,5 +284,38 @@
       "to_buy_at_most_if_needed": "10.00",
       "left": "2.00"
     }
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "milwaukee",
+        "destination": "muskegon",
+        "options": [
+          "ferry",
+          "afternoon-ferry"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "ferry",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      },
+      {
+        "option": "afternoon-ferry",
+        "places": 0,
+        "booked": [
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }

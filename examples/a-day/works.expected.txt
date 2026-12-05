@@ -42,3 +42,17 @@ The plan relies on these FACTs and DECISIONs:
   lock-lunch: Alex takes part in Lunch in the park
   lock-boat-tour: Alex takes part in Architecture boat tour
   lock-dinner: Alex takes part in Dinner
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Art Institute: the WAY "the walk between the hotel and the Art Institute". Nobody has said that these are all.
+  From the Art Institute to the hotel: the WAY "the walk between the hotel and the Art Institute". Nobody has said that these are all.
+  From the Art Institute to Millennium Park: the WAY "the walk between the Art Institute and Millennium Park". Nobody has said that these are all.
+  From Millennium Park to the Art Institute: the WAY "the walk between the Art Institute and Millennium Park". Nobody has said that these are all.
+  From Millennium Park to the Riverwalk dock: the WAY "the walk between Millennium Park and the Riverwalk dock". Nobody has said that these are all.
+  From the Riverwalk dock to Millennium Park: the WAY "the walk between Millennium Park and the Riverwalk dock". Nobody has said that these are all.
+  From the Riverwalk dock to River North: the WAY "the walk between the Riverwalk dock and River North". Nobody has said that these are all.
+  From River North to the Riverwalk dock: the WAY "the walk between the Riverwalk dock and River North". Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.
+  Architecture boat tour: 0 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.

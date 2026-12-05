@@ -101,5 +101,17 @@
       "to_buy_at_most_if_needed": "0.00",
       "left": "100.00"
     }
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "night",
+        "places": 3,
+        "booked": [],
+        "complete": "no-other-room"
+      }
+    ]
+  }
 }

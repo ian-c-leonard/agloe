@@ -29,3 +29,9 @@ Where each OBJECT is:
   the car: with Alex when the TRIP starts
     Car ferry to Muskegon needs a right for the car. Just before it starts: with Alex. ferry-tickets covers the car.
     Drive along the shore requires the car. Just before it starts: with Alex.
+
+Ways left to travel straight from one PLACE to another:
+  From the ferry terminal in Milwaukee to Muskegon: Car ferry to Muskegon. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Car ferry to Muskegon: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.

@@ -1,3 +1,20 @@
 UNDETERMINED: the FILE does not say enough to tell.
 
 The trip works if Architecture boat tour does not SATISFY a museum visit.
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a museum visit: Art Institute visit, Field Museum visit and Adler Planetarium visit; perhaps Architecture boat tour, which nobody has said about. Nobody has said that these are all.
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to the Field Museum: the WAY "the bus between the Art Institute and the Field Museum". Nobody has said that these are all.
+  From the Field Museum to the Art Institute: the WAY "the bus between the Art Institute and the Field Museum". Nobody has said that these are all.
+  From the Field Museum to the Adler Planetarium: the WAY "the walk between the Field Museum and the Adler Planetarium". Nobody has said that these are all.
+  From the Field Museum to the river dock: the WAY "the bus between the Field Museum and the river dock". Nobody has said that these are all.
+  From the Adler Planetarium to the Field Museum: the WAY "the walk between the Field Museum and the Adler Planetarium". Nobody has said that these are all.
+  From the river dock to the Field Museum: the WAY "the bus between the Field Museum and the river dock". Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Art Institute visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Field Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Adler Planetarium visit: 0 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.
+  Architecture boat tour: 0 places on offer, and a BOOKING for Sam. Nobody has said that there is no other right.

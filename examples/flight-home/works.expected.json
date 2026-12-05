@@ -53,5 +53,48 @@
     "lock-visit",
     "lock-flight"
   ],
-  "robust": true
+  "robust": true,
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "art-institute",
+        "destination": "ohare",
+        "options": [
+          "blue-line"
+        ],
+        "ways": [],
+        "complete": []
+      },
+      {
+        "origin": "ohare",
+        "destination": "home",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "museum-visit",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      },
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }

@@ -10,3 +10,9 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   everything-that-moves-the-bags: the FILE states every OPTION that hands over, keeps or carries the bags: Bag drop and Flight home
   lock-flight: Alex and Sam take part in Flight home
   lock-collection: Jo takes part in Jo collects the bags
+
+Ways left to travel straight from one PLACE to another:
+  From O'Hare to Denver: Flight home. The FILE says that these are all, for the starting times that every-way covers.
+
+Rights left to each OPTION that needs one:
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. The FILE says that there is no other right (every-flight-ticket).

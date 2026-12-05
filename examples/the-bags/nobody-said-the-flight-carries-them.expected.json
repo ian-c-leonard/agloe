@@ -8,5 +8,43 @@
         "object": "bags"
       }
     ]
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "ohare",
+        "destination": "denver",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": [
+          "every-way"
+        ]
+      },
+      {
+        "origin": "denver",
+        "destination": "home",
+        "options": [],
+        "ways": [
+          "cab-home"
+        ],
+        "complete": [
+          "every-way"
+        ]
+      }
+    ],
+    "rights": [
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": "every-flight-ticket"
+      }
+    ]
+  }
 }

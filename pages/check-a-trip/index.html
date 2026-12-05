@@ -296,7 +296,15 @@ The plan relies on these FACTs and DECISIONs:
   flight-needs-a-ticket: people need a right to take part in Flight home
   flight-tickets: a BOOKING for Flight home covers Alex and Sam
   lock-visit: Alex and Sam take part in Museum visit
-  lock-flight: Alex and Sam take part in Flight home</pre>
+  lock-flight: Alex and Sam take part in Flight home
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to O'Hare: Blue Line to O'Hare. Nobody has said that these are all.
+  From O'Hare to home: Flight home. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.</pre>
           </div>
           <div class="report infeasible" data-version="cannot-work">
             <p class="command"><span aria-hidden="true">$ </span>uv run agloe check examples/flight-home/cannot-work.json</p>
@@ -310,13 +318,29 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   bag-drop: people must be at O'Hare 45 min before Flight home starts
   ways-to-ohare: every way straight to O'Hare that leaves between 12:00 pm on Saturday 15 May 2027 and 6:00 pm is listed
   lock-visit: Alex and Sam take part in Museum visit
-  lock-flight: Alex and Sam take part in Flight home</pre>
+  lock-flight: Alex and Sam take part in Flight home
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to O'Hare: Blue Line to O'Hare. The FILE says that these are all, for the starting times that ways-to-ohare covers.
+  From O'Hare to home: Flight home. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.</pre>
           </div>
           <div class="report undetermined" data-version="depends-on-the-cab">
             <p class="command"><span aria-hidden="true">$ </span>uv run agloe check examples/flight-home/depends-on-the-cab.json</p>
             <pre data-from="examples/flight-home/depends-on-the-cab.expected.txt">UNDETERMINED: the FILE does not say enough to tell.
 
-The trip works if Cab to O'Hare takes 45 min or less.</pre>
+The trip works if Cab to O'Hare takes 45 min or less.
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to O'Hare: Blue Line to O'Hare and Cab to O'Hare. The FILE says that these are all, for the starting times that ways-to-ohare covers.
+  From O'Hare to home: Flight home. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.</pre>
           </div>
           <div class="report risky" data-version="works-but-risky">
             <p class="command"><span aria-hidden="true">$ </span>uv run agloe check examples/flight-home/works-but-risky.json</p>
@@ -344,7 +368,15 @@ The plan relies on these FACTs and DECISIONs:
   flight-needs-a-ticket: people need a right to take part in Flight home
   flight-tickets: a BOOKING for Flight home covers Alex and Sam
   lock-visit: Alex and Sam take part in Museum visit
-  lock-flight: Alex and Sam take part in Flight home</pre>
+  lock-flight: Alex and Sam take part in Flight home
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to O'Hare: Blue Line to O'Hare. Nobody has said that these are all.
+  From O'Hare to home: Flight home. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.</pre>
           </div>
               <div class="as-data" data-version="works">
                 <p class="command"><span aria-hidden="true">$ </span>uv run agloe check examples/flight-home/works.json --json</p>
@@ -403,7 +435,50 @@ The plan relies on these FACTs and DECISIONs:
     "lock-visit",
     "lock-flight"
   ],
-  "robust": true
+  "robust": true,
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "art-institute",
+        "destination": "ohare",
+        "options": [
+          "blue-line"
+        ],
+        "ways": [],
+        "complete": []
+      },
+      {
+        "origin": "ohare",
+        "destination": "home",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "museum-visit",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      },
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }</pre>
               </div>
               <div class="as-data" data-version="cannot-work">
@@ -419,7 +494,52 @@ The plan relies on these FACTs and DECISIONs:
     "ways-to-ohare",
     "lock-visit",
     "lock-flight"
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "art-institute",
+        "destination": "ohare",
+        "options": [
+          "blue-line"
+        ],
+        "ways": [],
+        "complete": [
+          "ways-to-ohare"
+        ]
+      },
+      {
+        "origin": "ohare",
+        "destination": "home",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "museum-visit",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      },
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }</pre>
               </div>
               <div class="as-data" data-version="depends-on-the-cab">
@@ -434,7 +554,53 @@ The plan relies on these FACTs and DECISIONs:
         "at_most": "PT45M"
       }
     ]
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "art-institute",
+        "destination": "ohare",
+        "options": [
+          "blue-line",
+          "cab"
+        ],
+        "ways": [],
+        "complete": [
+          "ways-to-ohare"
+        ]
+      },
+      {
+        "origin": "ohare",
+        "destination": "home",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "museum-visit",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      },
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }</pre>
               </div>
               <div class="as-data" data-version="works-but-risky">
@@ -505,7 +671,50 @@ The plan relies on these FACTs and DECISIONs:
       ],
       "late": "PT5M"
     }
-  ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "art-institute",
+        "destination": "ohare",
+        "options": [
+          "blue-line"
+        ],
+        "ways": [],
+        "complete": []
+      },
+      {
+        "origin": "ohare",
+        "destination": "home",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "museum-visit",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      },
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }</pre>
               </div>
               <div class="report live" id="report-live">

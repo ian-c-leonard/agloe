@@ -12,3 +12,6 @@ A place with a price above nothing is paid from a BUDGET that lists the PERSON w
   Alex's card: for Alex; it holds USD
   Sam's card: for Sam; it holds USD
   Jo's money: for Jo; it holds EUR
+
+Rights left to each OPTION that needs one:
+  Night at the hotel: 3 places on offer. The FILE says that there is no other right (no-other-room).

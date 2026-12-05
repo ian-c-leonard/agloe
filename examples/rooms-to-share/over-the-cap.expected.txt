@@ -9,3 +9,6 @@ These FACTs and DECISIONs rule out every plan, given the BUDGETs of this FILE. T
 
 A place with a price above nothing is paid from a BUDGET that lists the PERSON who takes it, or one of the PERSONs who share it, and holds the currency of the price. The BUDGETs of this FILE:
   the trip money: for Alex, Sam and Jo; it holds USD
+
+Rights left to each OPTION that needs one:
+  Night at the hotel: 4 places on offer. The FILE says that there is no other right (no-other-room).

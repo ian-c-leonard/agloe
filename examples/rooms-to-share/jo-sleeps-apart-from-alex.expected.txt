@@ -6,3 +6,6 @@ These FACTs, WANTs and DECISIONs rule out every plan by themselves. Take any one
   no-other-room: the FILE lists every right for a PERSON to take part in Night at the hotel: nobody on the trip holds another or can get one, except from rooms
   jo-and-alex: sharing a place is a must-not for Jo: to share a place with Alex
   lock-night: Alex, Sam and Jo take part in Night at the hotel
+
+Rights left to each OPTION that needs one:
+  Night at the hotel: 3 places on offer. The FILE says that there is no other right (no-other-room).

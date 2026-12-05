@@ -23,6 +23,7 @@ from agloe.reference import (
 )
 from tests.stories import (
     Document,
+    before_ways_left,
     complete,
     cutoff,
     lasts,
@@ -357,13 +358,13 @@ def test_a_plan_that_a_must_shapes_can_get_a_warning() -> None:
         Broken(Constraint.PLACE, None, ("alex",), 25 * 60, step=1),
         Broken(Constraint.PLACE, "show", ("alex",), 10 * 60),
     )
-    words = report.as_text(file, found)
+    words = before_ways_left(report.as_text(file, found))
     assert "    ! alex would still be busy for 25 min when this starts.\n" in words
 
 
 def test_the_report_names_the_want_and_what_satisfies_it() -> None:
     file = an_evening()
-    words = report.as_text(file, checked(file)).splitlines()
+    words = before_ways_left(report.as_text(file, checked(file))).splitlines()
     assert words[-7:] == [
         "The plan relies on these FACTs and WANTs:",
         "  pizzeria-time: pizzeria starts at 7:00 pm on Saturday 15 May 2027",
@@ -378,7 +379,7 @@ def test_the_report_names_the_want_and_what_satisfies_it() -> None:
 def test_the_report_says_which_option_would_have_to_satisfy_the_want() -> None:
     file = a_show_after_dinner(pizzeria_takes=100)
     found = checked(file)
-    assert report.as_text(file, found).splitlines()[2:] == [
+    assert before_ways_left(report.as_text(file, found)).splitlines()[2:] == [
         "The trip works if counter SATISFIES deep-dish."
     ]
     assert report.as_json(file, found)["missing"] == [
@@ -393,7 +394,7 @@ def test_the_report_says_for_whom_another_option_would_have_to_be_found() -> Non
         locks=[lock("tavern", "alex", "sam")],
     )
     found = checked(file)
-    assert report.as_text(file, found).splitlines()[2:] == [
+    assert before_ways_left(report.as_text(file, found)).splitlines()[2:] == [
         "The trip works if another OPTION that SATISFIES deep-dish is found for each of alex"
         " and sam.",
         "",

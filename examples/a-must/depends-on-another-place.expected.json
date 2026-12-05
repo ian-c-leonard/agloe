@@ -9,5 +9,47 @@
         "at_most": null
       }
     ]
-  ]
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "deep-dish",
+        "options": [
+          "dinner-pizzeria"
+        ],
+        "might": [],
+        "complete": null
+      }
+    ],
+    "travel": [
+      {
+        "origin": "river-north",
+        "destination": "blues-club",
+        "options": [],
+        "ways": [
+          "walk-to-club"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "blues-club",
+        "destination": "river-north",
+        "options": [],
+        "ways": [
+          "walk-to-club"
+        ],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "blues-show",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      }
+    ]
+  }
 }

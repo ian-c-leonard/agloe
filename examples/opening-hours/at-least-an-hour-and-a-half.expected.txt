@@ -11,3 +11,9 @@ These FACTs and DECISIONs rule out every plan by themselves. Take any one away a
   lock-lunch: Alex takes part in Lunch in the park
 
 A FACT about how long a WAY takes is among these because, taken away, it would let that WAY take no time. A route that takes that WAY, even as one leg of several, might then be quick enough.
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Art Institute: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that every-way covers.
+  From the Art Institute to the hotel: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that every-way covers.
+  From the Art Institute to Millennium Park: the WAY "the walk between the Art Institute and Millennium Park". The FILE says that these are all, for the starting times that every-way covers.
+  From Millennium Park to the Art Institute: the WAY "the walk between the Art Institute and Millennium Park". The FILE says that these are all, for the starting times that every-way covers.
