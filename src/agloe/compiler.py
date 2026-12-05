@@ -1746,9 +1746,10 @@ class _Search:
         # has worked it out.
         self.fewest: int | None = None
         self.model = cp_model.CpModel()
-        # The values of the last answer to a question with something to make least: see
-        # ``_least``.
+        # The values of the last answer to a question with something to make least, and the
+        # solver that gave it: see ``_least``.
         self.guess: list[int] = []
+        self.answered: cp_model.CpSolver | None = None
         # The choice for each open pair, and the pairs that held in the last answer.
         self.does = {
             pair: self.model.new_bool_var(f"{pair[0]} satisfies {pair[1]}") for pair in open_pairs
@@ -4433,14 +4434,26 @@ class _Search:
         """The least value this amount can take, or None when the model has no answer.
 
         Such questions come one after another about one model, and each fixes what the one
-        before it found. So the solver is given the answer to the one before as its first
-        guess, which most often still works and is near the least value. It still proves
-        the least value, which is the same with or without a guess. On a test drive draft
-        that lists 1,056 sets of FACTs, each with the plan that would be shown, the guess took
-        those plans from 341 s to 249 s. The first question has no answer before it, and it
-        is given no guess at all: with an empty one, the solver took three times as long on
-        it. ``cuts`` is as ``_solver`` has it.
+        before it found. So the answer to the one before still works. Where no choice has been
+        added to the model since, that answer gives the amount a value, and that is most often
+        the least. So the solver is first asked the plain question whether the amount can be
+        less. Where it cannot, that value is the least, with no search for a least value. On a
+        test drive draft that shows a plan for each of 120 sets of FACTs, 2,330 of 2,450 such
+        questions had their least value in the answer before, and the plain questions took
+        9.4 s where proving the least values took 22.4 s.
+
+        Otherwise the solver is given that answer as its first guess, which is near the least
+        value. It still proves the least value, which is the same with or without a guess. On
+        a test drive draft that lists 1,056 sets of FACTs, each with the plan that would be
+        shown, the guess took those plans from 341 s to 249 s. The first question has no
+        answer before it, and it is given no guess at all: with an empty one, the solver took
+        three times as long on it. ``cuts`` is as ``_solver`` has it.
         """
+        made = len(self.model.proto.variables)  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+        if self.answered is not None and len(self.guess) == made:
+            before = self.answered.value(amount)
+            if not self._can_be_less(amount, before):
+                return before
         self.model.minimize(amount)
         if self.guess:
             hint = self.model.proto.solution_hint
@@ -4454,5 +4467,27 @@ class _Search:
         if status != cp_model.OPTIMAL:
             raise AssertionError(f"the solver stopped early: {solver.status_name(status)}")
         answer = solver.response_proto.solution  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
-        self.guess = list(cast(Iterable[int], answer))
+        self.guess, self.answered = list(cast(Iterable[int], answer)), solver
         return solver.value(amount)
+
+    def _can_be_less(self, amount: cp_model.LinearExprT, value: int) -> bool:
+        """Whether the amount can be less than this value: a plain question.
+
+        The model holds the question as one more condition while it is asked, and once it is
+        answered, that condition asks nothing. The solver is not told it as an assumption:
+        where the answer is no, it then works out which assumptions it rules out. Nor is it
+        made to hold under a choice of the model's own: the solver then leaves it out of the
+        sums it reasons with. On a test drive draft, the questions took 9.4 s as they are
+        asked here, 14.0 s under a choice, and 24.2 s as an assumption. Where the amount can
+        be less, that answer is the next guess.
+        """
+        asked = self.model.add(amount <= value - 1)
+        solver, status = self._solve()
+        domain = asked.proto.linear.domain  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        domain.clear()  # pyright: ignore[reportUnknownMemberType]
+        domain.extend([cp_model.INT_MIN, cp_model.INT_MAX])  # pyright: ignore[reportUnknownMemberType]
+        if status == cp_model.INFEASIBLE:
+            return False
+        answer = solver.response_proto.solution  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        self.guess, self.answered = list(cast(Iterable[int], answer)), solver
+        return True
