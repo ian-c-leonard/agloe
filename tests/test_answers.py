@@ -2,12 +2,15 @@
 
 from collections.abc import Sequence
 from dataclasses import replace
+from random import Random
 
+from agloe import answers
 from agloe.answers import Answer, Missing, check
 from agloe.file import File, load
 from agloe.reference import (
     Broken,
     Constraint,
+    Remaining,
     Step,
     Unknown,
     World,
@@ -1250,3 +1253,51 @@ def test_a_route_is_left_out_where_one_unlisted_way_is_never_worse() -> None:
     assert tried(complete(None, "c")) == [straight, walks, other_then_walk]
     assert tried(complete("a", None)) == [straight, walks, walk_then_other]
     assert tried(complete(None, None)) == [straight, walks]
+
+
+def test_records_taken_out_in_runs_leave_the_set_that_one_at_a_time_leaves() -> None:
+    """The search for a conflict takes records out in runs. Whatever makes a TRIP INFEASIBLE,
+    it finds the set that taking the records out one at a time, in the FILE's order, finds.
+    Where the set is small among many records, it asks far fewer questions."""
+    options = [stays(f"talk-{number}", "hall") for number in range(30)]
+    facts = [
+        fact
+        for number in range(30)
+        for fact in (starts_at(f"talk-{number}", 8), lasts(f"talk-{number}", "PT1H"))
+    ]
+    locks = [lock(option["id"], "sam") for option in options]
+    file = trip(["sam"], ["hall"], options, facts, locks)
+    records = answers._records(file)  # pyright: ignore[reportPrivateUsage]
+
+    def search(
+        conflicts: Sequence[frozenset[str]], longest_run: int
+    ) -> tuple[tuple[str, ...], tuple[str, ...], int]:
+        """The set found in runs, the set found one record at a time, and how many questions
+        the search in runs asked."""
+        asked = 0
+
+        def can_work(left: Remaining) -> bool:
+            nonlocal asked
+            asked += 1
+            kept = set(answers._records(left.file))  # pyright: ignore[reportPrivateUsage]
+            return not any(conflict <= kept for conflict in conflicts)
+
+        found, _ = answers._conflict(Remaining(file), can_work, longest_run)  # pyright: ignore[reportPrivateUsage]
+        in_runs = asked
+        kept = Remaining(file)
+        for record in records:
+            smaller = kept.without(record)
+            if not can_work(smaller):
+                kept = smaller
+        return found, tuple(answers._records(kept.file)), in_runs  # pyright: ignore[reportPrivateUsage]
+
+    rng = Random(17)
+    for _ in range(300):
+        conflicts = [
+            frozenset(rng.sample(records, rng.randint(1, 5))) for _ in range(rng.randint(1, 4))
+        ]
+        found, one_at_a_time, _ = search(conflicts, rng.choice((2, 3, 16)))
+        assert found == one_at_a_time
+    found, _, asked = search([frozenset({records[3], records[70]})], 16)
+    assert found == (records[3], records[70])
+    assert asked < len(records) // 3
