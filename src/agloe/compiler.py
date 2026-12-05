@@ -28,7 +28,7 @@ from fractions import Fraction
 from hashlib import sha256
 from heapq import heappop, heappush
 from itertools import combinations, pairwise, permutations, product
-from math import ceil, floor, inf, lcm
+from math import ceil, floor, gcd, inf, lcm
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import cast
@@ -91,12 +91,18 @@ type _Choice = tuple[_Who, _Orders, _By | None, _Falls | None, _InOrder | None, 
 # ITINERARY that the rules make of it, where that is more than the model thought.
 # What the rules said of one choice: its orders, the OPTIONs that happen with nobody in them,
 # the open pairs that held, what rules 4 and 5 count for it or None where they refuse it, and
-# the likes and dislikes of WANTs about the whole ITINERARY that it kept.
+# the likes and dislikes of WANTs about the whole ITINERARY that it kept, and the most it
+# spent in the scope of each WANT to spend less, where that limited it.
 # The pairs of PERSONs that WANTs ask to share a place in an OPTION, or not to, each with the
 # condition under which it is asked: none, or one choice of the solver.
 type _Pairs = dict[frozenset[str], list[cp_model.IntVar]]
 type _Learned = tuple[
-    _Orders, _Empty, frozenset[tuple[str, str]], int | None, frozenset[tuple[str, str]]
+    _Orders,
+    _Empty,
+    frozenset[tuple[str, str]],
+    int | None,
+    frozenset[tuple[str, str]],
+    reference.Spent,
 ]
 type _Amount = cp_model.LinearExpr | int  # seconds: a plain number, or one the solver works out
 type _Taken = list[tuple[cp_model.IntVar, reference.Route]]  # routes, each with its choice
@@ -162,7 +168,7 @@ def shown(file: File, world: World, only: reference.Who | None = None) -> Itiner
     no window the question is not asked: it would be one more model for nothing.
     """
     world = _with_the_ways_that_can_start(file, world)
-    if reference.passed_by_the_bookings(file, world):
+    if _passed_before_buying(file, world):
         return None
     if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
         return None
@@ -182,7 +188,7 @@ def shown(file: File, world: World, only: reference.Who | None = None) -> Itiner
             raise AssertionError("the rules made a plan that the model says takes more")
         # The rules refuse the choice, or their plan for it takes part more often than the
         # model thought. The next model knows that, and the choice comes where it belongs.
-        learned.append((choice[1], choice[5], search.turned_out, counted, frozenset()))
+        learned.append((choice[1], choice[5], search.turned_out, counted, frozenset(), ()))
 
 
 def _counted(file: File, itinerary: Itinerary) -> int:
@@ -220,7 +226,7 @@ def works(
             if asked is not None and only is None:
                 asked.keep(file, world, choice)
             return True
-        refused.append((choice[1], choice[5], search.turned_out, None, frozenset()))
+        refused.append((choice[1], choice[5], search.turned_out, None, frozenset(), ()))
 
 
 def _works_again(file: File, world: World, asked: _Asked) -> bool:
@@ -234,7 +240,7 @@ def _works_again(file: File, world: World, asked: _Asked) -> bool:
 
 def _ruled_out(file: File, world: World) -> bool:
     """Whether something rules out every ITINERARY of this world before any search."""
-    if reference.passed_by_the_bookings(file, world):
+    if _passed_before_buying(file, world):
         return True
     return _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world)
 
@@ -254,7 +260,7 @@ def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
     file = remaining.file
     world, open_pairs = reference.best_case_left(remaining)
     world = _with_the_ways_that_can_start(file, world)
-    if reference.passed_by_the_bookings(file, world):
+    if _passed_before_buying(file, world):
         return False
     if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world, open_pairs):
         return False
@@ -271,7 +277,7 @@ def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
         loose = search.counts_less
         if _checked(file, chosen, choice, any_will_do=True, counts_less=loose) is not None:
             return True
-        refused.append((choice[1], choice[5], search.turned_out, None, frozenset()))
+        refused.append((choice[1], choice[5], search.turned_out, None, frozenset(), ()))
 
 
 def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
@@ -281,7 +287,8 @@ def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
     solver instead: ``_Ranking`` says how. It gives ``plans`` plans in all. The report on the
     plan shown first is the COMPILER's, for the ITINERARY with those PERSONs in those OPTIONs
     and nobody else that "Which ITINERARY is shown" puts first, with the likes that the plan
-    keeps as musts and the dislikes it keeps as must-nots.
+    keeps as musts, the dislikes it keeps as must-nots and what it spends as the most it
+    spends.
 
     Where the numbers of a FILE do not fit the solver, ``optimizer.rank`` tries every plan.
     It raises ``optimizer.TooLarge`` where there are too many.
@@ -337,7 +344,7 @@ def _best_of(file: File, worked: dict[optimizer.Plan, _Accepted]) -> Fraction | 
     found to work before the solver is asked. The plans found to work here are added."""
     try:
         ranking = _Ranking(file)
-        if reference.passed_by_the_bookings(file, ranking.world):
+        if _passed_before_buying(file, ranking.world):
             return None
         if _locked_twice_at_once(file, ranking.world):
             return None
@@ -370,7 +377,7 @@ def taking_part(file: File) -> frozenset[tuple[str, str]]:
     240 questions.
     """
     world = _with_the_ways_that_can_start(file, reference.worst_case(file))
-    if reference.passed_by_the_bookings(file, world):
+    if _passed_before_buying(file, world):
         return frozenset()
     if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
         return frozenset()
@@ -394,7 +401,7 @@ def taking_part(file: File) -> frozenset[tuple[str, str]]:
                     for person in persons
                 }
             else:
-                refused.append((choice[1], choice[5], search.turned_out, None, frozenset()))
+                refused.append((choice[1], choice[5], search.turned_out, None, frozenset(), ()))
                 search = _Search(file, world, plain=True, learned=refused, gaining=every)
     except DoesNotFit:
         return optimizer.taking_part(file)
@@ -435,10 +442,10 @@ def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
         optimizer.placed(file, *plan, behind=behind)
         for plan, behind in ranking.raising_the_lowest(first[0])
     )
-    (who, keeps), behind = first
+    (who, keeps, spends), behind = first
     rival = ranking.first_rival(first[0], behind) if behind > 0 else None
     # The plan is one of the TRIP's, so its report is on the TRIP alone.
-    kept = optimizer.keeping(file, keeps).without_variants()
+    kept = optimizer.spending(optimizer.keeping(file, keeps), spends).without_variants()
     try:
         report = answers.check(
             kept,
@@ -514,6 +521,15 @@ class _Ranking:
     total, and comes first in plan order. So a plan that keeps fewer than it could is left out
     in the same way.
 
+    A plan also says what it spends in the scope of each WANT to spend less, and the model
+    adds that up from the purchases it chooses. A plan with the same PERSONs that keeps no
+    less and spends no more anywhere is beaten by no plan by more, and so on, as for a like:
+    so a plan that spends more than it has to is left out in the same way. What a plan
+    delivers of such a WANT is counted in steps of money: each amount that a plan can
+    spend there, and the amounts that are fine and too much, are whole numbers of one
+    step. A plan delivers as many steps as what it spends is below too much, up to the
+    steps from too much down to fine, and none where nobody knows what it spends.
+
     The model leaves out each stay that gains a PERSON nothing, as ``_choose_who_takes_part``
     says. Here a stay also gains a PERSON something where a FACT says that the OPTION
     SATISFIES a WANT that they hold as a must or a like. A plan with any other stay holds
@@ -568,8 +584,27 @@ class _Ranking:
             for want in file.wants
             if want.each_day is not None and file.days(want.id).count
         }
+        # For each WANT to spend less, how many steps there are from what is too much down to
+        # what is fine, and how much money one step is: the most that divides both, what the
+        # BOOKINGs in its scope paid and the price of each OFFER in its currency.
+        self.steps: dict[str, tuple[int, int]] = {}
+        for want in file.spending:
+            spends = want.spends
+            if spends is None:
+                continue
+            amounts = [spends.fine, spends.too_much]
+            amounts.append(reference.booked(file, spends) or 0)
+            amounts += [
+                fact.price.units
+                for fact in file.facts
+                if isinstance(fact, Offer)
+                and fact.price is not None
+                and fact.price.currency == spends.currency
+            ]
+            step = gcd(*amounts)
+            self.steps[want.id] = ((spends.too_much - spends.fine) // step, step)
         shares = [
-            size / 100 / self.days.get(want, 1)
+            size / 100 / self._per(want)
             for corners, middle in zip(self.sizes, middles, strict=True)
             for sizes in (*corners, middle)
             for want, size in sizes.items()
@@ -599,7 +634,7 @@ class _Ranking:
             each, clear = self._shares(holder, middle)
             self.middle.append(each)
             self.middle_clear.append(clear)
-            off = 5 * sum(self.days.get(want, 1) for want in holder.signs)
+            off = ceil(5 * sum((self._per(want) for want in holder.signs), Fraction(0)))
             self.error.append(0 if exact or not corners else off)
         # The most that one plan can beat another by in the model, and that its total under
         # the middle weights can be off by.
@@ -615,6 +650,10 @@ class _Ranking:
             for want in file.wants:
                 sign = holder.signs.get(want.id, 0)
                 if not sign:
+                    continue
+                if want.spends is not None:
+                    # A WANT to spend less delivers what the plan spends: the model says so.
+                    self.delivers[number, want.id] = 0
                     continue
                 if not want.delivered:
                     # A like or a dislike of a WANT about the whole ITINERARY delivers what
@@ -655,6 +694,10 @@ class _Ranking:
         # For each choice of who takes part that works, what it can keep at most, as
         # ``optimizer.most_kept`` gives it, once that is worked out.
         self.maximal: dict[reference.Who, list[optimizer.Keeps]] = {}
+        # For each choice of who takes part that works, what its plans that hold nothing
+        # needless keep and spend, as ``optimizer.kept_and_spent`` gives them, once that
+        # is worked out.
+        self.frontiers: dict[reference.Who, list[tuple[optimizer.Keeps, reference.Spent]]] = {}
         # For each plan asked about, its SCOREs in the model and in fractions, and for each
         # plan that works, its worst shortfall to the millionth and a plan that beats it by
         # that much.
@@ -664,6 +707,14 @@ class _Ranking:
         # the solver and the WAYs of the FILE and the world it was accepted in: see ``take``.
         self.working: dict[optimizer.Plan, None] = {}
         self.accepted: dict[optimizer.Plan, _Accepted] = {}
+
+    def _per(self, want: str) -> Fraction:
+        """How many of the model's counts of a WANT one DEGREE OF SATISFACTION of what a plan
+        delivers of it makes: one for each of its days, for a WANT for each day, and a tenth
+        of its steps for a WANT to spend less."""
+        if want in self.steps:
+            return Fraction(self.steps[want][0], 10)
+        return Fraction(self.days.get(want, 1))
 
     def _shares(
         self, holder: weights.Holder, sizes: Mapping[str, Fraction]
@@ -677,7 +728,7 @@ class _Ranking:
             if not size:
                 continue
             days = self.days.get(want, 1)
-            share = round(holder.signs[want] * size * self.scale / 100 / days)
+            share = round(holder.signs[want] * size * self.scale / 100 / self._per(want))
             shares[want] = share
             if holder.signs[want] < 0:
                 clear -= share * 10 * days
@@ -691,7 +742,7 @@ class _Ranking:
         works.
         """
         file, world = self.file, self.world
-        if reference.passed_by_the_bookings(file, world):
+        if _passed_before_buying(file, world):
             return None
         if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
             return None
@@ -772,9 +823,10 @@ class _Ranking:
         return found
 
     def _plan(self, search: _Search, choice: _Choice) -> optimizer.Plan:
-        """The plan of a choice of the solver that the rules accepted: who takes part, and the
-        WANTs it keeps. It is kept among the plans that work."""
-        plan = choice[0], tuple(pair for pair in self.liked if pair in search.kept)
+        """The plan of a choice of the solver that the rules accepted: who takes part, the
+        WANTs it keeps, and what it spends in the scope of each WANT to spend less. It is kept
+        among the plans that work."""
+        plan = choice[0], tuple(pair for pair in self.liked if pair in search.kept), search.spent
         self.working[plan] = None
         self.accepted.setdefault(plan, (choice, self.file.ways, _ways(self.world)))
         return plan
@@ -891,9 +943,12 @@ class _Ranking:
 
     def _needless(self, plan: optimizer.Plan) -> bool:
         """Whether a plan that works holds something needless, as ``optimizer.needless`` says,
-        or could keep one more like or dislike of a WANT about the whole ITINERARY."""
-        who, keeps = plan
-        if set(keeps) not in [set(each) for each in self._most_kept(who)]:
+        or could keep one more like or dislike of a WANT about the whole ITINERARY, or spend
+        less in the scope of a WANT to spend less."""
+        who, keeps, spends = plan
+        if not any(
+            set(keeps) == set(kept) and spends == spent for kept, spent in self._frontier(who)
+        ):
             return True
         mine = self._scored(plan)[1]
 
@@ -905,13 +960,58 @@ class _Ranking:
                 for now, then in zip(corners, others, strict=True)
             )
 
+        # A plan delivers no less where it keeps more and spends nothing: try that first.
+        nothing = tuple(0 for _ in self.file.spending)
         for less in optimizer.smaller(who):
-            # A plan delivers no less where it keeps more: try the most it could keep first.
-            if never_lower((less, self.liked)) and any(
-                never_lower((less, kept)) for kept in self._most_kept(less)
+            if never_lower((less, self.liked, nothing)) and any(
+                never_lower((less, kept, spent)) for kept, spent in self._frontier(less)
             ):
                 return True
         return False
+
+    def _frontier(self, who: reference.Who) -> list[tuple[optimizer.Keeps, reference.Spent]]:
+        """What the plans with these PERSONs in these OPTIONs that hold nothing needless keep
+        and spend, as ``optimizer.kept_and_spent`` gives them."""
+        if who not in self.frontiers:
+            if self.file.spending:
+                self.frontiers[who] = optimizer.kept_and_spent(
+                    self.file,
+                    lambda keeps: self._keeps(who, keeps),
+                    lambda keeps, mosts: self._cheapest(who, keeps, mosts),
+                )
+            else:
+                self.frontiers[who] = [(kept, ()) for kept in self._most_kept(who)]
+        return self.frontiers[who]
+
+    def _cheapest(
+        self, who: reference.Who, keeps: optimizer.Keeps, mosts: optimizer.Mosts
+    ) -> reference.Spent | None:
+        """The least amounts that these PERSONs in these OPTIONs spend within these mosts,
+        with these WANTs as musts, one scope after another, as ``optimizer._cheapest_within``
+        finds them. None where nothing works within them.
+
+        The model makes them least in turn, and the rules check the choice with what it
+        spends as the most. Where they refuse it, it is learned, and the model is asked again.
+        """
+        file = optimizer.spending(optimizer.keeping(self.file, keeps), mosts)
+        if _passed_before_buying(file, self.world):
+            return None
+        refused: list[_Learned] = []
+        while True:
+            search = _Search(file, self.world, plain=True, learned=refused, only=who)
+            if not search.spend_least():
+                return None
+            choice = search.any()
+            if choice is None:
+                raise AssertionError("a model that had an answer has none now")
+            limited = optimizer.spending(file, search.spent)
+            loose = search.counts_less
+            found = _checked(limited, self.world, choice, any_will_do=True, counts_less=loose)
+            if found is not None:
+                return search.spent
+            refused.append(
+                (choice[1], choice[5], search.turned_out, None, frozenset(), search.spent)
+            )
 
     def _most_kept(self, who: reference.Who) -> list[optimizer.Keeps]:
         """The likes and dislikes that these PERSONs in these OPTIONs can keep,
@@ -967,7 +1067,7 @@ class _Ranking:
         chosen: Sequence[cp_model.IntVar] = (),
     ) -> dict[tuple[int, str], cp_model.LinearExprT]:
         """What a plan of the model delivers of each WANT to each PERSON who holds it, by
-        position, as ``optimizer.delivered`` counts it.
+        position, as ``optimizer.delivered`` counts it, and of a WANT to spend less in steps.
 
         ``supposed`` holds FACTs that nobody has stated, as ``optimizer.supposable`` gives
         them, and ``chosen`` says for each whether the plan counts what it delivers with it.
@@ -984,8 +1084,25 @@ class _Ranking:
                 at_ten.setdefault(want, []).append((positions[option], choice))
             else:
                 at_nothing[positions[option], want] = choice
+        # What a plan delivers of each WANT to spend less: as many steps as what it spends is
+        # below too much, up to all of them, and none where nobody knows what it spends.
+        saved: dict[str, cp_model.IntVar] = {}
+        for want, (amount, unknown) in zip(self.file.spending, search.spends, strict=True):
+            if want.spends is None:
+                continue
+            steps, step = self.steps[want.id]
+            too_much = want.spends.too_much
+            below = model.new_int_var(0, too_much, f"spent below too much for {want.id}")
+            model.add_max_equality(below, [0, too_much - amount])
+            each = model.new_int_var(0, steps, f"steps saved for {want.id}")
+            model.add(step * each <= below)
+            model.add(each <= steps - steps * unknown)
+            saved[want.id] = each
         got: dict[tuple[int, str], cp_model.LinearExprT] = {}
         for (number, want), delivers in self.delivers.items():
+            if want in saved:
+                got[number, want] = saved[want]
+                continue
             keep = search.keep.get((want, self.holders[number].person))
             if keep is not None:
                 # A like kept delivers 10, and a dislike kept delivers nothing.
@@ -1137,10 +1254,14 @@ class _Ranking:
 
     def _leave_out(self, search: _Search, left_out: Sequence[optimizer.Plan]) -> None:
         """Leave these plans out of the model: who takes part in which OPTION, with the likes
-        and dislikes of WANTs about the whole ITINERARY that each keeps."""
+        and dislikes of WANTs about the whole ITINERARY that each keeps, and with what each
+        spends in the scope of each WANT to spend less or more. A plan that spends more than
+        one of these, and no less anywhere, is beaten by no plan by less, beats no plan by
+        more, has no higher total and does not come first in plan order. It holds something
+        needless, and is left out too."""
         model, takes = search.model, search.takes
         persons = [person.id for person in self.file.persons]
-        for who, keeps in left_out:
+        for who, keeps, spent in left_out:
             same = [
                 takes[number][index] if person in there else takes[number][index].negated()
                 for index, there in enumerate(who)
@@ -1149,30 +1270,44 @@ class _Ranking:
             same += [
                 keep if pair in keeps else keep.negated() for pair, keep in search.keep.items()
             ]
-            model.add_bool_or([each.negated() for each in same])
+            # Where the model's plan spends less than this one somewhere, it is not left out.
+            less: list[cp_model.IntVar] = []
+            for (amount, unknown), most in zip(search.spends, spent, strict=True):
+                cheaper = model.new_bool_var(f"spends less than {most}")
+                model.add_implication(cheaper, unknown.negated())
+                if most is not None:
+                    _when(model.add(amount <= most - 1), cheaper)
+                less.append(cheaper)
+            model.add_bool_or([*(each.negated() for each in same), *less])
 
     def _keep_the_most(self, search: _Search) -> None:
-        """Each choice of who takes part whose most kept is known keeps one of those sets.
+        """Each choice of who takes part whose plans that hold nothing needless are known is
+        one of those plans: it keeps what one of them keeps, and spends no more.
 
-        A plan that could keep one more like or dislike is not ranked. Without this, the
-        model could offer each smaller set of one choice of who takes part, one at a time.
+        A plan that could keep one more like or dislike, or spend less, is not ranked.
+        Without this, the model could offer each smaller set of one choice of who takes
+        part, or each dearer way to buy its places, one at a time.
         """
         model, takes = search.model, search.takes
         persons = [person.id for person in self.file.persons]
-        for who, sets in self.maximal.items():
-            if not sets or not search.keep:
+        for who, frontier in self.frontiers.items():
+            if not frontier or not (search.keep or search.spends):
                 continue
             same = [
                 takes[number][index] if person in there else takes[number][index].negated()
                 for index, there in enumerate(who)
                 for number, person in enumerate(persons)
             ]
-            ways = [model.new_bool_var(f"keeps set {place}") for place in range(len(sets))]
-            # Where these PERSONs are in these OPTIONs, one of the sets is kept.
+            ways = [model.new_bool_var(f"is plan {place}") for place in range(len(frontier))]
+            # Where these PERSONs are in these OPTIONs, the plan is one of those.
             model.add_bool_or([*(each.negated() for each in same), *ways])
-            for way, kept in zip(ways, sets, strict=True):
+            for way, (kept, spent) in zip(ways, frontier, strict=True):
                 for pair, keep in search.keep.items():
                     model.add_implication(way, keep if pair in kept else keep.negated())
+                for (amount, unknown), most in zip(search.spends, spent, strict=True):
+                    if most is not None:
+                        _when(model.add(amount <= most), way)
+                        model.add_implication(way, unknown.negated())
 
     def _take_nothing_for_nothing(self, search: _Search) -> None:
         """No PERSON stays somewhere only for what it delivers, where it delivers nothing more.
@@ -1217,10 +1352,10 @@ class _Ranking:
                 counts: dict[str, int] = {}
                 for want in holder.signs:
                     # What a plan delivers of a WANT for each day is a mean over its days,
-                    # and the model counts the sum.
-                    summed = Fraction(theirs.get(want, 0)) * self.days.get(want, 1)
+                    # and the model counts the sum. Of a WANT to spend less it counts steps.
+                    summed = Fraction(theirs.get(want, 0)) * self._per(want)
                     if summed.denominator != 1:
-                        raise AssertionError("a WANT for each day delivers part of a degree")
+                        raise AssertionError("a plan delivers part of what the model counts")
                     counts[want] = int(summed)
                 model.append(
                     [
@@ -1261,13 +1396,15 @@ class _Ranking:
         )
 
     def _works(self, search: _Search, choice: _Choice) -> bool:
-        """Whether the rules accept the solver's choice, with the WANTs it keeps as musts.
-        Where they refuse it, it is learned."""
+        """Whether the rules accept the solver's choice, with the WANTs it keeps as musts and
+        what it spends as the most it spends. Where they refuse it, it is learned."""
         loose = search.counts_less
-        file = optimizer.keeping(self.file, search.kept)
+        file = optimizer.spending(optimizer.keeping(self.file, search.kept), search.spent)
         if _checked(file, self.world, choice, any_will_do=True, counts_less=loose) is not None:
             return True
-        self.learned.append((choice[1], choice[5], search.turned_out, None, search.kept))
+        self.learned.append(
+            (choice[1], choice[5], search.turned_out, None, search.kept, search.spent)
+        )
         return False
 
     def _behind(
@@ -1807,6 +1944,19 @@ def _quickest(world: World, routes: Sequence[reference.Route]) -> list[reference
     return kept
 
 
+def _spending_key(want: Want) -> tuple[str, str]:
+    """The key of a WANT to spend less among the caps of a model: its id, and no currency."""
+    return (want.id, "")
+
+
+def _passed_before_buying(file: File, world: World) -> bool:
+    """Whether the BOOKINGs pass a cap by themselves in this world, or might, or pass the most
+    that a plan spends in the scope of a WANT to spend less, or might."""
+    return bool(reference.passed_by_the_bookings(file, world)) or (
+        reference.room_to_spend(file) is None
+    )
+
+
 def _when(constraint: cp_model.Constraint, *conditions: cp_model.LiteralT) -> None:
     """Make a constraint apply only when every condition holds."""
     constraint.only_enforce_if(list(conditions))  # pyright: ignore[reportUnknownMemberType]
@@ -1862,10 +2012,22 @@ class _Search:
         and 5 count for the plan that the rules make of the choice, and the next model
         gives the choice no less. So the first choice whose plan counts what the model
         thought is the first by the rules.
+
+        Where the FILE has WANTs to spend less, ``spends`` holds what a plan of the model
+        spends in the scope of each, with the choice that nobody knows it, and ``spent``
+        what the last answer spends there, as ``reference.Spent`` has it.
         """
         self.file, self.world, self.plain, self.only = file, world, plain, only
         self.gaining = gaining
         self.counts_less = False
+        # The model chooses each purchase where a cap counts some, or a WANT to spend less
+        # counts what is bought.
+        self.priced = bool(file.caps or file.spending)
+        self._offers = {fact.id: fact for fact in file.facts if isinstance(fact, Offer)}
+        # For each WANT to spend less, by its key: each purchase of a place whose price
+        # nobody knows, in its scope.
+        self.unpriced: dict[tuple[str, str], list[cp_model.IntVar]] = {}
+        self.spent: reference.Spent = ()
         # The least that rules 4 and 5 count in this model, once ``first_in_file_order``
         # has worked it out.
         self.fewest: int | None = None
@@ -1925,8 +2087,9 @@ class _Search:
         if world.offered:
             self._place_the_objects()
             self._hold_to_the_caps()
-        for orders, empty, held, counted, kept in learned:
-            self._learn(orders, empty, held, counted, kept)
+        self._count_spending()
+        for orders, empty, held, counted, kept, spent in learned:
+            self._learn(orders, empty, held, counted, kept, spent)
 
     def _counted(self) -> cp_model.LinearExprT:
         """What rules 4 and 5 make least, as one number: ``_counted`` says what it is."""
@@ -1941,6 +2104,7 @@ class _Search:
         held: Set[tuple[str, str]],
         counted: int | None,
         kept: Set[tuple[str, str]],
+        spent: reference.Spent = (),
     ) -> None:
         """What the rules said of one choice: each PERSON does these OPTIONs in this order,
         and these OPTIONs happen with nobody in them.
@@ -1952,6 +2116,9 @@ class _Search:
         the open pairs in ``held`` hold and the others do not, so this is about the choice
         with those pairs only. They spoke of the choice with the WANTs in ``kept`` as musts.
         Each more WANT kept asks more, so this is about the choice wherever it keeps those.
+        Where ``spent`` holds an amount for a WANT to spend less, they spoke of the choice
+        spending no more than that in its scope. Spending less asks more, so this is about
+        the choice wherever it spends no more.
         """
         count = len(self.file.options)
         same: list[cp_model.LiteralT] = []
@@ -1976,6 +2143,13 @@ class _Search:
             holds(does, pair in held)
         for pair in kept:
             holds(self.keep[pair])
+        for (amount, unknown), most in zip(self.spends, spent, strict=False):
+            if most is None:
+                continue
+            # The choice spends more than that here, or an amount that nobody knows.
+            more = self.model.new_bool_var(f"spends more than {most}")
+            _when(self.model.add(amount >= most + 1), more, unknown.negated())
+            differs.append(more)
         if counted is None:
             self.model.add_bool_or(differs)
         else:
@@ -3005,6 +3179,9 @@ class _Search:
         that costs the most. That is never more than the rules count, and it is the same
         where the OBJECT might take one place besides the sure ones. Where it might take
         more, ``counts_less`` says that the rules can count more.
+
+        What the places of an OBJECT add in the scope of a WANT to spend less is counted as a
+        cap counts it.
         """
         model, file, world = self.model, self.file, self.world
         position = {option.id: index for index, option in enumerate(file.options)}
@@ -3026,12 +3203,21 @@ class _Search:
                 pick = model.new_bool_var(f"{thing} takes a place of {offer} paid from {budget}")
                 picks.append(pick)
                 filled.setdefault(offer, []).append(pick)
-                if key is not None and counted_in_full:
-                    self.drawn[key].append((units, pick))
-                elif key is not None and thing in self.still:
-                    with_one.setdefault((thing, key), []).append((units, pick, index))
-                elif key is not None:
-                    unsure.setdefault((thing, key), []).append((units, pick, index))
+                # What the place draws on its cap, and adds in the scope of each WANT to spend
+                # less: those are counted as a cap counts them.
+                draws = [] if key is None else [(key, units)]
+                for spent, price in self._prices(offer):
+                    if price is None:
+                        self.unpriced.setdefault(spent, []).append(pick)
+                    else:
+                        draws.append((spent, price))
+                for each, amount in draws:
+                    if counted_in_full:
+                        self.drawn[each].append((amount, pick))
+                    elif thing in self.still:
+                        with_one.setdefault((thing, each), []).append((amount, pick, index))
+                    else:
+                        unsure.setdefault((thing, each), []).append((amount, pick, index))
             model.add(sum(picks) >= buys)
         for option in file.options:
             for offer in file.offers_for_objects(option.id):
@@ -3073,8 +3259,9 @@ class _Search:
         file, world = self.file, self.world
         people = list(enumerate(file.persons))
         # What the purchases draw on each cap: the price, and the choice that draws it.
+        # So do the purchases in the scope of each WANT to spend less, by its key.
         self.drawn: dict[tuple[str, str], list[tuple[int, cp_model.IntVar]]] = {
-            key: [] for key in file.caps
+            key: [] for key in (*file.caps, *map(_spending_key, file.spending))
         }
         # What the BUDGETs that share a price pay of it, from each cap: the most, and the part.
         self.parts: dict[tuple[str, str], list[tuple[int, cp_model.IntVar]]] = {
@@ -3143,7 +3330,7 @@ class _Search:
                     continue
                 who = f"{person.id} holds a place of {offer.id}"
                 hold = model.new_bool_var(who)
-                if file.caps:
+                if self.priced:
                     first = file.first_option(offer)
                     pairs = reference.pairs_to_pay(file, world, first, person.id)
                     ways = self._pay_for_a_place(
@@ -3248,40 +3435,60 @@ class _Search:
 
         ``World.spent`` says the most that the BOOKINGs might have charged to each cap in
         this world. The rest of the cap is room for the purchases that draw on it. A place
-        that costs more than the room is never paid from that BUDGET. ``shown``, ``works``
-        and ``can_work`` build no model where the BOOKINGs pass a cap by themselves.
+        that costs more than the room is never paid from that BUDGET.
+
+        A WANT to spend less with a most is held to as a cap is. What the BOOKINGs in its
+        scope paid, plus what is bought there, is within the most, and no place whose price
+        nobody knows is bought there. ``shown``, ``works`` and ``can_work`` build no model
+        where the BOOKINGs pass a cap or a most by themselves.
 
         The amounts are whole ten-thousandths, and the largest a FILE can state takes 54 bits.
         So a sum of many can pass what the solver counts with, and then the TRIP does not fit.
         """
-        model = self.model
-        for key, cap in self.file.caps.items():
-            charged = self.world.spent.get(key, 0)
+        file, world = self.file, self.world
+        for key, cap in file.caps.items():
+            charged = world.spent.get(key, 0)
             if charged is None or charged > cap.limit.units:
                 raise AssertionError("a model was built where the BOOKINGs pass a cap")
-            room = cap.limit.units - charged
-            fitting: list[tuple[int, cp_model.IntVar]] = []
-            for units, pick in self.drawn[key]:
-                if units > room:
-                    model.add(pick == 0)
-                else:
-                    fitting.append((units, pick))
-            # A BUDGET that shares a price pays no more of it than the cap allows.
-            parts: list[tuple[int, cp_model.IntVar]] = []
-            for most, part in self.parts[key]:
-                if most > room:
-                    model.add(part <= room)
-                parts.append((min(most, room), part))
-            # What an OBJECT pays at most for the places it only might take.
-            besides = self.at_most.get(key, []) if self.world.offered else []
-            highest = sum(units for units, _ in fitting) + sum(most for _, most in besides)
-            highest += sum(most for most, _ in parts)
-            if highest >= 2**62:
-                raise DoesNotFit("the amounts of this TRIP are too large to add up")
-            if highest > room:
-                bought = sum(units * pick for units, pick in fitting)
-                bought += sum(part for _, part in parts)
-                model.add(bought + sum(most for most, _ in besides) <= room)
+            self._keep_within(key, cap.limit.units - charged)
+        for want in file.spending_limited:
+            spends = want.spends
+            if spends is None or spends.most is None:
+                continue
+            paid = reference.booked(file, spends)
+            if paid is None or paid > spends.most:
+                raise AssertionError("a model was built where the BOOKINGs pass a most")
+            key = _spending_key(want)
+            for bought in self.unpriced.get(key, []):
+                self.model.add(bought == 0)
+            self._keep_within(key, spends.most - paid)
+
+    def _keep_within(self, key: tuple[str, str], room: int) -> None:
+        """What the purchases that draw on a cap, or on the most of a WANT to spend less, add up
+        to is within this room, by its key."""
+        model = self.model
+        fitting: list[tuple[int, cp_model.IntVar]] = []
+        for units, pick in self.drawn[key]:
+            if units > room:
+                model.add(pick == 0)
+            else:
+                fitting.append((units, pick))
+        # A BUDGET that shares a price pays no more of it than the cap allows.
+        parts: list[tuple[int, cp_model.IntVar]] = []
+        for most, part in self.parts.get(key, []):
+            if most > room:
+                model.add(part <= room)
+            parts.append((min(most, room), part))
+        # What an OBJECT pays at most for the places it only might take.
+        besides = self.at_most.get(key, []) if self.world.offered else []
+        highest = sum(units for units, _ in fitting) + sum(most for _, most in besides)
+        highest += sum(most for most, _ in parts)
+        if highest >= 2**62:
+            raise DoesNotFit("the amounts of this TRIP are too large to add up")
+        if highest > room:
+            bought = sum(units * pick for units, pick in fitting)
+            bought += sum(part for _, part in parts)
+            model.add(bought + sum(most for most, _ in besides) <= room)
 
     def _share_out(self, index: int, without: Sequence[int]) -> None:
         """Each of these PERSONs who takes part in an OPTION takes a place they can pay for.
@@ -3292,8 +3499,9 @@ class _Search:
         place stays out, and an OFFER that none of them can pay for is left out. Where each of
         the others can pay for a place of every other OFFER, the places are alike, and it is
         enough to count them. Otherwise the model chooses an OFFER for each PERSON. Where a
-        cap counts a purchase that one of them could make, it chooses the BUDGET too: each
-        takes one of the pairs that ``reference.pairs_to_pay`` gives.
+        cap counts a purchase that one of them could make, or a WANT to spend less counts
+        what is bought, it chooses the BUDGET too: each takes one of the pairs that
+        ``reference.pairs_to_pay`` gives.
         """
         model, world, option = self.model, self.world, self.file.options[index]
         people = self.file.persons
@@ -3326,10 +3534,13 @@ class _Search:
                 for pair in reference.pairs_to_pay(self.file, world, option.id, people[number].id)
                 if pair[0] in alone
             ]
-            for number in (without if self.file.caps else ())
+            for number in (without if self.priced else ())
         }
-        if any(key is not None for able in pairs.values() for _, _, key, _ in able):
-            # A cap counts some of these purchases, so the model chooses a BUDGET as well.
+        if self.file.spending or any(
+            key is not None for able in pairs.values() for _, _, key, _ in able
+        ):
+            # A cap counts some of these purchases, or a WANT to spend less counts what
+            # they cost, so the model chooses each purchase, and its BUDGET.
             filled: dict[str, list[cp_model.IntVar]] = {}
             for number in without:
                 picks: list[cp_model.IntVar] = []
@@ -3565,7 +3776,60 @@ class _Search:
                     model.add(part <= units * sum(payers[pair]))
                 self.parts[key].append((units, part))
             model.add(sum(parts) == units * shared)
+        if pairs:
+            self._spend_on(pairs[0][0], ways)
         return ways
+
+    def _prices(self, offer: str) -> list[tuple[tuple[str, str], int | None]]:
+        """What a place of this OFFER adds in the scope of each WANT to spend less, where it
+        adds anything, by the WANT's key: the amount, or None where nobody knows its price.
+        """
+        found: list[tuple[tuple[str, str], int | None]] = []
+        for want in self.file.spending:
+            if want.spends is None:
+                continue
+            units = reference.price_in(self.file, want.spends, self._offers[offer])
+            if units != 0:
+                found.append((_spending_key(want), units))
+        return found
+
+    def _spend_on(self, offer: str, ways: Sequence[cp_model.IntVar]) -> None:
+        """Count these ways to pay for one place of this OFFER in the scope of each WANT to
+        spend less: at most one of them holds, where the place is bought."""
+        for key, units in self._prices(offer):
+            if units is None:
+                self.unpriced.setdefault(key, []).extend(ways)
+            else:
+                self.drawn[key].extend((units, way) for way in ways)
+
+    def _count_spending(self) -> None:
+        """What a plan of the model spends in the scope of each WANT to spend less, in the
+        FILE's order of WANTs, as ``reference.spent`` counts it: what the BOOKINGs there
+        paid, plus the price of each place bought there, with the most that an OBJECT that
+        might take places in one set of OPTIONs or another pays for them. Each comes with
+        the choice that nobody knows it: a BOOKING there states no payment, or a place
+        bought there has no price.
+        """
+        model, file = self.model, self.file
+        self.spends: list[tuple[cp_model.LinearExprT, cp_model.IntVar]] = []
+        for want in file.spending:
+            if want.spends is None:
+                continue
+            key = _spending_key(want)
+            paid = reference.booked(file, want.spends)
+            drawn = self.drawn.get(key, [])
+            besides = self.at_most.get(key, []) if self.world.offered else []
+            highest = (paid or 0) + sum(units for units, _ in drawn)
+            if highest + sum(most for _, most in besides) >= 2**62:
+                raise DoesNotFit("the amounts of this TRIP are too large to add up")
+            amount = (paid or 0) + sum(units * pick for units, pick in drawn)
+            amount += sum(most for most, _ in besides)
+            unknown = model.new_bool_var(f"nobody knows what is spent for {want.id}")
+            if paid is None:
+                model.add(unknown == 1)
+            else:
+                model.add_max_equality(unknown, [0, *self.unpriced.get(key, [])])
+            self.spends.append((amount, unknown))
 
     def _hold_to_the_wants(self) -> list[set[int]]:
         """Every must is met and every must-not is kept. Returns what could meet a must.
@@ -4298,7 +4562,7 @@ class _Search:
 
         In a FILE with a cap, the solver keeps its linear relaxation for it: see ``_solver``.
         """
-        return self._solve(relax=bool(self.file.caps))
+        return self._solve(relax=bool(self.file.caps or self.file.spending_limited))
 
     def read(self, solver: cp_model.CpSolver, status: object) -> _Choice | None:
         """The choice in an answer to the plain question, or None where nothing works.
@@ -4337,11 +4601,15 @@ class _Search:
         """The choice of PERSONs and orders in the answer the solver gave.
 
         The likes and dislikes of WANTs about the whole ITINERARY that it keeps go into
-        ``kept``.
+        ``kept``, and what it spends in the scope of each WANT to spend less into ``spent``.
         """
         if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             raise AssertionError("the solver stopped early")
         self.kept = frozenset(pair for pair, yes in self.keep.items() if solver.boolean_value(yes))
+        self.spent = tuple(
+            None if solver.boolean_value(unknown) else int(solver.value(amount))
+            for amount, unknown in self.spends
+        )
         count = len(self.file.options)
         orders: list[tuple[int, ...]] = []
         by: _By = {}
@@ -4562,8 +4830,10 @@ class _Search:
         the OPTIONs listed first in the FILE, and then, going through those OPTIONs in the
         FILE's order, the PERSONs listed first in it. Each is made least in turn, and fixed.
         That fixes who takes part in which OPTION. Then each like and dislike of a WANT about
-        the whole ITINERARY is kept where it can be, in the order of ``keeping``. The orders
-        and WAYs of the choice are any that the model allows.
+        the whole ITINERARY is kept where it can be, in the order of ``keeping``. Then what
+        is spent in the scope of each WANT to spend less is made least in turn, an amount
+        before what nobody knows. The orders and WAYs of the choice are any that the model
+        allows.
 
         Some of these values are found with no question to the solver, where the answer before
         already gives the least that the value can be. Each OPTION holds every PERSON at most,
@@ -4606,7 +4876,26 @@ class _Search:
                     raise AssertionError("a model that had an answer has none now")
                 model.add(place == least)
         self._settle(list(self.keep.values()))
+        if not self.spend_least():
+            raise AssertionError("a model that had an answer has none now")
         return self.any()
+
+    def spend_least(self) -> bool:
+        """Fix what is spent in the scope of each WANT to spend less, least in turn: an
+        amount where it can be, and then the least amount. False where the model has no
+        answer."""
+        for amount, unknown in self.spends:
+            unknown_least = self._least(unknown)
+            if unknown_least is None:
+                return False
+            self.model.add(unknown == unknown_least)
+            if unknown_least:
+                continue
+            least = self._least(amount)
+            if least is None:
+                return False
+            self.model.add(amount == least)
+        return True
 
     def _place_of(self, column: Sequence[cp_model.IntVar]) -> cp_model.LinearExprT:
         """Where the PERSONs in one OPTION come among all the groups of PERSONs that can be.

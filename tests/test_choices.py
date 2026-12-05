@@ -552,7 +552,7 @@ def with_choices(rng: Random, file: File) -> File:
     way, and can contradict.
     """
     try:
-        plans = [who for who, _ in plans_that_work(file)]
+        plans = [who for who, *_ in plans_that_work(file)]
     except TooLarge:
         return file
     if len(plans) < 2:
@@ -663,7 +663,7 @@ def test_the_solver_weighs_choices_on_evenings_as_the_reference_does() -> None:
         made = (
             as_chosen(file, sam, sizes, [one, other], f"sam-chose-{number}", rng.random() < 0.05)
             for number, (one, other) in enumerate(
-                combinations([who for who, _ in plans_that_work(file)], 2)
+                combinations([who for who, *_ in plans_that_work(file)], 2)
             )
             if rng.random() < 0.6
         )
@@ -700,7 +700,7 @@ def test_the_solver_weighs_many_choices_as_the_reference_does() -> None:
         liked = tuple(must(want, likes=("sam",)) for want in wants)
         file = evening(ranks("sam", *wants), wants=liked, degrees=degrees)
         (sam,) = holders(file)
-        pairs = list(combinations([who for who, _ in plans_that_work(file)], 2))
+        pairs = list(combinations([who for who, *_ in plans_that_work(file)], 2))
         rng.shuffle(pairs)
         made = (
             as_chosen(file, sam, some_weights(rng, sam), list(two), f"sam-chose-{number}")

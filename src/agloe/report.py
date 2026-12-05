@@ -468,20 +468,19 @@ def _cap_as_json(file: File, row: CapRow) -> dict[str, object]:
         "budget": cap.budget,
         "currency": cap.limit.currency,
         "limit": str(cap.limit.amount),
-        "paid": _amount(row.paid, places),
+        "paid": amount(row.paid, places),
         "might_be_paid": [
-            {"booking": booking, "amount": None if units is None else _amount(units, places)}
+            {"booking": booking, "amount": None if units is None else amount(units, places)}
             for booking, units in row.might
         ],
         "asked": list(row.asked),
-        "to_buy": _amount(row.to_buy, places),
-        "to_buy_at_most_if_needed": _amount(row.if_needed, places),
-        "left": _amount(row.left, places),
+        "to_buy": amount(row.to_buy, places),
+        "to_buy_at_most_if_needed": amount(row.if_needed, places),
+        "left": amount(row.left, places),
         **(
             {
                 "left_for_places": [
-                    {"offer": offer, "each": _amount(units, places)}
-                    for offer, units in row.left_for
+                    {"offer": offer, "each": amount(units, places)} for offer, units in row.left_for
                 ]
             }
             if row.left_for
@@ -490,7 +489,7 @@ def _cap_as_json(file: File, row: CapRow) -> dict[str, object]:
     }
 
 
-def _amount(units: int, places: int) -> str:
+def amount(units: int, places: int) -> str:
     """An amount of whole ten-thousandths as text, with at least so many decimal places.
 
     It shows more where the amount needs them, so nothing is rounded.
@@ -2950,24 +2949,24 @@ def _cap_in_words(file: File, row: CapRow, rights: Sequence[Cover] = ()) -> str:
     """
     cap = next(each for each in file.caps.values() if each.id == row.cap)
     places = -int(cap.limit.amount.as_tuple().exponent)
-    parts = [f"{_amount(row.paid, places)} paid"]
+    parts = [f"{amount(row.paid, places)} paid"]
     known = [(booking, units) for booking, units in row.might if units is not None]
     if known:
-        most = _amount(sum(units for _, units in known), places)
+        most = amount(sum(units for _, units in known), places)
         names = _listed([booking for booking, _ in known])
         parts.append(f"up to {most} more that {names} might have paid from it")
-    parts.append(f"{_amount(row.to_buy, places)} still to buy")
+    parts.append(f"{amount(row.to_buy, places)} still to buy")
     # A place for an OBJECT that only might be in its OPTION, charged to this cap.
     there = any(_charged_to(cap, cover) and cover.might for cover in rights)
     if row.if_needed:
-        more = _amount(row.if_needed, places)
+        more = amount(row.if_needed, places)
         where = " and on where each OBJECT is" if there else ""
         parts.append(f"up to {more} more to buy, depending on which OPTIONs need a right{where}")
     # A BOOKING that might have charged the cap is counted in full, so more may be left.
     # So is a place that is bought only if a right turns out to be needed, or an OBJECT
     # turns out to be there.
     least = known or row.if_needed
-    parts.append(f"{'at least ' if least else ''}{_amount(row.left, places)} left")
+    parts.append(f"{'at least ' if least else ''}{amount(row.left, places)} left")
     pot = _names(file.budgets)[cap.budget]
     return f"{cap.id}: at most {cap.limit} from {pot}: {'; '.join(parts)}"
 
@@ -3026,24 +3025,24 @@ def _plan_in_words(file: File, plan: Plan, settled: bool = True) -> list[str]:
     for row in plan.caps:
         cap = next(each for each in file.caps.values() if each.id == row.cap)
         places = -int(cap.limit.amount.as_tuple().exponent)
-        terms = [f"{_amount(row.paid, places)} paid"] if row.paid else []
+        terms = [f"{amount(row.paid, places)} paid"] if row.paid else []
         terms += [
-            f"up to {_amount(units, places)} that {booking} might have charged it"
+            f"up to {amount(units, places)} that {booking} might have charged it"
             for booking, units in row.might
             if units is not None and booking not in row.asked
         ]
         if row.to_buy:
-            terms.append(f"{_amount(row.to_buy, places)} still to buy")
+            terms.append(f"{amount(row.to_buy, places)} still to buy")
         if row.if_needed:
             # A place for an OBJECT that only might be in its OPTION is bought if it is there.
             there = any(_charged_to(cap, cover) and cover.might for cover in plan.buys)
             or_there = " or an OBJECT is there" if there else ""
-            more = _amount(row.if_needed, places)
+            more = amount(row.if_needed, places)
             terms.append(f"up to {more} more if OPTIONs need a right{or_there}")
         counted = "; ".join(terms) or "nothing so far"
         # What is bought only if it is needed is counted, so more is left if it is not.
         least = "at least " if row.if_needed else ""
-        left = f"{least}{_amount(row.left, places)} {cap.limit.currency}"
+        left = f"{least}{amount(row.left, places)} {cap.limit.currency}"
         open_ended = [booking for booking, units in row.might if units and booking not in row.asked]
         names = _listed(open_ended, "or")
         more = f", and more once the FILE says that {names} charged it less"
@@ -3055,7 +3054,7 @@ def _plan_in_words(file: File, plan: Plan, settled: bool = True) -> list[str]:
         # it covers an OBJECT whose places are not all bought together.
         for offer, units in row.left_for:
             lines[-1] += (
-                f" A place from {offer} can cost up to {_amount(units, places)}"
+                f" A place from {offer} can cost up to {amount(units, places)}"
                 f" {cap.limit.currency}: not every place counted here is bought with it."
             )
     return lines

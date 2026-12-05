@@ -49,6 +49,7 @@ from agloe.file import (
     File,
     Offer,
     Satisfies,
+    Spends,
     StartsFrom,
     Unwritable,
     Want,
@@ -1493,7 +1494,8 @@ def _rights(
         Broken(Constraint.CAP, None, (), cap=cap) for cap in passed_by_the_bookings(file, world)
     ]
     places = {option: [thing for _, thing, _, _ in theirs] for option, theirs in things.items()}
-    paying = way_to_pay(file, world, taking_part, places, together) if file.caps and not out else {}
+    capped = file.caps or file.spending_limited
+    paying = way_to_pay(file, world, taking_part, places, together) if capped and not out else {}
     if paying is None:
         out.append(Broken(Constraint.CAP, None, ()))
     return out
@@ -1984,6 +1986,142 @@ def passed_by_the_bookings(file: File, world: World) -> list[str]:
     ]
 
 
+# The key of the room for spending of a WANT to spend less, beside the caps: the WANT's id
+# and this, which no currency is.
+_SPENDING = ""
+
+
+def in_scope(file: File, spends: Spends, options: Iterable[str]) -> bool:
+    """Whether what is bought for these OPTIONs is in the scope of a WANT to spend less.
+
+    It is where the WANT names no other WANT, and otherwise where one of the OPTIONs might
+    SATISFY the WANT it names: a FACT says that it does, or no FACT says whether it does and
+    the FILE does not state every OPTION that does. That is the same in every world.
+    """
+    return spends.on is None or any(file.says(option, spends.on) is not False for option in options)
+
+
+def booked(file: File, spends: Spends) -> int | None:
+    """What the BOOKINGs in the scope of a WANT to spend less paid, in ten-thousandths of its
+    currency. Every BOOKING counts, whoever it covers. None: one of them states no payment."""
+    total = 0
+    for fact in file.facts:
+        if isinstance(fact, Booking) and in_scope(file, spends, fact.options):
+            if fact.paid is None:
+                return None
+            total += sum(
+                part.money.units for part in fact.paid if part.money.currency == spends.currency
+            )
+    return total
+
+
+def price_in(file: File, spends: Spends, offer: Offer) -> int | None:
+    """What a place of this OFFER adds to what is spent in the scope of a WANT to spend less,
+    in ten-thousandths: nothing where it is not in the scope or its price is in another
+    currency. None: it is in the scope, and nobody knows its price."""
+    if not in_scope(file, spends, offer.options):
+        return 0
+    if offer.price is None:
+        return None
+    return offer.price.units if offer.price.currency == spends.currency else 0
+
+
+def room_to_spend(file: File) -> dict[tuple[str, str], int] | None:
+    """What each WANT to spend less with a most leaves for the places still to buy.
+
+    It is that most, less what the BOOKINGs in the WANT's scope paid. The key is the WANT's
+    id with ``_SPENDING``. None: the BOOKINGs pass a most by themselves, or one of them in a
+    scope states no payment, so no way to pay keeps to it.
+    """
+    room: dict[tuple[str, str], int] = {}
+    for want in file.spending_limited:
+        spends = want.spends
+        if spends is None or spends.most is None:
+            continue
+        paid = booked(file, spends)
+        if paid is None or paid > spends.most:
+            return None
+        room[want.id, _SPENDING] = spends.most - paid
+    return room
+
+
+def drawn_to_spend(file: File, offer: Offer) -> tuple[tuple[tuple[str, str], int | None], ...]:
+    """What a place of this OFFER draws on the room of each WANT to spend less with a most,
+    where it draws anything: the key and the amount, or None where nobody knows its price."""
+    return tuple(
+        ((want.id, _SPENDING), units)
+        for want in file.spending_limited
+        if want.spends is not None and (units := price_in(file, want.spends, offer)) != 0
+    )
+
+
+type Spent = tuple[int | None, ...]
+"""What a plan spends in the scope of each WANT to spend less, in the FILE's order of WANTs,
+in ten-thousandths of its currency. None: nobody knows what it spends there."""
+
+
+def spent_paying(
+    file: File,
+    paying: Mapping[tuple[str, str], tuple[str, Paid, int | None]],
+    together: Mapping[str, Collection[frozenset[str]]] | None = None,
+) -> Spent:
+    """What a way to pay spends in the scope of each WANT to spend less.
+
+    ``paying`` is the way, as ``shared_way_to_pay`` gives it, and ``together`` says where an
+    OBJECT takes places together, as for it. Each BOOKING in a scope counts. A place counts
+    once: one that holds several PERSONs by its number, one of an OFFER for several OPTIONs
+    for its PERSON in all of them. An OBJECT that takes places in one set of OPTIONs or in
+    another adds the most that one of the sets costs, as a cap counts it.
+    """
+    offers = {fact.id: fact for fact in file.facts if isinstance(fact, Offer)}
+    things = {thing.id for thing in file.objects}
+    found: list[int | None] = []
+    for want in file.spending:
+        spends = want.spends
+        if spends is None:
+            continue
+        total = booked(file, spends)
+        seen: set[tuple[str, ...]] = set()
+        # For each OBJECT that takes places together: what each of its sets costs.
+        sets: dict[str, list[int]] = {}
+        for (option, buyer), (id, _, number) in paying.items():
+            offer = offers[id]
+            if number is not None:
+                place: tuple[str, ...] = (id, str(number))
+            elif len(offer.options) > 1 and buyer not in things:
+                place = (id, buyer)
+            else:
+                place = (id, buyer, option)
+            if place in seen:
+                continue
+            seen.add(place)
+            units = price_in(file, spends, offer)
+            if units is None or total is None:
+                total = None
+                continue
+            chosen = sorted((together or {}).get(buyer, ()), key=sorted)
+            holding = [index for index, some in enumerate(chosen) if option in some]
+            if holding:
+                cost = sets.setdefault(buyer, [0] * len(chosen))
+                for index in holding:
+                    cost[index] += units
+            else:
+                total += units
+        found.append(None if total is None else total + sum(max(each) for each in sets.values()))
+    return tuple(found)
+
+
+def spent(file: File, world: World, itinerary: Itinerary) -> Spent:
+    """What an ITINERARY that works in this world spends in the scope of each WANT to spend
+    less, with the way to pay that the fixed rule gives it."""
+    taking_part = {step.option: step.persons for step in itinerary if step.option is not None}
+    taking, together = places_taken(file, world, itinerary)
+    paying = shared_way_to_pay(file, world, taking_part, taking, together)
+    if paying is None:
+        raise AssertionError("an ITINERARY that works has no way to pay")
+    return spent_paying(file, paying, together)
+
+
 type Pair = tuple[str, str | None, tuple[str, str] | None, int]
 
 
@@ -2115,7 +2253,10 @@ def shared_way_to_pay(
     # The OFFERs for PERSONs that give a right to several OPTIONs with one place.
     offered = {offer.id: offer for _, _, offers in groups for offer in offers}
     multi = {id for id, offer in offered.items() if len(offer.options) > 1 and not offer.objects}
-    if not file.caps and not any(sharing) and not multi:
+    limited = room_to_spend(file)
+    if limited is None:
+        return None
+    if not file.caps and not limited and not any(sharing) and not multi:
         chosen: dict[tuple[str, str], tuple[str, Paid, int | None]] = {}
         for option, group, offers in groups:
             taken = placed(file, world, option, group, offers)
@@ -2133,6 +2274,11 @@ def shared_way_to_pay(
         if charged is None or charged > cap.limit.units:
             return None
         room[key] = cap.limit.units - charged
+    # A WANT to spend less with a most counts what is bought in its scope as a cap counts what
+    # its BUDGET pays, whoever pays.
+    room.update(limited)
+    # For each OFFER: what a place of it draws on the room of each such WANT.
+    to_spend = {id: drawn_to_spend(file, offer) for id, offer in offered.items()}
     # What each cap allows before any purchase, for a way to pay that shares a price.
     whole_room = dict(room)
     pairs = [pairs_to_pay(file, world, option, buyer) for option, buyer in buyers]
@@ -2252,14 +2398,15 @@ def shared_way_to_pay(
     places: list[_Bought] = []
     # For each purchase made: the index of the place it takes.
     used: list[int] = []
-    # Each purchase: what it could do, which of those it did, and what it drew on its cap.
-    picked: list[tuple[list[_PayChoice], int, int]] = []
+    # Each purchase: what it could do, which of those it did, and what it drew on its cap and
+    # on the room of each WANT to spend less.
+    picked: list[tuple[list[_PayChoice], int, _Drew]] = []
     start = 0
     looks_ahead = False
     no_way: set[object] = set()  # where the purchases to come were found to have no way to pay
     able_now: list[_PayChoice] | None = None
 
-    def undo(purchase: int, choice: _PayChoice, drew: int) -> None:
+    def undo(purchase: int, choice: _PayChoice, drew: _Drew) -> None:
         index = used.pop()
         place = places[index]
         if isinstance(choice, int):
@@ -2271,8 +2418,11 @@ def shared_way_to_pay(
         offer, _, key, units = choice
         places.pop()
         left[offer] += 1
+        on_cap, on_spending = drew
         if key is not None:
-            caps.give_back(purchase, key, units, drew)
+            caps.give_back(purchase, key, units, on_cap)
+        for (spending, price), each in zip(to_spend[offer], on_spending, strict=True):
+            caps.give_back(purchase, spending, price or 0, each)
 
     def state(purchase: int) -> object:
         """What decides whether the purchases from this one on have a way to pay."""
@@ -2314,7 +2464,7 @@ def shared_way_to_pay(
         option, buyer = buyers[purchase]
         for number in range(start, len(able)):
             choice = able[number]
-            drew = 0
+            drew: _Drew = (0, ())
             if isinstance(choice, int):
                 place = places[choice]
                 if buyer not in place.members:
@@ -2328,8 +2478,19 @@ def shared_way_to_pay(
                     key is not None and room[key] < caps.draws(purchase, key, units)
                 ):
                     continue
+                if any(
+                    price is None or room[spending] < caps.draws(purchase, spending, price)
+                    for spending, price in to_spend[offer]
+                ):
+                    continue
                 left[offer] -= 1
-                drew = 0 if key is None else caps.take(purchase, key, units)
+                drew = (
+                    0 if key is None else caps.take(purchase, key, units),
+                    tuple(
+                        caps.take(purchase, spending, price or 0)
+                        for spending, price in to_spend[offer]
+                    ),
+                )
                 places.append(
                     _Bought(option, choice, [buyer], [choice in own[purchase]], [purchase])
                 )
@@ -2371,7 +2532,9 @@ def shared_way_to_pay(
             if not picked:
                 if not file.caps:
                     return None
-                return _with_shared_prices(file, world, groups, sharing, whole_room, together)
+                return _with_shared_prices(
+                    file, world, groups, sharing, whole_room, together, to_spend
+                )
             # Every choice of this purchase has been tried from here, now or before the
             # search last came back to it.
             no_way.add(state(purchase))
@@ -2408,6 +2571,8 @@ class _PlaceBought:
     since: list[int]
     pair: Pair | None = None
     drew: int = 0
+    # What it drew on the room of each WANT to spend less with a most, as its OFFER draws.
+    spent: tuple[int, ...] = ()
 
 
 def _with_shared_prices(
@@ -2417,6 +2582,7 @@ def _with_shared_prices(
     sharing: Sequence[bool],
     room: Mapping[tuple[str, str], int],
     together: Mapping[str, Collection[frozenset[str]]] | None,
+    to_spend: Mapping[str, tuple[tuple[tuple[str, str], int | None], ...]],
 ) -> dict[tuple[str, str], tuple[str, Paid, int | None]] | None:
     """The way to pay where no way pays each price from one BUDGET, by the fixed rule, or None.
 
@@ -2424,7 +2590,9 @@ def _with_shared_prices(
     in it and holds the currency of the price. ``groups`` are those who take a place in each
     OPTION, with the OFFERs for them, as ``shared_way_to_pay`` has them, and ``sharing`` says
     where a place can hold several of them. ``room`` is what each cap allows once the
-    BOOKINGs are counted. ``together`` is for an OBJECT, as for ``shared_way_to_pay``.
+    BOOKINGs are counted, and the room of each WANT to spend less with a most too.
+    ``together`` is for an OBJECT, as for ``shared_way_to_pay``. ``to_spend`` gives what a
+    place of each OFFER draws on the room of each such WANT, whoever pays for it.
 
     The purchases go in the same order. A PERSON takes a place they hold, or joins a place
     that has room, in the order the places were bought, as for ``shared_way_to_pay``, or
@@ -2560,6 +2728,20 @@ def _with_shared_prices(
         ]
         return [*takes, *buys]
 
+    def spends(purchase: int, offer: str) -> tuple[int, ...] | None:
+        """Draws what a place of this OFFER costs on the room of each WANT to spend less.
+
+        None: one of them has no room for it, and nothing is drawn.
+        """
+        if any(
+            price is None or caps.room[spending] < caps.draws(purchase, spending, price)
+            for spending, price in to_spend[offer]
+        ):
+            return None
+        return tuple(
+            caps.take(purchase, spending, price or 0) for spending, price in to_spend[offer]
+        )
+
     def make(purchase: int, choice: int | Offer | Pair) -> bool:
         """Makes this purchase in this way, where there is a place left and room on the cap."""
         option, buyer, *_ = purchases[purchase]
@@ -2573,8 +2755,11 @@ def _with_shared_prices(
         if isinstance(choice, Offer):
             if not left[choice.id]:
                 return False
+            spent = spends(purchase, choice.id)
+            if spent is None:
+                return False
             left[choice.id] -= 1
-            spots.append(_PlaceBought(option, choice, [buyer], [purchase]))
+            spots.append(_PlaceBought(option, choice, [buyer], [purchase], spent=spent))
             used.append(len(spots) - 1)
             return True
         offer, _, key, units = choice
@@ -2582,9 +2767,12 @@ def _with_shared_prices(
             key is not None and caps.room[key] < caps.draws(purchase, key, units)
         ):
             return False
+        spent = spends(purchase, offer)
+        if spent is None:
+            return False
         left[offer] -= 1
         drew = 0 if key is None else caps.take(purchase, key, units)
-        spots.append(_PlaceBought(option, offered[offer], [buyer], [purchase], choice, drew))
+        spots.append(_PlaceBought(option, offered[offer], [buyer], [purchase], choice, drew, spent))
         used.append(len(spots) - 1)
         return True
 
@@ -2601,6 +2789,8 @@ def _with_shared_prices(
         left[spot.offer.id] += 1
         if spot.pair is not None and spot.pair[2] is not None:
             caps.give_back(purchase, spot.pair[2], spot.pair[3], spot.drew)
+        for (spending, price), each in zip(to_spend[spot.offer.id], spot.spent, strict=True):
+            caps.give_back(purchase, spending, price or 0, each)
 
     def settled(purchase: int) -> bool:
         """Whether each place that nobody else can join has somebody who can pay for it."""
@@ -2832,6 +3022,10 @@ def _who_pays(
 type _PayChoice = int | Pair
 """What one purchase does: take the place bought at this index, which the PERSON holds or
 joins, or buy one with this pair."""
+
+type _Drew = tuple[int, tuple[int, ...]]
+"""What one purchase drew on the cap of its pair, and on the room of each WANT to spend less
+with a most, as its OFFER draws."""
 
 
 @dataclass
@@ -7289,6 +7483,17 @@ def first_shown_with(who: Who) -> Callable[[File, World], Itinerary | None]:
         return found[0] if found else None
 
     return shown
+
+
+def one_that_works(
+    file: File, world: World, who: Who, known: Routes | None = None
+) -> Itinerary | None:
+    """An ITINERARY with these PERSONs in these OPTIONs, and nobody else, that works, or None.
+
+    It is the first one that the search finds, which need not be the one a report shows.
+    """
+    found = _that_work(file, world, known, "any", who)
+    return found[0] if found else None
 
 
 def works_with(file: File, world: World, who: Who, known: Routes | None = None) -> bool:

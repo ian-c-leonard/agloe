@@ -243,6 +243,30 @@ class AtMost:
 
 
 @dataclass(frozen=True)
+class Spends:
+    """What a WANT to spend less asks: that a plan spends what is ``fine``, or less.
+
+    It adds up, in ``currency``, what the TRIP buys: everything, or with ``on`` what is bought
+    for the OPTIONs that might SATISFY that WANT, one that an OPTION can deliver. ``fine`` and
+    ``too_much`` are the PERSON's own amounts in ten-thousandths, the first below the second.
+    It is a like or at 0 for each holder.
+
+    ``most`` is no part of a FILE as it is read. The OPTIMIZER sets it for a plan: an ITINERARY
+    of the plan spends no more than that in the WANT's scope, and the way to pay keeps to it as
+    it keeps to a cap. None: nothing limits what it spends.
+    """
+
+    currency: str
+    on: str | None
+    fine: int
+    too_much: int
+    most: int | None = None
+    # The most decimal places that ``fine`` and ``too_much`` are written with: a report writes
+    # what a plan spends with as many, and more where it needs them.
+    places: int = 0
+
+
+@dataclass(frozen=True)
 class EachDay:
     """What makes a WANT one for each day: a stretch of each day, by the clocks of ``zone``.
 
@@ -285,15 +309,23 @@ class Want:
     # For a WANT for each day, its stretch of each day. Such a WANT is one that an OPTION can
     # deliver, and it is a like, a dislike or at 0 for each holder.
     each_day: EachDay | None = None
+    # What a WANT to spend less adds up, and the PERSON's amounts. It is about the whole
+    # ITINERARY too, and a like or at 0 for each holder.
+    spends: Spends | None = None
 
     @property
     def delivered(self) -> bool:
         """Whether this is a WANT about something an OPTION can deliver.
 
-        The other WANTs are about the whole ITINERARY: where the TRIP ends, a limit, or with
-        whom a PERSON shares a place.
+        The other WANTs are about the whole ITINERARY: where the TRIP ends, a limit, with
+        whom a PERSON shares a place, or what the TRIP spends.
         """
-        return self.ends_at is None and self.at_most is None and not self.shares_with
+        return (
+            self.ends_at is None
+            and self.at_most is None
+            and not self.shares_with
+            and self.spends is None
+        )
 
     def sharing(self) -> tuple[frozenset[frozenset[str]], frozenset[frozenset[str]]]:
         """The pairs of PERSONs that this WANT asks to share a place, and those it asks not to.
@@ -1260,6 +1292,21 @@ class File:
             for each in self.decisions
             if isinstance(each, Cap)
         }
+
+    @cached_property
+    def spending(self) -> tuple[Want, ...]:
+        """The WANTs to spend less, in the FILE's order."""
+        return tuple(want for want in self.wants if want.spends is not None)
+
+    @cached_property
+    def spending_limited(self) -> tuple[Want, ...]:
+        """The WANTs to spend less for which the OPTIMIZER has set a most, in the FILE's order:
+        a way to pay keeps what is bought in each one's scope within it."""
+        return tuple(
+            want
+            for want in self.spending
+            if want.spends is not None and want.spends.most is not None
+        )
 
     def bookings(self, option: str) -> tuple[Booking, ...]:
         """The BOOKINGs for this OPTION, in the FILE's order."""
@@ -2490,6 +2537,18 @@ def load(document: object) -> File:
         shares_with = tuple(asks.get("shares_with", ()))
         for person in shares_with:
             known(where, person, "PERSON", person_ids)
+        spending = asks.get("spends")
+        spends = None
+        if spending is not None:
+            currency = spending["currency"]
+            fine = Money(Decimal(spending["fine"]), currency).units
+            too_much = Money(Decimal(spending["too_much"]), currency).units
+            if fine >= too_much:
+                problems.append(f"{where}: what is fine to spend is not less than what is too much")
+            decimals = max(
+                -int(Decimal(spending[each]).as_tuple().exponent) for each in ("fine", "too_much")
+            )
+            spends = Spends(currency, spending.get("on"), fine, too_much, None, decimals)
         each_day = None
         stretch = want.get("each_day")
         if stretch is not None:
@@ -2514,6 +2573,7 @@ def load(document: object) -> File:
                 likes,
                 dislikes,
                 each_day,
+                spends,
             )
         )
     want_ids = {want.id for want in wants}
@@ -2526,6 +2586,14 @@ def load(document: object) -> File:
         where = f"/wants/{index}"
         if known(where, want.at_most.of, "WANT", want_ids) and want.at_most.of in not_delivered:
             problems.append(f"{where}: no OPTION delivers {want.at_most.of}")
+    # A WANT to spend less names a WANT of the FILE that an OPTION can deliver, where it names one.
+    for index, want in enumerate(wants):
+        if want.spends is None or want.spends.on is None:
+            continue
+        where = f"/wants/{index}"
+        on = want.spends.on
+        if known(where, on, "WANT", want_ids) and on in not_delivered:
+            problems.append(f"{where}: no OPTION delivers {on}")
 
     facts: list[Fact] = []
     stated: set[tuple[str, type]] = set()

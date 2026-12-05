@@ -151,6 +151,32 @@ def test_a_want_to_share_says_with_whom() -> None:
     )
 
 
+def test_a_want_to_spend_less_says_on_what_and_how_much() -> None:
+    """Sam would rather spend little on the flight home: 280 dollars is fine, 400 too much."""
+    _, cheap = wants_of("a-cheap-flight/two-fares")["wants"]
+    assert cheap["holds"] == (
+        "Sam would rather spend less on the OPTIONs that might SATISFY to fly home, where"
+        " 280.00 USD is fine and 400.00 USD is too much."
+    )
+    assert cheap["ends"] == "It is about the whole ITINERARY: no OPTION delivers it."
+    assert (cheap["whole"], cheap["options"]) == (None, [])
+    sent = drawn(EXAMPLES / "a-cheap-flight" / "two-fares.json")
+    assert sent["wants"][1]["spends"] == {
+        "currency": "USD",
+        "on": "fly-home",
+        "fine": {"amount": "280.00", "currency": "USD"},
+        "too_much": {"amount": "400.00", "currency": "USD"},
+    }
+    # On the whole TRIP, and with nobody who would rather spend less.
+    sent["wants"][1]["spends"]["on"] = None
+    sent["wants"][1].update(likes=[], indifferent=["sam"])
+    (shown,) = all_wants([sent])
+    assert shown["wants"][1]["holds"] == (
+        "To spend less on the TRIP, where 280.00 USD is fine and 400.00 USD is too much:"
+        " Sam does not mind."
+    )
+
+
 def test_a_want_for_each_day_says_its_stretch_of_each_day() -> None:
     """Jo would like a bed each night: a stay that starts from 3:00 pm until 6:00 am counts."""
     bed = wants_of("a-bed-each-night/three-nights")["wants"][0]
@@ -345,4 +371,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 31
+    assert with_wants == 33

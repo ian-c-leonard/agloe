@@ -4,6 +4,7 @@
     "sure": true,
     "shortfall": "0",
     "keeps": [],
+    "spends": [],
     "rival": null,
     "scores": [
       {
@@ -36,6 +37,7 @@
           }
         ],
         "keeps": [],
+        "spends": [],
         "shortfall": "20",
         "scores": [
           {
@@ -56,6 +58,7 @@
           }
         ],
         "keeps": [],
+        "spends": [],
         "shortfall": "20",
         "scores": [
           {
