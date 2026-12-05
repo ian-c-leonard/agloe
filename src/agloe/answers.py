@@ -2359,20 +2359,25 @@ def _limit(file: File, unknown: Unknown, works: Works, again: Works | None = Non
     def enough(seconds: int) -> bool:
         return works(file, with_this_long(file, unknown, seconds))
 
-    def known(seconds: int) -> bool:
-        return again is not None and again(file, with_this_long(file, unknown, seconds))
-
     beyond = _beyond(file)
     if enough(beyond):
         return None
-    return _first_failing(enough, 0, beyond, known) - 1
+    return _first_failing(enough, 0, beyond, _known_at(file, unknown, again)) - 1
+
+
+def _known_at(file: File, unknown: Unknown, again: Works | None) -> Callable[[int], bool] | None:
+    """Whether, with no search, a plan found before works where one unknown length of time is
+    so many seconds and every other unknown FACT is at its worst. None without ``again``."""
+    if again is None:
+        return None
+    return lambda seconds: again(file, with_this_long(file, unknown, seconds))
 
 
 def _first_failing(
     holds: Callable[[int], bool],
     under: int,
     over: int,
-    known: Callable[[int], bool] = lambda _: False,
+    known: Callable[[int], bool] | None = None,
 ) -> int:
     """The fewest seconds above ``under``, and up to ``over``, at which ``holds`` fails.
 
@@ -2386,25 +2391,31 @@ def _first_failing(
     seconds left. The answer is the one that halving the seconds gives, and where the TRIP
     works up to a whole minute, it takes four or five questions fewer.
 
-    Before each question, ``known`` is asked about one second past the longest length that
-    holds so far. Where it is True, the search halves the lengths up to ``over`` by ``known``
-    alone, and asks one second past the longest length that ``known`` says holds. Where that
-    fails, it is the answer. So where ``known`` knows of a plan that works up to the limit,
-    the search asks one question, and it fails.
+    With ``known``, before each question, it is asked about one second past the longest
+    length that holds so far. Where it is True, the search halves the lengths up to ``over``
+    by ``known`` alone, and asks one second past the longest length that ``known`` says
+    holds. Where that fails, it is the answer. Where ``known`` is False there before the
+    first question, the first question is about that length, so that a plan that works
+    there comes to be known. So where ``known`` knows of a plan that works up to the limit,
+    or comes to know one from the first question, the search asks one or two questions.
     """
+    # Whether a question was asked: with ``known``, the first one is at the shortest length.
+    started = known is None
     one_past = False  # whether one second past the longest whole minute that holds was asked
     while over - under > 1:
-        if known(under + 1):
+        if known is not None and known(under + 1):
             low, high = under + 1, over
             while high - low > 1:
                 middle = (low + high) // 2
                 low, high = (middle, high) if known(middle) else (low, middle)
             if low + 1 == over or not holds(low + 1):
                 return low + 1
-            under = low + 1
+            under, started = low + 1, True
             continue
         low, high = under // _MINUTE + 1, (over - 1) // _MINUTE
-        if high >= low:
+        if not started:
+            started, middle = True, under + 1
+        elif high >= low:
             middle = (low + high) // 2 * _MINUTE
         elif not one_past:
             one_past = True
@@ -2639,11 +2650,7 @@ def _clash(
             return limit + 1
         if holds(kept, most):
             return None
-        left = asking(file, kept, (option, person))
-
-        def known(seconds: int) -> bool:
-            return again is not None and again(left, with_this_long(left, unknown, seconds))
-
+        known = _known_at(asking(file, kept, (option, person)), unknown, again)
         return _first_failing(lambda seconds: holds(kept, seconds), limit + 1, most, known)
 
     found: tuple[int, tuple[str, str] | None] | None = None

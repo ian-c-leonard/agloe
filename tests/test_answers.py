@@ -1343,11 +1343,15 @@ def test_the_longest_a_length_can_be_is_found_by_whole_minutes_first() -> None:
 def test_a_length_search_that_knows_of_plans_asks_one_second_past_them() -> None:
     """Where the search for the length at which a TRIP stops working knows, with no question,
     that some lengths work, it finds what it finds without that. Where it knows of a plan
-    that works up to the limit, it asks one question, and that question fails."""
+    that works up to the limit, or comes to know one from its first question, it asks one or
+    two questions. Where it never knows anything, it asks two questions more at most."""
 
-    def search(rng: Random, under: int, over: int, works_up_to: int) -> tuple[int, list[int]]:
+    def search(
+        rng: Random, under: int, over: int, works_up_to: int, tried: float
+    ) -> tuple[int, list[int]]:
         """The first length that fails, and the lengths asked. Each length that works comes
-        with a plan that works up to some longer length, and the search knows of those."""
+        with a plan that works up to some longer length. The search knows of those, and
+        tries one so often."""
         reaches: list[int] = []
         asked: list[int] = []
 
@@ -1359,11 +1363,21 @@ def test_a_length_search_that_knows_of_plans_asks_one_second_past_them() -> None
             return True
 
         def known(seconds: int) -> bool:
-            # A plan found before is not always tried.
-            return any(seconds <= reach for reach in reaches) and rng.random() < 0.9
+            return any(seconds <= reach for reach in reaches) and rng.random() < tried
 
         found = answers._first_failing(holds, under, over, known)  # pyright: ignore[reportPrivateUsage]
         return found, asked
+
+    def unknowing(under: int, over: int, works_up_to: int) -> list[int]:
+        """The lengths that the search asks with nothing known."""
+        asked: list[int] = []
+
+        def holds(seconds: int) -> bool:
+            asked.append(seconds)
+            return seconds <= works_up_to
+
+        answers._first_failing(holds, under, over)  # pyright: ignore[reportPrivateUsage]
+        return asked
 
     rng = Random(24)
     fortnight = 14 * 24 * 3600
@@ -1371,19 +1385,29 @@ def test_a_length_search_that_knows_of_plans_asks_one_second_past_them() -> None
         under = rng.randrange(0, 3600)
         over = under + rng.randrange(1, fortnight)
         works_up_to = rng.randrange(under, over)
-        found, asked = search(rng, under, over, works_up_to)
+        found, asked = search(rng, under, over, works_up_to, 0.9)
         assert found == works_up_to + 1
         assert all(under < seconds <= over for seconds in asked)
-    # A TRIP of a fortnight that works with three hours and twenty minutes, and no more, and
-    # a plan found before that works with that long.
+        found, asked = search(rng, under, over, works_up_to, 0)
+        assert found == works_up_to + 1
+        assert len(asked) <= len(unknowing(under, over, works_up_to)) + 2
+    # A TRIP of a fortnight that works with three hours and twenty minutes, and no more.
     asked: list[int] = []
 
     def works_up_to_the_limit(seconds: int) -> bool:
         asked.append(seconds)
         return seconds <= 12000
 
+    # A plan found before works with that long.
     found = answers._first_failing(  # pyright: ignore[reportPrivateUsage]
         works_up_to_the_limit, 0, fortnight, lambda seconds: seconds <= 12000
     )
     assert found == 12001
     assert asked == [12001]
+    # The plan found with the shortest length works with that long.
+    asked.clear()
+    found = answers._first_failing(  # pyright: ignore[reportPrivateUsage]
+        works_up_to_the_limit, 0, fortnight, lambda seconds: bool(asked) and seconds <= 12000
+    )
+    assert found == 12001
+    assert asked == [1, 12001]
