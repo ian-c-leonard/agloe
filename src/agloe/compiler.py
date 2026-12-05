@@ -4174,11 +4174,13 @@ class _Search:
         return self._found(solver, status)
 
     def _solve(
-        self, relax: bool = True, cuts: bool = True, probing: bool = True
+        self, relax: bool = True, cuts: bool = True, probing: bool = True, least: bool = False
     ) -> tuple[cp_model.CpSolver, object]:
         """The solver's answer for the model as it stands. ``cuts`` and ``probing`` are as
-        ``_solver`` has them."""
-        solver = _solver(relax, least=self.model.has_objective(), cuts=cuts, probing=probing)
+        ``_solver`` has them. ``least`` sets the solver up as for a question with something to
+        make least, which a question with an objective always is."""
+        least = least or self.model.has_objective()
+        solver = _solver(relax, least=least, cuts=cuts, probing=probing)
         status = solver.solve(self.model)
         if status == cp_model.MODEL_INVALID:
             why = self.model.validate()
@@ -4245,7 +4247,7 @@ class _Search:
         """The choice of PERSONs and orders that "Which ITINERARY is shown" puts first."""
         model, file = self.model, self.file
         count = len(file.options)
-        fewest = self._least(self._counted())
+        fewest = self._least(self._counted(), plain_first=True)
         if fewest is None:
             return None
         self.fewest = fewest
@@ -4253,7 +4255,7 @@ class _Search:
         # An OPTION that somebody has to take part in happens: that is not left to choose.
         happens = {index for theirs in self.have_to.values() for index in theirs}
         open_to_choice = [index for index in range(count) if index not in happens]
-        settled = self._settle([self.used[index] for index in open_to_choice])
+        settled = self._settle([self.used[index] for index in open_to_choice], plain_first=True)
         chosen = happens | {
             index for index, yes in zip(open_to_choice, settled, strict=True) if yes
         }
@@ -4276,7 +4278,8 @@ class _Search:
                     for index in range(count)
                     if index not in order and (here, index) in follows
                 }
-                found = self._least(sum(index * arc for index, arc in ahead.items()) - stop)
+                amount = sum(index * arc for index, arc in ahead.items()) - stop
+                found = self._least(amount, plain_first=True)
                 if found is None or found not in (-1, *ahead):
                     raise AssertionError("a path the solver accepted has no next OPTION")
                 if found == -1:
@@ -4412,16 +4415,17 @@ class _Search:
             _when(model.add(moment <= fact.earliest - 1 - self.zero), when, sooner)
             _when(model.add(moment >= fact.latest + 1 - self.zero), when, sooner.negated())
 
-    def _settle(self, choices: Sequence[cp_model.IntVar]) -> list[bool]:
+    def _settle(self, choices: Sequence[cp_model.IntVar], plain_first: bool = False) -> list[bool]:
         """Fix these yes-or-no choices: "yes" wherever it can be, the earlier choices first.
 
-        The result says how each was fixed, in the order given.
+        The result says how each was fixed, in the order given. ``plain_first`` is as
+        ``_least`` has it.
         """
         fixed: list[bool] = []
         for begin in range(0, len(choices), _MOST_AT_ONCE):
             some = choices[begin : begin + _MOST_AT_ONCE]
             weighed = sum(each * 2 ** (len(some) - 1 - place) for place, each in enumerate(some))
-            most = self._least(-weighed, cuts=False)
+            most = self._least(-weighed, cuts=False, plain_first=plain_first)
             if most is None:
                 raise AssertionError("a model that had an answer has none now")
             for place, each in enumerate(some):
@@ -4430,17 +4434,22 @@ class _Search:
                 fixed.append(bool(yes))
         return fixed
 
-    def _least(self, amount: cp_model.LinearExprT, cuts: bool = True) -> int | None:
+    def _least(
+        self, amount: cp_model.LinearExprT, cuts: bool = True, plain_first: bool = False
+    ) -> int | None:
         """The least value this amount can take, or None when the model has no answer.
 
         Such questions come one after another about one model, and each fixes what the one
         before it found. So the answer to the one before still works. Where no choice has been
         added to the model since, that answer gives the amount a value, and that is most often
-        the least. So the solver is first asked the plain question whether the amount can be
-        less. Where it cannot, that value is the least, with no search for a least value. On a
-        test drive draft that shows a plan for each of 120 sets of FACTs, 2,330 of 2,450 such
-        questions had their least value in the answer before, and the plain questions took
-        9.4 s where proving the least values took 22.4 s.
+        the least. With ``plain_first``, the solver is first asked the plain question whether
+        the amount can be less. Where it cannot, that value is the least, with no search for a
+        least value. ``first_in_file_order`` asks so: on a test drive draft that shows a plan
+        for each of 120 sets of FACTs, 2,330 of 2,450 of its questions had their least value
+        in the answer before, and the plain questions took 9.4 s where proving the least
+        values took 20.6 s. ``first_in_plan_order`` does not: its model holds a least total,
+        and there the plain questions took longer. On one call of a test drive they took
+        36 s, and proving the least values 13 s.
 
         Otherwise the solver is given that answer as its first guess, which is near the least
         value. It still proves the least value, which is the same with or without a guess. On
@@ -4450,9 +4459,9 @@ class _Search:
         three times as long on it. ``cuts`` is as ``_solver`` has it.
         """
         made = len(self.model.proto.variables)  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
-        if self.answered is not None and len(self.guess) == made:
+        if plain_first and self.answered is not None and len(self.guess) == made:
             before = self.answered.value(amount)
-            if not self._can_be_less(amount, before):
+            if not self._can_be_less(amount, before, cuts):
                 return before
         self.model.minimize(amount)
         if self.guess:
@@ -4470,8 +4479,12 @@ class _Search:
         self.guess, self.answered = list(cast(Iterable[int], answer)), solver
         return solver.value(amount)
 
-    def _can_be_less(self, amount: cp_model.LinearExprT, value: int) -> bool:
+    def _can_be_less(self, amount: cp_model.LinearExprT, value: int, cuts: bool) -> bool:
         """Whether the amount can be less than this value: a plain question.
+
+        The solver is set up as for a question with something to make least, with ``cuts`` as
+        ``_solver`` has it: it reasons as fully about the sums of the model as such a question
+        does.
 
         The model holds the question as one more condition while it is asked, and once it is
         answered, that condition asks nothing. The solver is not told it as an assumption:
@@ -4482,7 +4495,7 @@ class _Search:
         be less, that answer is the next guess.
         """
         asked = self.model.add(amount <= value - 1)
-        solver, status = self._solve()
+        solver, status = self._solve(cuts=cuts, least=True)
         domain = asked.proto.linear.domain  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
         domain.clear()  # pyright: ignore[reportUnknownMemberType]
         domain.extend([cp_model.INT_MIN, cp_model.INT_MAX])  # pyright: ignore[reportUnknownMemberType]
