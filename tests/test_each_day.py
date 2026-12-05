@@ -384,7 +384,7 @@ def test_a_choice_records_what_a_plan_delivered_of_a_want_for_each_day_as_a_frac
     (said,) = refused(weekend(options, [], wants, choice(9, "1/2")))
     assert said == (
         "/decisions/2/over: what a plan delivers of jazz is a whole number: it is no WANT for"
-        " each day"
+        " each day and no WANT to spend less"
     )
     (said,) = refused(weekend(options, [], wants, choice("ten")))
     assert "/decisions/2" in said

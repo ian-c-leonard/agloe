@@ -2132,12 +2132,12 @@ def _on_the_clock(text: str) -> int:
 
 
 def _degree_seen(
-    where: str, each: shape.Delivered, for_each_day: set[str], problems: list[str]
+    where: str, each: shape.Delivered, in_parts: set[str], problems: list[str]
 ) -> Degree:
     """What a plan of a choice delivered of one WANT, as the choice writes it.
 
     A whole number is a DEGREE OF SATISFACTION. Text is a fraction, such as 60/7, and is for
-    a WANT for each day alone. Either lies from 0 to 10.
+    a WANT for each day or a WANT to spend less alone. Either lies from 0 to 10.
     """
     written = each["degree"]
     if isinstance(written, int | float):
@@ -2146,10 +2146,10 @@ def _degree_seen(
     found = Fraction(int(top), int(bottom))
     if found > 10:
         problems.append(f"{where}: {written} is more than 10")
-    elif each["want"] not in for_each_day:
+    elif each["want"] not in in_parts:
         problems.append(
             f"{where}: what a plan delivers of {each['want']} is a whole number: it is no WANT"
-            " for each day"
+            " for each day and no WANT to spend less"
         )
     return found
 
@@ -2577,7 +2577,8 @@ def load(document: object) -> File:
             )
         )
     want_ids = {want.id for want in wants}
-    for_each_day = {want.id for want in wants if want.each_day is not None}
+    # What a plan delivers of these can be a fraction.
+    in_parts = {want.id for want in wants if want.each_day is not None or want.spends is not None}
     not_delivered = {want.id for want in wants if not want.delivered}
     # A limit names a WANT of the FILE that an OPTION can deliver.
     for index, want in enumerate(wants):
@@ -3017,7 +3018,7 @@ def load(document: object) -> File:
     going_ahead: list[GoingAhead] = []
     gone_ahead: set[str] = set()  # the PERSONs whom a DECISION that holds goes ahead without
     # Each PERSON and the two sets of OPTIONs between which a choice that holds chose.
-    chosen_between: set[tuple[str, frozenset[frozenset[str]]]] = set()
+    chosen_between: set[tuple[str, frozenset[object]]] = set()
     undone: dict[str, Undone] = {}  # by the id of the DECISION that undoes
     capped: set[tuple[str, str]] = set()
 
@@ -3128,13 +3129,25 @@ def load(document: object) -> File:
                     # Only a choice that holds weighs the WANTs, as a ranking does.
                     held_by(f"{where}/{side}", person, want, holds)
                 delivers = tuple(
-                    (each["want"], _degree_seen(f"{where}/{side}", each, for_each_day, problems))
+                    (each["want"], _degree_seen(f"{where}/{side}", each, in_parts, problems))
                     for each in plan["delivers"]
                 )
                 sides.append(PlanSeen(tuple(plan["options"]), delivers))
-            pair = frozenset(frozenset(plan.options) for plan in sides)
+            # Two plans with the same OPTIONs can keep different likes about the whole
+            # ITINERARY, or spend differently. Then what they delivered tells them apart.
+            pair: frozenset[object] = frozenset(frozenset(plan.options) for plan in sides)
             if len(pair) < 2:
-                problems.append(f"{where}: the two plans of a choice name the same OPTIONs")
+                pair = frozenset(
+                    (
+                        frozenset(plan.options),
+                        frozenset((want, degree) for want, degree in plan.delivers if degree),
+                    )
+                    for plan in sides
+                )
+            if len(pair) < 2:
+                problems.append(
+                    f"{where}: the two plans of a choice name the same OPTIONs and deliver the same"
+                )
             elif holds and (person, pair) in chosen_between:
                 problems.append(
                     f"{where}: another DECISION already says which of these two plans"

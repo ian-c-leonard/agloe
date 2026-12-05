@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from fractions import Fraction
 from random import Random
+from typing import Any, cast
 
 import pytest
 
@@ -204,8 +205,9 @@ def test_a_want_that_names_another_counts_only_what_is_bought_for_it() -> None:
     ) in words
 
 
-def test_a_plan_can_spend_less_in_one_scope_and_more_in_another() -> None:
-    # Sam can pay for the tour in dollars or in euros, and would rather spend little of each.
+def dollars_or_euros(*decisions: Document) -> File:
+    """Sam can pay for the tour in dollars or in euros, and would rather spend little of each:
+    10.00 is fine and 50.00 too much, in either."""
     fares = [
         offer("tour", 1, id="in-dollars", price="30.00 USD"),
         offer("tour", 1, id="in-euros", price="25.00 EUR"),
@@ -219,7 +221,13 @@ def test_a_plan_can_spend_less_in_one_scope_and_more_in_another() -> None:
     pots = [budget("money", "sam"), budget("euros", "sam", holds=["EUR"])]
     stated = [starts_at("tour", 10), lasts("tour", "PT1H"), needs_right("tour"), *fares]
     options = [stays("tour", "dock")]
-    file = trip(["sam"], ["dock"], options, stated, [], wants=wants, rights=True, budgets=pots)
+    return trip(
+        ["sam"], ["dock"], options, stated, list(decisions), wants=wants, rights=True, budgets=pots
+    )
+
+
+def test_a_plan_can_spend_less_in_one_scope_and_more_in_another() -> None:
+    file = dollars_or_euros()
     # Neither plan spends no more than the other in each scope.
     tour = (("sam",),)
     assert ranked_plans(file) == [(tour, (), (0, 25 * DOLLAR)), (tour, (), (30 * DOLLAR, 0))]
@@ -228,6 +236,45 @@ def test_a_plan_can_spend_less_in_one_scope_and_more_in_another() -> None:
     assert found is not None
     # Unranked, both WANTs weigh as much: 25 euros deliver 50/8 of 10, and 30 dollars 5.
     assert found.spent == (0, 25 * DOLLAR)
+
+
+def test_a_person_can_choose_between_two_plans_that_differ_only_in_what_they_spend() -> None:
+    # Sam would rather spend few euros than few dollars, and has not said by how much.
+    ranking = ranks("sam", "tour-it", "few-euros", "few-dollars")
+    file = dollars_or_euros(ranking)
+    found = rank(file, 2)
+    assert found is not None
+    assert compiler.rank(file, 2) == found
+    # Both plans have Sam on the tour. Paying in dollars comes first under the middle weights,
+    # and paying in euros is better where few euros weigh much more than few dollars.
+    assert found.spent == (30 * DOLLAR, 0)
+    assert found.rival is not None
+    assert (found.rival.who, found.rival.spent) == (found.who, (0, 25 * DOLLAR))
+    first = cast("dict[str, Any]", optimizer_report.as_json(file, found)["first"])
+    (question,) = first["rival"]["questions"]
+    dollars = [{"want": "few-dollars", "degree": 5}, {"want": "few-euros", "degree": 10}]
+    euros = [{"want": "few-dollars", "degree": 10}, {"want": "few-euros", "degree": "25/4"}]
+    assert question == {
+        "person": "sam",
+        "shown": {"options": ["tour"], "delivers": dollars},
+        "rival": {"options": ["tour"], "delivers": euros},
+    }
+    # Sam would rather pay in euros. The answer goes into the FILE as a choice between two
+    # plans with the same OPTIONs, and the plan that pays in euros is now first for sure.
+    answer = {
+        "id": "sam-chose",
+        "person": "sam",
+        "chose": question["rival"],
+        "over": question["shown"],
+    }
+    answered = dollars_or_euros(ranking, answer)
+    (choice,) = answered.choices
+    assert choice.chose.degree("few-euros") == Fraction(25, 4)
+    assert choice.over.degree("few-euros") == 10
+    settled = rank(answered, 2)
+    assert settled is not None
+    assert compiler.rank(answered, 2) == settled
+    assert (settled.sure, settled.spent, settled.rival) == (True, (0, 25 * DOLLAR), None)
 
 
 # -------------------------------- Both OPTIMIZERs agree --------------------------------------

@@ -1310,7 +1310,7 @@
     },
     "choice": {
       "title": "Choice",
-      "description": "A DECISION: which of two plans one PERSON chose, for themselves alone. `chose` is the plan they chose and `over` the plan they chose it over. The two plans name different OPTIONs. A FILE holds at most one choice of a PERSON between the same two sets of OPTIONs. The COMPILER never reads it: the OPTIMIZER weighs the PERSON's WANTs by it, unless no set of weights agrees with it and the PERSON's later rankings and choices. Then the OPTIMIZER sets it aside, and its report says so.",
+      "description": "A DECISION: which of two plans one PERSON chose, for themselves alone. `chose` is the plan they chose and `over` the plan they chose it over. The two plans name different OPTIONs, or the same OPTIONs and deliver differently: they keep different likes about the whole ITINERARY, or spend differently. A FILE holds at most one choice of a PERSON between the same two sets of OPTIONs, and between two plans with the same OPTIONs at most one between the same two sets of what they delivered. The COMPILER never reads it: the OPTIMIZER weighs the PERSON's WANTs by it, unless no set of weights agrees with it and the PERSON's later rankings and choices. Then the OPTIMIZER sets it aside, and its report says so.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "person", "chose", "over"],
@@ -1339,7 +1339,7 @@
             "properties": {
               "want": { "$ref": "#/$defs/id" },
               "degree": {
-                "description": "A DEGREE OF SATISFACTION from 0 to 10. For a WANT for each day, it is the mean over the WANT's days, and can be a fraction written as text, such as \"60/7\".",
+                "description": "A DEGREE OF SATISFACTION from 0 to 10. For a WANT for each day, it is the mean over the WANT's days, and can be a fraction written as text, such as \"60/7\". For a WANT to spend less, it can be a fraction too.",
                 "type": ["integer", "string"],
                 "minimum": 0,
                 "maximum": 10,
