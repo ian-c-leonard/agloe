@@ -85,6 +85,9 @@ from agloe.reference import (
 # How many records in a row the search for a conflict takes out one at a time before it takes
 # them out in runs. Where most records stay, runs would ask more questions than they save.
 _BEFORE_RUNS = 8
+# A minute, in seconds. The times and lengths of a FILE are mostly whole minutes, and so is
+# the length at which a TRIP stops working: see ``_first_failing``.
+_MINUTE = 60
 
 
 class Answer(Enum):
@@ -2341,13 +2344,31 @@ def _limit(file: File, unknown: Unknown, works: Works) -> int | None:
     def enough(seconds: int) -> bool:
         return works(file, with_this_long(file, unknown, seconds))
 
-    under, over = 0, _beyond(file)
-    if enough(over):
+    beyond = _beyond(file)
+    if enough(beyond):
         return None
+    return _first_failing(enough, 0, beyond) - 1
+
+
+def _first_failing(holds: Callable[[int], bool], under: int, over: int) -> int:
+    """The fewest seconds above ``under``, and up to ``over``, at which ``holds`` fails.
+
+    ``holds`` fails at ``over``, and wherever it fails it fails at every longer length. It is
+    not asked at ``under``. The search first halves the whole minutes between the two. Then
+    it asks one second past the longest length left that holds: where that fails, it is the
+    answer. So it is where the TRIP works up to a whole minute and no further. Otherwise the
+    search halves the seconds left. The answer is the one that halving the seconds gives,
+    and where the TRIP works up to a whole minute, it takes four or five questions fewer.
+    """
+    while (high := (over - 1) // _MINUTE) >= (low := under // _MINUTE + 1):
+        middle = (low + high) // 2 * _MINUTE
+        under, over = (middle, over) if holds(middle) else (under, middle)
+    if over - under > 1 and not holds(under + 1):
+        return under + 1
     while over - under > 1:
         middle = (under + over) // 2
-        under, over = (middle, over) if enough(middle) else (under, middle)
-    return under
+        under, over = (middle, over) if holds(middle) else (under, middle)
+    return over
 
 
 def _bets(
@@ -2535,9 +2556,10 @@ def _clash(
     expired: so "does not work" says that what the FILE lists does not do.
 
     A longer length never makes anything work that did not: it only takes plans away. So
-    each thing has one length from which it fails with the place, found by halving, and it
-    is asked by itself at that length alone. Where it fails there too, it failed with the
-    place because it fails by itself, at every longer length as well: no clash.
+    each thing has one length from which it fails with the place, which ``_first_failing``
+    finds, and it is asked by itself at that length alone. Where it fails there too, it
+    failed with the place because it fails by itself, at every longer length as well: no
+    clash.
 
     The answer is the clash that starts at the shortest length. Where several start at one
     length, "at all" comes first, and then the first thing in the order of ``asked_of``.
@@ -2553,11 +2575,7 @@ def _clash(
         """The fewest seconds, over the limit and up to ``most``, at which this fails."""
         if holds(kept, most):
             return None
-        under, over = limit, most
-        while over - under > 1:
-            middle = (under + over) // 2
-            under, over = (middle, over) if holds(kept, middle) else (under, middle)
-        return over
+        return _first_failing(lambda seconds: holds(kept, seconds), limit, most)
 
     found: tuple[int, tuple[str, str] | None] | None = None
     at_all = fails_from((), beyond)

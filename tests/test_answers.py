@@ -1301,3 +1301,40 @@ def test_records_taken_out_in_runs_leave_the_set_that_one_at_a_time_leaves() -> 
     found, _, asked = search([frozenset({records[3], records[70]})], 16)
     assert found == (records[3], records[70])
     assert asked < len(records) // 3
+
+
+def test_the_longest_a_length_can_be_is_found_by_whole_minutes_first() -> None:
+    """The search for the length at which a TRIP stops working finds what halving the seconds
+    finds, wherever that is. Where the TRIP stops working past a whole minute, as it does
+    where the FILE's times are whole minutes, it asks four or five questions fewer."""
+
+    def search(under: int, over: int, works_up_to: int) -> tuple[int, list[int], int]:
+        """The first length that fails, the lengths asked, and how many questions halving
+        the seconds asks."""
+        asked: list[int] = []
+
+        def holds(seconds: int) -> bool:
+            asked.append(seconds)
+            return seconds <= works_up_to
+
+        found = answers._first_failing(holds, under, over)  # pyright: ignore[reportPrivateUsage]
+        halved = 0
+        while over - under > 1:
+            middle = (under + over) // 2
+            halved += 1
+            under, over = (middle, over) if middle <= works_up_to else (under, middle)
+        return found, asked, halved
+
+    rng = Random(23)
+    fortnight = 14 * 24 * 3600
+    for _ in range(2000):
+        under = rng.randrange(0, 3600)
+        over = under + rng.randrange(1, fortnight)
+        works_up_to = rng.randrange(under, over)
+        found, asked, _ = search(under, over, works_up_to)
+        assert found == works_up_to + 1
+        assert all(under < seconds <= over for seconds in asked)
+    # A TRIP of a fortnight that works with three hours and twenty minutes, and no more.
+    found, asked, halved = search(0, fortnight, 12000)
+    assert found == 12001
+    assert len(asked) <= halved - 4
