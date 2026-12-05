@@ -1203,7 +1203,7 @@ class _Ranking:
         """
         while True:
             search, sums, _ = self._model([*left_out, *asked])
-            found = search.best(self._behind(search, sums, self.rivals))
+            found = search.best(self._behind(search, sums, self.rivals), floor=0)
             if found is None:
                 return None
             choice, behind = found
@@ -1496,7 +1496,7 @@ def _checked(
     return itinerary
 
 
-def _solver(relax: bool = True, least: bool = False) -> cp_model.CpSolver:
+def _solver(relax: bool = True, least: bool = False, cuts: bool = True) -> cp_model.CpSolver:
     """A solver set up to give the same result every time.
 
     ``relax`` keeps its linear relaxation, which it needs to prove a best value in good
@@ -1515,6 +1515,11 @@ def _solver(relax: bool = True, least: bool = False) -> cp_model.CpSolver:
     total ran for more than a minute without proving it. With the cuts it took a fifth of a
     second. On small trips the cuts can cost up to twice the time.
 
+    ``cuts`` False keeps that relaxation without the cuts. It is for the questions that fix
+    many yes-or-no choices at once, with a weight for each: see ``_Search._settle``. On a
+    fortnight's trip each such question took 2 to 11 s with the cuts and under a second
+    without them.
+
     Its simplification step is switched off. In OR-Tools 9.15 that step reported that nothing
     works for a model that had an answer. A wrong "nothing works" is the one mistake nothing
     else here would catch, since a choice the solver finds is always checked by the rules.
@@ -1530,6 +1535,8 @@ def _solver(relax: bool = True, least: bool = False) -> cp_model.CpSolver:
     solver.parameters.absolute_gap_limit = 0.0
     solver.parameters.relative_gap_limit = 0.0
     solver.parameters.linearization_level = 2 if least else 1 if relax else 0
+    if not cuts:
+        solver.parameters.cut_level = 0
     return solver
 
 
@@ -4044,9 +4051,9 @@ class _Search:
         )
         return self._found(solver, status)
 
-    def _solve(self, relax: bool = True) -> tuple[cp_model.CpSolver, object]:
-        """The solver's answer for the model as it stands."""
-        solver = _solver(relax, least=self.model.has_objective())
+    def _solve(self, relax: bool = True, cuts: bool = True) -> tuple[cp_model.CpSolver, object]:
+        """The solver's answer for the model as it stands. ``cuts`` is as ``_solver`` has it."""
+        solver = _solver(relax, least=self.model.has_objective(), cuts=cuts)
         status = solver.solve(self.model)
         if status == cp_model.MODEL_INVALID:
             why = self.model.validate()
@@ -4157,8 +4164,26 @@ class _Search:
         attended = {index for order in orders for index in order}
         return self._who(orders), tuple(orders), None, None, None, frozenset(chosen - attended)
 
-    def best(self, amount: cp_model.LinearExprT) -> tuple[_Choice, int] | None:
-        """A choice that makes this amount least, with the amount, or None where none works."""
+    def best(
+        self, amount: cp_model.LinearExprT, floor: int | None = None
+    ) -> tuple[_Choice, int] | None:
+        """A choice that makes this amount least, with the amount, or None where none works.
+
+        Where the amount can be no less than ``floor``, a choice where it is just that much
+        is asked for first, as a plain question with that as one more condition. Such a
+        choice makes it least, and the solver finds one faster than it finds a least value.
+        On a fortnight's trip, a plan that no rival beats took a second to find this way and
+        up to nine seconds as a least value. Only where there is no such choice is the least
+        asked for.
+        """
+        if floor is not None:
+            there = self.model.new_bool_var("at the floor")
+            _when(self.model.add(amount == floor), there)
+            self.model.add_assumption(there)
+            solver, status = self._solve()
+            self.model.clear_assumptions()
+            if status != cp_model.INFEASIBLE:
+                return self._found(solver, status), floor
         self.model.minimize(amount)
         solver, status = self._solve()
         self.model.clear_objective()
@@ -4271,7 +4296,7 @@ class _Search:
         for begin in range(0, len(choices), _MOST_AT_ONCE):
             some = choices[begin : begin + _MOST_AT_ONCE]
             weighed = sum(each * 2 ** (len(some) - 1 - place) for place, each in enumerate(some))
-            most = self._least(-weighed)
+            most = self._least(-weighed, cuts=False)
             if most is None:
                 raise AssertionError("a model that had an answer has none now")
             for place, each in enumerate(some):
@@ -4280,10 +4305,13 @@ class _Search:
                 fixed.append(bool(yes))
         return fixed
 
-    def _least(self, amount: cp_model.LinearExprT) -> int | None:
-        """The least value this amount can take, or None when the model has no answer."""
+    def _least(self, amount: cp_model.LinearExprT, cuts: bool = True) -> int | None:
+        """The least value this amount can take, or None when the model has no answer.
+
+        ``cuts`` is as ``_solver`` has it.
+        """
         self.model.minimize(amount)
-        solver, status = self._solve()
+        solver, status = self._solve(cuts=cuts)
         self.model.clear_objective()
         if status == cp_model.INFEASIBLE:
             return None
