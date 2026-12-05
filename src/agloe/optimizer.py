@@ -146,10 +146,10 @@ class Ranked:
     other or their ranking. ``report`` is the COMPILER's report on the plan: it shows the
     ITINERARY with those PERSONs in those OPTIONs that "Which ITINERARY is shown" puts first,
     with those likes as musts and those dislikes as must-nots.
-    ``next`` holds the plans ranked next, as many as were asked for. ``fair`` is the best plan
-    that leaves nobody far behind, where this plan leaves somebody far behind and such a plan
-    works, as ``fairer`` says. ``gains`` says what this plan could deliver more of, where
-    nobody has said, for each PERSON and WANT in the FILE's order. ``best`` is the best SCORE:
+    ``next`` holds the plans ranked next, as many as were asked for. ``raising_the_lowest``
+    holds the plans that raise the lowest SCORE, as ``raising_the_lowest`` lists them.
+    ``gains`` says what this plan could deliver more of, where nobody has said, for each
+    PERSON and WANT in the FILE's order. ``best`` is the best SCORE:
     the highest total under the middle weights of a plan that works, to the millionth. Each of
     ``unknowns`` is a FACT that nobody has stated and that could raise it, as ``unknowns``
     lists them.
@@ -166,7 +166,7 @@ class Ranked:
     contradicting: tuple[str, ...]
     report: Report
     next: tuple[Placed, ...]
-    fair: Placed | None
+    raising_the_lowest: tuple[Placed, ...]
     keeps: Keeps
     best: Fraction
     unknowns: tuple[Unknown, ...]
@@ -751,12 +751,14 @@ def rank(file: File, plans: int = 3) -> Ranked | None:
         if behind > 0 and to_the_millionth(shortfall(asked, found[best], [gives])) == behind
     ]
     rival = ranked[min(beating, key=lambda index: -totals[index])] if beating else None
-    fair = None
-    if places[0].far_behind:
-        fair = next((each for each in places if fairer(places[0], each)), None)
+    # The plans in plan order, for the plans that raise the lowest SCORE.
+    at = {index: place for place, index in enumerate(order)}
+    raised = raising_the_lowest(
+        asked, places[0], [places[at[index]] for index in range(len(ranked))]
+    )
     best = best_score(file, every)
     return shown_first(
-        file, report, places[0], rival, tuple(places[1:plans]), fair, best, unknowns(file, every)
+        file, report, places[0], rival, tuple(places[1:plans]), raised, best, unknowns(file, every)
     )
 
 
@@ -1001,15 +1003,47 @@ def far_behind(asked: Sequence[Holder], scores: Mapping[str, Fraction]) -> tuple
     return tuple(found)
 
 
-def fairer(shown: Placed, other: Placed) -> bool:
-    """Whether another plan can be the best plan that leaves nobody far behind, for the plan
-    shown first.
+def lowest(asked: Sequence[Holder], scores: Mapping[str, Fraction]) -> Fraction | None:
+    """The lowest SCORE of a plan with these SCOREs, to the millionth: the lowest SCORE of a
+    PERSON who holds a WANT, not at 0. None where fewer than two PERSONs hold one."""
+    counted = [scores[holder.person] for holder in asked if holder.ranking]
+    return to_the_millionth(min(counted)) if len(counted) >= 2 else None
 
-    It leaves nobody far behind, and it gives each PERSON whom the plan shown first leaves
-    far behind a higher SCORE than that plan does.
+
+def raising_the_lowest(
+    asked: Sequence[Holder], first: Placed, plans: Sequence[Placed]
+) -> tuple[Placed, ...]:
+    """The plans that raise the lowest SCORE, from the plan shown first, ``first``.
+
+    ``plans`` are the plans that the OPTIMIZER ranks, in plan order. The next plan in the list
+    is the one with the highest total under the middle weights, to the millionth, of those
+    whose lowest SCORE is higher than that of the plan before it, and of those the first in
+    plan order. Where a plan with the same total has a higher lowest SCORE still, it takes that
+    plan's place. So no plan beats one in the list on both its total and its lowest SCORE.
     """
-    before, after = dict(shown.scores), dict(other.scores)
-    return not other.far_behind and all(after[each] > before[each] for each in shown.far_behind)
+
+    def low(plan: Placed) -> Fraction:
+        found = lowest(asked, dict(plan.scores))
+        assert found is not None
+        return found
+
+    def above(floor: Fraction) -> Placed | None:
+        higher = [plan for plan in plans if low(plan) > floor]
+        if not higher:
+            return None
+        top = max(to_the_millionth(plan.total) for plan in higher)
+        return next(plan for plan in higher if to_the_millionth(plan.total) == top)
+
+    if lowest(asked, dict(first.scores)) is None:
+        return ()
+    found: list[Placed] = []
+    candidate = above(low(first))
+    while candidate is not None:
+        after = above(low(candidate))
+        if after is None or to_the_millionth(after.total) != to_the_millionth(candidate.total):
+            found.append(candidate)
+        candidate = after
+    return tuple(found)
 
 
 def shown_first(
@@ -1018,13 +1052,13 @@ def shown_first(
     first: Placed,
     rival: Plan | None,
     ranked_next: tuple[Placed, ...],
-    fair: Placed | None,
+    raised: tuple[Placed, ...],
     best: Fraction,
     found: tuple[Unknown, ...],
 ) -> Ranked:
     """What the OPTIMIZER says of the plan it shows first, given what the ranking says of it,
-    its report, its rival where it is not first for sure, the plans ranked next, the best
-    plan that leaves nobody far behind, the best SCORE and the FACTs that could raise it.
+    its report, its rival where it is not first for sure, the plans ranked next, the plans
+    that raise the lowest SCORE, the best SCORE and the FACTs that could raise it.
     """
     beaten_by = None
     if rival is not None:
@@ -1048,7 +1082,7 @@ def shown_first(
         contradicting(file),
         report,
         ranked_next,
-        fair,
+        raised,
         first.keeps,
         best,
         found,

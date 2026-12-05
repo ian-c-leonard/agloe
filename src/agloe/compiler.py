@@ -374,13 +374,10 @@ def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
             break
         listed.append(found)
     places = [optimizer.placed(file, *plan, behind=behind) for plan, behind in listed]
-    fair = None
-    if places[0].far_behind:
-        fair = next((each for each in places if optimizer.fairer(places[0], each)), None)
-        if fair is None:
-            found = ranking.next_plan([], fair=ranking.raising(first[0], places[0].far_behind))
-            if found is not None:
-                fair = optimizer.placed(file, *found[0], behind=found[1])
+    raised = tuple(
+        optimizer.placed(file, *plan, behind=behind)
+        for plan, behind in ranking.raising_the_lowest(first[0])
+    )
     (who, keeps), behind = first
     rival = ranking.first_rival(first[0], behind) if behind > 0 else None
     # The plan is one of the TRIP's, so its report is on the TRIP alone.
@@ -402,7 +399,7 @@ def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
         raise AssertionError("the plan shown first is gone")
     found = ranking.unknowns(best)
     return optimizer.shown_first(
-        file, report, places[0], rival, tuple(places[1:]), fair, best, found
+        file, report, places[0], rival, tuple(places[1:]), raised, best, found
     )
 
 
@@ -440,9 +437,9 @@ class _Ranking:
 
     The plans ranked next are found the same way, with the plans already ranked left out of
     the model. Each worst shortfall is still against every plan that works, so the rivals
-    are asked about every plan. The best plan that leaves nobody far behind is found the
-    same way too, from the plans that leave nobody far behind and give each PERSON whom the
-    plan shown first leaves far behind a higher SCORE under the middle weights.
+    are asked about every plan. Each plan that raises the lowest SCORE is the one with the
+    highest total, and of those the first in plan order, of the plans whose SCOREs under the
+    middle weights are all above the lowest SCORE so far, as for the rival.
 
     The rules rank the plans that work and hold nothing needless. Such a plan has a smaller
     plan that works and gives no PERSON a lower SCORE under any set of weights. That smaller
@@ -625,15 +622,11 @@ class _Ranking:
                 clear -= share * 10 * days
         return shares, clear
 
-    def next_plan(
-        self, shown: Sequence[optimizer.Plan], fair: Mapping[int, Fraction] | None = None
-    ) -> tuple[optimizer.Plan, Fraction] | None:
+    def next_plan(self, shown: Sequence[optimizer.Plan]) -> tuple[optimizer.Plan, Fraction] | None:
         """The first plan in the ranking that is not one of ``shown``, with its worst
         shortfall to the millionth, or None where there is none.
 
-        It holds nothing needless. With ``fair``, it is the first that leaves nobody far
-        behind and gives each PERSON in ``fair``, by position, a SCORE under the middle
-        weights above the one there. Each plan's worst shortfall is against every plan that
+        It holds nothing needless. Each plan's worst shortfall is against every plan that
         works.
         """
         file, world = self.file, self.world
@@ -641,27 +634,59 @@ class _Ranking:
             return None
         if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
             return None
-        # The plans that cannot be the one asked for: those shown, those that hold something
-        # needless, and with ``fair``, those found to leave somebody far behind.
+        # The plans that cannot be the one asked for: those shown, and those that hold
+        # something needless.
         left_out = list(shown)
         while True:
-            least = self._least_shortfall(left_out, fair)
+            least = self._least_shortfall(left_out)
             if least is None:
                 return None
-            while (plan := self._first_within(least, left_out, fair)) is not None:
+            while (plan := self._first_within(least, left_out)) is not None:
                 if not self._needless(plan):
                     return plan, least
                 left_out.append(plan)
 
-    def raising(self, plan: optimizer.Plan, persons: Sequence[str]) -> dict[int, Fraction]:
-        """For each of these PERSONs, by position, their SCORE for this plan under the middle
-        weights."""
-        middle = self._middle(plan)
-        return {
-            number: middle[number]
-            for number, holder in enumerate(self.holders)
-            if holder.person in persons
-        }
+    def raising_the_lowest(self, first: optimizer.Plan) -> list[tuple[optimizer.Plan, Fraction]]:
+        """The plans that raise the lowest SCORE, from the plan shown first, ``first``, as
+        ``optimizer.raising_the_lowest`` lists them, each with its worst shortfall.
+
+        For each, the model holds the SCORE under the middle weights of each PERSON who holds a
+        WANT above the lowest SCORE so far, give or take its error, and is asked for the plan
+        with the highest total, and of those the first in plan order, whose lowest SCORE is
+        above it in fractions, to the millionth, and which holds nothing needless.
+        """
+        # Only the PERSONs who hold a WANT, not at 0, count, and only where two or more do.
+        if sum(1 for corners in self.corners if corners) < 2:
+            return []
+
+        def lowest(plan: optimizer.Plan) -> Fraction:
+            return to_the_millionth(min(self._middle(plan).values()))
+
+        def above(low: Fraction) -> optimizer.Plan | None:
+            def build(without: Sequence[optimizer.Plan]) -> tuple[_Search, cp_model.LinearExprT]:
+                search, _, middle = self._model(without)
+                # A SCORE that comes to more than ``low``, to the millionth, is at least this
+                # much in the model.
+                for number, score in middle.items():
+                    least = ceil(self.per_point * (low + _HALF) - self.error[number])
+                    search.model.add(score >= least)
+                return search, sum(middle.values())
+
+            def raises(plan: optimizer.Plan) -> bool:
+                return lowest(plan) > low and not self._needless(plan)
+
+            return self._highest_first(build, raises)
+
+        found: list[optimizer.Plan] = []
+        candidate = above(lowest(first))
+        while candidate is not None:
+            after = above(lowest(candidate))
+            if after is None or to_the_millionth(self._total(after)) != to_the_millionth(
+                self._total(candidate)
+            ):
+                found.append(candidate)
+            candidate = after
+        return [(plan, self._shortfall(plan)[0]) for plan in found]
 
     def first_rival(self, plan: optimizer.Plan, behind: Fraction) -> optimizer.Plan:
         """Of the plans that beat this plan by ``behind``, its worst shortfall, to the
@@ -693,20 +718,17 @@ class _Ranking:
         """The millionth of a point that this amount of the model comes to."""
         return to_the_millionth(Fraction(amount) / self.per_point)
 
-    def _least_shortfall(
-        self, left_out: list[optimizer.Plan], fair: Mapping[int, Fraction] | None
-    ) -> Fraction | None:
+    def _least_shortfall(self, left_out: list[optimizer.Plan]) -> Fraction | None:
         """The smallest worst shortfall, to the millionth, of a plan that is not left out,
-        or None where there is no such plan. With ``fair``, of a plan as ``next_plan`` says.
+        or None where there is no such plan.
 
-        It can be the worst shortfall of a plan that holds something needless. Each plan found
-        to leave somebody far behind is added to ``left_out``.
+        It can be the worst shortfall of a plan that holds something needless.
         """
         least: Fraction | None = None
         # The candidates whose worst shortfall is known.
         asked: list[optimizer.Plan] = []
         while True:
-            found = self._candidate(left_out, asked, fair)
+            found = self._candidate(left_out, asked)
             if found is None:
                 return least
             plan, bound = found
@@ -802,15 +824,12 @@ class _Ranking:
         return works(optimizer.keeping(self.file, keeps), self.world, only=who)
 
     def _model(
-        self,
-        left_out: Sequence[optimizer.Plan] = (),
-        fair: Mapping[int, Fraction] | None = None,
+        self, left_out: Sequence[optimizer.Plan] = ()
     ) -> tuple[_Search, list[list[cp_model.LinearExprT]], dict[int, cp_model.LinearExprT]]:
         """The model of the plans that might work, with each PERSON's SCORE at each corner,
         and under the middle weights for each PERSON who holds a WANT, by position.
 
-        It leaves out the plans in ``left_out``. With ``fair``, it has every plan that might
-        be as ``next_plan`` says.
+        It leaves out the plans in ``left_out``.
         """
         search = _Search(
             self.file,
@@ -820,7 +839,6 @@ class _Ranking:
             gaining=self.gaining,
             keeping=self.liked,
         )
-        model = search.model
         got = self._got(search)
         sums = [
             [
@@ -838,8 +856,6 @@ class _Ranking:
         self._take_nothing_for_nothing(search)
         self._keep_the_most(search)
         self._leave_out(search, left_out)
-        if fair is not None:
-            self._leave_nobody_far_behind(model, middle, fair)
         return search, sums, middle
 
     def _got(
@@ -1082,37 +1098,6 @@ class _Ranking:
                 reasons.append(most)
             model.add_bool_or(reasons)
 
-    def _leave_nobody_far_behind(
-        self,
-        model: cp_model.CpModel,
-        middle: Mapping[int, cp_model.LinearExprT],
-        raising: Mapping[int, Fraction],
-    ) -> None:
-        """Every plan that might leave nobody far behind, as ``optimizer.far_behind`` says,
-        and give each PERSON in ``raising``, by position, a SCORE under the middle weights
-        above theirs there, as ``optimizer.fairer`` says.
-
-        The SCOREs here are those of the model, each of which can be off by its error. So a
-        plan that the model holds to these can still leave somebody far behind, and is checked
-        in fractions.
-        """
-        for number, before in raising.items():
-            model.add(middle[number] >= floor(self.per_point * before - self.error[number]) + 1)
-        counted = list(middle)
-        if len(counted) < 2:
-            return
-        for number in counted:
-            others = sum(middle[other] for other in counted if other != number)
-            off = sum(self.error[other] for other in counted if other != number)
-            above = model.new_bool_var(f"the others of {number} are above 0")
-            _when(model.add(others <= off), above.negated())
-            _when(
-                model.add(
-                    2 * (len(counted) - 1) * (middle[number] + self.error[number]) >= others - off
-                ),
-                above,
-            )
-
     def _scored(self, plan: optimizer.Plan) -> tuple[_Scores, _Exact]:
         """Each PERSON's SCORE for this plan at each corner of their weights: in the model,
         and in fractions."""
@@ -1168,18 +1153,6 @@ class _Ranking:
             Fraction(0),
         )
 
-    def _fair(self, plan: optimizer.Plan, raising: Mapping[int, Fraction]) -> bool:
-        """Whether a plan leaves nobody far behind and gives each PERSON in ``raising``, by
-        position, a SCORE under the middle weights above theirs there."""
-        middle = self._middle(plan)
-        scores = {
-            holder.person: middle.get(number, Fraction(0))
-            for number, holder in enumerate(self.holders)
-        }
-        if optimizer.far_behind(self.holders, scores):
-            return False
-        return all(middle[number] > before for number, before in raising.items())
-
     def _works(self, search: _Search, choice: _Choice) -> bool:
         """Whether the rules accept the solver's choice, with the WANTs it keeps as musts.
         Where they refuse it, it is learned."""
@@ -1210,31 +1183,22 @@ class _Ranking:
         return behind
 
     def _candidate(
-        self,
-        left_out: list[optimizer.Plan],
-        asked: Sequence[optimizer.Plan],
-        fair: Mapping[int, Fraction] | None,
+        self, left_out: list[optimizer.Plan], asked: Sequence[optimizer.Plan]
     ) -> tuple[optimizer.Plan, int] | None:
         """The plan whose worst shortfall against the rivals in the model is smallest, with
         that shortfall.
 
-        It is neither left out nor asked about, and with ``fair`` it is as ``next_plan`` says.
-        Each plan found to leave somebody far behind is added to ``left_out``. None where no
-        such plan works.
+        It is neither left out nor asked about. None where no such plan works.
         """
         while True:
-            search, sums, _ = self._model([*left_out, *asked], fair)
+            search, sums, _ = self._model([*left_out, *asked])
             found = search.best(self._behind(search, sums, self.rivals))
             if found is None:
                 return None
             choice, behind = found
             if not self._works(search, choice):
                 continue
-            plan = self._plan(search, choice)
-            if fair is not None and not self._fair(plan, fair):
-                left_out.append(plan)
-                continue
-            return plan, behind
+            return self._plan(search, choice), behind
 
     def _ahead(
         self, search: _Search, sums: Sequence[Sequence[cp_model.LinearExprT]], theirs: _Scores
@@ -1254,28 +1218,24 @@ class _Ranking:
         return ahead
 
     def _first_within(
-        self, least: Fraction, left_out: list[optimizer.Plan], fair: Mapping[int, Fraction] | None
+        self, least: Fraction, left_out: list[optimizer.Plan]
     ) -> optimizer.Plan | None:
         """Of the plans whose worst shortfall comes to ``least``, the one with the highest
         total under the middle weights, to the millionth, and of those the first in plan
         order. None where there is none.
 
-        It is not left out, and with ``fair`` it is as ``next_plan`` says. Each plan found to
-        leave somebody far behind is added to ``left_out``.
+        It is not left out.
         """
         # A plan whose worst shortfall comes to ``least`` is behind its rivals in the model by
         # this much at most.
         high = floor(self.per_point * (least + _HALF) + self.ahead_error)
 
         def build(without: Sequence[optimizer.Plan]) -> tuple[_Search, cp_model.LinearExprT]:
-            search, sums, middle = self._model([*left_out, *without], fair)
+            search, sums, middle = self._model([*left_out, *without])
             search.model.add(self._behind(search, sums, self.rivals) <= high)
             return search, sum(middle.values())
 
         def comes_to_least(plan: optimizer.Plan) -> bool:
-            if fair is not None and not self._fair(plan, fair):
-                left_out.append(plan)
-                return False
             behind, rival = self._shortfall(plan)
             if behind > least:
                 self._keep_rival(rival)
@@ -2015,9 +1975,10 @@ class _Search:
 
         The stay requires a CAPABILITY of one PERSON, and the PERSON has it. Two cases are
         left out. Nobody comes where nobody else has a reason to be there: a LOCK, a must
-        that the stay could meet, as ``meets`` says for each PERSON, or an OBJECT that they
-        can bring, take or leave there, as ``carries`` says. Without them the stay need not
-        happen at all. And nobody comes for a CAPABILITY that a PERSON whom a LOCK names in
+        that the stay could meet, as ``meets`` says for each PERSON, what the stay delivers
+        to a PERSON who gains by it, as ``gaining`` says, or an OBJECT that they can bring,
+        take or leave there, as ``carries`` says. Without them the stay need not happen at
+        all. And nobody comes for a CAPABILITY that a PERSON whom a LOCK names in
         the stay has: that requirement is met whenever the stay happens.
 
         An OPTION that moves is in the result too, and nothing reads it there: the model
@@ -2030,6 +1991,9 @@ class _Search:
             locked.setdefault(lock.option, set()).update(lock.persons)
         happens = {index for theirs in meets for index in theirs}
         happens |= {index for _, index in carries}
+        # A PERSON who gains by a stay can be there for that alone, and the stay then needs
+        # whoever has the CAPABILITY as much.
+        happens |= {index for _, index in self.gaining}
         supplies: set[tuple[int, int]] = set()
         for (option, capability), of in world.requires.items():
             index = position[option]

@@ -20,10 +20,11 @@ from agloe.optimizer import (
     TooLarge,
     could_gain,
     delivered,
-    fairer,
     far_behind,
     holders,
+    lowest,
     plans_that_work,
+    raising_the_lowest,
     rank,
     ranked_plans,
     smaller,
@@ -297,12 +298,14 @@ def test_a_plan_leaves_far_behind_whom_it_gives_less_than_half_the_others_averag
     )
 
 
-def test_the_best_fair_plan_gives_whoever_is_far_behind_more() -> None:
-    """Plan X gives Alex 95, Sam 90 and Jo 10, and leaves Jo far behind. Plan Y gives 65, 65
-    and 60, and leaves nobody. Plan Z gives Sam 70 instead of 90 and Jo 10 again: half the
-    average of 95 and 70 is 41 1/4, so Z leaves Jo far behind too. A plan that gives Alex 20
-    and Sam 15 leaves nobody far behind, but Jo has no more, so it is not the best fair
-    plan.
+def test_the_plans_that_raise_the_lowest_score_trade_the_total_for_it() -> None:
+    """Plan X gives Alex 95, Sam 90 and Jo 10: its lowest SCORE is 10, and its total 195.
+
+    Of the plans that give everybody more than 10, Y has the highest total: 65, 65 and 60, 190
+    in all. W gives 60, 70 and 60, also 190, and its lowest SCORE is 60 too, so it raises the
+    lowest no further, and Y comes first in plan order. Z gives 70 to each, 210 in all: its
+    lowest SCORE is higher, and its total too. A plan that gives Alex 20, Sam 15 and Jo 10
+    raises nobody, and one that gives Jo 75 but Alex 5 lowers the lowest SCORE.
     """
     asked = [Holder(person, (("view",),), {"view": 1}) for person in ("alex", "sam", "jo")]
 
@@ -310,33 +313,137 @@ def test_the_best_fair_plan_gives_whoever_is_far_behind_more() -> None:
         scores = {"alex": Fraction(alex), "sam": Fraction(sam), "jo": Fraction(jo)}
         return Placed(((),), Fraction(0), tuple(scores.items()), far_behind(asked, scores))
 
-    x = plan(95, 90, 10)
+    x, y, w, z = plan(95, 90, 10), plan(65, 65, 60), plan(60, 70, 60), plan(70, 70, 70)
     assert x.far_behind == ("jo",)
-    assert fairer(x, plan(65, 65, 60))
-    assert plan(95, 70, 10).far_behind == ("jo",)
-    assert not fairer(x, plan(95, 70, 10))
-    assert plan(20, 15, 10).far_behind == ()
-    assert not fairer(x, plan(20, 15, 10))
+    others = [plan(20, 15, 10), plan(5, 90, 75)]
+    assert raising_the_lowest(asked, x, [x, *others, y, w]) == (y,)
+    assert raising_the_lowest(asked, x, [x, *others, w, y]) == (w,)
+    assert raising_the_lowest(asked, x, [x, *others, y, w, z]) == (z,)
+    # Of two plans with the same total, the one with the higher lowest SCORE takes the place.
+    v = plan(64, 64, 62)
+    assert raising_the_lowest(asked, x, [x, y, v]) == (v,)
+    # Plans that raise it further, at a cost to the total, come after.
+    assert raising_the_lowest(asked, x, [x, plan(80, 80, 50), y, plan(61, 61, 61)]) == (
+        plan(80, 80, 50),
+        y,
+        plan(61, 61, 61),
+    )
+    # A PERSON who holds no WANT counts for nothing, and one PERSON alone has nobody to raise.
+    alone = asked[:1] + [Holder(person, (), {}) for person in ("sam", "jo")]
+    assert lowest(alone, {"alex": Fraction(95), "sam": Fraction(0), "jo": Fraction(0)}) is None
+    assert raising_the_lowest(alone, x, [x, y]) == ()
 
 
-def test_the_best_fair_plan_can_cost_the_others_more_than_it_gives() -> None:
+def test_raising_the_lowest_score_can_cost_the_others_more_than_it_gives() -> None:
     """At the club, Alex and Sam have 90 each and Jo has nothing: Jo is far behind. Where Sam
     drives Jo to the lake instead, Sam and Jo have 40 each, and nobody is far behind. Sam gives
-    up 50 for Jo's 40, so that plan comes after the club, as the best fair plan."""
+    up 50 for Jo's 40, so that plan comes after the club, and it raises the lowest SCORE."""
     file = load(lake_document())
     club = (("alex", "sam"), ())
     lake = (("alex",), ("sam", "jo"))
     for found in (ranked(file, 1), compiler.rank(file, 1)):
         assert found is not None
         assert (found.who, found.sure, found.far_behind, found.next) == (club, True, ("jo",), ())
-        assert found.fair is not None
-        assert (found.fair.who, found.fair.shortfall, found.fair.far_behind) == (lake, 10, ())
-        assert found.fair.scores == (("alex", 90), ("sam", 40), ("jo", 40))
+        (raised,) = found.raising_the_lowest
+        assert (raised.who, raised.shortfall, raised.far_behind) == (lake, 10, ())
+        assert raised.scores == (("alex", 90), ("sam", 40), ("jo", 40))
     # With more plans asked for, the lake comes next, and the report names its place.
     for found in (ranked(file), compiler.rank(file)):
         assert found is not None
         assert [plan.who for plan in found.next] == [lake, (("alex",), ("sam",))]
-        assert found.fair == found.next[0]
+        assert found.raising_the_lowest == (found.next[0],)
+
+
+def test_the_only_driver_can_come_along_for_what_the_others_like() -> None:
+    """Alex and Jo like a swim, and only the lake has one. Sam likes live blues, which only
+    the club has, and only Sam can drive to the lake. Where Sam drives, Alex and Jo swim and
+    Sam has nothing: in all, more than Sam alone at the club. The solver keeps Sam's stay at
+    the lake, which delivers Sam nothing, because the others like what it delivers them."""
+    timed: list[Any] = []
+    for option in ("club", "lake"):
+        timed += [starts_at(option, 21), lasts(option, "PT2H"), cutoff(option, "PT0S")]
+    file = load(
+        trip_document(
+            ["alex", "sam", "jo"],
+            ["town"],
+            [stays("club", "town"), stays("lake", "town")],
+            [
+                *timed,
+                satisfies("club", "blues", 9),
+                satisfies("club", "swim", 0),
+                satisfies("lake", "blues", 0),
+                satisfies("lake", "swim", 8),
+                requires("lake", "drive"),
+                every_requirement("drive"),
+                can("sam", "drive"),
+                cannot("alex", "drive"),
+                cannot("jo", "drive"),
+            ],
+            [ranks("alex", "swim"), ranks("sam", "blues"), ranks("jo", "swim")],
+            wants=[must("blues", likes=("sam",)), must("swim", likes=("alex", "jo"))],
+            capabilities=["drive"],
+        )
+    )
+    expected = ranked(file, 2)
+    assert expected.who == ((), ("alex", "sam", "jo"))
+    assert expected.scores == (("alex", 80), ("sam", 0), ("jo", 80))
+    assert compiler.rank(file, 2) == expected
+
+
+def test_the_solver_raises_the_lowest_score_as_trying_every_plan_does() -> None:
+    """On random nights out for three, at the same hour: the club, the lake and the garden.
+
+    Only one PERSON can drive, and the lake and the garden each need a driver, so what one
+    PERSON does costs another. Each likes live blues, a swim or both, ranked at random, and
+    each place delivers each at random. The solver finds the same plans that raise the lowest
+    SCORE as trying every plan does.
+    """
+    rng = Random(20261205)
+    persons, places = ["alex", "sam", "jo"], ["club", "lake", "garden"]
+    raised = 0
+    for _ in range(120):
+        timed: list[Any] = []
+        for option in places:
+            timed += [starts_at(option, 21), lasts(option, "PT2H"), cutoff(option, "PT0S")]
+        driver = rng.choice(persons)
+        likes = {person: rng.sample(["blues", "swim"], rng.choice([1, 2])) for person in persons}
+        for want in ("blues", "swim"):
+            if not any(want in each for each in likes.values()):
+                likes[rng.choice(persons)].append(want)
+        file = load(
+            trip_document(
+                persons,
+                ["town"],
+                [stays(option, "town") for option in places],
+                [
+                    *timed,
+                    *(
+                        satisfies(option, want, rng.randint(0, 10))
+                        for option in places
+                        for want in ("blues", "swim")
+                    ),
+                    requires("lake", "drive"),
+                    requires("garden", "drive"),
+                    every_requirement("drive"),
+                    *(
+                        can(person, "drive") if person == driver else cannot(person, "drive")
+                        for person in persons
+                    ),
+                ],
+                [ranks(person, *likes[person]) for person in persons],
+                wants=[
+                    must(want, likes=[each for each in persons if want in likes[each]])
+                    for want in ("blues", "swim")
+                ],
+                capabilities=["drive"],
+            )
+        )
+        expected = rank(file, 3)
+        assert compiler.rank(file, 3) == expected
+        assert expected is not None
+        raised += bool(expected.raising_the_lowest)
+    # On 14 of the nights, a plan raises the lowest SCORE.
+    assert raised > 10
 
 
 def test_a_plan_could_gain_where_nobody_has_said_what_an_option_delivers() -> None:
@@ -645,7 +752,7 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
 
     The OPTIMIZER with the solver ranks the plans as the OPTIMIZER does by trying every plan:
     the same plan shown first, with the same worst shortfall, SCOREs, rival and report, the
-    same three plans next, and the same best plan that leaves nobody far behind. Where several
+    same three plans next, and the same plans that raise the lowest SCORE. Where several
     plans have the smallest worst shortfall and the same total, plan order decides. Sometimes
     they are alike in how often PERSONs take part and in which OPTIONs, and only the PERSONs
     in each OPTION tell them apart.
@@ -685,9 +792,8 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
         alike += tied > 1
     # 57 of the 240 TRIPs have a plan that works, and in one of them the PERSONs decide. The
     # two tables above are another such TRIP. 62 plans come next in all. In 15 TRIPs the plan
-    # shown first leaves somebody far behind, and both look for the best plan that leaves
-    # nobody far behind. In these TRIPs no such plan gives whoever is behind more: what one
-    # PERSON does seldom costs another anything. The night at the lake above is a TRIP where it
+    # shown first leaves somebody far behind. In none does a plan raise the lowest SCORE: what
+    # one PERSON does seldom costs another anything. The nights out above are TRIPs where it
     # does.
     assert shown > 50
     assert alike == 1
