@@ -13,7 +13,7 @@ from fractions import Fraction
 
 from agloe import report
 from agloe.answers import Report
-from agloe.file import Degree, File
+from agloe.file import Degree, File, written
 from agloe.measures import Unavailable, Weighed
 from agloe.names import to_show
 from agloe.optimizer import (
@@ -170,29 +170,53 @@ def as_text(
 
 
 def _open(file: File, ranked: Ranked) -> list[str]:
-    """What is still open of what the PERSONs want, in the FILE's order of PERSONs: who holds
-    no WANT, and who has not ranked the WANTs they hold."""
+    """What the PERSONs have not said of what they want, in the FILE's order of PERSONs: who
+    holds no WANT, and who has not ranked the WANTs they hold. Each is open, or a NOTE where
+    a DECISION goes ahead without it."""
     names, wants = to_show(file.persons, "and"), to_show(file.wants, "and")
+    clock = report.Clock(file.zone, offsets=True)
     unranked = dict(ranked.unranked)
+    went = {each.person: each for each in ranked.gone_ahead}
+
+    def nothing_said(name: str) -> str:
+        return (
+            f"nobody has said what {name} wants. {name} has no SCORE, and the plans are ranked"
+            " without them."
+        )
+
+    def assumed(name: str, free: Sequence[str]) -> str:
+        them = "it weighs" if len(free) == 1 else "they weigh"
+        return (
+            f"the OPTIMIZER assumes nothing about how much {them} for {name} beyond what"
+            f" {name}'s choices between two plans say."
+        )
+
     lines: list[str] = []
     for person in (each.id for each in file.persons):
         name = names[person]
+        if person in went:
+            gone = went[person]
+            by, at = names[gone.by], clock.moment(gone.at)
+            if gone.unranked:
+                listed = _listed([wants[want] for want in gone.unranked])
+                said = (
+                    f"{by} decided at {at} to go ahead without {name}'s ranking of {listed}:"
+                    f" {assumed(name, gone.unranked)}"
+                )
+            else:
+                said = (
+                    f"{by} decided at {at} to go ahead without {name}'s input: {nothing_said(name)}"
+                )
+            lines += ["", f"NOTE: {said}"]
         if person in ranked.no_wants_yet:
-            said = (
-                f"{name} holds no WANT: nobody has said what {name} wants. {name} has no SCORE,"
-                " and the plans are ranked without them."
-            )
+            lines += ["", f"OPEN: {name} holds no WANT: {nothing_said(name)}"]
         elif person in unranked:
             free = unranked[person]
-            them = "it weighs" if len(free) == 1 else "they weigh"
-            said = (
-                f"{name} has not ranked {_listed([wants[want] for want in free])}. Until {name}"
-                f" does, the OPTIMIZER assumes nothing about how much {them} for {name} beyond"
-                f" what {name}'s choices between two plans say."
-            )
-        else:
-            continue
-        lines += ["", f"OPEN: {said}"]
+            lines += [
+                "",
+                f"OPEN: {name} has not ranked {_listed([wants[want] for want in free])}. Until"
+                f" {name} does, {assumed(name, free)}",
+            ]
     return lines
 
 
@@ -380,6 +404,9 @@ def as_json(
     total and the PERSONs it leaves far behind.
     ``unranked`` gives each PERSON who holds a WANT they have not ranked, with those WANTs:
     what is left for them to rank. ``no_wants_yet`` names each PERSON who holds no WANT.
+    ``gone_ahead`` lists what a DECISION goes ahead without, of what a PERSON has not said:
+    the PERSON, the DECISION, who made it and when, as the FILE writes a time, and the WANTs
+    whose ranking it goes ahead without, or none where the PERSON holds no WANT.
     ``contradicting`` names those whose choices contradict each other or their ranking.
     ``report`` is the COMPILER's report on the plan shown first, or on the TRIP where no
     plan works.
@@ -458,6 +485,16 @@ def as_json(
                 {"person": person, "wants": list(free)} for person, free in ranked.unranked
             ],
             "no_wants_yet": list(ranked.no_wants_yet),
+            "gone_ahead": [
+                {
+                    "person": each.person,
+                    "decision": each.decision,
+                    "by": each.by,
+                    "at": written(each.at, file.zone),
+                    "unranked": list(each.unranked),
+                }
+                for each in ranked.gone_ahead
+            ],
             "contradicting": list(ranked.contradicting),
         },
         **side,

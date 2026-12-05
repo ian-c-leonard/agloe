@@ -72,7 +72,7 @@ A COMPLETE set that is empty means "we looked, and there is nothing". A FACT tha
 
 ### DECISION
 
-A dated choice by a PERSON: a LOCK, a DISMISSAL, the time at which the TRIP starts or ends, a cap on what the TRIP spends from a BUDGET in one currency, a ranking of the PERSON's WANTs, which of two plans the PERSON chose, or the undoing of one. A DECISION is never edited; changing your mind is a new DECISION that names the one it undoes.
+A dated choice by a PERSON: a LOCK, a DISMISSAL, the time at which the TRIP starts or ends, a cap on what the TRIP spends from a BUDGET in one currency, a ranking of the PERSON's WANTs, which of two plans the PERSON chose, going ahead without what another PERSON has not said, or the undoing of one. A DECISION is never edited; changing your mind is a new DECISION that names the one it undoes.
 
 *Uses:* → PERSON, → LOCK, → DISMISSAL, → BUDGET.
 

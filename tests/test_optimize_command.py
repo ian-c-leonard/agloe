@@ -189,6 +189,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "raising_the_lowest": [],
         "unranked": [],
         "no_wants_yet": [],
+        "gone_ahead": [],
         "contradicting": [],
     }
     # With one plan asked for, none comes next.

@@ -131,6 +131,22 @@ class Unknown:
 
 
 @dataclass(frozen=True)
+class WentAhead:
+    """What the TRIP goes ahead without, of what a PERSON has not said, as it is now.
+
+    ``decision`` is the DECISION that goes ahead without it, made ``by`` a PERSON at the time
+    ``at``. ``unranked`` holds the WANTs that ``person`` holds and has not ranked, of those it
+    names. Where it is empty, ``person`` holds no WANT, as the DECISION says they held none.
+    """
+
+    person: str
+    decision: str
+    by: str
+    at: int
+    unranked: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Ranked:
     """The plan that the OPTIMIZER shows first, with what it found on the way.
 
@@ -144,7 +160,8 @@ class Ranked:
     weights of each PERSON who holds a WANT, not at 0, in the FILE's order of PERSONs, and
     ``far_behind`` names the PERSONs it leaves far behind. ``unranked`` gives each PERSON who
     holds a WANT that they have not ranked, with those WANTs, in the FILE's order, and
-    ``no_wants_yet`` names each PERSON who holds no WANT at all. ``contradicting`` names those
+    ``no_wants_yet`` names each PERSON who holds no WANT at all. Neither holds what
+    ``gone_ahead`` lists: what a DECISION goes ahead without. ``contradicting`` names those
     whose choices contradict each other or their ranking. ``report`` is the COMPILER's report
     on the plan: it shows the ITINERARY with those PERSONs in those OPTIONs that "Which
     ITINERARY is shown" puts first, with those likes as musts and those dislikes as must-nots.
@@ -166,6 +183,7 @@ class Ranked:
     far_behind: tuple[str, ...]
     unranked: tuple[tuple[str, tuple[str, ...]], ...]
     no_wants_yet: tuple[str, ...]
+    gone_ahead: tuple[WentAhead, ...]
     contradicting: tuple[str, ...]
     report: Report
     next: tuple[Placed, ...]
@@ -238,13 +256,57 @@ def _sign(want: Want, person: str) -> int:
 
 def unranked(file: File) -> tuple[tuple[str, tuple[str, ...]], ...]:
     """Each PERSON who holds a WANT, not at 0, that their ranking leaves out, with those WANTs,
-    in the FILE's order: what is left for them to rank."""
-    return tuple((holder.person, holder.free) for holder in holders(file) if holder.free)
+    in the FILE's order: what is left for them to rank. A WANT that a DECISION goes ahead
+    without their ranking of is left out: that is not open."""
+    found: list[tuple[str, tuple[str, ...]]] = []
+    for holder in holders(file):
+        without = _gone_ahead_without(file, holder.person)
+        left = tuple(want for want in holder.free if without is None or want not in without)
+        if left:
+            found.append((holder.person, left))
+    return tuple(found)
 
 
 def no_wants_yet(file: File) -> tuple[str, ...]:
     """The PERSONs who hold no WANT at all, not even at 0, in the FILE's order: they have not
-    said what they want."""
+    said what they want. A PERSON whom a DECISION goes ahead without, as one who held no WANT,
+    is left out: that is not open."""
+    return tuple(
+        person for person in _holding_nothing(file) if _gone_ahead_without(file, person) != ()
+    )
+
+
+def gone_ahead(file: File) -> tuple[WentAhead, ...]:
+    """What the TRIP goes ahead without, of what each PERSON has not said, in the FILE's order
+    of PERSONs: each DECISION to go ahead without a PERSON's input, with the gaps that it names
+    and that last. A gap that has closed is left out, and so is a DECISION with no gap left.
+    One whose PERSON has ranked or chosen since goes ahead without nothing: what they have not
+    said is open again."""
+    nothing = set(_holding_nothing(file))
+    found: list[WentAhead] = []
+    for holder in holders(file):
+        made = next((each for each in file.going_ahead if each.person == holder.person), None)
+        if made is None or made.since:
+            continue
+        if not made.unranked and holder.person in nothing:
+            found.append(WentAhead(holder.person, made.id, made.by, made.at, ()))
+        elif kept := tuple(want for want in holder.free if want in made.unranked):
+            found.append(WentAhead(holder.person, made.id, made.by, made.at, kept))
+    return tuple(found)
+
+
+def _gone_ahead_without(file: File, person: str) -> tuple[str, ...] | None:
+    """The WANTs whose ranking by this PERSON a DECISION that holds goes ahead without: none
+    where it goes ahead without their saying what they want, and None where no DECISION goes
+    ahead without their input, or the PERSON has ranked or chosen since it."""
+    return next(
+        (each.unranked for each in file.going_ahead if each.person == person and not each.since),
+        None,
+    )
+
+
+def _holding_nothing(file: File) -> tuple[str, ...]:
+    """The PERSONs who hold no WANT at all, not even at 0, in the FILE's order."""
     held = {
         person
         for want in file.wants
@@ -1091,6 +1153,7 @@ def shown_first(
         first.far_behind,
         unranked(file),
         no_wants_yet(file),
+        gone_ahead(file),
         contradicting(file),
         report,
         ranked_next,

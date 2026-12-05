@@ -59,6 +59,7 @@ from agloe.file import (
     Duration,
     End,
     File,
+    GoingAhead,
     Has,
     KnownFrom,
     Lock,
@@ -1379,7 +1380,7 @@ def _undone_in_words(file: File, clock: Clock) -> list[str]:
     if not file.undone:
         return []
     heading = "DECISIONs that are undone. This report reads the FILE without them"
-    if any(isinstance(each.decision, TripStart | TripEnd) for each in file.undone):
+    if any(isinstance(each.decision, TripStart | TripEnd | GoingAhead) for each in file.undone):
         heading += f" (times in {clock.zone}, each with its offset from UTC)"
     lines = ["", f"{heading}:"]
     own = Clock(clock.zone, offsets=True)
@@ -2721,6 +2722,16 @@ def _record(file: File, clock: Clock, record: str) -> str:
             gives = _listed([f"{_want(file, want)} at {degree}" for want, degree in plan.delivers])
             seen.append(f"{where}, with {gives}" if gives else where)
         return f"{_people(file, (found.person,))} chose {seen[0]}, over {seen[1]}"
+    if isinstance(found, GoingAhead):
+        # Whose input the TRIP was to go ahead without, and what of it.
+        who = _people(file, (found.person,))
+        about = (
+            f"{who}'s ranking of {_listed([_want(file, want) for want in found.unranked])}"
+            if found.unranked
+            else f"{who}'s saying what they want"
+        )
+        by = _people(file, (found.by,))
+        return f"{by} decides at {clock.moment(found.at)} to go ahead without {about}"
     if isinstance(found, TripStart):
         return f"the TRIP starts at {clock.moment(found.at)}"
     if isinstance(found, TripEnd):
