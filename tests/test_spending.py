@@ -205,6 +205,54 @@ def test_a_want_that_names_another_counts_only_what_is_bought_for_it() -> None:
     ) in words
 
 
+def test_the_plan_shown_relies_on_what_settles_what_it_spends() -> None:
+    """The COMPILER's report on the plan shown first relies on what settles what the plan
+    spends, as on what settles a cap. That is each BOOKING in the scope of a WANT to spend
+    less, and what keeps out of a scope a BOOKING, or a place that the plan buys, that costs
+    something there."""
+    # Sam takes the tour home and has lunch. Sam has also paid for the museum, which has
+    # nothing to do with getting home, and does not go.
+    stated = [
+        starts_at("tour", 10),
+        lasts("tour", "PT1H"),
+        needs_right("tour"),
+        offer("tour", 1, price="25.00 USD"),
+        satisfies("tour", "home"),
+        every("home"),
+        starts_at("lunch", 12),
+        lasts("lunch", "PT1H"),
+        needs_right("lunch"),
+        offer("lunch", 1, price="5.00 USD"),
+        satisfies("lunch", "eat"),
+        starts_at("museum", 14),
+        lasts("museum", "PT1H"),
+        needs_right("museum"),
+        booking("museum", "sam", paid="15.00 USD"),
+        satisfies("museum", "home", 0),
+    ]
+    wants = [
+        must("home", "sam"),
+        must("eat", "sam"),
+        spends_less("cheap-home", "20.00", "30.00", "sam", on="home"),
+        spends_less("cheap", "20.00", "60.00", "sam"),
+    ]
+    options = [stays("tour", "dock"), stays("lunch", "dock"), stays("museum", "dock")]
+    file = trip(["sam"], ["dock"], options, stated, [], wants=wants, rights=True)
+    found = rank(file)
+    assert found is not None
+    assert compiler.rank(file) == found
+    assert found.spent == (25 * DOLLAR, 45 * DOLLAR)
+    assert [step.option for step in found.report.itinerary] == ["tour", "lunch"]
+    relies_on = found.report.relies_on
+    # What the museum paid counts for a cheap TRIP. Only the FACT about the museum keeps it
+    # out of a cheap way home, and only the COMPLETE set keeps lunch out.
+    assert {"museum-booking", "museum-gives-home", "every-home"} <= set(relies_on)
+    # The TRIP itself asks nothing about what is spent, and its report relies on none of them.
+    assert not {"museum-booking", "museum-gives-home", "every-home"} & set(
+        answers.check(file).relies_on
+    )
+
+
 def dollars_or_euros(*decisions: Document) -> File:
     """Sam can pay for the tour in dollars or in euros, and would rather spend little of each:
     10.00 is fine and 50.00 too much, in either."""
