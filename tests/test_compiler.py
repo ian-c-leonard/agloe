@@ -47,6 +47,8 @@ from tests.stories import (
     trip_starts,
     way,
     way_between,
+    window,
+    within,
 )
 from tests.test_answers import (
     WALKS,
@@ -176,6 +178,32 @@ def test_a_fault_in_the_model_is_not_taken_for_a_trip_that_is_too_big() -> None:
     start.domain.clear()
     with pytest.raises(AssertionError, match="the solver refused the model: var #0 has no domain"):
         search.any()
+
+
+def test_a_path_leaves_out_an_order_in_which_an_option_starts_before_the_one_before_ends() -> None:
+    """Breakfast is at 8:00 and dinner at 7:00 pm, each for an hour. The museum opens at 10:00
+    and Sam is out by 5:00 pm, after two hours there. Sam does all three. Dinner can never come
+    before breakfast or the museum, and the museum never before breakfast: the model has no
+    such step."""
+    options = [stays("breakfast", "town"), stays("museum", "town"), stays("dinner", "town")]
+    facts = [
+        starts_at("breakfast", 8),
+        lasts("breakfast", "PT1H"),
+        within("museum", window(at(10), ends_by=at(17))),
+        lasts("museum", "PT2H"),
+        starts_at("dinner", 19),
+        lasts("dinner", "PT1H"),
+    ]
+    locks = [lock(option["id"], "sam") for option in options]
+    file = trip(["sam"], ["town"], options, facts, locks)
+    search = compiler._Search(file, worst_case(file))  # pyright: ignore[reportPrivateUsage]
+    (follows,) = search.follows
+    breakfast, museum, dinner = range(3)
+    steps = {pair for pair in follows if len(options) not in pair}
+    assert steps == {(breakfast, museum), (breakfast, dinner), (museum, dinner)}
+    found = compiler.check(file)
+    assert found == answers.check(file)
+    assert found.answer is Answer.FEASIBLE
 
 
 def test_the_compiler_and_the_reference_checker_agree_on_random_trips() -> None:

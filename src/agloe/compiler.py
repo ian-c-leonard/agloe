@@ -1629,6 +1629,7 @@ class _Search:
         self._read_the_world()
         self._count_time()
         self._choose_who_takes_part()
+        self.bounds = [self._start_bounds(index) for index in range(len(file.options))]
         for index in range(len(file.options)):
             lasts = None if self.endless[index] else self.lasts[index]
             self._keep_within_the_trip(self.start[index], lasts, self.used[index])
@@ -3595,6 +3596,8 @@ class _Search:
                     continue
                 if (number, before) in self.left_out or (number, after) in self.left_out:
                     continue
+                if self._too_late(before, after):
+                    continue  # the later OPTION starts before the earlier one can end
                 name = f"{person.id}: {later.id} after {earlier.id}"
                 if earlier.destination == later.origin:
                     next_ = self._goes_straight_on(name, before, after, moved, arrived)
@@ -3613,6 +3616,47 @@ class _Search:
         self.nothing.append(nothing)
         self.follows.append(follows)
         self.routes.append(between)
+
+    def _start_bounds(self, index: int) -> tuple[int | None, int | None]:
+        """The earliest and the latest that an OPTION can start where it happens, in the
+        model's time. None: no limit.
+
+        A fixed start is both. Otherwise its windows limit it, and the TRIP's start and end.
+        """
+        terms, lasts = self.terms[index], None if self.endless[index] else self.lasts[index]
+        earliest: int | None = None
+        latest: int | None = None
+        if terms.fixed_start is not None:
+            earliest = latest = terms.fixed_start
+        elif terms.windows:
+            limits = [reference.start_limits(window, lasts) for window in terms.windows]
+            held = [each for each in limits if each is not None]
+            if held and all(low is not None for low, _ in held):
+                earliest = min(low for low, _ in held if low is not None)
+            if held and all(high is not None for _, high in held):
+                latest = max(high for _, high in held if high is not None)
+        opens, closes = self.file.trip_start(), self.file.trip_end()
+        if opens is not None:
+            earliest = opens.at if earliest is None else max(earliest, opens.at)
+        if closes is not None and lasts is not None:
+            ends = closes.at - lasts
+            latest = ends if latest is None else min(latest, ends)
+        return (
+            None if earliest is None else earliest - self.zero,
+            None if latest is None else latest - self.zero,
+        )
+
+    def _too_late(self, before: int, after: int) -> bool:
+        """Whether one OPTION starts too early to come after another on a PERSON's path: at
+        the latest it can, before the other can end at the earliest.
+
+        The path holds the later OPTION to start no earlier than the end of the one before
+        it, so a path with them in this order never works. It is left out of the model.
+        """
+        earliest, latest = self.bounds[before][0], self.bounds[after][1]
+        return (
+            earliest is not None and latest is not None and latest < earliest + self.lasts[before]
+        )
 
     def _take_one_of_two_apart(self, number: int) -> None:
         """This PERSON takes part in no OPTION that is apart from one they have to take part in.
