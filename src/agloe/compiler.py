@@ -49,6 +49,12 @@ from agloe.weights import to_the_millionth
 # OPTIONs, ranking which have somebody in them took 19 s for each plan in one solve of all 59,
 # and under a second in solves of 16.
 _MOST_AT_ONCE = 16
+# The longest run of records that the search for a conflict takes out at once (see
+# ``answers._conflict``). With two flights out locked for one PERSON of a fortnight's trip,
+# runs of up to 16 found the conflict in 29 s, where one record at a time took 133 s and runs
+# with no limit took far longer: a TRIP that still works without hundreds of records is slow
+# to prove so.
+_LONGEST_RUN = 16
 _FURTHEST = 2**62  # a time further than this from the first fixed time does not fit in 64 bits
 # The most that the OPTIMIZER's SCOREs for a plan, in the model's whole numbers, can differ by,
 # added up over its PERSONs: below this, each is exact as a floating-point number too.
@@ -123,6 +129,7 @@ def reports(file: File, ahead: bool = True) -> Iterator[Answer | Report]:
             lambda left, world: works(left, world, asked),
             lambda left: can_work(left, asked),
             ahead,
+            longest_run=_LONGEST_RUN,
         ):
             given.append(report)
             yield report

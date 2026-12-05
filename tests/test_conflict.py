@@ -452,7 +452,8 @@ def test_a_double_booking_among_many_sailings_needs_few_models(
     """Six travelers have breakfast until 08:45 and are LOCKed onto the sailing at 08:30.
 
     The FILE lists 24 sailings. While both LOCKs and their times are there, no model is
-    built: the two cannot both be done. The solver is asked only once one of them is gone.
+    built: the two cannot both be done. The solver is asked only once one of them is gone,
+    and only a few times.
     """
     people = [f"traveler-{number}" for number in range(6)]
     options = [stays("breakfast", "port")]
@@ -464,22 +465,24 @@ def test_a_double_booking_among_many_sailings_needs_few_models(
         facts += [starts_at(name, minutes // 60, minutes % 60), lasts(name, "PT20M")]
     decisions = [lock("breakfast", *people), lock("sailing-1", *people)]
     file = trip(people, ["port", "island"], options, facts, decisions)
-    built = 0
-    search = compiler._Search  # pyright: ignore[reportPrivateUsage]
-    build = search.__init__
-
-    def counted(self: object, *given: Any, **named: Any) -> None:
-        nonlocal built
-        built += 1
-        build(self, *given, **named)  # pyright: ignore[reportArgumentType]
-
-    monkeypatch.setattr(search, "__init__", counted)
-    found = compiler.check(file)
-    assert found.conflict == (
+    conflict = (
         "breakfast-time",
         "breakfast-length",
         "sailing-1-time",
         "lock-breakfast",
         "lock-sailing-1",
     )
-    assert built <= len(found.conflict)
+    with_the_whole_conflict: list[bool] = []
+    search = compiler._Search  # pyright: ignore[reportPrivateUsage]
+    build = search.__init__
+
+    def counted(self: object, file: File, *given: Any, **named: Any) -> None:
+        records = answers._records(file)  # pyright: ignore[reportPrivateUsage]
+        with_the_whole_conflict.append(set(conflict) <= set(records))
+        build(self, file, *given, **named)  # pyright: ignore[reportArgumentType]
+
+    monkeypatch.setattr(search, "__init__", counted)
+    found = compiler.check(file)
+    assert found.conflict == conflict
+    assert not any(with_the_whole_conflict)
+    assert len(with_the_whole_conflict) <= 2 * len(conflict)

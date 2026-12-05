@@ -82,12 +82,9 @@ from agloe.reference import (
     worst_case,
 )
 
-# The most records that the search for a conflict takes out with one question. Each question
-# that such a run fails costs a search for a plan that works, which grows hard with many
-# records out. On a fortnight's trip with two flights out LOCKed for one PERSON, runs of up
-# to 16 made the search five times as fast as one record at a time; on FILEs where most
-# questions are answered without the solver, they cost a second or two more.
-_LONGEST_RUN = 16
+# How many records in a row the search for a conflict takes out one at a time before it takes
+# them out in runs. Where most records stay, runs would ask more questions than they save.
+_BEFORE_RUNS = 8
 
 
 class Answer(Enum):
@@ -689,7 +686,11 @@ def with_no_terms(file: File, kind: str) -> tuple[str, ...]:
 
 
 def check(
-    file: File, shown: Shown = first_shown, works: Works = any_works, can_work: CanWork = can_work
+    file: File,
+    shown: Shown = first_shown,
+    works: Works = any_works,
+    can_work: CanWork = can_work,
+    longest_run: int = 1,
 ) -> Report:
     """The answer for this TRIP, with its evidence.
 
@@ -697,9 +698,10 @@ def check(
     reference checker tries every choice. A solver can stand in for that search. The answers
     and the evidence are worked out here in either case, from what the search says: the
     ITINERARY that the rule puts first in a world, whether any ITINERARY works in a world,
-    and whether any works in some best case of what is left of a FILE.
+    and whether any works in some best case of what is left of a FILE. ``longest_run`` is
+    for the search for a conflict, as ``_conflict`` says.
     """
-    *_, report = reports(file, shown, works, can_work, ahead=False)
+    *_, report = reports(file, shown, works, can_work, ahead=False, longest_run=longest_run)
     if not isinstance(report, Report):
         raise AssertionError("a check ended with no Report")
     return report
@@ -711,6 +713,7 @@ def reports(
     works: Works = any_works,
     can_work: CanWork = can_work,
     ahead: bool = True,
+    longest_run: int = 1,
 ) -> Iterator[Answer | Report]:
     """The answer as soon as it is proved, and then the Report that ``check`` gives.
 
@@ -718,10 +721,13 @@ def reports(
     each VARIANT asked about, from the same search: the TRIP with each PIN of the VARIANT as
     one more LOCK. One VARIANT plays no part in another's check, or in the TRIP's.
     """
-    for found in _on_the_trip(file, shown, works, can_work, ahead):
+    for found in _on_the_trip(file, shown, works, can_work, ahead, longest_run):
         if isinstance(found, Report) and file.variants:
             supposed = [
-                Supposed(variant.id, check(file.supposing(variant), shown, works, can_work))
+                Supposed(
+                    variant.id,
+                    check(file.supposing(variant), shown, works, can_work, longest_run),
+                )
                 for variant in file.variants
             ]
             found = replace(found, variants=tuple(supposed))
@@ -729,7 +735,7 @@ def reports(
 
 
 def _on_the_trip(
-    file: File, shown: Shown, works: Works, can_work: CanWork, ahead: bool
+    file: File, shown: Shown, works: Works, can_work: CanWork, ahead: bool, longest_run: int
 ) -> Iterator[Answer | Report]:
     """The answer about the TRIP as soon as it is proved, and then its Report.
 
@@ -799,7 +805,7 @@ def _on_the_trip(
     if not can_work(whole):
         if ahead:
             yield Answer.INFEASIBLE
-        conflict, given_budgets = _conflict(whole, can_work)
+        conflict, given_budgets = _conflict(whole, can_work, longest_run)
         yield Report(Answer.INFEASIBLE, conflict=conflict, given_budgets=given_budgets)
         return
     if ahead:
@@ -1310,7 +1316,9 @@ def _settles(file: File, itinerary: Itinerary, whole: CompleteFor) -> bool:
     return False
 
 
-def _conflict(whole: Remaining, can_work: CanWork) -> tuple[tuple[str, ...], bool]:
+def _conflict(
+    whole: Remaining, can_work: CanWork, longest_run: int = 1
+) -> tuple[tuple[str, ...], bool]:
     """FACTs, WANTs and DECISIONs that make the TRIP INFEASIBLE by themselves.
 
     ``whole`` is the whole FILE, and nothing works in any best case of it. No record can be
@@ -1322,13 +1330,18 @@ def _conflict(whole: Remaining, can_work: CanWork) -> tuple[tuple[str, ...], boo
     something still can once one more record is out. It need not be the same ITINERARY, nor
     the same best case.
 
-    The records are tried in the FILE's order. A record goes where the TRIP stays INFEASIBLE
-    without it, and it stays out for the questions that follow. Most records go, so they are
-    tried in runs. Where the TRIP stays INFEASIBLE without a whole run, it stays so without
-    each record of the run in turn, so each record goes, as it would one at a time. The next
-    run is then twice as long, up to ``_LONGEST_RUN``. Where something works without a run,
-    a run half as long is tried, down to one record, which then stays. So the set is the one
-    that trying the records one at a time gives.
+    The records are tried one at a time, in the FILE's order. A record goes where the TRIP
+    stays INFEASIBLE without it, and it stays out for the questions that follow.
+
+    With a ``longest_run`` above one, most records are taken out in runs instead, once
+    ``_BEFORE_RUNS`` have gone in a row. Where the TRIP stays INFEASIBLE without a whole run,
+    it stays so without each record of the run in turn, so each goes, as it would one at a
+    time, and the next run is twice as long, up to ``longest_run``. Where something works
+    without a run, the record that stays is found by halving: the first one that the TRIP
+    stays INFEASIBLE without, with all those before it, and not without it as well. The
+    records before it go. So the set is the one that one record at a time gives, after fewer
+    questions where few records stay. The reference checker asks one record at a time: a
+    run leaves many things unknown at once, and it tries each case of them.
 
     The BUDGETs stay as the FILE lists them throughout. The last test takes them all out at
     once: then nobody knows who pays for anybody, and the best case has a BUDGET for each
@@ -1339,19 +1352,26 @@ def _conflict(whole: Remaining, can_work: CanWork) -> tuple[tuple[str, ...], boo
     """
     file, kept = whole.file, whole
     records = _records(file)
-    start, length = 0, 1
+    start, length, gone = 0, 1, 0
     while start < len(records):
         run = records[start : start + length]
-        smaller = kept
-        for record in run:
-            smaller = smaller.without(record)
+        smaller = _without(kept, run)
         if not can_work(smaller):
-            kept, start = smaller, start + len(run)
-            length = min(length * 2, _LONGEST_RUN)
-        elif length == 1:
-            start += 1  # something works without this record, so it stays
-        else:
-            length //= 2
+            kept, start, gone = smaller, start + len(run), gone + len(run)
+            if gone >= _BEFORE_RUNS:
+                length = min(length * 2, longest_run)
+            continue
+        # Something works without the run: a record of it stays. INFEASIBLE without the
+        # first ``under`` records of the run, and something works without the first ``over``.
+        under, over = 0, len(run)
+        while over - under > 1:
+            middle = (under + over) // 2
+            smaller = _without(kept, run[under:middle])
+            if not can_work(smaller):
+                under, kept = middle, smaller
+            else:
+                over = middle
+        start, length, gone = start + under + 1, 1, 0
     priced = any(
         isinstance(fact, Offer) and fact.price is not None and fact.price.amount
         for fact in kept.file.facts
@@ -1362,6 +1382,13 @@ def _conflict(whole: Remaining, can_work: CanWork) -> tuple[tuple[str, ...], boo
     with_no_budget = replace(kept, file=replace(kept.file, budgets=()))
     given_budgets = bool(priced and file.budgets) and can_work(with_no_budget)
     return tuple(_records(kept.file)), given_budgets
+
+
+def _without(left: Remaining, records: Sequence[str]) -> Remaining:
+    """What is left with these records taken out as well."""
+    for record in records:
+        left = left.without(record)
+    return left
 
 
 def _records(file: File) -> list[str]:

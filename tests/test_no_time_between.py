@@ -302,11 +302,14 @@ def test_a_person_who_has_to_take_two_options_apart_needs_no_model(
 ) -> None:
     """A question about a record outside the conflict is answered before a model is built.
 
-    Twelve stops that nobody has to make bring 24 FACTs. Without the look, each of them costs
-    a model.
+    Twelve stops that nobody has to make bring 24 FACTs. Where the search for the conflict
+    takes them out one at a time, each of them costs a model without the look.
     """
     file = lunch_and_a_boat(others=12)
+    assert models_built(file, monkeypatch) < 20
+    monkeypatch.setattr(compiler, "_LONGEST_RUN", 1)
     with_the_look = models_built(file, monkeypatch)
+    monkeypatch.setattr(compiler, "_LONGEST_RUN", 1)
     monkeypatch.setattr(compiler, "_has_to_take_two_apart", never)
     without = models_built(file, monkeypatch)
     assert with_the_look < 20

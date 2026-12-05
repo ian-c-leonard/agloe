@@ -1269,7 +1269,9 @@ def test_records_taken_out_in_runs_leave_the_set_that_one_at_a_time_leaves() -> 
     file = trip(["sam"], ["hall"], options, facts, locks)
     records = answers._records(file)  # pyright: ignore[reportPrivateUsage]
 
-    def search(conflicts: Sequence[frozenset[str]]) -> tuple[tuple[str, ...], tuple[str, ...], int]:
+    def search(
+        conflicts: Sequence[frozenset[str]], longest_run: int
+    ) -> tuple[tuple[str, ...], tuple[str, ...], int]:
         """The set found in runs, the set found one record at a time, and how many questions
         the search in runs asked."""
         asked = 0
@@ -1280,7 +1282,7 @@ def test_records_taken_out_in_runs_leave_the_set_that_one_at_a_time_leaves() -> 
             kept = set(answers._records(left.file))  # pyright: ignore[reportPrivateUsage]
             return not any(conflict <= kept for conflict in conflicts)
 
-        found, _ = answers._conflict(Remaining(file), can_work)  # pyright: ignore[reportPrivateUsage]
+        found, _ = answers._conflict(Remaining(file), can_work, longest_run)  # pyright: ignore[reportPrivateUsage]
         in_runs = asked
         kept = Remaining(file)
         for record in records:
@@ -1294,8 +1296,8 @@ def test_records_taken_out_in_runs_leave_the_set_that_one_at_a_time_leaves() -> 
         conflicts = [
             frozenset(rng.sample(records, rng.randint(1, 5))) for _ in range(rng.randint(1, 4))
         ]
-        found, one_at_a_time, _ = search(conflicts)
+        found, one_at_a_time, _ = search(conflicts, rng.choice((2, 3, 16)))
         assert found == one_at_a_time
-    found, _, asked = search([frozenset({records[3], records[70]})])
+    found, _, asked = search([frozenset({records[3], records[70]})], 16)
     assert found == (records[3], records[70])
     assert asked < len(records) // 3
