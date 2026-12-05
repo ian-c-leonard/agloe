@@ -906,6 +906,9 @@ class File:
     # The VARIANTs asked about with the FILE, in the order asked, as ``asking`` gives them. The
     # FILE holds none: they come with the question, and a PIN asks nothing of the TRIP.
     variants: tuple[Variant, ...] = ()
+    # The OPTIONs supposed UNAVAILABLE, as ``supposing_unavailable`` gives them: in no
+    # ITINERARY. The FILE holds none. They come with a question, as a VARIANT does.
+    unavailable: frozenset[str] = frozenset()
 
     @property
     def locks(self) -> tuple[Lock, ...]:
@@ -923,6 +926,42 @@ class File:
     def without_variants(self) -> File:
         """The TRIP alone: the FILE without its VARIANTs."""
         return replace(self, variants=()) if self.variants else self
+
+    def supposing_unavailable(
+        self, ids: Iterable[str], between: tuple[str, str] | None = None
+    ) -> File:
+        """The TRIP with these OPTIONs and WAYs UNAVAILABLE: no ITINERARY has them.
+
+        Each OPTION stays in the FILE, with every FACT about it, and can take no start. Each
+        WAY is taken out, with the FACTs of how long it takes: in the worst case, no WAY that
+        the FILE does not list takes its place. With ``between``, a PLACE and another, a WAY is
+        UNAVAILABLE only from the first to the second: one that goes both ways still goes from
+        the second to the first. It has no VARIANT, and nothing that is undone.
+        """
+        gone = frozenset(ids)
+        options = gone & {option.id for option in self.options}
+        ways: list[Way] = []
+        for way in self.ways:
+            if way.id not in gone:
+                ways.append(way)
+            elif between is not None and way.both_ways:
+                # It still goes the other way.
+                ends = (way.origin, way.destination)
+                there, back = ends[::-1] if between == ends else ends
+                ways.append(replace(way, origin=there, destination=back, both_ways=False))
+        kept = {way.id for way in ways}
+        return replace(
+            self,
+            ways=tuple(ways),
+            facts=tuple(
+                fact
+                for fact in self.facts
+                if not (isinstance(fact, Duration) and fact.option in gone - options - kept)
+            ),
+            unavailable=self.unavailable | options,
+            variants=(),
+            undone=(),
+        )
 
     def option(self, id: str) -> Option:
         return next(option for option in self.options if option.id == id)

@@ -27,12 +27,12 @@ from dataclasses import replace
 from fractions import Fraction
 from hashlib import sha256
 from heapq import heappop, heappush
-from itertools import combinations, pairwise, permutations
+from itertools import combinations, pairwise, permutations, product
 from math import ceil, floor, inf, lcm
 
 from ortools.sat.python import cp_model
 
-from agloe import answers, optimizer, reference, weights
+from agloe import answers, measures, optimizer, reference, weights
 from agloe.answers import Answer, Report
 from agloe.file import (
     Complete,
@@ -275,6 +275,73 @@ def repair(file: File, fixes: int = 3) -> optimizer.Repair:
     trying every plan, found with the solver instead: it checks each set of PERSONs taken out
     of LOCKs, and ranks the plans of each fix."""
     return optimizer.repair(file, fixes, _works_for_sure, rank, _answer)
+
+
+def weigh(file: File, options: Sequence[str] | None = None) -> measures.Weighed:
+    """What each PIN rules out, and what hangs on the ways, as ``optimizer.weigh`` finds them
+    by trying every plan, found with the solver instead."""
+    return measures.weigh(file, best_of, taking_part, options)
+
+
+def best_of(file: File) -> Fraction | None:
+    """The best SCORE of the TRIP, as ``optimizer.best_of`` finds it by trying every plan,
+    found with the solver instead. Where the numbers of a FILE do not fit the solver, it
+    tries every plan."""
+    try:
+        ranking = _Ranking(file)
+        if reference.passed_by_the_bookings(file, ranking.world):
+            return None
+        if _locked_twice_at_once(file, ranking.world):
+            return None
+        if _has_to_take_two_apart(file, ranking.world):
+            return None
+        return ranking.best()
+    except DoesNotFit:
+        return optimizer.best_of(file)
+
+
+def taking_part(file: File) -> frozenset[tuple[str, str]]:
+    """Each OPTION and PERSON where some plan that works in the worst case has the PERSON in
+    the OPTION, as ``optimizer.taking_part`` finds them by trying every plan.
+
+    The model of the TRIP in its worst case keeps every stay, so that it holds every plan that
+    works. It is asked for the plan with the most PERSONs in OPTIONs that no plan found so far
+    has them in, and the reference checker checks that plan. Where the rules refuse it, the
+    next model leaves it out, as for ``works``. Once the most is none, no plan that works has
+    another PERSON in another OPTION. Where the numbers of a FILE do not fit the solver, it
+    tries every plan.
+    """
+    world = _with_the_ways_that_can_start(file, reference.worst_case(file))
+    if reference.passed_by_the_bookings(file, world):
+        return frozenset()
+    if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
+        return frozenset()
+    every = frozenset(product(range(len(file.persons)), range(len(file.options))))
+    found: set[tuple[int, int]] = set()
+    refused: list[_Learned] = []
+    try:
+        search = _Search(file, world, plain=True, learned=refused, gaining=every)
+        while True:
+            left = [pair for pair in sorted(every - found) if pair not in search.left_out]
+            if not left:
+                break
+            answer = search.best(-sum(search.takes[number][index] for number, index in left))
+            if answer is None or answer[1] == 0:
+                break
+            choice = answer[0]
+            if _checked(file, world, choice, any_will_do=True, counts_less=search.counts_less):
+                people = [person.id for person in file.persons]
+                found |= {
+                    (people.index(person), index)
+                    for index, persons in enumerate(choice[0])
+                    for person in persons
+                }
+            else:
+                refused.append((choice[1], choice[5], search.turned_out, None, frozenset()))
+                search = _Search(file, world, plain=True, learned=refused, gaining=every)
+    except DoesNotFit:
+        return optimizer.taking_part(file)
+    return frozenset((file.options[index].id, file.persons[number].id) for number, index in found)
 
 
 def _works_for_sure(file: File) -> bool:

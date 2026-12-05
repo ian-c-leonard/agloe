@@ -35,13 +35,19 @@ The OPTIMIZER says which of the plans that work comes first. Each person ranks t
 uv run agloe optimize pages/files/three-travelers.json
 ```
 
+Before a lock, an agent can ask what it would rule out. `agloe weigh` says, for each OPTION and each person who can take part in it, whom no plan that works would then have in which OPTION, and the best SCORE left. It also says what hangs on each OPTION, on the ways to deliver each WANT and on each route: the best SCORE without them, or that no plan works without them. Each takes a search, so an agent asks for them when they help, and `--option` weighs one OPTION alone:
+
+```
+uv run agloe weigh examples/an-evening-out/blues-first.json
+```
+
 Every traveler starts with a few WANTs for basic needs: a bed each night, breakfast, lunch and dinner each day, and getting back to where they start from. Agloe never adds them to a FILE. `agloe starters` prints those that fit a TRIP, as records for an agent to add with the traveler, on the clocks of the time zone where the travelers spend their nights:
 
 ```
 uv run agloe starters examples/a-bed-each-night/three-nights.json --time-zone America/Chicago
 ```
 
-`agloe mcp` serves the check, the OPTIMIZER, the starter WANTs and the schema to an AI agent as MCP tools.
+`agloe mcp` serves the check, the OPTIMIZER, the weighing, the starter WANTs and the schema to an AI agent as MCP tools.
 
 The view is a page for a person. It shows the COMPILER's answer and report on a FILE, with a calendar of the TRIP, and keeps them up to date while the FILE changes:
 

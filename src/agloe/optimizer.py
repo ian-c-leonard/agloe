@@ -16,7 +16,7 @@ from fractions import Fraction
 from itertools import combinations, product
 from math import prod
 
-from agloe import answers
+from agloe import answers, measures
 from agloe.answers import Answer, Report
 from agloe.file import Booking, Decision, Degree, File, Lock, Satisfies, Want
 from agloe.reference import (
@@ -459,6 +459,31 @@ def best_score(file: File, every: Sequence[Plan]) -> Fraction:
     millionth."""
     asked = holders(file)
     return to_the_millionth(max(total(asked, delivered(file, *plan)) for plan in every))
+
+
+def best_of(file: File) -> Fraction | None:
+    """The best SCORE of the TRIP: the highest total under the middle weights of a plan that
+    works in the worst case, to the millionth, or None where no plan works."""
+    every = plans_that_work(file)
+    return best_score(file, every) if every else None
+
+
+def taking_part(file: File) -> frozenset[tuple[str, str]]:
+    """Each OPTION and PERSON where some plan that works in the worst case has the PERSON in
+    the OPTION, by their ids. Every plan that works counts, also one that holds something
+    needless."""
+    return frozenset(
+        (option.id, person)
+        for who, _ in plans_that_work(file)
+        for option, persons in zip(file.options, who, strict=True)
+        for person in persons
+    )
+
+
+def weigh(file: File, options: Sequence[str] | None = None) -> measures.Weighed:
+    """What each PIN rules out, and what hangs on the ways, by trying every plan, as
+    ``measures.weigh`` says."""
+    return measures.weigh(file, best_of, taking_part, options)
 
 
 def unknowns(file: File, every: Sequence[Plan]) -> tuple[Unknown, ...]:

@@ -1,6 +1,7 @@
 """The command line: ``agloe check FILE`` prints the COMPILER's report for one FILE.
 
 ``agloe optimize FILE`` prints the OPTIMIZER's: which of the plans that work comes first.
+``agloe weigh FILE`` prints what each PIN rules out and what hangs on the ways.
 ``agloe starters FILE --time-zone ZONE`` prints the starter WANTs that fit the TRIP.
 ``agloe view FILE`` serves a page that shows the report and follows the FILE as it changes.
 """
@@ -119,6 +120,39 @@ def main(arguments: Sequence[str] | None = None) -> int:
             "fixes of an INFEASIBLE trip (default 3)"
         ),
     )
+    weighing = commands.add_parser(
+        "weigh",
+        help="say what each PIN rules out and what hangs on each OPTION, WANT and route",
+        description=(
+            "Reads one FILE and prints two measures that an agent can plan by, for a trip with "
+            "a plan that works. What a PIN rules out: for each OPTION and each PERSON who can "
+            "take part in it, supposing a VARIANT in which the PERSON takes part in it, whom no "
+            "plan that works then has in which OPTION, and the best SCORE left. Each VARIANT "
+            "that --variant asks about, such as one that pins an OPTION for several PERSONs, is "
+            "weighed the same way. What hangs on the ways: the best SCORE with each OPTION "
+            "UNAVAILABLE, then with the OPTIONs that deliver each WANT, then with what goes "
+            "straight from each PLACE to another. Each takes a search, so this can take a while "
+            "on a large trip: --option weighs only the PINs of that OPTION and the OPTION "
+            "alone. Ends with 0 where the trip has a plan that works, 1 where it has none, and "
+            "2 when the FILE or a VARIANT could not be read, an --option names no OPTION of the "
+            "FILE, the report could not be written, or the trip is too large for the solver and "
+            "has too many plans to try one by one. With --json, what could not be read gets "
+            '{"refused": [...]}, and a trip that is too large {"too_many_plans": ...}. '
+            "Give - for the FILE to read it from standard input, as UTF-8."
+        ),
+    )
+    weighing.add_argument(
+        "file", type=Path, help="the trip, as a JSON FILE, or - to read it from standard input"
+    )
+    weighing.add_argument("--json", action="store_true", help="print the report as JSON")
+    _asks_about_variants(weighing)
+    weighing.add_argument(
+        "--option",
+        action="append",
+        default=None,
+        metavar="OPTION",
+        help="weigh only this OPTION, by its id. Give --option again for each OPTION",
+    )
     starting = commands.add_parser(
         "starters",
         help="print the starter WANTs that fit a trip, for an agent to add",
@@ -235,7 +269,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         for problem in refused.problems:
             print(f"  {problem}", file=sys.stderr)
         return 2
-    if chosen.command in ("check", "optimize") and chosen.variant:
+    if chosen.command in ("check", "optimize", "weigh") and chosen.variant:
         try:
             file = asking(file, chosen.variant)
         except FileError as refused:
@@ -250,6 +284,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
             return 2
     if chosen.command == "optimize":
         return _optimize(file, name, chosen.json, chosen.plans)
+    if chosen.command == "weigh":
+        return _weigh(file, name, chosen.json, chosen.option)
     if chosen.command == "starters":
         return _starters(file, name, chosen.json, chosen.time_zone)
     # The answer comes ahead of the report where it is asked for. Each is written out at once,
@@ -332,6 +368,49 @@ def _optimize(file: File, name: str, as_json: bool, plans: int) -> int:
         print(f"{name}: the output could not be written: {problem}", file=sys.stderr)
         return 2
     return 0 if ranked is not None else 1
+
+
+def _weigh(file: File, name: str, as_json: bool, options: Sequence[str] | None) -> int:
+    """Print what each PIN rules out and what hangs on the ways, for every OPTION or for
+    ``options`` alone.
+
+    Returns how the command ends.
+    """
+    known = {option.id for option in file.options}
+    unknown = [
+        f"--option {each}: the FILE has no OPTION with this id"
+        for each in options or ()
+        if each not in known
+    ]
+    if unknown:
+        if as_json:
+            print(json.dumps({"refused": unknown}, ensure_ascii=False), flush=True)
+        else:
+            for problem in unknown:
+                print(f"{name}: {problem}", file=sys.stderr)
+        return 2
+    try:
+        weighed = compiler.weigh(file, options)
+    except optimizer.TooLarge as problem:
+        if as_json:
+            print(json.dumps({"too_many_plans": str(problem)}, ensure_ascii=False), flush=True)
+        else:
+            print(f"{name}: {problem}", file=sys.stderr)
+        return 2
+    if as_json:
+        shape = optimizer_report.weighed_as_json(file, weighed)
+        printed = json.dumps(shape, indent=2, ensure_ascii=False) + "\n"
+    else:
+        printed = optimizer_report.weighed_as_text(file, weighed)
+    try:
+        print(printed, end="", flush=True)
+    except BrokenPipeError:
+        _leave_the_output()
+        return 2
+    except (OSError, UnicodeError) as problem:
+        print(f"{name}: the output could not be written: {problem}", file=sys.stderr)
+        return 2
+    return 0 if weighed.best is not None else 1
 
 
 def _starters(file: File, name: str, as_json: bool, zone: str) -> int:
