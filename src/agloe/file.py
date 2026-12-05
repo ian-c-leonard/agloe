@@ -443,12 +443,14 @@ class Payment:
 @dataclass(frozen=True)
 class Term:
     """What cancelling a BOOKING costs from one time on, until the next term. Or what the
-    seller charges for a change to it.
+    seller charges for a change to it. An OFFER states terms in the same way, for a place of
+    it once it is bought.
 
-    ``since`` is that time. None: from when the BOOKING was made. ``costs`` is what the holder
-    loses by cancelling, or the fee for a change: one amount for each currency, all of them
-    together, with no amount of nothing among them. So an empty tuple says that it costs
-    nothing. None: nobody has said what it costs while the term holds.
+    ``since`` is that time. None: from when the BOOKING was made, or the place bought.
+    ``costs`` is what the holder loses by cancelling, or the fee for a change: one amount for
+    each currency, all of them together, with no amount of nothing among them. So an empty
+    tuple says that it costs nothing. None: nobody has said what it costs while the term
+    holds.
 
     ``refused`` says that the term states that the seller accepts no cancellation, or no
     change, while it holds. Such a term states no cost. Any other term leaves open whether
@@ -518,6 +520,10 @@ class Offer:
     ``holds`` is how many PERSONs one place of an OFFER for PERSONs holds: a room for two.
     Each PERSON who shares a place has a right from it, and ``price`` is for the place. The
     PERSONs who share a place of an OFFER for several OPTIONs are the same in each of them.
+
+    ``cancelling`` and ``changing`` hold the terms that come with a place once it is bought,
+    in the order of time, as a BOOKING holds its own. A first term with no time holds from
+    when the place is bought. Empty: the OFFER states none. They change no answer.
     """
 
     id: str
@@ -527,6 +533,12 @@ class Offer:
     objects: tuple[str, ...] = ()
     expires: int | None = None
     holds: int = 1
+    cancelling: tuple[Term, ...] = ()
+    changing: tuple[Term, ...] = ()
+
+    def terms(self, kind: str) -> tuple[Term, ...]:
+        """Its terms of one kind, "cancelling" or "changing", in the order of time."""
+        return self.changing if kind == "changing" else self.cancelling
 
 
 @dataclass(frozen=True)
@@ -2185,7 +2197,7 @@ def load(document: object) -> File:
     def terms_stated(
         where: str, stated: Sequence[shape.TermForCancelling | shape.TermForChanging]
     ) -> tuple[Term, ...]:
-        """The terms of one list of a BOOKING, with the problems of the list noted."""
+        """The terms of one list of a BOOKING or an OFFER, with the problems of the list noted."""
         terms: list[Term] = []
         for at, term in enumerate(stated):
             there = f"{where}/{at}"
@@ -2514,7 +2526,11 @@ def load(document: object) -> File:
                 )
             if len(sold) > 1 and named:
                 problems.append(f"{where}: an OFFER for several OPTIONs is for PERSONs")
-            facts.append(Offer(fact["id"], sold, on_offer, price, named, expires, holds))
+            terms = (
+                terms_stated(f"{where}/offer/cancelling", fact["offer"].get("cancelling", ())),
+                terms_stated(f"{where}/offer/changing", fact["offer"].get("changing", ())),
+            )
+            facts.append(Offer(fact["id"], sold, on_offer, price, named, expires, holds, *terms))
             continue
         if "has" in fact:
             known(where, fact["person"], "PERSON", person_ids)

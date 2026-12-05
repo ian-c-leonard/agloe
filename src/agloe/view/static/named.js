@@ -207,7 +207,8 @@ export function undoneIn(report) {
 /**
  * The ways left that a report as JSON lists, each list in its order: in `wants`, the id of
  * each WANT; in `travel`, the two PLACEs of each, `origin` and `destination`; in `rights`, the
- * id of each OPTION. A list that holds anything but records with ids is none. lines.js ties
+ * id of each OPTION; in `offers`, the id of each OFFER whose terms for a place once bought the
+ * report states, under `offer_terms`. A list that holds anything but records with ids is none. lines.js ties
  * each line of the ways left to these, one line to an entry.
  */
 export function waysLeftIn(report) {
@@ -218,6 +219,7 @@ export function waysLeftIn(report) {
     wants: listOf(found.wants, ["want"]).map((each) => each.want),
     travel: listOf(found.travel, ["origin", "destination"]).map(({ origin, destination }) => ({ origin, destination })),
     rights: listOf(found.rights, ["option"]).map((each) => each.option),
+    offers: listOf(isRecord(report) ? report.offer_terms : null, ["offer"]).map((each) => each.offer),
   };
 }
 

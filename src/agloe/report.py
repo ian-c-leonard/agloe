@@ -76,6 +76,7 @@ from agloe.file import (
     Satisfies,
     Start,
     StartsFrom,
+    Term,
     TripEnd,
     TripStart,
     Want,
@@ -360,6 +361,8 @@ def as_json(file: File, report: Report) -> dict[str, object]:
         ]
     out.update(_terms_as_json(file))
     out["ways_left"] = _ways_left_as_json(file)
+    if _offers_state_terms(file):
+        out["offer_terms"] = _offer_terms_as_json(file)
     if report.variants:
         # The report on each VARIANT, in the order asked, after everything about the TRIP.
         out["variants"] = [_variant_as_json(file, each) for each in report.variants]
@@ -832,7 +835,7 @@ def _bet_as_json(file: File, bet: Bet) -> dict[str, object]:
         ],
         "if_a_right_is_needed": file.needs_right(bet.option) is None,
         "since": None if bet.since is None else written(bet.since, file.zone),
-        "stake": None,
+        **_stake_as_json(file, bet),
     }
 
 
@@ -950,6 +953,15 @@ def clock_for(file: File, report: Report) -> Clock:
     # A BET names the time at which its length can first be known. The time at which its
     # OFFER expires is a DEADLINE, and so is the time it holds from.
     moments += [bet.at for bet in _bets_of(report)]
+    # Where an OFFER states terms, the report gives the time from which each of them holds.
+    moments += [
+        term.since
+        for offer in file.facts
+        if isinstance(offer, Offer)
+        for kind in KINDS_OF_TERMS
+        for term in offer.terms(kind)
+        if term.since is not None
+    ]
     offsets = {local(moment, file.zone).utcoffset() for moment in moments}
     return Clock(file.zone, len(offsets) > 1)
 
@@ -1189,6 +1201,7 @@ def as_text(file: File, report: Report) -> str:
                 )
     lines += _terms_in_words(file, clock)
     lines += _ways_left_in_words(file)
+    lines += _offer_terms_in_words(file, clock)
     lines += _variants_in_words(file, report)
     lines += _undone_in_words(file, clock)
     return "\n".join(lines) + "\n"
@@ -1255,6 +1268,77 @@ def _ways_left_in_words(file: File) -> list[str]:
                     f" The FILE says that {other} ({each.complete})."
                 )
     return lines
+
+
+def _offers_state_terms(file: File) -> bool:
+    """Whether an OFFER of the FILE states terms for a place of it once it is bought."""
+    return any(
+        isinstance(each, Offer) and (each.cancelling or each.changing) for each in file.facts
+    )
+
+
+def _offer_terms_in_words(file: File, clock: Clock) -> list[str]:
+    """What a place of each OFFER costs to take back once it is bought, as "What a place of an
+    OFFER costs to take back" says: a line for each OFFER, in the FILE's order, where one of
+    them states terms. Each term of each list, in order: what it costs, or that the seller
+    accepts none, or that the FILE does not say, and from when it holds."""
+    if not _offers_state_terms(file):
+        return []
+    offers = [each for each in file.facts if isinstance(each, Offer)]
+    dated = any(
+        term.since is not None
+        for each in offers
+        for kind in KINDS_OF_TERMS
+        for term in each.terms(kind)
+    )
+    zone = f" (times in {file.zone})" if dated else ""
+    subjects = {"cancelling": ("Cancelling", "cancelling"), "changing": ("A change", "a change")}
+
+    def said(kind: str, terms: Sequence[Term]) -> str:
+        subject, unsaid = subjects[kind]
+        if not terms:
+            return f"Nobody has said what {unsaid} costs."
+        parts: list[str] = []
+        for term in terms:
+            since = (
+                "from when it is bought"
+                if term.since is None
+                else f"from {clock.moment(term.since)}"
+            )
+            if term.refused:
+                parts.append(f"is not accepted {since}")
+            elif term.costs is None:
+                parts.append(f"costs what nobody has said {since}")
+            else:
+                parts.append(f"costs {_loss(term.costs)} {since}")
+        return f"{subject} {', then '.join(parts)}."
+
+    lines = ["", f"What a place of each OFFER costs to take back once it is bought{zone}:"]
+    for offer in offers:
+        about = " ".join(said(kind, offer.terms(kind)) for kind in KINDS_OF_TERMS)
+        lines.append(f"  {offer.id}, the OFFER for {_booked(file, offer)}: {about}")
+    return lines
+
+
+def _offer_terms_as_json(file: File) -> list[dict[str, object]]:
+    """Each OFFER of the FILE with the terms that come with a place of it once it is bought."""
+
+    def term_as_json(term: Term) -> dict[str, object]:
+        return {
+            "from": None if term.since is None else written(term.since, file.zone),
+            "costs": None if term.costs is None else [_money_as_json(each) for each in term.costs],
+            **({"accepted": False} if term.refused else {}),
+        }
+
+    return [
+        {
+            "offer": offer.id,
+            "options": _in_file_order(file, offer),
+            **{kind: [term_as_json(term) for term in offer.terms(kind)] for kind in KINDS_OF_TERMS},
+        }
+        for offer in file.facts
+        if isinstance(offer, Offer)
+    ]
 
 
 def _variants_in_words(file: File, report: Report) -> list[str]:
@@ -1380,8 +1464,54 @@ def _bet(file: File, clock: Clock, unknown: Unknown, bet: Bet) -> list[str]:
         " with these places bought by then and no other place of an OFFER that has expired:"
         f" {_listed(places)}."
     )
-    stake = f"At STAKE: unknown. The FILE states no terms for cancelling a place of {bet.offer}."
-    return [first, second, stake]
+    return [first, second, _stake_in_words(file, bet)]
+
+
+def _offer_of(file: File, id: str) -> Offer:
+    """The OFFER with this id."""
+    return next(each for each in file.facts if isinstance(each, Offer) and each.id == id)
+
+
+def _holds_at(terms: Sequence[Term], at: int) -> Term | None:
+    """The term that holds at this time for a place bought before it: the last one that starts
+    at that time or before it, or the first one where it leaves its time out. None: no term
+    holds then."""
+    held = [each for each in terms if each.since is None or each.since <= at]
+    return held[-1] if held else None
+
+
+def _stake_in_words(file: File, bet: Bet) -> str:
+    """The STAKE of a BET: what cancelling the place costs at the time of the BET, by the
+    terms for cancelling that its OFFER states."""
+    offer = _offer_of(file, bet.offer)
+    if not offer.cancelling:
+        return f"At STAKE: unknown. The FILE states no terms for cancelling a place of {offer.id}."
+    term = _holds_at(offer.cancelling, bet.at)
+    if term is None:
+        return f"At STAKE: unknown. The terms of {offer.id} say nothing of cancelling then."
+    if term.refused:
+        return (
+            f"At STAKE: what the place cost. The terms of {offer.id} say that the seller"
+            " accepts no cancellation then."
+        )
+    if term.costs is None:
+        return f"At STAKE: unknown. The terms of {offer.id} do not say what cancelling costs then."
+    if not term.costs:
+        return f"Nothing is at STAKE: by the terms of {offer.id}, cancelling costs nothing then."
+    return (
+        f"At STAKE: {_loss(term.costs)}, what cancelling a place of {offer.id} costs then, by its"
+        " terms."
+    )
+
+
+def _stake_as_json(file: File, bet: Bet) -> dict[str, object]:
+    """The STAKE of a BET as JSON: ``stake`` holds its amounts, or None where it is unknown.
+    Where the terms say that the seller accepts no cancellation then, ``accepted`` is false and
+    the STAKE is what the place cost."""
+    term = _holds_at(_offer_of(file, bet.offer).cancelling, bet.at)
+    if term is None or term.costs is None:
+        return {"stake": None, **({"accepted": False} if term is not None and term.refused else {})}
+    return {"stake": [_money_as_json(each) for each in term.costs]}
 
 
 def _at_what_cost(cover: Cover, pots: dict[str, str]) -> str:

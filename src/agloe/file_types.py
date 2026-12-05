@@ -285,6 +285,8 @@ class Offer(TypedDict):
     for_objects: NotRequired[list[Id]]
     prices: NotRequired[list[Money]]
     expires: NotRequired[Time]
+    cancelling: NotRequired[list[TermForCancelling]]
+    changing: NotRequired[list[TermForChanging]]
 
 
 class OfferFact(TypedDict):

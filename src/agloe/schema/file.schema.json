@@ -776,7 +776,7 @@
     },
     "term_for_cancelling": {
       "title": "TermForCancelling",
-      "description": "What cancelling a BOOKING costs from one time on. Without `from`, the term holds from when the BOOKING was made: only the first term leaves it out. A term states a cost, or that the seller accepts no cancellation while it holds, and never both. With neither, nobody has said what cancelling costs while the term holds. A term states something: a time, a cost, or that the seller accepts none.",
+      "description": "What cancelling a BOOKING, or a place of an OFFER once it is bought, costs from one time on. Without `from`, the term holds from when the BOOKING was made, or the place bought: only the first term leaves it out. A term states a cost, or that the seller accepts no cancellation while it holds, and never both. With neither, nobody has said what cancelling costs while the term holds. A term states something: a time, a cost, or that the seller accepts none.",
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
@@ -784,7 +784,7 @@
       "properties": {
         "from": { "$ref": "#/$defs/time" },
         "accepted": {
-          "description": "Stated as false: the seller accepts no cancellation while the term holds. The BOOKING stays as it is.",
+          "description": "Stated as false: the seller accepts no cancellation while the term holds. The BOOKING, or the place, stays as it is.",
           "const": false
         },
         "costs": {
@@ -797,7 +797,7 @@
     },
     "term_for_changing": {
       "title": "TermForChanging",
-      "description": "What the seller charges for a change to a BOOKING from one time on. Without `from`, the term holds from when the BOOKING was made: only the first term leaves it out. A term states a cost, or that the seller accepts no change while it holds, and never both. With neither, nobody has said what the seller charges while the term holds. A term states something: a time, a cost, or that the seller accepts none.",
+      "description": "What the seller charges for a change to a BOOKING, or to a place of an OFFER once it is bought, from one time on. Without `from`, the term holds from when the BOOKING was made, or the place bought: only the first term leaves it out. A term states a cost, or that the seller accepts no change while it holds, and never both. With neither, nobody has said what the seller charges while the term holds. A term states something: a time, a cost, or that the seller accepts none.",
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
@@ -805,7 +805,7 @@
       "properties": {
         "from": { "$ref": "#/$defs/time" },
         "accepted": {
-          "description": "Stated as false: the seller accepts no change of any kind while the term holds. The BOOKING stays as it is.",
+          "description": "Stated as false: the seller accepts no change of any kind while the term holds. The BOOKING, or the place, stays as it is.",
           "const": false
         },
         "costs": {
@@ -866,6 +866,18 @@
             "expires": {
               "description": "When the OFFER expires: its places can be bought before this time, and no longer at it. Left out: nobody has said when it expires.",
               "$ref": "#/$defs/time"
+            },
+            "cancelling": {
+              "description": "What cancelling a place costs once it is bought: terms in the order of time, as a BOOKING states them. Each term holds from its time until the time of the next. A first term without a time holds from when the place is bought.",
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/term_for_cancelling" }
+            },
+            "changing": {
+              "description": "What the seller charges for a change to a place once it is bought: terms in the order of time, as a BOOKING states them. Each term holds from its time until the time of the next. A first term without a time holds from when the place is bought.",
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/term_for_changing" }
             }
           }
         }
