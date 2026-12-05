@@ -508,10 +508,9 @@ def test_the_smallest_sets_with_one_fact_of_each_group_are_each_made_once() -> N
     ]
     for _ in range(60):
         search = sets_of(facts, [(frozenset(facts[:3]), rng.randrange(3))])
-        search.cores = [
-            frozenset(rng.sample(range(len(facts)), rng.randrange(1, 4)))
-            for _ in range(rng.randrange(4))
-        ]
+        for _ in range(rng.randrange(4)):
+            core = frozenset(rng.sample(range(len(facts)), rng.randrange(1, 4)))
+            search._add_core(core)  # pyright: ignore[reportPrivateUsage]
         smallest = None
         for size in range(len(facts) + 1):
             made = list(search._hitting(size, ()))  # pyright: ignore[reportPrivateUsage]
@@ -528,6 +527,48 @@ def test_the_smallest_sets_with_one_fact_of_each_group_are_each_made_once() -> N
                 smallest = size if kept else None
             else:
                 assert set(made) <= set(kept)
+
+
+def test_sets_tried_a_few_at_a_time_are_each_found_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The sets of one size are tried a few at a time, and the search for more goes on from
+    where it stopped until a set is not enough.
+
+    Where a set is not enough, every set that is enough has a FACT that it has not. Each set
+    that is enough is found once, as a search of every set finds it.
+    """
+    rng = Random(7)
+    facts = [right("tour", f"person-{number}") for number in range(7)]
+    everything = frozenset(range(len(facts)))
+    for _ in range(40):
+        search = sets_of(facts)
+        for _ in range(rng.randrange(3)):
+            core = frozenset(rng.sample(range(len(facts)), rng.randrange(1, 4)))
+            search._add_core(core)  # pyright: ignore[reportPrivateUsage]
+        # So few sets are tried at a time: what growing a set took, on average.
+        search.grown, search.asked = 1, rng.randrange(1, 4)
+        size = next(
+            size
+            for size in range(len(facts) + 1)
+            if any(
+                all(core & set(pick) for core in search.cores)
+                for pick in combinations(range(len(facts)), size)
+            )
+        )
+        every = [
+            frozenset(pick)
+            for pick in combinations(range(len(facts)), size)
+            if all(core & set(pick) for core in search.cores)
+        ]
+        enough = {each for each in every if rng.random() < 0.6}
+
+        def learn(chosen: frozenset[int], grow: bool, search: answers._EnoughSets = search) -> None:  # pyright: ignore[reportPrivateUsage]
+            search._add_core(everything - chosen)  # pyright: ignore[reportPrivateUsage]
+
+        monkeypatch.setattr(search, "_enough", enough.__contains__)
+        monkeypatch.setattr(search, "_learn", learn)
+        found = list(search._enough_sets(size))  # pyright: ignore[reportPrivateUsage]
+        assert len(found) == len(set(found))
+        assert set(found) == enough
 
 
 def test_a_fact_that_says_another_thing_than_one_held_is_never_taken() -> None:

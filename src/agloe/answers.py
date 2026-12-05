@@ -1559,10 +1559,15 @@ class _EnoughSets:
             )
             for number, fact in enumerate(self.facts)
         }
+        # The same, as bits of whole numbers: bit n stands for FACT n. The search for sets
+        # with a FACT of each group works on these.
+        self.group_bits = [(_bits(group), number) for group, number in self.groups]
+        self.rival_bits = {number: _bits(rivals) for number, rivals in self.rivals.items()}
         # How often a set was grown, and how many questions about the upper bound that took.
         self.grown = self.asked = 0
-        # Each group of FACTs that every set that is enough holds one of.
+        # Each group of FACTs that every set that is enough holds one of, also as bits.
         self.cores: list[frozenset[int]] = []
+        self.core_bits: list[int] = []
         self.tried: dict[frozenset[int], bool] = {}
         self.least: int | None = None
         self.none = False
@@ -1596,8 +1601,13 @@ class _EnoughSets:
                 half = len(part) // 2
                 to_try += [part[half:], part[:half]]
         weaker = frozenset[int]().union(*(self.weaker[number] for number in grown))
-        self.cores.append(frozenset(range(len(self.facts))) - grown - weaker)
-        self.none = not self.cores[-1]
+        self._add_core(frozenset(range(len(self.facts))) - grown - weaker)
+
+    def _add_core(self, core: frozenset[int]) -> None:
+        """Keep a group of FACTs that every set that is enough holds one of."""
+        self.cores.append(core)
+        self.core_bits.append(_bits(core))
+        self.none = not core
 
     def _few(self) -> int:
         """How many sets of a size are few: no more than the questions that growing a set
@@ -1613,6 +1623,12 @@ class _EnoughSets:
         # The sets of this size that are left to try: all of them, or more than are few.
         sets: list[frozenset[int]] = []
         every, known = False, 0
+        # The search for the sets of this size, which gives those that come after ``sets``.
+        # It goes on from where it stopped while no group was learned since it began, at
+        # ``begun`` groups: it gives what a new search would give after ``sets``. A group
+        # learned since rules out sets that it could still give, so a new search begins.
+        rest: Iterator[frozenset[int]] = iter(())
+        begun = -1
         while True:
             sets = [
                 chosen
@@ -1621,7 +1637,9 @@ class _EnoughSets:
             ]
             known = len(self.cores)
             if not every and len(sets) <= self._few():
-                sets = list(islice(self._hitting(size, found), self._few() + 1))
+                if begun != known:
+                    rest, begun, sets = self._hitting(size, found), known, []
+                sets += islice(rest, self._few() + 1 - len(sets))
                 every = len(sets) <= self._few()
             if not sets:
                 return
@@ -1659,60 +1677,81 @@ class _EnoughSets:
         ``found`` is given, and none that says two things about one unknown. Each set
         comes once: where a choice is made among the FACTs of a group, the FACTs passed over
         are left out of what follows it. The choices are kept in a list and not in calls
-        within calls, so a thousand of them go no deeper.
+        within calls, so a thousand of them go no deeper. The sets of FACTs are bits of whole
+        numbers here, and each choice keeps the groups that the FACTs chosen so far have none
+        of, so that the choices after it look at those alone.
         """
-        # Each entry: the FACTs chosen, those left out, the FACTs to choose among next, and
-        # which of them comes next. The FACTs to choose among are worked out when it is met.
-        stack: list[tuple[frozenset[int], frozenset[int], tuple[int, ...] | None, int]] = [
-            (frozenset(), frozenset(), None, 0)
+        # Each entry: the FACTs chosen, those left out, the groups that the FACTs chosen have
+        # none of, the FACTs to choose among next, which of them comes next, and those of them
+        # passed over before it. The FACTs to choose among are worked out when it is met.
+        stack: list[tuple[int, int, list[int], tuple[int, ...] | None, int, int]] = [
+            (0, 0, list(self.core_bits), None, 0, 0)
         ]
         while stack:
-            chosen, out, pick, at = stack.pop()
+            chosen, out, open_cores, pick, at, passed = stack.pop()
             if pick is None:
-                pick = self._choices(chosen, out, size)
+                pick = self._choices(chosen, out, open_cores, size)
                 if pick is None:
                     continue
                 if not pick:
-                    if chosen not in found:
-                        yield chosen
+                    if (whole := frozenset(_numbers(chosen))) not in found:
+                        yield whole
                     continue
             if at < len(pick):
-                number = pick[at]
-                stack.append((chosen, out, pick, at + 1))
-                left_out = out.union(pick[:at], self.rivals.get(number, ()))
-                stack.append((chosen | {number}, left_out, None, 0))
+                bit = 1 << pick[at]
+                stack.append((chosen, out, open_cores, pick, at + 1, passed | bit))
+                left_out = out | passed | self.rival_bits.get(pick[at], 0)
+                still_open = [core for core in open_cores if not core & bit]
+                stack.append((chosen | bit, left_out, still_open, None, 0, 0))
 
     def _choices(
-        self, chosen: frozenset[int], out: frozenset[int], size: int
+        self, chosen: int, out: int, open_cores: Sequence[int], size: int
     ) -> tuple[int, ...] | None:
         """The FACTs to choose one of next: those of the group that has the fewest left.
 
-        () where the set is whole, and None where no set of that size can follow from here.
+        ``open_cores`` are the groups that ``chosen`` has none of. () where the set is
+        whole, and None where no set of that size can follow from here.
         """
-        left = size - len(chosen)
-        open_cores = [core - out for core in self.cores if not core & chosen]
+        left = size - chosen.bit_count()
+        kept = ~out
+        cores = [core & kept for core in open_cores]
         short = [
-            (tuple(each for each in group if each not in out and each not in chosen), owed)
-            for group, number in self.groups
-            if (owed := number - len(chosen.intersection(group))) > 0
+            (group & kept & ~chosen, owed)
+            for group, number in self.group_bits
+            if (owed := number - (chosen & group).bit_count()) > 0
         ]
-        if not open_cores and not short:
+        if not cores and not short:
             return () if left == 0 else None
-        if any(not core for core in open_cores) or any(len(group) < owed for group, owed in short):
+        if not all(cores) or any(group.bit_count() < owed for group, owed in short):
             return None
         # Each FACT chosen from here on is of a group that is open: so many can follow at
         # most. And so many at least.
-        if left > len(open_cores) + sum(owed for _, owed in short):
+        if left > len(cores) + sum(owed for _, owed in short):
             return None
-        if max(_apart(open_cores), _apart(open_cores, short)) > left:
+        if max(_apart(cores), _apart(cores, short)) > left:
             return None
-        options = [tuple(sorted(core)) for core in open_cores] + [group for group, _ in short]
-        return min(options, key=len)
+        return _numbers(min([*cores, *(group for group, _ in short)], key=int.bit_count))
 
 
-def _apart(
-    cores: Sequence[frozenset[int]], groups: Sequence[tuple[tuple[int, ...], int]] = ()
-) -> int:
+def _bits(numbers: Iterable[int]) -> int:
+    """A set of numbers as the bits of a whole number: bit n is set where n is in it."""
+    bits = 0
+    for number in numbers:
+        bits |= 1 << number
+    return bits
+
+
+def _numbers(bits: int) -> tuple[int, ...]:
+    """The numbers whose bits are set, the smallest first."""
+    numbers: list[int] = []
+    while bits:
+        lowest = bits & -bits
+        numbers.append(lowest.bit_length() - 1)
+        bits ^= lowest
+    return tuple(numbers)
+
+
+def _apart(cores: Sequence[int], groups: Sequence[tuple[int, int]] = ()) -> int:
     """How many FACTs a set holds at least, with one FACT of each of ``cores`` and so many of
     each of ``groups``.
 
@@ -1720,9 +1759,11 @@ def _apart(
     shares nothing with them or with the cores counted before it: the cores are taken
     greedily, the smallest first.
     """
-    taken = set[int]().union(*(group for group, _ in groups))
-    count = sum(owed for _, owed in groups)
-    for core in sorted(cores, key=len):
+    taken = count = 0
+    for group, owed in groups:
+        taken |= group
+        count += owed
+    for core in sorted(cores, key=int.bit_count):
         if not core & taken:
             taken |= core
             count += 1
