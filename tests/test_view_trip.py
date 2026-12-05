@@ -799,6 +799,7 @@ def undone(decision: str, by: str, why: str | None = None, **said: object) -> Tr
         "ends": None,
         "ranking": None,
         "choice": None,
+        "going_ahead": None,
         **said,
     }
 
@@ -2466,6 +2467,7 @@ UNDONE: dict[str, Any] = {
     "ends": None,
     "ranking": None,
     "choice": None,
+    "going_ahead": None,
 }
 AT_EIGHT = "8:00 am (UTC-5) on Saturday 15 May 2027"
 FIFTY = {"amount": "50.00", "currency": "USD"}

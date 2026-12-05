@@ -467,6 +467,14 @@ class Ranking(TypedDict):
     ranking: list[Rank]
 
 
+class GoingAhead(TypedDict):
+    id: Id
+    going_ahead_without: Id
+    by: Id
+    at: Time
+    unranked: NotRequired[list[Id]]
+
+
 class Delivered(TypedDict):
     want: Id
     degree: int | str
@@ -585,4 +593,4 @@ class File(TypedDict):
         | DurationKnownFrom
         | CutoffKnownFrom
     ]
-    decisions: list[Lock | TripStart | TripEnd | Cap | Ranking | Choice | Undoing]
+    decisions: list[Lock | TripStart | TripEnd | Cap | Ranking | Choice | GoingAhead | Undoing]

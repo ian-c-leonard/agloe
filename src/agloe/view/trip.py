@@ -89,6 +89,7 @@ from agloe.file import (
     Complete,
     Duration,
     File,
+    GoingAhead,
     KnownFrom,
     Lock,
     Money,
@@ -143,8 +144,8 @@ _TRIP: _Shape = {
 _LOCK: _Shape = {"id": str, "option": str, "persons": list}
 _NOW: _Shape = {"record": str, "at": str}
 # A DECISION that is undone, with the one that undoes it and the reason, where one is stated.
-# What it said is one of six: a LOCK, a cap, a time at which the TRIP starts or ends, a
-# ranking, or a choice between two plans.
+# What it said is one of seven: a LOCK, a cap, a time at which the TRIP starts or ends, a
+# ranking, a choice between two plans, or going ahead without a PERSON's input.
 _UNDONE: _Shape = {
     "decision": str,
     "by": str,
@@ -155,11 +156,13 @@ _UNDONE: _Shape = {
     "ends": (str, _NONE),
     "ranking": (dict, _NONE),
     "choice": (dict, _NONE),
+    "going_ahead": (dict, _NONE),
 }
 _UNDONE_LOCK: _Shape = {"option": str, "persons": list}
 _UNDONE_CAP: _Shape = {"budget": str, "limit": dict}
 _UNDONE_RANKING: _Shape = {"person": str, "order": list}
 _UNDONE_CHOICE: _Shape = {"person": str, "chose": dict, "over": dict}
+_UNDONE_GOING_AHEAD: _Shape = {"person": str, "by": str, "at": str, "unranked": list}
 # One plan of a choice, as the PERSON saw it, and what it delivered of one WANT.
 _PLAN_SEEN: _Shape = {"options": list, "delivers": list}
 _DELIVERED: _Shape = {"want": str, "degree": int}
@@ -1293,7 +1296,9 @@ def _undone(file: File) -> list[Trip]:
     TRIP, so it is always written with its offset from UTC, as the report writes it.
     ``ranking``: the PERSON and the WANTs that a ranking ranked, place by place. ``choice``:
     the PERSON, and the plan they chose and the one they chose it over, each with its OPTIONs
-    and what it delivered of each WANT, as the choice says.
+    and what it delivered of each WANT, as the choice says. ``going_ahead``: the PERSON whose
+    input the TRIP was to go ahead without, the PERSON who decided it, the time in the words
+    of a report, with its offset from UTC, and the WANTs whose ranking it went ahead without.
     """
     clock = reports.Clock(file.zone, True)
     undone: list[Trip] = []
@@ -1306,6 +1311,7 @@ def _undone(file: File) -> list[Trip]:
             "ends": None,
             "ranking": None,
             "choice": None,
+            "going_ahead": None,
         }
         if isinstance(made, Lock):
             named = [person.id for person in file.persons if person.id in made.persons]
@@ -1324,6 +1330,13 @@ def _undone(file: File) -> list[Trip]:
                 for plan in (made.chose, made.over)
             )
             said["choice"] = {"person": made.person, "chose": chose, "over": over}
+        elif isinstance(made, GoingAhead):
+            said["going_ahead"] = {
+                "person": made.person,
+                "by": made.by,
+                "at": clock.moment(made.at),
+                "unranked": list(made.unranked),
+            }
         else:
             said["starts" if isinstance(made, TripStart) else "ends"] = clock.moment(made.at)
         undone.append({"decision": made.id, "by": each.by.id, "why": each.by.why, **said})
@@ -1466,7 +1479,9 @@ def _are_undone(
     BUDGET of the TRIP, a time in words, a ranking of WANTs of the TRIP for a PERSON of
     the TRIP, with at least one WANT in each place and each WANT once, or a choice of a PERSON
     of the TRIP between two plans, each with OPTIONs of the TRIP, each once, and WANTs of the
-    TRIP, each once, with a DEGREE OF SATISFACTION from 0 to 10.
+    TRIP, each once, with a DEGREE OF SATISFACTION from 0 to 10, or going ahead without the
+    input of a PERSON of the TRIP, decided by another, at a time in words, without their
+    ranking of WANTs of the TRIP, each once.
     """
     ids: list[object] = []
     for each in cast("list[object]", undone):
@@ -1474,14 +1489,15 @@ def _are_undone(
             return False
         said = cast("dict[str, object]", each)
         why, lock, cap, ranking = said["why"], said["lock"], said["cap"], said["ranking"]
-        choice = said["choice"]
+        choice, going_ahead = said["choice"], said["going_ahead"]
         times = [said[which] for which in ("starts", "ends") if said[which] is not None]
         if (
             not cast("str", said["decision"]).strip()
             or not cast("str", said["by"]).strip()
             # A reason is for a person to read, and a LOCK is undone only with one.
             or not (seen_as(cast("str", why)) if why is not None else lock is None)
-            or sum(what is not None for what in (lock, cap, ranking, choice, *times)) != 1
+            or sum(what is not None for what in (lock, cap, ranking, choice, going_ahead, *times))
+            != 1
             or not all(cast("str", time).strip() for time in times)
         ):
             return False
@@ -1512,6 +1528,20 @@ def _are_undone(
                 return False
         if choice is not None and not _a_choice(choice, options, persons, wants):
             return False
+        if going_ahead is not None:
+            if not _fits(going_ahead, _UNDONE_GOING_AHEAD):
+                return False
+            gone = cast("dict[str, object]", going_ahead)
+            named = _all_different(gone["unranked"])
+            if (
+                gone["person"] not in persons
+                or gone["by"] not in persons
+                or gone["person"] == gone["by"]
+                or not cast("str", gone["at"]).strip()
+                or named is None
+                or not named <= wants
+            ):
+                return False
         ids += [said["decision"], said["by"]]
     return _all_different(ids) is not None
 

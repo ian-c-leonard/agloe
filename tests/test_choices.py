@@ -739,6 +739,7 @@ def test_the_page_is_sent_each_choice_that_is_undone() -> None:
         "ends": None,
         "ranking": None,
         "choice": {"person": "sam", "chose": club, "over": both},
+        "going_ahead": None,
     }
 
     def changed(side: str = "chose", **plan: object) -> bool:

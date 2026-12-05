@@ -841,6 +841,28 @@ class Choice:
 
 
 @dataclass(frozen=True)
+class GoingAhead:
+    """A DECISION: one PERSON, ``by``, decides at the time ``at`` that the TRIP goes ahead
+    without input that another PERSON, ``person``, has not given.
+
+    ``unranked`` names the WANTs that ``person`` held and had not ranked: the TRIP goes ahead
+    without their ranking of them. Where it names none, ``person`` held no WANT: the TRIP goes
+    ahead without their saying what they want. The COMPILER never reads it, and neither
+    does the OPTIMIZER's ranking: its report lists these gaps as gone ahead without, not as
+    open, for as long as they last. ``since`` holds the ids of the rankings and choices of
+    ``person`` that hold and come after it among the FILE's DECISIONs: what they have said
+    since. Where there is one, the TRIP goes ahead without nothing.
+    """
+
+    id: str
+    person: str
+    by: str
+    at: int
+    unranked: tuple[str, ...] = ()
+    since: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Variant:
     """A VARIANT: a named what-if version of the TRIP, defined by its PINs.
 
@@ -871,7 +893,7 @@ class Undoing:
 class Undone:
     """A DECISION that is undone, with the DECISION that undoes it. Both stay in the FILE."""
 
-    decision: Decision | Ranking | Choice
+    decision: Decision | Ranking | Choice | GoingAhead
     by: Undoing
 
 
@@ -909,6 +931,9 @@ class File:
     # The OPTIONs supposed UNAVAILABLE, as ``supposing_unavailable`` gives them: in no
     # ITINERARY. The FILE holds none. They come with a question, as a VARIANT does.
     unavailable: frozenset[str] = frozenset()
+    # The DECISIONs to go ahead without a PERSON's input that hold, in the FILE's order, kept
+    # apart as the rankings are.
+    going_ahead: tuple[GoingAhead, ...] = ()
 
     @property
     def locks(self) -> tuple[Lock, ...]:
@@ -2812,12 +2837,14 @@ def load(document: object) -> File:
     rankings: list[Ranking] = []
     ranks: set[str] = set()  # the PERSONs whose WANTs a ranking that holds ranks
     choices: list[Choice] = []
+    going_ahead: list[GoingAhead] = []
+    gone_ahead: set[str] = set()  # the PERSONs whom a DECISION that holds goes ahead without
     # Each PERSON and the two sets of OPTIONs between which a choice that holds chose.
     chosen_between: set[tuple[str, frozenset[frozenset[str]]]] = set()
     undone: dict[str, Undone] = {}  # by the id of the DECISION that undoes
     capped: set[tuple[str, str]] = set()
 
-    def decided(made: Decision | Ranking | Choice) -> None:
+    def decided(made: Decision | Ranking | Choice | GoingAhead) -> None:
         """Keep a DECISION with those that hold, or with those that are undone."""
         by = undoings.get(made.id)
         if by is not None:
@@ -2826,6 +2853,8 @@ def load(document: object) -> File:
             rankings.append(made)
         elif isinstance(made, Choice):
             choices.append(made)
+        elif isinstance(made, GoingAhead):
+            going_ahead.append(made)
         else:
             decisions.append(made)
 
@@ -2888,6 +2917,25 @@ def load(document: object) -> File:
             order = tuple(tuple(rank) for rank in decision["ranking"])
             decided(Ranking(decision["id"], person, order))
             continue
+        if "going_ahead_without" in decision:
+            person, by = decision["going_ahead_without"], decision["by"]
+            known(where, person, "PERSON", person_ids)
+            known(where, by, "PERSON", person_ids)
+            if by == person:
+                problems.append(f"{where}: {by} cannot go ahead without their own input")
+            elif holds and person in gone_ahead:
+                problems.append(
+                    f"{where}: another DECISION already goes ahead without the input of {person}"
+                )
+            if holds:
+                gone_ahead.add(person)
+            for want in decision.get("unranked", []):
+                known(where, want, "WANT", want_ids)
+            at = when(where, decision["at"], counts=False)
+            if at is not None:
+                unranked = tuple(decision.get("unranked", []))
+                decided(GoingAhead(decision["id"], person, by, at, unranked))
+            continue
         if "chose" in decision:
             person = decision["person"]
             known(where, person, "PERSON", person_ids)
@@ -2932,6 +2980,19 @@ def load(document: object) -> File:
         if at is not None:
             decided(kind(decision["id"], at))
 
+    # What each PERSON has said since a DECISION went ahead without their input: their
+    # rankings and choices that hold and come after it, in the FILE's order.
+    order = {each["id"]: at for at, each in enumerate(raw["decisions"])}
+    said = sorted((order[each.id], each.person, each.id) for each in (*rankings, *choices))
+    going_ahead = [
+        replace(
+            each,
+            since=tuple(
+                id for at, person, id in said if person == each.person and at > order[each.id]
+            ),
+        )
+        for each in going_ahead
+    ]
     starts = next((each.at for each in decisions if isinstance(each, TripStart)), None)
     ends = next((each.at for each in decisions if isinstance(each, TripEnd)), None)
     if starts is not None and ends is not None and ends < starts:
@@ -2964,6 +3025,7 @@ def load(document: object) -> File:
         tuple(rankings),
         tuple(choices),
         frozenset(seen),
+        going_ahead=tuple(going_ahead),
     )
 
 

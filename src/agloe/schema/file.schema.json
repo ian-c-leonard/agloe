@@ -110,6 +110,7 @@
           { "$ref": "#/$defs/cap" },
           { "$ref": "#/$defs/ranking" },
           { "$ref": "#/$defs/choice" },
+          { "$ref": "#/$defs/going_ahead" },
           { "$ref": "#/$defs/undoing" }
         ]
       }
@@ -1221,7 +1222,7 @@
     },
     "undoing": {
       "title": "Undoing",
-      "description": "A DECISION: it undoes another DECISION of the FILE, which stays in the FILE. The COMPILER reads the FILE as if the DECISION that is undone had never been made. `undoes` names a LOCK, a time at which the TRIP starts or ends, a cap, a ranking or a choice. `why` is the reason, in words: a DECISION that undoes a LOCK states it. A FILE undoes a DECISION at most once.",
+      "description": "A DECISION: it undoes another DECISION of the FILE, which stays in the FILE. The COMPILER reads the FILE as if the DECISION that is undone had never been made. `undoes` names a LOCK, a time at which the TRIP starts or ends, a cap, a ranking, a choice or a DECISION to go ahead without a PERSON's input. `why` is the reason, in words: a DECISION that undoes a LOCK states it. A FILE undoes a DECISION at most once.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "undoes"],
@@ -1251,6 +1252,25 @@
             "uniqueItems": true,
             "items": { "$ref": "#/$defs/id" }
           }
+        }
+      }
+    },
+    "going_ahead": {
+      "title": "GoingAhead",
+      "description": "A DECISION: the PERSON `by` decides at the time `at` that the TRIP goes ahead without input that another PERSON, `going_ahead_without`, has not given. `unranked` names the WANTs that they held and had not ranked: the TRIP goes ahead without their ranking of them. Without `unranked`, they held no WANT: the TRIP goes ahead without their saying what they want. A FILE holds at most one such DECISION for a PERSON. The COMPILER never reads it, and it changes no ranking: the OPTIMIZER's report lists these gaps as gone ahead without, not as open, for as long as they last. A gap that it does not name is open, and anything the PERSON says counts as soon as it is in the FILE.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "going_ahead_without", "by", "at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "going_ahead_without": { "$ref": "#/$defs/id" },
+        "by": { "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/time" },
+        "unranked": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
         }
       }
     },
