@@ -44,7 +44,11 @@ from agloe.file import (
 from agloe.reference import Itinerary, Remaining, Where, World
 from agloe.weights import to_the_millionth
 
-_MOST_AT_ONCE = 60  # yes-or-no choices ranked in one solve: their weights must fit in 64 bits
+# The most yes-or-no choices ranked in one solve. Their weights must fit in 64 bits, and the
+# solver's linear relaxation copes badly with weights far apart: on a fortnight's trip with 59
+# OPTIONs, ranking which have somebody in them took 19 s for each plan in one solve of all 59,
+# and under a second in solves of 16.
+_MOST_AT_ONCE = 16
 _FURTHEST = 2**62  # a time further than this from the first fixed time does not fit in 64 bits
 # The most that the OPTIMIZER's SCOREs for a plan, in the model's whole numbers, can differ by,
 # added up over its PERSONs: below this, each is exact as a floating-point number too.
@@ -1629,6 +1633,7 @@ class _Search:
         self._read_the_world()
         self._count_time()
         self._choose_who_takes_part()
+        self.bounds = [self._start_bounds(index) for index in range(len(file.options))]
         for index in range(len(file.options)):
             lasts = None if self.endless[index] else self.lasts[index]
             self._keep_within_the_trip(self.start[index], lasts, self.used[index])
@@ -3589,12 +3594,17 @@ class _Search:
                 for taken in self._ends_there(self._both(nothing, when), there, start)
             ]
 
+        passes = self._passes_over(number)
         for before, earlier in enumerate(options):
             for after, later in enumerate(options):
                 if before == after or self.endless[before]:
                     continue
                 if (number, before) in self.left_out or (number, after) in self.left_out:
                     continue
+                if self._too_late(before, after):
+                    continue  # the later OPTION starts before the earlier one can end
+                if passes[before] >> after & 1:
+                    continue  # an OPTION the PERSON has to take part in lies between them
                 name = f"{person.id}: {later.id} after {earlier.id}"
                 if earlier.destination == later.origin:
                     next_ = self._goes_straight_on(name, before, after, moved, arrived)
@@ -3613,6 +3623,71 @@ class _Search:
         self.nothing.append(nothing)
         self.follows.append(follows)
         self.routes.append(between)
+
+    def _start_bounds(self, index: int) -> tuple[int | None, int | None]:
+        """The earliest and the latest that an OPTION can start where it happens, in the
+        model's time. None: no limit.
+
+        A fixed start is both. Otherwise its windows limit it, and the TRIP's start and end.
+        """
+        terms, lasts = self.terms[index], None if self.endless[index] else self.lasts[index]
+        earliest: int | None = None
+        latest: int | None = None
+        if terms.fixed_start is not None:
+            earliest = latest = terms.fixed_start
+        elif terms.windows:
+            limits = [reference.start_limits(window, lasts) for window in terms.windows]
+            held = [each for each in limits if each is not None]
+            if held and all(low is not None for low, _ in held):
+                earliest = min(low for low, _ in held if low is not None)
+            if held and all(high is not None for _, high in held):
+                latest = max(high for _, high in held if high is not None)
+        opens, closes = self.file.trip_start(), self.file.trip_end()
+        if opens is not None:
+            earliest = opens.at if earliest is None else max(earliest, opens.at)
+        if closes is not None and lasts is not None:
+            ends = closes.at - lasts
+            latest = ends if latest is None else min(latest, ends)
+        return (
+            None if earliest is None else earliest - self.zero,
+            None if latest is None else latest - self.zero,
+        )
+
+    def _passes_over(self, number: int) -> list[int]:
+        """For each OPTION, the OPTIONs that cannot come right after it on this PERSON's path,
+        as the bits of a whole number.
+
+        An OPTION that the PERSON has to take part in is on their path, as ``_have_to_take``
+        says. Where it cannot end before one OPTION starts at the latest, it comes after that
+        one. Where another OPTION cannot end before it starts at the latest, it comes before
+        that other one. So it lies between the two, and the second never comes right after
+        the first. An OPTION with no end comes before nothing.
+        """
+        count = len(self.file.options)
+        passes = [0] * count
+        for must in self.have_to.get(self.file.persons[number].id, ()):
+            later = 0  # the OPTIONs that come after this one
+            for index in range(count):
+                if index != must and (self.endless[index] or self._too_late(index, must)):
+                    later |= 1 << index
+            if not later:
+                continue
+            for index in range(count):
+                if index != must and (self.endless[must] or self._too_late(must, index)):
+                    passes[index] |= later
+        return passes
+
+    def _too_late(self, before: int, after: int) -> bool:
+        """Whether one OPTION starts too early to come after another on a PERSON's path: at
+        the latest it can, before the other can end at the earliest.
+
+        The path holds the later OPTION to start no earlier than the end of the one before
+        it, so a path with them in this order never works. It is left out of the model.
+        """
+        earliest, latest = self.bounds[before][0], self.bounds[after][1]
+        return (
+            earliest is not None and latest is not None and latest < earliest + self.lasts[before]
+        )
 
     def _take_one_of_two_apart(self, number: int) -> None:
         """This PERSON takes part in no OPTION that is apart from one they have to take part in.
