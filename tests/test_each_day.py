@@ -30,6 +30,7 @@ from tests.stories import (
     at,
     chooses,
     cutoff,
+    every,
     lasts,
     must,
     ranks,
@@ -195,6 +196,40 @@ def test_the_report_names_the_days_on_which_a_plan_delivers_nothing_of_a_like() 
     assert shape["days_without"] == [
         {"person": "jo", "want": "bed", "days": ["2027-05-15"], "rise": "100/3"}
     ]
+
+
+def test_nothing_is_asked_about_days_on_which_the_file_lists_all_that_could_deliver() -> None:
+    """Jo chose the inn and the jazz, and the FILE states every OPTION that SATISFIES a bed each
+    night. So Saturday and Sunday are nights without a bed for sure: nothing that nobody has
+    said could give Jo one, the SCORE could rise by nothing, and the report asks nothing about
+    them. Where the FILE says the same for "three nights", the boat gives no bed for sure."""
+    jazz = read(NIGHTS / "jo-chose-the-jazz.json")
+    ranked = rank(jazz)
+    assert ranked is not None and ranked.who == (("jo",), (), (), ("jo",))
+    assert days_without(jazz, ranked.who) == (
+        Without("jo", "bed", (SATURDAY, SUNDAY), Fraction(0)),
+    )
+    assert questions(jazz, ranked) == ()
+    lines = optimizer_report.as_text(jazz, ranked).split("\n")
+    assert not any(line.startswith("The question that could change") for line in lines)
+    assert (
+        "  Jo, a bed each night, none for sure, since the FILE lists all that can deliver it:"
+        " Saturday 15 May 2027 and Sunday 16 May 2027"
+    ) in lines
+    shape = optimizer_report.as_json(jazz, ranked)["first"]
+    assert isinstance(shape, dict)
+    assert shape["days_without"] == [
+        {"person": "jo", "want": "bed", "days": ["2027-05-15", "2027-05-16"], "rise": "0"}
+    ]
+    assert shape["questions"] == []
+
+    document = json.loads((NIGHTS / "three-nights.json").read_text())
+    document["facts"].append(every("bed"))
+    closed = load(document)
+    assert days_without(closed, ALL_THREE) == (Without("jo", "bed", (SATURDAY,), Fraction(0)),)
+    closed_ranked = rank(closed)
+    assert closed_ranked is not None
+    assert questions(closed, closed_ranked) == ()
 
 
 def test_the_question_that_could_change_a_score_the_most_comes_first() -> None:
