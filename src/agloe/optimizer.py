@@ -430,8 +430,9 @@ class Without:
     """The days on which a plan delivers nothing of a WANT for each day that a PERSON likes.
 
     ``days`` are those days, in their order, each as the number that ``day_of`` gives it.
-    ``rise`` is how much the PERSON's SCORE under the middle weights could rise, where the
-    plan delivered the WANT at 10 on each of them.
+    ``rise`` is how much the PERSON's SCORE under the middle weights could rise, where what
+    nobody has said yet delivered the WANT at 10 on each of them: nothing, where a FACT says
+    that the set of OPTIONs that SATISFY the WANT is COMPLETE.
     """
 
     person: str
@@ -448,7 +449,7 @@ class Question:
     ``about`` is what it asks. None asks which of the plan shown first and its rival the
     PERSON would rather have. An ``Unknown`` asks whether a FACT that nobody has stated holds,
     and ``change`` is how much the best SCORE could rise; it has no ``person``. A ``Without``
-    asks what could deliver a WANT for each day on its days.
+    asks what could deliver a WANT for each day on its days, where the SCORE could rise.
     """
 
     person: str | None
@@ -580,7 +581,9 @@ def days_without(file: File, who: Who) -> tuple[Without, ...]:
 
     It counts what the plan is sure of, as ``delivered`` does: on such a day, no OPTION that
     the PERSON takes part in counts, or a FACT states that each one that does SATISFIES the
-    WANT at 0, or nobody has said.
+    WANT at 0, or nobody has said. Where a FACT says that the set of OPTIONs that SATISFY the
+    WANT is COMPLETE, nothing that nobody has said can deliver it, so the SCORE could rise by
+    nothing.
     """
     found: list[Without] = []
     sizes = {holder.person: middle_of(holder) for holder in holders(file)}
@@ -604,6 +607,8 @@ def days_without(file: File, who: Who) -> tuple[Without, ...]:
             )
             if empty:
                 weight = sizes[person.id].get(want.id, Fraction(0))
+                if file.complete_for(want.id) is not None:
+                    weight = Fraction(0)
                 rise = weight * len(empty) / days.count
                 found.append(Without(person.id, want.id, empty, rise))
     return tuple(found)

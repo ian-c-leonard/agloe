@@ -386,7 +386,8 @@ def as_json(
     ``days_without`` gives, for each PERSON and each WANT for each day that they like, the
     days on which the plan delivers nothing of it, as it counts what it is sure of, each a date
     on the WANT's clocks: "2027-05-15", with how much the PERSON's SCORE could ``rise`` where
-    the plan delivered it at 10 on each of them.
+    what nobody has said yet delivered it at 10 on each of them, nothing where the FILE lists
+    every OPTION that SATISFIES it.
     ``best`` is the best SCORE: the highest total under the middle weights of a plan that
     works, to the millionth. ``unknowns`` lists each FACT that nobody has stated and that
     could raise it: the ``option``, the ``want``, the ``degree`` that the FACT would state, and
@@ -772,10 +773,17 @@ def _without(file: File, without: Sequence[Without]) -> list[str]:
     names = to_show(file.persons)
     wants = to_show(file.wants)
     return [
-        f"  {names[each.person]}, {wants[each.want]}, by up to {points(each.rise)}:"
-        f" {_days(each.days)}"
+        f"  {names[each.person]}, {wants[each.want]}, {_could_rise(file, each)}: {_days(each.days)}"
         for each in without
     ]
+
+
+def _could_rise(file: File, without: Without) -> str:
+    """By how much the SCORE could rise where what nobody has said delivered the WANT on those
+    days, or that nothing could, where the FILE lists every OPTION that SATISFIES it."""
+    if file.complete_for(without.want) is not None:
+        return "none for sure, since the FILE lists all that can deliver it"
+    return f"by up to {points(without.rise)}"
 
 
 def _days(days: Sequence[int]) -> str:
