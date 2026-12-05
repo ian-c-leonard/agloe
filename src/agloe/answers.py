@@ -1539,11 +1539,12 @@ class _EnoughSets:
     with an OBJECT in one of the ways that help. Those that the set cannot take then lie
     close together, and the FACTs between them are taken in few questions.
     Trying each set asks one question for each, and growing one asks as many as it takes:
-    ``_each_tried`` weighs the two. Of the sets that might be tried, one that says most comes first,
-    so that each that says less than it is ruled out with it. And a set is enough, with no
-    question asked, where the same set with a FACT that says less in one place was. A FILE
-    that leaves open what OPTIONs do with many OBJECTs has many such sets: on one test drive
-    draft, four of every five sets that were enough.
+    ``_few`` weighs the two, and before any set is grown, ``_worth_growing`` too. Of the sets
+    that might be tried, one that says most comes first, so that each that says less than it is
+    ruled out with it. And a set is enough, with no question asked, where the same set with a
+    FACT that says less in one place was. A FILE that leaves open what OPTIONs do with many
+    OBJECTs has many such sets: on one test drive draft, four of every five sets that were
+    enough.
     """
 
     def __init__(
@@ -1663,17 +1664,25 @@ class _EnoughSets:
         takes, on average so far. Before any set is grown, it is the most that it can take."""
         return self.asked // self.grown if self.grown else 2 * len(self.facts)
 
-    def _each_tried(self, count: int) -> bool:
-        """Whether so many sets of a size are each tried, and none that is not enough is grown.
+    def _worth_growing(self, enough: int, not_enough: int, left: int) -> bool:
+        """Whether to grow a set that is not enough, where each set of its size is tried and
+        no set was grown yet. ``enough`` and ``not_enough`` count the sets of that size tried
+        so far, and ``left`` those left to try.
 
-        They are where they are few. Before any set is grown, they are also no more than the
-        fewest questions that growing one can take: two for each time the FACTs are halved,
-        down to the one FACT that the set cannot take. So a FILE with hundreds of unknown
-        FACTs grows a set of one FACT before it tries each of the others, and what that took
-        counts from then on.
+        Growing a set takes two questions for each time the FACTs are halved, down to each
+        FACT that the set cannot take, and one more for each of those. The sets tried so far
+        give a guess of how many of those there are: as many of the sets left as the share
+        of the sets tried that were enough, with one more of each, and one at least. Where
+        growing would take fewer questions than trying each set left, the set is grown, and
+        what that took counts from then on. So a FILE with hundreds of unknown FACTs, few of
+        which are enough by themselves, does not try each of them alone.
         """
-        fewest = 2 * len(self.facts).bit_length()
-        return count <= self._few() and (self.grown > 0 or count <= fewest)
+        if self.grown:
+            return False
+        tried = enough + not_enough
+        cannot_take = max(1, -(-(enough + 1) * left // (tried + 1)))
+        halvings = max(1, (len(self.facts) // cannot_take).bit_length())
+        return cannot_take * (2 * halvings + 1) < left
 
     def _says_more(self, chosen: frozenset[int]) -> int:
         return sum(len(_SAYS_MORE_THAN.get(self.facts[number].what, ())) for number in chosen)
@@ -1690,6 +1699,8 @@ class _EnoughSets:
         # learned since rules out sets that it could still give, so a new search begins.
         rest: Iterator[frozenset[int]] = iter(())
         begun = -1
+        # How many sets of this size were not enough.
+        not_enough = 0
         while True:
             sets = [
                 chosen
@@ -1701,7 +1712,7 @@ class _EnoughSets:
                 if begun != known:
                     rest, begun, sets = self._hitting(size, found), known, []
                 sets += islice(rest, self._few() + 1 - len(sets))
-                every = self._each_tried(len(sets))
+                every = len(sets) <= self._few()
             if not sets:
                 return
             # A set that says most comes first.
@@ -1710,7 +1721,12 @@ class _EnoughSets:
                 found.add(chosen)
                 yield chosen
             else:
-                self._learn(chosen, grow=not every)
+                not_enough += 1
+                left = len(sets) - 1
+                grow = not every or self._worth_growing(len(found), not_enough, left)
+                self._learn(chosen, grow=grow)
+                # After a set is grown, whether the sets left are few is weighed again.
+                every = every and not grow
                 if self.none:
                     return
 

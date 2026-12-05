@@ -574,9 +574,10 @@ def test_sets_tried_a_few_at_a_time_are_each_found_once(monkeypatch: pytest.Monk
 def test_many_sets_of_one_fact_are_not_tried_one_by_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Of 64 FACTs, the first and the last are each enough. Where a set of one FACT is not
-    enough, the search grows it before it tries another: then the two are all that is left
-    to try. That asks fewer than half the questions of trying each set."""
+    """Of 64 FACTs, the first and the last are each enough. The search tries the first alone,
+    and then the others in turn. Once the sets tried so far say that growing a set would
+    take fewer questions than trying each set left, it grows one, and then the last FACT is
+    all that is left to try. That asks 41 questions, where trying each set asks 65."""
     facts = [right("tour", f"person-{number}") for number in range(64)]
     search = sets_of(facts)
     asked: list[str] = []
@@ -593,7 +594,7 @@ def test_many_sets_of_one_fact_are_not_tried_one_by_one(
     monkeypatch.setattr(search, "_bound_works", bound_works)
     assert search.fewest() == 1
     assert list(search.every_set(1)) == [(facts[0],), (facts[63],)]
-    assert len(asked) < 32
+    assert len(asked) <= 41
 
 
 def test_the_facts_a_grown_set_left_out_are_tried_last(monkeypatch: pytest.MonkeyPatch) -> None:
