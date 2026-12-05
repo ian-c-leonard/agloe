@@ -1,0 +1,65 @@
+---
+name: keep-it-open
+description: Plan a trip with a traveler in an Agloe FILE by keeping every choice open and locking only when a date or scarcity forces it. Use when an agent helps a person plan a trip with Agloe and has to choose what to find out, ask or lock next.
+---
+
+# Keep it open
+
+This is one method of planning a trip with Agloe. It is best practice, not a rule. Other methods plan for the lowest cost, or for peace of mind, and Agloe works the same whichever an agent follows. Agloe never chooses for you: it gives measures, and this method turns them into an order of what to do next.
+
+Each command below is also an MCP tool of the same name, which `agloe mcp` serves.
+
+## The idea
+
+The best trip comes from finding things out, not from deciding early. Every LOCK takes options away from the OPTIMIZER, and a LOCK made too early can rule out a better plan that nobody had found yet. So:
+
+- **Keep every choice open.** Write each option the traveler could take as an OPTION. Do not lock one just because it looks best today: `agloe optimize` already shows the best plan without a LOCK.
+- **Find things out.** The next best action is almost always to learn something: a FACT (how long it takes, whether it delivers a WANT, a price), more OPTIONs where a list is not complete, or the traveler's own preference.
+- **Lock when a date or scarcity forces it.** An OFFER that expires, a cancellation cost that rises, places that run out, or a BET: then buy or lock, and not before.
+- **Before each LOCK, ask what it rules out**, and what undoing it would cost.
+
+## The loop
+
+Repeat until the traveler is happy and nothing is forced:
+
+1. **Write down what the traveler said.** Each person, place, option, want and fact goes into the FILE as the format says (`agloe schema`). Add the starter WANTs that fit the trip (`agloe starters FILE --time-zone ZONE`), with the traveler. Never guess a FACT: leave it out, and Agloe treats it as unknown. As you write:
+   - **Ask why before you write more time somewhere.** "One more day in Kyoto" is not the want: the temples, the blossoms, the food or a rest is. Ask what the day is for, and write that. Agloe has no "time in a city", and the real want may be met without the extra travel.
+   - **What counts on each day is a WANT for each day,** such as a bed each night or the blossoms at their peak. Then four days of it count for more than two.
+   - **What the traveler rules out is a must-not,** such as "Nikko is a no". Write it, rather than taking the OPTION out of the FILE, so that the FILE says why no plan has it.
+2. **Check.** Run `agloe check FILE --json` and read the whole report:
+   - `answer`: FEASIBLE, INFEASIBLE or UNDETERMINED. An INFEASIBLE trip comes with the records that conflict, under `conflict`, and `agloe optimize` gives the fixes that take PERSONs out of LOCKs.
+   - `missing`: for an UNDETERMINED trip, what has to turn out well for it to work. Each is something to find out.
+   - `deadlines`, and the BETs under `missing`: when something changes unless someone acts, and what is at STAKE. This is the measure "decide by".
+   - `ways_left`: for each WANT, each route and each right, the ways the FILE lists, and whether a FACT says that those are all. Where nobody has said so, there may be more: look for them before you lock one.
+   - `cancelling_now`, `changing_now` and `offer_terms`: what taking back each BOOKING costs now, and what a place of each OFFER would cost to take back once bought. This is the measure "can it be undone". `no_terms_for_cancelling` names the BOOKINGs whose terms nobody has written down: find them out.
+3. **Rank.** Once the trip is FEASIBLE, run `agloe optimize FILE --json`. Under `first`:
+   - `questions`: the question whose answer could change a SCORE the most comes first. Ask the traveler, and write the answer into the FILE as their choice or their ranking.
+   - `unknowns`: each FACT that nobody has stated and that could raise the best SCORE. Find out the ones that could raise it most.
+   - `unranked` and `no_wants_yet`: a traveler who has not ranked some WANTs, or has not said what they want. The ranking assumes nothing about them until they do, so ask them. If they do not answer and the others have to move on, one of the others can decide to go ahead without it: write that DECISION, and the report lists it under `gone_ahead` until the traveler says something.
+4. **Choose the next action**, in this order:
+   1. **Something forced, soon.** A DEADLINE or a BET that falls before you can learn more. Weigh it (below), tell the traveler what it rules out and what undoing it costs, and lock or buy only with their yes.
+   2. **Something to find out.** From `missing`, from `unknowns`, and from lists in `ways_left` that nobody has said are complete. Take first what is most at stake, or what decides the most: an option that rules out a lot is worth knowing about early.
+   3. **Something to ask.** The first of `questions`, or a WANT the traveler has not ranked.
+   4. **Nothing.** Leave the trip open. Say what will force the next decision, and when.
+5. **Write the result into the FILE**, and check again.
+
+## Weighing a LOCK
+
+`agloe weigh FILE --json --option ID` works out two measures for one OPTION, with a search for each, so ask for it when a LOCK is near rather than every time:
+
+- **What it rules out.** For each PERSON who could take part in the OPTION, supposing they do: whom no plan that works then has in which OPTION, and the best SCORE left. To weigh a LOCK for several people at once, give it as `--variant` with one PIN for all of them.
+- **What hangs on it.** The best SCORE with the OPTION UNAVAILABLE, or that no plan works without it. Without an option, a route or the ways to deliver a WANT, the trip may not work at all: then it is upstream of everything else, and its scarcity matters most.
+
+`agloe weigh FILE --json` weighs every OPTION, every WANT's ways and every route. It can take half a minute on a trip with forty options. Read it across the options of one open part, such as the flights home: the option that rules out the most narrows the trip the most, and the one on which the most hangs is the one to protect.
+
+Both measures need a plan that works in the worst case. While the trip is UNDETERMINED, find out what `missing` asks first.
+
+To show the traveler a LOCK before they say yes, ask `agloe optimize FILE --variant VARIANT`: it shows the plan with the LOCK beside the plan without it. A VARIANT comes with the question and is never written in the FILE.
+
+## Talking with the traveler
+
+- A LOCK is the traveler's DECISION. Ask before writing one, and say what it rules out, what undoing it costs, and what forces it now.
+- Keep questions to one at a time, with the options and what each means for them.
+- Say what you left open and why: "I have not booked the Kyoto hotel. Three are still free to cancel until 1 March, and nothing forces a choice before then."
+- Before you say that a choice is still open, look again at what keeps it open. A booking for one order of the cities may leave the other order needing a place that is running out. When that place is gone, write it as UNAVAILABLE and check: if it settles the choice, tell the traveler so. To keep both orders open, hold both while both can still be cancelled for free.
+- Agloe judges nothing. When the measures disagree, such as a cheap fare that cannot be undone and a dearer one that can, put both in front of the traveler.

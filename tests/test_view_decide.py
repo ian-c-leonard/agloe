@@ -88,6 +88,15 @@ def decided(view: View, revision: int, decision: object) -> tuple[int, Said | No
     return status, said
 
 
+def until_free(view: View) -> None:
+    """Wait until the view has a place free for one more request, and leave it free."""
+    deadline = time.monotonic() + 10
+    while not view.in_hand.acquire(blocking=False):
+        assert time.monotonic() < deadline, "no place came free"
+        time.sleep(0.01)
+    view.in_hand.release()
+
+
 def beside(path: Path) -> list[str]:
     return sorted(each.name for each in path.parent.iterdir())
 
@@ -813,6 +822,9 @@ def test_the_view_has_a_few_requests_in_hand_at_a_time_and_no_more(
         monkeypatch.setattr(serve, "with_the_decision", and_looks)
         monkeypatch.setattr(serve._Asked, "_answer", and_looks_too)  # pyright: ignore[reportPrivateUsage]
         assert decided(view, 1, {"lock": "dinner", "persons": ["alex"]})[0] == 422
+        # The view lets go of a request just after it has sent the answer, so the answer
+        # can come before the place is free again.
+        until_free(view)
         assert decided(view, 1, LOCK) == (200, {"id": "lock-blue-line"})
         assert free == [("making", False), ("answering", False)] * 2
         for _ in range(serve.AT_ONCE - 1):
