@@ -82,6 +82,13 @@ from agloe.reference import (
     worst_case,
 )
 
+# The most records that the search for a conflict takes out with one question. Each question
+# that such a run fails costs a search for a plan that works, which grows hard with many
+# records out. On a fortnight's trip with two flights out LOCKed for one PERSON, runs of up
+# to 16 made the search five times as fast as one record at a time; on FILEs where most
+# questions are answered without the solver, they cost a second or two more.
+_LONGEST_RUN = 16
+
 
 class Answer(Enum):
     FEASIBLE = "FEASIBLE"
@@ -1315,8 +1322,13 @@ def _conflict(whole: Remaining, can_work: CanWork) -> tuple[tuple[str, ...], boo
     something still can once one more record is out. It need not be the same ITINERARY, nor
     the same best case.
 
-    The records are tried one at a time, in the FILE's order. A record goes where the TRIP
-    stays INFEASIBLE without it, and it stays out for the questions that follow.
+    The records are tried in the FILE's order. A record goes where the TRIP stays INFEASIBLE
+    without it, and it stays out for the questions that follow. Most records go, so they are
+    tried in runs. Where the TRIP stays INFEASIBLE without a whole run, it stays so without
+    each record of the run in turn, so each record goes, as it would one at a time. The next
+    run is then twice as long, up to ``_LONGEST_RUN``. Where something works without a run,
+    a run half as long is tried, down to one record, which then stays. So the set is the one
+    that trying the records one at a time gives.
 
     The BUDGETs stay as the FILE lists them throughout. The last test takes them all out at
     once: then nobody knows who pays for anybody, and the best case has a BUDGET for each
@@ -1326,10 +1338,20 @@ def _conflict(whole: Remaining, can_work: CanWork) -> tuple[tuple[str, ...], boo
     needs no test: the cap is about its BUDGET.
     """
     file, kept = whole.file, whole
-    for record in _records(file):
-        smaller = kept.without(record)
+    records = _records(file)
+    start, length = 0, 1
+    while start < len(records):
+        run = records[start : start + length]
+        smaller = kept
+        for record in run:
+            smaller = smaller.without(record)
         if not can_work(smaller):
-            kept = smaller
+            kept, start = smaller, start + len(run)
+            length = min(length * 2, _LONGEST_RUN)
+        elif length == 1:
+            start += 1  # something works without this record, so it stays
+        else:
+            length //= 2
     priced = any(
         isinstance(fact, Offer) and fact.price is not None and fact.price.amount
         for fact in kept.file.facts
