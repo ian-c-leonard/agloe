@@ -3590,6 +3590,7 @@ class _Search:
                 for taken in self._ends_there(self._both(nothing, when), there, start)
             ]
 
+        passes = self._passes_over(number)
         for before, earlier in enumerate(options):
             for after, later in enumerate(options):
                 if before == after or self.endless[before]:
@@ -3598,6 +3599,8 @@ class _Search:
                     continue
                 if self._too_late(before, after):
                     continue  # the later OPTION starts before the earlier one can end
+                if passes[before] >> after & 1:
+                    continue  # an OPTION the PERSON has to take part in lies between them
                 name = f"{person.id}: {later.id} after {earlier.id}"
                 if earlier.destination == later.origin:
                     next_ = self._goes_straight_on(name, before, after, moved, arrived)
@@ -3645,6 +3648,30 @@ class _Search:
             None if earliest is None else earliest - self.zero,
             None if latest is None else latest - self.zero,
         )
+
+    def _passes_over(self, number: int) -> list[int]:
+        """For each OPTION, the OPTIONs that cannot come right after it on this PERSON's path,
+        as the bits of a whole number.
+
+        An OPTION that the PERSON has to take part in is on their path, as ``_have_to_take``
+        says. Where it cannot end before one OPTION starts at the latest, it comes after that
+        one. Where another OPTION cannot end before it starts at the latest, it comes before
+        that other one. So it lies between the two, and the second never comes right after
+        the first. An OPTION with no end comes before nothing.
+        """
+        count = len(self.file.options)
+        passes = [0] * count
+        for must in self.have_to.get(self.file.persons[number].id, ()):
+            later = 0  # the OPTIONs that come after this one
+            for index in range(count):
+                if index != must and (self.endless[index] or self._too_late(index, must)):
+                    later |= 1 << index
+            if not later:
+                continue
+            for index in range(count):
+                if index != must and (self.endless[must] or self._too_late(must, index)):
+                    passes[index] |= later
+        return passes
 
     def _too_late(self, before: int, after: int) -> bool:
         """Whether one OPTION starts too early to come after another on a PERSON's path: at
