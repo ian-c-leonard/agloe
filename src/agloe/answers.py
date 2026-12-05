@@ -694,6 +694,7 @@ def check(
     works: Works = any_works,
     can_work: CanWork = can_work,
     longest_run: int = 1,
+    again: Works | None = None,
 ) -> Report:
     """The answer for this TRIP, with its evidence.
 
@@ -702,9 +703,13 @@ def check(
     and the evidence are worked out here in either case, from what the search says: the
     ITINERARY that the rule puts first in a world, whether any ITINERARY works in a world,
     and whether any works in some best case of what is left of a FILE. ``longest_run`` is
-    for the search for a conflict, as ``_conflict`` says.
+    for the search for a conflict, as ``_conflict`` says. ``again`` says, with no search,
+    whether a plan that the search found before works in a world: True only where one does.
+    The search for the longest a length can be uses it, as ``_first_failing`` says.
     """
-    *_, report = reports(file, shown, works, can_work, ahead=False, longest_run=longest_run)
+    *_, report = reports(
+        file, shown, works, can_work, ahead=False, longest_run=longest_run, again=again
+    )
     if not isinstance(report, Report):
         raise AssertionError("a check ended with no Report")
     return report
@@ -717,6 +722,7 @@ def reports(
     can_work: CanWork = can_work,
     ahead: bool = True,
     longest_run: int = 1,
+    again: Works | None = None,
 ) -> Iterator[Answer | Report]:
     """The answer as soon as it is proved, and then the Report that ``check`` gives.
 
@@ -724,12 +730,12 @@ def reports(
     each VARIANT asked about, from the same search: the TRIP with each PIN of the VARIANT as
     one more LOCK. One VARIANT plays no part in another's check, or in the TRIP's.
     """
-    for found in _on_the_trip(file, shown, works, can_work, ahead, longest_run):
+    for found in _on_the_trip(file, shown, works, can_work, ahead, longest_run, again):
         if isinstance(found, Report) and file.variants:
             supposed = [
                 Supposed(
                     variant.id,
-                    check(file.supposing(variant), shown, works, can_work, longest_run),
+                    check(file.supposing(variant), shown, works, can_work, longest_run, again),
                 )
                 for variant in file.variants
             ]
@@ -738,7 +744,13 @@ def reports(
 
 
 def _on_the_trip(
-    file: File, shown: Shown, works: Works, can_work: CanWork, ahead: bool, longest_run: int
+    file: File,
+    shown: Shown,
+    works: Works,
+    can_work: CanWork,
+    ahead: bool,
+    longest_run: int,
+    again: Works | None,
 ) -> Iterator[Answer | Report]:
     """The answer about the TRIP as soon as it is proved, and then its Report.
 
@@ -814,13 +826,13 @@ def _on_the_trip(
     if ahead:
         yield Answer.UNDETERMINED
     if file.now() is None and file.dated_offers():
-        cases = _by_stretch(file, works, shown, can_work)
+        cases = _by_stretch(file, works, shown, can_work, again)
         missing = tuple(some for some, _, _ in cases)
         before = tuple(until for _, _, until in cases)
         plans = tuple(plan for _, plan, _ in cases if plan is not None)
         yield Report(Answer.UNDETERMINED, missing=missing, plans=plans, before=before)
         return
-    missing = _missing(file, works, shown)
+    missing = _missing(file, works, shown, again)
     plans = tuple(_plan(file, some, shown) for some in missing) if file.caps else ()
     yield Report(Answer.UNDETERMINED, missing=missing, plans=plans)
 
@@ -839,7 +851,7 @@ def as_seen(file: File, before: int | None) -> File:
 
 
 def _by_stretch(
-    file: File, works: Works, shown: Shown, can_work: CanWork
+    file: File, works: Works, shown: Shown, can_work: CanWork, again: Works | None = None
 ) -> list[tuple[tuple[Missing, ...], Plan | None, int | None]]:
     """The cases of a TRIP whose FILE states no time now, each with the time it holds until.
 
@@ -888,7 +900,7 @@ def _by_stretch(
             break
         if not can_work(Remaining(seen)):
             continue
-        for some in _missing(seen, works, shown):
+        for some in _missing(seen, works, shown, again):
             plan = _plan(seen, some, shown) if file.caps else None
             place = listed.get((some, plan))
             turns_on_the_time = any(needed.bets for needed in some)
@@ -1400,7 +1412,9 @@ def _records(file: File) -> list[str]:
     return [*(fact.id for fact in file.facts), *wants, *(each.id for each in file.decisions)]
 
 
-def _missing(file: File, works: Works, shown: Shown) -> tuple[tuple[Missing, ...], ...]:
+def _missing(
+    file: File, works: Works, shown: Shown, again: Works | None = None
+) -> tuple[tuple[Missing, ...], ...]:
     """The sets of unknown FACTs that would be enough if they turned out well.
 
     Each set makes the TRIP FEASIBLE with every other unknown FACT at its worst. A set of one
@@ -1479,11 +1493,11 @@ def _missing(file: File, works: Works, shown: Shown) -> tuple[tuple[Missing, ...
                         tuple(
                             Missing(
                                 u,
-                                limit := _limit(file, u, works) if alone else None,
+                                limit := _limit(file, u, works, again) if alone else None,
                                 bought,
                                 _most_required(file, u, works) if alone else None,
                                 _to_bring(file, some, u, shown),
-                                _bets(file, u, limit, works, shown),
+                                _bets(file, u, limit, works, shown, again),
                             )
                             for u, bought in zip(some, _bought(file, some, shown), strict=True)
                         )
@@ -2327,10 +2341,11 @@ def _most_required(file: File, unknown: Unknown, works: Works) -> str | None:
     return "one" if works(file, with_one_required(file, unknown)) else "none"
 
 
-def _limit(file: File, unknown: Unknown, works: Works) -> int | None:
+def _limit(file: File, unknown: Unknown, works: Works, again: Works | None = None) -> int | None:
     """The most seconds this one unknown can be for the TRIP to work.
 
     None for an unknown that is not a length of time, and None when any length would do.
+    ``again`` is as ``check`` says.
     """
     no_length = ("start", "satisfies", "does not satisfy", "another option")
     no_length += ("requirement", "has", "does not require", "does not refuse", "keeps")
@@ -2347,32 +2362,79 @@ def _limit(file: File, unknown: Unknown, works: Works) -> int | None:
     beyond = _beyond(file)
     if enough(beyond):
         return None
-    return _first_failing(enough, 0, beyond) - 1
+    return _first_failing(enough, 0, beyond, _known_at(file, unknown, again)) - 1
 
 
-def _first_failing(holds: Callable[[int], bool], under: int, over: int) -> int:
+def _known_at(file: File, unknown: Unknown, again: Works | None) -> Callable[[int], bool] | None:
+    """Whether, with no search, a plan found before works where one unknown length of time is
+    so many seconds and every other unknown FACT is at its worst. None without ``again``."""
+    if again is None:
+        return None
+    return lambda seconds: again(file, with_this_long(file, unknown, seconds))
+
+
+def _first_failing(
+    holds: Callable[[int], bool],
+    under: int,
+    over: int,
+    known: Callable[[int], bool] | None = None,
+) -> int:
     """The fewest seconds above ``under``, and up to ``over``, at which ``holds`` fails.
 
     ``holds`` fails at ``over``, and wherever it fails it fails at every longer length. It is
-    not asked at ``under``. The search first halves the whole minutes between the two. Then
-    it asks one second past the longest length left that holds: where that fails, it is the
-    answer. So it is where the TRIP works up to a whole minute and no further. Otherwise the
-    search halves the seconds left. The answer is the one that halving the seconds gives,
-    and where the TRIP works up to a whole minute, it takes four or five questions fewer.
+    not asked at ``under``. ``known`` says, with no search, that ``holds`` holds at a length:
+    where it is True, so is ``holds``. Where it is False, nothing is known.
+
+    The search first halves the whole minutes between the two. Then it asks one second past
+    the longest length left that holds: where that fails, it is the answer. So it is where
+    the TRIP works up to a whole minute and no further. Otherwise the search halves the
+    seconds left. The answer is the one that halving the seconds gives, and where the TRIP
+    works up to a whole minute, it takes four or five questions fewer.
+
+    With ``known``, before each question, it is asked about one second past the longest
+    length that holds so far. Where it is True, the search halves the lengths up to ``over``
+    by ``known`` alone, and asks one second past the longest length that ``known`` says
+    holds. Where that fails, it is the answer. Where ``known`` is False there before the
+    first question, the first question is about that length, so that a plan that works
+    there comes to be known. So where ``known`` knows of a plan that works up to the limit,
+    or comes to know one from the first question, the search asks one or two questions.
     """
-    while (high := (over - 1) // _MINUTE) >= (low := under // _MINUTE + 1):
-        middle = (low + high) // 2 * _MINUTE
-        under, over = (middle, over) if holds(middle) else (under, middle)
-    if over - under > 1 and not holds(under + 1):
-        return under + 1
+    # Whether a question was asked: with ``known``, the first one is at the shortest length.
+    started = known is None
+    one_past = False  # whether one second past the longest whole minute that holds was asked
     while over - under > 1:
-        middle = (under + over) // 2
+        if known is not None and known(under + 1):
+            low, high = under + 1, over
+            while high - low > 1:
+                middle = (low + high) // 2
+                low, high = (middle, high) if known(middle) else (low, middle)
+            if low + 1 == over or not holds(low + 1):
+                return low + 1
+            under, started = low + 1, True
+            continue
+        low, high = under // _MINUTE + 1, (over - 1) // _MINUTE
+        if not started:
+            started, middle = True, under + 1
+        elif high >= low:
+            middle = (low + high) // 2 * _MINUTE
+        elif not one_past:
+            one_past = True
+            if not holds(under + 1):
+                return under + 1
+            continue
+        else:
+            middle = (under + over) // 2
         under, over = (middle, over) if holds(middle) else (under, middle)
     return over
 
 
 def _bets(
-    file: File, unknown: Unknown, limit: int | None, works: Works, shown: Shown
+    file: File,
+    unknown: Unknown,
+    limit: int | None,
+    works: Works,
+    shown: Shown,
+    again: Works | None = None,
 ) -> tuple[Bet, ...]:
     """Each place of the plan at the limit of a length of time that is a BET, or might be.
 
@@ -2445,7 +2507,7 @@ def _bets(
                 if (ends := expires.get(each.by)) is not None and ends <= moment
             ]
             later = _once_bought(file, by_then, moment)
-            clash = _clash(later, unknown, limit, beyond, cover.option, cover.person, works)
+            clash = _clash(later, unknown, limit, beyond, cover.option, cover.person, works, again)
             if clash is not None:
                 over, asked = clash
                 record, whose = asked or (None, None)
@@ -2540,7 +2602,14 @@ def asking(
 
 
 def _clash(
-    file: File, unknown: Unknown, limit: int, beyond: int, option: str, person: str, works: Works
+    file: File,
+    unknown: Unknown,
+    limit: int,
+    beyond: int,
+    option: str,
+    person: str,
+    works: Works,
+    again: Works | None = None,
 ) -> tuple[int, tuple[str, str] | None] | None:
     """The longest length at which a place does not clash yet, and what it clashes with then.
 
@@ -2565,6 +2634,7 @@ def _clash(
     length, "at all" comes first, and then the first thing in the order of ``asked_of``.
     A thing is asked only up to the length of the clash found so far: a later one counts
     only where it starts sooner. None: nothing clashes, however long the length is.
+    ``again`` is as ``check`` says.
     """
 
     def holds(kept: tuple[tuple[str, str], ...], seconds: int, with_it: bool = True) -> bool:
@@ -2572,10 +2642,16 @@ def _clash(
         return works(left, with_this_long(left, unknown, seconds))
 
     def fails_from(kept: tuple[tuple[str, str], ...], most: int) -> int | None:
-        """The fewest seconds, over the limit and up to ``most``, at which this fails."""
+        """The fewest seconds, over the limit and up to ``most``, at which this fails.
+
+        One second past the limit is asked first: a clash most often starts there.
+        """
+        if not holds(kept, limit + 1):
+            return limit + 1
         if holds(kept, most):
             return None
-        return _first_failing(lambda seconds: holds(kept, seconds), limit, most)
+        known = _known_at(asking(file, kept, (option, person)), unknown, again)
+        return _first_failing(lambda seconds: holds(kept, seconds), limit + 1, most, known)
 
     found: tuple[int, tuple[str, str] | None] | None = None
     at_all = fails_from((), beyond)

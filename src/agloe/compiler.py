@@ -135,6 +135,7 @@ def reports(file: File, ahead: bool = True) -> Iterator[Answer | Report]:
             lambda left: can_work(left, asked),
             ahead,
             longest_run=_LONGEST_RUN,
+            again=lambda left, world: _works_again(left, world, asked),
         ):
             given.append(report)
             yield report
@@ -203,9 +204,7 @@ def works(
     With ``only``, whether one with these PERSONs in these OPTIONs, and nobody else, works.
     """
     world = _with_the_ways_that_can_start(file, world)
-    if reference.passed_by_the_bookings(file, world):
-        return False
-    if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
+    if _ruled_out(file, world):
         return False
     if asked is not None and only is None and asked.works_again(file, world):
         return True
@@ -221,6 +220,22 @@ def works(
                 asked.keep(file, world, choice)
             return True
         refused.append((choice[1], choice[5], search.turned_out, None, frozenset()))
+
+
+def _works_again(file: File, world: World, asked: _Asked) -> bool:
+    """Whether a choice that ``asked`` kept works in this world, by the rules.
+
+    The solver is not asked. False says only that no choice kept works.
+    """
+    world = _with_the_ways_that_can_start(file, world)
+    return not _ruled_out(file, world) and asked.works_again(file, world)
+
+
+def _ruled_out(file: File, world: World) -> bool:
+    """Whether something rules out every ITINERARY of this world before any search."""
+    if reference.passed_by_the_bookings(file, world):
+        return True
+    return _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world)
 
 
 def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
@@ -1464,9 +1479,11 @@ class _Asked:
     asks the solver about a world with the same WAYs, the reference checker tries each
     choice kept there: the same PERSONs in each OPTION, in the same orders, by the same WAYs,
     at the times of this world. That is one ITINERARY to check, as for a choice the solver
-    has just made. Where it works, an ITINERARY works, and nothing is asked. Only so many are
-    kept: ``_MOST_KEPT``. ``among`` names the OPTIONs and PERSONs of the FILE they are
-    choices of, and a FILE with others starts the list over.
+    has just made. Where it works, an ITINERARY works, and nothing is asked. The search for
+    the longest a length can be tries them at lengths it has not asked about: see
+    ``answers._first_failing``. Only so many are kept: ``_MOST_KEPT``. ``among`` names the
+    OPTIONs and PERSONs of the FILE they are choices of, and a FILE with others starts the
+    list over.
     """
 
     def __init__(self) -> None:
