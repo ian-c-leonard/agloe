@@ -336,7 +336,8 @@ def taking_part(file: File) -> frozenset[tuple[str, str]]:
             left = [pair for pair in sorted(every - found) if pair not in search.left_out]
             if not left:
                 break
-            answer = search.best(-sum(search.takes[number][index] for number, index in left))
+            gained = -sum(search.takes[number][index] for number, index in left)
+            answer = search.best(gained, probing=False)
             if answer is None or answer[1] == 0:
                 break
             choice = answer[0]
@@ -1496,7 +1497,9 @@ def _checked(
     return itinerary
 
 
-def _solver(relax: bool = True, least: bool = False, cuts: bool = True) -> cp_model.CpSolver:
+def _solver(
+    relax: bool = True, least: bool = False, cuts: bool = True, probing: bool = True
+) -> cp_model.CpSolver:
     """A solver set up to give the same result every time.
 
     ``relax`` keeps its linear relaxation, which it needs to prove a best value in good
@@ -1520,6 +1523,13 @@ def _solver(relax: bool = True, least: bool = False, cuts: bool = True) -> cp_mo
     fortnight's trip each such question took 2 to 11 s with the cuts and under a second
     without them.
 
+    ``probing`` False makes the solver's first pass over the model, which tries out values
+    of its yes-or-no choices before the search, lighter. It is for the questions that
+    ``taking_part`` asks, many of them about one large model, each with little to search:
+    on a fortnight's trip the full pass took over half of each, and the lighter one halved
+    most of them. Elsewhere the full pass can pay for itself: the lighter one for every
+    question made some calls twice as slow.
+
     Its simplification step is switched off. In OR-Tools 9.15 that step reported that nothing
     works for a model that had an answer. A wrong "nothing works" is the one mistake nothing
     else here would catch, since a choice the solver finds is always checked by the rules.
@@ -1537,6 +1547,8 @@ def _solver(relax: bool = True, least: bool = False, cuts: bool = True) -> cp_mo
     solver.parameters.linearization_level = 2 if least else 1 if relax else 0
     if not cuts:
         solver.parameters.cut_level = 0
+    if not probing:
+        solver.parameters.cp_model_probing_level = 1
     return solver
 
 
@@ -4051,9 +4063,12 @@ class _Search:
         )
         return self._found(solver, status)
 
-    def _solve(self, relax: bool = True, cuts: bool = True) -> tuple[cp_model.CpSolver, object]:
-        """The solver's answer for the model as it stands. ``cuts`` is as ``_solver`` has it."""
-        solver = _solver(relax, least=self.model.has_objective(), cuts=cuts)
+    def _solve(
+        self, relax: bool = True, cuts: bool = True, probing: bool = True
+    ) -> tuple[cp_model.CpSolver, object]:
+        """The solver's answer for the model as it stands. ``cuts`` and ``probing`` are as
+        ``_solver`` has them."""
+        solver = _solver(relax, least=self.model.has_objective(), cuts=cuts, probing=probing)
         status = solver.solve(self.model)
         if status == cp_model.MODEL_INVALID:
             why = self.model.validate()
@@ -4165,7 +4180,7 @@ class _Search:
         return self._who(orders), tuple(orders), None, None, None, frozenset(chosen - attended)
 
     def best(
-        self, amount: cp_model.LinearExprT, floor: int | None = None
+        self, amount: cp_model.LinearExprT, floor: int | None = None, probing: bool = True
     ) -> tuple[_Choice, int] | None:
         """A choice that makes this amount least, with the amount, or None where none works.
 
@@ -4174,18 +4189,18 @@ class _Search:
         choice makes it least, and the solver finds one faster than it finds a least value.
         On a fortnight's trip, a plan that no rival beats took a second to find this way and
         up to nine seconds as a least value. Only where there is no such choice is the least
-        asked for.
+        asked for. ``probing`` is as ``_solver`` has it.
         """
         if floor is not None:
             there = self.model.new_bool_var("at the floor")
             _when(self.model.add(amount == floor), there)
             self.model.add_assumption(there)
-            solver, status = self._solve()
+            solver, status = self._solve(probing=probing)
             self.model.clear_assumptions()
             if status != cp_model.INFEASIBLE:
                 return self._found(solver, status), floor
         self.model.minimize(amount)
-        solver, status = self._solve()
+        solver, status = self._solve(probing=probing)
         self.model.clear_objective()
         if status == cp_model.INFEASIBLE:
             return None
