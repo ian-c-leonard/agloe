@@ -1,7 +1,7 @@
 """OFFERs: a right that can still be bought counts, and a plan that takes one gets a WARNING."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from decimal import Decimal
 from itertools import combinations
 from pathlib import Path
@@ -569,6 +569,25 @@ def test_sets_tried_a_few_at_a_time_are_each_found_once(monkeypatch: pytest.Monk
         found = list(search._enough_sets(size))  # pyright: ignore[reportPrivateUsage]
         assert len(found) == len(set(found))
         assert set(found) == enough
+
+
+def test_the_facts_a_grown_set_left_out_are_tried_last(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The first and the last of 64 FACTs each make something work, so a set grown leaves
+    both out. When the next set is grown, those two come last and side by side, and
+    growing it asks fewer questions. It leaves out the same two.
+    """
+    facts = [right("tour", f"person-{number}") for number in range(64)]
+    search = sets_of(facts)
+
+    def bound_works(chosen: Iterable[int]) -> bool:
+        return bool({0, 63}.intersection(chosen))
+
+    monkeypatch.setattr(search, "_bound_works", bound_works)
+    search._learn(frozenset({10}), grow=True)  # pyright: ignore[reportPrivateUsage]
+    first = search.asked
+    search._learn(frozenset({20}), grow=True)  # pyright: ignore[reportPrivateUsage]
+    assert search.cores == [frozenset({0, 63})] * 2
+    assert search.asked - first < first
 
 
 def test_a_fact_that_says_another_thing_than_one_held_is_never_taken() -> None:

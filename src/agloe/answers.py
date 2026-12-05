@@ -1512,6 +1512,11 @@ class _EnoughSets:
     first grown, one FACT after another, while nothing works in the upper bound where all of
     them turn out well, and as far as it will go: ``as_well_as``. No set within it is
     enough. The FACTs it could not take are a smaller group, which rules out many more sets.
+    The FACTs that sets grown before could not take are most often the ones that the next
+    set cannot take either, those of the last groups most of all. So the FACTs are taken in
+    an order: first those that no set grown before left out, then the others, those left
+    out longest ago first. Those that the set cannot take then lie close together at the
+    end, and the FACTs before them are taken in few questions.
     Trying each set asks one question for each, and growing one asks as many as it takes:
     ``_few`` weighs the two. Of the sets that might be tried, one that says most comes first,
     so that each that says less than it is ruled out with it.
@@ -1565,6 +1570,9 @@ class _EnoughSets:
         self.rival_bits = {number: _bits(rivals) for number, rivals in self.rivals.items()}
         # How often a set was grown, and how many questions about the upper bound that took.
         self.grown = self.asked = 0
+        # For each FACT that a set grown could not take, how many sets were grown by the
+        # last time.
+        self.left_out: dict[int, int] = {}
         # Each group of FACTs that every set that is enough holds one of, also as bits.
         self.cores: list[frozenset[int]] = []
         self.core_bits: list[int] = []
@@ -1589,8 +1597,10 @@ class _EnoughSets:
         """
         grown = set(chosen)
         # Halves at a time: a half that keeps nothing working is taken whole, and a half
-        # that makes something work is split, down to the single FACTs that do.
-        to_try = [[number for number in range(len(self.facts)) if number not in grown]]
+        # that makes something work is split, down to the single FACTs that do. The FACTs
+        # that sets grown before left out come last, those left out last the latest.
+        others = (number for number in range(len(self.facts)) if number not in grown)
+        to_try = [sorted(others, key=lambda number: self.left_out.get(number, 0))]
         self.grown += grow
         while grow and to_try:
             part = to_try.pop()
@@ -1602,6 +1612,8 @@ class _EnoughSets:
                 to_try += [part[half:], part[:half]]
         weaker = frozenset[int]().union(*(self.weaker[number] for number in grown))
         self._add_core(frozenset(range(len(self.facts))) - grown - weaker)
+        if grow:
+            self.left_out.update((number, self.grown) for number in self.cores[-1])
 
     def _add_core(self, core: frozenset[int]) -> None:
         """Keep a group of FACTs that every set that is enough holds one of."""
