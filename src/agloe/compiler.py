@@ -44,7 +44,11 @@ from agloe.file import (
 from agloe.reference import Itinerary, Remaining, Where, World
 from agloe.weights import to_the_millionth
 
-_MOST_AT_ONCE = 60  # yes-or-no choices ranked in one solve: their weights must fit in 64 bits
+# The most yes-or-no choices ranked in one solve. Their weights must fit in 64 bits, and the
+# solver's linear relaxation copes badly with weights far apart: on a fortnight's trip with 59
+# OPTIONs, ranking which have somebody in them took 19 s for each plan in one solve of all 59,
+# and under a second in solves of 16.
+_MOST_AT_ONCE = 16
 _FURTHEST = 2**62  # a time further than this from the first fixed time does not fit in 64 bits
 # The most that the OPTIMIZER's SCOREs for a plan, in the model's whole numbers, can differ by,
 # added up over its PERSONs: below this, each is exact as a floating-point number too.
