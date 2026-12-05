@@ -29,6 +29,8 @@ from hashlib import sha256
 from heapq import heappop, heappush
 from itertools import combinations, pairwise, permutations, product
 from math import ceil, floor, inf, lcm
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from ortools.sat.python import cp_model
 
@@ -1453,10 +1455,24 @@ def _plan(search: _Search, asked: _Asked | None) -> _Choice | None:
     """
     if asked is None:
         return search.any()
-    key = sha256(str(search.model.proto).encode()).digest()
+    key = _digest(search.model)
     if key not in asked:
         asked[key] = search.ask()
     return search.read(*asked[key])
+
+
+def _digest(model: cp_model.CpModel) -> bytes:
+    """A digest of what the model says: the same for two models only where they say the same.
+
+    It is the digest of the model as the solver's library writes it out in its own binary
+    form, which takes a tenth of the time of writing it as text. The library writes that
+    form only into a file.
+    """
+    with TemporaryDirectory() as folder:
+        written = Path(folder) / "model.pb"
+        if not model.export_to_file(str(written)):
+            raise AssertionError("the solver's library could not write out a model")
+        return sha256(written.read_bytes()).digest()
 
 
 def _checked(
