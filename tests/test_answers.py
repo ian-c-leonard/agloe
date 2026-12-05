@@ -1338,3 +1338,52 @@ def test_the_longest_a_length_can_be_is_found_by_whole_minutes_first() -> None:
     found, asked, halved = search(0, fortnight, 12000)
     assert found == 12001
     assert len(asked) <= halved - 4
+
+
+def test_a_length_search_that_knows_of_plans_asks_one_second_past_them() -> None:
+    """Where the search for the length at which a TRIP stops working knows, with no question,
+    that some lengths work, it finds what it finds without that. Where it knows of a plan
+    that works up to the limit, it asks one question, and that question fails."""
+
+    def search(rng: Random, under: int, over: int, works_up_to: int) -> tuple[int, list[int]]:
+        """The first length that fails, and the lengths asked. Each length that works comes
+        with a plan that works up to some longer length, and the search knows of those."""
+        reaches: list[int] = []
+        asked: list[int] = []
+
+        def holds(seconds: int) -> bool:
+            asked.append(seconds)
+            if seconds > works_up_to:
+                return False
+            reaches.append(rng.randrange(seconds, works_up_to + 1))
+            return True
+
+        def known(seconds: int) -> bool:
+            # A plan found before is not always tried.
+            return any(seconds <= reach for reach in reaches) and rng.random() < 0.9
+
+        found = answers._first_failing(holds, under, over, known)  # pyright: ignore[reportPrivateUsage]
+        return found, asked
+
+    rng = Random(24)
+    fortnight = 14 * 24 * 3600
+    for _ in range(2000):
+        under = rng.randrange(0, 3600)
+        over = under + rng.randrange(1, fortnight)
+        works_up_to = rng.randrange(under, over)
+        found, asked = search(rng, under, over, works_up_to)
+        assert found == works_up_to + 1
+        assert all(under < seconds <= over for seconds in asked)
+    # A TRIP of a fortnight that works with three hours and twenty minutes, and no more, and
+    # a plan found before that works with that long.
+    asked: list[int] = []
+
+    def works_up_to_the_limit(seconds: int) -> bool:
+        asked.append(seconds)
+        return seconds <= 12000
+
+    found = answers._first_failing(  # pyright: ignore[reportPrivateUsage]
+        works_up_to_the_limit, 0, fortnight, lambda seconds: seconds <= 12000
+    )
+    assert found == 12001
+    assert asked == [12001]
