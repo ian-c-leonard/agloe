@@ -1539,7 +1539,7 @@ class _EnoughSets:
     with an OBJECT in one of the ways that help. Those that the set cannot take then lie
     close together, and the FACTs between them are taken in few questions.
     Trying each set asks one question for each, and growing one asks as many as it takes:
-    ``_few`` weighs the two. Of the sets that might be tried, one that says most comes first,
+    ``_each_tried`` weighs the two. Of the sets that might be tried, one that says most comes first,
     so that each that says less than it is ruled out with it. And a set is enough, with no
     question asked, where the same set with a FACT that says less in one place was. A FILE
     that leaves open what OPTIONs do with many OBJECTs has many such sets: on one test drive
@@ -1660,11 +1660,20 @@ class _EnoughSets:
 
     def _few(self) -> int:
         """How many sets of a size are few: no more than the questions that growing a set
-        takes, on average so far. Before any set is grown, it is the fewest that it can take:
-        two for each time the FACTs are halved, down to the one FACT that the set cannot
-        take. Where more sets than that are left, one that is not enough is grown, and what
-        that takes counts from then on."""
-        return self.asked // self.grown if self.grown else 2 * len(self.facts).bit_length()
+        takes, on average so far. Before any set is grown, it is the most that it can take."""
+        return self.asked // self.grown if self.grown else 2 * len(self.facts)
+
+    def _each_tried(self, count: int) -> bool:
+        """Whether so many sets of a size are each tried, and none that is not enough is grown.
+
+        They are where they are few. Before any set is grown, they are also no more than the
+        fewest questions that growing one can take: two for each time the FACTs are halved,
+        down to the one FACT that the set cannot take. So a FILE with hundreds of unknown
+        FACTs grows a set of one FACT before it tries each of the others, and what that took
+        counts from then on.
+        """
+        fewest = 2 * len(self.facts).bit_length()
+        return count <= self._few() and (self.grown > 0 or count <= fewest)
 
     def _says_more(self, chosen: frozenset[int]) -> int:
         return sum(len(_SAYS_MORE_THAN.get(self.facts[number].what, ())) for number in chosen)
@@ -1692,7 +1701,7 @@ class _EnoughSets:
                 if begun != known:
                     rest, begun, sets = self._hitting(size, found), known, []
                 sets += islice(rest, self._few() + 1 - len(sets))
-                every = len(sets) <= self._few()
+                every = self._each_tried(len(sets))
             if not sets:
                 return
             # A set that says most comes first.
