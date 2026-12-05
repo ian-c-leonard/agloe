@@ -1515,8 +1515,11 @@ class _EnoughSets:
     The FACTs that sets grown before could not take are most often the ones that the next
     set cannot take either, those of the last groups most of all. So the FACTs are taken in
     an order: first those that no set grown before left out, then the others, those left
-    out longest ago first. Those that the set cannot take then lie close together at the
-    end, and the FACTs before them are taken in few questions.
+    out longest ago first. Among those left out at the same time, or never, the FACTs that
+    say the same thing of different OPTIONs come side by side: a group is often one such
+    FACT for each of many OPTIONs, such as that each SATISFIES one WANT. Those that the set
+    cannot take then lie close together, and the FACTs between them are taken in few
+    questions.
     Trying each set asks one question for each, and growing one asks as many as it takes:
     ``_few`` weighs the two. Of the sets that might be tried, one that says most comes first,
     so that each that says less than it is ruled out with it.
@@ -1571,8 +1574,12 @@ class _EnoughSets:
         # How often a set was grown, and how many questions about the upper bound that took.
         self.grown = self.asked = 0
         # For each FACT that a set grown could not take, how many sets were grown by the
-        # last time.
+        # last time. And what each FACT says, whichever OPTION or WAY it is about.
         self.left_out: dict[int, int] = {}
+        self.says = [
+            (fact.what, fact.want or "", fact.about or "", fact.person or "", fact.place or "")
+            for fact in self.facts
+        ]
         # Each group of FACTs that every set that is enough holds one of, also as bits.
         self.cores: list[frozenset[int]] = []
         self.core_bits: list[int] = []
@@ -1598,9 +1605,12 @@ class _EnoughSets:
         grown = set(chosen)
         # Halves at a time: a half that keeps nothing working is taken whole, and a half
         # that makes something work is split, down to the single FACTs that do. The FACTs
-        # that sets grown before left out come last, those left out last the latest.
+        # that sets grown before left out come last, those left out last the latest, and
+        # those that say the same thing side by side.
         others = (number for number in range(len(self.facts)) if number not in grown)
-        to_try = [sorted(others, key=lambda number: self.left_out.get(number, 0))]
+        to_try = [
+            sorted(others, key=lambda number: (self.left_out.get(number, 0), self.says[number]))
+        ]
         self.grown += grow
         while grow and to_try:
             part = to_try.pop()

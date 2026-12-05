@@ -590,6 +590,30 @@ def test_the_facts_a_grown_set_left_out_are_tried_last(monkeypatch: pytest.Monke
     assert search.asked - first < first
 
 
+def test_facts_that_say_the_same_thing_are_tried_side_by_side(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Eight OPTIONs might each SATISFY a view and food. That any of them SATISFIES the view
+    makes something work. A set grown takes the FACTs about food in one question, and splits
+    those about the view alone: 17 questions, where FACTs in the order of their OPTIONs
+    would take 31.
+    """
+    facts = [
+        Unknown("satisfies", f"option-{number}", want=want)
+        for number in range(8)
+        for want in ("view", "food")
+    ]
+    search = sets_of(facts)
+
+    def bound_works(chosen: Iterable[int]) -> bool:
+        return any(facts[number].want == "view" for number in chosen)
+
+    monkeypatch.setattr(search, "_bound_works", bound_works)
+    search._learn(frozenset(), grow=True)  # pyright: ignore[reportPrivateUsage]
+    assert search.cores == [frozenset(range(0, 16, 2))]
+    assert search.asked == 17
+
+
 def test_a_fact_that_says_another_thing_than_one_held_is_never_taken() -> None:
     held = Unknown("satisfies", "tour", want="view")
     other = Unknown("does not satisfy", "tour", want="view")
