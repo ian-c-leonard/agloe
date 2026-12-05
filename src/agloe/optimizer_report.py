@@ -31,6 +31,7 @@ from agloe.optimizer import (
     days_without,
     delivered,
     holders,
+    lowest,
     questions,
 )
 from agloe.reference import Who
@@ -117,21 +118,27 @@ def as_text(
             ]
     for place, plan in enumerate(ranked.next, 2):
         lines += ["", f"Ranked {_ordinal(place)}: {_behind(plan.shortfall)}", *_placed(file, plan)]
-    if ranked.far_behind:
+    if ranked.raising_the_lowest:
         listed = [(plan.who, plan.keeps) for plan in ranked.next]
-        behind = _listed([names[person] for person in ranked.far_behind])
-        fairer = f"leaves nobody far behind and gives {behind} a higher SCORE"
-        if ranked.fair is None:
-            lines += ["", f"No plan that works {fairer}."]
-        elif (fair := (ranked.fair.who, ranked.fair.keeps)) in listed:
-            place = _ordinal(listed.index(fair) + 2)
-            lines += ["", f"The best plan that {fairer} is the one ranked {place}."]
-        else:
-            lines += [
-                "",
-                f"The best plan that {fairer}: {_behind(ranked.fair.shortfall)}",
-                *_placed(file, ranked.fair),
-            ]
+
+        def low(scores: tuple[tuple[str, Fraction], ...]) -> str:
+            found = lowest(holders(file), dict(scores))
+            assert found is not None
+            return points(found)
+
+        lines += [
+            "",
+            f"Plans that raise the lowest SCORE, from {low(ranked.scores)} in this plan. Each has"
+            " the highest total of the plans that give every PERSON who holds a WANT more than"
+            " the lowest SCORE before it:",
+        ]
+        for plan in ranked.raising_the_lowest:
+            to = f"To {low(plan.scores)}"
+            if (plan.who, plan.keeps) in listed:
+                place = _ordinal(listed.index((plan.who, plan.keeps)) + 2)
+                lines += [f"{to}: the plan ranked {place}."]
+            else:
+                lines += [f"{to}: {_behind(plan.shortfall)}", *_placed(file, plan)]
     if ranked.unranked:
         who = [names[person] for person in ranked.unranked]
         holds = "holds" if len(who) == 1 else "hold"
@@ -348,9 +355,8 @@ def as_json(
     SCORE it is and, for days, the WANT and the days as ``days_without`` writes them, or the
     FACT as ``unknowns`` writes it.
     ``far_behind`` names the PERSONs whom the plan leaves far behind. ``next`` lists the
-    plans ranked next, in order, and ``fair`` is the best plan that leaves nobody far behind,
-    where the plan shown first leaves somebody far behind and such a plan works, as
-    ``optimizer.fairer`` says. Each of
+    plans ranked next, in order, and ``raising_the_lowest`` the plans that raise the lowest
+    SCORE, as ``optimizer.raising_the_lowest`` lists them. Each of
     these has who takes part in which OPTION, its worst shortfall, each PERSON's SCORE, the
     total and the PERSONs it leaves far behind.
     ``unranked`` names the PERSONs who hold a WANT they have not ranked, and ``contradicting``
@@ -425,7 +431,9 @@ def as_json(
             "questions": [_question_as_json(each) for each in questions(file, ranked)],
             "far_behind": list(ranked.far_behind),
             "next": [_placed_as_json(file, plan) for plan in ranked.next],
-            "fair": None if ranked.fair is None else _placed_as_json(file, ranked.fair),
+            "raising_the_lowest": [
+                _placed_as_json(file, plan) for plan in ranked.raising_the_lowest
+            ],
             "unranked": list(ranked.unranked),
             "contradicting": list(ranked.contradicting),
         },

@@ -177,7 +177,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "questions": [{"kind": "choose", "person": "sam", "change": "20"}],
         "far_behind": [],
         "next": [club, shape["first"]["next"][1]],
-        "fair": None,
+        "raising_the_lowest": [],
         "unranked": [],
         "contradicting": [],
     }
@@ -273,14 +273,15 @@ def test_the_command_says_what_nobody_has_said_could_raise_a_score(
     assert first["could_reach"] == [{"person": "sam", "score": "1162/15"}]
 
 
-def test_the_command_gives_the_best_plan_that_leaves_nobody_far_behind(
+def test_the_command_gives_the_plans_that_raise_the_lowest_score(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """At the club, jo has nothing. Where sam drives jo to the lake, nobody is far behind."""
+    """At the club, jo has nothing. Where sam drives jo to the lake, jo has 40, and so does
+    sam."""
     path = written(tmp_path, lake_document())
     assert main(["optimize", str(path), "--plans", "1"]) == 0
     said = capsys.readouterr().out.split("\n")
-    assert said[2:16] == [
+    assert said[2:17] == [
         "SCOREs under the middle weights of each PERSON's ranking and choices:",
         "  alex: 90",
         "  sam: 90",
@@ -290,8 +291,10 @@ def test_the_command_gives_the_best_plan_that_leaves_nobody_far_behind(
         "This plan leaves jo far behind: jo's SCORE is less than half the average of the"
         " others' SCOREs.",
         "",
-        "The best plan that leaves nobody far behind and gives jo a higher SCORE: another plan"
-        " can have a higher total, by 10 at most.",
+        "Plans that raise the lowest SCORE, from 0 in this plan. Each has the highest total of"
+        " the plans that give every PERSON who holds a WANT more than the lowest SCORE before"
+        " it:",
+        "To 40: another plan can have a higher total, by 10 at most.",
         "  club: alex",
         "  lake: sam and jo",
         "  SCOREs: alex 90; sam 40; jo 40; in all 170",
@@ -300,8 +303,8 @@ def test_the_command_gives_the_best_plan_that_leaves_nobody_far_behind(
     ]
     assert main(["optimize", str(path), "--json"]) == 0
     first = json.loads(capsys.readouterr().out)["first"]
-    assert first["fair"] == first["next"][0]
-    assert first["fair"]["scores"] == [
+    assert first["raising_the_lowest"] == [first["next"][0]]
+    assert first["raising_the_lowest"][0]["scores"] == [
         {"person": "alex", "score": "90"},
         {"person": "sam", "score": "40"},
         {"person": "jo", "score": "40"},
