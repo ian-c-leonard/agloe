@@ -877,8 +877,36 @@ def with_this_long(file: File, unknown: Unknown, seconds: int) -> World:
 
     For other WAYs between two PLACEs, those WAYs exist and each takes this long.
     """
+    return at_each_length(file, unknown)(seconds)
+
+
+def at_each_length(file: File, unknown: Unknown) -> Callable[[int], World]:
+    """``with_this_long`` for one unknown length of time, at each number of seconds.
+
+    The rest of the world is the same at every length, so it is made once. The length is
+    the duration of an OPTION or of a WAY, the access cutoff of an OPTION, or how long the
+    other WAYs between two PLACEs take.
+    """
+    if unknown.what not in ("duration", "cutoff", "other ways"):
+        raise ValueError("only a length of time can be so many seconds")
     kind = frozenset({unknown}) if unknown.what == "other ways" else frozenset[Unknown]()
-    return _world(file, kind, pinned=(unknown, seconds))
+    world = _world(file, kind)
+
+    def at(seconds: int) -> World:
+        if unknown.what == "other ways":
+            return replace(world, unlisted_takes=seconds)
+        if unknown.way is not None:
+            return replace(world, takes={**world.takes, unknown.way: (seconds, seconds)})
+        if unknown.option is None:
+            raise ValueError("a length of time is of an OPTION or of a WAY")
+        terms = world.terms[unknown.option]
+        if unknown.what == "cutoff":
+            terms = replace(terms, margin=seconds)
+        else:
+            terms = replace(terms, shortest=seconds, longest=seconds)
+        return replace(world, terms={**world.terms, unknown.option: terms})
+
+    return at
 
 
 def _world(
@@ -886,22 +914,18 @@ def _world(
     kind: frozenset[Unknown] | None,
     *,
     longest: bool = False,
-    pinned: tuple[Unknown, int] | None = None,
 ) -> World:
     """A world in which the unknowns in ``kind`` turn out well and the rest badly.
 
     With ``kind`` None, every unknown turns out well. ``longest`` gives every CONTINGENT duration
     its longest value. A CONTROLLABLE duration has its shortest value either way: the planners
     choose it, and whatever works with a longer value works with the shortest.
-    ``pinned`` gives one unknown an exact value.
     """
 
     def well(unknown: Unknown) -> bool:
         return kind is None or unknown in kind
 
     def value(unknown: Unknown) -> int | None:
-        if pinned is not None and pinned[0] == unknown:
-            return pinned[1]
         return 0 if well(unknown) else None
 
     terms: dict[str, Terms] = {}
@@ -946,7 +970,6 @@ def _world(
             for u in kind
             if u.what == "other ways" and u.origin is not None and u.destination is not None
         )
-    unlisted_takes = pinned[1] if pinned is not None and pinned[0].what == "other ways" else 0
     # Whether an OPTION SATISFIES a WANT helps a must and hurts a must-not. So an unknown one
     # counts for a must only where ``kind`` says it does, and against a must-not unless
     # ``kind`` says it does not. In the best case it does not: another OPTION meets every must
@@ -1181,7 +1204,7 @@ def _world(
     return World(
         terms,
         unlisted,
-        unlisted_takes,
+        0,
         takes,
         frozenset(satisfies),
         frozenset(might_satisfy),
