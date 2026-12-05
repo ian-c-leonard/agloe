@@ -49,6 +49,8 @@ uv run agloe starters examples/a-bed-each-night/three-nights.json --time-zone Am
 
 `agloe mcp` serves the check, the OPTIMIZER, the weighing, the starter WANTs and the schema to an AI agent as MCP tools.
 
+Agloe never chooses what to do next. A skill does: a method of planning that an agent reads. The first, [keep it open](skills/keep-it-open/SKILL.md), keeps every choice open, finds things out, and locks or buys only when a date or scarcity forces it.
+
 The view is a page for a person. It shows the COMPILER's answer and report on a FILE, with a calendar of the TRIP, and keeps them up to date while the FILE changes:
 
 ```

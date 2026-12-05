@@ -17,7 +17,7 @@ Agloe grows in releases, each built on one that already works. Before 1.0, anyth
 - The OPTIMIZER: ranking FEASIBLE ITINERARIES by SCORE, with each PERSON's SCORE shown beside the total.
 - Comparing VARIANTs side by side, fairness reporting, and repair when the agreed ITINERARY stops working.
 - Starter WANTs for basic needs, such as a bed each night, which an agent adds to a FILE where they fit, and the OPTIMIZER counts.
-- Measures that an agent can plan by, each standing alone: in every report, the ways left and whether the FILE says that those are all, and what a place of an OFFER costs to take back; on demand, what a PIN rules out and what hangs on the ways.
+- Measures that an agent can plan by, each standing alone: in every report, the ways left and whether the FILE says that those are all, and what a place of an OFFER costs to take back; on demand, what a PIN rules out and what hangs on the ways. A first skill turns them into one method of planning, which an agent reads: keep every choice open, and lock only when a date or scarcity forces it.
 
 Later releases are planned once 0.2 works.
 
