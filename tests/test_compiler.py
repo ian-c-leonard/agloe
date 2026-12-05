@@ -269,6 +269,39 @@ def test_an_option_that_overlaps_one_the_person_has_to_take_is_left_out_of_their
     assert found.answer is Answer.FEASIBLE
 
 
+def test_a_least_value_at_its_floor_is_asked_for_as_a_plain_question(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sam can go to a talk at noon and to dinner at 7:00 pm. The fewest OPTIONs that Sam can
+    take part in is none, the floor: a plain question finds a choice with none, and nothing
+    is made least. With the talk LOCKed for Sam the fewest is one, and the least is asked
+    for after the plain question finds nothing."""
+    options = [stays("talk", "hall"), stays("dinner", "hall")]
+    facts = [
+        starts_at("talk", 12),
+        lasts("talk", "PT1H"),
+        starts_at("dinner", 19),
+        lasts("dinner", "PT1H"),
+    ]
+    made: list[bool] = []
+    its_own = compiler._solver  # pyright: ignore[reportPrivateUsage]
+
+    def counted(relax: bool = True, least: bool = False, cuts: bool = True) -> Any:
+        made.append(least)
+        return its_own(relax, least, cuts)
+
+    monkeypatch.setattr(compiler, "_solver", counted)
+    for decisions, fewest in (([], 0), ([lock("talk", "sam")], 1)):
+        file = trip(["sam"], ["hall"], options, facts, decisions)
+        search = compiler._Search(file, worst_case(file))  # pyright: ignore[reportPrivateUsage]
+        made.clear()
+        found = search.best(sum(search.takes[0]), floor=0)
+        assert found is not None and found[1] == fewest
+        assert made == ([False] if fewest == 0 else [False, True])
+        again = search.best(sum(search.takes[0]))
+        assert again is not None and again[1] == fewest
+
+
 def test_the_compiler_and_the_reference_checker_agree_on_random_trips() -> None:
     """The same Report for every TRIP: the answer, the ITINERARY shown and the evidence."""
     rng = Random(404)
