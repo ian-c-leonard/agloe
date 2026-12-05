@@ -12,6 +12,7 @@ from random import Random
 
 import pytest
 
+from agloe import reference
 from agloe.answers import Answer, Report
 from agloe.file import File, Offer
 from tests.stories import (
@@ -62,12 +63,14 @@ def weekend(
     budgets: Sequence[Document] | None = None,
     caps: Sequence[Document] = (),
     wants: Sequence[Document] = (),
+    every_night: Sequence[str] = NIGHTS,
 ) -> File:
-    """Nights at the hotel, each LOCKed for the PERSONs that ``stays`` gives it.
+    """Nights at the hotel, each LOCKed for the PERSONs that ``stays`` gives it, in the order
+    of ``every_night``.
 
     Each night needs a right, and only these OFFERs sell one: its rights are COMPLETE.
     """
-    nights = [night for night in NIGHTS if night in stays]
+    nights = [night for night in every_night if night in stays]
     facts: list[Document] = []
     for day, night in enumerate(nights, start=14):
         facts += [
@@ -422,3 +425,86 @@ def test_each_place_of_a_way_is_held_by_somebody_who_takes_it() -> None:
     """The ways are worth trying: some work, and some do not."""
     answers = {checked(a_weekend(Random(seed))).answer for seed in range(12)}
     assert answers == {Answer.FEASIBLE, Answer.INFEASIBLE}
+
+
+def every_way_to_hold_and_take(
+    needing: Mapping[str, Sequence[str]],
+    linked: Sequence[Offer],
+    choices: Sequence[Sequence[tuple[frozenset[str], ...]]],
+) -> list[tuple[dict[str, tuple[frozenset[str], ...]], dict[tuple[str, str], tuple[str, int]]]]:
+    """Each choice of who holds the places, and each way to take them, by trying every one, in
+    the order of the rules: each PERSON who takes part with no right of their own takes one
+    place they hold for that OPTION, and each place held is taken by each of its holders."""
+    found: list[
+        tuple[dict[str, tuple[frozenset[str], ...]], dict[tuple[str, str], tuple[str, int]]]
+    ] = []
+    for picked in product(*choices):
+        holders = {offer.id: groups for offer, groups in zip(linked, picked, strict=True)}
+        candidates = {
+            (option, person): [
+                (offer.id, number)
+                for offer in linked
+                if option in offer.options
+                for number, group in enumerate(holders[offer.id])
+                if person in group
+            ]
+            for option, persons in needing.items()
+            for person in persons
+        }
+        keys = [key for key, theirs in candidates.items() if theirs]
+        held = {
+            (offer.id, number, person)
+            for offer in linked
+            for number, group in enumerate(holders[offer.id])
+            for person in group
+        }
+        for chosen in product(*(candidates[key] for key in keys)):
+            taken = dict(zip(keys, chosen, strict=True))
+            if {(*place, person) for (_, person), place in taken.items()} == held:
+                found.append((holders, taken))
+    return found
+
+
+@pytest.mark.parametrize("seed", range(300))
+def test_the_ways_to_hold_and_take_places_are_those_of_trying_every_one(seed: int) -> None:
+    """The reference checker leaves out each choice of who holds the places that has no way to
+    take them, and finds the same ways in the same order as trying every one."""
+    rng = Random(seed)
+    persons = ["alex", "sam", "jo"][: rng.randint(1, 3)]
+    options = [f"night-{number}" for number in range(rng.randint(2, 5))]
+    needing = {option: [person for person in persons if rng.random() < 0.6] for option in options}
+    linked = [
+        Offer(f"offer-{number}", tuple(rng.sample(options, rng.randint(2, len(options)))), 2)
+        for number in range(rng.randint(1, 4))
+    ]
+    choices: list[list[tuple[frozenset[str], ...]]] = []
+    for _ in linked:
+        groups = [frozenset(chosen) for size in (1, 2) for chosen in combinations(persons, size)]
+        ways = [
+            tuple(rng.sample(groups, min(len(groups), rng.randint(1, 2))))
+            for _ in range(rng.randint(1, 3))
+        ]
+        choices.append([*ways, ()])
+    holdings = reference._holdings  # pyright: ignore[reportPrivateUsage]
+    ways_to_take = reference._ways_to_take  # pyright: ignore[reportPrivateUsage]
+    found = [
+        (holders, taken)
+        for holders in holdings(needing, linked, choices)
+        for taken in ways_to_take(needing, linked, holders)
+    ]
+    assert found == every_way_to_hold_and_take(needing, linked, choices)
+
+
+def test_a_long_stay_sold_only_in_blocks_of_nights_is_checked_at_once() -> None:
+    """Alex stays nine nights, and the hotel sells only blocks of two to five nights in a row:
+    26 OFFERs, each for several nights. Most ways to choose which of them Alex holds leave a
+    block that Alex takes on no night, and the checkers try none of those."""
+    nights = [f"night-{number}" for number in range(9)]
+    blocks = [
+        rooms(f"from-{first}-for-{length}", *nights[first : first + length], holds=1, places=2)
+        for length in range(2, 6)
+        for first in range(len(nights) - length + 1)
+    ]
+    file = weekend(*blocks, stays={night: ["alex"] for night in nights}, every_night=nights)
+    assert len(blocks) == 26
+    assert checked(file).answer is Answer.FEASIBLE
