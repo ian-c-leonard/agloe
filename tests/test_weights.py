@@ -38,8 +38,38 @@ def test_wants_tied_in_a_ranking_weigh_the_same_at_every_corner() -> None:
         {"blues": 50, "pizza": 50, "view": 0},
         {"blues": Fraction(100, 3), "pizza": Fraction(100, 3), "view": Fraction(100, 3)},
     ]
-    # A PERSON who has ranked nothing has all their WANTs in one tie.
     assert middle((("blues", "heights"),)) == {"blues": 50, "heights": 50}
+
+
+def test_a_want_that_is_not_ranked_could_weigh_anything() -> None:
+    """Nothing is assumed of a WANT that the PERSON has not ranked: each free WANT has a corner
+    where it weighs all 100, against the ranking as much as against the other free WANTs."""
+    assert corners((("blues",), ("pizza",)), ("view",)) == [
+        {"blues": 100, "pizza": 0, "view": 0},
+        {"blues": 50, "pizza": 50, "view": 0},
+        {"blues": 0, "pizza": 0, "view": 100},
+    ]
+    assert middle((("blues",), ("pizza",)), ("view",)) == {
+        "blues": 50,
+        "pizza": Fraction(50, 3),
+        "view": Fraction(100, 3),
+    }
+    # A PERSON who has ranked nothing: any weights at all. The middle weighs each the same,
+    # as a tie would, but a tie would allow those weights alone.
+    assert corners((), ("blues", "heights")) == [
+        {"blues": 100, "heights": 0},
+        {"blues": 0, "heights": 100},
+    ]
+    assert middle((), ("blues", "heights")) == {"blues": 50, "heights": 50}
+    blues_high = {"blues": 10, "heights": 10}
+    nothing = {"blues": 0, "heights": 0}
+    free = Holder("jo", (), {"blues": 1, "heights": -1}, free=("blues", "heights"))
+    tied = Holder("jo", (("blues", "heights"),), {"blues": 1, "heights": -1})
+    # Blues at the top of a tower, or neither: tied, the two plans are the same to Jo; free,
+    # either could be better by up to 100.
+    assert most_ahead(tied, blues_high, nothing) == 0
+    assert most_ahead(free, blues_high, nothing) == 100
+    assert most_ahead(free, nothing, blues_high) == 100
 
 
 # Decision 0009: Sam ranks blues, then the pizza, then the view. Plan P gives Sam the pizza, the

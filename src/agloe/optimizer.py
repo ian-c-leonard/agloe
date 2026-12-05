@@ -79,9 +79,10 @@ class Placed:
     """A plan in the OPTIMIZER's ranking.
 
     ``who`` and ``keeps`` are the plan, as for ``Ranked``. ``shortfall`` is its worst
-    shortfall, against every plan that works, to the millionth. ``scores`` gives each
-    PERSON's SCORE for it under the middle weights, in the FILE's order of PERSONs, and
-    ``far_behind`` names the PERSONs it leaves far behind, in the same order.
+    shortfall, against every plan that works, to the millionth. ``scores`` gives the SCORE for
+    it under the middle weights of each PERSON who holds a WANT, not at 0, in the FILE's order
+    of PERSONs: a PERSON with nothing to weigh has no SCORE. ``far_behind`` names the PERSONs
+    it leaves far behind, in the same order.
     """
 
     who: Who
@@ -139,13 +140,14 @@ class Ranked:
     says whether it is first for sure: its worst shortfall comes to 0, to the millionth.
     ``shortfall`` is its worst shortfall, to the millionth: the most that another plan's total
     can be above its own. ``rival`` is a plan that can beat it by that much,
-    or None where it is first for sure. ``scores`` gives each PERSON's SCORE for it under the
-    middle weights, in the FILE's order of PERSONs, and ``far_behind`` names the PERSONs it
-    leaves far behind. ``unranked`` names the PERSONs who hold a WANT that they have not
-    ranked, in the FILE's order, and ``contradicting`` those whose choices contradict each
-    other or their ranking. ``report`` is the COMPILER's report on the plan: it shows the
-    ITINERARY with those PERSONs in those OPTIONs that "Which ITINERARY is shown" puts first,
-    with those likes as musts and those dislikes as must-nots.
+    or None where it is first for sure. ``scores`` gives the SCORE for it under the middle
+    weights of each PERSON who holds a WANT, not at 0, in the FILE's order of PERSONs, and
+    ``far_behind`` names the PERSONs it leaves far behind. ``unranked`` gives each PERSON who
+    holds a WANT that they have not ranked, with those WANTs, in the FILE's order, and
+    ``no_wants_yet`` names each PERSON who holds no WANT at all. ``contradicting`` names those
+    whose choices contradict each other or their ranking. ``report`` is the COMPILER's report
+    on the plan: it shows the ITINERARY with those PERSONs in those OPTIONs that "Which
+    ITINERARY is shown" puts first, with those likes as musts and those dislikes as must-nots.
     ``next`` holds the plans ranked next, as many as were asked for. ``raising_the_lowest``
     holds the plans that raise the lowest SCORE, as ``raising_the_lowest`` lists them.
     ``gains`` says what this plan could deliver more of, where nobody has said, for each
@@ -162,7 +164,8 @@ class Ranked:
     scores: tuple[tuple[str, Fraction], ...]
     gains: tuple[Gain, ...]
     far_behind: tuple[str, ...]
-    unranked: tuple[str, ...]
+    unranked: tuple[tuple[str, tuple[str, ...]], ...]
+    no_wants_yet: tuple[str, ...]
     contradicting: tuple[str, ...]
     report: Report
     next: tuple[Placed, ...]
@@ -191,28 +194,27 @@ class Ranked:
 def holders(file: File) -> list[Holder]:
     """What each PERSON has said of the WANTs they hold, in the FILE's order of PERSONs.
 
-    Each PERSON's ranking is the one of the FILE that holds, and the WANTs they hold but have
-    not ranked tie at the bottom of it, in the FILE's order. A WANT they hold at 0 is in it
-    nowhere. Each sign is 1 for a must or a like, and -1 for a must-not or a dislike. Their
-    choices that hold are with them, in the FILE's order, unless no set of weights agrees with
-    their ranking and every one of their choices: then they have none, as ``contradicting``
-    says.
+    Each PERSON's ranking is the one of the FILE that holds. The WANTs they hold but have not
+    ranked are free, in the FILE's order: nothing is assumed of how much they weigh. A WANT
+    they hold at 0 is in neither. Each sign is 1 for a must or a like, and -1 for a must-not
+    or a dislike. Their choices that hold are with them, in the FILE's order, unless no set of
+    weights agrees with their ranking and every one of their choices: then they have none, as
+    ``contradicting`` says.
     """
     found: list[Holder] = []
     for person in file.persons:
         signs = {want.id: sign for want in file.wants if (sign := _sign(want, person.id))}
         ranking = next((each.order for each in file.rankings if each.person == person.id), ())
         ranked = {want for rank in ranking for want in rank}
-        rest = tuple(want for want in signs if want not in ranked)
-        order = (*ranking, *((rest,) if rest else ()))
+        free = tuple(want for want in signs if want not in ranked)
         choices = tuple(
             (dict(each.chose.delivers), dict(each.over.delivers))
             for each in file.choices
             if each.person == person.id
         )
-        holder = Holder(person.id, order, signs, choices)
-        agrees = not order or corners_of(holder)
-        found.append(holder if agrees else Holder(person.id, order, signs))
+        holder = Holder(person.id, ranking, signs, choices, free)
+        agrees = not holder.holds or corners_of(holder)
+        found.append(holder if agrees else Holder(person.id, ranking, signs, (), free))
     return found
 
 
@@ -234,14 +236,21 @@ def _sign(want: Want, person: str) -> int:
     return 0
 
 
-def unranked(file: File) -> tuple[str, ...]:
-    """The PERSONs who hold a WANT, not at 0, that their ranking leaves out."""
-    ranked = {(each.person, want) for each in file.rankings for rank in each.order for want in rank}
-    return tuple(
-        person.id
-        for person in file.persons
-        if any(_sign(want, person.id) and (person.id, want.id) not in ranked for want in file.wants)
-    )
+def unranked(file: File) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """Each PERSON who holds a WANT, not at 0, that their ranking leaves out, with those WANTs,
+    in the FILE's order: what is left for them to rank."""
+    return tuple((holder.person, holder.free) for holder in holders(file) if holder.free)
+
+
+def no_wants_yet(file: File) -> tuple[str, ...]:
+    """The PERSONs who hold no WANT at all, not even at 0, in the FILE's order: they have not
+    said what they want."""
+    held = {
+        person
+        for want in file.wants
+        for person in (*want.musts, *want.likes, *want.must_nots, *want.dislikes, *want.indifferent)
+    }
+    return tuple(person.id for person in file.persons if person.id not in held)
 
 
 def delivered(file: File, who: Who, keeps: Keeps = ()) -> Delivered:
@@ -980,7 +989,9 @@ def placed(file: File, who: Who, keeps: Keeps = (), *, behind: Fraction) -> Plac
     gives = delivered(file, who, keeps)
     asked = holders(file)
     scores = tuple(
-        (holder.person, score(holder, middle_of(holder), gives[holder.person])) for holder in asked
+        (holder.person, score(holder, middle_of(holder), gives[holder.person]))
+        for holder in asked
+        if holder.holds
     )
     return Placed(who, behind, scores, far_behind(asked, dict(scores)), keeps)
 
@@ -991,7 +1002,7 @@ def far_behind(asked: Sequence[Holder], scores: Mapping[str, Fraction]) -> tuple
     That is, where a PERSON's SCORE is less than half the average of the others' SCOREs, and
     that average is above 0. Only the PERSONs who hold a WANT, not at 0, count.
     """
-    counted = [holder.person for holder in asked if holder.ranking]
+    counted = [holder.person for holder in asked if holder.holds]
     found: list[str] = []
     for person in counted:
         others = [scores[other] for other in counted if other != person]
@@ -1006,7 +1017,7 @@ def far_behind(asked: Sequence[Holder], scores: Mapping[str, Fraction]) -> tuple
 def lowest(asked: Sequence[Holder], scores: Mapping[str, Fraction]) -> Fraction | None:
     """The lowest SCORE of a plan with these SCOREs, to the millionth: the lowest SCORE of a
     PERSON who holds a WANT, not at 0. None where fewer than two PERSONs hold one."""
-    counted = [scores[holder.person] for holder in asked if holder.ranking]
+    counted = [scores[holder.person] for holder in asked if holder.holds]
     return to_the_millionth(min(counted)) if len(counted) >= 2 else None
 
 
@@ -1079,6 +1090,7 @@ def shown_first(
         could_gain(file, first.who),
         first.far_behind,
         unranked(file),
+        no_wants_yet(file),
         contradicting(file),
         report,
         ranked_next,

@@ -2,7 +2,9 @@
 
 Nobody types a weight. A PERSON ranks the WANTs they hold, most important first, with ties
 allowed. A set of weights agrees with the ranking where the sizes of the weights follow it,
-the largest first, with equal sizes for WANTs tied in it, and add up to 100. A must or a like
+the largest first, with equal sizes for WANTs tied in it, and add up to 100. A WANT that the
+PERSON holds and has not ranked is free: nothing is assumed of how much it weighs, against the
+others or against the ranking, so any size agrees with it. A must or a like
 counts its weight by how much of it a plan delivers, and a must-not or a dislike by how much
 a plan keeps clear of it. So each PERSON's SCORE lies between 0 and 100. See SCORE in
 spec/vocabulary.md, and decision 0009.
@@ -10,8 +12,9 @@ spec/vocabulary.md, and decision 0009.
 The sets of weights that agree with one ranking form a simplex. Its corners are the sets that
 share 100 equally among the first so many places of the ranking and give the rest nothing: for
 blues, then the pizza, then the view, these are (100, 0, 0), (50, 50, 0) and (33⅓, 33⅓, 33⅓).
-A sum that grows with each weight, such as how much better one plan is than another for this
-PERSON, is largest at a corner. The middle of the simplex is the mean of its corners: (61 1/9,
+Each free WANT adds a corner of its own, where it weighs 100 and the rest nothing. A sum that
+grows with each weight, such as how much better one plan is than another for this PERSON, is
+largest at a corner. The middle of the simplex is the mean of its corners: (61 1/9,
 27 7/9, 11 1/9), the rank-order centroid weights. Everything here is exact, in fractions, so
 the same FILE gives the same answer on any machine.
 
@@ -42,16 +45,23 @@ class Holder:
     """What one PERSON has said of the WANTs they hold.
 
     ``ranking`` holds the WANTs, most important first, each place a tuple of the WANTs tied
-    there. Every WANT the PERSON holds and is not indifferent to is in it once. ``signs``
-    gives each WANT of the ranking 1, for a must or a like, or -1, for a must-not or a dislike.
-    ``choices`` holds each choice of theirs between two plans: what the plan they chose
-    delivered to them, and what the other plan delivered, as they saw it.
+    there. ``free`` holds the WANTs that the PERSON holds and has not ranked. Every WANT the
+    PERSON holds and is not indifferent to is in one of the two, once. ``signs`` gives each of
+    them 1, for a must or a like, or -1, for a must-not or a dislike. ``choices`` holds each
+    choice of theirs between two plans: what the plan they chose delivered to them, and what
+    the other plan delivered, as they saw it.
     """
 
     person: str
     ranking: tuple[tuple[str, ...], ...]
     signs: Mapping[str, int]
     choices: tuple[tuple[Mapping[str, Degree], Mapping[str, Degree]], ...] = ()
+    free: tuple[str, ...] = ()
+
+    @property
+    def holds(self) -> bool:
+        """Whether the PERSON holds a WANT that they are not indifferent to."""
+        return bool(self.ranking or self.free)
 
 
 def to_the_millionth(value: Fraction) -> Fraction:
@@ -60,29 +70,36 @@ def to_the_millionth(value: Fraction) -> Fraction:
     return round(value, 6)
 
 
-def corners(ranking: Sequence[Sequence[str]]) -> list[dict[str, Fraction]]:
-    """The sizes of the weights at each corner of the sets that agree with a ranking.
+def corners(
+    ranking: Sequence[Sequence[str]], free: Sequence[str] = ()
+) -> list[dict[str, Fraction]]:
+    """The sizes of the weights at each corner of the sets that agree with a ranking and with
+    these free WANTs.
 
     The first corner shares 100 among the WANTs of the first place, the next among those of
-    the first two places, and so on. A WANT that a corner gives nothing is in it at 0.
+    the first two places, and so on. Then each free WANT in turn weighs 100. A WANT that a
+    corner gives nothing is in it at 0.
     """
-    wants = [want for tied in ranking for want in tied]
+    wants = [*(want for tied in ranking for want in tied), *free]
     found: list[dict[str, Fraction]] = []
     counted = 0
     for tied in ranking:
         counted += len(tied)
         size = Fraction(100, counted)
         found.append({want: size if at < counted else Fraction(0) for at, want in enumerate(wants)})
+    for one in free:
+        found.append({want: Fraction(100 if want == one else 0) for want in wants})
     return found
 
 
-def middle(ranking: Sequence[Sequence[str]]) -> dict[str, Fraction]:
-    """The sizes of the middle weights that agree with a ranking: the mean of its corners.
+def middle(ranking: Sequence[Sequence[str]], free: Sequence[str] = ()) -> dict[str, Fraction]:
+    """The sizes of the middle weights that agree with a ranking and with these free WANTs:
+    the mean of the corners.
 
     For WANTs ranked one after another these are the rank-order centroid weights. For WANTs
-    that are all tied, each has the same size.
+    that are all tied, or all free, each has the same size.
     """
-    found = corners(ranking)
+    found = corners(ranking, free)
     if not found:
         return {}
     return {
@@ -94,13 +111,14 @@ def corners_of(holder: Holder) -> list[dict[str, Fraction]]:
     """The sizes of the weights at each corner of the sets that agree with a PERSON: with
     their ranking and with each of their choices. None where no set agrees with all of them.
 
-    With no choice, these are the corners of the ranking. Each choice keeps the sets under
+    With no choice, these are the corners of the ranking and the free WANTs. Each choice keeps
+    the sets under
     which the plan chosen has a SCORE at least as high as the other plan's. That cuts what is
     left with one flat limit. The corners on the side kept stay, and each edge between a corner
     on that side and one on the other is cut where the two plans have the same SCORE: there is
     a new corner. This is the double description method (Motzkin, Raiffa, Thompson and Thrall,
     1953), one limit at a time, in fractions. The corners come largest first, by the size of
-    each place of the ranking in turn.
+    each place of the ranking in turn and then of each free WANT.
     """
     found = holder.__dict__.get("_corners")
     if found is None:
@@ -112,29 +130,36 @@ def corners_of(holder: Holder) -> list[dict[str, Fraction]]:
 
 def _cut(holder: Holder) -> list[dict[str, Fraction]]:
     """The corners of ``corners_of``, worked out."""
-    places = holder.ranking
+    ranked = len(holder.ranking)
+    # Each place of the ranking, then each free WANT as a place of its own that no limit ranks.
+    places = (*holder.ranking, *((want,) for want in holder.free))
     if not holder.choices or not places:
-        return corners(places)
+        return corners(holder.ranking, holder.free)
     count = len(places)
     # Each limit, as how much each place's size counts for: together, at least 0. First a
-    # place weighs no less than the next, then the last weighs no less than nothing.
+    # place of the ranking weighs no less than the next, and the last of them no less than
+    # nothing. Then each free WANT weighs no less than nothing.
     limits: list[tuple[Fraction, ...]] = []
     for at in range(count):
         row = [Fraction(0)] * count
         row[at] = Fraction(1)
-        if at + 1 < count:
+        if at + 1 < ranked:
             row[at + 1] = Fraction(-1)
         limits.append(tuple(row))
     # The sizes of all the WANTs add up to 100.
     whole = tuple(Fraction(len(tied)) for tied in places)
-    # Each corner of the ranking, by the size of each place, with the limits it holds exactly:
-    # the first so many places share 100, so each limit holds but the one after the last.
+    # Each corner, by the size of each place, with the limits it holds exactly. Where the
+    # first so many places of the ranking share 100, each limit holds but the one after the
+    # last of them. Where a free WANT weighs 100, each limit holds but its own.
     shared = 0
     corner: dict[tuple[Fraction, ...], set[int]] = {}
-    for last in range(count):
+    for last in range(ranked):
         shared += len(places[last])
         sizes = tuple(Fraction(100, shared) if at <= last else Fraction(0) for at in range(count))
         corner[sizes] = set(range(count)) - {last}
+    for one in range(ranked, count):
+        sizes = tuple(Fraction(100 if at == one else 0) for at in range(count))
+        corner[sizes] = set(range(count)) - {one}
     for better, worse in holder.choices:
         # A plan's SCORE adds each size times a share, so the plan chosen gains, over the
         # other, each size times the difference in shares.
@@ -204,7 +229,8 @@ def _rank(rows: list[tuple[Fraction, ...]]) -> int:
 
 def middle_of(holder: Holder) -> dict[str, Fraction]:
     """The sizes of the middle weights that agree with a PERSON: the mean of the corners of
-    ``corners_of``. With no choice, these are the middle weights of their ranking."""
+    ``corners_of``. With no choice, these are the middle weights of their ranking and their
+    free WANTs."""
     found = corners_of(holder)
     if not found:
         return {}
