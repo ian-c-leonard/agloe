@@ -23,6 +23,33 @@ class Source(TypedDict):
 type Length = str
 
 
+type Offset = str
+
+
+class CountedTime1(TypedDict):
+    length: Offset
+    before: Literal["start", "end"]
+    after: NotRequired[Literal["start", "end", "purchase"]]
+    of: Id
+
+
+class CountedTime2(TypedDict):
+    length: Offset
+    before: NotRequired[Literal["start", "end"]]
+    after: Literal["start", "end"]
+    of: Id
+
+
+class CountedTime3(TypedDict):
+    length: str
+    before: NotRequired[Literal["start", "end"]]
+    after: Literal["purchase"]
+    of: NotRequired[Id]
+
+
+type CountedTime = CountedTime1 | CountedTime2 | CountedTime3
+
+
 type Currency = str
 
 
@@ -324,7 +351,7 @@ class NeedsRight(TypedDict):
 TermForCancelling = TypedDict(
     "TermForCancelling",
     {
-        "from": NotRequired[Time],
+        "from": NotRequired[Time | CountedTime],
         "accepted": NotRequired[Literal[False]],
         "costs": NotRequired[list[Money]],
     },
@@ -334,7 +361,7 @@ TermForCancelling = TypedDict(
 TermForChanging = TypedDict(
     "TermForChanging",
     {
-        "from": NotRequired[Time],
+        "from": NotRequired[Time | CountedTime],
         "accepted": NotRequired[Literal[False]],
         "costs": NotRequired[list[Money]],
     },
@@ -634,6 +661,7 @@ class StartInAWindow(TypedDict):
 class Booking(TypedDict):
     options: list[Id]
     covers: list[Id]
+    made_at: NotRequired[Time]
     paid: NotRequired[list[Payment]]
     cancelling: NotRequired[list[TermForCancelling]]
     changing: NotRequired[list[TermForChanging]]

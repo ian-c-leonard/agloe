@@ -37,6 +37,7 @@ from agloe.file import (
     CompleteRights,
     CompleteRightsFor,
     CompleteTransfers,
+    Counted,
     Decision,
     End,
     Fact,
@@ -430,9 +431,12 @@ class Deadline:
     ``refused_after`` says that the term that starts states that the seller accepts no
     cancellation, or no change, and ``refused_before`` that the term before it states so.
     Such a term states no cost. The two terms never both state it.
+
+    ``counted`` is how the FILE states the time of the term where it counts it from another
+    moment. ``at`` is None where the FILE does not fix that moment: nobody knows the time yet.
     """
 
-    at: int
+    at: int | None
     booking: str
     before: tuple[Money, ...] | None
     after: tuple[Money, ...] | None
@@ -440,6 +444,7 @@ class Deadline:
     kind: str = "cancelling"
     refused_before: bool = False
     refused_after: bool = False
+    counted: Counted | None = None
 
     @property
     def change(self) -> str:
@@ -526,6 +531,9 @@ def deadlines(file: File) -> tuple[Deadline, ...]:
     time has passed: its term holds already. Where it states none, they are all of them.
     DEADLINEs at one instant come in the FILE's order of BOOKINGs, and those of one BOOKING
     with cancelling first.
+
+    A term whose time nobody knows yet gives a DEADLINE with no time, after all the others.
+    It has passed where a later term of its list has: the terms come in the order of time.
     """
     now = file.now()
     found: list[Deadline] = []
@@ -534,10 +542,20 @@ def deadlines(file: File) -> tuple[Deadline, ...]:
             continue
         for kind in KINDS_OF_TERMS:
             held: Term | None = None
-            for term in fact.terms(kind):
+            terms = fact.terms(kind)
+            for index, term in enumerate(terms):
                 before = None if held is None else held.costs
                 changes = not _say_the_same(held, term)
-                if term.since is not None and changes and (now is None or term.since > now.at):
+                if now is None:
+                    to_come = term.since is not None or term.unknown
+                elif term.since is not None:
+                    to_come = term.since > now.at
+                else:
+                    to_come = term.unknown and not any(
+                        later.since is not None and later.since <= now.at
+                        for later in terms[index + 1 :]
+                    )
+                if changes and to_come:
                     was_refused = held is not None and held.refused
                     found.append(
                         Deadline(
@@ -549,10 +567,11 @@ def deadlines(file: File) -> tuple[Deadline, ...]:
                             kind,
                             was_refused,
                             term.refused,
+                            term.counted,
                         )
                     )
                 held = term
-    return tuple(sorted(found, key=lambda each: each.at))
+    return tuple(sorted(found, key=lambda each: (each.at is None, each.at or 0)))
 
 
 @dataclass(frozen=True)
@@ -612,8 +631,9 @@ def every_deadline(file: File) -> tuple[Deadline | Expiry | Opening, ...]:
     """
     order = {fact.id: at for at, fact in enumerate(file.facts)}
 
-    def place(found: Deadline | Expiry | Opening) -> tuple[int, int]:
-        return found.at, order[found.booking if isinstance(found, Deadline) else found.offer]
+    def place(found: Deadline | Expiry | Opening) -> tuple[bool, int, int]:
+        named = order[found.booking if isinstance(found, Deadline) else found.offer]
+        return found.at is None, found.at or 0, named
 
     return tuple(sorted([*deadlines(file), *expiries(file), *openings(file)], key=place))
 
@@ -645,24 +665,61 @@ def _say_the_same(one: Term | None, other: Term) -> bool:
     return _the_same(one.costs, other.costs)
 
 
-def _holding_now(file: File, kind: str) -> list[tuple[str, Term | None]]:
+@dataclass(frozen=True)
+class Holding:
+    """The term of a list that holds at a time: the last one that has started by then.
+
+    ``term`` is None where none has. ``known`` is False where nobody can tell yet which term
+    holds: a term whose time nobody knows might have started by then, or might not.
+    """
+
+    known: bool
+    term: Term | None = None
+
+
+def term_at(terms: Sequence[Term], at: int) -> Holding:
+    """The term of a list that holds at a time, for a BOOKING made, or a place bought, before
+    it. A first term that leaves out its time holds from then.
+
+    The terms come in the order of time. So a term whose time nobody knows has started where
+    a later one has, and has not where an earlier one has not.
+    """
+    started = [
+        index
+        for index, term in enumerate(terms)
+        if (index == 0 and term.from_purchase) or (term.since is not None and term.since <= at)
+    ]
+    last = started[-1] if started else -1
+    later = [(index, term.since) for index, term in enumerate(terms) if index > last]
+    waiting = next(
+        (index for index, since in later if since is not None and since > at), len(terms)
+    )
+    if any(term.unknown for term in terms[last + 1 : waiting]):
+        return Holding(False)
+    return Holding(True, terms[last] if last >= 0 else None)
+
+
+def _holding_now(file: File, kind: str) -> list[tuple[str, Holding]]:
     """The term of each BOOKING with terms that holds at the time now, in the FILE's order.
 
-    It is the last one that has started. None: none has. Empty where the FILE does not
-    state the time now.
+    It is the last one that has started. Empty where the FILE does not state the time now.
     """
     now = file.now()
     if now is None:
         return []
-    holding: list[tuple[str, Term | None]] = []
-    for fact in file.facts:
-        if isinstance(fact, Booking) and fact.terms(kind):
-            held = None
-            for term in fact.terms(kind):
-                if term.since is None or term.since <= now.at:
-                    held = term
-            holding.append((fact.id, held))
-    return holding
+    return [
+        (fact.id, term_at(fact.terms(kind), now.at))
+        for fact in file.facts
+        if isinstance(fact, Booking) and fact.terms(kind)
+    ]
+
+
+def unknown_now(file: File, kind: str) -> tuple[str, ...]:
+    """The BOOKINGs for which nobody can tell yet what cancelling costs at the time now, or
+    what a change costs: a term whose time nobody knows might have started by then. In the
+    FILE's order, and among those of ``costs_now``, with no cost. ``kind`` is "cancelling"
+    or "changing"."""
+    return tuple(id for id, held in _holding_now(file, kind) if not held.known)
 
 
 def costs_now(file: File, kind: str) -> tuple[tuple[str, tuple[Money, ...] | None], ...]:
@@ -673,7 +730,8 @@ def costs_now(file: File, kind: str) -> tuple[tuple[str, tuple[Money, ...] | Non
     ``kind`` is "cancelling", or "changing" for what the seller charges for a change.
     """
     return tuple(
-        (id, None if held is None else held.costs) for id, held in _holding_now(file, kind)
+        (id, None if held.term is None else held.term.costs)
+        for id, held in _holding_now(file, kind)
     )
 
 
@@ -683,7 +741,9 @@ def not_accepted_now(file: File, kind: str) -> tuple[str, ...]:
     The term that holds at that time says so. They are among those of ``costs_now``, with
     no cost. ``kind`` is "cancelling" or "changing".
     """
-    return tuple(id for id, held in _holding_now(file, kind) if held is not None and held.refused)
+    return tuple(
+        id for id, held in _holding_now(file, kind) if held.term is not None and held.term.refused
+    )
 
 
 def costs_at_any_time(file: File, kind: str) -> tuple[tuple[str, tuple[Money, ...]], ...]:
@@ -699,7 +759,7 @@ def costs_at_any_time(file: File, kind: str) -> tuple[tuple[str, tuple[Money, ..
         if isinstance(fact, Booking) and fact.terms(kind):
             first = fact.terms(kind)[0]
             same = all(_the_same(first.costs, term.costs) for term in fact.terms(kind))
-            if first.since is None and first.costs is not None and same:
+            if first.from_purchase and first.costs is not None and same:
                 costs.append((fact.id, first.costs))
     return tuple(costs)
 
@@ -716,7 +776,7 @@ def not_accepted_at_any_time(file: File, kind: str) -> tuple[str, ...]:
         for fact in file.facts
         if isinstance(fact, Booking)
         and fact.terms(kind)
-        and fact.terms(kind)[0].since is None
+        and fact.terms(kind)[0].from_purchase
         and all(term.refused for term in fact.terms(kind))
     )
 

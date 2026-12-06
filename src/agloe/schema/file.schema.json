@@ -162,6 +162,51 @@
       "pattern": "^PT(?=[0-9])([0-9]{1,9}H)?([0-9]{1,9}M)?([0-9]{1,9}S)?$",
       "examples": ["PT45M", "PT2H30M"]
     },
+    "offset": {
+      "description": "A length of time in days, hours, minutes and seconds (ISO 8601), such as P2D or PT48H. A day is a day on the clock of the moment it counts from: where the clocks change, it is 23 or 25 hours long. Hours, minutes and seconds are exact.",
+      "type": "string",
+      "pattern": "^P(?=[0-9]|T[0-9])([0-9]{1,5}D)?(T(?=[0-9])([0-9]{1,9}H)?([0-9]{1,9}M)?([0-9]{1,9}S)?)?$",
+      "examples": ["P2D", "PT48H", "P1DT12H"]
+    },
+    "counted_time": {
+      "title": "CountedTime",
+      "description": "A time stated as a length of time before or after another moment of the FILE: the start or the end of an OPTION, or the purchase. Where the FILE does not fix that moment, nobody knows this time yet, and a report says so.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["length"],
+      "oneOf": [
+        { "required": ["before", "of"], "not": { "required": ["after"] } },
+        {
+          "required": ["after", "of"],
+          "not": { "required": ["before"] },
+          "properties": { "after": { "enum": ["start", "end"] } }
+        },
+        {
+          "required": ["after"],
+          "not": { "anyOf": [{ "required": ["before"] }, { "required": ["of"] }] },
+          "properties": { "after": { "const": "purchase" }, "length": { "pattern": "^PT" } }
+        }
+      ],
+      "properties": {
+        "length": { "$ref": "#/$defs/offset" },
+        "before": {
+          "description": "The time comes this long before the start or the end of the OPTION.",
+          "enum": ["start", "end"]
+        },
+        "after": {
+          "description": "The time comes this long after the start or the end of the OPTION, or after the purchase: when the BOOKING was made, or the place of the OFFER is bought. A length after the purchase counts no days.",
+          "enum": ["start", "end", "purchase"]
+        },
+        "of": {
+          "description": "The OPTION whose start or end the time counts from.",
+          "$ref": "#/$defs/id"
+        }
+      },
+      "examples": [
+        { "length": "P2D", "before": "start", "of": "night" },
+        { "length": "PT24H", "after": "purchase" }
+      ]
+    },
     "currency": {
       "description": "The name of a currency: USD, AA-points. Amounts in different currencies are never added or compared.",
       "type": "string",
@@ -872,6 +917,10 @@
               "minItems": 1,
               "items": { "$ref": "#/$defs/id" }
             },
+            "made_at": {
+              "description": "When the BOOKING was made: when it was bought. A term that counts from the purchase counts from this time. Left out: nobody has said, and such a term starts at a time nobody knows yet.",
+              "$ref": "#/$defs/time"
+            },
             "paid": {
               "description": "What the BOOKING paid: its whole price, with nothing left to pay. The payments that add up to it: one, or several, such as one from each of two BUDGETs.",
               "type": "array",
@@ -904,7 +953,10 @@
       "minProperties": 1,
       "not": { "required": ["costs", "accepted"] },
       "properties": {
-        "from": { "$ref": "#/$defs/time" },
+        "from": {
+          "description": "When the term starts: a time, or a length of time before or after another moment of the FILE.",
+          "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }]
+        },
         "accepted": {
           "description": "Stated as false: the seller accepts no cancellation while the term holds. The BOOKING, or the place, stays as it is.",
           "const": false
@@ -925,7 +977,10 @@
       "minProperties": 1,
       "not": { "required": ["costs", "accepted"] },
       "properties": {
-        "from": { "$ref": "#/$defs/time" },
+        "from": {
+          "description": "When the term starts: a time, or a length of time before or after another moment of the FILE.",
+          "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }]
+        },
         "accepted": {
           "description": "Stated as false: the seller accepts no change of any kind while the term holds. The BOOKING, or the place, stays as it is.",
           "const": false

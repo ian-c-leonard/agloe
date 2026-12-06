@@ -33,6 +33,9 @@ if TYPE_CHECKING:
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 _DEEPEST = 16  # a FILE that follows the format nests far less deeply than this
 _LENGTH = re.compile(r"PT(?:([0-9]{1,9})H)?(?:([0-9]{1,9})M)?(?:([0-9]{1,9})S)?")
+_OFFSET = re.compile(
+    r"P(?:([0-9]{1,5})D)?(?:T(?:([0-9]{1,9})H)?(?:([0-9]{1,9})M)?(?:([0-9]{1,9})S)?)?"
+)
 _MOST_DIGITS = 18  # a whole number in a FILE has far fewer digits; a longer one stays as written
 _ZERO = re.compile(r"-?0(?:\.0+)?(?:[eE][+-]?[0-9]+)?")  # zero, whatever its sign and exponent
 
@@ -565,12 +568,62 @@ class Payment:
 
 
 @dataclass(frozen=True)
+class Counted:
+    """A time that a FILE states as a length of time before or after another moment of it.
+
+    ``length`` is the length as the FILE writes it, such as P2D or PT48H: ``days`` days on
+    the clock of the moment it counts from, then ``seconds`` exactly. ``after`` says that the
+    time comes after that moment, and False that it comes before it. ``moment`` is "start" or
+    "end", of the OPTION ``option``, or "purchase", with no OPTION: when the BOOKING was
+    made, or the place of the OFFER is bought.
+    """
+
+    length: str
+    days: int
+    seconds: int
+    after: bool
+    moment: str
+    option: str | None = None
+
+    def counted_from(self, moment: int, zone: str) -> int:
+        """The time this long before or after a moment, whose clock is that of a time zone.
+
+        The days go by on that clock, and the time of day stays: where the clocks skip it, it
+        is read with the offset that they had just before the skip, and where they show it
+        twice, it is the first. Hours, minutes and seconds are exact. Raises Unwritable where
+        the time is outside the years 0001 to 9999.
+        """
+        sign = 1 if self.after else -1
+        if self.days:
+            there = local(moment, zone)
+            clock = there.hour * 3600 + there.minute * 60 + there.second
+            moment = moment_on(there.toordinal() + sign * self.days, clock, zone)
+        found = moment + sign * self.seconds
+        if not _FIRST_TIME <= found <= _LAST_TIME:
+            raise Unwritable(f"a time {found} seconds from 1970 is outside the years 0001 to 9999")
+        return found
+
+
+def counted(text: str) -> tuple[int, int]:
+    """A length of time that counts days: the days, and the hours, minutes and seconds as
+    whole seconds."""
+    parts = _OFFSET.fullmatch(text)
+    if parts is None:
+        raise ValueError(text)
+    days, hours, minutes, seconds = (int(part or 0) for part in parts.groups())
+    return days, hours * 3600 + minutes * 60 + seconds
+
+
+@dataclass(frozen=True)
 class Term:
     """What cancelling a BOOKING costs from one time on, until the next term. Or what the
     seller charges for a change to it. An OFFER states terms in the same way, for a place of
     it once it is bought.
 
-    ``since`` is that time. None: from when the BOOKING was made, or the place bought.
+    ``since`` is that time. None: from when the BOOKING was made, or the place bought, or a
+    time that nobody knows yet. ``counted`` is how the FILE states the time where it states
+    it as a length of time before or after another moment: then ``since`` is the time that
+    comes out, or None where the FILE does not fix that moment.
     ``costs`` is what the holder loses by cancelling, or the fee for a change: one amount for
     each currency, all of them together, with no amount of nothing among them. So an empty
     tuple says that it costs nothing. None: nobody has said what it costs while the term
@@ -584,6 +637,19 @@ class Term:
     since: int | None
     costs: tuple[Money, ...] | None
     refused: bool = False
+    counted: Counted | None = None
+
+    @property
+    def from_purchase(self) -> bool:
+        """Whether the term holds from when the BOOKING was made, or the place bought: a first
+        term that leaves out when it starts."""
+        return self.since is None and self.counted is None
+
+    @property
+    def unknown(self) -> bool:
+        """Whether nobody knows yet when the term starts: it counts from a moment that the
+        FILE does not fix."""
+        return self.since is None and self.counted is not None
 
 
 @dataclass(frozen=True)
@@ -597,7 +663,7 @@ class Booking:
     each of them where one of its OPTIONs needs one. ``cancelling``
     holds its terms for cancelling, in the order of time. Empty: it states none.
     ``changing`` holds its terms for changing in the same way: what the seller charges for a
-    change.
+    change. ``made`` is when the BOOKING was made: when it was bought. None: nobody has said.
     """
 
     id: str
@@ -607,6 +673,7 @@ class Booking:
     objects: tuple[str, ...] = ()
     cancelling: tuple[Term, ...] = ()
     changing: tuple[Term, ...] = ()
+    made: int | None = None
 
     def charged(self, budget: str, currency: str) -> int:
         """What its payments that name this BUDGET paid in this currency, in ten-thousandths."""
@@ -2566,6 +2633,117 @@ def the_schema() -> str:
     return resources.files("agloe").joinpath("schema/file.schema.json").read_text(encoding="utf-8")
 
 
+def _clock_of(text: str) -> str:
+    """The time zone that a time names in brackets."""
+    return text[text.index("[") + 1 : -1]
+
+
+def _moments(
+    facts: Sequence[object], clock_of: Mapping[str, str]
+) -> Callable[[Counted, object], tuple[int, str] | None]:
+    """What gives the moment that a time counts from, with the zone of its clock, or None
+    where the FILE does not fix it. The FACTs are those that hold.
+
+    The start of an OPTION is fixed by a fixed start, or by a fixed end and an exact duration.
+    Its end is fixed by a fixed end, or by a fixed start and an exact duration. The purchase
+    of a BOOKING is fixed where it says when it was made. A place of an OFFER is not bought
+    yet.
+    """
+    starts = {each.option: each for each in facts if isinstance(each, Start)}
+    ends = {each.option: each for each in facts if isinstance(each, End)}
+    lengths = {each.option: each for each in facts if isinstance(each, Duration)}
+
+    def exact(option: str) -> int | None:
+        taken = lengths.get(option)
+        return None if taken is None or taken.longest != taken.shortest else taken.shortest
+
+    def moment(counts: Counted, record: object) -> tuple[int, str] | None:
+        if counts.moment == "purchase":
+            if isinstance(record, Booking) and record.made is not None:
+                return record.made, clock_of[record.id]
+            return None
+        option = counts.option or ""
+        start, end, taken = starts.get(option), ends.get(option), exact(option)
+        if counts.moment == "start":
+            if start is not None and start.at is not None:
+                return start.at, clock_of[start.id]
+            if start is None and end is not None and taken is not None:
+                return end.at - taken, clock_of[end.id]
+            return None
+        if end is not None:
+            return end.at, clock_of[end.id]
+        if start is not None and start.at is not None and taken is not None:
+            return start.at + taken, clock_of[start.id]
+        return None
+
+    return moment
+
+
+def _in_order(one: Term, other: Term, first: bool) -> bool | None:
+    """Whether a term starts before a later one of its list, or None where nobody can tell
+    yet. ``first`` says that the one is the first term of the list.
+
+    That is told where both times are known, or where both count from one moment by hours,
+    minutes and seconds alone. A first term that leaves out its time starts at the purchase.
+    """
+    if one.since is not None and other.since is not None:
+        return one.since < other.since
+
+    def by_the_clock(term: Term, first: bool) -> tuple[str, str | None, int] | None:
+        if term.from_purchase:
+            return ("purchase", None, 0) if first else None
+        counts = term.counted
+        if term.since is not None or counts is None or counts.days:
+            return None
+        return (counts.moment, counts.option, counts.seconds if counts.after else -counts.seconds)
+
+    earlier, later = by_the_clock(one, first), by_the_clock(other, False)
+    if earlier is None or later is None or earlier[:2] != later[:2]:
+        return None
+    return earlier[2] < later[2]
+
+
+def _with_counted_times(
+    facts: Sequence[Fact],
+    clock_of: Mapping[str, str],
+    terms_at: Mapping[tuple[str, str], str],
+    problems: list[str],
+) -> list[Fact]:
+    """The FACTs that hold, with the time of each term that counts from another moment worked
+    out where the FILE fixes that moment, and the problems of each list of terms noted.
+
+    The terms of a list come in the order of time: each starts after every term before it
+    whose time can be told apart from its own.
+    """
+    moment = _moments(facts, clock_of)
+    found: list[Fact] = []
+    for fact in facts:
+        if not isinstance(fact, (Booking, Offer)):
+            found.append(fact)
+            continue
+        lists: dict[str, tuple[Term, ...]] = {}
+        for kind in ("cancelling", "changing"):
+            where = terms_at.get((fact.id, kind), "")
+            terms: list[Term] = []
+            for at, term in enumerate(fact.terms(kind)):
+                counts = term.counted
+                start = None if counts is None else moment(counts, fact)
+                if counts is not None and start is not None:
+                    try:
+                        term = replace(term, since=counts.counted_from(*start))
+                    except Unwritable:
+                        problems.append(f"{where}/{at}: it starts outside the years 0001 to 9999")
+                if any(
+                    _in_order(earlier, term, place == 0) is False
+                    for place, earlier in enumerate(terms)
+                ):
+                    problems.append(f"{where}/{at}: it does not start after the term before it")
+                terms.append(term)
+            lists[kind] = tuple(terms)
+        found.append(replace(fact, cancelling=lists["cancelling"], changing=lists["changing"]))
+    return found
+
+
 def load(document: object) -> File:
     """Turn a parsed JSON document into a FILE. Raises FileError if it breaks the format."""
     if _too_deep(document):
@@ -2617,19 +2795,38 @@ def load(document: object) -> File:
             (zones if of_the_trip else clocks).append(text[text.index("[") + 1 : -1])
         return moment
 
+    # Where each list of terms is, by the id of its BOOKING or OFFER and its kind: whether
+    # they come in the order of time is known only once every time of the FILE is.
+    terms_at: dict[tuple[str, str], str] = {}
+
     def terms_stated(
-        where: str, stated: Sequence[shape.TermForCancelling | shape.TermForChanging]
+        where: str,
+        stated: Sequence[shape.TermForCancelling | shape.TermForChanging],
+        id: str,
+        kind: str,
     ) -> tuple[Term, ...]:
-        """The terms of one list of a BOOKING or an OFFER, with the problems of the list noted."""
+        """The terms of one list of a BOOKING or an OFFER, with the problems of the list noted.
+
+        A term that counts from another moment has no time yet: it is worked out once every
+        FACT is read.
+        """
+        terms_at[(id, kind)] = where
         terms: list[Term] = []
         for at, term in enumerate(stated):
             there = f"{where}/{at}"
-            since = when(there, term["from"]) if "from" in term else None
+            since, counts = None, None
+            if "from" in term and isinstance(term["from"], str):
+                since = when(there, term["from"])
+            elif "from" in term:
+                said = cast("dict[str, str]", term["from"])
+                days, seconds = counted(said["length"])
+                option = said.get("of")
+                if option is not None:
+                    known(f"{there}/from", option, "OPTION", option_ids)
+                moment = said.get("before", said.get("after", ""))
+                counts = Counted(said["length"], days, seconds, "after" in said, moment, option)
             if terms and "from" not in term:
                 problems.append(f"{there}: only the first term can leave out when it starts")
-            last = terms[-1].since if terms else None
-            if since is not None and last is not None and since <= last:
-                problems.append(f"{there}: it does not start after the term before it")
             lost = None
             if "costs" in term:
                 named = [each["currency"] for each in term["costs"]]
@@ -2639,7 +2836,7 @@ def load(document: object) -> File:
                     Money(Decimal(each["amount"]), each["currency"]) for each in term["costs"]
                 ]
                 lost = tuple(each for each in amounts if each.amount)
-            terms.append(Term(since, lost, "accepted" in term))
+            terms.append(Term(since, lost, "accepted" in term, counts))
         return tuple(terms)
 
     persons = tuple(Person(p["id"], p["name"]) for p in raw["persons"])
@@ -2927,6 +3124,9 @@ def load(document: object) -> File:
     }
 
     facts: list[Fact] = []
+    # The time zone in which a FACT states a fixed start, a fixed end or when a BOOKING was
+    # made, by its id: a time that counts days from that moment counts them on its clock.
+    clock_of: dict[str, str] = {}
 
     def known_from(where: str, id: str, option: str, what: str, text: str) -> None:
         """Notes a FACT about the first time at which something about an OPTION can be known."""
@@ -3005,6 +3205,14 @@ def load(document: object) -> File:
             continue
         if "booking" in fact:
             agreed = fact["booking"]
+            # When it was made is when somebody did something: it chooses no zone.
+            bought = None
+            if "made_at" in agreed:
+                bought = when(f"{where}/booking/made_at", agreed["made_at"], counts=False)
+                clock_of[fact["id"]] = _clock_of(agreed["made_at"])
+                told = quietly(fact["at"])
+                if bought is not None and told is not None and told < bought:
+                    problems.append(f"{where}: it is found out before it is made")
             for option in agreed["options"]:
                 known(where, option, "OPTION", option_ids)
             covered = list(agreed["covers"])
@@ -3045,8 +3253,19 @@ def load(document: object) -> File:
                     tuple(covers),
                     paid,
                     tuple(things),
-                    terms_stated(f"{where}/booking/cancelling", agreed.get("cancelling", ())),
-                    terms_stated(f"{where}/booking/changing", agreed.get("changing", ())),
+                    terms_stated(
+                        f"{where}/booking/cancelling",
+                        agreed.get("cancelling", ()),
+                        fact["id"],
+                        "cancelling",
+                    ),
+                    terms_stated(
+                        f"{where}/booking/changing",
+                        agreed.get("changing", ()),
+                        fact["id"],
+                        "changing",
+                    ),
+                    bought,
                 )
             )
             continue
@@ -3081,8 +3300,18 @@ def load(document: object) -> File:
             if len(sold) > 1 and named:
                 problems.append(f"{where}: an OFFER for several OPTIONs is for PERSONs")
             terms = (
-                terms_stated(f"{where}/offer/cancelling", fact["offer"].get("cancelling", ())),
-                terms_stated(f"{where}/offer/changing", fact["offer"].get("changing", ())),
+                terms_stated(
+                    f"{where}/offer/cancelling",
+                    fact["offer"].get("cancelling", ()),
+                    fact["id"],
+                    "cancelling",
+                ),
+                terms_stated(
+                    f"{where}/offer/changing",
+                    fact["offer"].get("changing", ()),
+                    fact["id"],
+                    "changing",
+                ),
             )
             facts.append(
                 Offer(fact["id"], sold, on_offer, price, named, expires, holds, *terms, opens)
@@ -3171,6 +3400,7 @@ def load(document: object) -> File:
             continue
         if "starts_at" in fact:
             made = Start(fact["id"], fact["option"], when(where, fact["starts_at"]))
+            clock_of[fact["id"]] = _clock_of(fact["starts_at"])
             if counting:
                 fixed_starts.add(fact["option"])
         elif "starts_any_time" in fact:
@@ -3194,6 +3424,7 @@ def load(document: object) -> File:
             made = Start(fact["id"], fact["option"], None, tuple(windows))
         elif "ends_at" in fact:
             ended = when(where, fact["ends_at"])
+            clock_of[fact["id"]] = _clock_of(fact["ends_at"])
             made = End(fact["id"], fact["option"], 0 if ended is None else ended)
             if counting:
                 fixed_ends.append((where, made, ended is not None))
@@ -3508,6 +3739,7 @@ def load(document: object) -> File:
         )
         for each in going_ahead
     ]
+    facts = _with_counted_times(facts, clock_of, terms_at, problems)
     starts = next((each.at for each in decisions if isinstance(each, TripStart)), None)
     ends = next((each.at for each in decisions if isinstance(each, TripEnd)), None)
     if starts is not None and ends is not None and ends < starts:

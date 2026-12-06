@@ -830,7 +830,9 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
                         ],
                         # Its terms for cancelling and for changing, each kind in the order
                         # of time. A term holds from ``since``, in the words of a report and
-                        # with its offset from UTC. None: from when the BOOKING was made.
+                        # with its offset from UTC, and with how the FILE states it where it
+                        # counts from another moment, or that nobody knows it yet. None: from
+                        # when the BOOKING was made.
                         # ``costs`` is what cancelling costs while it holds, or the fee for a
                         # change: one amount for each currency. Empty: nothing. None: the
                         # FILE does not say. ``refused``: the seller accepts none.
@@ -838,8 +840,10 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
                             kind: [
                                 {
                                     "since": None
-                                    if term.since is None
-                                    else reports.Clock(file.zone, True).moment(term.since),
+                                    if term.from_purchase
+                                    else reports.term_starts(
+                                        file, reports.Clock(file.zone, True), term, booking
+                                    ),
                                     "costs": None
                                     if term.costs is None
                                     else [_money(each) for each in term.costs],

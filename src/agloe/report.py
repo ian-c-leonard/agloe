@@ -26,6 +26,7 @@ from agloe.answers import (
     Cover,
     Deadline,
     Expiry,
+    Holding,
     Missing,
     Opening,
     Plan,
@@ -41,6 +42,8 @@ from agloe.answers import (
     one_each,
     openings,
     right_needed,
+    term_at,
+    unknown_now,
     with_no_expiry,
     with_no_terms,
 )
@@ -57,6 +60,7 @@ from agloe.file import (
     CompleteRights,
     CompleteRightsFor,
     CompleteTransfers,
+    Counted,
     Cutoff,
     Duration,
     End,
@@ -1018,7 +1022,8 @@ def clock_for(file: File, report: Report) -> Clock:
     moments += _times_stated(file, (*report.relies_on, *report.conflict))
     # The time now and the DEADLINEs are shown with every report of a FILE that states them.
     now = file.now()
-    moments += [each.at for each in every_deadline(file)] + ([] if now is None else [now.at])
+    moments += [each.at for each in every_deadline(file) if each.at is not None]
+    moments += [] if now is None else [now.at]
     # A BET names the time at which its length can first be known. The time at which its
     # OFFER expires is a DEADLINE, and so is the time it holds from.
     moments += [bet.at for bet in _bets_of(report)]
@@ -1386,6 +1391,10 @@ def _offers_state_terms(file: File) -> bool:
     )
 
 
+UNKNOWN_NOW = "not known yet, since a term whose time nobody knows yet may have started"
+"""What a BOOKING's term now is, where a term whose time nobody knows might have started."""
+
+
 def _offer_terms_in_words(file: File, clock: Clock) -> list[str]:
     """What a place of each OFFER costs to take back once it is bought, as "What a place of an
     OFFER costs to take back" says: a line for each OFFER, in the FILE's order, where one of
@@ -1403,17 +1412,13 @@ def _offer_terms_in_words(file: File, clock: Clock) -> list[str]:
     zone = f" (times in {file.zone})" if dated else ""
     subjects = {"cancelling": ("Cancelling", "cancelling"), "changing": ("A change", "a change")}
 
-    def said(kind: str, terms: Sequence[Term]) -> str:
+    def said(offer: Offer, kind: str, terms: Sequence[Term]) -> str:
         subject, unsaid = subjects[kind]
         if not terms:
             return f"Nobody has said what {unsaid} costs."
         parts: list[str] = []
         for term in terms:
-            since = (
-                "from when it is bought"
-                if term.since is None
-                else f"from {clock.moment(term.since)}"
-            )
+            since = f"from {term_starts(file, clock, term, offer)}"
             if term.refused:
                 parts.append(f"is not accepted {since}")
             elif term.costs is None:
@@ -1424,7 +1429,7 @@ def _offer_terms_in_words(file: File, clock: Clock) -> list[str]:
 
     lines = ["", f"What a place of each OFFER costs to take back once it is bought{zone}:"]
     for offer in offers:
-        about = " ".join(said(kind, offer.terms(kind)) for kind in KINDS_OF_TERMS)
+        about = " ".join(said(offer, kind, offer.terms(kind)) for kind in KINDS_OF_TERMS)
         lines.append(f"  {offer.id}, the OFFER for {_booked(file, offer)}: {about}")
     return lines
 
@@ -1437,6 +1442,7 @@ def _offer_terms_as_json(file: File) -> list[dict[str, object]]:
             "from": None if term.since is None else written(term.since, file.zone),
             "costs": None if term.costs is None else [_money_as_json(each) for each in term.costs],
             **({"accepted": False} if term.refused else {}),
+            **({} if term.counted is None else {"stated": _counted_as_json(term.counted)}),
         }
 
     return [
@@ -1694,12 +1700,56 @@ def _offer_of(file: File, id: str) -> Offer:
     return next(each for each in file.facts if isinstance(each, Offer) and each.id == id)
 
 
-def _holds_at(terms: Sequence[Term], at: int) -> Term | None:
-    """The term that holds at this time for a place bought before it: the last one that starts
-    at that time or before it, or the first one where it leaves its time out. None: no term
-    holds then."""
-    held = [each for each in terms if each.since is None or each.since <= at]
-    return held[-1] if held else None
+def _bought_at(terms: Sequence[Term], bought: int) -> tuple[Term, ...]:
+    """The terms of a place of an OFFER as they are once it is bought at this time: each term
+    that counts from the purchase starts that long after it."""
+    return tuple(
+        replace(term, since=bought + term.counted.seconds)
+        if term.counted is not None and term.counted.moment == "purchase"
+        else term
+        for term in terms
+    )
+
+
+def _holds_at(file: File, bet: Bet) -> Holding:
+    """The term for cancelling that holds at the time of a BET for its place, bought before its
+    OFFER expires.
+
+    Where terms count from the purchase, it is the term that holds whenever the place is
+    bought: at the earliest time it can be, and just before the OFFER expires. The earliest
+    is the time now or the time the OFFER goes on sale, the later of the two. Where the FILE
+    states neither, it is early enough for every such term to have started. The terms come
+    in the order of time, so a place bought later never has a later term holding then. Where
+    the two differ, it depends on when the place is bought.
+    """
+    offer = _offer_of(file, bet.offer)
+    terms = offer.cancelling
+    after = [term.counted.seconds for term in terms if term.counted and _from_purchase(term)]
+    if not after:
+        return term_at(terms, bet.at)
+    now = file.now()
+    floor = [each for each in (offer.opens, None if now is None else now.at) if each is not None]
+    earliest = max(floor) if floor else min(bet.at - max(after), bet.expires - 1)
+    held = [
+        _which_holds(_bought_at(terms, bought), bet.at) for bought in (earliest, bet.expires - 1)
+    ]
+    if held[0] != held[1] or held[0] is None:
+        return Holding(False)
+    return Holding(True, None if held[0] < 0 else terms[held[0]])
+
+
+def _which_holds(terms: Sequence[Term], at: int) -> int | None:
+    """Which term of a list holds at a time, by its place in the list: -1 where none has
+    started, and None where nobody can tell yet."""
+    held = term_at(terms, at)
+    if not held.known:
+        return None
+    return -1 if held.term is None else next(i for i, term in enumerate(terms) if term is held.term)
+
+
+def _from_purchase(term: Term) -> bool:
+    """Whether a term counts from the purchase."""
+    return term.counted is not None and term.counted.moment == "purchase"
 
 
 def _stake_in_words(file: File, bet: Bet) -> str:
@@ -1708,7 +1758,13 @@ def _stake_in_words(file: File, bet: Bet) -> str:
     offer = _offer_of(file, bet.offer)
     if not offer.cancelling:
         return f"At STAKE: unknown. The FILE states no terms for cancelling a place of {offer.id}."
-    term = _holds_at(offer.cancelling, bet.at)
+    held = _holds_at(file, bet)
+    if not held.known:
+        bought = any(_from_purchase(term) for term in offer.cancelling)
+        return f"At STAKE: unknown. When a term for cancelling a place of {offer.id} starts" + (
+            " depends on when the place is bought." if bought else " is not known yet."
+        )
+    term = held.term
     if term is None:
         return f"At STAKE: unknown. The terms of {offer.id} say nothing of cancelling then."
     if term.refused:
@@ -1730,7 +1786,10 @@ def _stake_as_json(file: File, bet: Bet) -> dict[str, object]:
     """The STAKE of a BET as JSON: ``stake`` holds its amounts, or None where it is unknown.
     Where the terms say that the seller accepts no cancellation then, ``accepted`` is false and
     the STAKE is what the place cost."""
-    term = _holds_at(_offer_of(file, bet.offer).cancelling, bet.at)
+    held = _holds_at(file, bet)
+    term = held.term
+    if not held.known:
+        return {"stake": None, "term_known": False}
     if term is None or term.costs is None:
         return {"stake": None, **({"accepted": False} if term is not None and term.refused else {})}
     return {"stake": [_money_as_json(each) for each in term.costs]}
@@ -1792,13 +1851,20 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
     }
     offers = {fact.id: fact for fact in file.facts if isinstance(fact, Offer)}
     rows = [
-        f"  {clock.moment(each.at)}: a term for {_TERMS[each.kind].of} {held[each.booking]},"
-        f" starts. {_change_in_words(each)}"
+        f"  {_deadline_at(file, clock, each, bookings[each.booking])}: a term for"
+        f" {_TERMS[each.kind].of} {held[each.booking]}, starts. {_change_in_words(each)}"
         if isinstance(each, Deadline)
         else f"  {clock.moment(each.at)}: {_expiry_in_words(file, offers[each.offer])}"
         if isinstance(each, Expiry)
         else f"  {clock.moment(each.at)}: {_opening_in_words(file, offers[each.offer])}"
         for each in every_deadline(file)
+        if each.at is not None
+    ]
+    unknown = [
+        f"  {_deadline_at(file, clock, each, bookings[each.booking])}: a term for"
+        f" {_TERMS[each.kind].of} {held[each.booking]}, starts. {_change_in_words(each)}"
+        for each in every_deadline(file)
+        if isinstance(each, Deadline) and each.at is None
     ]
     zone = f"(times in {file.zone})"
     if now is None:
@@ -1809,8 +1875,25 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
                 f" first {zone}:"
             )
             lines += rows
+        elif unknown:
+            lines[-1] += " So nobody knows which of its DEADLINEs have passed."
         else:
             lines[-1] += " Its terms have no DEADLINE."
+    else:
+        used = f"This report uses {clock.moment(now.at)} as the time now {zone}."
+        lines = ["", f"{used} The FACT {now.id} states it."]
+        stated = any(costs_now(file, kind) for kind in KINDS_OF_TERMS)
+        if rows:
+            lines += ["", "DEADLINEs after that time, earliest first:", *rows]
+        elif not unknown and (stated or file.dated_offers() or _going_on_sale(file)):
+            lines += ["", "No DEADLINE comes after that time."]
+    if unknown:
+        lines += [
+            "",
+            "DEADLINEs whose time nobody knows yet, so nobody knows whether they have passed:",
+            *unknown,
+        ]
+    if now is None:
         for kind in KINDS_OF_TERMS:
             always = _at_any_time(file, kind)
             if always:
@@ -1819,22 +1902,18 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
                     said = _TERMS[kind].none_accepted if cost is None else _loss(cost)
                     lines.append(f"  {held[id]}: {said}")
     else:
-        used = f"This report uses {clock.moment(now.at)} as the time now {zone}."
-        lines = ["", f"{used} The FACT {now.id} states it."]
-        stated = any(costs_now(file, kind) for kind in KINDS_OF_TERMS)
-        if rows:
-            lines += ["", "DEADLINEs after that time, earliest first:", *rows]
-        elif stated or file.dated_offers() or _going_on_sale(file):
-            lines += ["", "No DEADLINE comes after that time."]
         for kind in KINDS_OF_TERMS:
             costs = costs_now(file, kind)
             refused = not_accepted_now(file, kind)
+            unsure = unknown_now(file, kind)
             if costs:
                 lines += ["", _TERMS[kind].now]
                 for id, cost in costs:
                     said = "the FILE does not say" if cost is None else _loss(cost)
                     if id in refused:
                         said = _TERMS[kind].none_accepted
+                    if id in unsure:
+                        said = UNKNOWN_NOW
                     lines.append(f"  {held[id]}: {said}")
     # A BOOKING that states neither kind of terms is named once, for both.
     no_terms = [with_no_terms(file, kind) for kind in KINDS_OF_TERMS]
@@ -2014,6 +2093,67 @@ def _change_in_words(found: Deadline) -> str:
     return f"{sides} At STAKE{words.stake}: {_loss(found.stake)}."
 
 
+def _deadline_at(file: File, clock: Clock, found: Deadline, booking: Booking) -> str:
+    """When a DEADLINE of a BOOKING is, in words: its time, and how the FILE states it where it
+    counts from another moment, or that nobody knows it yet."""
+    if found.counted is None:
+        return clock.moment(found.at or 0)
+    return _counted_time(file, clock, found.at, found.counted, booking)
+
+
+def term_starts(file: File, clock: Clock, term: Term, record: Booking | Offer) -> str:
+    """When a term of a BOOKING or an OFFER starts, in words, after "from"."""
+    if term.counted is not None:
+        return _counted_time(file, clock, term.since, term.counted, record)
+    if term.since is None:
+        return "when it is bought" if isinstance(record, Offer) else "when it was made"
+    return clock.moment(term.since)
+
+
+def _counted_time(
+    file: File, clock: Clock, at: int | None, counted: Counted, record: Booking | Offer
+) -> str:
+    """A time that the FILE states as a length of time before or after another moment.
+
+    Where that moment is fixed, the time comes first, and then how the FILE states it. Where
+    it is not, the words say that nobody knows the time yet, and why. A place of an OFFER is
+    bought at a time of its own: the words say how long after.
+    """
+    length = _offset_in_words(counted.days, counted.seconds)
+    side = "after" if counted.after else "before"
+    if counted.moment == "purchase":
+        if isinstance(record, Offer):
+            return f"{length} after it is bought"
+        said = f"{length} after {record.id} was made"
+        why = f"{record.id} does not say when it was made"
+    else:
+        name = _name(file, counted.option or "")
+        does = "starts" if counted.moment == "start" else "ends"
+        said = f"{length} {side} {name} {does}"
+        why = f"no FACT fixes when {name} {does}"
+    if at is None:
+        return f"{said} (not known yet, since {why})"
+    return f"{clock.moment(at)} ({said})"
+
+
+def _offset_in_words(days: int, seconds: int) -> str:
+    """A length of time that counts days: 2 days, 1 day 12 h, 48 h."""
+    counted = [] if not days else [f"{days} day" if days == 1 else f"{days} days"]
+    if seconds or not days:
+        counted.append(_span(seconds))
+    return " ".join(counted)
+
+
+def _counted_as_json(counted: Counted) -> dict[str, object]:
+    """How the FILE states a time that counts from another moment, as the FILE writes it."""
+    side = "after" if counted.after else "before"
+    return {
+        "length": counted.length,
+        side: counted.moment,
+        **({} if counted.option is None else {"of": counted.option}),
+    }
+
+
 def _loss(costs: Sequence[Money]) -> str:
     """What cancelling costs, in words: each amount with its currency, or nothing."""
     return _listed([str(each) for each in costs]) if costs else "nothing"
@@ -2048,7 +2188,8 @@ def _terms_as_json(file: File) -> dict[str, object]:
         out["now"] = {"fact": now.id, "at": written(now.at, file.zone)}
     out["deadlines"] = [
         {
-            "at": written(each.at, file.zone),
+            "at": None if each.at is None else written(each.at, file.zone),
+            **({} if each.counted is None else {"stated": _counted_as_json(each.counted)}),
             "kind": each.kind,
             "booking": each.booking,
             "options": _in_file_order(file, bookings[each.booking]),
@@ -2068,6 +2209,7 @@ def _terms_as_json(file: File) -> dict[str, object]:
     for kind in KINDS_OF_TERMS:
         costs = costs_now(file, kind)
         refused = not_accepted_now(file, kind)
+        unsure = unknown_now(file, kind)
         if costs:
             out[f"{kind}_now"] = [
                 {
@@ -2075,6 +2217,7 @@ def _terms_as_json(file: File) -> dict[str, object]:
                     "options": _in_file_order(file, bookings[id]),
                     "costs": amounts(cost),
                     **({"accepted": False} if id in refused else {}),
+                    **({"term_known": False} if id in unsure else {}),
                 }
                 for id, cost in costs
             ]

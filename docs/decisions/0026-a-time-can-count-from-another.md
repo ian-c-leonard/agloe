@@ -1,0 +1,35 @@
+# 0026. A time can count from another moment
+
+- **Status:** Accepted
+- **Date:** 2026-12-06
+- **Decided by:** Ian Leonard
+
+## Context
+
+A FILE states each time as a fixed moment. Sellers state many of theirs from another moment: a room can be cancelled for nothing until 48 hours before the night starts, and a flight for 24 hours after it is bought. Where that other moment is known, an agent can work the time out and write it down, but then the FILE no longer says what the seller said, and the worked-out time goes wrong when the other moment changes. Where it is not known, the FILE cannot say it at all: a place that is not bought yet has no time of purchase.
+
+## Options considered
+
+1. **A time is a fixed moment, or a length of time before or after another moment of the FILE:** the start or the end of an OPTION, or the purchase. Where that moment is not known, neither is the time, and the report says so.
+2. **The agent works each time out.** It cannot where the other moment is not known, and the FILE loses what the seller said.
+3. **A small language for times,** with sums and conditions. It is more than the terms of sellers need, and every reader would have to learn it.
+
+What similar formats do: in iCalendar, an alarm goes off at a fixed time, or at a length of time before or after the start or the end of its event (the TRIGGER property of RFC 5545). In the OpenTravel messages that hotels and booking sites exchange, a deadline for cancelling is a fixed time, or a number of days or hours before arrival or after booking.
+
+## Decision
+
+Option 1.
+
+- **The form.** In place of a time, a FILE can state `{"length": "P2D", "before": "start", "of": "night"}`: two days before the OPTION night starts. `after` stands in place of `before` for a time after it, and `end` for the end of the OPTION. `{"length": "PT24H", "after": "purchase"}` is 24 hours after the purchase, and names no OPTION.
+- **The length.** It counts days, hours, minutes and seconds. A day is a day on the clock of the moment it counts from, as in iCalendar: two days before 11:30 pm is 11:30 pm two days earlier, even where the clocks change in between. Hours, minutes and seconds are exact. A length after a purchase counts no days: a place not bought yet has no clock.
+- **Where the other moment is known.** The start of an OPTION is known where the FILE gives it a fixed start, or a fixed end and an exact duration. Its end is known where the FILE gives it a fixed end, or a fixed start and an exact duration. The purchase of a BOOKING is known where the BOOKING says when it was made. The time is then that moment, as if the FILE stated it.
+- **Where it is not.** A start that a plan chooses, or that no FACT states, is not known, and nor is the purchase of a place that is not bought yet. The time is then not known yet. The report says so, and what it waits for. Nothing is assumed.
+- **Where a FILE can state it.** The time from which a term of a BOOKING or of an OFFER holds: a term for cancelling, or for changing. A BOOKING can say when it was made, with `made_at`, which is no later than when it was found out.
+- **What stays a fixed moment.** When a record was stated, found out or made, and the time now: each is a moment at which somebody said or did something.
+
+## Consequences
+
+- A DEADLINE whose time is not known yet is listed apart, with what it waits for. Nobody knows whether it has passed, unless a term after it has, or a term before it has not. Where such a term might hold now, nobody knows what cancelling costs now.
+- The terms of a BOOKING or an OFFER stay in the order of time. Where the times of two of them are known, the later one comes later in the list.
+- The STAKE of a BET for a place whose terms count from its purchase is known where it is the same whenever the place is bought, between the earliest time it can be and the time its OFFER expires. Otherwise the report says that it depends on when the place is bought.
+- The other times of the FILE, such as when an OFFER expires or goes on sale, or when an OPTION starts, take this form by decisions of their own: they need a rule for a moment that a plan chooses.

@@ -98,11 +98,13 @@ function termsOf(booking) {
   });
 }
 
-/** What the report says holds at the time now, for each kind of terms: a cost, that the FILE states none, or that the seller accepts none. */
+/** What the report says holds at the time now, for each kind of terms: a cost, that the FILE states none, that the seller accepts none, or that nobody knows yet which term holds. */
 const NOW = {
-  cancelling: { costs: (cost) => `cancelling costs ${cost} now`, unsaid: "the FILE does not say what cancelling costs now" },
-  changing: { costs: (cost) => `the fee for a change is ${cost} now, apart from any difference in price`, unsaid: "the FILE does not state the fee for a change now" },
+  cancelling: { costs: (cost) => `cancelling costs ${cost} now`, unsaid: "the FILE does not say what cancelling costs now", unknown: "nobody knows yet what cancelling costs now" },
+  changing: { costs: (cost) => `the fee for a change is ${cost} now, apart from any difference in price`, unsaid: "the FILE does not state the fee for a change now", unknown: "nobody knows yet what the fee for a change is now" },
 };
+/** Why nobody knows yet which term holds now, as the report says it. */
+const UNKNOWN_NOW = "a term whose time nobody knows yet may have started";
 
 /**
  * What the report says that cancelling a BOOKING and changing it cost at the time now, for
@@ -115,7 +117,7 @@ function nowOf(booking, held) {
     const terms = booking.terms[kind];
     const row = held[kind].get(booking.id);
     if (!terms.length || (terms.length === 1 && terms[0].since === null) || row === undefined) return [];
-    const says = row.refused ? `${NONE_ACCEPTED[kind]} now` : row.costs === null ? NOW[kind].unsaid : NOW[kind].costs(row.costs.length ? listed(row.costs.map(amountOf)) : "nothing");
+    const says = row.unknown ? `${NOW[kind].unknown}, since ${UNKNOWN_NOW}` : row.refused ? `${NONE_ACCEPTED[kind]} now` : row.costs === null ? NOW[kind].unsaid : NOW[kind].costs(row.costs.length ? listed(row.costs.map(amountOf)) : "nothing");
     return [`The report says that ${says}.`];
   });
 }
