@@ -24,7 +24,8 @@
       "amount": "38.00",
       "currency": "USD",
       "budget": "trip-money",
-      "by": null
+      "by": null,
+      "outside_budgets": false
     }
   ],
   "not_stated": [],

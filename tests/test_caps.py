@@ -23,6 +23,7 @@ from agloe.reference import (
     worst_case,
 )
 from tests.stories import (
+    OUTSIDE,
     Document,
     any_time,
     before_ways_left,
@@ -146,13 +147,21 @@ def test_two_bookings_that_nobody_uses_can_pass_a_cap_together() -> None:
         {"cap": "trip-money-cap", "budget": "trip-money", "currency": "USD", "limit": "50"}
     ]
     assert as_json["payments"] == [
-        {"booking": "first", "amount": "30", "currency": "USD", "budget": "trip-money", "by": None},
+        {
+            "booking": "first",
+            "amount": "30",
+            "currency": "USD",
+            "budget": "trip-money",
+            "by": None,
+            "outside_budgets": False,
+        },
         {
             "booking": "second",
             "amount": "25",
             "currency": "USD",
             "budget": "trip-money",
             "by": None,
+            "outside_budgets": False,
         },
     ]
     assert in_words(file)[3:6] == [
@@ -831,12 +840,19 @@ def a_capped_tour(rng: Random) -> File:
         holder = rng.choice([person for person in persons if person not in buyers])
         ticket = f"ticket-{number}"
         if rng.random() < 0.25:
-            # Paid in two parts, each from a BUDGET or from where nobody knows.
-            parts = [(rng.choice(["0 USD", "1 USD"]), rng.choice([None, "a", "b"])) for _ in "ab"]
+            # Paid in two parts, each from a BUDGET, from none of them or from where nobody
+            # knows. A part from none of them may state no amount.
+            parts: list[tuple[str | None, str | None]] = []
+            for _ in "ab":
+                source = rng.choice([None, "a", "b", OUTSIDE])
+                amounts = (
+                    ["0 USD", "1 USD", "2 USD", None] if source == OUTSIDE else ["0 USD", "1 USD"]
+                )
+                parts.append((rng.choice(amounts), source))
             facts.append(booking("tour", holder, id=ticket, payments=parts))
             continue
         paid = rng.choice([None, "0 USD", "1 USD", "2 USD"])
-        source = rng.choice([None, "a", "b"]) if paid else None
+        source = rng.choice([None, "a", "b", OUTSIDE]) if paid else rng.choice([None, OUTSIDE])
         facts.append(booking("tour", holder, id=ticket, paid=paid, budget=source))
     offers = [f"offer-{number}" for number in range(rng.randrange(1, 3))]
     prices = ["0 USD", "1 USD", "2 USD"]
@@ -852,8 +868,9 @@ def every_way_the_charges_could_be(file: File) -> list[dict[tuple[str, str], int
     """For each possible world, what the BOOKINGs charged to each cap, in ten-thousandths.
 
     A payment that names no BUDGET came from A, from B or from outside, whatever the other
-    payments of its BOOKING name. A BOOKING with no stated payment paid nothing, or more than
-    any cap, from A or from B.
+    payments of its BOOKING name, unless it says that it came from none of them: then it
+    charged neither. A BOOKING with no stated payment paid nothing, or more than any cap,
+    from A or from B.
     """
     fixed = dict.fromkeys(file.caps, 0)
     open_ended: list[list[dict[tuple[str, str], int]]] = []
@@ -864,6 +881,8 @@ def every_way_the_charges_could_be(file: File) -> list[dict[tuple[str, str], int
             open_ended.append([{}, {("a", "USD"): 10**9}, {("b", "USD"): 10**9}])
             continue
         for part in fact.paid:
+            if part.money is None or part.outside:
+                continue
             if part.budget is None and part.money.amount:
                 units = part.money.units
                 open_ended.append([{}, {("a", "USD"): units}, {("b", "USD"): units}])
@@ -996,12 +1015,13 @@ def two_capped_visits(rng: Random) -> File:
             facts.append(needs_right(option))
         for count in range(rng.randrange(0, 3)):
             paid = rng.choice([None, "0 USD", "1 USD", "2 USD", "parts"])
-            source = rng.choice([None, "a", "b"]) if paid else None
+            source = rng.choice([None, "a", "b", OUTSIDE]) if paid else rng.choice([None, OUTSIDE])
             covered = rng.sample(persons, rng.randrange(1, 3))
             ticket = f"{option}-ticket-{count}"
             if paid == "parts":
                 # Paid in two parts, each from a BUDGET or from where nobody knows.
-                parts = [("1 USD", source), ("1 USD", rng.choice([None, "a", "b"]))]
+                other = rng.choice([None, "a", "b", OUTSIDE])
+                parts = [("1 USD", source), (None if other == OUTSIDE else "1 USD", other)]
                 facts.append(booking(option, *covered, id=ticket, payments=parts))
                 continue
             facts.append(booking(option, *covered, id=ticket, paid=paid, budget=source))

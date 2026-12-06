@@ -1,0 +1,188 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "skydeck",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-15T10:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T11:30:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "alex-skydeck-ticket",
+        "sam": "skydeck-tickets"
+      }
+    },
+    {
+      "option": "gallery-talk",
+      "persons": [
+        "jo"
+      ],
+      "start": "2027-05-15T10:30:00-05:00[America/Chicago]",
+      "end": "2027-05-15T11:30:00-05:00[America/Chicago]"
+    },
+    {
+      "way": "walk-from-tower",
+      "from": "willis-tower",
+      "to": "park",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-15T11:30:00-05:00[America/Chicago]",
+      "end": "2027-05-15T11:50:00-05:00[America/Chicago]"
+    },
+    {
+      "way": "walk-from-tower",
+      "from": "willis-tower",
+      "to": "park",
+      "persons": [
+        "sam"
+      ],
+      "start": "2027-05-15T11:30:00-05:00[America/Chicago]",
+      "end": "2027-05-15T11:50:00-05:00[America/Chicago]"
+    },
+    {
+      "way": "walk-from-museum",
+      "from": "art-institute",
+      "to": "park",
+      "persons": [
+        "jo"
+      ],
+      "start": "2027-05-15T11:30:00-05:00[America/Chicago]",
+      "end": "2027-05-15T11:35:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "lunch",
+      "persons": [
+        "alex",
+        "sam",
+        "jo"
+      ],
+      "start": "2027-05-15T12:15:00-05:00[America/Chicago]",
+      "end": "2027-05-15T13:15:00-05:00[America/Chicago]"
+    }
+  ],
+  "relies_on": [
+    "skydeck-time",
+    "skydeck-length",
+    "skydeck-needs-a-ticket",
+    "alex-skydeck-ticket",
+    "skydeck-tickets",
+    "talk-time",
+    "talk-length",
+    "talk-is-walk-up",
+    "lunch-time",
+    "lunch-length",
+    "lunch-table",
+    "lunch-is-walk-up",
+    "walk-from-tower-length",
+    "walk-from-museum-length",
+    "lock-skydeck",
+    "lock-gallery-talk",
+    "lock-lunch",
+    "trip-cap"
+  ],
+  "robust": true,
+  "to_buy": [
+    {
+      "option": "skydeck",
+      "offer": "skydeck-tickets",
+      "persons": [
+        "sam"
+      ],
+      "only_if_needed": false,
+      "price": {
+        "amount": "32.00",
+        "currency": "USD"
+      },
+      "budget": "trip-money"
+    }
+  ],
+  "money": {
+    "paid": [
+      {
+        "booking": "alex-skydeck-ticket",
+        "amount": null,
+        "currency": null,
+        "budget": null,
+        "by": "alex",
+        "outside_budgets": true
+      }
+    ],
+    "not_stated": [],
+    "totals": [
+      {
+        "currency": "USD",
+        "paid": "0",
+        "to_buy": "32.00",
+        "to_buy_at_most_if_needed": "0"
+      }
+    ]
+  },
+  "caps": [
+    {
+      "cap": "trip-cap",
+      "budget": "trip-money",
+      "currency": "USD",
+      "limit": "50.00",
+      "paid": "0.00",
+      "might_be_paid": [],
+      "asked": [],
+      "to_buy": "32.00",
+      "to_buy_at_most_if_needed": "0.00",
+      "left": "18.00"
+    }
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "willis-tower",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-from-tower"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "art-institute",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-from-museum"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "park",
+        "destination": "willis-tower",
+        "options": [],
+        "ways": [
+          "walk-from-tower"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "park",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "walk-from-museum"
+        ],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "skydeck",
+        "places": 2,
+        "booked": [
+          "alex"
+        ],
+        "complete": "skydeck-is-sold-out-otherwise"
+      }
+    ]
+  }
+}

@@ -11,6 +11,7 @@ from agloe import compiler, report
 from agloe.answers import Answer
 from agloe.file import Booking, File, FileError, Money, Payment, load
 from tests.stories import (
+    OUTSIDE,
     Document,
     before_ways_left,
     booking,
@@ -143,6 +144,52 @@ def test_each_part_of_a_payment_names_a_budget_of_the_file_that_holds_its_curren
     assert problems(stranger) == "/facts/7: pat is not a PERSON in this FILE"
 
 
+def test_a_payment_can_come_from_none_of_the_budgets_and_then_need_not_state_its_amount() -> None:
+    """Alex bought the ticket long before the TRIP, with money of their own."""
+    own = booking("tour", "alex", budget=OUTSIDE, by="alex")
+    assert own["booking"]["paid"] == [{"outside_budgets": True, "by": "alex"}]
+    found = a_tour_and_a_talk(own).booking("tour", "alex")
+    assert found is not None and found.paid == (Payment(None, None, "alex", outside=True),)
+    assert (found.charged("trip-money", "USD"), found.unnamed("USD")) == (0, 0)
+    stated = booking("tour", "alex", paid="32.00 USD", budget=OUTSIDE)
+    found = a_tour_and_a_talk(stated).booking("tour", "alex")
+    assert found is not None and found.paid == (
+        Payment(Money(Decimal("32.00"), "USD"), outside=True),
+    )
+    # It came from none of the BUDGETs, so nobody has to ask which one it came from.
+    assert (found.charged("trip-money", "USD"), found.unnamed("USD")) == (0, 0)
+    # In parts: one from the trip money, and the rest from none of the BUDGETs.
+    parts = booking("tour", "alex", payments=[("20 USD", "trip-money"), (None, OUTSIDE)])
+    found = a_tour_and_a_talk(parts).booking("tour", "alex")
+    assert found is not None and found.paid == (
+        Payment(Money(Decimal(20), "USD"), "trip-money"),
+        Payment(None, outside=True),
+    )
+    assert (found.charged("trip-money", "USD"), found.unnamed("USD")) == (200000, 0)
+
+
+def test_a_payment_states_its_amount_unless_it_came_from_none_of_the_budgets() -> None:
+    nameless = booking("tour", "alex", paid="1 USD")
+    del nameless["booking"]["paid"][0]["amount"], nameless["booking"]["paid"][0]["currency"]
+    assert problems(nameless).endswith(
+        "a payment states its amount, unless it came from none of the FILE's BUDGETs"
+    )
+    both = booking("tour", "alex", paid="1 USD", budget="trip-money")
+    both["booking"]["paid"][0]["outside_budgets"] = True
+    assert problems(both).endswith(
+        "a payment names the BUDGET it came from, or says that it came from none of the"
+        " FILE's BUDGETs, not both"
+    )
+    # An amount and its currency come together, or not at all.
+    no_amount = booking("tour", "alex", paid="1 USD", budget=OUTSIDE)
+    del no_amount["booking"]["paid"][0]["amount"]
+    assert "fits no known shape" in problems(no_amount)
+    # It says so only as true.
+    denied = booking("tour", "alex", paid="1 USD")
+    denied["booking"]["paid"][0]["outside_budgets"] = False
+    assert "fits no known shape" in problems(denied)
+
+
 def test_a_list_of_payments_holds_one_at_least_and_each_like_any_payment() -> None:
     none = booking("tour", "alex", paid="1 USD")
     none["booking"]["paid"] = []
@@ -204,8 +251,9 @@ def test_a_report_adds_up_what_is_paid_and_what_is_still_to_buy() -> None:
     euros = {"paid": "5", "to_buy": "0", "to_buy_at_most_if_needed": "0"}
     first = {"booking": "tour-booking", "amount": "32.00", "currency": "USD"}
     second = {"booking": "jo-talk", "amount": "5", "currency": "EUR", "budget": None, "by": None}
+    alone = {"outside_budgets": False}
     assert report.as_json(file, found)["money"] == {
-        "paid": [{**first, "budget": "trip-money", "by": "alex"}, second],
+        "paid": [{**first, "budget": "trip-money", "by": "alex", **alone}, {**second, **alone}],
         "not_stated": ["sam-talk"],
         "totals": [{"currency": "USD", **dollars}, {"currency": "EUR", **euros}],
     }
@@ -290,10 +338,52 @@ def test_a_payment_of_nothing_is_stated_and_enters_no_sum() -> None:
     ]
     nothing = {"booking": "tour-booking", "amount": "0", "currency": "USD"}
     assert report.as_json(file, found)["money"] == {
-        "paid": [{**nothing, "budget": None, "by": None}],
+        "paid": [{**nothing, "budget": None, "by": None, "outside_budgets": False}],
         "not_stated": ["talks"],
         "totals": [],
     }
+
+
+def test_a_report_says_where_a_payment_came_from_none_of_the_budgets() -> None:
+    """Alex paid for the tour from none of the BUDGETs, and the FILE states no amount. Jo's
+    ticket for the talk came from none of them either, at 5 EUR. Neither enters a cap."""
+    tickets = [
+        booking("tour", "alex", budget=OUTSIDE, by="alex"),
+        booking("talk", "jo", id="jo-talk", paid="5 EUR", budget=OUTSIDE),
+    ]
+    file = a_tour_and_a_talk(*tickets)
+    found = checked(file)
+    assert found.answer is Answer.FEASIBLE
+    words = in_words(file)
+    assert words[words.index(RECEIPTS) + 1 : words.index(RECEIPTS) + 3] == [
+        "  tour-booking: an amount that the FILE does not state, paid by alex, from none of the"
+        " FILE's BUDGETs",
+        "  jo-talk: 5 EUR, from none of the FILE's BUDGETs",
+    ]
+    # Only what a payment states enters a sum.
+    assert "  EUR: 5 paid" in words
+    money = report.as_json(file, found)["money"]
+    assert isinstance(money, dict)
+    assert money["paid"] == [
+        {
+            "booking": "tour-booking",
+            "amount": None,
+            "currency": None,
+            "budget": None,
+            "by": "alex",
+            "outside_budgets": True,
+        },
+        {
+            "booking": "jo-talk",
+            "amount": "5",
+            "currency": "EUR",
+            "budget": None,
+            "by": None,
+            "outside_budgets": True,
+        },
+    ]
+    assert money["not_stated"] == []
+    assert report.as_json(file, compiler.check(file)) == report.as_json(file, found)
 
 
 def test_a_payment_of_nothing_does_not_read_like_a_payment_nobody_stated() -> None:
@@ -351,14 +441,23 @@ def test_a_report_gives_each_part_of_a_payment_in_the_order_of_the_file() -> Non
             "currency": "USD",
             "budget": "sams",
             "by": "sam",
+            "outside_budgets": False,
         },
-        {"booking": "tour-booking", "amount": "5", "currency": "EUR", "budget": None, "by": None},
+        {
+            "booking": "tour-booking",
+            "amount": "5",
+            "currency": "EUR",
+            "budget": None,
+            "by": None,
+            "outside_budgets": False,
+        },
         {
             "booking": "talks",
             "amount": "8.50",
             "currency": "USD",
             "budget": "trip-money",
             "by": None,
+            "outside_budgets": False,
         },
     ]
 
@@ -438,9 +537,14 @@ def with_payments(file: File, rng: Random) -> File:
             currency = rng.choice(["USD", "EUR", "points"])
             amount = Decimal(rng.choice(["0", "0.5", "10.00", "999999999999.9999"]))
             holders = [each.id for each in file.budgets if currency in each.currencies]
-            source = rng.choice([None, *holders])
+            source = rng.choice([None, OUTSIDE, *holders])
             payer = rng.choice([None, *(person.id for person in file.persons)])
-            fact = replace(fact, paid=(Payment(Money(amount, currency), source, payer),))
+            if source == OUTSIDE:
+                # From none of the BUDGETs, with its amount or without.
+                money = rng.choice([None, Money(amount, currency)])
+                fact = replace(fact, paid=(Payment(money, None, payer, outside=True),))
+            else:
+                fact = replace(fact, paid=(Payment(Money(amount, currency), source, payer),))
         facts.append(fact)
     return replace(file, facts=tuple(facts))  # pyright: ignore[reportArgumentType]
 

@@ -251,14 +251,16 @@
         "amount": "19.00",
         "currency": "USD",
         "budget": "trip-money",
-        "by": null
+        "by": null,
+        "outside_budgets": false
       },
       {
         "booking": "afternoon-ticket",
         "amount": "19.00",
         "currency": "USD",
         "budget": "trip-money",
-        "by": null
+        "by": null,
+        "outside_budgets": false
       }
     ],
     "not_stated": [],

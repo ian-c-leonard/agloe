@@ -233,10 +233,11 @@ def test_every_example_is_sent_as_a_trip_that_a_page_can_draw(path: Path) -> Non
                 if fact.paid is None
                 else [
                     {
-                        "amount": str(part.money.amount),
-                        "currency": part.money.currency,
+                        "amount": None if part.money is None else str(part.money.amount),
+                        "currency": None if part.money is None else part.money.currency,
                         "budget": part.budget,
                         "by": part.by,
+                        "outside_budgets": part.outside,
                     }
                     for part in fact.paid
                 ]
@@ -718,6 +719,7 @@ def test_the_rights_to_each_option_are_sent_as_far_as_the_file_says() -> None:
                         "currency": "USD",
                         "budget": "trip-money",
                         "by": "alex",
+                        "outside_budgets": False,
                     }
                 ],
                 # Its terms for cancelling and for changing: it states none.
@@ -783,7 +785,18 @@ def test_the_budgets_of_the_file_are_sent_with_their_caps() -> None:
     assert [booking["paid"] for booking in skydeck["bookings"]] == [None]
     (skydeck, *_) = drawn(EXAMPLES / "a-ticket" / "works.json")["rights"]
     assert skydeck["bookings"][0]["paid"] == [
-        {"amount": "32.00", "currency": "USD", "budget": None, "by": "alex"}
+        {
+            "amount": "32.00",
+            "currency": "USD",
+            "budget": None,
+            "by": "alex",
+            "outside_budgets": False,
+        }
+    ]
+    # One that came from none of the BUDGETs, with no amount.
+    (skydeck, *_) = drawn(EXAMPLES / "a-ticket" / "paid-from-elsewhere.json")["rights"]
+    assert skydeck["bookings"][0]["paid"] == [
+        {"amount": None, "currency": None, "budget": None, "by": "alex", "outside_budgets": True}
     ]
 
 
@@ -2378,7 +2391,13 @@ BUDGET: dict[str, Any] = {
     "caps": [{"id": "pot-cap", "limit": {"amount": "500.00", "currency": "USD"}}],
 }
 BUDGET_WITH_NO_CAP: dict[str, Any] = {**BUDGET, "caps": []}
-PAID: dict[str, Any] = {"amount": "120.00", "currency": "USD", "budget": "pot", "by": "alex"}
+PAID: dict[str, Any] = {
+    "amount": "120.00",
+    "currency": "USD",
+    "budget": "pot",
+    "by": "alex",
+    "outside_budgets": False,
+}
 
 
 def _budget(**other: object) -> Callable[[Trip], None]:
@@ -2438,6 +2457,11 @@ def test_a_trip_with_a_budget_and_a_payment_is_a_trip() -> None:
     assert holds(sent)
     # A BOOKING that paid in two parts, one of which names no BUDGET.
     _paid_too(budget=None)(sent)
+    assert holds(sent)
+    # A payment from none of the FILE's BUDGETs, with its amount or without.
+    _paid(budget=None, outside_budgets=True)(sent)
+    assert holds(sent)
+    _paid(budget=None, outside_budgets=True, amount=None, currency=None)(sent)
     assert holds(sent)
 
 
@@ -3180,6 +3204,14 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
     "a payment that is no amount": _paid(amount="-1"),
     "a payment from a budget the trip does not have": _paid(budget="purse"),
     "a payment by a person the trip does not have": _paid(by="jo"),
+    "a payment from a budget and from none of them": _paid(outside_budgets=True),
+    "a payment from a budget with no amount": _paid(amount=None, currency=None),
+    "a payment from none of the budgets with no currency": _paid(
+        budget=None, outside_budgets=True, currency=None
+    ),
+    "a payment that says from none of the budgets as a word": _paid(
+        budget=None, outside_budgets="yes"
+    ),
     "no objects": _drop("objects"),
     "objects that are no list": _set("objects", to={}),
     "an object that is no record": _set("objects", to=["key"]),

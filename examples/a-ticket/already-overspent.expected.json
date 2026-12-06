@@ -19,14 +19,16 @@
       "amount": "32.00",
       "currency": "USD",
       "budget": "trip-money",
-      "by": "alex"
+      "by": "alex",
+      "outside_budgets": false
     },
     {
       "booking": "jo-talk-ticket",
       "amount": "25.00",
       "currency": "USD",
       "budget": "trip-money",
-      "by": "jo"
+      "by": "jo",
+      "outside_budgets": false
     }
   ],
   "not_stated": [],

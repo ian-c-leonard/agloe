@@ -25,7 +25,8 @@ import { amountOf, paymentsOf } from "./money.js";
  * words, and null where the report says none. `undone` holds each cap on the BUDGET that
  * is undone: what it said, and in `undone` that it is undone, with the reason where one is
  * stated. `whole` says that no cap on the BUDGET holds, and is null where one does.
- * `unnamed` holds the payments that name no BUDGET, by their BOOKINGs too.
+ * `unnamed` holds the payments that name no BUDGET, by their BOOKINGs too. A payment that says
+ * it came from none of the FILE's BUDGETs is in neither: no cap counts it.
  *
  * `report` is the report as JSON, where the page has one. `clash` on a cap or on a payment
  * holds its `records` that the report names as ruling out every plan, and `finds` says so.
@@ -45,14 +46,16 @@ export function budgets(trip, report = null, stated = null) {
   const bookings = [...new Map(trip.rights.flatMap((each) => each.bookings).map((booking) => [booking.id, booking])).values()].filter((booking) => booking.paid !== null);
   // The payments of a BOOKING from one BUDGET, or that name none where `budget` is null. A
   // BOOKING that paid in parts from several BUDGETs is shown under each, with its part there.
+  // A payment from none of the FILE's BUDGETs is under none of them.
+  const from = (part, budget) => part.budget === budget && !part.outside_budgets;
   const paymentsFrom = (budget) =>
     bookings
-      .filter((booking) => booking.paid.some((part) => part.budget === budget))
+      .filter((booking) => booking.paid.some((part) => from(part, budget)))
       .map((booking) => ({
         id: booking.id,
         name: booking.id,
         says: paymentsOf(
-          booking.paid.filter((part) => part.budget === budget),
+          booking.paid.filter((part) => from(part, budget)),
           person,
         ),
         ...marked([booking.id], (need) => need.booking === booking.id, "The report names this BOOKING in what the FILE does not say."),

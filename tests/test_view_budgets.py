@@ -185,6 +185,14 @@ def test_a_payment_that_names_no_budget_is_under_none() -> None:
     assert budgets_of("a-ticket/works")["unnamed"] == []
 
 
+def test_a_payment_from_none_of_the_budgets_is_under_none_and_not_with_the_unnamed() -> None:
+    """Alex paid for the ticket from none of the BUDGETs, and the FILE states no amount. No
+    cap counts it, so it is not with the payments whose BUDGET nobody knows either."""
+    shown = budgets_of("a-ticket/paid-from-elsewhere")
+    assert [budget["payments"] for budget in shown["budgets"]] == [[]]
+    assert shown["unnamed"] == []
+
+
 def test_the_budgets_mark_what_the_report_names_as_ruling_out_every_plan() -> None:
     """Two BOOKINGs paid 57.00 USD from the trip money, and its cap is 50.00 USD."""
     sent, found = with_its_report(STORY / "already-overspent.json")
@@ -245,8 +253,9 @@ def test_every_example_shows_its_budgets_in_the_words_of_the_report() -> None:
         )
         # What each BOOKING that states a payment says of the BUDGETs that the money came
         # from: one for each of its payments. A BOOKING is shown under each BUDGET it names.
+        # A payment from none of the FILE's BUDGETs is under none of them.
         paid = {
-            fact.id: [part.budget for part in fact.paid]
+            fact.id: [part.budget for part in fact.paid if not part.outside]
             for fact in file.facts
             if isinstance(fact, Booking) and fact.paid is not None
         }

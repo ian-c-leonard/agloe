@@ -166,14 +166,20 @@
     },
     "payment": {
       "title": "Payment",
-      "description": "One payment of a BOOKING: its whole price, or one of the parts that add up to it. It can name the BUDGET the money came from and the PERSON who paid.",
+      "description": "One payment of a BOOKING: its whole price, or one of the parts that add up to it. It can name the BUDGET the money came from and the PERSON who paid. Or it can say that the money came from none of the FILE's BUDGETs: then no cap counts it, and it can leave out its amount and currency. Without either, nobody knows which BUDGET it came from, so it might count against any cap in its currency.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["amount", "currency"],
+      "dependentRequired": { "amount": ["currency"], "currency": ["amount"] },
+      "anyOf": [{ "required": ["amount"] }, { "required": ["outside_budgets"] }],
+      "not": { "required": ["budget", "outside_budgets"] },
       "properties": {
         "amount": { "$ref": "#/$defs/amount" },
         "currency": { "$ref": "#/$defs/currency" },
         "budget": { "$ref": "#/$defs/id" },
+        "outside_budgets": {
+          "description": "Stated as true: the money came from none of the BUDGETs of the FILE, such as money of a PERSON's own for a ticket bought long before the TRIP.",
+          "const": true
+        },
         "by": { "$ref": "#/$defs/id" }
       }
     },
