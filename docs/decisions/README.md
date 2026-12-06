@@ -20,3 +20,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0014](0014-the-optimizer-compares-to-the-millionth.md) | The OPTIMIZER compares worst shortfalls and totals to the millionth of a point | Accepted |
 | [0015](0015-an-offer-states-the-terms-of-its-places.md) | An OFFER states the terms that come with a place of it | Accepted |
 | [0016](0016-a-method-of-planning-lives-in-a-skill.md) | A method of planning lives in a skill, and Agloe gives measures | Accepted |
+| [0018](0018-a-later-statement-outranks-an-earlier-one.md) | A later statement outranks an earlier one | Accepted |

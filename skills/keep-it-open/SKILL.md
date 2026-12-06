@@ -33,9 +33,10 @@ Repeat until the traveler is happy and nothing is forced:
    - `ways_left`: for each WANT, each route and each right, the ways the FILE lists, and whether a FACT says that those are all. Where nobody has said so, there may be more: look for them before you lock one.
    - `cancelling_now`, `changing_now` and `offer_terms`: what taking back each BOOKING costs now, and what a place of each OFFER would cost to take back once bought. This is the measure "can it be undone". `no_terms_for_cancelling` names the BOOKINGs whose terms nobody has written down: find them out.
 3. **Rank.** Once the trip is FEASIBLE, run `agloe optimize FILE --json`. Under `first`:
-   - `questions`: the question whose answer could change a SCORE the most comes first. Ask the traveler, and write the answer into the FILE as their choice or their ranking.
+   - `questions`: the question whose answer could change a SCORE the most comes first. Ask the traveler, and write the answer into the FILE as their choice or their ranking, after the DECISIONs already there.
    - `unknowns`: each FACT that nobody has stated and that could raise the best SCORE. Find out the ones that could raise it most.
    - `unranked` and `no_wants_yet`: a traveler who has not ranked some WANTs, or has not said what they want. The ranking assumes nothing about them until they do, so ask them. If they do not answer and the others have to move on, one of the others can decide to go ahead without it: write that DECISION, and the report lists it under `gone_ahead` until the traveler says something.
+   - `set_aside`: a traveler whose ranking and choices do not fit together. Their latest ones count, and the ones listed are set aside. Ask the traveler whether those still hold, and undo whichever one they no longer stand by.
 4. **Choose the next action**, in this order:
    1. **Something forced, soon.** A DEADLINE or a BET that falls before you can learn more. Weigh it (below), tell the traveler what it rules out and what undoing it costs, and lock or buy only with their yes.
    2. **Something to find out.** From `missing`, from `unknowns`, and from lists in `ways_left` that nobody has said are complete. Take first what is most at stake, or what decides the most: an option that rules out a lot is worth knowing about early.

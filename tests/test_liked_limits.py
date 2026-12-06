@@ -418,4 +418,6 @@ def unliked(file: File) -> File:
         )
         for ranking in file.rankings
     )
-    return replace(file, wants=wants, rankings=tuple(each for each in rankings if each.order))
+    return replace(
+        file, wants=wants, said=(*(each for each in rankings if each.order), *file.choices)
+    )

@@ -1,103 +1,43 @@
 {
   "answer": "FEASIBLE",
   "first": {
-    "sure": false,
-    "shortfall": "20",
+    "sure": true,
+    "shortfall": "0",
     "keeps": [],
-    "rival": {
-      "plan": [
-        {
-          "option": "blues-bar",
-          "persons": [
-            "sam"
-          ]
-        }
-      ],
-      "keeps": [],
-      "questions": [
-        {
-          "person": "sam",
-          "shown": {
-            "options": [
-              "dinner-pizzeria",
-              "rooftop-band"
-            ],
-            "delivers": [
-              {
-                "want": "blues",
-                "degree": 7
-              },
-              {
-                "want": "deep-dish",
-                "degree": 9
-              },
-              {
-                "want": "view",
-                "degree": 6
-              }
-            ]
-          },
-          "rival": {
-            "options": [
-              "blues-bar"
-            ],
-            "delivers": [
-              {
-                "want": "blues",
-                "degree": 9
-              },
-              {
-                "want": "deep-dish",
-                "degree": 0
-              },
-              {
-                "want": "view",
-                "degree": 0
-              }
-            ]
-          }
-        }
-      ]
-    },
+    "rival": null,
     "scores": [
       {
         "person": "sam",
-        "score": "670/9"
+        "score": "75"
       }
     ],
-    "total": "670/9",
+    "total": "75",
     "could_gain": [],
     "could_reach": [],
     "days_without": [],
-    "best": "18611111/250000",
+    "best": "75",
     "unknowns": [],
-    "questions": [
-      {
-        "kind": "choose",
-        "person": "sam",
-        "change": "20"
-      }
-    ],
+    "questions": [],
     "far_behind": [],
     "next": [
       {
         "plan": [
           {
-            "option": "blues-bar",
+            "option": "dinner-pizzeria",
             "persons": [
               "sam"
             ]
           }
         ],
         "keeps": [],
-        "shortfall": "43333333/1000000",
+        "shortfall": "60",
         "scores": [
           {
             "person": "sam",
-            "score": "55"
+            "score": "45"
           }
         ],
-        "total": "55",
+        "total": "45",
         "far_behind": []
       },
       {
@@ -110,14 +50,14 @@
           }
         ],
         "keeps": [],
-        "shortfall": "45",
+        "shortfall": "90",
         "scores": [
           {
             "person": "sam",
-            "score": "445/9"
+            "score": "30"
           }
         ],
-        "total": "445/9",
+        "total": "30",
         "far_behind": []
       }
     ],
@@ -125,8 +65,13 @@
     "unranked": [],
     "no_wants_yet": [],
     "gone_ahead": [],
-    "contradicting": [
-      "sam"
+    "set_aside": [
+      {
+        "person": "sam",
+        "decisions": [
+          "sam-ranks"
+        ]
+      }
     ]
   },
   "report": {

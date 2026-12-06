@@ -223,7 +223,7 @@ def with_preferences(rng: Random, file: File) -> File:
         if held and rng.random() < 0.5:
             order = tuple((want,) for want in rng.sample(held, rng.randrange(1, len(held) + 1)))
             rankings.append(Ranking(f"{person.id}-ranks", person.id, order))
-    return replace(file, wants=tuple(wants), rankings=tuple(rankings))
+    return replace(file, wants=tuple(wants), said=(*rankings, *file.choices))
 
 
 def as_at_zero(file: File) -> File:
@@ -239,7 +239,7 @@ def as_at_zero(file: File) -> File:
             )
             for want in file.wants
         ),
-        rankings=(),
+        said=file.choices,
     )
 
 

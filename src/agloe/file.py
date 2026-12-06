@@ -995,11 +995,10 @@ class File:
     objects: tuple[Object, ...] = ()
     # Each DECISION that is undone, with the one that undoes it, in the order of those that undo.
     undone: tuple[Undone, ...] = ()
-    # The rankings that hold, in the FILE's order. They are DECISIONs, but the COMPILER never
-    # reads them, so they are kept apart from those that it reads.
-    rankings: tuple[Ranking, ...] = ()
-    # The choices that hold, in the FILE's order, kept apart as the rankings are.
-    choices: tuple[Choice, ...] = ()
+    # What PERSONs have said of how much they want things: the rankings and the choices that
+    # hold, in the FILE's order. They are DECISIONs, but the COMPILER never reads them, so they
+    # are kept apart from those that it reads.
+    said: tuple[Ranking | Choice, ...] = ()
     # Every id of the FILE, of each record, those that are undone among them.
     ids: frozenset[str] = frozenset()
     # The VARIANTs asked about with the FILE, in the order asked, as ``asking`` gives them. The
@@ -1016,6 +1015,16 @@ class File:
     def locks(self) -> tuple[Lock, ...]:
         """The LOCKs among the DECISIONs, in the FILE's order."""
         return tuple(each for each in self.decisions if isinstance(each, Lock))
+
+    @property
+    def rankings(self) -> tuple[Ranking, ...]:
+        """The rankings that hold, in the FILE's order."""
+        return tuple(each for each in self.said if isinstance(each, Ranking))
+
+    @property
+    def choices(self) -> tuple[Choice, ...]:
+        """The choices that hold, in the FILE's order."""
+        return tuple(each for each in self.said if isinstance(each, Choice))
 
     def supposing(self, variant: Variant) -> File:
         """The TRIP as a VARIANT supposes it: each of its PINs is one more LOCK, after the
@@ -2935,9 +2944,8 @@ def load(document: object) -> File:
             problems.append(f"{where}: the reason shows nothing")
 
     decisions: list[Decision] = []
-    rankings: list[Ranking] = []
+    weighing: list[Ranking | Choice] = []  # the rankings and the choices that hold
     ranks: set[str] = set()  # the PERSONs whose WANTs a ranking that holds ranks
-    choices: list[Choice] = []
     going_ahead: list[GoingAhead] = []
     gone_ahead: set[str] = set()  # the PERSONs whom a DECISION that holds goes ahead without
     # Each PERSON and the two sets of OPTIONs between which a choice that holds chose.
@@ -2950,10 +2958,8 @@ def load(document: object) -> File:
         by = undoings.get(made.id)
         if by is not None:
             undone[by.id] = Undone(made, by)
-        elif isinstance(made, Ranking):
-            rankings.append(made)
-        elif isinstance(made, Choice):
-            choices.append(made)
+        elif isinstance(made, (Ranking, Choice)):
+            weighing.append(made)
         elif isinstance(made, GoingAhead):
             going_ahead.append(made)
         else:
@@ -3084,12 +3090,13 @@ def load(document: object) -> File:
     # What each PERSON has said since a DECISION went ahead without their input: their
     # rankings and choices that hold and come after it, in the FILE's order.
     order = {each["id"]: at for at, each in enumerate(raw["decisions"])}
-    said = sorted((order[each.id], each.person, each.id) for each in (*rankings, *choices))
     going_ahead = [
         replace(
             each,
             since=tuple(
-                id for at, person, id in said if person == each.person and at > order[each.id]
+                later.id
+                for later in weighing
+                if later.person == each.person and order[later.id] > order[each.id]
             ),
         )
         for each in going_ahead
@@ -3123,8 +3130,7 @@ def load(document: object) -> File:
         objects,
         # In the order of the DECISIONs that undo, as the FILE lists them.
         tuple(undone[each["id"]] for each in raw["decisions"] if each["id"] in undone),
-        tuple(rankings),
-        tuple(choices),
+        tuple(weighing),
         frozenset(seen),
         going_ahead=tuple(going_ahead),
     )
