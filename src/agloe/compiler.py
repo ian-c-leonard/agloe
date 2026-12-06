@@ -1280,6 +1280,14 @@ class _Ranking:
         order. None where there is none.
 
         It is not left out.
+
+        The plans whose worst shortfall is known to come to ``least`` count as checked before
+        the model is asked anything, as ``_highest`` has them. One of them is the plan that
+        showed the least shortfall. Asked from nothing, the solver climbs to the highest total
+        through plan after plan. On the slowest ranking of a Japan drive call, that took it
+        1 s, three times over, and 11 s each time where other rivals were kept, as a plan
+        found earlier among equals can decide. Starting from these plans, that call took 34 s
+        instead of 40 s, and the rankings of that drive 247 s instead of 259 s.
         """
         # A plan whose worst shortfall comes to ``least`` is behind its rivals in the model by
         # this much at most.
@@ -1296,7 +1304,23 @@ class _Ranking:
                 self._keep_rival(rival)
             return behind == least
 
-        return self._highest_first(build, comes_to_least)
+        known = [
+            plan
+            for plan, (behind, _) in self.shortfalls.items()
+            if behind == least and plan not in left_out and self._in_the_model(plan)
+        ]
+        return self._highest_first(build, comes_to_least, known)
+
+    def _in_the_model(self, plan: optimizer.Plan) -> bool:
+        """Whether the model of the plans that might work still holds a plan that it gave.
+
+        It no longer holds one that keeps less than the most that its PERSONs in its OPTIONs
+        can keep, once that is known: see ``_keep_the_most``.
+        """
+        who, keeps = plan
+        if who not in self.maximal:
+            return True
+        return set(keeps) in [set(each) for each in self.maximal[who]]
 
     def _highest(
         self,
@@ -1345,7 +1369,10 @@ class _Ranking:
             low = ceil(self.per_point * (highest + _HALF) - self.total_error)
 
     def _highest_first(
-        self, build: _Build, taken: Callable[[optimizer.Plan], bool]
+        self,
+        build: _Build,
+        taken: Callable[[optimizer.Plan], bool],
+        known: Sequence[optimizer.Plan] = (),
     ) -> optimizer.Plan | None:
         """Of the plans that ``taken`` takes, the one with the highest total under the middle
         weights, to the millionth, and of those the first in plan order. None where there is
@@ -1357,9 +1384,9 @@ class _Ranking:
         plan with a higher total, to the millionth, the model is asked again for such a plan,
         without the plans already checked. Then the first plan in plan order whose total in
         the model could come to the highest is asked for, and checked, until one is taken and
-        comes to it.
+        comes to it. ``known`` are as ``_highest`` has them.
         """
-        highest, refused = self._highest(build, taken)
+        highest, refused = self._highest(build, taken, known)
         if highest is None:
             return None
         low = ceil(self.per_point * (highest - _HALF) - self.total_error)
