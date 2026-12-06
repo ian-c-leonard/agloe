@@ -14,8 +14,8 @@
   ],
   "ways": [],
   "wants": [
-    { "id": "bed", "name": "a bed each night", "each_day": { "from": "15:00", "until": "06:00", "time_zone": "America/Chicago" }, "holders": [{ "person": "jo", "degree": "like" }] },
-    { "id": "jazz", "name": "live jazz", "holders": [{ "person": "jo", "degree": "like" }] }
+    { "id": "bed", "name": "a bed each night", "each_day": { "from": "15:00", "until": "06:00", "time_zone": "America/Chicago" }, "holders": [{ "person": "jo", "degree": "like", "by": "jo", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" }], "by": "jo", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" },
+    { "id": "jazz", "name": "live jazz", "holders": [{ "person": "jo", "degree": "like", "by": "jo", "at": "2027-04-28T09:01:00-05:00[America/Chicago]" }], "by": "jo", "at": "2027-04-28T09:01:00-05:00[America/Chicago]" }
   ],
   "facts": [
     { "id": "inn-when", "option": "inn-friday", "starts_within": [{ "earliest_start": "2027-05-14T15:00:00-05:00[America/Chicago]", "latest_start": "2027-05-14T23:00:00-05:00[America/Chicago]" }], "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },

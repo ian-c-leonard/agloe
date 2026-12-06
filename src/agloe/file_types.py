@@ -117,6 +117,8 @@ class WayBothWays(TypedDict):
 
 class Holder(TypedDict):
     person: Id
+    by: Id
+    at: Time
     degree: Literal[10, "like", 0, "dislike", -10]
 
 
@@ -656,6 +658,8 @@ class Choice(TypedDict):
 class Want(TypedDict):
     id: Id
     name: Name
+    by: Id
+    at: Time
     each_day: NotRequired[EachDay]
     itinerary: NotRequired[Ending | Limiting | Sharing | Spending]
     holders: list[Holder]

@@ -11,7 +11,18 @@ from agloe import compiler, optimizer
 from agloe.cli import main
 from agloe.file import load, read
 from agloe.starters import as_json, fit
-from tests.stories import EXAMPLES, at, made, must, ranks, starts_from, stays, trip_document
+from tests.stories import (
+    EXAMPLES,
+    at,
+    holding,
+    made,
+    must,
+    ranks,
+    starts_from,
+    stays,
+    trip_document,
+    wanted,
+)
 
 NIGHTS = EXAMPLES / "a-bed-each-night"
 FILES = sorted(
@@ -48,9 +59,14 @@ def added(document: dict[str, Any], zone: str = "America/Chicago") -> dict[str, 
     wants, rankings = shape["wants"], shape["rankings"]
     replaced = {each["id"] for each in rankings}
     decisions = [each for each in document["decisions"] if each["id"] not in replaced]
+    # Each starter WANT, and each entry of its holders, is stated as the stories' WANTs are.
+    stated = [
+        wanted({**each, "holders": [holding(h["person"], h["degree"]) for h in each["holders"]]})
+        for each in wants
+    ]
     return {
         **document,
-        "wants": [*document["wants"], *wants],
+        "wants": [*document["wants"], *stated],
         "decisions": [*decisions, *(made(each, each["person"]) for each in rankings)],
     }
 

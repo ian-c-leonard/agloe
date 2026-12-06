@@ -41,7 +41,7 @@ This document states what a TRIP means and what the COMPILER and the OPTIMIZER a
 
 ## B. Changes and people
 
-**B1. Every change is a dated record.** A FILE changes only by adding a FACT, a WANT or a DECISION. Each record carries its author, its time, its source where it has one, and a reason. The current records describe the TRIP now; earlier ones are its history.
+**B1. Every change is a dated record.** A FILE changes only by adding a FACT, a WANT or a DECISION. Each record carries its time: when a FACT was found out, with its source where it has one, and who stated a WANT or made a DECISION, and when. A WANT dates each holder's DEGREE OF WANT too. A change is a new record. The current records describe the TRIP now; earlier ones are its history.
 *Serves:* multiplayer, whole-lifecycle, trustworthy. *Source:* modeled on the belief-desire-intention model (Bratman, 1987; Rao and Georgeff, 1991): FACTs are beliefs, WANTs desires and DECISIONs intentions. W3C PROV-DM for author, time and source; the reason is our addition.
 
 **B2. One owner per record; everyone else proposes.** Each record has one owner. Other PERSONs and agents propose changes, and the owner accepts or declines. The FILE keeps who proposed what and who agreed.

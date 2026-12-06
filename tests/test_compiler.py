@@ -32,6 +32,7 @@ from tests.stories import (
     cutoff,
     ends_at,
     every,
+    holding,
     lasts,
     lasts_between,
     lock,
@@ -46,6 +47,7 @@ from tests.stories import (
     trip,
     trip_ends,
     trip_starts,
+    wanted,
     way,
     way_between,
     window,
@@ -141,8 +143,10 @@ def test_a_file_with_no_start_and_no_end_leaves_no_room_for_travel_at_the_ends()
     assert len(found.itinerary) == 21
     # Sam does not mind ending the TRIP at the first PLACE. That WANT asks nothing of Sam, so
     # it gives no path an end, and the solver leaves no room for travel there either.
-    holders = [{"person": "sam", "degree": 0}]
-    ending = {"id": "end", "name": "end", "itinerary": {"ends_at": "p0"}, "holders": holders}
+    holders = [holding("sam", 0)]
+    ending = wanted(
+        {"id": "end", "name": "end", "itinerary": {"ends_at": "p0"}, "holders": holders}
+    )
     file = trip(["sam"], places, [*locked, *far], facts, locks, ways=[*ways, long], wants=[ending])
     assert answers.check(file, compiler.shown, compiler.works, compiler.can_work) == found
 

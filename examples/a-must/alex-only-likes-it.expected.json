@@ -1,0 +1,75 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "blues-show",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T21:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T23:00:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "show-ticket"
+      }
+    }
+  ],
+  "relies_on": [
+    "show-time",
+    "show-length",
+    "show-doors",
+    "show-needs-a-ticket",
+    "show-ticket",
+    "lock-show"
+  ],
+  "robust": true,
+  "ways_left": {
+    "wants": [
+      {
+        "want": "deep-dish",
+        "options": [
+          "dinner-pizzeria"
+        ],
+        "might": [],
+        "complete": "every-deep-dish-place"
+      }
+    ],
+    "travel": [
+      {
+        "origin": "river-north",
+        "destination": "blues-club",
+        "options": [],
+        "ways": [
+          "walk-to-club"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "blues-club",
+        "destination": "river-north",
+        "options": [],
+        "ways": [
+          "walk-to-club"
+        ],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "blues-show",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      }
+    ]
+  },
+  "outranked_holders": [
+    {
+      "want": "deep-dish",
+      "person": "alex",
+      "entry": 0,
+      "by": 1
+    }
+  ]
+}

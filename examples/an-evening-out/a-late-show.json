@@ -13,9 +13,9 @@
   ],
   "ways": [],
   "wants": [
-    { "id": "blues", "name": "live blues", "holders": [{ "person": "sam", "degree": "like" }] },
-    { "id": "deep-dish", "name": "deep-dish pizza", "holders": [{ "person": "sam", "degree": "like" }] },
-    { "id": "view", "name": "a view of the skyline", "holders": [{ "person": "sam", "degree": "like" }] }
+    { "id": "blues", "name": "live blues", "holders": [{ "person": "sam", "degree": "like", "by": "sam", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }], "by": "sam", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" },
+    { "id": "deep-dish", "name": "deep-dish pizza", "holders": [{ "person": "sam", "degree": "like", "by": "sam", "at": "2027-04-29T09:01:00-05:00[America/Chicago]" }], "by": "sam", "at": "2027-04-29T09:01:00-05:00[America/Chicago]" },
+    { "id": "view", "name": "a view of the skyline", "holders": [{ "person": "sam", "degree": "like", "by": "sam", "at": "2027-04-29T09:02:00-05:00[America/Chicago]" }], "by": "sam", "at": "2027-04-29T09:02:00-05:00[America/Chicago]" }
   ],
   "facts": [
     { "id": "pizzeria-time", "option": "dinner-pizzeria", "starts_at": "2027-05-15T19:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },

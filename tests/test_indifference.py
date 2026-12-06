@@ -13,6 +13,7 @@ from tests.stories import (
     cutoff,
     does_not_mind,
     ends_at,
+    holding,
     lasts,
     lock,
     must,
@@ -42,18 +43,17 @@ from tests.test_view_trip import holds
 from tests.test_view_wants import all_wants
 
 SAM_DOES_NOT_MIND = does_not_mind("museum", "sam")
-AT_ZERO = {"degree": 0}
 
 
 def also_at_zero(want: Any, *persons: str) -> Any:
     """The same WANT with these PERSONs as holders at 0 after its own."""
-    holders = [*want["holders"], *({"person": person, **AT_ZERO} for person in persons)]
+    holders = [*want["holders"], *(holding(person, 0) for person in persons)]
     return {**want, "holders": holders}
 
 
 def only_at_zero(want: Any, *persons: str) -> Any:
     """The same WANT with nobody for a holder but these PERSONs at 0."""
-    return {**want, "holders": [{"person": person, **AT_ZERO} for person in persons]}
+    return {**want, "holders": [holding(person, 0) for person in persons], "by": persons[0]}
 
 
 # The format.
@@ -67,15 +67,16 @@ def test_a_holder_at_zero_does_not_mind() -> None:
     assert (museum.musts, museum.must_nots, museum.indifferent) == ((), (), ("sam", "alex"))
 
 
-def test_a_want_names_a_person_once_whatever_their_degree() -> None:
-    assert refused(must("museum", "sam", indifferent=("sam",))) == (
-        "/wants/0: sam is a holder more than once",
-    )
-    never = also_at_zero(must_not("museum", "sam"), "sam")
-    assert refused(never) == ("/wants/0: sam is a holder more than once",)
-    assert refused(does_not_mind("museum", "sam", "sam")) == (
-        "/wants/0: sam is a holder more than once",
-    )
+def test_a_later_entry_at_zero_outranks_a_must_or_a_must_not() -> None:
+    """Sam said that the museum was a must, or a must-not, and then that Sam does not mind."""
+    for held in (
+        must("museum", "sam", indifferent=("sam",)),
+        also_at_zero(must_not("museum", "sam"), "sam"),
+    ):
+        (museum,) = a_day(*EVERY, wants=(held,)).wants
+        assert (museum.musts, museum.must_nots, museum.indifferent) == ((), (), ("sam",))
+    (museum,) = a_day(*EVERY, wants=(does_not_mind("museum", "sam", "sam"),)).wants
+    assert museum.indifferent == ("sam",)
 
 
 def test_a_want_about_the_whole_itinerary_is_a_must_or_is_at_zero_for_a_holder() -> None:

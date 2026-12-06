@@ -17,8 +17,8 @@
     { "id": "walk-to-club", "name": "the walk between River North and the blues club", "between": ["river-north", "blues-club"] }
   ],
   "wants": [
-    { "id": "deep-dish", "name": "deep-dish pizza", "holders": [{ "person": "alex", "degree": 10 }] },
-    { "id": "dessert", "name": "dessert after the show", "holders": [{ "person": "alex", "degree": 10 }] }
+    { "id": "deep-dish", "name": "deep-dish pizza", "holders": [{ "person": "alex", "degree": 10, "by": "alex", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" },
+    { "id": "dessert", "name": "dessert after the show", "holders": [{ "person": "alex", "degree": 10, "by": "alex", "at": "2027-04-28T09:01:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-04-28T09:01:00-05:00[America/Chicago]" }
   ],
   "facts": [
     { "id": "tavern-time", "option": "dinner-tavern", "starts_at": "2027-05-14T19:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:05:00-05:00[America/Chicago]" },

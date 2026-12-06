@@ -27,6 +27,7 @@ from tests.stories import (
     budget,
     every,
     every_right,
+    holding,
     lasts,
     lock,
     must,
@@ -38,6 +39,7 @@ from tests.stories import (
     stays,
     trip,
     trip_document,
+    wanted,
 )
 from tests.test_liked_shares import shares
 from tests.test_rooms_for_the_weekend import rooms, weekend
@@ -57,8 +59,8 @@ def spends_less(
     asked: Document = {"currency": currency, "fine": fine, "too_much": too_much}
     if on is not None:
         asked["on"] = on
-    holders = [{"person": person, "degree": "like"} for person in likes]
-    return {"id": id, "name": id, "itinerary": {"spends": asked}, "holders": holders}
+    holders = [holding(person, "like") for person in likes]
+    return wanted({"id": id, "name": id, "itinerary": {"spends": asked}, "holders": holders})
 
 
 def a_tour(*facts: Document, wants: Sequence[Document], persons: Sequence[str] = ("sam",)) -> File:
@@ -102,7 +104,7 @@ def test_a_want_to_spend_less_names_a_currency_and_what_is_fine_and_what_is_too_
     )
     # Nobody wants to spend more: it is a like, or a PERSON does not mind.
     as_a_must = spends_less("cheap", "1", "2")
-    as_a_must["holders"] = [{"person": "sam", "degree": 10}]
+    as_a_must["holders"] = [holding("sam", 10)]
     assert refused(document(as_a_must)) == (
         "/wants/0/holders/0/degree: 10 is not one of ['like', 0]"
     )
@@ -483,8 +485,8 @@ def cheaper(id: str, *likes: str, on: str | None = None) -> Document:
     asked: Document = {"currency": "USD"}
     if on is not None:
         asked["on"] = on
-    holders = [{"person": person, "degree": "like"} for person in likes]
-    return {"id": id, "name": id, "itinerary": {"spends": asked}, "holders": holders}
+    holders = [holding(person, "like") for person in likes]
+    return wanted({"id": id, "name": id, "itinerary": {"spends": asked}, "holders": holders})
 
 
 def two_tours(*wants: Document, decisions: Sequence[Document] = ()) -> File:

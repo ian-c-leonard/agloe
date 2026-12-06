@@ -21,9 +21,9 @@
     { "id": "walk-to-club", "name": "the walk between River North and the blues club", "between": ["river-north", "blues-club"] }
   ],
   "wants": [
-    { "id": "view", "name": "a view from high up", "holders": [{ "person": "alex", "degree": 10 }, { "person": "jo", "degree": -10 }] },
-    { "id": "deep-dish", "name": "deep-dish pizza", "holders": [{ "person": "alex", "degree": 10 }, { "person": "sam", "degree": 10 }] },
-    { "id": "blues", "name": "live blues", "holders": [{ "person": "sam", "degree": 10 }, { "person": "jo", "degree": 10 }] }
+    { "id": "view", "name": "a view from high up", "holders": [{ "person": "alex", "degree": 10, "by": "alex", "at": "2027-05-06T09:00:00-05:00[America/Chicago]" }, { "person": "jo", "degree": -10, "by": "jo", "at": "2027-05-06T09:00:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "deep-dish", "name": "deep-dish pizza", "holders": [{ "person": "alex", "degree": 10, "by": "alex", "at": "2027-05-06T09:01:00-05:00[America/Chicago]" }, { "person": "sam", "degree": 10, "by": "sam", "at": "2027-05-06T09:01:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "blues", "name": "live blues", "holders": [{ "person": "sam", "degree": 10, "by": "sam", "at": "2027-05-06T09:02:00-05:00[America/Chicago]" }, { "person": "jo", "degree": 10, "by": "jo", "at": "2027-05-06T09:02:00-05:00[America/Chicago]" }], "by": "sam", "at": "2027-05-06T09:02:00-05:00[America/Chicago]" }
   ],
   "facts": [
     { "id": "skydeck-time", "option": "skydeck", "starts_at": "2027-05-15T10:00:00-05:00[America/Chicago]", "at": "2027-05-14T09:00:00-05:00[America/Chicago]" },
