@@ -18,13 +18,13 @@
     { "id": "cheap-flight", "name": "a cheap flight home", "itinerary": { "spends": { "currency": "USD", "on": "fly-home", "fine": "280.00", "too_much": "400.00" } }, "holders": [{ "person": "sam", "degree": "like" }] }
   ],
   "facts": [
-    { "id": "flight-time", "option": "flight", "starts_at": "2027-05-16T19:00:00-05:00[America/Chicago]" },
-    { "id": "flight-length", "option": "flight", "duration": "PT2H30M" },
-    { "id": "flight-needs-a-ticket", "option": "flight", "needs_right": true },
-    { "id": "flight-gets-sam-home", "option": "flight", "satisfies": { "want": "fly-home", "degree": 10 } },
-    { "id": "every-flight-home", "complete": { "satisfies": "fly-home" } },
-    { "id": "airline-fare", "offer": { "options": ["flight"], "places": 4, "prices": [{ "amount": "320.00", "currency": "USD" }] } },
-    { "id": "travel-site-fare", "offer": { "options": ["flight"], "places": 2 } }
+    { "id": "flight-time", "option": "flight", "starts_at": "2027-05-16T19:00:00-05:00[America/Chicago]", "at": "2027-05-08T09:00:00-05:00[America/Chicago]" },
+    { "id": "flight-length", "option": "flight", "duration": "PT2H30M", "at": "2027-05-08T09:01:00-05:00[America/Chicago]" },
+    { "id": "flight-needs-a-ticket", "option": "flight", "needs_right": true, "at": "2027-05-08T09:02:00-05:00[America/Chicago]" },
+    { "id": "flight-gets-sam-home", "option": "flight", "satisfies": { "want": "fly-home", "degree": 10 }, "at": "2027-05-08T09:03:00-05:00[America/Chicago]" },
+    { "id": "every-flight-home", "complete": { "satisfies": "fly-home" }, "at": "2027-05-08T09:04:00-05:00[America/Chicago]" },
+    { "id": "airline-fare", "offer": { "options": ["flight"], "places": 4, "prices": [{ "amount": "320.00", "currency": "USD" }] }, "at": "2027-05-08T09:05:00-05:00[America/Chicago]" },
+    { "id": "travel-site-fare", "offer": { "options": ["flight"], "places": 2 }, "at": "2027-05-08T09:06:00-05:00[America/Chicago]" }
   ],
   "decisions": [
     { "id": "sam-ranks", "person": "sam", "ranking": [["fly-home"], ["cheap-flight"]], "by": "sam", "at": "2027-05-09T19:05:00-05:00[America/Chicago]" }

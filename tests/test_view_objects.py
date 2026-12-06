@@ -16,7 +16,7 @@ from typing import Any
 
 from agloe import compiler, report
 from agloe.file import read
-from tests.stories import EXAMPLES
+from tests.stories import EXAMPLES, FOUND
 from tests.test_offers_for_objects import ALEX_EAST, ALEX_NORTH, JO_SOUTH, trains
 from tests.test_view_calendar import drawn, in_words, parts, sent_for, with_its_report
 
@@ -62,6 +62,7 @@ def refusing_nothing(content: dict[str, Any], *things: str) -> list[dict[str, An
             "id": f"{option['id']}-lets-in-{thing}",
             "option": option["id"],
             "refuses": {"object": thing, "refused": False},
+            "at": FOUND,
         }
         for option in content["options"]
         for thing in things
@@ -185,14 +186,24 @@ def test_where_an_object_is_in_a_plan_has_the_names_that_the_page_shows(tmp_path
     def two(first: str, second: str) -> list[dict[str, Any]]:
         """Alex has one thing and Sam another, and the flight requires both."""
         return [
-            {"id": "alex-has-one", "object": first, "starts_with": "alex"},
-            {"id": "sam-has-one", "object": second, "starts_with": "sam"},
-            {"id": "needs-one", "option": "flight", "requires": {"object": first, "needed": True}},
-            {"id": "needs-two", "option": "flight", "requires": {"object": second, "needed": True}},
-            {"id": "all-that-move-one", "complete": {"transfers": first}},
-            {"id": "all-that-move-two", "complete": {"transfers": second}},
-            {"id": "no-ticket-for-one", "complete": {"needs_right_for": first}},
-            {"id": "no-ticket-for-two", "complete": {"needs_right_for": second}},
+            {"id": "alex-has-one", "object": first, "starts_with": "alex", "at": FOUND},
+            {"id": "sam-has-one", "object": second, "starts_with": "sam", "at": FOUND},
+            {
+                "id": "needs-one",
+                "option": "flight",
+                "requires": {"object": first, "needed": True},
+                "at": FOUND,
+            },
+            {
+                "id": "needs-two",
+                "option": "flight",
+                "requires": {"object": second, "needed": True},
+                "at": FOUND,
+            },
+            {"id": "all-that-move-one", "complete": {"transfers": first}, "at": FOUND},
+            {"id": "all-that-move-two", "complete": {"transfers": second}, "at": FOUND},
+            {"id": "no-ticket-for-one", "complete": {"needs_right_for": first}, "at": FOUND},
+            {"id": "no-ticket-for-two", "complete": {"needs_right_for": second}, "at": FOUND},
         ]
 
     # Alex and Sam have a bag each. The two names differ by a space, and a page shows them
@@ -642,6 +653,7 @@ def test_an_option_that_refuses_an_object_moves_it_for_nobody(tmp_path: Path) ->
             "id": f"{option}-and-the-bags",
             "option": option,
             "refuses": {"object": "bags", "refused": refused},
+            "at": FOUND,
         }
 
     # The hotel hands the bags over where they are collected, and collecting them refuses
@@ -680,6 +692,7 @@ def test_an_option_that_refuses_an_object_moves_it_for_nobody(tmp_path: Path) ->
         "id": "flight-leaves-the-bags",
         "option": "flight",
         "with_object": {"object": "bags", "does": "nothing"},
+        "at": FOUND,
     }
     bags = bags_of("the-museum-keeps-them", refusal("flight"), alone)
     said = {each["name"]: (each["says"], each["records"]) for each in bags["transfers"]}
@@ -883,7 +896,9 @@ def test_an_object_says_where_the_file_lists_every_right_for_it(tmp_path: Path) 
     for fact in content["facts"]:
         if fact["id"] == "car-deck":
             fact["offer"]["expires"] = "2027-07-15T17:00:00-05:00[America/Chicago]"
-    content["facts"].append({"id": "today", "now": "2027-07-16T09:00:00-05:00[America/Chicago]"})
+    content["facts"].append(
+        {"id": "today", "now": "2027-07-16T09:00:00-05:00[America/Chicago]", "at": FOUND}
+    )
     path = tmp_path / "trip.json"
     path.write_text(json.dumps(content))
     sent, found, text = in_words(path)
@@ -907,7 +922,7 @@ def test_an_object_says_which_offer_it_takes_a_place_of_in_a_plan(tmp_path: Path
     content["facts"] = [fact for fact in content["facts"] if fact["id"] not in about_the_right]
     no_ticket = {"object": "car", "needed": False}
     content["facts"].append(
-        {"id": "drive-is-free", "option": "drive", "needs_right_for": no_ticket}
+        {"id": "drive-is-free", "option": "drive", "needs_right_for": no_ticket, "at": FOUND}
     )
     silent = tmp_path / "nobody-said.json"
     silent.write_text(json.dumps(content))

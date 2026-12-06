@@ -19,6 +19,7 @@ from agloe.file import File, read
 from agloe.reference import Itinerary, Remaining, World, worst_case
 from tests.stories import (
     EXAMPLES,
+    FOUND,
     Document,
     cutoff,
     lasts,
@@ -517,6 +518,7 @@ def test_an_answer_can_be_printed_before_a_report_that_cannot_be_written(
                 "id": "fireworks-time",
                 "option": "fireworks",
                 "starts_at": "9999-12-31T23:59:59+00:00[UTC]",
+                "at": FOUND,
             },
             lasts("fireworks", "PT1S"),
             needs_no_right("fireworks"),

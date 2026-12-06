@@ -29,6 +29,7 @@ from agloe.reference import (
     worst_case,
 )
 from tests.stories import (
+    FOUND,
     Document,
     any_time,
     booking,
@@ -143,7 +144,7 @@ def random_trip(
         left_out = rng.choice(["from", "to", None, None])
         if left_out is not None:
             del whole[left_out]
-        facts.append({"id": "ways", "complete": whole})
+        facts.append({"id": "ways", "complete": whole, "at": FOUND})
     ways: list[Document] = []
     if rng.random() < with_ways:
         for number in range(rng.choice([1, 2])):
@@ -442,7 +443,7 @@ def two_places_with_no_listed_way(rng: Random) -> File:
         ways: Document = {"from": "a", "leaving": leaving}
         if rng.random() < 0.3:
             ways["to"] = "b"
-        facts.append({"id": f"ways-{number}", "complete": ways})
+        facts.append({"id": f"ways-{number}", "complete": ways, "at": FOUND})
     options = [stays("first", "a"), stays("second", "b")]
     decisions = [lock("first", "alex"), lock("second", "alex")]
     if stay_there:
@@ -737,7 +738,7 @@ def a_walk(rng: Random, passed: list[str]) -> tuple[File, World, Itinerary]:
             "latest": at_second(seconds(9) + 60 * last),
         }
         if all(whole != fact.get("complete") for fact in facts):
-            facts.append({"id": f"ways-{number}", "complete": whole})
+            facts.append({"id": f"ways-{number}", "complete": whole, "at": FOUND})
     file = trip(
         ["alex"],
         PLACES,

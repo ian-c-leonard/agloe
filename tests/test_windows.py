@@ -15,6 +15,7 @@ from agloe.file import File, FileError, Start, Window, instant, load
 from agloe.reference import Constraint, Step, broken, in_world, worst_case
 from tests.stories import (
     EXAMPLES,
+    FOUND,
     any_time,
     at,
     cutoff,
@@ -105,11 +106,11 @@ def test_the_times_of_a_window_come_in_order() -> None:
     a_day(*ONE_HOUR, within("visit", window(at(10), at(10), at(10))))
 
 
-def test_an_option_has_one_start_of_whatever_kind() -> None:
-    again = {"id": "again", "option": "visit", "starts_at": at(10)}
-    with pytest.raises(FileError) as refused:
-        a_day(*ONE_HOUR, within("visit", window(at(10))), again)
-    assert "/facts/3: another FACT already states this about visit" in str(refused.value)
+def test_a_later_start_of_whatever_kind_outranks_the_earlier() -> None:
+    again = {"id": "again", "option": "visit", "starts_at": at(10), "at": FOUND}
+    first = within("visit", window(at(10)))
+    file = a_day(*ONE_HOUR, first, again)
+    assert [(each.fact.id, each.by) for each in file.outranked] == [(first["id"], "again")]
 
 
 def test_a_time_of_a_window_is_a_real_time() -> None:

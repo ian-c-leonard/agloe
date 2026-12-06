@@ -56,7 +56,7 @@ This document states what a TRIP means and what the COMPILER and the OPTIMIZER a
 **B5. OPTIONs are never deleted.** A FACT can make an OPTION UNAVAILABLE, but the OPTION stays in the FILE, so the alternatives are still there when plans change.
 *Serves:* durable, whole-lifecycle.
 
-**B6. STALE is not DRIFT.** A STALE FACT is old and may still be true: it is flagged and still used. DRIFT is a newer FACT contradicting an older one: the newer one wins, and the change is recorded.
+**B6. STALE is not DRIFT.** A STALE FACT is old and may still be true: it is flagged and still used. DRIFT is a FACT found out later about the same thing as an earlier one: the later one outranks it, and the earlier one stays in the FILE.
 *Serves:* trustworthy.
 
 **B7. The plan narrows as LOCKs accumulate and time passes.** Each LOCK is final for what it says, and detail arrives as new, more specific LOCKs that fit inside earlier ones, never as edits to old ones: "stay in central Kyoto those nights", then "Hotel Granvia", then its BOOKING. Time narrows the plan for good; a LOCK can be undone, but only deliberately, with a reason (B3). Every new LOCK reports what it rules out: OPTIONs no longer reachable, and WANTs that can no longer be SATISFIED.

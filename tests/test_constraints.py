@@ -17,6 +17,7 @@ from agloe.reference import (
     worst_case,
 )
 from tests.stories import (
+    FOUND,
     any_time,
     at,
     complete,
@@ -197,7 +198,7 @@ def test_a_complete_set_says_nothing_outside_its_span() -> None:
         "to": "ohare",
         "leaving": {"earliest": at(16), "latest": at(18)},
     }
-    document["facts"].append({"id": "ways-late", "complete": ways})
+    document["facts"].append({"id": "ways-late", "complete": ways, "at": FOUND})
     file = load(document)
     shortcut = (visit(), unlisted("art-institute", "ohare", seconds(15)), flight())
     assert broken(file, best_case(file), shortcut) == []
@@ -210,7 +211,7 @@ def test_a_complete_span_includes_both_of_its_ends() -> None:
         "to": "ohare",
         "leaving": {"earliest": at(15), "latest": at(15, 10)},
     }
-    document["facts"].append({"id": "ways-at-three", "complete": ways})
+    document["facts"].append({"id": "ways-at-three", "complete": ways, "at": FOUND})
     file = load(document)
 
     def ruled_out_at(moment: int) -> bool:

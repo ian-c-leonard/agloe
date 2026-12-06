@@ -9,7 +9,7 @@ import pytest
 
 from agloe import answers, compiler, reference, report
 from agloe.answers import Answer
-from agloe.file import Duration, End, File, FileError, Start
+from agloe.file import Duration, End, File, FileError, Start, instant
 from agloe.reference import (
     Constraint,
     Itinerary,
@@ -23,6 +23,7 @@ from agloe.reference import (
 )
 from agloe.view import trip as trip_py
 from tests.stories import (
+    FOUND,
     any_time,
     at,
     cutoff,
@@ -62,20 +63,23 @@ def test_a_fact_states_the_fixed_end_of_an_option() -> None:
     assert file.end("lunch") is None
 
 
-def test_an_option_has_one_fixed_end() -> None:
-    with pytest.raises(FileError) as refused:
-        a_day(starts_at("visit", 10), NOON, {**ends("visit", 13), "id": "again"})
-    assert "/facts/2: another FACT already states this about visit" in str(refused.value)
+def test_a_later_fixed_end_outranks_the_earlier() -> None:
+    file = a_day(starts_at("visit", 10), NOON, {**ends("visit", 13), "id": "again"})
+    assert [(each.fact.id, each.by) for each in file.outranked] == [(NOON["id"], "again")]
+    assert file.end("visit") == End("again", "visit", instant(at(13)))
 
 
 def test_a_fixed_end_is_a_real_time() -> None:
     wrong = "2027-02-30T09:00:00-06:00[America/Chicago]"
     with pytest.raises(FileError) as refused:
-        a_day(starts_at("visit", 10), {"id": "visit-end", "option": "visit", "ends_at": wrong})
+        a_day(
+            starts_at("visit", 10),
+            {"id": "visit-end", "option": "visit", "ends_at": wrong, "at": FOUND},
+        )
     # That is the only problem: a time that is no real time is not compared with another.
     assert refused.value.problems == (f"/facts/1: {wrong} is not a real date and time",)
     with pytest.raises(FileError) as refused:
-        a_day({"id": "visit-time", "option": "visit", "starts_at": wrong}, NOON)
+        a_day({"id": "visit-time", "option": "visit", "starts_at": wrong, "at": FOUND}, NOON)
     assert refused.value.problems == (f"/facts/0: {wrong} is not a real date and time",)
 
 
@@ -83,7 +87,7 @@ def test_a_mistake_in_another_fact_is_no_problem_of_the_fixed_end() -> None:
     """The reader holds a fixed end against the first FACT about the start of its OPTION
     and the first about its duration, as the FILE states them for an OPTION."""
     # A FACT about a WAY that names the visit says nothing of how long the visit takes.
-    of_a_way = {"id": "walk-length", "way": "visit", "duration": "PT5M"}
+    of_a_way = {"id": "walk-length", "way": "visit", "duration": "PT5M", "at": FOUND}
     with pytest.raises(FileError) as refused:
         a_day(starts_at("visit", 10), NOON, of_a_way)
     assert len(refused.value.problems) == 1
@@ -92,19 +96,20 @@ def test_a_mistake_in_another_fact_is_no_problem_of_the_fixed_end() -> None:
     with pytest.raises(FileError) as refused:
         a_day(NOON, of_a_way)
     assert any("/facts/0: visit has a fixed end" in each for each in refused.value.problems)
-    # A second FACT about the start is a problem, and the first is still the one compared.
-    again = {"id": "again", "option": "visit", "starts_at": at(9)}
+    # The end is compared with the start that holds: the one found out later.
+    again = {"id": "again", "option": "visit", "starts_at": at(13), "at": FOUND}
     with pytest.raises(FileError) as refused:
-        a_day(starts_at("visit", 13), again, NOON)
+        a_day(starts_at("visit", 9), again, NOON)
+    assert refused.value.problems == ("/facts/2: the fixed end is before the fixed start",)
+    a_day(starts_at("visit", 13), {**again, "starts_at": at(9)}, NOON)
+    # Whether the start is a fixed one is read off the FACT that holds too.
+    a_day(any_time("visit"), {**starts_at("visit", 10), "id": "again"}, NOON)
+    with pytest.raises(FileError) as refused:
+        a_day({**starts_at("visit", 10), "id": "again"}, any_time("visit"), NOON)
     assert refused.value.problems == (
-        "/facts/1: another FACT already states this about visit",
-        "/facts/2: the fixed end is before the fixed start",
+        "/facts/2: visit has a fixed end, so it has a fixed start and no FACT about its duration,"
+        " or an exact duration and no FACT about its start",
     )
-    # Whether the start is a fixed one is read off the first FACT too.
-    with pytest.raises(FileError) as refused:
-        a_day(any_time("visit"), {**starts_at("visit", 10), "id": "again"}, NOON)
-    assert refused.value.problems[0] == "/facts/1: another FACT already states this about visit"
-    assert refused.value.problems[1].startswith("/facts/2: visit has a fixed end, so it has")
     # An end before the start is a problem of its own, whatever else is wrong.
     with pytest.raises(FileError) as refused:
         a_day(starts_at("visit", 13), lasts("visit", "PT1H"), NOON)
@@ -112,7 +117,7 @@ def test_a_mistake_in_another_fact_is_no_problem_of_the_fixed_end() -> None:
     assert refused.value.problems[1] == "/facts/2: the fixed end is before the fixed start"
     # A fixed end of no OPTION of the FILE has that one problem.
     with pytest.raises(FileError) as refused:
-        a_day({"id": "show-end", "option": "show", "ends_at": at(12)})
+        a_day({"id": "show-end", "option": "show", "ends_at": at(12), "at": FOUND})
     assert refused.value.problems == ("/facts/0: show is not an OPTION in this FILE",)
 
 
@@ -433,6 +438,7 @@ WINTER = {
     "id": "visit-end",
     "option": "visit",
     "ends_at": "2027-11-15T09:00:00-06:00[America/Chicago]",
+    "at": FOUND,
 }
 
 
@@ -591,11 +597,13 @@ def test_the_page_counts_the_seconds_to_a_fixed_end_across_a_change_of_the_clock
         "id": "visit-time",
         "option": "visit",
         "starts_at": "2027-11-07T01:45:00-05:00[America/Chicago]",
+        "at": FOUND,
     }
     again = {
         "id": "visit-end",
         "option": "visit",
         "ends_at": "2027-11-07T01:15:00-06:00[America/Chicago]",
+        "at": FOUND,
     }
     file = a_day(first, again, ENTRY)
     sent = sent_for(file, checked(file))
@@ -630,11 +638,13 @@ def test_the_page_counts_the_seconds_by_the_clocks_of_the_zone_where_no_offset_i
         "id": "visit-time",
         "option": "visit",
         "starts_at": "2027-03-14T01:30:00-06:00[America/Chicago]",
+        "at": FOUND,
     }
     again = {
         "id": "visit-end",
         "option": "visit",
         "ends_at": "2027-03-14T03:30:00-05:00[America/Chicago]",
+        "at": FOUND,
     }
     file = a_day(first, again, ENTRY)
 
@@ -669,8 +679,18 @@ def test_the_page_counts_the_seconds_at_either_end_of_the_years_that_can_be_writ
     the last day of the year 9999. A day earlier or a day later is no time at all."""
     for day in ("0001-01-01", "9999-12-31"):
         facts = [
-            {"id": "visit-time", "option": "visit", "starts_at": f"{day}T10:00:00+00:00[UTC]"},
-            {"id": "visit-end", "option": "visit", "ends_at": f"{day}T11:00:00+00:00[UTC]"},
+            {
+                "id": "visit-time",
+                "option": "visit",
+                "starts_at": f"{day}T10:00:00+00:00[UTC]",
+                "at": FOUND,
+            },
+            {
+                "id": "visit-end",
+                "option": "visit",
+                "ends_at": f"{day}T11:00:00+00:00[UTC]",
+                "at": FOUND,
+            },
             ENTRY,
         ]
         file = a_day(*facts)

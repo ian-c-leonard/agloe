@@ -26,3 +26,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0020](0020-a-report-is-written-shorter-only-where-it-says-the-same.md) | A report is written shorter only where it says the same | Accepted |
 | [0021](0021-a-check-can-work-in-several-processes.md) | A check can work in several processes | Accepted |
 | [0022](0022-every-decision-says-who-made-it-and-when.md) | Every DECISION says who made it and when | Accepted |
+| [0023](0023-every-fact-says-when-it-was-found-out.md) | Every FACT says when it was found out, and where from | Accepted |

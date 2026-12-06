@@ -10,6 +10,7 @@ from agloe import answers, report
 from agloe.answers import Answer
 from agloe.file import File, FileError, load
 from agloe.reference import Unknown, unknowns
+from tests.stories import FOUND
 from tests.test_where_a_path_ends import checked
 
 STAY = Path(__file__).parent.parent / "examples" / "a-weekend-stay"
@@ -107,7 +108,9 @@ def test_the_terms_of_a_booking_for_several_options_name_each_of_them() -> None:
     wednesday = "2027-05-12T00:00:00-05:00[America/Chicago]"
     costly = {"from": wednesday, "costs": [{"amount": "100.00", "currency": "USD"}]}
     the_stay(stated)["cancelling"] = [free, costly]
-    stated["facts"].append({"id": "monday", "now": "2027-05-10T09:00:00-05:00[America/Chicago]"})
+    stated["facts"].append(
+        {"id": "monday", "now": "2027-05-10T09:00:00-05:00[America/Chicago]", "at": FOUND}
+    )
     file: File = load(stated)
     found = answers.check(file)
     deadlines = json.loads(json.dumps(report.as_json(file, found)))["deadlines"]

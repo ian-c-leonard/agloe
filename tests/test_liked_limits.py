@@ -18,6 +18,7 @@ from agloe.optimizer import (
 )
 from agloe.reference import broken, worst_case
 from tests.stories import (
+    FOUND,
     at,
     at_most,
     cutoff,
@@ -183,7 +184,7 @@ def weekend(*decisions: Any, degrees: tuple[int, int, int] = (8, 7, 9)) -> File:
     timed: list[Any] = []
     for name, day in (("art", 15), ("park", 16)):
         timed += [
-            {"id": f"{name}-time", "option": name, "starts_at": at(10, day=day)},
+            {"id": f"{name}-time", "option": name, "starts_at": at(10, day=day), "at": FOUND},
             lasts(name, "PT1H"),
             cutoff(name, "PT0S"),
         ]
@@ -255,7 +256,9 @@ def random_day(rng: Random) -> File:
         times = rng.sample(slots, rng.choice([1, 2]))
         if len(times) == 1:
             ((hour, day),) = times
-            facts.append({"id": f"{name}-time", "option": name, "starts_at": at(hour, day=day)})
+            facts.append(
+                {"id": f"{name}-time", "option": name, "starts_at": at(hour, day=day), "at": FOUND}
+            )
         else:
             either = [window(at(hour, day=day), at(hour, day=day)) for hour, day in times]
             facts.append(within(name, *either))

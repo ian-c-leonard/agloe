@@ -54,6 +54,7 @@ from agloe.reference import (
     worst_case,
 )
 from tests.stories import (
+    FOUND,
     Document,
     before_ways_left,
     booking,
@@ -244,6 +245,7 @@ def test_a_complete_set_for_an_object_names_the_offers_that_name_it() -> None:
     empty: Document = {
         "id": "full",
         "complete": {"rights_to": "ferry", "for_object": "bike", "offers": []},
+        "at": FOUND,
     }
     closed = a_crossing(car_deck(), empty).rights_complete_for("ferry", "bike")
     assert closed == CompleteRightsFor("full", "ferry", "bike", ())
@@ -273,14 +275,17 @@ def test_a_complete_set_for_the_persons_says_nothing_of_an_offer_for_objects() -
 NO_OBJECT: Document = {
     "id": "deck",
     "offer": {"options": ["ferry"], "places": 1, "for_objects": []},
+    "at": FOUND,
 }
 TWICE: Document = {
     "id": "deck",
     "offer": {"options": ["ferry"], "places": 1, "for_objects": ["car", "car"]},
+    "at": FOUND,
 }
 NAMED_TWICE: Document = {
     "id": "full",
     "complete": {"rights_to": "ferry", "for_object": "car", "offers": ["car-deck", "car-deck"]},
+    "at": FOUND,
 }
 RACK = offer("ferry", 1, "rack", objects=["bike"])
 SEATS = offer("ferry", 20, "seats")

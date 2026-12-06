@@ -10,7 +10,7 @@ from agloe import report
 from agloe.answers import Answer
 from agloe.file import FileError, load
 from agloe.reference import Unknown, unknowns
-from tests.stories import lock
+from tests.stories import FOUND, lock
 from tests.test_where_a_path_ends import checked, has_no_record_to_spare
 
 STAY = Path(__file__).parent.parent / "examples" / "a-weekend-stay"
@@ -48,11 +48,21 @@ def with_sunday(document: dict[str, Any], price: str = "200.00") -> dict[str, An
             "id": "sunday-time",
             "option": "sunday-night",
             "starts_at": "2027-05-16T23:00:00-05:00[America/Chicago]",
+            "at": FOUND,
         },
-        {"id": "sunday-length", "option": "sunday-night", "duration": "PT8H"},
-        {"id": "sunday-arrival", "option": "sunday-night", "arrive_before_start": "PT0S"},
-        {"id": "sunday-needs-a-room", "option": "sunday-night", "needs_right": True},
-        {"id": "sunday-rooms", "complete": {"rights_to": "sunday-night", "offers": ["the-end"]}},
+        {"id": "sunday-length", "option": "sunday-night", "duration": "PT8H", "at": FOUND},
+        {
+            "id": "sunday-arrival",
+            "option": "sunday-night",
+            "arrive_before_start": "PT0S",
+            "at": FOUND,
+        },
+        {"id": "sunday-needs-a-room", "option": "sunday-night", "needs_right": True, "at": FOUND},
+        {
+            "id": "sunday-rooms",
+            "complete": {"rights_to": "sunday-night", "offers": ["the-end"]},
+            "at": FOUND,
+        },
         {
             "id": "the-end",
             "offer": {
@@ -60,6 +70,7 @@ def with_sunday(document: dict[str, Any], price: str = "200.00") -> dict[str, An
                 "places": 1,
                 "prices": [{"amount": price, "currency": "USD"}],
             },
+            "at": FOUND,
         },
     ]
     record(document, "saturday-rooms")["complete"]["offers"] = ["the-weekend", "the-end"]
@@ -186,6 +197,7 @@ def test_a_single_night_is_not_bought_where_the_weekend_gives_the_right() -> Non
                 "places": 1,
                 "prices": [{"amount": "200.00", "currency": "USD"}],
             },
+            "at": FOUND,
         },
     )
     record(stay, "friday-rooms")["complete"]["offers"] = ["friday-only", "the-weekend"]
@@ -219,6 +231,7 @@ def test_a_place_of_the_weekend_is_shared_with_nobody() -> None:
                 "holds": 2,
                 "prices": [{"amount": "120.00", "currency": "USD"}],
             },
+            "at": FOUND,
         }
     )
     record(stated, "saturday-rooms")["complete"]["offers"] = ["the-weekend", "the-twin"]

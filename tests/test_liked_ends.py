@@ -16,6 +16,7 @@ from agloe.optimizer import (
     whole_preferences,
 )
 from tests.stories import (
+    FOUND,
     Document,
     at,
     cutoff,
@@ -52,10 +53,10 @@ def evening(
     home["holders"] = [{"person": "sam", "degree": "like"}]
     facts = [
         starts_from("sam", "pier"),
-        {"id": "show-time", "option": "show", "starts_at": at(21, 30)},
+        {"id": "show-time", "option": "show", "starts_at": at(21, 30), "at": FOUND},
         lasts("show", "PT1H30M"),
         cutoff("show", "PT0S"),
-        {"id": "ferry-time", "option": "ferry", "starts_at": at(22, 30)},
+        {"id": "ferry-time", "option": "ferry", "starts_at": at(22, 30), "at": FOUND},
         lasts("ferry", "PT30M"),
         cutoff("ferry", "PT0S"),
         satisfies("show", "music", 9),

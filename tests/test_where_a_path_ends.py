@@ -32,6 +32,7 @@ from agloe.reference import (
     worst_case,
 )
 from tests.stories import (
+    FOUND,
     Document,
     any_time,
     at,
@@ -46,6 +47,7 @@ from tests.stories import (
     must_not,
     named,
     needs_no_right,
+    outranked,
     satisfies,
     seconds,
     starts_at,
@@ -153,9 +155,9 @@ def test_a_file_can_say_where_a_person_starts_from_and_has_to_end() -> None:
     assert load(day_out(without=["alex-start"])).starts_from("alex") is None
 
 
-def test_a_file_says_once_where_a_person_starts_from() -> None:
-    again = {"id": "alex-start-again", "person": "alex", "starts_from": "museum"}
-    assert problems(day_out(again)) == "/facts/7: another FACT already states this about alex"
+def test_a_later_fact_of_where_a_person_starts_from_outranks_the_earlier() -> None:
+    again = {"id": "alex-start-again", "person": "alex", "starts_from": "museum", "at": FOUND}
+    assert outranked(day_out(again)) == [("alex-start", "alex-start-again")]
 
 
 def test_a_start_and_an_end_name_a_person_and_a_place_of_the_file() -> None:
@@ -180,7 +182,7 @@ def test_a_file_states_the_want_to_end_at_a_place_as_a_must_not_for_nobody() -> 
 
 def test_no_option_delivers_the_want_to_end_at_a_place() -> None:
     assert problems(day_out(satisfies("visit", "ending"))) == "/facts/7: no OPTION delivers ending"
-    whole = {"id": "every-ending", "complete": {"satisfies": "ending"}}
+    whole = {"id": "every-ending", "complete": {"satisfies": "ending"}, "at": FOUND}
     assert problems(day_out(whole)) == "/facts/7: no OPTION delivers ending"
     file = load(day_out())
     assert file.says("visit", "ending") is False
@@ -443,7 +445,7 @@ def test_a_must_to_end_at_a_place_can_make_a_trip_infeasible() -> None:
 def span(id: str, earliest: str, latest: str) -> Document:
     """A FACT that the FILE lists every way straight to the cottage that leaves in this span."""
     leaving = {"earliest": earliest, "latest": latest}
-    return {"id": id, "complete": {"to": "cottage", "leaving": leaving}}
+    return {"id": id, "complete": {"to": "cottage", "leaving": leaving}, "at": FOUND}
 
 
 def test_every_time_a_person_could_still_leave_has_to_be_ruled_out() -> None:
@@ -746,7 +748,7 @@ def a_way_there(rng: Random) -> File:
         whole: Document = {"leaving": leaving}
         if rng.random() < 0.3:
             whole["to"] = rng.choice(PLACES)
-        facts.append({"id": "ways", "complete": whole})
+        facts.append({"id": "ways", "complete": whole, "at": FOUND})
     wants = [ends_at(rng.choice(PLACES), "alex")] if rng.random() < 0.9 else []
     if rng.random() < 0.5:
         decisions.append(trip_starts(8, 30 + 15 * rng.randrange(2)))

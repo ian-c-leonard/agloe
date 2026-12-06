@@ -28,6 +28,7 @@ from agloe.reference import Step
 from agloe.view.trip import holds, shown
 from tests.stories import (
     EXAMPLES,
+    FOUND,
     any_time,
     at,
     carries,
@@ -997,7 +998,9 @@ def test_the_calendar_says_the_time_now_that_the_file_states(tmp_path: Path) -> 
     # no part for them. It states the time now all the same, and the calendar says it, also
     # before the report comes.
     content = json.loads((EXAMPLES / "a-driver" / "works.json").read_text())
-    content["facts"].append({"id": "today", "now": "2027-07-17T07:00:00-05:00[America/Chicago]"})
+    content["facts"].append(
+        {"id": "today", "now": "2027-07-17T07:00:00-05:00[America/Chicago]", "at": FOUND}
+    )
     path = tmp_path / "trip.json"
     path.write_text(json.dumps(content))
     early = " The FILE states the time now: 7:00 am (UTC-5) on Saturday 17 July 2027."
@@ -1478,7 +1481,7 @@ def test_a_step_that_ends_before_the_hours_shown_has_no_part_on_the_next_day() -
 
 def alone(*stays_of_alex: tuple[str, int | None]) -> Trip:
     """What is sent of Alex's stays, in a plan: each from a time, for so many seconds."""
-    when = {"id": "stay-time", "option": "stay", "starts_at": stays_of_alex[0][0]}
+    when = {"id": "stay-time", "option": "stay", "starts_at": stays_of_alex[0][0], "at": FOUND}
     file = trip(["alex"], ["hotel"], [stays("stay", "hotel")], [when], [])
     plan = tuple(
         Step(
@@ -1582,11 +1585,11 @@ def test_a_step_gives_the_offset_of_both_its_times_once_as_the_report_does() -> 
     """Alex plans in January, when Chicago is at UTC-6, a stay in May, when it is at UTC-5. The
     report gives each time with its offset, and a step whose two times have the same one gives
     it once. So does its mark."""
-    when = {"id": "stay-time", "option": "stay", "starts_at": at(10)}
+    when = {"id": "stay-time", "option": "stay", "starts_at": at(10), "at": FOUND}
     facts = [
         when,
         lasts("stay", "PT1H"),
-        {"id": "today", "now": "2027-01-10T09:00:00-06:00[America/Chicago]"},
+        {"id": "today", "now": "2027-01-10T09:00:00-06:00[America/Chicago]", "at": FOUND},
     ]
     file = trip(["alex"], ["hotel"], [stays("stay", "hotel")], facts, [lock("stay", "alex")])
     found = compiler.check(file)

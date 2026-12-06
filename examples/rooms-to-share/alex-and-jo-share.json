@@ -18,12 +18,12 @@
     { "id": "alex-and-jo-share", "name": "sharing a place", "itinerary": { "shares_with": ["alex", "jo"] }, "holders": [{ "person": "alex", "degree": 10 }, { "person": "jo", "degree": 10 }] }
   ],
   "facts": [
-    { "id": "night-time", "option": "night", "starts_at": "2027-05-14T23:00:00-05:00[America/Chicago]" },
-    { "id": "night-length", "option": "night", "duration": "PT8H" },
-    { "id": "night-arrival", "option": "night", "arrive_before_start": "PT0S" },
-    { "id": "night-needs-a-room", "option": "night", "needs_right": true },
-    { "id": "rooms", "offer": { "options": ["night"], "places": 2, "holds": 2, "prices": [{ "amount": "200.00", "currency": "USD" }] } },
-    { "id": "no-other-room", "complete": { "rights_to": "night", "offers": ["rooms"] } }
+    { "id": "night-time", "option": "night", "starts_at": "2027-05-14T23:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "night-length", "option": "night", "duration": "PT8H", "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "night-arrival", "option": "night", "arrive_before_start": "PT0S", "at": "2027-05-06T09:02:00-05:00[America/Chicago]" },
+    { "id": "night-needs-a-room", "option": "night", "needs_right": true, "at": "2027-05-06T09:03:00-05:00[America/Chicago]" },
+    { "id": "rooms", "offer": { "options": ["night"], "places": 2, "holds": 2, "prices": [{ "amount": "200.00", "currency": "USD" }] }, "at": "2027-05-06T09:04:00-05:00[America/Chicago]" },
+    { "id": "no-other-room", "complete": { "rights_to": "night", "offers": ["rooms"] }, "at": "2027-05-06T09:05:00-05:00[America/Chicago]" }
   ],
   "decisions": [
     { "id": "lock-night", "lock": "night", "persons": ["alex", "sam", "jo"], "by": "alex", "at": "2027-05-07T23:05:00-05:00[America/Chicago]" }

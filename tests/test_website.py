@@ -56,7 +56,7 @@ from agloe import answers, compiler, reference
 from agloe import report as reports_in
 from agloe.file import FileError, load, parse, read
 from agloe.reference import Constraint, best_case, worst_case
-from tests.stories import made
+from tests.stories import FOUND, made
 
 ROOT = Path(__file__).parent.parent
 PAGES = ROOT / "pages"
@@ -545,6 +545,7 @@ def test_the_file_that_grows_is_one_file_with_records_added() -> None:
                 "covers": [last["buyer"]],
                 "paid": [{**price, "budget": budget, "by": last["buyer"]}],
             },
+            "at": FOUND,
         }
     )
     offer["places"] -= 1

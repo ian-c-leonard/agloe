@@ -340,6 +340,9 @@ def as_json(file: File, report: Report) -> dict[str, object]:
     if report.variants:
         # The report on each VARIANT, in the order asked, after everything about the TRIP.
         out["variants"] = [_variant_as_json(file, each) for each in report.variants]
+    if file.outranked:
+        # The FACTs that the report reads the FILE without, in the FILE's order.
+        out["outranked"] = [{"fact": each.fact.id, "by": each.by} for each in file.outranked]
     if file.undone:
         # The DECISIONs that the report reads the FILE without, in the order of those that undo.
         out["undone"] = [
@@ -1250,6 +1253,7 @@ def as_text(file: File, report: Report) -> str:
     lines += _ways_left_in_words(file)
     lines += _offer_terms_in_words(file, clock)
     lines += _variants_in_words(file, report)
+    lines += _outranked_in_words(file, clock)
     lines += _undone_in_words(file, clock)
     return "\n".join(lines) + "\n"
 
@@ -1440,6 +1444,32 @@ def _variants_in_words(file: File, report: Report) -> list[str]:
             "",
             *as_text(supposing, supposed.report).removesuffix("\n").split("\n"),
         ]
+    return lines
+
+
+def _outranked_in_words(file: File, clock: Clock) -> list[str]:
+    """The FACTs that a FACT found out later outranks, after everything else in a report but
+    the DECISIONs that are undone.
+
+    Each has a line: when it was found out and what it said, then the FACT about the same thing
+    that holds, and when that was found out. A FILE with no such FACT gets nothing.
+
+    The times of such a FACT are no times of the report: the rest of the report is as it would
+    be without it. So these lines have a clock of their own. It gives each time with its offset
+    from UTC, and the heading names the time zone.
+    """
+    if not file.outranked:
+        return []
+    heading = "FACTs that a FACT found out later outranks. This report reads the FILE without them"
+    lines = ["", f"{heading} (times in {clock.zone}, each with its offset from UTC):"]
+    own = Clock(clock.zone, offsets=True)
+    found = {each.fact: own.moment(each.at) for each in file.found}
+    for each in file.outranked:
+        said = _record(file, own, each.fact.id)
+        lines.append(
+            f"  {each.fact.id}, found out at {found[each.fact.id]}: {said}."
+            f" {each.by}, found out at {found[each.by]}, outranks it."
+        )
     return lines
 
 
@@ -2874,8 +2904,15 @@ def _wanted(file: File, needed: Missing, alone: bool) -> str:
 
 
 def _record(file: File, clock: Clock, record: str) -> str:
-    """One FACT, WANT or DECISION in words. A DECISION that is undone has its words too."""
-    records = (*file.facts, *file.wants, *file.decisions, *(each.decision for each in file.undone))
+    """One FACT, WANT or DECISION in words. A FACT that another outranks and a DECISION that is
+    undone have their words too."""
+    records = (
+        *file.facts,
+        *(each.fact for each in file.outranked),
+        *file.wants,
+        *file.decisions,
+        *(each.decision for each in file.undone),
+    )
     found = next(each for each in records if each.id == record)
     if isinstance(found, Want):
         kinds = (("must", found.musts), ("must-not", found.must_nots))

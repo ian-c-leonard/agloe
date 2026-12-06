@@ -15,17 +15,17 @@
   "ways": [],
   "wants": [],
   "facts": [
-    { "id": "friday-time", "option": "friday-night", "starts_at": "2027-05-14T23:00:00-05:00[America/Chicago]" },
-    { "id": "friday-length", "option": "friday-night", "duration": "PT8H" },
-    { "id": "friday-arrival", "option": "friday-night", "arrive_before_start": "PT0S" },
-    { "id": "friday-needs-a-room", "option": "friday-night", "needs_right": true },
-    { "id": "friday-rooms", "complete": { "rights_to": "friday-night", "offers": [] } },
-    { "id": "saturday-time", "option": "saturday-night", "starts_at": "2027-05-15T23:00:00-05:00[America/Chicago]" },
-    { "id": "saturday-length", "option": "saturday-night", "duration": "PT8H" },
-    { "id": "saturday-arrival", "option": "saturday-night", "arrive_before_start": "PT0S" },
-    { "id": "saturday-needs-a-room", "option": "saturday-night", "needs_right": true },
-    { "id": "saturday-rooms", "complete": { "rights_to": "saturday-night", "offers": [] } },
-    { "id": "the-stay", "booking": { "options": ["friday-night"], "covers": ["alex"], "paid": [{ "amount": "150.00", "currency": "USD", "budget": "alex-card" }] } }
+    { "id": "friday-time", "option": "friday-night", "starts_at": "2027-05-14T23:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "friday-length", "option": "friday-night", "duration": "PT8H", "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "friday-arrival", "option": "friday-night", "arrive_before_start": "PT0S", "at": "2027-05-06T09:02:00-05:00[America/Chicago]" },
+    { "id": "friday-needs-a-room", "option": "friday-night", "needs_right": true, "at": "2027-05-06T09:03:00-05:00[America/Chicago]" },
+    { "id": "friday-rooms", "complete": { "rights_to": "friday-night", "offers": [] }, "at": "2027-05-06T09:04:00-05:00[America/Chicago]" },
+    { "id": "saturday-time", "option": "saturday-night", "starts_at": "2027-05-15T23:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:05:00-05:00[America/Chicago]" },
+    { "id": "saturday-length", "option": "saturday-night", "duration": "PT8H", "at": "2027-05-06T09:06:00-05:00[America/Chicago]" },
+    { "id": "saturday-arrival", "option": "saturday-night", "arrive_before_start": "PT0S", "at": "2027-05-06T09:07:00-05:00[America/Chicago]" },
+    { "id": "saturday-needs-a-room", "option": "saturday-night", "needs_right": true, "at": "2027-05-06T09:08:00-05:00[America/Chicago]" },
+    { "id": "saturday-rooms", "complete": { "rights_to": "saturday-night", "offers": [] }, "at": "2027-05-06T09:09:00-05:00[America/Chicago]" },
+    { "id": "the-stay", "booking": { "options": ["friday-night"], "covers": ["alex"], "paid": [{ "amount": "150.00", "currency": "USD", "budget": "alex-card" }] }, "at": "2027-05-06T09:10:00-05:00[America/Chicago]" }
   ],
   "decisions": [
     { "id": "lock-friday", "lock": "friday-night", "persons": ["alex"], "by": "alex", "at": "2027-05-07T23:05:00-05:00[America/Chicago]" },

@@ -38,7 +38,7 @@ from agloe.view.write import (
     put_into,
     with_the_decision,
 )
-from tests.stories import EXAMPLES
+from tests.stories import EXAMPLES, FOUND
 
 STORY = EXAMPLES / "a-ticket"
 FILES = sorted(
@@ -70,8 +70,10 @@ def a_file(decisions: str, ending: str = "\n") -> bytes:
         '  "wants": [],',
         '  "facts": [',
         '    { "id": "visit-time", "option": "visit",'
-        ' "starts_at": "2027-05-15T10:00:00-05:00[America/Chicago]" },',
-        '    { "id": "visit-is-free", "option": "visit", "needs_right": false }',
+        ' "starts_at": "2027-05-15T10:00:00-05:00[America/Chicago]",'
+        f' "at": "{FOUND}" }},',
+        '    { "id": "visit-is-free", "option": "visit", "needs_right": false,'
+        f' "at": "{FOUND}" }}',
         "  ],",
         f'  "decisions": {decisions}',
         "}",
@@ -323,7 +325,9 @@ def test_an_id_is_given_that_nothing_in_the_file_has() -> None:
     """Ids are the FILE's own: a PERSON, a FACT or a DECISION can have the one that fits."""
     document = json.loads(a_file("[]"))
     document["persons"].append({"id": "lock-visit", "name": "Lo"})
-    document["facts"].append({"id": "lock-visit-2", "option": "visit", "duration": "PT1H"})
+    document["facts"].append(
+        {"id": "lock-visit-2", "option": "visit", "duration": "PT1H", "at": FOUND}
+    )
     document["decisions"].append({"id": "lock-visit-3", "lock": "visit", "persons": ["sam"], **BY})
     after, given = deciding(json.dumps(document).encode(), LOCK)
     assert given == "lock-visit-4"

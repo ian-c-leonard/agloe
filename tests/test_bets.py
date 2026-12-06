@@ -23,6 +23,7 @@ from agloe.file import (
 )
 from agloe.reference import Unknown, World, any_works, first_shown, with_this_long
 from tests.stories import (
+    FOUND,
     any_time,
     at,
     booking,
@@ -127,11 +128,15 @@ def test_a_fact_says_when_something_about_an_option_can_first_be_known() -> None
     assert file.known_from("lunch", "duration") is None
 
 
-def test_a_file_states_such_a_time_once_for_an_option() -> None:
-    again = {"id": "again", "option": "visit", "duration_known_from": WEDNESDAY}
-    with pytest.raises(FileError) as refused:
-        a_visit(known_from("visit", "duration", FRIDAY), again)
-    assert "/facts/9: another FACT already states this about visit" in str(refused.value)
+def test_a_later_fact_about_such_a_time_outranks_the_earlier() -> None:
+    again = {"id": "again", "option": "visit", "duration_known_from": WEDNESDAY, "at": FOUND}
+    file = a_visit(known_from("visit", "duration", FRIDAY), again)
+    assert [(each.fact.id, each.by) for each in file.outranked] == [
+        ("visit-duration-known", "again")
+    ]
+    assert file.known_from("visit", "duration") == KnownFrom(
+        "again", "visit", "duration", instant(WEDNESDAY)
+    )
     # One for each thing that can be known, and one for each OPTION.
     a_visit(
         known_from("visit", "duration", FRIDAY),
@@ -152,7 +157,13 @@ def test_such_a_fact_names_an_option_of_the_file_and_a_real_time() -> None:
 
 
 def test_a_fact_states_one_such_time_and_nothing_else() -> None:
-    both = {"id": "both", "option": "visit", "duration": "PT1H", "duration_known_from": FRIDAY}
+    both = {
+        "id": "both",
+        "option": "visit",
+        "duration": "PT1H",
+        "duration_known_from": FRIDAY,
+        "at": FOUND,
+    }
     with pytest.raises(FileError) as refused:
         a_visit(both)
     assert "/facts/8: fits no known shape" in str(refused.value)
@@ -1416,15 +1427,15 @@ def test_an_offer_can_expire_at_the_very_start_of_1970() -> None:
         return f"{day}T{hour:02d}:00:00+00:00[UTC]"
 
     facts: list[Any] = [
-        {"id": "visit-time", "option": "visit", "starts_at": utc("1970-01-03", 10)},
+        {"id": "visit-time", "option": "visit", "starts_at": utc("1970-01-03", 10), "at": FOUND},
         cutoff("visit", "PT0S"),
         needs_right("visit"),
         offer("visit", 1, expires=utc("1970-01-01")),
-        {"id": "lunch-time", "option": "lunch", "starts_at": utc("1970-01-03", 12)},
+        {"id": "lunch-time", "option": "lunch", "starts_at": utc("1970-01-03", 12), "at": FOUND},
         lasts("lunch", "PT1H"),
         cutoff("lunch", "PT0S"),
         needs_no_right("lunch"),
-        {"id": "today", "now": utc("1969-12-29", 9)},
+        {"id": "today", "now": utc("1969-12-29", 9), "at": FOUND},
     ]
     file = trip(
         ["sam"],

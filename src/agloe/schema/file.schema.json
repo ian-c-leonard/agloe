@@ -21,18 +21,18 @@
       "ways": [],
       "wants": [],
       "facts": [
-        { "id": "visit-time", "option": "museum-visit", "starts_at": "2027-05-15T14:00:00-05:00[America/Chicago]" },
-        { "id": "visit-length", "option": "museum-visit", "duration": "PT1H" },
-        { "id": "visit-needs-a-ticket", "option": "museum-visit", "needs_right": true },
-        { "id": "museum-tickets", "booking": { "options": ["museum-visit"], "covers": ["alex", "sam"] } },
-        { "id": "train-time", "option": "blue-line", "starts_any_time": true },
-        { "id": "train-length", "option": "blue-line", "duration": "PT1H" },
-        { "id": "train-is-walk-up", "option": "blue-line", "needs_right": false },
-        { "id": "flight-time", "option": "flight", "starts_at": "2027-05-15T17:00:00-05:00[America/Chicago]" },
-        { "id": "flight-length", "option": "flight", "duration": "PT2H30M" },
-        { "id": "bag-drop", "option": "flight", "arrive_before_start": "PT45M" },
-        { "id": "flight-needs-a-ticket", "option": "flight", "needs_right": true },
-        { "id": "flight-tickets", "booking": { "options": ["flight"], "covers": ["alex", "sam"] } }
+        { "id": "visit-time", "option": "museum-visit", "starts_at": "2027-05-15T14:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },
+        { "id": "visit-length", "option": "museum-visit", "duration": "PT1H", "at": "2027-05-07T09:01:00-05:00[America/Chicago]" },
+        { "id": "visit-needs-a-ticket", "option": "museum-visit", "needs_right": true, "at": "2027-05-07T09:02:00-05:00[America/Chicago]" },
+        { "id": "museum-tickets", "booking": { "options": ["museum-visit"], "covers": ["alex", "sam"] }, "at": "2027-05-07T09:03:00-05:00[America/Chicago]" },
+        { "id": "train-time", "option": "blue-line", "starts_any_time": true, "at": "2027-05-07T09:04:00-05:00[America/Chicago]" },
+        { "id": "train-length", "option": "blue-line", "duration": "PT1H", "at": "2027-05-07T09:05:00-05:00[America/Chicago]" },
+        { "id": "train-is-walk-up", "option": "blue-line", "needs_right": false, "at": "2027-05-07T09:06:00-05:00[America/Chicago]" },
+        { "id": "flight-time", "option": "flight", "starts_at": "2027-05-15T17:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:07:00-05:00[America/Chicago]" },
+        { "id": "flight-length", "option": "flight", "duration": "PT2H30M", "at": "2027-05-07T09:08:00-05:00[America/Chicago]" },
+        { "id": "bag-drop", "option": "flight", "arrive_before_start": "PT45M", "at": "2027-05-07T09:09:00-05:00[America/Chicago]" },
+        { "id": "flight-needs-a-ticket", "option": "flight", "needs_right": true, "at": "2027-05-07T09:10:00-05:00[America/Chicago]" },
+        { "id": "flight-tickets", "booking": { "options": ["flight"], "covers": ["alex", "sam"] }, "at": "2027-05-07T09:11:00-05:00[America/Chicago]" }
       ],
       "decisions": [
         { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T14:05:00-05:00[America/Chicago]" },
@@ -60,6 +60,7 @@
     "wants": { "type": "array", "items": { "$ref": "#/$defs/want" } },
     "facts": {
       "type": "array",
+      "description": "The FACTs. Each one says when it was found out, `at`, and it can say where it came from, `source`. A new one goes after those already there. Two FACTs can be about the same thing, such as when one OPTION starts: then the one found out later outranks the other, and of two found out at one instant, the one that comes later in this list. The COMPILER reads the FILE as if a FACT that another outranks had never been stated, and its report names it. An OFFER and a BOOKING are each about themselves, and none outranks another.",
       "items": {
         "oneOf": [
           { "$ref": "#/$defs/fixed_start" },
@@ -134,6 +135,22 @@
       "type": "string",
       "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9][+-]([01][0-9]|2[0-3]):[0-5][0-9]\\[[A-Za-z._][A-Za-z0-9._+-]*(/[A-Za-z._][A-Za-z0-9._+-]*)*\\]$",
       "examples": ["2027-05-14T08:00:00-05:00[America/Chicago]"]
+    },
+    "source": {
+      "title": "Source",
+      "description": "Where a FACT came from: a web address, a PERSON of the FILE who said it, or words such as the name of a printed timetable. It gives at least one of these, and can give more.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "url": {
+          "description": "A web address, starting with http:// or https://. It holds no space and no control character. The pattern lists those characters one by one, as for a name.",
+          "type": "string",
+          "pattern": "^https?://[^\\u0000-\\u0020\\u007F-\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]+$"
+        },
+        "person": { "$ref": "#/$defs/id" },
+        "text": { "$ref": "#/$defs/name" }
+      }
     },
     "length": {
       "description": "A length of time in hours, minutes and seconds (ISO 8601), such as PT2H30M.",
@@ -513,11 +530,13 @@
       "description": "A FACT: the OPTION can start only at this time.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "starts_at"],
+      "required": ["id", "option", "starts_at", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "starts_at": { "$ref": "#/$defs/time" }
+        "starts_at": { "$ref": "#/$defs/time" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "fixed_end": {
@@ -525,11 +544,13 @@
       "description": "A FACT: the OPTION ends at exactly this time. Of the start and the duration of that OPTION, the FILE states exactly one with it: a fixed start (starts_at), and then the OPTION takes the time from its start to its end, or an exact duration (duration), and then the OPTION starts that long before its end. The OPTION has no start at any time, no start in a window, no range of durations, and never both a fixed start and a duration. Its other FACTs are as for any OPTION.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "ends_at"],
+      "required": ["id", "option", "ends_at", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "ends_at": { "$ref": "#/$defs/time" }
+        "ends_at": { "$ref": "#/$defs/time" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "free_start": {
@@ -537,11 +558,13 @@
       "description": "A FACT: the planners choose when the OPTION starts.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "starts_any_time"],
+      "required": ["id", "option", "starts_any_time", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "starts_any_time": { "const": true }
+        "starts_any_time": { "const": true },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "start_in_a_window": {
@@ -549,7 +572,7 @@
       "description": "A FACT: the planners choose when the OPTION starts, inside one of these windows. The OPTION happens inside one window, from its start to its end.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "starts_within"],
+      "required": ["id", "option", "starts_within", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
@@ -557,7 +580,9 @@
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/$defs/window" }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "window": {
@@ -577,11 +602,13 @@
       "description": "A FACT: the OPTION takes exactly this long.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "duration"],
+      "required": ["id", "option", "duration", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "duration": { "$ref": "#/$defs/length" }
+        "duration": { "$ref": "#/$defs/length" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "controllable_duration": {
@@ -589,11 +616,13 @@
       "description": "A FACT: the planners choose how long the OPTION takes, within this range.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "controllable_duration"],
+      "required": ["id", "option", "controllable_duration", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "controllable_duration": { "$ref": "#/$defs/range_with_an_end" }
+        "controllable_duration": { "$ref": "#/$defs/range_with_an_end" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "contingent_duration": {
@@ -601,11 +630,13 @@
       "description": "A FACT: the world decides how long the OPTION takes, within this range.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "contingent_duration"],
+      "required": ["id", "option", "contingent_duration", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "contingent_duration": { "$ref": "#/$defs/range" }
+        "contingent_duration": { "$ref": "#/$defs/range" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "way_duration": {
@@ -613,11 +644,13 @@
       "description": "A FACT: the WAY takes exactly this long, each time a PERSON takes it.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "way", "duration"],
+      "required": ["id", "way", "duration", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "way": { "$ref": "#/$defs/id" },
-        "duration": { "$ref": "#/$defs/length" }
+        "duration": { "$ref": "#/$defs/length" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "way_contingent_duration": {
@@ -625,11 +658,13 @@
       "description": "A FACT: each time a PERSON takes the WAY, the world decides how long it takes, within this range.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "way", "contingent_duration"],
+      "required": ["id", "way", "contingent_duration", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "way": { "$ref": "#/$defs/id" },
-        "contingent_duration": { "$ref": "#/$defs/range" }
+        "contingent_duration": { "$ref": "#/$defs/range" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "access_cutoff": {
@@ -637,47 +672,55 @@
       "description": "A FACT: each PERSON must reach the OPTION's PLACE at least this long before it starts.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "arrive_before_start"],
+      "required": ["id", "option", "arrive_before_start", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "arrive_before_start": { "$ref": "#/$defs/length" }
+        "arrive_before_start": { "$ref": "#/$defs/length" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "start_known_from": {
       "title": "StartKnownFrom",
-      "description": "A FACT: the first time at which anybody can know when the OPTION starts. Nobody can find it out before this time. A FILE states it at most once for an OPTION.",
+      "description": "A FACT: the first time at which anybody can know when the OPTION starts. Nobody can find it out before this time.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "start_known_from"],
+      "required": ["id", "option", "start_known_from", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "start_known_from": { "$ref": "#/$defs/time" }
+        "start_known_from": { "$ref": "#/$defs/time" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "duration_known_from": {
       "title": "DurationKnownFrom",
-      "description": "A FACT: the first time at which anybody can know how long the OPTION takes. Nobody can find it out before this time. A FILE states it at most once for an OPTION.",
+      "description": "A FACT: the first time at which anybody can know how long the OPTION takes. Nobody can find it out before this time.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "duration_known_from"],
+      "required": ["id", "option", "duration_known_from", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "duration_known_from": { "$ref": "#/$defs/time" }
+        "duration_known_from": { "$ref": "#/$defs/time" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "cutoff_known_from": {
       "title": "CutoffKnownFrom",
-      "description": "A FACT: the first time at which anybody can know how long before the OPTION starts each PERSON must reach its PLACE. Nobody can find it out before this time. A FILE states it at most once for an OPTION.",
+      "description": "A FACT: the first time at which anybody can know how long before the OPTION starts each PERSON must reach its PLACE. Nobody can find it out before this time.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "cutoff_known_from"],
+      "required": ["id", "option", "cutoff_known_from", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "cutoff_known_from": { "$ref": "#/$defs/time" }
+        "cutoff_known_from": { "$ref": "#/$defs/time" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "complete_set": {
@@ -685,7 +728,7 @@
       "description": "A FACT: the FILE lists every OPTION and WAY that goes straight from one PLACE to another and starts within the stated span. Without `from` the FACT covers every PLACE of departure, and without `to` every PLACE of arrival.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "complete"],
+      "required": ["id", "complete", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "complete": {
@@ -707,7 +750,9 @@
               }
             }
           }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "satisfies": {
@@ -715,7 +760,7 @@
       "description": "A FACT: how fully the OPTION delivers what a WANT describes.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "satisfies"],
+      "required": ["id", "option", "satisfies", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
@@ -733,7 +778,9 @@
               "maximum": 10
             }
           }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "complete_for_a_want": {
@@ -741,7 +788,7 @@
       "description": "A FACT: the FILE states every OPTION that SATISFIES the WANT. Each one is listed, with a FACT that it SATISFIES the WANT. So an OPTION with no such FACT does not SATISFY it, and no OPTION outside the FILE does.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "complete"],
+      "required": ["id", "complete", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "complete": {
@@ -752,7 +799,9 @@
           "properties": {
             "satisfies": { "$ref": "#/$defs/id" }
           }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "needs_right": {
@@ -760,11 +809,13 @@
       "description": "A FACT: whether a PERSON needs a right, such as a ticket or a reservation, to take part in the OPTION.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "needs_right"],
+      "required": ["id", "option", "needs_right", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "needs_right": { "type": "boolean" }
+        "needs_right": { "type": "boolean" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "booking": {
@@ -772,7 +823,7 @@
       "description": "A FACT: a BOOKING. One agreement about one OPTION or several bought together, for one unit that can be used at most once in each of them. It secures a right to each of its OPTIONs for each PERSON it covers.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "booking"],
+      "required": ["id", "booking", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "booking": {
@@ -813,7 +864,9 @@
               "items": { "$ref": "#/$defs/term_for_changing" }
             }
           }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "term_for_cancelling": {
@@ -863,7 +916,7 @@
       "description": "A FACT: an OFFER. Rights to one OPTION can still be bought, or rights to several OPTIONs that are sold together. Each place is one right for one PERSON, in each of its OPTIONs, and anybody on the TRIP can take it. An OFFER for one OPTION that names OBJECTs is for them instead: each place is one right that covers any one of those OBJECTs.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "offer"],
+      "required": ["id", "offer", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "offer": {
@@ -926,7 +979,9 @@
               "items": { "$ref": "#/$defs/term_for_changing" }
             }
           }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "complete_rights": {
@@ -934,7 +989,7 @@
       "description": "A FACT: the rights to the OPTION for the PERSONs are COMPLETE. The BOOKINGs in the FILE secure every right for a PERSON to take part in it that anybody on the TRIP holds. Nobody on the TRIP can get another, except by a place of an OFFER that this FACT names. The FACT says nothing of a right for an OBJECT.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "complete"],
+      "required": ["id", "complete", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "complete": {
@@ -951,7 +1006,9 @@
               "items": { "$ref": "#/$defs/id" }
             }
           }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "starts_from": {
@@ -959,11 +1016,13 @@
       "description": "A FACT: where a PERSON starts from. The PERSON's path begins at this PLACE.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "person", "starts_from"],
+      "required": ["id", "person", "starts_from", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "person": { "$ref": "#/$defs/id" },
-        "starts_from": { "$ref": "#/$defs/id" }
+        "starts_from": { "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "has_capability": {
@@ -971,7 +1030,7 @@
       "description": "A FACT: whether a PERSON has a CAPABILITY.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "person", "capability", "has"],
+      "required": ["id", "person", "capability", "has", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "person": { "$ref": "#/$defs/id" },
@@ -979,7 +1038,9 @@
         "has": {
           "description": "True: the PERSON can do it. False: the PERSON cannot.",
           "type": "boolean"
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "requires_capability": {
@@ -987,7 +1048,7 @@
       "description": "A FACT: whether an OPTION requires a CAPABILITY, and of whom.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "requires"],
+      "required": ["id", "option", "requires", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
@@ -1003,7 +1064,9 @@
               "enum": ["none", "one", "each"]
             }
           }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "complete_for_a_capability": {
@@ -1011,7 +1074,7 @@
       "description": "A FACT: the FILE states every one of its OPTIONs that requires the CAPABILITY. Each has a FACT that it does. So an OPTION of the FILE with no FACT about the CAPABILITY does not require it.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "complete"],
+      "required": ["id", "complete", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "complete": {
@@ -1020,7 +1083,9 @@
           "additionalProperties": false,
           "required": ["requires"],
           "properties": { "requires": { "$ref": "#/$defs/id" } }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "object_starts_with": {
@@ -1028,11 +1093,13 @@
       "description": "A FACT: where an OBJECT is when the TRIP starts. A PERSON has it.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "object", "starts_with"],
+      "required": ["id", "object", "starts_with", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "object": { "$ref": "#/$defs/id" },
-        "starts_with": { "description": "The PERSON.", "$ref": "#/$defs/id" }
+        "starts_with": { "description": "The PERSON.", "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "object_starts_at": {
@@ -1040,11 +1107,13 @@
       "description": "A FACT: where an OBJECT is when the TRIP starts. It lies at a PLACE.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "object", "starts_at"],
+      "required": ["id", "object", "starts_at", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "object": { "$ref": "#/$defs/id" },
-        "starts_at": { "description": "The PLACE.", "$ref": "#/$defs/id" }
+        "starts_at": { "description": "The PLACE.", "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "requires_object": {
@@ -1052,7 +1121,7 @@
       "description": "A FACT: whether an OPTION requires an OBJECT.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "requires"],
+      "required": ["id", "option", "requires", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
@@ -1068,7 +1137,9 @@
               "type": "boolean"
             }
           }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "refuses_object": {
@@ -1076,7 +1147,7 @@
       "description": "A FACT: whether an OPTION refuses an OBJECT.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "refuses"],
+      "required": ["id", "option", "refuses", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
@@ -1092,7 +1163,9 @@
               "type": "boolean"
             }
           }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "needs_right_for_object": {
@@ -1100,7 +1173,7 @@
       "description": "A FACT: whether an OPTION needs a right for an OBJECT.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "needs_right_for"],
+      "required": ["id", "option", "needs_right_for", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
@@ -1116,7 +1189,9 @@
               "type": "boolean"
             }
           }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "complete_rights_for_an_object": {
@@ -1124,7 +1199,7 @@
       "description": "A FACT: the rights to the OPTION for one OBJECT are COMPLETE. The BOOKINGs in the FILE that cover the OBJECT secure every right to the OPTION that covers it. Nobody on the TRIP can get another, except by a place of an OFFER that this FACT names. The FACT says nothing of a right for a PERSON, or for another OBJECT.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "complete"],
+      "required": ["id", "complete", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "complete": {
@@ -1142,18 +1217,22 @@
               "items": { "$ref": "#/$defs/id" }
             }
           }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "time_now": {
       "title": "TimeNow",
-      "description": "A FACT: the time now. A report treats this time as now, and says so. A FILE states it at most once. The COMPILER reads no clock.",
+      "description": "A FACT: the time now. A report treats this time as now, and says so. The COMPILER reads no clock.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "now"],
+      "required": ["id", "now", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "now": { "$ref": "#/$defs/time" }
+        "now": { "$ref": "#/$defs/time" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "complete_rights_needed_for_an_object": {
@@ -1161,7 +1240,7 @@
       "description": "A FACT: the FILE states every one of its OPTIONs that needs a right for the OBJECT. Each has a FACT that it does. So an OPTION of the FILE with no FACT about that needs no right for the OBJECT.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "complete"],
+      "required": ["id", "complete", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "complete": {
@@ -1170,7 +1249,9 @@
           "additionalProperties": false,
           "required": ["needs_right_for"],
           "properties": { "needs_right_for": { "$ref": "#/$defs/id" } }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "with_object": {
@@ -1178,7 +1259,7 @@
       "description": "A FACT: what an OPTION does with an OBJECT.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "option", "with_object"],
+      "required": ["id", "option", "with_object", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
@@ -1194,7 +1275,9 @@
               "enum": ["hands_over", "keeps", "carries", "nothing"]
             }
           }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "complete_for_an_object": {
@@ -1202,7 +1285,7 @@
       "description": "A FACT: the FILE states every one of its OPTIONs that requires the OBJECT or refuses it. Each has a FACT that it does. So an OPTION of the FILE with no FACT that it requires the OBJECT does not require it, and one with no FACT that it refuses the OBJECT does not refuse it.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "complete"],
+      "required": ["id", "complete", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "complete": {
@@ -1211,7 +1294,9 @@
           "additionalProperties": false,
           "required": ["requires_object"],
           "properties": { "requires_object": { "$ref": "#/$defs/id" } }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "complete_transfers": {
@@ -1219,7 +1304,7 @@
       "description": "A FACT: the FILE states every OPTION that hands the OBJECT over, keeps it or carries it. Each is in the FILE, with a FACT that says so. So an OPTION of the FILE with no FACT about that leaves the OBJECT alone, and nothing outside the FILE transfers it.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "complete"],
+      "required": ["id", "complete", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "complete": {
@@ -1228,7 +1313,9 @@
           "additionalProperties": false,
           "required": ["transfers"],
           "properties": { "transfers": { "$ref": "#/$defs/id" } }
-        }
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
       }
     },
     "trip_start": {

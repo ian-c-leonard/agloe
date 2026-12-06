@@ -1,0 +1,241 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "breakfast",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T08:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T08:45:00-05:00[America/Chicago]"
+    },
+    {
+      "way": "walk-to-museum",
+      "from": "hotel",
+      "to": "art-institute",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T08:45:00-05:00[America/Chicago]",
+      "end": "2027-05-14T08:55:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "museum",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T10:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T12:00:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "museum-ticket"
+      }
+    },
+    {
+      "way": "walk-to-park",
+      "from": "art-institute",
+      "to": "park",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T12:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T12:05:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "lunch",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T12:30:00-05:00[America/Chicago]",
+      "end": "2027-05-14T13:30:00-05:00[America/Chicago]"
+    },
+    {
+      "way": "walk-to-dock",
+      "from": "park",
+      "to": "dock",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T13:30:00-05:00[America/Chicago]",
+      "end": "2027-05-14T13:50:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "boat-tour",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T15:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T16:30:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "tour-ticket"
+      }
+    },
+    {
+      "way": "walk-to-dinner",
+      "from": "dock",
+      "to": "river-north",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T16:30:00-05:00[America/Chicago]",
+      "end": "2027-05-14T16:45:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "dinner",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T19:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T20:30:00-05:00[America/Chicago]"
+    }
+  ],
+  "relies_on": [
+    "breakfast-time",
+    "breakfast-length",
+    "breakfast-is-walk-up",
+    "museum-time",
+    "museum-length",
+    "museum-entry",
+    "museum-needs-a-ticket",
+    "museum-ticket",
+    "lunch-time",
+    "lunch-length",
+    "lunch-table",
+    "lunch-is-walk-up",
+    "boat-length",
+    "boat-boarding",
+    "tour-needs-a-ticket",
+    "tour-ticket",
+    "dinner-time",
+    "dinner-length",
+    "dinner-table",
+    "dinner-is-walk-up",
+    "walk-to-museum-length",
+    "walk-to-park-length",
+    "walk-to-dock-length",
+    "walk-to-dinner-length",
+    "boat-time-later",
+    "lock-breakfast",
+    "lock-museum",
+    "lock-lunch",
+    "lock-boat-tour",
+    "lock-dinner"
+  ],
+  "robust": true,
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "hotel",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "walk-to-museum"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "art-institute",
+        "destination": "hotel",
+        "options": [],
+        "ways": [
+          "walk-to-museum"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "art-institute",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-to-park"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "park",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "walk-to-park"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "park",
+        "destination": "dock",
+        "options": [],
+        "ways": [
+          "walk-to-dock"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "dock",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-to-dock"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "dock",
+        "destination": "river-north",
+        "options": [],
+        "ways": [
+          "walk-to-dinner"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      },
+      {
+        "origin": "river-north",
+        "destination": "dock",
+        "options": [],
+        "ways": [
+          "walk-to-dinner"
+        ],
+        "complete": [
+          "all-ways"
+        ]
+      }
+    ],
+    "rights": [
+      {
+        "option": "museum",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      },
+      {
+        "option": "boat-tour",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      }
+    ]
+  },
+  "outranked": [
+    {
+      "fact": "boat-time",
+      "by": "boat-time-later"
+    }
+  ]
+}

@@ -122,13 +122,13 @@
         <p>The FILE records what the drive requires and what Sam can do.</p>
         <div class="record">
           <span class="tag">In the FILE</span>
-          <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/the-driver-comes-along.json">{ "id": "drive-out-needs-a-driver", "option": "drive-out", "requires": { "capability": "drive-manual", "of": "one" } },</pre>
+          <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/the-driver-comes-along.json">{ "id": "drive-out-needs-a-driver", "option": "drive-out", "requires": { "capability": "drive-manual", "of": "one" }, "at": "2027-07-09T09:03:00-05:00[America/Chicago]" },</pre>
           <span class="tag">In the report</span>
           <p data-lines-from="examples/a-driver/the-driver-comes-along.expected.txt">drive-out-needs-a-driver: Drive to the dunes requires driving a manual car of one PERSON who takes part</p>
         </div>
         <div class="record">
           <span class="tag">In the FILE</span>
-          <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/the-driver-comes-along.json">{ "id": "sam-drives-manual", "person": "sam", "capability": "drive-manual", "has": true },</pre>
+          <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/the-driver-comes-along.json">{ "id": "sam-drives-manual", "person": "sam", "capability": "drive-manual", "has": true, "at": "2027-07-09T09:15:00-05:00[America/Chicago]" },</pre>
           <span class="tag">In the report</span>
           <p data-lines-from="examples/a-driver/the-driver-comes-along.expected.txt">sam-drives-manual: Sam has the CAPABILITY driving a manual car</p>
         </div>
@@ -229,8 +229,8 @@ if of == "one":
           <div class="col">
             <h4>What the FILE says</h4>
             <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/the-driver-comes-along.json">{ "id": "lock-drive-out", "lock": "drive-out", "persons": ["alex"], "by": "alex", "at": "2027-07-10T08:05:00-05:00[America/Chicago]" },</pre>
-            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/the-driver-comes-along.json">{ "id": "drive-out-needs-a-driver", "option": "drive-out", "requires": { "capability": "drive-manual", "of": "one" } },</pre>
-            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/the-driver-comes-along.json">{ "id": "sam-drives-manual", "person": "sam", "capability": "drive-manual", "has": true },</pre>
+            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/the-driver-comes-along.json">{ "id": "drive-out-needs-a-driver", "option": "drive-out", "requires": { "capability": "drive-manual", "of": "one" }, "at": "2027-07-09T09:03:00-05:00[America/Chicago]" },</pre>
+            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/the-driver-comes-along.json">{ "id": "sam-drives-manual", "person": "sam", "capability": "drive-manual", "has": true, "at": "2027-07-09T09:15:00-05:00[America/Chicago]" },</pre>
           </div>
           <div class="col">
             <h4>The statements</h4>
@@ -263,10 +263,10 @@ if of == "one":
           <div class="col">
             <h4>What the FILE says</h4>
             <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/cannot-work.json">{ "id": "lock-drive-out", "lock": "drive-out", "persons": ["alex", "sam"], "by": "alex", "at": "2027-07-10T08:05:00-05:00[America/Chicago]" },</pre>
-            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/cannot-work.json">{ "id": "drive-out-needs-a-driver", "option": "drive-out", "requires": { "capability": "drive-manual", "of": "one" } },</pre>
-            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/cannot-work.json">{ "id": "alex-does-not-drive-manual", "person": "alex", "capability": "drive-manual", "has": false },</pre>
-            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/cannot-work.json">{ "id": "sam-does-not-drive-manual", "person": "sam", "capability": "drive-manual", "has": false },</pre>
-            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/cannot-work.json">{ "id": "jo-does-not-drive-manual", "person": "jo", "capability": "drive-manual", "has": false }</pre>
+            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/cannot-work.json">{ "id": "drive-out-needs-a-driver", "option": "drive-out", "requires": { "capability": "drive-manual", "of": "one" }, "at": "2027-07-09T09:03:00-05:00[America/Chicago]" },</pre>
+            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/cannot-work.json">{ "id": "alex-does-not-drive-manual", "person": "alex", "capability": "drive-manual", "has": false, "at": "2027-07-09T09:09:00-05:00[America/Chicago]" },</pre>
+            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/cannot-work.json">{ "id": "sam-does-not-drive-manual", "person": "sam", "capability": "drive-manual", "has": false, "at": "2027-07-09T09:10:00-05:00[America/Chicago]" },</pre>
+            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/cannot-work.json">{ "id": "jo-does-not-drive-manual", "person": "jo", "capability": "drive-manual", "has": false, "at": "2027-07-09T09:11:00-05:00[America/Chicago]" }</pre>
           </div>
           <div class="col">
             <h4>The statements</h4>

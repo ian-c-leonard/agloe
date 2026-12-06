@@ -66,17 +66,20 @@
     {
       "id": "pizza-time",
       "option": "pizza",
-      "starts_at": "2027-05-14T19:00:00-05:00[America/Chicago]"
+      "starts_at": "2027-05-14T19:00:00-05:00[America/Chicago]",
+      "at": "2027-05-06T09:00:00-05:00[America/Chicago]"
     },
     {
       "id": "pizza-length",
       "option": "pizza",
-      "duration": "PT1H30M"
+      "duration": "PT1H30M",
+      "at": "2027-05-06T09:01:00-05:00[America/Chicago]"
     },
     {
       "id": "pizza-entry",
       "option": "pizza",
-      "arrive_before_start": "PT0S"
+      "arrive_before_start": "PT0S",
+      "at": "2027-05-06T09:02:00-05:00[America/Chicago]"
     },
     {
       "id": "pizza-is-dinner",
@@ -84,27 +87,32 @@
       "satisfies": {
         "want": "dinner",
         "degree": 9
-      }
+      },
+      "at": "2027-05-06T09:03:00-05:00[America/Chicago]"
     },
     {
       "id": "pizza-is-walk-up",
       "option": "pizza",
-      "needs_right": false
+      "needs_right": false,
+      "at": "2027-05-06T09:04:00-05:00[America/Chicago]"
     },
     {
       "id": "steak-time",
       "option": "steak",
-      "starts_at": "2027-05-15T19:00:00-05:00[America/Chicago]"
+      "starts_at": "2027-05-15T19:00:00-05:00[America/Chicago]",
+      "at": "2027-05-06T09:05:00-05:00[America/Chicago]"
     },
     {
       "id": "steak-length",
       "option": "steak",
-      "duration": "PT2H"
+      "duration": "PT2H",
+      "at": "2027-05-06T09:06:00-05:00[America/Chicago]"
     },
     {
       "id": "steak-entry",
       "option": "steak",
-      "arrive_before_start": "PT0S"
+      "arrive_before_start": "PT0S",
+      "at": "2027-05-06T09:07:00-05:00[America/Chicago]"
     },
     {
       "id": "steak-is-dinner",
@@ -112,18 +120,21 @@
       "satisfies": {
         "want": "dinner",
         "degree": 8
-      }
+      },
+      "at": "2027-05-06T09:08:00-05:00[America/Chicago]"
     },
     {
       "id": "steak-is-walk-up",
       "option": "steak",
-      "needs_right": false
+      "needs_right": false,
+      "at": "2027-05-06T09:09:00-05:00[America/Chicago]"
     },
     {
       "id": "every-dinner",
       "complete": {
         "satisfies": "dinner"
-      }
+      },
+      "at": "2027-05-06T09:10:00-05:00[America/Chicago]"
     }
   ],
   "decisions": [
