@@ -20,12 +20,15 @@ from agloe.answers import (
 from agloe.file import Booking, FileError, Money, Now, Term, instant, load, written
 from tests.stories import (
     EXAMPLES,
+    FOUND,
+    FOUND_LATER,
     Document,
     before_ways_left,
     lasts,
     lock,
     made,
     named,
+    outranked,
     starts_at,
     stays,
 )
@@ -64,12 +67,12 @@ def a_night(
     facts = [
         starts_at("night", 23, 30),
         lasts("night", "PT8H"),
-        {"id": "night-needs-a-room", "option": "night", "needs_right": True},
-        {"id": "room", "booking": room},
+        {"id": "night-needs-a-room", "option": "night", "needs_right": True, "at": FOUND},
+        {"id": "room", "booking": room, "at": FOUND},
         *others,
     ]
     if now is not None:
-        facts.append({"id": "today", "now": now})
+        facts.append({"id": "today", "now": now, "at": FOUND})
     return {
         "persons": named("alex"),
         "places": named("hotel"),
@@ -86,7 +89,7 @@ def a_ticket(id: str, *terms: Document) -> Document:
     held: Document = {"options": ["night"], "covers": ["alex"]}
     if terms:
         held["cancelling"] = list(terms)
-    return {"id": id, "booking": held}
+    return {"id": id, "booking": held, "at": FOUND}
 
 
 def money(*amounts: tuple[str, str]) -> tuple[Money, ...]:
@@ -119,10 +122,11 @@ def test_a_file_can_state_the_time_now() -> None:
     assert load(a_night()).now() is None
 
 
-def test_a_file_states_the_time_now_once() -> None:
+def test_a_later_fact_of_the_time_now_outranks_the_earlier() -> None:
     document = a_night(now=MONDAY)
-    document["facts"].append({"id": "later", "now": THURSDAY})
-    assert problems(document) == "/facts/5: another FACT already states this"
+    document["facts"].append({"id": "later", "now": THURSDAY, "at": FOUND_LATER})
+    assert outranked(document) == [("today", "later")]
+    assert load(document).now() == Now("later", instant(THURSDAY))
 
 
 def test_the_time_now_is_a_real_time_in_its_zone() -> None:
@@ -762,7 +766,9 @@ def test_every_kind_of_report_has_the_deadlines() -> None:
     ruled_out = a_night(term(FREE), term(ALL, WEDNESDAY), now=MONDAY)
     ruled_out["facts"][3]["booking"]["covers"] = ["sam"]
     ruled_out["persons"] += named("sam")
-    ruled_out["facts"].append({"id": "no-more-rooms", "complete": {"rights_to": "night"}})
+    ruled_out["facts"].append(
+        {"id": "no-more-rooms", "complete": {"rights_to": "night"}, "at": FOUND}
+    )
     assert as_json(ruled_out)["answer"] == "INFEASIBLE"
     for document in (unknown, ruled_out):
         assert "DEADLINEs after that time, earliest first:\n" in words(document)
@@ -842,7 +848,7 @@ def test_the_time_now_does_not_decide_the_zone_of_a_report() -> None:
     """An agent in Tokyo checks a trip to Chicago: the report is on the clocks of Chicago."""
     tokyo = "2027-05-10T23:00:00+09:00[Asia/Tokyo]"
     document = a_night(term(FREE), term(ALL, WEDNESDAY))
-    document["facts"].insert(0, {"id": "today", "now": tokyo})
+    document["facts"].insert(0, {"id": "today", "now": tokyo, "at": FOUND})
     assert load(document).zone == "America/Chicago"
     assert "This report uses 9:00 am on Monday 10 May 2027 as the time now" in words(document)
     # A FILE that states no other time has the zone of the time now.

@@ -19,7 +19,7 @@ from functools import cache, cached_property
 from importlib import resources
 from itertools import pairwise
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Any, Protocol, cast
 from zoneinfo import ZoneInfo
 
 from jsonschema import Draft202012Validator, validators
@@ -899,6 +899,30 @@ type Decision = Lock | TripStart | TripEnd | Cap
 
 
 @dataclass(frozen=True)
+class Found:
+    """When a FACT was found out, and where from.
+
+    ``at`` is a moment. ``url`` is a web address, ``person`` a PERSON of the FILE who said it,
+    and ``text`` words: each None where the FACT does not give it.
+    """
+
+    fact: str
+    at: int
+    url: str | None = None
+    person: str | None = None
+    text: str | None = None
+
+
+@dataclass(frozen=True)
+class Outranked:
+    """A FACT that a FACT found out later about the same thing outranks, with the id of the
+    FACT about that thing that holds. Both stay in the FILE."""
+
+    fact: Fact
+    by: str
+
+
+@dataclass(frozen=True)
 class Ranking:
     """A DECISION: how one PERSON ranks the WANTs they hold, most important first.
 
@@ -1071,6 +1095,12 @@ class File:
     going_ahead: tuple[GoingAhead, ...] = ()
     # Who made each DECISION, and when, those that are undone among them, in the FILE's order.
     made: tuple[Made, ...] = ()
+    # When each FACT was found out, and where from, those that are outranked among them, in
+    # the FILE's order.
+    found: tuple[Found, ...] = ()
+    # Each FACT that a FACT found out later about the same thing outranks, in the FILE's
+    # order. A FILE is read as if it had never been stated, so ``facts`` leaves it out.
+    outranked: tuple[Outranked, ...] = ()
 
     @property
     def locks(self) -> tuple[Lock, ...]:
@@ -1091,9 +1121,16 @@ class File:
         """The TRIP as a VARIANT supposes it: each of its PINs is one more LOCK, after the
         DECISIONs that hold, with the id of the PIN.
 
-        It has no VARIANT, and nothing that is undone: the report on the TRIP lists that once.
+        It has no VARIANT, and nothing that is undone or outranked: the report on the TRIP lists
+        that once.
         """
-        return replace(self, decisions=(*self.decisions, *variant.pins), variants=(), undone=())
+        return replace(
+            self,
+            decisions=(*self.decisions, *variant.pins),
+            variants=(),
+            undone=(),
+            outranked=(),
+        )
 
     def without_variants(self) -> File:
         """The TRIP alone: the FILE without its VARIANTs."""
@@ -1108,7 +1145,7 @@ class File:
         WAY is taken out, with the FACTs of how long it takes: in the worst case, no WAY that
         the FILE does not list takes its place. With ``between``, a PLACE and another, a WAY is
         UNAVAILABLE only from the first to the second: one that goes both ways still goes from
-        the second to the first. It has no VARIANT, and nothing that is undone.
+        the second to the first. It has no VARIANT, and nothing that is undone or outranked.
         """
         gone = frozenset(ids)
         options = gone & {option.id for option in self.options}
@@ -1133,6 +1170,7 @@ class File:
             unavailable=self.unavailable | options,
             variants=(),
             undone=(),
+            outranked=(),
         )
 
     def option(self, id: str) -> Option:
@@ -2359,6 +2397,63 @@ def _exactly(text: str) -> int | _AsWritten:
     return int(value) if whole else value
 
 
+def _about(fact: object, moment: Callable[[str], int | None]) -> tuple[object, ...] | None:
+    """What a FACT is about, where another FACT can be about the same thing.
+
+    Two FACTs that state one thing of the same records are about the same thing, such as when
+    one OPTION starts, or which OPTIONs one COMPLETE set holds. None for an OFFER and a BOOKING,
+    each about itself, and for a COMPLETE set of travel whose span is no real time: that is a
+    problem of its own. ``moment`` gives the moment of a time, or None where it is none.
+    """
+    said = cast("dict[str, Any]", fact)
+    if "complete" in said:
+        whole = said["complete"]
+        if "leaving" in whole:
+            earliest = moment(whole["leaving"]["earliest"])
+            latest = moment(whole["leaving"]["latest"])
+            if earliest is None or latest is None:
+                return None
+            return ("travel", whole.get("from"), whole.get("to"), earliest, latest)
+        # Each kind of set names its records under keys of its own. A set of rights names
+        # its OFFERs too, which are no part of what it is about.
+        kinds = ("satisfies", "requires", "requires_object", "needs_right_for", "transfers")
+        return ("complete", *(whole.get(kind) for kind in (*kinds, "rights_to", "for_object")))
+    if "booking" in said or "offer" in said:
+        return None
+    if "now" in said:
+        return ("now",)
+    if "has" in said:
+        return ("has", said["person"], said["capability"])
+    if "object" in said:
+        return ("object", said["object"])
+    if "person" in said:
+        return ("starts_from", said["person"])
+    if "way" in said:
+        return ("duration", said["way"])
+    option = said["option"]
+    for kind in ("requires", "refuses", "needs_right_for", "with_object"):
+        if kind in said:
+            asked = said[kind]
+            return (kind, option, asked.get("object"), asked.get("capability"))
+    if "satisfies" in said:
+        return ("satisfies", option, said["satisfies"]["want"])
+    for what in ("start", "duration", "cutoff"):
+        if f"{what}_known_from" in said:
+            return ("known_from", option, what)
+    kinds = {
+        "starts_at": "start",
+        "starts_any_time": "start",
+        "starts_within": "start",
+        "ends_at": "end",
+        "duration": "duration",
+        "contingent_duration": "duration",
+        "controllable_duration": "duration",
+        "needs_right": "needs_right",
+        "arrive_before_start": "cutoff",
+    }
+    return next((kinds[key], option) for key in kinds if key in said)
+
+
 def _stated_once(value: object, where: str, problems: list[str]) -> object:
     """The document as plain dictionaries and lists, noting every key an object states twice."""
     if isinstance(value, _Pairs):
@@ -2439,12 +2534,15 @@ def load(document: object) -> File:
 
     zones: list[str] = []
     clocks: list[str] = []  # the time zone of the time now: it decides nothing where others do
+    # False while the FACTs are read for one that another outranks: its times choose no zone.
+    counting = True
 
     def when(where: str, text: str, of_the_trip: bool = True, counts: bool = True) -> int | None:
         """The moment a time states. None, with the problem noted, where it is no real time.
 
-        ``counts`` is False for the time of a DECISION that is undone: it is checked like
-        any time, and it does not choose the zone of a report.
+        ``counts`` is False for the time of a DECISION that is undone, and for when a record
+        was made or found out: it is checked like any time, and it does not choose the zone
+        of a report. Nor does a time of a FACT that another outranks.
         """
         try:
             moment = instant(text)
@@ -2455,7 +2553,7 @@ def load(document: object) -> File:
         if disagreement is not None:
             problems.append(f"{where}: {disagreement}")
             return None
-        if counts:
+        if counts and counting:
             (zones if of_the_trip else clocks).append(text[text.index("[") + 1 : -1])
         return moment
 
@@ -2654,23 +2752,50 @@ def load(document: object) -> File:
         if known(where, on, "WANT", want_ids) and on in not_delivered:
             problems.append(f"{where}: no OPTION delivers {on}")
 
+    # Each FACT says when it was found out, and can say where from. Two FACTs can be about
+    # the same thing: the one found out later outranks the other, and of two found out at one
+    # instant, the one later in the FILE. The FILE is read as if a FACT that another outranks
+    # had never been stated. It is checked like any FACT, and its times choose no zone.
+    found: list[Found] = []
+    standing: dict[tuple[object, ...], tuple[tuple[int, int], str]] = {}  # by what it is about
+    alike: dict[tuple[object, ...], list[str]] = {}  # the FACTs about each thing
+
+    def quietly(text: str) -> int | None:
+        """The moment a time states, or None where it is none: that is noted where it is read."""
+        try:
+            return None if _zone_problem(text) is not None else instant(text)
+        except ValueError:
+            return None
+
+    for index, fact in enumerate(raw["facts"]):
+        where = f"/facts/{index}"
+        moment = when(where, fact["at"], counts=False)
+        source = fact.get("source", {})
+        if "person" in source:
+            known(f"{where}/source/person", source["person"], "PERSON", person_ids)
+        if moment is not None:
+            found.append(
+                Found(
+                    fact["id"], moment, source.get("url"), source.get("person"), source.get("text")
+                )
+            )
+        about = _about(fact, quietly)
+        if about is None:
+            continue
+        alike.setdefault(about, []).append(fact["id"])
+        if about not in standing or standing[about][0] < (moment or 0, index):
+            standing[about] = ((moment or 0, index), fact["id"])
+    outranked_by = {
+        each: standing[about][1]
+        for about, ids in alike.items()
+        for each in ids
+        if each != standing[about][1]
+    }
+
     facts: list[Fact] = []
-    stated: set[tuple[str, type]] = set()
-    complete: set[tuple[str | None, str | None, int, int]] = set()
-    satisfied: set[tuple[str, str]] = set()
-    able: set[tuple[str, str]] = set()  # each PERSON and CAPABILITY that a FACT is about
-    required: set[tuple[str, str]] = set()  # each OPTION and CAPABILITY that a FACT is about
-    needed: set[tuple[str, str]] = set()  # each OPTION and OBJECT with a FACT about a requirement
-    refused: set[tuple[str, str]] = set()  # each OPTION and OBJECT with a FACT about a refusal
-    acted: set[tuple[str, str]] = set()  # each OPTION and OBJECT with a FACT about what it does
-    ticketed: set[tuple[str, str]] = set()  # each OPTION and OBJECT with a FACT about a right
-    timed: set[tuple[str, str]] = set()  # each OPTION and what a FACT says can be known from when
 
     def known_from(where: str, id: str, option: str, what: str, text: str) -> None:
         """Notes a FACT about the first time at which something about an OPTION can be known."""
-        if (option, what) in timed:
-            problems.append(f"{where}: another FACT already states this about {option}")
-        timed.add((option, what))
         facts.append(KnownFrom(id, option, what, when(where, text) or 0))
 
     # Where each fixed end is, and whether its time is a real one. The first FACT about the
@@ -2689,24 +2814,18 @@ def load(document: object) -> File:
     for index, fact in enumerate(raw["facts"]):
         where = f"/facts/{index}"
         claim(where, fact["id"])
+        counting = fact["id"] not in outranked_by
         if "complete" in fact:
             whole = fact["complete"]
             if "satisfies" in whole:
                 known(where, whole["satisfies"], "WANT", want_ids)
                 if whole["satisfies"] in not_delivered:
                     problems.append(f"{where}: no OPTION delivers {whole['satisfies']}")
-                if (whole["satisfies"], CompleteFor) in stated:
-                    about = whole["satisfies"]
-                    problems.append(f"{where}: another FACT already states this about {about}")
-                stated.add((whole["satisfies"], CompleteFor))
                 facts.append(CompleteFor(fact["id"], whole["satisfies"]))
                 continue
             if "requires" in whole:
                 about = whole["requires"]
                 known(where, about, "CAPABILITY", capability_ids)
-                if (about, CompleteRequires) in stated:
-                    problems.append(f"{where}: another FACT already states this about {about}")
-                stated.add((about, CompleteRequires))
                 facts.append(CompleteRequires(fact["id"], about))
                 continue
             if "requires_object" in whole or "transfers" in whole or "needs_right_for" in whole:
@@ -2717,31 +2836,23 @@ def load(document: object) -> File:
                 else:
                     about, kind = whole["transfers"], CompleteTransfers
                 known(where, about, "OBJECT", object_ids)
-                if (about, kind) in stated:
-                    problems.append(f"{where}: another FACT already states this about {about}")
-                stated.add((about, kind))
                 facts.append(kind(fact["id"], about))
                 continue
             if "rights_to" in whole and "for_object" in whole:
                 about, thing = whole["rights_to"], whole["for_object"]
                 known(where, about, "OPTION", option_ids)
                 known(where, thing, "OBJECT", object_ids)
-                both = f"{about} and {thing}"
-                if (both, CompleteRightsFor) in stated:
-                    problems.append(f"{where}: another FACT already states this about {both}")
-                stated.add((both, CompleteRightsFor))
                 open_offers = tuple(whole.get("offers", ()))
-                closures.append((where, about, thing, open_offers))
+                if counting:
+                    closures.append((where, about, thing, open_offers))
                 facts.append(CompleteRightsFor(fact["id"], about, thing, open_offers))
                 continue
             if "rights_to" in whole:
                 about = whole["rights_to"]
                 known(where, about, "OPTION", option_ids)
-                if (about, CompleteRights) in stated:
-                    problems.append(f"{where}: another FACT already states this about {about}")
-                stated.add((about, CompleteRights))
                 open_offers = tuple(whole.get("offers", ()))
-                closures.append((where, about, None, open_offers))
+                if counting:
+                    closures.append((where, about, None, open_offers))
                 facts.append(CompleteRights(fact["id"], about, open_offers))
                 continue
             origin, destination = whole.get("from"), whole.get("to")
@@ -2756,9 +2867,6 @@ def load(document: object) -> File:
                 continue
             if earliest > latest:
                 problems.append(f"{where}: the span ends before it starts")
-            if (origin, destination, earliest, latest) in complete:
-                problems.append(f"{where}: another FACT already states this")
-            complete.add((origin, destination, earliest, latest))
             facts.append(Complete(fact["id"], origin, destination, earliest, latest))
             continue
         if "booking" in fact:
@@ -2809,8 +2917,6 @@ def load(document: object) -> File:
             )
             continue
         if "now" in fact:
-            if any(isinstance(each, Now) for each in facts):
-                problems.append(f"{where}: another FACT already states this")
             facts.append(Now(fact["id"], when(where, fact["now"], of_the_trip=False) or 0))
             continue
         if "offer" in fact:
@@ -2851,18 +2957,11 @@ def load(document: object) -> File:
         if "has" in fact:
             known(where, fact["person"], "PERSON", person_ids)
             known(where, fact["capability"], "CAPABILITY", capability_ids)
-            if (fact["person"], fact["capability"]) in able:
-                both = f"{fact['person']} and {fact['capability']}"
-                problems.append(f"{where}: another FACT already states this about {both}")
-            able.add((fact["person"], fact["capability"]))
             facts.append(Has(fact["id"], fact["person"], fact["capability"], fact["has"]))
             continue
         if "object" in fact:
             about = fact["object"]
             known(where, about, "OBJECT", object_ids)
-            if (about, ObjectStarts) in stated:
-                problems.append(f"{where}: another FACT already states this about {about}")
-            stated.add((about, ObjectStarts))
             if "starts_with" in fact:
                 known(where, fact["starts_with"], "PERSON", person_ids)
                 facts.append(ObjectStarts(fact["id"], about, person=fact["starts_with"]))
@@ -2873,9 +2972,6 @@ def load(document: object) -> File:
         if "person" in fact:
             known(where, fact["person"], "PERSON", person_ids)
             known(where, fact["starts_from"], "PLACE", place_ids)
-            if (fact["person"], StartsFrom) in stated:
-                problems.append(f"{where}: another FACT already states this about {fact['person']}")
-            stated.add((fact["person"], StartsFrom))
             facts.append(StartsFrom(fact["id"], fact["person"], fact["starts_from"]))
             continue
         made: Fact
@@ -2890,9 +2986,6 @@ def load(document: object) -> File:
                 if shortest > longest:
                     problems.append(f"{where}: the shortest duration is longer than the longest")
                 made = Duration(fact["id"], fact["way"], shortest, longest, contingent=True)
-            if (fact["way"], Duration) in stated:
-                problems.append(f"{where}: another FACT already states this about {fact['way']}")
-            stated.add((fact["way"], Duration))
             facts.append(made)
             continue
         known(where, fact["option"], "OPTION", option_ids)
@@ -2901,38 +2994,22 @@ def load(document: object) -> File:
             known(where, about["want"], "WANT", want_ids)
             if about["want"] in not_delivered:
                 problems.append(f"{where}: no OPTION delivers {about['want']}")
-            if (fact["option"], about["want"]) in satisfied:
-                both = f"{fact['option']} and {about['want']}"
-                problems.append(f"{where}: another FACT already states this about {both}")
-            satisfied.add((fact["option"], about["want"]))
             facts.append(Satisfies(fact["id"], fact["option"], about["want"], int(about["degree"])))
             continue
         if "requires" in fact:
             asked = fact["requires"]
             if "object" in asked:
                 known(where, asked["object"], "OBJECT", object_ids)
-                if (fact["option"], asked["object"]) in needed:
-                    both = f"{fact['option']} and {asked['object']}"
-                    problems.append(f"{where}: another FACT already states this about {both}")
-                needed.add((fact["option"], asked["object"]))
                 facts.append(
                     RequiresObject(fact["id"], fact["option"], asked["object"], asked["needed"])
                 )
                 continue
             known(where, asked["capability"], "CAPABILITY", capability_ids)
-            if (fact["option"], asked["capability"]) in required:
-                both = f"{fact['option']} and {asked['capability']}"
-                problems.append(f"{where}: another FACT already states this about {both}")
-            required.add((fact["option"], asked["capability"]))
             facts.append(Requires(fact["id"], fact["option"], asked["capability"], asked["of"]))
             continue
         if "refuses" in fact:
             asked = fact["refuses"]
             known(where, asked["object"], "OBJECT", object_ids)
-            if (fact["option"], asked["object"]) in refused:
-                both = f"{fact['option']} and {asked['object']}"
-                problems.append(f"{where}: another FACT already states this about {both}")
-            refused.add((fact["option"], asked["object"]))
             facts.append(
                 RefusesObject(fact["id"], fact["option"], asked["object"], asked["refused"])
             )
@@ -2940,10 +3017,6 @@ def load(document: object) -> File:
         if "needs_right_for" in fact:
             asked = fact["needs_right_for"]
             known(where, asked["object"], "OBJECT", object_ids)
-            if (fact["option"], asked["object"]) in ticketed:
-                both = f"{fact['option']} and {asked['object']}"
-                problems.append(f"{where}: another FACT already states this about {both}")
-            ticketed.add((fact["option"], asked["object"]))
             facts.append(
                 NeedsRightFor(fact["id"], fact["option"], asked["object"], asked["needed"])
             )
@@ -2951,10 +3024,6 @@ def load(document: object) -> File:
         if "with_object" in fact:
             done = fact["with_object"]
             known(where, done["object"], "OBJECT", object_ids)
-            if (fact["option"], done["object"]) in acted:
-                both = f"{fact['option']} and {done['object']}"
-                problems.append(f"{where}: another FACT already states this about {both}")
-            acted.add((fact["option"], done["object"]))
             facts.append(WithObject(fact["id"], fact["option"], done["object"], done["does"]))
             continue
         if "start_known_from" in fact:
@@ -2968,7 +3037,7 @@ def load(document: object) -> File:
             continue
         if "starts_at" in fact:
             made = Start(fact["id"], fact["option"], when(where, fact["starts_at"]))
-            if fact["option"] not in first_start:
+            if counting:
                 fixed_starts.add(fact["option"])
         elif "starts_any_time" in fact:
             made = Start(fact["id"], fact["option"], None)
@@ -2992,7 +3061,8 @@ def load(document: object) -> File:
         elif "ends_at" in fact:
             ended = when(where, fact["ends_at"])
             made = End(fact["id"], fact["option"], 0 if ended is None else ended)
-            fixed_ends.append((where, made, ended is not None))
+            if counting:
+                fixed_ends.append((where, made, ended is not None))
         elif "duration" in fact:
             exact = length(fact["duration"])
             made = Duration(fact["id"], fact["option"], exact, exact, contingent=False)
@@ -3015,14 +3085,16 @@ def load(document: object) -> File:
             made = NeedsRight(fact["id"], fact["option"], fact["needs_right"])
         else:
             made = Cutoff(fact["id"], fact["option"], length(fact["arrive_before_start"]))
-        if (fact["option"], type(made)) in stated:
-            problems.append(f"{where}: another FACT already states this about {fact['option']}")
-        stated.add((fact["option"], type(made)))
-        if isinstance(made, Start):
-            first_start.setdefault(fact["option"], made)
-        elif isinstance(made, Duration):
-            first_length.setdefault(fact["option"], made)
+        if counting and isinstance(made, Start):
+            first_start[fact["option"]] = made
+        elif counting and isinstance(made, Duration):
+            first_length[fact["option"]] = made
         facts.append(made)
+    counting = True
+    outranked = [
+        Outranked(fact, outranked_by[fact.id]) for fact in facts if fact.id in outranked_by
+    ]
+    facts = [fact for fact in facts if fact.id not in outranked_by]
     # An OPTION ends at its start plus its duration. So a fixed end stands in for one of
     # the two: the FILE states a fixed start with it, or an exact duration, and not both.
     for where, end, real in fixed_ends:
@@ -3105,6 +3177,7 @@ def load(document: object) -> File:
     chosen_between: set[tuple[str, frozenset[object]]] = set()
     undone: dict[str, Undone] = {}  # by the id of the DECISION that undoes
     capped: set[tuple[str, str]] = set()
+    stated: set[tuple[str, type]] = set()  # what a DECISION that holds states of the TRIP
 
     def decided(record: Decision | Ranking | Choice | GoingAhead) -> None:
         """Keep a DECISION with those that hold, or with those that are undone."""
@@ -3304,6 +3377,8 @@ def load(document: object) -> File:
         frozenset(seen),
         going_ahead=tuple(going_ahead),
         made=tuple(made_by),
+        found=tuple(found),
+        outranked=tuple(outranked),
     )
 
 

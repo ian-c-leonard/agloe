@@ -21,6 +21,7 @@ from agloe.reference import (
     worst_case,
 )
 from tests.stories import (
+    FOUND,
     at,
     before_ways_left,
     booking,
@@ -107,8 +108,12 @@ def test_before_it_expires_an_offer_is_as_it_was() -> None:
 
 
 def test_an_offer_has_expired_at_the_time_it_states_and_from_then_on() -> None:
-    a_second_before = {"id": "today", "now": "2027-05-13T16:59:59-05:00[America/Chicago]"}
-    at_that_time = {"id": "today", "now": THURSDAY}
+    a_second_before = {
+        "id": "today",
+        "now": "2027-05-13T16:59:59-05:00[America/Chicago]",
+        "at": FOUND,
+    }
+    at_that_time = {"id": "today", "now": THURSDAY, "at": FOUND}
     assert tour(a_second_before).expired == frozenset()
     assert tour(at_that_time).expired == {"tour-offer"}
     assert tour(FRIDAY).expired == {"tour-offer"}
@@ -580,7 +585,7 @@ def test_the_times_of_expiry_count_for_the_offsets() -> None:
         return replace(file, facts=facts)
 
     # In a conflict the expired OFFER names the time, the only one before the change.
-    late = {"id": "today", "now": "2027-11-09T09:00:00-06:00[America/Chicago]"}
+    late = {"id": "today", "now": "2027-11-09T09:00:00-06:00[America/Chicago]", "at": FOUND}
     words = said(moved(late, every_right("tour", "tour-offer")))
     assert "could be bought until 5:00 pm (UTC-5) on Friday 5 November 2027" in words
 

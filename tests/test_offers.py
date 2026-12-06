@@ -31,6 +31,7 @@ from agloe.reference import (
     worst_case,
 )
 from tests.stories import (
+    FOUND,
     Document,
     before_ways_left,
     booking,
@@ -126,7 +127,7 @@ def test_an_offer_is_checked_like_every_other_fact() -> None:
     half = offer("tour", 1)
     half["offer"]["places"] = 1.5
     assert problems(half).endswith("1.5 is not of type 'integer'")
-    only_offers = {"id": "all", "complete": {"offers": ["tour-offer"]}}
+    only_offers = {"id": "all", "complete": {"offers": ["tour-offer"]}, "at": FOUND}
     assert problems(offer("tour", 1), only_offers).endswith("'rights_to' is a required property")
 
 
@@ -139,7 +140,9 @@ def test_the_places_of_an_offer_read_the_same_however_the_number_is_written(tmp_
             "options": [{"id": "tour", "name": "tour", "place": "dock"}],
             "ways": [],
             "wants": [],
-            "facts": [{"id": "tour-offer", "offer": {"options": ["tour"], "places": 12345}}],
+            "facts": [
+                {"id": "tour-offer", "offer": {"options": ["tour"], "places": 12345}, "at": FOUND}
+            ],
             "decisions": [],
         }
     )
@@ -725,7 +728,7 @@ def test_a_list_joined_with_and_shows_a_name_that_holds_and_in_quotes() -> None:
             ],
             "ways": [],
             "wants": [must("calm", "person-0")],
-            "facts": [*facts, {"id": "every-calm", "complete": {"satisfies": "calm"}}],
+            "facts": [*facts, {"id": "every-calm", "complete": {"satisfies": "calm"}, "at": FOUND}],
             "decisions": [],
         }
         file = load(document)

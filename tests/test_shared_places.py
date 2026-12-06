@@ -23,6 +23,7 @@ from agloe.reference import (
     worst_case,
 )
 from tests.stories import (
+    FOUND,
     Document,
     booking,
     budget,
@@ -133,6 +134,7 @@ def test_an_offer_for_objects_does_not_say_how_many_persons_a_place_holds() -> N
             {
                 "id": "racks",
                 "offer": {"options": ["hotel"], "places": 1, "holds": 2, "for_objects": ["bike"]},
+                "at": FOUND,
             }
         ],
         "decisions": [],

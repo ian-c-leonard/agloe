@@ -28,6 +28,18 @@ def at(hour: int, minute: int = 0, day: int = 15) -> str:
 # the stories. Made at one instant, they come in the order in which a FILE lists them.
 DECIDED = "2027-05-01T09:00:00-05:00[America/Chicago]"
 
+# When the FACTs of the stories are found out, unless a story says: a day before the DECISIONs
+# are made. Found out at one instant, they come in the order in which a FILE lists them.
+FOUND = "2027-04-30T09:00:00-05:00[America/Chicago]"
+# A time at which a FACT is found out after those of a story, and of the examples it uses: the
+# day before the day of the stories.
+FOUND_LATER = "2027-05-14T09:00:00-05:00[America/Chicago]"
+
+
+def outranked(document: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """Each FACT of a FILE that a FACT found out later outranks, with the FACT that holds."""
+    return [(each.fact.id, each.by) for each in load(document).outranked]
+
 
 def seconds(hour: int, minute: int = 0) -> int:
     return instant(at(hour, minute))
@@ -46,11 +58,11 @@ def moves(id: str, origin: str, destination: str) -> Document:
 
 
 def starts_at(option: str, hour: int, minute: int = 0) -> Document:
-    return {"id": f"{option}-time", "option": option, "starts_at": at(hour, minute)}
+    return {"id": f"{option}-time", "option": option, "starts_at": at(hour, minute), "at": FOUND}
 
 
 def any_time(option: str) -> Document:
-    return {"id": f"{option}-time", "option": option, "starts_any_time": True}
+    return {"id": f"{option}-time", "option": option, "starts_any_time": True, "at": FOUND}
 
 
 def window(
@@ -63,21 +75,21 @@ def window(
 
 def within(option: str, *windows: Document) -> Document:
     """A FACT: the planners choose when the OPTION starts, inside one of these windows."""
-    return {"id": f"{option}-time", "option": option, "starts_within": list(windows)}
+    return {"id": f"{option}-time", "option": option, "starts_within": list(windows), "at": FOUND}
 
 
 def ends(option: str, hour: int, minute: int = 0) -> Document:
     """A FACT: the OPTION ends at exactly this time."""
-    return {"id": f"{option}-end", "option": option, "ends_at": at(hour, minute)}
+    return {"id": f"{option}-end", "option": option, "ends_at": at(hour, minute), "at": FOUND}
 
 
 def lasts(option: str, duration: str) -> Document:
-    return {"id": f"{option}-length", "option": option, "duration": duration}
+    return {"id": f"{option}-length", "option": option, "duration": duration, "at": FOUND}
 
 
 def lasts_between(option: str, shortest: str, longest: str) -> Document:
     span = {"shortest": shortest, "longest": longest}
-    return {"id": f"{option}-length", "option": option, "contingent_duration": span}
+    return {"id": f"{option}-length", "option": option, "contingent_duration": span, "at": FOUND}
 
 
 def lasts_as_chosen(
@@ -86,11 +98,11 @@ def lasts_as_chosen(
     """A CONTROLLABLE duration: the planners choose how long the OPTION takes."""
     ends = {"shortest": shortest, "longest": longest}
     span = {end: value for end, value in ends.items() if value is not None}
-    return {"id": f"{option}-length", "option": option, "controllable_duration": span}
+    return {"id": f"{option}-length", "option": option, "controllable_duration": span, "at": FOUND}
 
 
 def cutoff(option: str, margin: str) -> Document:
-    return {"id": f"{option}-cutoff", "option": option, "arrive_before_start": margin}
+    return {"id": f"{option}-cutoff", "option": option, "arrive_before_start": margin, "at": FOUND}
 
 
 def complete(origin: str | None, destination: str | None) -> Document:
@@ -103,7 +115,7 @@ def complete(origin: str | None, destination: str | None) -> Document:
     if destination is not None:
         ways["to"] = destination
         name += f"-{destination}" if origin is not None else f"-to-{destination}"
-    return {"id": name, "complete": ways}
+    return {"id": name, "complete": ways, "at": FOUND}
 
 
 def lock(option: str, *persons: str) -> Document:
@@ -192,7 +204,7 @@ def does_not_mind(id: str, *persons: str) -> Document:
 
 def starts_from(person: str, place: str) -> Document:
     """A FACT about where a PERSON starts from."""
-    return {"id": f"{person}-start", "person": person, "starts_from": place}
+    return {"id": f"{person}-start", "person": person, "starts_from": place, "at": FOUND}
 
 
 def ends_at(place: str, *persons: str, id: str = "ending") -> Document:
@@ -241,13 +253,13 @@ def undoes(decision: str, why: str | None = None, id: str | None = None) -> Docu
 
 def every(want: str) -> Document:
     """A FACT that the FILE states every OPTION that SATISFIES this WANT."""
-    return {"id": f"every-{want}", "complete": {"satisfies": want}}
+    return {"id": f"every-{want}", "complete": {"satisfies": want}, "at": FOUND}
 
 
 def satisfies(option: str, want: str, degree: int = 10) -> Document:
     """A FACT about how fully an OPTION delivers a WANT. A degree of zero says it does not."""
     about = {"want": want, "degree": degree}
-    return {"id": f"{option}-gives-{want}", "option": option, "satisfies": about}
+    return {"id": f"{option}-gives-{want}", "option": option, "satisfies": about, "at": FOUND}
 
 
 def way(id: str, origin: str, destination: str) -> Document:
@@ -261,22 +273,22 @@ def way_between(id: str, first: str, second: str) -> Document:
 
 
 def takes(way: str, duration: str) -> Document:
-    return {"id": f"{way}-length", "way": way, "duration": duration}
+    return {"id": f"{way}-length", "way": way, "duration": duration, "at": FOUND}
 
 
 def takes_between(way: str, shortest: str, longest: str) -> Document:
     span = {"shortest": shortest, "longest": longest}
-    return {"id": f"{way}-length", "way": way, "contingent_duration": span}
+    return {"id": f"{way}-length", "way": way, "contingent_duration": span, "at": FOUND}
 
 
 def needs_no_right(option: str) -> Document:
     """A FACT that nobody needs a right to take part in an OPTION."""
-    return {"id": f"{option}-open", "option": option, "needs_right": False}
+    return {"id": f"{option}-open", "option": option, "needs_right": False, "at": FOUND}
 
 
 def needs_right(option: str) -> Document:
     """A FACT that a PERSON can take part in an OPTION only with a right to it."""
-    return {"id": f"{option}-needs-right", "option": option, "needs_right": True}
+    return {"id": f"{option}-needs-right", "option": option, "needs_right": True, "at": FOUND}
 
 
 OUTSIDE = "<none of the FILE's BUDGETs>"
@@ -322,7 +334,7 @@ def booking(
         covers["paid"] = [stated]
     if payments:
         covers["paid"] = [payment(written, source) for written, source in payments]
-    return {"id": id or f"{option}-booking", "booking": covers}
+    return {"id": id or f"{option}-booking", "booking": covers, "at": FOUND}
 
 
 def offer(
@@ -355,12 +367,12 @@ def offer(
         offered["expires"] = expires
     if opens is not None:
         offered["opens"] = opens
-    return {"id": id or f"{option}-offer", "offer": offered}
+    return {"id": id or f"{option}-offer", "offer": offered, "at": FOUND}
 
 
 def now(hour: int, minute: int = 0, day: int = 15) -> Document:
     """A FACT that states the time now, on a day of the stories in Chicago."""
-    return {"id": "today", "now": at(hour, minute, day)}
+    return {"id": "today", "now": at(hour, minute, day), "at": FOUND}
 
 
 def known_from(option: str, what: str, when: str) -> Document:
@@ -368,7 +380,12 @@ def known_from(option: str, what: str, when: str) -> Document:
 
     ``what`` is "start", "duration" or "cutoff".
     """
-    return {"id": f"{option}-{what}-known", "option": option, f"{what}_known_from": when}
+    return {
+        "id": f"{option}-{what}-known",
+        "option": option,
+        f"{what}_known_from": when,
+        "at": FOUND,
+    }
 
 
 def budget(
@@ -396,12 +413,18 @@ def every_right(option: str, *offers: str) -> Document:
     whole: Document = {"rights_to": option}
     if offers:
         whole["offers"] = list(offers)
-    return {"id": f"every-right-to-{option}", "complete": whole}
+    return {"id": f"every-right-to-{option}", "complete": whole, "at": FOUND}
 
 
 def can(person: str, capability: str, has: bool = True) -> Document:
     """A FACT that a PERSON has a CAPABILITY, or with ``has`` False that they do not."""
-    return {"id": f"{person}-{capability}", "person": person, "capability": capability, "has": has}
+    return {
+        "id": f"{person}-{capability}",
+        "person": person,
+        "capability": capability,
+        "has": has,
+        "at": FOUND,
+    }
 
 
 def cannot(person: str, capability: str) -> Document:
@@ -412,34 +435,39 @@ def cannot(person: str, capability: str) -> Document:
 def requires(option: str, capability: str, of: str = "one") -> Document:
     """A FACT about what an OPTION requires of a CAPABILITY: "one", "each" or "none"."""
     asked = {"capability": capability, "of": of}
-    return {"id": f"{option}-requires-{capability}", "option": option, "requires": asked}
+    return {
+        "id": f"{option}-requires-{capability}",
+        "option": option,
+        "requires": asked,
+        "at": FOUND,
+    }
 
 
 def every_requirement(capability: str) -> Document:
     """A FACT that the FILE states every OPTION that requires this CAPABILITY."""
-    return {"id": f"every-{capability}", "complete": {"requires": capability}}
+    return {"id": f"every-{capability}", "complete": {"requires": capability}, "at": FOUND}
 
 
 def has_object(person: str, thing: str) -> Document:
     """A FACT that a PERSON has an OBJECT when the TRIP starts."""
-    return {"id": f"{thing}-start", "object": thing, "starts_with": person}
+    return {"id": f"{thing}-start", "object": thing, "starts_with": person, "at": FOUND}
 
 
 def lies_at(thing: str, place: str) -> Document:
     """A FACT that an OBJECT lies at a PLACE when the TRIP starts."""
-    return {"id": f"{thing}-start", "object": thing, "starts_at": place}
+    return {"id": f"{thing}-start", "object": thing, "starts_at": place, "at": FOUND}
 
 
 def requires_object(option: str, thing: str, needed: bool = True) -> Document:
     """A FACT that an OPTION requires an OBJECT, or with ``needed`` False that it does not."""
     asked = {"object": thing, "needed": needed}
-    return {"id": f"{option}-requires-{thing}", "option": option, "requires": asked}
+    return {"id": f"{option}-requires-{thing}", "option": option, "requires": asked, "at": FOUND}
 
 
 def refuses_object(option: str, thing: str, refused: bool = True) -> Document:
     """A FACT that an OPTION refuses an OBJECT, or with ``refused`` False that it does not."""
     asked = {"object": thing, "refused": refused}
-    return {"id": f"{option}-refuses-{thing}", "option": option, "refuses": asked}
+    return {"id": f"{option}-refuses-{thing}", "option": option, "refuses": asked, "at": FOUND}
 
 
 def lets_in(thing: str, *options: str) -> list[Document]:
@@ -450,7 +478,7 @@ def lets_in(thing: str, *options: str) -> list[Document]:
 def does_with(option: str, thing: str, does: str) -> Document:
     """What an OPTION does with an OBJECT: "hands_over", "keeps", "carries" or "nothing"."""
     done = {"object": thing, "does": does}
-    return {"id": f"{option}-with-{thing}", "option": option, "with_object": done}
+    return {"id": f"{option}-with-{thing}", "option": option, "with_object": done, "at": FOUND}
 
 
 def hands_over(option: str, thing: str) -> Document:
@@ -467,19 +495,24 @@ def carries(option: str, thing: str) -> Document:
 
 def every_use(thing: str) -> Document:
     """A FACT that the FILE states every OPTION that requires this OBJECT or refuses it."""
-    return {"id": f"every-use-of-{thing}", "complete": {"requires_object": thing}}
+    return {"id": f"every-use-of-{thing}", "complete": {"requires_object": thing}, "at": FOUND}
 
 
 def needs_right_for(option: str, thing: str, needed: bool = True) -> Document:
     """A FACT that an OPTION needs a right for an OBJECT, or with ``needed`` False that it
     needs none."""
     asked = {"object": thing, "needed": needed}
-    return {"id": f"{option}-right-for-{thing}", "option": option, "needs_right_for": asked}
+    return {
+        "id": f"{option}-right-for-{thing}",
+        "option": option,
+        "needs_right_for": asked,
+        "at": FOUND,
+    }
 
 
 def every_right_for(thing: str) -> Document:
     """A FACT that the FILE states every OPTION that needs a right for this OBJECT."""
-    return {"id": f"every-right-for-{thing}", "complete": {"needs_right_for": thing}}
+    return {"id": f"every-right-for-{thing}", "complete": {"needs_right_for": thing}, "at": FOUND}
 
 
 def no_other_right_for(option: str, thing: str, *offers: str) -> Document:
@@ -490,12 +523,12 @@ def no_other_right_for(option: str, thing: str, *offers: str) -> Document:
     whole: Document = {"rights_to": option, "for_object": thing}
     if offers:
         whole["offers"] = list(offers)
-    return {"id": f"every-right-to-{option}-for-{thing}", "complete": whole}
+    return {"id": f"every-right-to-{option}-for-{thing}", "complete": whole, "at": FOUND}
 
 
 def every_transfer(thing: str) -> Document:
     """A FACT that the FILE states every OPTION that hands this OBJECT over, keeps or carries it."""
-    return {"id": f"every-transfer-of-{thing}", "complete": {"transfers": thing}}
+    return {"id": f"every-transfer-of-{thing}", "complete": {"transfers": thing}, "at": FOUND}
 
 
 def trip(

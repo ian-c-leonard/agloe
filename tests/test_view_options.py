@@ -16,7 +16,7 @@ from typing import Any
 from agloe.answers import Answer, Report
 from agloe.file import read
 from agloe.reference import Step
-from tests.stories import EXAMPLES, lock, moves, seconds, starts_at, stays, trip, undoes
+from tests.stories import EXAMPLES, FOUND, lock, moves, seconds, starts_at, stays, trip, undoes
 from tests.test_view_calendar import drawn, in_words, parts, sent_for, with_its_report
 
 STORY = EXAMPLES / "flight-home"
@@ -397,11 +397,13 @@ def test_an_option_says_when_something_about_it_can_first_be_known(tmp_path: Pat
             "id": "talk-timetable",
             "option": "gallery-talk",
             "start_known_from": "2027-05-13T12:00:00-05:00[America/Chicago]",
+            "at": FOUND,
         },
         {
             "id": "talk-doors",
             "option": "gallery-talk",
             "cutoff_known_from": "2027-05-14T18:30:00-05:00[America/Chicago]",
+            "at": FOUND,
         },
     ]
     path = tmp_path / "trip.json"

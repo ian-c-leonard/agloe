@@ -14,7 +14,9 @@ from jsonschema.exceptions import ValidationError
 
 from agloe.file import (
     Complete,
+    Duration,
     FileError,
+    Found,
     Satisfies,
     Want,
     _validator,  # pyright: ignore[reportPrivateUsage]
@@ -25,11 +27,14 @@ from agloe.file import (
     the_schema,
 )
 from tests.stories import (
+    FOUND,
+    FOUND_LATER,
     Document,
     at,
     complete,
     flight_home,
     must,
+    outranked,
     satisfies,
     takes,
     takes_between,
@@ -148,7 +153,9 @@ def test_clocks_that_change_are_read_exactly() -> None:
     assert "does not agree with its time zone" in problems(document)
     earlier = "2027-11-07T01:30:00-05:00[America/Chicago]"
     later = "2027-11-07T01:30:00-06:00[America/Chicago]"
-    document["facts"] = [{"id": "visit-time", "option": "museum-visit", "starts_at": earlier}]
+    document["facts"] = [
+        {"id": "visit-time", "option": "museum-visit", "starts_at": earlier, "at": FOUND}
+    ]
     first = load(document).start("museum-visit")
     document["facts"][0]["starts_at"] = later
     second = load(document).start("museum-visit")
@@ -294,7 +301,7 @@ def test_a_way_is_checked_like_everything_else() -> None:
     ]
     document["facts"] += [
         takes("cab", "PT40M"),
-        {"id": "cab-again", "way": "cab", "duration": "PT30M"},
+        {"id": "cab-again", "way": "cab", "duration": "PT30M", "at": FOUND},
         takes("museum-visit", "PT5M"),
         takes_between("stroll", "PT20M", "PT10M"),
     ]
@@ -302,7 +309,6 @@ def test_a_way_is_checked_like_everything_else() -> None:
     assert "/ways/0: the-moon is not a PLACE in this FILE" in found
     assert "/ways/1: the id alex is used more than once" in found
     assert "/ways/2: a WAY needs two different PLACEs" in found
-    assert "/facts/13: another FACT already states this about cab" in found
     assert "/facts/14: museum-visit is not a WAY in this FILE" in found
     assert "/facts/15: the shortest duration is longer than the longest" in found
     document = flight_home()
@@ -316,12 +322,83 @@ def test_an_option_that_moves_goes_somewhere_else() -> None:
     assert "/options/1: an OPTION that moves needs two different PLACEs" in problems(document)
 
 
-def test_each_fact_is_stated_once() -> None:
+def test_a_fact_found_out_later_outranks_an_earlier_one_about_the_same_thing() -> None:
+    document = flight_home()
+    # Listed first, and found out later.
+    again = {"id": "visit-length-again", "option": "museum-visit", "duration": "PT2H"}
+    document["facts"].insert(0, {**again, "at": FOUND_LATER})
+    file = load(document)
+    assert outranked(document) == [("visit-length", "visit-length-again")]
+    assert file.duration("museum-visit") == Duration(
+        "visit-length-again", "museum-visit", 7200, 7200, contingent=False
+    )
+    assert "visit-length" not in {fact.id for fact in file.facts}
+    assert "visit-length" in file.ids
+    # Found out at one instant, the one that comes later in the FILE holds.
+    document = flight_home()
+    first = next(fact for fact in document["facts"] if fact["id"] == "visit-length")
+    document["facts"].append({**again, "at": first["at"]})
+    assert outranked(document) == [("visit-length", "visit-length-again")]
+    document["facts"].remove(first)
+    document["facts"].append(first)
+    assert outranked(document) == [("visit-length-again", "visit-length")]
+
+
+def test_a_way_takes_as_long_as_the_fact_found_out_last_says() -> None:
+    document = flight_home()
+    document["ways"] = [way("cab", "art-institute", "ohare")]
+    document["facts"] += [
+        {"id": "cab-again", "way": "cab", "duration": "PT30M", "at": FOUND_LATER},
+        takes("cab", "PT40M"),
+    ]
+    assert outranked(document) == [("cab-length", "cab-again")]
+
+
+def test_a_fact_that_another_outranks_is_still_checked() -> None:
     document = flight_home()
     document["facts"].append(
-        {"id": "visit-length-again", "option": "museum-visit", "duration": "PT2H"}
+        {
+            "id": "again",
+            "option": "museum-visit",
+            "duration": "PT2H",
+            "at": FOUND,
+            "source": {"person": "jo"},
+        }
     )
-    assert "/facts/12: another FACT already states this about museum-visit" in problems(document)
+    assert problems(document) == "/facts/12/source/person: jo is not a PERSON in this FILE"
+    document["facts"][-1] = {"id": "again", "option": "the-moon", "duration": "PT2H", "at": FOUND}
+    assert problems(document) == "/facts/12: the-moon is not an OPTION in this FILE"
+
+
+def test_a_fact_can_say_where_it_came_from() -> None:
+    document = flight_home()
+    document["facts"][0]["source"] = {
+        "url": "https://example.com/visit",
+        "text": "the museum's page",
+    }
+    document["facts"][1]["source"] = {"person": "alex"}
+    file = load(document)
+    assert file.found[0] == Found(
+        "visit-time",
+        instant(document["facts"][0]["at"]),
+        "https://example.com/visit",
+        None,
+        "the museum's page",
+    )
+    assert file.found[1].person == "alex"
+    assert file.found[2].url is None
+    for source in ({}, {"url": "file:///home/alex/notes.txt"}, {"url": "https://a b"}):
+        document["facts"][0]["source"] = source
+        assert problems(document).startswith("/facts/0")
+
+
+def test_every_fact_says_when_it_was_found_out() -> None:
+    document = flight_home()
+    del document["facts"][3]["at"]
+    assert problems(document).startswith("/facts/3")
+    document = flight_home()
+    document["facts"][3]["at"] = "2027-05-07T25:00:00-05:00[America/Chicago]"
+    assert problems(document).startswith("/facts/3")
 
 
 def test_a_complete_fact_names_two_different_places_or_leaves_some_out() -> None:
@@ -338,11 +415,14 @@ def test_a_complete_fact_names_two_different_places_or_leaves_some_out() -> None
     ]
 
 
-def test_a_complete_fact_is_stated_once() -> None:
+def test_a_later_complete_set_of_the_same_travel_outranks_the_earlier() -> None:
     document = flight_home()
     document["facts"] += [complete("art-institute", "ohare"), complete("art-institute", "ohare")]
     document["facts"][13]["id"] = "ways-again"
-    assert "/facts/13: another FACT already states this" in problems(document)
+    assert outranked(document) == [(document["facts"][12]["id"], "ways-again")]
+    # Another span is another set.
+    document["facts"][13]["complete"]["leaving"]["latest"] = at(23)
+    assert outranked(document) == []
 
 
 def test_a_range_and_a_span_run_forward() -> None:
@@ -352,13 +432,14 @@ def test_a_range_and_a_span_run_forward() -> None:
         "id": "train-length",
         "option": "blue-line",
         "contingent_duration": backwards,
+        "at": FOUND,
     }
     ways = {
         "from": "art-institute",
         "to": "ohare",
         "leaving": {"earliest": at(18), "latest": at(12)},
     }
-    document["facts"].append({"id": "ways", "complete": ways})
+    document["facts"].append({"id": "ways", "complete": ways, "at": FOUND})
     found = problems(document)
     assert "/facts/5: the shortest duration is longer than the longest" in found
     assert "/facts/12: the span ends before it starts" in found
@@ -561,14 +642,16 @@ def test_every_whole_degree_of_satisfaction_from_zero_to_ten_is_read(degree: flo
     assert (stated.degree, type(stated.degree)) == (int(degree), int)
 
 
-def test_an_option_has_one_satisfies_fact_for_each_want() -> None:
+def test_a_later_fact_of_how_much_an_option_satisfies_a_want_outranks_the_earlier() -> None:
     document = with_a_window_seat()
     again = satisfies("flight", "window-seat", 0)
     again["id"] = "flight-has-no-window-seat"
     document["facts"].append(again)
-    last = len(document["facts"]) - 1
-    said = f"/facts/{last}: another FACT already states this about flight and window-seat"
-    assert problems(document) == said
+    first = document["facts"][-2]["id"]
+    assert outranked(document) == [(first, "flight-has-no-window-seat")]
+    stated = load(document).satisfies("flight", "window-seat")
+    assert stated is not None
+    assert stated.degree == 0
     document = with_a_window_seat()
     document["facts"].append(satisfies("blue-line", "window-seat", 0))
     assert load(document).satisfies("blue-line", "window-seat") is not None
@@ -681,7 +764,7 @@ def test_a_record_that_is_no_object_is_refused_and_never_crashes(part: str, reco
 @pytest.mark.parametrize("whole", [1, "everything", None, [], {"note": 1}])
 def test_a_complete_fact_of_the_wrong_shape_is_refused_and_never_crashes(whole: object) -> None:
     document = trip_with_nothing()
-    document["facts"] = [{"id": "x", "complete": whole}]
+    document["facts"] = [{"id": "x", "complete": whole, "at": FOUND}]
     assert problems(document).startswith("/facts/0")
 
 

@@ -29,6 +29,7 @@ from agloe.reference import (
     worst_case,
 )
 from tests.stories import (
+    FOUND,
     Document,
     before_ways_left,
     booking,
@@ -147,11 +148,15 @@ def test_a_fact_can_say_that_the_file_holds_every_right_to_an_option() -> None:
 
 
 def test_facts_about_rights_are_checked_like_every_other_fact() -> None:
-    twice = "/facts/4: another FACT already states this about tour"
-    assert problems(needs_right("tour"), needs_no_right("tour")) == twice
+    first, then = needs_right("tour"), needs_no_right("tour")
+    file = a_boat_tour(first, then)
+    assert [(each.fact.id, each.by) for each in file.outranked] == [(first["id"], then["id"])]
     again = every_right("tour")
     again["id"] = "again"
-    assert problems(every_right("tour"), again) == twice
+    file = a_boat_tour(every_right("tour"), again)
+    assert [(each.fact.id, each.by) for each in file.outranked] == [
+        ("every-right-to-tour", "again")
+    ]
     assert problems(booking("cruise", "alex")) == "/facts/3: cruise is not an OPTION in this FILE"
     assert problems(every_right("cruise")) == "/facts/3: cruise is not an OPTION in this FILE"
     assert problems(booking("tour", "pat")) == "/facts/3: pat is not a PERSON in this FILE"
@@ -161,7 +166,7 @@ def test_facts_about_rights_are_checked_like_every_other_fact() -> None:
         " should be non-empty"
     )
     assert problems(booking("tour")) == nobody
-    maybe = {"id": "maybe", "option": "tour", "needs_right": "yes"}
+    maybe = {"id": "maybe", "option": "tour", "needs_right": "yes", "at": FOUND}
     assert problems(maybe).endswith("'yes' is not of type 'boolean'")
 
 

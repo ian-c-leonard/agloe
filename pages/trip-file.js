@@ -222,13 +222,17 @@ export const change = {
   stretch(file, option, length) {
     factOf(file, option, "duration").duration = written(length);
   },
-  /** How long a ride takes: one length, or a shortest and a longest when it may run late. */
+  /**
+   * How long a ride takes: one length, or a shortest and a longest when it may run late. A FACT
+   * that the FILE had keeps when it was found out. A new one is found out with the FILE's last.
+   */
   ride(file, option, length, longest) {
     const at = file.facts.findIndex((fact) => fact.option === option && ("duration" in fact || "contingent_duration" in fact));
     const id = at < 0 ? `${option}-length` : file.facts[at].id;
+    const found = (at < 0 ? file.facts[file.facts.length - 1] : file.facts[at]).at;
     const fact = longest > length
-      ? { id, option, contingent_duration: { shortest: written(length), longest: written(longest) } }
-      : { id, option, duration: written(length) };
+      ? { id, option, contingent_duration: { shortest: written(length), longest: written(longest) }, at: found }
+      : { id, option, duration: written(length), at: found };
     if (at < 0) file.facts.push(fact);
     else file.facts[at] = fact;
   },

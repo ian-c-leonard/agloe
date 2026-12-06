@@ -16,7 +16,7 @@ from agloe.answers import (
     with_no_terms,
 )
 from agloe.file import Booking, Term, instant, load
-from tests.stories import Document
+from tests.stories import FOUND, Document
 from tests.test_deadlines import (
     ALL,
     FREE,
@@ -399,7 +399,7 @@ def test_every_kind_of_report_has_the_terms_for_changing() -> None:
     document["persons"].append({"id": "sam", "name": "sam"})
     document["decisions"][0]["persons"] = ["sam"]
     document["facts"].append(
-        {"id": "no-other-room", "complete": {"rights_to": "night"}},
+        {"id": "no-other-room", "complete": {"rights_to": "night"}, "at": FOUND},
     )
     file = load(document)
     assert check(file).answer is Answer.INFEASIBLE

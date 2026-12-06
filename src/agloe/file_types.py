@@ -14,6 +14,12 @@ type Name = str
 type Time = str
 
 
+class Source(TypedDict):
+    url: NotRequired[str]
+    person: NotRequired[Id]
+    text: NotRequired[Name]
+
+
 type Length = str
 
 
@@ -161,18 +167,24 @@ class FixedStart(TypedDict):
     id: Id
     option: Id
     starts_at: Time
+    at: Time
+    source: NotRequired[Source]
 
 
 class FixedEnd(TypedDict):
     id: Id
     option: Id
     ends_at: Time
+    at: Time
+    source: NotRequired[Source]
 
 
 class FreeStart(TypedDict):
     id: Id
     option: Id
     starts_any_time: Literal[True]
+    at: Time
+    source: NotRequired[Source]
 
 
 class Window(TypedDict):
@@ -185,54 +197,72 @@ class ExactDuration(TypedDict):
     id: Id
     option: Id
     duration: Length
+    at: Time
+    source: NotRequired[Source]
 
 
 class ControllableDuration(TypedDict):
     id: Id
     option: Id
     controllable_duration: RangeWithAnEnd
+    at: Time
+    source: NotRequired[Source]
 
 
 class ContingentDuration(TypedDict):
     id: Id
     option: Id
     contingent_duration: Range
+    at: Time
+    source: NotRequired[Source]
 
 
 class WayDuration(TypedDict):
     id: Id
     way: Id
     duration: Length
+    at: Time
+    source: NotRequired[Source]
 
 
 class WayContingentDuration(TypedDict):
     id: Id
     way: Id
     contingent_duration: Range
+    at: Time
+    source: NotRequired[Source]
 
 
 class AccessCutoff(TypedDict):
     id: Id
     option: Id
     arrive_before_start: Length
+    at: Time
+    source: NotRequired[Source]
 
 
 class StartKnownFrom(TypedDict):
     id: Id
     option: Id
     start_known_from: Time
+    at: Time
+    source: NotRequired[Source]
 
 
 class DurationKnownFrom(TypedDict):
     id: Id
     option: Id
     duration_known_from: Time
+    at: Time
+    source: NotRequired[Source]
 
 
 class CutoffKnownFrom(TypedDict):
     id: Id
     option: Id
     cutoff_known_from: Time
+    at: Time
+    source: NotRequired[Source]
 
 
 class Span(TypedDict):
@@ -253,6 +283,8 @@ Ways = TypedDict(
 class CompleteSet(TypedDict):
     id: Id
     complete: Ways
+    at: Time
+    source: NotRequired[Source]
 
 
 class Satisfaction(TypedDict):
@@ -264,6 +296,8 @@ class Satisfies(TypedDict):
     id: Id
     option: Id
     satisfies: Satisfaction
+    at: Time
+    source: NotRequired[Source]
 
 
 class Satisfying(TypedDict):
@@ -273,12 +307,16 @@ class Satisfying(TypedDict):
 class CompleteForAWant(TypedDict):
     id: Id
     complete: Satisfying
+    at: Time
+    source: NotRequired[Source]
 
 
 class NeedsRight(TypedDict):
     id: Id
     option: Id
     needs_right: bool
+    at: Time
+    source: NotRequired[Source]
 
 
 TermForCancelling = TypedDict(
@@ -316,6 +354,8 @@ class Offer(TypedDict):
 class OfferFact(TypedDict):
     id: Id
     offer: Offer
+    at: Time
+    source: NotRequired[Source]
 
 
 class Rights(TypedDict):
@@ -326,12 +366,16 @@ class Rights(TypedDict):
 class CompleteRights(TypedDict):
     id: Id
     complete: Rights
+    at: Time
+    source: NotRequired[Source]
 
 
 class StartsFrom(TypedDict):
     id: Id
     person: Id
     starts_from: Id
+    at: Time
+    source: NotRequired[Source]
 
 
 class HasCapability(TypedDict):
@@ -339,6 +383,8 @@ class HasCapability(TypedDict):
     person: Id
     capability: Id
     has: bool
+    at: Time
+    source: NotRequired[Source]
 
 
 class Requirement(TypedDict):
@@ -350,6 +396,8 @@ class RequiresCapability(TypedDict):
     id: Id
     option: Id
     requires: Requirement
+    at: Time
+    source: NotRequired[Source]
 
 
 class Requiring(TypedDict):
@@ -359,18 +407,24 @@ class Requiring(TypedDict):
 class CompleteForACapability(TypedDict):
     id: Id
     complete: Requiring
+    at: Time
+    source: NotRequired[Source]
 
 
 class ObjectStartsWith(TypedDict):
     id: Id
     object: Id
     starts_with: Id
+    at: Time
+    source: NotRequired[Source]
 
 
 class ObjectStartsAt(TypedDict):
     id: Id
     object: Id
     starts_at: Id
+    at: Time
+    source: NotRequired[Source]
 
 
 class ObjectRequirement(TypedDict):
@@ -382,6 +436,8 @@ class RequiresObject(TypedDict):
     id: Id
     option: Id
     requires: ObjectRequirement
+    at: Time
+    source: NotRequired[Source]
 
 
 class ObjectRefusal(TypedDict):
@@ -393,6 +449,8 @@ class RefusesObject(TypedDict):
     id: Id
     option: Id
     refuses: ObjectRefusal
+    at: Time
+    source: NotRequired[Source]
 
 
 class ObjectRight(TypedDict):
@@ -404,6 +462,8 @@ class NeedsRightForObject(TypedDict):
     id: Id
     option: Id
     needs_right_for: ObjectRight
+    at: Time
+    source: NotRequired[Source]
 
 
 class RightsForAnObject(TypedDict):
@@ -415,11 +475,15 @@ class RightsForAnObject(TypedDict):
 class CompleteRightsForAnObject(TypedDict):
     id: Id
     complete: RightsForAnObject
+    at: Time
+    source: NotRequired[Source]
 
 
 class TimeNow(TypedDict):
     id: Id
     now: Time
+    at: Time
+    source: NotRequired[Source]
 
 
 class NeedingARightForAnObject(TypedDict):
@@ -429,6 +493,8 @@ class NeedingARightForAnObject(TypedDict):
 class CompleteRightsNeededForAnObject(TypedDict):
     id: Id
     complete: NeedingARightForAnObject
+    at: Time
+    source: NotRequired[Source]
 
 
 class Action(TypedDict):
@@ -440,6 +506,8 @@ class WithObject(TypedDict):
     id: Id
     option: Id
     with_object: Action
+    at: Time
+    source: NotRequired[Source]
 
 
 class RequiringAnObject(TypedDict):
@@ -449,6 +517,8 @@ class RequiringAnObject(TypedDict):
 class CompleteForAnObject(TypedDict):
     id: Id
     complete: RequiringAnObject
+    at: Time
+    source: NotRequired[Source]
 
 
 class Transferring(TypedDict):
@@ -458,6 +528,8 @@ class Transferring(TypedDict):
 class CompleteTransfers(TypedDict):
     id: Id
     complete: Transferring
+    at: Time
+    source: NotRequired[Source]
 
 
 class TripStart(TypedDict):
@@ -553,6 +625,8 @@ class StartInAWindow(TypedDict):
     id: Id
     option: Id
     starts_within: list[Window]
+    at: Time
+    source: NotRequired[Source]
 
 
 class Booking(TypedDict):
@@ -566,6 +640,8 @@ class Booking(TypedDict):
 class BookingFact(TypedDict):
     id: Id
     booking: Booking
+    at: Time
+    source: NotRequired[Source]
 
 
 class Choice(TypedDict):

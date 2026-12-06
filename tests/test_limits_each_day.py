@@ -13,6 +13,7 @@ from agloe.answers import Answer, Report
 from agloe.file import AtMost, File, FileError, date_changes, day_of, instant, local
 from agloe.reference import Remaining, best_cases, broken, worst_case
 from tests.stories import (
+    FOUND,
     any_time,
     at,
     at_most,
@@ -48,7 +49,12 @@ NOBODY_MUST = does_not_mind("dinner", "sam")
 
 def on(option: str, day: int, hour: int, minute: int = 0) -> Any:
     """A FACT: the OPTION starts at this time on this day of May 2027, in Chicago."""
-    return {"id": f"{option}-time", "option": option, "starts_at": at(hour, minute, day)}
+    return {
+        "id": f"{option}-time",
+        "option": option,
+        "starts_at": at(hour, minute, day),
+        "at": FOUND,
+    }
 
 
 def dinners(
@@ -541,7 +547,12 @@ def test_the_day_is_on_the_clocks_that_the_limit_names() -> None:
     late = (on("tavern", 15, 22), on("diner", 16, 1))
     show = [
         stays("show", "town"),
-        {"id": "show-time", "option": "show", "starts_at": "2027-05-15T12:00:00+00:00[UTC]"},
+        {
+            "id": "show-time",
+            "option": "show",
+            "starts_at": "2027-05-15T12:00:00+00:00[UTC]",
+            "at": FOUND,
+        },
         lasts("show", "PT1H"),
         cutoff("show", "PT0S"),
         satisfies("show", "dinner", 0),
@@ -592,6 +603,7 @@ def a_crossing_closed_for_days(day: int = 22) -> File:
             "to": "shore",
             "leaving": {"earliest": at(0, 0, 10), "latest": at(23, 59, day)},
         },
+        "at": FOUND,
     }
     return trip(
         ["sam"],
@@ -636,6 +648,7 @@ def test_a_long_stay_ties_a_dinner_to_a_time_far_away() -> None:
                 "latest": "2027-06-10T23:59:59-05:00[America/Chicago]",
             },
         },
+        "at": FOUND,
     }
     trek = [any_time("trek"), lasts("trek", "PT336H"), cutoff("trek", "PT0S")]
     trek.append(satisfies("trek", "dinner", 0))
@@ -669,7 +682,7 @@ def test_a_day_in_the_first_year() -> None:
     )
     limit = at_most(1, "dinner", "sam", each_day=True)
     limit["itinerary"]["at_most"]["time_zone"] = "Etc/GMT-1"
-    starts = ({"id": "tavern-time", "option": "tavern", "starts_at": first}, late)
+    starts = ({"id": "tavern-time", "option": "tavern", "starts_at": first, "at": FOUND}, late)
     found = checked(dinners(*starts, wants=(NOBODY_MUST, limit)))
     assert found.answer is Answer.FEASIBLE
     assert found.itinerary[1].start - found.itinerary[0].start == 2 * 3600
@@ -681,8 +694,8 @@ def test_an_order_that_a_limit_changes_is_listed_by_the_rule() -> None:
     chicago = "2027-05-{}T{}:00-05:00[America/Chicago]".format
     limit = at_most(1, "dinner", "alex", each_day=True)
     facts: list[Any] = [
-        {"id": "a-time", "option": "a", "starts_at": chicago("16", "00:00")},
-        {"id": "b-time", "option": "b", "starts_at": chicago("16", "00:00")},
+        {"id": "a-time", "option": "a", "starts_at": chicago("16", "00:00"), "at": FOUND},
+        {"id": "b-time", "option": "b", "starts_at": chicago("16", "00:00"), "at": FOUND},
         any_time("n"),
         lasts("n", "PT0S"),
         on("d", 15, 22),
@@ -723,7 +736,7 @@ def test_the_day_changes_where_the_clocks_first_show_a_date() -> None:
     limit = at_most(1, "dinner", "sam", each_day=True)
     limit["itinerary"]["at_most"]["time_zone"] = "Etc/GMT+1"
     file = dinners(
-        {"id": "a-time", "option": "a", "starts_at": early},
+        {"id": "a-time", "option": "a", "starts_at": early, "at": FOUND},
         within("b", window(opens, closes)),
         length="PT15M",
         wants=(NOBODY_MUST, limit),
@@ -739,7 +752,7 @@ def test_two_dinners_on_the_first_day_by_the_clocks_of_utc() -> None:
     limit = at_most(1, "dinner", "sam", each_day=True)
     limit["itinerary"]["at_most"]["time_zone"] = "UTC"
     file = dinners(
-        {"id": "a-time", "option": "a", "starts_at": early},
+        {"id": "a-time", "option": "a", "starts_at": early, "at": FOUND},
         within("b", window(opens, closes)),
         length="PT15M",
         wants=(NOBODY_MUST, limit),
@@ -762,7 +775,12 @@ def test_a_long_retreat_can_start_on_any_day_before_the_trip_ends(
         ["town"],
         [stays("supper", "town"), stays("retreat", "town")],
         [
-            {"id": "supper-time", "option": "supper", "starts_at": utc("01-01", "19:00")},
+            {
+                "id": "supper-time",
+                "option": "supper",
+                "starts_at": utc("01-01", "19:00"),
+                "at": FOUND,
+            },
             lasts("supper", "PT1H"),
             cutoff("supper", "PT0S"),
             satisfies("supper", "dinner"),
@@ -810,7 +828,11 @@ def test_a_week_of_dinners_at_any_time() -> None:
         facts += [any_time(name), lasts(name, length), cutoff(name, "PT0S")]
         facts.append(satisfies(name, "dinner", 0))
     leaving = {"earliest": at(0, 0, 10), "latest": at(23, 59, 15)}
-    closed = {"id": "no-crossing", "complete": {"from": "town", "to": "shore", "leaving": leaving}}
+    closed = {
+        "id": "no-crossing",
+        "complete": {"from": "town", "to": "shore", "leaving": leaving},
+        "at": FOUND,
+    }
     everything = [*names, "s18", "s30"]
     file = trip(
         ["sam"],

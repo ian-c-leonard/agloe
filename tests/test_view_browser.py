@@ -38,6 +38,7 @@ from agloe.view import View, serve
 from agloe.view.check import checked
 from tests.stories import (
     EXAMPLES,
+    FOUND,
     budget,
     lasts,
     lock,
@@ -293,15 +294,20 @@ def editing(page: Page, by: str = "alex") -> None:
 def at(option: str, when: str, length: str | None) -> list[Document]:
     """An OPTION that starts then, needs no right, and can be reached up to its start."""
     return [
-        {"id": f"{option}-time", "option": option, "starts_at": f"{when}-05:00{CHICAGO}"},
+        {
+            "id": f"{option}-time",
+            "option": option,
+            "starts_at": f"{when}-05:00{CHICAGO}",
+            "at": FOUND,
+        },
         *([] if length is None else [lasts(option, length)]),
         needs_no_right(option),
-        {"id": f"{option}-cutoff", "option": option, "arrive_before_start": "PT0S"},
+        {"id": f"{option}-cutoff", "option": option, "arrive_before_start": "PT0S", "at": FOUND},
     ]
 
 
 def starts(person: str, place: str) -> Document:
-    return {"id": f"{person}-starts", "person": person, "starts_from": place}
+    return {"id": f"{person}-starts", "person": person, "starts_from": place, "at": FOUND}
 
 
 def ids_of(rows: list[str]) -> list[str]:
@@ -1862,6 +1868,7 @@ def test_pointing_ties_an_object_to_the_calendar_and_the_report(
             "id": f"{option}-lets-them-in",
             "option": option,
             "refuses": {"object": "bags", "refused": False},
+            "at": FOUND,
         }
         for option in ("museum-visit", "flight")
     ]
@@ -2994,10 +3001,21 @@ def test_a_step_with_nobody_in_it_has_a_column_and_a_row_of_its_own(
             "id": "breakfast-time",
             "option": "breakfast",
             "starts_at": "2027-05-16T09:00:00-05:00[America/Chicago]",
+            "at": FOUND,
         },
-        {"id": "breakfast-length", "option": "breakfast", "duration": "PT1H"},
-        {"id": "breakfast-arrival", "option": "breakfast", "arrive_before_start": "PT0S"},
-        {"id": "breakfast-needs-no-ticket", "option": "breakfast", "needs_right": False},
+        {"id": "breakfast-length", "option": "breakfast", "duration": "PT1H", "at": FOUND},
+        {
+            "id": "breakfast-arrival",
+            "option": "breakfast",
+            "arrive_before_start": "PT0S",
+            "at": FOUND,
+        },
+        {
+            "id": "breakfast-needs-no-ticket",
+            "option": "breakfast",
+            "needs_right": False,
+            "at": FOUND,
+        },
     ]
     content["decisions"].append(
         {"id": "lock-breakfast", "lock": "breakfast", "persons": ["alex", "sam"]}

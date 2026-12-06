@@ -26,6 +26,7 @@ from agloe.reference import Step
 from agloe.view.trip import holds
 from tests.stories import (
     EXAMPLES,
+    FOUND,
     lasts,
     lock,
     moves,
@@ -293,6 +294,7 @@ def test_a_day_that_shows_no_hours_has_a_place_where_it_holds_a_time_of_the_trip
                     "id": "lunch-time",
                     "option": "lunch",
                     "starts_at": f"2027-03-13T13:00:00-06:00{CHICAGO}",
+                    "at": FOUND,
                 },
                 lasts("lunch", "PT1H"),
             ],
@@ -549,12 +551,14 @@ def test_a_day_that_holds_something_has_room_for_it() -> None:
                 "id": "check-in-time",
                 "option": "check-in",
                 "starts_at": f"2027-05-15T23:59:00-05:00{CHICAGO}",
+                "at": FOUND,
             },
             lasts("check-in", "PT1M"),
             {
                 "id": "night-time",
                 "option": "night",
                 "starts_at": f"2027-05-16T00:00:00-05:00{CHICAGO}",
+                "at": FOUND,
             },
             lasts("night", "PT8H"),
         ],

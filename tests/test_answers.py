@@ -24,6 +24,7 @@ from agloe.reference import (
 )
 from agloe.report import together
 from tests.stories import (
+    FOUND,
     any_time,
     at,
     complete,
@@ -458,7 +459,7 @@ def test_a_complete_set_says_nothing_after_its_span() -> None:
         "to": "ohare",
         "leaving": {"earliest": at(12), "latest": at(16)},
     }
-    document["facts"].append({"id": "ways-to-ohare", "complete": ways})
+    document["facts"].append({"id": "ways-to-ohare", "complete": ways, "at": FOUND})
     report = check(load(document))
     assert report.answer is Answer.UNDETERMINED
     another = Unknown("other ways", origin="art-institute", destination="ohare")
@@ -478,7 +479,7 @@ def test_a_complete_set_says_nothing_before_its_span() -> None:
             starts_at("meeting", 10),
             lasts("meeting", "PT1H"),
             cutoff("meeting", "PT0S"),
-            {"id": "ways", "complete": ways},
+            {"id": "ways", "complete": ways, "at": FOUND},
         ],
         [lock("pack", "alex"), lock("meeting", "alex")],
     )
@@ -499,7 +500,7 @@ def test_a_complete_set_that_covers_every_leaving_time_makes_it_infeasible() -> 
             starts_at("meeting", 10),
             lasts("meeting", "PT1H"),
             cutoff("meeting", "PT0S"),
-            {"id": "ways", "complete": ways},
+            {"id": "ways", "complete": ways, "at": FOUND},
         ],
         [lock("breakfast", "alex"), lock("meeting", "alex")],
     )
@@ -718,6 +719,7 @@ def test_a_free_option_takes_its_time_from_what_comes_before_it() -> None:
         "id": "meeting-time",
         "option": "meeting",
         "starts_at": "1969-12-31T23:59:50+00:00[UTC]",
+        "at": FOUND,
     }
     file = trip(
         ["alex", "sam"],

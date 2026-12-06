@@ -14,7 +14,7 @@ from typing import Any
 from agloe.answers import Answer, Report
 from agloe.file import Complete, read
 from agloe.reference import Step
-from tests.stories import EXAMPLES, seconds, starts_at, stays, takes, trip, way_between
+from tests.stories import EXAMPLES, FOUND, seconds, starts_at, stays, takes, trip, way_between
 from tests.test_view_calendar import drawn, in_words, parts, sent_for, with_its_report
 
 FILES = sorted(
@@ -146,6 +146,7 @@ def test_each_kind_of_way_and_of_travel_has_its_words() -> None:
                     "from": "hotel",
                     "leaving": span("2027-05-15T09:00:00", "2027-05-16T18:00:00"),
                 },
+                "at": FOUND,
             },
             {
                 "id": "hotel-to-pier",
@@ -154,6 +155,7 @@ def test_each_kind_of_way_and_of_travel_has_its_words() -> None:
                     "to": "pier",
                     "leaving": span("2027-05-15T09:00:00", "2027-05-15T09:00:30"),
                 },
+                "at": FOUND,
             },
         ],
         [],

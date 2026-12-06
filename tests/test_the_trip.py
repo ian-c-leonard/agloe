@@ -22,6 +22,7 @@ from agloe.reference import (
     worst_case,
 )
 from tests.stories import (
+    FOUND,
     Document,
     any_time,
     cutoff,
@@ -372,6 +373,7 @@ def test_the_opening_of_a_complete_span_moves_only_the_way_that_must_wait() -> N
                 "to": "b",
                 "leaving": {"earliest": at_minute(0, 0), "latest": at_second_before(10)},
             },
+            "at": FOUND,
         },
     ]
     decisions = [trip_starts(9), trip_ends(11), lock("first", "alex"), lock("second", "alex")]
@@ -433,7 +435,7 @@ def test_a_time_that_is_not_real_is_the_only_problem_reported_for_it() -> None:
     document = flight_home()
     not_a_day = "2027-06-31T10:00:00-05:00[America/Chicago]"
     leaving = {"earliest": "2027-07-01T10:00:00-05:00[America/Chicago]", "latest": not_a_day}
-    document["facts"].append({"id": "every-way", "complete": {"leaving": leaving}})
+    document["facts"].append({"id": "every-way", "complete": {"leaving": leaving}, "at": FOUND})
     last = len(document["facts"]) - 1
     assert problems(document) == f"/facts/{last}: {not_a_day} is not a real date and time"
 

@@ -24,6 +24,7 @@ from agloe.reference import (
 from agloe.report import together
 from tests.stories import (
     EXAMPLES,
+    FOUND,
     Document,
     any_time,
     at,
@@ -499,7 +500,7 @@ def test_a_span_starts_on_its_first_second() -> None:
     No way leads to a either, so Alex cannot do the stop at b first.
     """
     from_nine = {"from": "a", "leaving": {"earliest": at(9), "latest": at(12)}}
-    ways = [{"id": "ways", "complete": from_nine}, complete(None, "a")]
+    ways = [{"id": "ways", "complete": from_nine, "at": FOUND}, complete(None, "a")]
     on_the_dot = stops(("first", "a", 9, 0), ("last", "b", 9, 0), more=ways)
     assert not same_in_both(on_the_dot, best_case(on_the_dot))
     a_minute_before = stops(("first", "a", 8, 59), ("last", "b", 9, 0), more=ways)
@@ -1015,7 +1016,9 @@ def stranded(count: int) -> File:
     people = [f"person-{number}" for number in range(count)]
     facts = [starts_from(person, "a") for person in people]
     span = {"earliest": at(12), "latest": at(13)}
-    facts.append({"id": "no-way-at-noon", "complete": {"from": "a", "to": "b", "leaving": span}})
+    facts.append(
+        {"id": "no-way-at-noon", "complete": {"from": "a", "to": "b", "leaving": span}, "at": FOUND}
+    )
     return trip(people, ["a", "b"], [], facts, [trip_starts(12)], wants=[ends_at("b", *people)])
 
 
@@ -1106,6 +1109,7 @@ def between_two_stops(*spans: tuple[tuple[int, int], tuple[int, int]], arrive: i
                 "to": "b",
                 "leaving": {"earliest": at(*first), "latest": at(*last)},
             },
+            "at": FOUND,
         }
         for number, (first, last) in enumerate(spans)
     ]
@@ -1157,7 +1161,12 @@ def test_a_plan_may_cross_a_night_that_the_file_says_nothing_about() -> None:
 
     The FILE asks for nothing overnight, so neither checker does. The plan has two steps.
     """
-    friday_dinner = {"id": "dinner-time", "option": "dinner", "starts_at": at(19, 0, day=14)}
+    friday_dinner = {
+        "id": "dinner-time",
+        "option": "dinner",
+        "starts_at": at(19, 0, day=14),
+        "at": FOUND,
+    }
     file = trip(
         ["alex"],
         ["hotel"],

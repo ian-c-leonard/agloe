@@ -17,7 +17,7 @@ import pytest
 from agloe import compiler, report
 from agloe.answers import Answer, Report
 from agloe.file import File, load
-from tests.stories import Document, before_ways_left, budget, cap, made, needs_right, offer
+from tests.stories import FOUND, Document, before_ways_left, budget, cap, made, needs_right, offer
 from tests.test_cross_check import random_trip
 from tests.test_offers_for_objects import a_trip_with_offers
 from tests.test_offers_that_expire import generated, with_a_cap
@@ -152,11 +152,17 @@ def test_a_plan_that_is_the_same_in_each_case_comes_once(
 
 def test_cases_that_are_one_list_and_share_nothing_are_listed_as_they_are() -> None:
     """The show's doors open 10 minutes before it starts, and the gelato bar has dessert."""
-    doors = {"id": "show-doors", "option": "blues-show", "arrive_before_start": "PT10M"}
+    doors = {
+        "id": "show-doors",
+        "option": "blues-show",
+        "arrive_before_start": "PT10M",
+        "at": FOUND,
+    }
     gelato = {
         "id": "gelato-has-it",
         "option": "gelato",
         "satisfies": {"want": "dessert", "degree": 9},
+        "at": FOUND,
     }
     file = menus(doors, gelato)
     listed: Any = report.as_json(file, checked(file))

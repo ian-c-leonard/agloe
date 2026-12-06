@@ -24,6 +24,8 @@ from agloe.file import File, parse, read
 from agloe.view.trip import shown
 from tests.stories import (
     EXAMPLES,
+    FOUND,
+    FOUND_LATER,
     at,
     budget,
     cap,
@@ -581,6 +583,28 @@ def test_the_line_of_a_decision_that_is_undone_is_tied_to_what_the_decision_was_
     assert (heading["about"], heading["step"], heading["record"]) == ([], None, None)
 
 
+def test_the_lines_of_a_fact_that_a_later_one_outranks_are_read_by_themselves() -> None:
+    """The flight now leaves at 6:00 pm. The FACT of 5:00 pm stays in the FILE, outranked, and
+    every line before the list is as in the report on the FILE that never had it. The ways
+    left are still read under their headings."""
+    path = EXAMPLES / "flight-home" / "works.json"
+    content = json.loads(path.read_text())
+    later = {"id": "flight-time-2", "option": "flight", "starts_at": at(18), "at": FOUND_LATER}
+    content["facts"].append(later)
+    asked = asked_about(parse(json.dumps(content)))
+    (found,) = lines_of([asked])
+    heading = next(n for n, line in enumerate(found) if line["text"].startswith("FACTs that"))
+    (line,) = found[heading + 1 : -1]
+    assert line["text"].startswith("  flight-time, found out at ")
+    assert line["text"].endswith(", outranks it.")
+    assert (line["about"], line["step"], line["record"]) == ([], None, None)
+    never = {**content, "facts": [each for each in content["facts"] if each["id"] != "flight-time"]}
+    (before,) = lines_of([asked_about(parse(json.dumps(never)))])
+    assert len(found) == len(before) + 3 and found[: len(before) - 1] == before[:-1]
+    rights = next(n for n, line in enumerate(found) if line["text"].startswith("Rights left"))
+    assert found[rights + 1]["about"]
+
+
 def a_busy_morning(*decisions: dict[str, Any]) -> File:
     """LOCKs put Alex in a visit and in a tour at one time, so no plan works."""
     return trip(
@@ -895,7 +919,7 @@ def test_the_line_about_places_under_a_case_is_tied_to_its_object() -> None:
     bike on two trains. Under each case, the line that says that one of them is bought at
     most is about the bike."""
     seats = [needs_right("north"), offer("north", 5, "seats", None)]
-    seats.append({"id": "south-open", "option": "south", "needs_right": False})
+    seats.append({"id": "south-open", "option": "south", "needs_right": False, "at": FOUND})
     asked = asked_about(two_trains("30.00", *seats, rights=True))
     assert asked["report"]["answer"] == "UNDETERMINED"
     (found,) = lines_of([asked])
@@ -1167,7 +1191,11 @@ def test_the_lines_about_changing_are_tied_to_their_bookings(tmp_path: Path) -> 
         if fact["id"] == "room":
             fact["booking"]["changing"][1]["from"] = wednesday
     content["facts"].append(
-        {"id": "late-checkout", "offer": {"options": ["night"], "places": 1, "expires": wednesday}}
+        {
+            "id": "late-checkout",
+            "offer": {"options": ["night"], "places": 1, "expires": wednesday},
+            "at": FOUND,
+        }
     )
     path = tmp_path / "trip.json"
     path.write_text(json.dumps(content))
@@ -1220,7 +1248,7 @@ def test_a_line_that_says_the_seller_accepts_none_is_tied_to_its_booking() -> No
 def test_the_lines_about_an_offer_that_expires_are_tied_to_it(tmp_path: Path) -> None:
     """Sam still has to buy a ticket, before Thursday. A second OFFER states no expiry."""
     content = json.loads((EXAMPLES / "a-ticket" / "the-offer-ends-on-thursday.json").read_text())
-    spare = {"id": "spare-tickets", "offer": {"options": ["skydeck"], "places": 1}}
+    spare = {"id": "spare-tickets", "offer": {"options": ["skydeck"], "places": 1}, "at": FOUND}
     content["facts"].append(spare)
     path = tmp_path / "trip.json"
     path.write_text(json.dumps(content))

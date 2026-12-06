@@ -35,6 +35,7 @@ from tests.stories import (
     lock,
     must,
     must_not,
+    outranked,
     satisfies,
     seconds,
     starts_at,
@@ -110,16 +111,14 @@ def test_a_complete_set_names_a_want_of_the_file() -> None:
     assert problems(document) == f"/facts/{last}: window-seat is not a WANT in this FILE"
 
 
-def test_a_want_has_one_fact_that_its_set_is_complete() -> None:
+def test_a_later_fact_that_a_wants_set_is_complete_outranks_the_earlier() -> None:
     document = flight_home()
     document["wants"] = [must("window-seat", "alex")]
     again = every("window-seat")
     again["id"] = "every-window-seat-again"
-    document["facts"] += [every("window-seat"), again]
-    last = len(document["facts"]) - 1
-    assert (
-        problems(document) == f"/facts/{last}: another FACT already states this about window-seat"
-    )
+    first = every("window-seat")
+    document["facts"] += [first, again]
+    assert outranked(document) == [(first["id"], "every-window-seat-again")]
 
 
 def test_nothing_about_a_complete_want_is_unknown() -> None:

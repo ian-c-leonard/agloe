@@ -20,6 +20,7 @@ from agloe.reference import Step
 from agloe.view.trip import shown
 from tests.stories import (
     EXAMPLES,
+    FOUND,
     before_ways_left,
     lock,
     made,
@@ -256,7 +257,9 @@ def no_tickets(document: dict[str, Any]) -> None:
         "prices": [{"amount": "120.00", "currency": "USD"}],
     }
     document["facts"] = [
-        {"id": "flight-seats", "offer": seats} if fact["id"] == "flight-tickets" else fact
+        {"id": "flight-seats", "offer": seats, "at": FOUND}
+        if fact["id"] == "flight-tickets"
+        else fact
         for fact in document["facts"]
     ]
 

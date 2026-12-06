@@ -38,6 +38,7 @@ from agloe.reference import (
     worst_case,
 )
 from tests.stories import (
+    FOUND,
     Document,
     carries,
     complete,
@@ -85,7 +86,11 @@ def checked(file: File) -> Report:
 
 
 def booking(option: str, *covers: str) -> Document:
-    return {"id": f"{option}-booking", "booking": {"options": [option], "covers": list(covers)}}
+    return {
+        "id": f"{option}-booking",
+        "booking": {"options": [option], "covers": list(covers)},
+        "at": FOUND,
+    }
 
 
 def a_ferry(*facts: Document, holds: bool = True, drive: bool = True, rights: bool = False) -> File:
@@ -163,11 +168,6 @@ def test_a_booking_covers_persons_and_objects() -> None:
 @pytest.mark.parametrize(
     ("facts", "problem"),
     [
-        (
-            [TICKET, {**TICKET, "id": "again"}],
-            "another FACT already states this about ferry and car",
-        ),
-        ([NO_OTHER, {**NO_OTHER, "id": "again"}], "another FACT already states this about car"),
         ([needs_right_for("ferry", "bike")], "bike is not an OBJECT in this FILE"),
         ([every_right_for("bike")], "bike is not an OBJECT in this FILE"),
         ([booking("ferry", "car", "car")], "car is covered more than once"),
@@ -571,14 +571,21 @@ def test_a_file_says_that_it_lists_every_right_for_one_object() -> None:
     assert both.rights_complete_for("ferry", "car") is not None
 
 
-EXTRA: Document = {"id": "whole", "complete": {"needs_right_for": "car", "extra": "car"}}
-TWO_KINDS: Document = {"id": "whole", "complete": {"needs_right_for": "car", "transfers": "car"}}
+EXTRA: Document = {
+    "id": "whole",
+    "complete": {"needs_right_for": "car", "extra": "car"},
+    "at": FOUND,
+}
+TWO_KINDS: Document = {
+    "id": "whole",
+    "complete": {"needs_right_for": "car", "transfers": "car"},
+    "at": FOUND,
+}
 
 
 @pytest.mark.parametrize(
     ("facts", "problem"),
     [
-        ([FULL, {**FULL, "id": "again"}], "another FACT already states this about ferry and car"),
         ([no_other_right_for("ferry", "bike")], "bike is not an OBJECT in this FILE"),
         ([no_other_right_for("train", "car")], "train is not an OPTION in this FILE"),
         ([EXTRA], "Additional properties are not allowed ('extra' was unexpected)"),
@@ -662,7 +669,7 @@ def test_a_car_with_no_ticket_on_a_full_deck_cannot_cross() -> None:
     assert said in report.as_text(named, checked(named)).split("\n")
     # Alex holds a seat, and a seat is still on OFFER.
     people = [needs_right("ferry"), needs_no_right("drive"), booking("ferry", "alex")]
-    seats = {"id": "ferry-seats", "offer": {"options": ["ferry"], "places": 20}}
+    seats = {"id": "ferry-seats", "offer": {"options": ["ferry"], "places": 20}, "at": FOUND}
     with_seats = a_ferry(TICKET, NO_OTHER, FULL, *people, seats, rights=True)
     found = checked(with_seats)
     assert found.answer is Answer.INFEASIBLE
@@ -1297,3 +1304,9 @@ def test_the_sets_named_for_rights_are_all_the_smallest_that_are_enough() -> Non
             rights = ("needs no right for", "another right for")
             about_a_right += any(u.what in rights for named in named_sets for u in named)
     assert compared > 40 and several > 8 and about_a_right > 20
+
+
+@pytest.mark.parametrize("fact", [TICKET, NO_OTHER, FULL])
+def test_a_later_fact_about_a_right_for_an_object_outranks_the_earlier(fact: Document) -> None:
+    file = a_ferry(fact, {**fact, "id": "again"})
+    assert [(each.fact.id, each.by) for each in file.outranked] == [(fact["id"], "again")]

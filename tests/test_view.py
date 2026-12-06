@@ -42,7 +42,7 @@ from agloe.view import View
 from agloe.view.check import checked
 from agloe.view.serve import PAGE, REFUSED_BY_BROWSERS
 from agloe.view.trip import holds, shown
-from tests.stories import EXAMPLES, lasts, lock, needs_no_right, stays
+from tests.stories import EXAMPLES, FOUND, lasts, lock, needs_no_right, stays
 
 STORY = EXAMPLES / "flight-home"
 STATIC = Path(__file__).parent.parent / "src" / "agloe" / "view" / "static"
@@ -1479,6 +1479,7 @@ def test_the_page_keeps_the_answer_of_a_report_that_cannot_be_written() -> None:
                 "id": "fireworks-time",
                 "option": "fireworks",
                 "starts_at": "9999-12-31T23:59:59+00:00[UTC]",
+                "at": FOUND,
             },
             lasts("fireworks", "PT1S"),
             needs_no_right("fireworks"),

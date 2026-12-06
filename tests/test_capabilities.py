@@ -32,6 +32,7 @@ from agloe.reference import (
 )
 from tests.stories import (
     EXAMPLES,
+    FOUND,
     Document,
     before_ways_left,
     booking,
@@ -52,6 +53,7 @@ from tests.stories import (
     needs_no_right,
     needs_right,
     offer,
+    outranked,
     requires,
     satisfies,
     seconds,
@@ -190,33 +192,30 @@ def test_a_fact_about_a_capability_names_a_person_or_an_option_of_the_file() -> 
     assert problems(nothing) == "/facts/0: cruise is not an OPTION in this FILE"
 
 
-def test_a_person_has_one_fact_about_each_capability() -> None:
+def test_a_later_fact_about_a_persons_capability_outranks_the_earlier() -> None:
     again = cannot("alex", "swimming")
     again["id"] = "alex-swimming-again"
     document = a_document(can("alex", "swimming"), again)
-    assert problems(document) == (
-        "/facts/1: another FACT already states this about alex and swimming"
-    )
+    assert outranked(document) == [("alex-swimming", "alex-swimming-again")]
+    assert load(document).has("alex", "swimming") is False
 
 
-def test_an_option_has_one_fact_about_each_capability() -> None:
+def test_a_later_fact_about_what_an_option_requires_outranks_the_earlier() -> None:
     again = requires("tour", "swimming", "none")
     again["id"] = "tour-swimming-again"
     document = a_document(requires("tour", "swimming", "each"), again)
-    assert problems(document) == (
-        "/facts/1: another FACT already states this about tour and swimming"
-    )
+    assert outranked(document) == [("tour-requires-swimming", "tour-swimming-again")]
 
 
-def test_a_capability_has_one_fact_that_its_set_is_complete() -> None:
+def test_a_later_fact_that_a_capabilitys_set_is_complete_outranks_the_earlier() -> None:
     again = every_requirement("swimming")
     again["id"] = "every-swimming-again"
     document = a_document(every_requirement("swimming"), again)
-    assert problems(document) == "/facts/1: another FACT already states this about swimming"
+    assert outranked(document) == [("every-swimming", "every-swimming-again")]
 
 
 def test_a_complete_set_for_a_capability_names_it_by_its_id() -> None:
-    document = a_document({"id": "all", "complete": {"requires": 3}})
+    document = a_document({"id": "all", "complete": {"requires": 3}, "at": FOUND})
     assert problems(document) == (
         "/facts/0: fits no known shape; the closest miss: at /facts/0/complete/requires, 3 is"
         " not of type 'string'"

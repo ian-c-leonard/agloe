@@ -38,6 +38,7 @@ from agloe.reference import (
 )
 from agloe.weights import Holder, middle, shortfall, to_the_millionth
 from tests.stories import (
+    FOUND,
     any_time,
     can,
     cannot,
@@ -223,7 +224,7 @@ def test_a_plan_counts_only_what_it_is_sure_of() -> None:
     )
     assert delivered(evening(wants=dislike, degrees=sure), P)["sam"]["view"] == 10
     # Where the FILE states every OPTION that SATISFIES the WANT, the others deliver nothing.
-    closed = (*sure, {"id": "every-view", "complete": {"satisfies": "view"}})
+    closed = (*sure, {"id": "every-view", "complete": {"satisfies": "view"}, "at": FOUND})
     assert delivered(evening(wants=dislike, degrees=closed), P)["sam"]["view"] == 0
 
 

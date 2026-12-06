@@ -19,9 +19,10 @@
 // one. What a place of each OFFER costs to take back once it is bought comes with them. They
 // are about no plan, no case and no conflict, so they are read by themselves.
 //
-// Last in a report comes the list of the DECISIONs that are undone. The report reads the FILE
-// without them, so everything before the list is as in the report of a FILE that never had
-// them. The list is read by itself, and nothing else is looked for in it.
+// Last in a report comes the list of the DECISIONs that are undone, and before it the list of
+// the FACTs that a FACT found out later outranks. The report reads the FILE without them, so
+// everything before the lists is as in the report of a FILE that never had them. Each list is
+// read by itself, and nothing else is looked for in the FACTs that are outranked.
 //
 // Nothing here judges a TRIP. It finds what the report already says, line by line.
 
@@ -153,6 +154,22 @@ const undoneFrom = (texts) => {
   if (at >= 0 && texts[at] === "") at -= 1;
   while (at >= 0 && texts[at].startsWith("  ")) at -= 1;
   return at >= 0 && UNDONE.test(texts[at]) ? at : texts.length;
+};
+
+/** The line above the FACTs that a FACT found out later outranks. */
+const OUTRANKED = /^FACTs that a FACT found out later outranks\. This report reads the FILE without them \(times in .+, each with its offset from UTC\):$/;
+
+/**
+ * Where the list of the FACTs that a FACT found out later outranks starts among the lines of a
+ * report that come before `end`: at its heading, or at `end` where the report has no such list.
+ * It comes last before `end`, so every line after its heading is set in, and the heading is the
+ * last line before them that is not.
+ */
+const outrankedFrom = (texts, end) => {
+  let at = end - 1;
+  if (at >= 0 && texts[at] === "") at -= 1;
+  while (at >= 0 && texts[at].startsWith("  ")) at -= 1;
+  return at >= 0 && at < end - 1 && OUTRANKED.test(texts[at]) ? at : end;
 };
 
 /**
@@ -313,8 +330,9 @@ function partsIn(found, inLists) {
 export function lines(text, report, trip) {
   const all = text.split("\n");
   const from = undoneFrom(all);
-  const ways = waysFrom(all, from);
-  const found = [...before(all.slice(0, ways), report, trip), ...waysLeft(all.slice(ways, from), report, trip), ...all.slice(from).map((line) => one(line))];
+  const outranked = outrankedFrom(all, from);
+  const ways = waysFrom(all, outranked);
+  const found = [...before(all.slice(0, ways), report, trip), ...waysLeft(all.slice(ways, outranked), report, trip), ...all.slice(outranked).map((line) => one(line))];
   const listed = undoneIn(report);
   const sent = trip === null ? [] : trip.undone;
   const rows = found.slice(from + 1).filter((line) => line.text.startsWith("  "));

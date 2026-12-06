@@ -60,6 +60,7 @@ from agloe.reference import (
 )
 from tests.stories import (
     EXAMPLES,
+    FOUND,
     Document,
     any_time,
     booking,
@@ -93,6 +94,7 @@ from tests.stories import (
     needs_right,
     needs_right_for,
     offer,
+    outranked,
     refuses_object,
     requires,
     requires_object,
@@ -190,7 +192,13 @@ def test_an_object_starts_with_a_person_or_at_a_place() -> None:
     assert load(a_document(lies_at("passport", "desk"))).facts == (
         ObjectStarts("passport-start", "passport", place="desk"),
     )
-    both = {"id": "start", "object": "passport", "starts_with": "alex", "starts_at": "desk"}
+    both = {
+        "id": "start",
+        "object": "passport",
+        "starts_with": "alex",
+        "starts_at": "desk",
+        "at": FOUND,
+    }
     assert "fits no known shape" in problems(a_document(both))
 
 
@@ -323,11 +331,15 @@ def test_a_file_states_each_fact_about_an_object_once() -> None:
         [every_transfer("passport"), {**every_transfer("passport"), "id": "again"}],
     ]
     for facts in twice:
-        assert "another FACT already states this about" in problems(a_document(*facts))
+        assert outranked(a_document(*facts)) == [(facts[0]["id"], "again")]
 
 
 def test_a_complete_set_is_of_one_kind() -> None:
-    mixed = {"id": "both", "complete": {"requires_object": "passport", "transfers": "passport"}}
+    mixed = {
+        "id": "both",
+        "complete": {"requires_object": "passport", "transfers": "passport"},
+        "at": FOUND,
+    }
     said = problems(a_document(mixed))
     assert "the OPTIONs that require an OBJECT, the transfers of an OBJECT, or the OPTIONs" in said
 
@@ -4094,7 +4106,7 @@ def test_each_order_of_the_steps_is_timed_by_the_rule_before_the_orders_are_comp
         *at("meeting", 12, length="PT0S"),
         starts_from("alex", "hotel"),
         starts_from("sam", "park"),
-        {"id": "ways", "complete": span},
+        {"id": "ways", "complete": span, "at": FOUND},
         has_object("alex", "key"),
         requires_object("meeting", "key"),
         hands_over("sam-check", "key"),
@@ -4260,7 +4272,7 @@ def test_the_upper_bound_takes_its_conditions_from_anything_that_gives_them_once
 
 
 def test_a_requirement_of_an_object_with_no_object_named_says_what_is_missing() -> None:
-    wrong: Document = {"id": "f", "option": "check-in", "requires": {"needed": True}}
+    wrong: Document = {"id": "f", "option": "check-in", "requires": {"needed": True}, "at": FOUND}
     assert "'object' is a required property" in problems(a_document(wrong))
 
 
@@ -4314,7 +4326,7 @@ def test_what_another_transfer_has_to_do_is_read_off_the_plan_that_the_rules_put
         *at("alex-check", 10),
         starts_from("alex", "hotel"),
         starts_from("sam", "hotel"),
-        {"id": "ways", "complete": span},
+        {"id": "ways", "complete": span, "at": FOUND},
         has_object("alex", "bag"),
         requires_object("sam-check", "bag"),
         requires_object("alex-check", "bag"),
@@ -4488,6 +4500,7 @@ def test_whether_anything_works_is_settled_by_the_first_plan_found(
                     "latest": moment(9, 15 * number + 5),
                 },
             },
+            "at": FOUND,
         }
         for number in range(4)
     ]
@@ -4628,6 +4641,7 @@ def test_a_way_is_tried_only_in_the_openings_that_the_times_of_the_trip_leave(
                     "latest": moment(9, 15 * number + 5),
                 },
             },
+            "at": FOUND,
         }
         for number in range(4)
     ]
@@ -4707,7 +4721,7 @@ def test_an_opening_that_a_way_cannot_leave_in_times_nothing_else() -> None:
         *whenever("meeting"),
         starts_from("alex", "park"),
         starts_from("sam", "desk"),
-        {"id": "ways", "complete": span},
+        {"id": "ways", "complete": span, "at": FOUND},
         needs_right("train"),
         offer("train", 1, price="1.00 USD"),
         needs_right("prep"),
@@ -4768,7 +4782,7 @@ def test_an_opening_does_not_move_a_start_that_is_tied_to_no_fixed_time() -> Non
     facts = [
         *whenever("check", "PT1S"),
         starts_from("sam", "desk"),
-        {"id": "ways", "complete": span},
+        {"id": "ways", "complete": span, "at": FOUND},
         lies_at("key", "desk"),
         requires_object("check", "key"),
         every_use("key"),
@@ -4836,7 +4850,7 @@ def the_way_home(*decisions: Document) -> File:
         "to": "home",
         "leaving": {"earliest": FIRST_SECOND, "latest": FIRST_SECOND},
     }
-    facts = [starts_from("sam", "desk"), {"id": "ways", "complete": span}]
+    facts = [starts_from("sam", "desk"), {"id": "ways", "complete": span, "at": FOUND}]
     return trip(
         ["sam"], ["desk", "home"], [], facts, list(decisions), wants=[ends_at("home", "sam")]
     )
@@ -4874,7 +4888,7 @@ def test_a_span_that_is_over_does_not_move_the_start_that_is_shown() -> None:
     facts = [
         *whenever("check", "PT1S"),
         starts_from("sam", "desk"),
-        {"id": "ways", "complete": span},
+        {"id": "ways", "complete": span, "at": FOUND},
         lies_at("key", "home"),
         requires_object("check", "key"),
         every_use("key"),
@@ -4911,6 +4925,7 @@ def test_a_way_that_cannot_leave_before_a_span_does_not_time_what_comes_before_i
                 "to": destination,
                 "leaving": {"earliest": moment(10, 10), "latest": moment(10, 30)},
             },
+            "at": FOUND,
         }
         for origin, destination in (("home", "desk"), ("desk", "home"))
     ]
@@ -6565,7 +6580,7 @@ def test_an_unlisted_way_crosses_once_the_span_that_rules_it_out_is_over() -> No
         *at("pickup", 9, 30, "PT0S"),
         *at("meeting", 11),
         starts_from("alex", "hotel"),
-        {"id": "ways", "complete": span},
+        {"id": "ways", "complete": span, "at": FOUND},
         lies_at("key", "hotel"),
         hands_over("pickup", "key"),
         requires_object("meeting", "key"),
@@ -6801,7 +6816,11 @@ def eleven_signatures(
 
 def no_way_leaves(id: str, earliest: str, latest: str) -> Document:
     """A FACT that the FILE lists every way between any two PLACEs that leaves in a span."""
-    return {"id": id, "complete": {"leaving": {"earliest": earliest, "latest": latest}}}
+    return {
+        "id": id,
+        "complete": {"leaving": {"earliest": earliest, "latest": latest}},
+        "at": FOUND,
+    }
 
 
 def test_two_spans_that_meet_rule_an_unlisted_way_out_as_one_does() -> None:
@@ -9025,7 +9044,7 @@ def a_service(
         *facts,
     ]
     for option in ("visit", "flight", *(["service"] if passengers else [])):
-        stated.append({"id": f"{option}-open", "option": option, "needs_right": False})
+        stated.append({"id": f"{option}-open", "option": option, "needs_right": False, "at": FOUND})
     if not passengers:
         stated += [needs_right("service"), every_right("service")]
     locks = [lock("visit", "alex", "sam"), lock("flight", "alex", "sam")]
@@ -9120,7 +9139,7 @@ def test_what_can_be_taken_out_of_a_plan_with_an_option_that_runs_alone() -> Non
     along for nothing can be taken out while the service stays: the answer names the
     PERSON and not the service. Where the OPTION goes with its last PERSON, the answer
     names the OPTION too. Each thing is named by the position of its step in the plan."""
-    open_to_all = {"id": "spare-open", "option": "spare", "needs_right": False}
+    open_to_all = {"id": "spare-open", "option": "spare", "needs_right": False, "at": FOUND}
     file = a_service(*whenever("spare"), open_to_all, more=[stays("spare", "hotel")])
     world = worst_case(file)
     visit = replace(step("visit", "museum", 13, "alex", "sam"), end=seconds(14, 30))

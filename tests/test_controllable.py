@@ -24,6 +24,7 @@ from agloe.reference import (
 )
 from tests.stories import (
     EXAMPLES,
+    FOUND,
     any_time,
     at,
     carries,
@@ -83,7 +84,7 @@ def test_a_fact_states_the_range_in_which_the_planners_choose() -> None:
 
 def test_a_controllable_range_states_at_least_one_end() -> None:
     with pytest.raises(FileError) as refused:
-        a_day({"id": "visit-length", "option": "visit", "controllable_duration": {}})
+        a_day({"id": "visit-length", "option": "visit", "controllable_duration": {}, "at": FOUND})
     assert "/facts/0: fits no known shape" in str(refused.value)
 
 
@@ -93,11 +94,11 @@ def test_the_shortest_value_of_a_controllable_range_is_no_longer_than_the_longes
     assert "/facts/0: the shortest duration is longer than the longest" in str(refused.value)
 
 
-def test_an_option_has_one_duration_of_whatever_kind() -> None:
+def test_a_later_duration_of_whatever_kind_outranks_the_earlier() -> None:
+    first = chosen("PT1H")
     for other in (lasts("visit", "PT1H"), lasts_between("visit", "PT1H", "PT2H"), chosen("PT1H")):
-        with pytest.raises(FileError) as refused:
-            a_day(chosen("PT1H"), {**other, "id": "again"})
-        assert "/facts/1: another FACT already states this about visit" in str(refused.value)
+        file = a_day(first, {**other, "id": "again"})
+        assert [(each.fact.id, each.by) for each in file.outranked] == [(first["id"], "again")]
 
 
 def test_a_way_has_no_controllable_duration() -> None:
@@ -408,6 +409,7 @@ def test_a_chosen_length_that_ends_at_the_first_second_of_1970_is_kept() -> None
         "id": "visit-time",
         "option": "visit",
         "starts_at": "1969-12-31T16:00:00-06:00[America/Chicago]",
+        "at": FOUND,
     }
     file = a_day(chosen("PT1H", "PT3H"), eve, ENTRY)
     plan = with_length(checked(file).itinerary, "visit", 7200)

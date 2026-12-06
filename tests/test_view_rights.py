@@ -17,7 +17,7 @@ from typing import Any
 
 from agloe.file import Offer, read
 from agloe.view.trip import holds
-from tests.stories import EXAMPLES
+from tests.stories import EXAMPLES, FOUND
 from tests.test_view_calendar import drawn, in_words, parts, with_its_report
 
 STORY = EXAMPLES / "a-ticket"
@@ -281,7 +281,7 @@ def test_a_booking_names_the_objects_that_it_covers(tmp_path: Path) -> None:
     assert tickets["says"] == "a BOOKING that covers Alex, Sam and the car"
     assert tickets["uses"] == "In the plan: Alex, Sam and the car use it."
     content = json.loads((EXAMPLES / "a-car-ferry" / "booked.json").read_text())
-    alone = {"id": "car-ticket", "booking": {"options": ["ferry"], "covers": ["car"]}}
+    alone = {"id": "car-ticket", "booking": {"options": ["ferry"], "covers": ["car"]}, "at": FOUND}
     content["facts"].append(alone)
     path = tmp_path / "trip.json"
     path.write_text(json.dumps(content))
@@ -303,7 +303,7 @@ def test_the_rights_card_says_what_it_does_not_cover_for_an_object(tmp_path: Pat
     it in those words: the report still asks for a right for the car. An OPTION that only
     needs a right for an OBJECT has a card too."""
     content = json.loads((EXAMPLES / "a-car-ferry" / "the-car-has-no-ticket.json").read_text())
-    content["facts"].append({"id": "sold-out", "complete": {"rights_to": "ferry"}})
+    content["facts"].append({"id": "sold-out", "complete": {"rights_to": "ferry"}, "at": FOUND})
     path = tmp_path / "trip.json"
     path.write_text(json.dumps(content))
     sent, found, text = in_words(path)
@@ -319,7 +319,11 @@ def test_the_rights_card_says_what_it_does_not_cover_for_an_object(tmp_path: Pat
     # card says so, beside what it says of the PERSONs, and it is marked where the report
     # names that FACT among what rules out every plan.
     content["facts"].append(
-        {"id": "the-car-deck-is-full", "complete": {"rights_to": "ferry", "for_object": "car"}}
+        {
+            "id": "the-car-deck-is-full",
+            "complete": {"rights_to": "ferry", "for_object": "car"},
+            "at": FOUND,
+        }
     )
     path.write_text(json.dumps(content))
     sent, found, text = in_words(path)
@@ -380,7 +384,7 @@ def test_the_rights_card_says_what_it_does_not_cover_for_an_object(tmp_path: Pat
         if fact["id"] == "ferry-tickets":
             fact["booking"]["covers"] = ["alex", "sam"]
     content["facts"].append(
-        {"id": "car-ticket", "booking": {"options": ["ferry"], "covers": ["car"]}}
+        {"id": "car-ticket", "booking": {"options": ["ferry"], "covers": ["car"]}, "at": FOUND}
     )
     path.write_text(json.dumps(content))
     sent, found, text = in_words(path)
@@ -809,7 +813,11 @@ def test_every_example_shows_its_rights_in_the_words_of_the_report(tmp_path: Pat
         for fact in content["facts"]:
             if fact["id"] == "ferry-tickets":
                 fact["booking"]["covers"] = ["alex", "sam"]
-        receipt = {"id": "car-ticket", "booking": {"options": ["ferry"], "covers": ["car"]}}
+        receipt = {
+            "id": "car-ticket",
+            "booking": {"options": ["ferry"], "covers": ["car"]},
+            "at": FOUND,
+        }
         content["facts"].append(receipt)
 
     def a_name_with_nobody_in_it(content: Any) -> None:

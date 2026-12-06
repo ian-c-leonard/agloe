@@ -40,6 +40,7 @@ from agloe.reference import Step
 from agloe.view.trip import MOST_DAYS, holds, shown
 from tests.stories import (
     EXAMPLES,
+    FOUND,
     any_time,
     at,
     can,
@@ -617,8 +618,8 @@ def test_where_each_person_starts_from_is_sent_as_far_as_the_file_says() -> None
         ["hotel", "pier"],
         [],
         [
-            {"id": "jo-start", "person": "jo", "starts_from": "pier"},
-            {"id": "alex-start", "person": "alex", "starts_from": "hotel"},
+            {"id": "jo-start", "person": "jo", "starts_from": "pier", "at": FOUND},
+            {"id": "alex-start", "person": "alex", "starts_from": "hotel", "at": FOUND},
         ],
         [],
     )
@@ -1128,7 +1129,13 @@ def test_a_capability_says_what_each_option_requires_of_it() -> None:
         ("picnic", "none"),
     ]
     assert swimming["has"] == [{"person": "sam", "has": True, "record": "sam-swimming"}]
-    assert rowing == {"id": "rowing", "name": "rowing", "has": [], "complete": None, "options": []}
+    assert rowing == {
+        "id": "rowing",
+        "name": "rowing",
+        "has": [],
+        "complete": None,
+        "options": [],
+    }
 
 
 def test_a_want_about_where_the_trip_ends_names_the_place() -> None:
@@ -1573,6 +1580,7 @@ def test_every_time_is_on_the_clocks_that_the_report_shows_times_on() -> None:
         "id": "landing-time",
         "option": "landing",
         "starts_at": "2027-05-15T19:00:00-06:00[America/Denver]",
+        "at": FOUND,
     }
     file = trip(
         ["alex"],
@@ -1597,7 +1605,7 @@ def around_a_change(*locked: str) -> File:
     """A dinner before Chicago's clocks go back, and a brunch after. LOCKs name some of them."""
 
     def when(option: str, written: str) -> dict[str, Any]:
-        return {"id": f"{option}-time", "option": option, "starts_at": written}
+        return {"id": f"{option}-time", "option": option, "starts_at": written, "at": FOUND}
 
     return trip(
         ["alex"],
@@ -1628,10 +1636,11 @@ def test_a_time_gives_its_offset_where_the_report_gives_offsets() -> None:
             "id": "dinner-time",
             "option": "dinner",
             "starts_at": f"2027-11-06T19:00:00-05:00{CHICAGO}",
+            "at": FOUND,
         },
         lasts("dinner", "PT1H"),
     ]
-    every_way = {"id": "every-way", "complete": {"to": "pier", "leaving": span}}
+    every_way = {"id": "every-way", "complete": {"to": "pier", "leaving": span}, "at": FOUND}
 
     def with_these(facts: list[dict[str, Any]]) -> File:
         return trip(
@@ -1700,6 +1709,7 @@ def test_a_time_that_the_clocks_show_twice_gives_its_offset() -> None:
             "id": "bus-time",
             "option": "bus",
             "starts_at": f"2027-11-07T01:30:00{offset}{CHICAGO}",
+            "at": FOUND,
         }
         file = trip(["alex"], ["hotel"], [stays("bus", "hotel")], [when], [])
         quiet = Report(Answer.UNDETERMINED)
@@ -1711,7 +1721,12 @@ def test_a_time_that_the_clocks_show_twice_gives_its_offset() -> None:
     assert leaving_at("-05:00") == time("2027-11-07T01:30:00", "UTC-5")
     assert leaving_at("-06:00") == time("2027-11-07T01:30:00", "UTC-6")
     # An hour later the clocks show each time once, and one time alone gives no offset.
-    when = {"id": "bus-time", "option": "bus", "starts_at": f"2027-11-07T02:30:00-06:00{CHICAGO}"}
+    when = {
+        "id": "bus-time",
+        "option": "bus",
+        "starts_at": f"2027-11-07T02:30:00-06:00{CHICAGO}",
+        "at": FOUND,
+    }
     file = trip(["alex"], ["hotel"], [stays("bus", "hotel")], [when], [])
     sent = sent_for(file, Report(Answer.UNDETERMINED))
     assert sent["options"][0]["start"] == time("2027-11-07T02:30:00")
@@ -1723,6 +1738,7 @@ def test_an_offset_is_written_as_the_report_writes_it() -> None:
         "id": "stay-time",
         "option": "stay",
         "starts_at": "1985-12-31T23:00:00+05:30[Asia/Kathmandu]",
+        "at": FOUND,
     }
     file = trip(["alex"], ["hotel"], [stays("stay", "hotel")], [when, lasts("stay", "PT2H")], [])
     start = instant(when["starts_at"])
@@ -1740,7 +1756,7 @@ def alone(*stays_of_alex: tuple[str, int | None]) -> Trip:
 
     The first stay's time is the first in the FILE, so its time zone is the one of the report.
     """
-    when = {"id": "stay-time", "option": "stay", "starts_at": stays_of_alex[0][0]}
+    when = {"id": "stay-time", "option": "stay", "starts_at": stays_of_alex[0][0], "at": FOUND}
     file = trip(["alex"], ["hotel"], [stays("stay", "hotel")], [when], [])
     plan = tuple(
         Step(
@@ -2148,7 +2164,7 @@ def test_a_page_is_sent_two_months_at_most_and_is_told_where_the_trip_ends() -> 
 def test_a_trip_with_a_time_that_cannot_be_written_cannot_be_drawn() -> None:
     """The page is told that there is nothing to draw, never a time that is not the TRIP's."""
     last = "9999-12-31T23:59:59+00:00[UTC]"
-    when = {"id": "fireworks-time", "option": "fireworks", "starts_at": last}
+    when = {"id": "fireworks-time", "option": "fireworks", "starts_at": last, "at": FOUND}
     file = trip(
         ["alex"],
         ["pier"],

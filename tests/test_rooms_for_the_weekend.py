@@ -16,6 +16,7 @@ from agloe import reference
 from agloe.answers import Answer, Report
 from agloe.file import File, Offer
 from tests.stories import (
+    FOUND,
     Document,
     at,
     budget,
@@ -46,7 +47,7 @@ def rooms(
         "holds": holds,
         "prices": [{"amount": amount, "currency": currency}],
     }
-    return {"id": id, "offer": offered}
+    return {"id": id, "offer": offered, "at": FOUND}
 
 
 def sharing(id: str, *persons: str, never: Sequence[str] = ()) -> Document:
@@ -74,8 +75,8 @@ def weekend(
     facts: list[Document] = []
     for day, night in enumerate(nights, start=14):
         facts += [
-            {"id": f"{night}-time", "option": night, "starts_at": at(22, 0, day)},
-            {"id": f"{night}-length", "option": night, "duration": "PT9H"},
+            {"id": f"{night}-time", "option": night, "starts_at": at(22, 0, day), "at": FOUND},
+            {"id": f"{night}-length", "option": night, "duration": "PT9H", "at": FOUND},
             needs_right(night),
         ]
     facts += offers
