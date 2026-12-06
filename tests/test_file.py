@@ -1,12 +1,29 @@
 """A FILE that does not follow the format is refused, with the place and the reason."""
 
+import copy
 import json
+import random
 import re
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Protocol, cast
 
 import pytest
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import ValidationError
 
-from agloe.file import Complete, FileError, Satisfies, Want, instant, length, load, read
+from agloe.file import (
+    Complete,
+    FileError,
+    Satisfies,
+    Want,
+    _validator,  # pyright: ignore[reportPrivateUsage]
+    instant,
+    length,
+    load,
+    read,
+    the_schema,
+)
 from tests.stories import (
     Document,
     at,
@@ -666,3 +683,61 @@ def test_a_complete_fact_of_the_wrong_shape_is_refused_and_never_crashes(whole: 
     document = trip_with_nothing()
     document["facts"] = [{"id": "x", "complete": whole}]
     assert problems(document).startswith("/facts/0")
+
+
+def test_the_format_finds_the_errors_that_json_schema_finds() -> None:
+    """The reader's check against the schema passes over shapes whose fields cannot fit. It
+    must find exactly what JSON Schema 2020-12 finds, in the same order: here for every
+    example FILE with records changed in ways a writer gets wrong."""
+    schema = json.loads(the_schema())
+    plain = cast("_Checks", Draft202012Validator(schema))
+    quick = _validator(schema, schema["$defs"])
+    documents: list[dict[str, object]] = []
+    for path in sorted((ROOT / "examples").rglob("*.json")):
+        written = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(written, dict) and "persons" in written:
+            documents.append(cast("dict[str, object]", written))
+    names = sorted({name for each in documents for name in _field_names_in(each)})
+    wrong: list[object] = [None, True, 0, -1, 1.5, "", "x", [], {}, {"id": "z"}]
+    refused = 0
+    for number, document in enumerate(documents):
+        chance = random.Random(number)
+        twin = copy.deepcopy(document)
+        for _ in range(3):
+            part = chance.choice(["options", "ways", "wants", "facts", "decisions"])
+            records = cast("list[object]", twin.get(part) or [])
+            record = chance.choice(records) if records else None
+            if not isinstance(record, dict) or not record:
+                continue
+            fields = cast("dict[str, object]", record)
+            how = chance.randrange(4)
+            if how == 0:
+                del fields[chance.choice(sorted(fields))]
+            elif how == 1:
+                fields[chance.choice(names)] = chance.choice(wrong)
+            elif how == 2:
+                fields[chance.choice(sorted(fields))] = chance.choice(wrong)
+            else:
+                fields[chance.choice(names)] = fields.pop(chance.choice(sorted(fields)))
+        found = [(list(each.absolute_path), each.message) for each in quick.iter_errors(twin)]
+        assert found == [
+            (list(each.absolute_path), each.message) for each in plain.iter_errors(twin)
+        ]
+        refused += bool(found)
+    assert len(documents) > 100 and refused > 100
+
+
+class _Checks(Protocol):
+    def iter_errors(self, instance: object) -> Iterable[ValidationError]: ...
+
+
+def _field_names_in(value: object) -> set[str]:
+    """Every name of a field anywhere in a JSON value."""
+    if isinstance(value, dict):
+        fields = cast("dict[str, object]", value)
+        return set(fields).union(*(_field_names_in(inside) for inside in fields.values()))
+    if isinstance(value, list):
+        return set[str]().union(
+            *(_field_names_in(inside) for inside in cast("list[object]", value))
+        )
+    return set()
