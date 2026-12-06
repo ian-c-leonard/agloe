@@ -35,8 +35,8 @@
         { "id": "flight-tickets", "booking": { "options": ["flight"], "covers": ["alex", "sam"] } }
       ],
       "decisions": [
-        { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"] },
-        { "id": "lock-flight", "lock": "flight", "persons": ["alex", "sam"] }
+        { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T14:05:00-05:00[America/Chicago]" },
+        { "id": "lock-flight", "lock": "flight", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T14:10:00-05:00[America/Chicago]" }
       ]
     }
   ],
@@ -102,7 +102,7 @@
     },
     "decisions": {
       "type": "array",
-      "description": "The DECISIONs, in the order in which they are made: a new one goes after those already there. Where a PERSON's rankings and choices do not fit together, a later one outranks an earlier one.",
+      "description": "The DECISIONs. Each one says who made it, `by`, a PERSON of the FILE, and when they made it, `at`. A new one goes after those already there. Of two DECISIONs, the later is the one made at the later time, and of two made at one instant, the one that comes later in this list. Where a PERSON's rankings and choices do not fit together, a later one outranks an earlier one.",
       "items": {
         "oneOf": [
           { "$ref": "#/$defs/lock" },
@@ -1236,10 +1236,12 @@
       "description": "A DECISION: when the TRIP starts. Nothing in an ITINERARY starts before this time.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "trip_starts_at"],
+      "required": ["id", "trip_starts_at", "by", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "trip_starts_at": { "$ref": "#/$defs/time" }
+        "trip_starts_at": { "$ref": "#/$defs/time" },
+        "by": { "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/time" }
       }
     },
     "trip_end": {
@@ -1247,10 +1249,12 @@
       "description": "A DECISION: when the TRIP ends. Nothing in an ITINERARY ends after this time.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "trip_ends_at"],
+      "required": ["id", "trip_ends_at", "by", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "trip_ends_at": { "$ref": "#/$defs/time" }
+        "trip_ends_at": { "$ref": "#/$defs/time" },
+        "by": { "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/time" }
       }
     },
     "cap": {
@@ -1258,11 +1262,13 @@
       "description": "A DECISION: a cap on what the TRIP spends from one BUDGET in one currency, with what is already paid.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "budget", "spend_at_most"],
+      "required": ["id", "budget", "spend_at_most", "by", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "budget": { "$ref": "#/$defs/id" },
-        "spend_at_most": { "$ref": "#/$defs/money" }
+        "spend_at_most": { "$ref": "#/$defs/money" },
+        "by": { "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/time" }
       }
     },
     "undoing": {
@@ -1270,11 +1276,13 @@
       "description": "A DECISION: it undoes another DECISION of the FILE, which stays in the FILE. The COMPILER reads the FILE as if the DECISION that is undone had never been made. `undoes` names a LOCK, a time at which the TRIP starts or ends, a cap, a ranking, a choice or a DECISION to go ahead without a PERSON's input. `why` is the reason, in words: a DECISION that undoes a LOCK states it. A FILE undoes a DECISION at most once.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "undoes"],
+      "required": ["id", "undoes", "by", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "undoes": { "$ref": "#/$defs/id" },
-        "why": { "$ref": "#/$defs/name" }
+        "why": { "$ref": "#/$defs/name" },
+        "by": { "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/time" }
       }
     },
     "ranking": {
@@ -1282,7 +1290,7 @@
       "description": "A DECISION: how one PERSON ranks the WANTs they hold, most important first. Each place in `ranking` holds one WANT, or several that weigh the same for the PERSON. It lists each WANT at most once, and only WANTs that the PERSON holds as a must, a must-not, a like or a dislike. It need not list all of them. A FILE holds at most one ranking for a PERSON. The COMPILER never reads it: the OPTIMIZER weighs the PERSON's WANTs by it, unless no set of weights agrees with it and the PERSON's later choices. Then the OPTIMIZER sets it aside, and its report says so.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "person", "ranking"],
+      "required": ["id", "person", "ranking", "by", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "person": { "$ref": "#/$defs/id" },
@@ -1297,12 +1305,14 @@
             "uniqueItems": true,
             "items": { "$ref": "#/$defs/id" }
           }
-        }
+        },
+        "by": { "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/time" }
       }
     },
     "going_ahead": {
       "title": "GoingAhead",
-      "description": "A DECISION: the PERSON `by` decides at the time `at` that the TRIP goes ahead without input that another PERSON, `going_ahead_without`, has not given. `unranked` names the WANTs that they held and had not ranked: the TRIP goes ahead without their ranking of them. Without `unranked`, they held no WANT: the TRIP goes ahead without their saying what they want. A FILE holds at most one such DECISION for a PERSON. The COMPILER never reads it, and it changes no ranking: the OPTIMIZER's report lists these gaps as gone ahead without, not as open, for as long as they last. A gap that it does not name is open, and anything the PERSON says counts as soon as it is in the FILE.",
+      "description": "A DECISION: the TRIP goes ahead without input that a PERSON, `going_ahead_without`, has not given. Another PERSON makes it. `unranked` names the WANTs that they held and had not ranked: the TRIP goes ahead without their ranking of them. Without `unranked`, they held no WANT: the TRIP goes ahead without their saying what they want. A FILE holds at most one such DECISION for a PERSON. The COMPILER never reads it, and it changes no ranking: the OPTIMIZER's report lists these gaps as gone ahead without, not as open, for as long as they last. A gap that it does not name is open, and anything the PERSON says counts as soon as it is in the FILE.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "going_ahead_without", "by", "at"],
@@ -1324,12 +1334,14 @@
       "description": "A DECISION: which of two plans one PERSON chose, for themselves alone. `chose` is the plan they chose and `over` the plan they chose it over. The two plans name different OPTIONs, or the same OPTIONs and deliver differently: they keep different likes about the whole ITINERARY, or spend differently. A FILE holds at most one choice of a PERSON between the same two sets of OPTIONs, and between two plans with the same OPTIONs at most one between the same two sets of what they delivered. The COMPILER never reads it: the OPTIMIZER weighs the PERSON's WANTs by it, unless no set of weights agrees with it and the PERSON's later rankings and choices. Then the OPTIMIZER sets it aside, and its report says so.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "person", "chose", "over"],
+      "required": ["id", "person", "chose", "over", "by", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "person": { "$ref": "#/$defs/id" },
         "chose": { "$ref": "#/$defs/plan_seen" },
-        "over": { "$ref": "#/$defs/plan_seen" }
+        "over": { "$ref": "#/$defs/plan_seen" },
+        "by": { "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/time" }
       }
     },
     "plan_seen": {
@@ -1398,7 +1410,7 @@
       "description": "A LOCK: the TRIP includes this OPTION, and these PERSONs take part.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "lock", "persons"],
+      "required": ["id", "lock", "persons", "by", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "lock": { "$ref": "#/$defs/id" },
@@ -1407,7 +1419,9 @@
           "minItems": 1,
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/id" }
-        }
+        },
+        "by": { "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/time" }
       }
     }
   }

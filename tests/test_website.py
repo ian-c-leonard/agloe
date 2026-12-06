@@ -56,6 +56,7 @@ from agloe import answers, compiler, reference
 from agloe import report as reports_in
 from agloe.file import FileError, load, parse, read
 from agloe.reference import Constraint, best_case, worst_case
+from tests.stories import made
 
 ROOT = Path(__file__).parent.parent
 PAGES = ROOT / "pages"
@@ -875,7 +876,7 @@ def test_the_two_plans_work_and_score_as_the_page_says() -> None:
     second: dict[str, list[str]] = json.loads(other.group(1))
     locked = json.loads(json.dumps(document))
     locked["decisions"] = [
-        {"id": f"lock-{option}", "lock": option, "persons": persons}
+        made({"id": f"lock-{option}", "lock": option, "persons": persons}, persons[0])
         for option, persons in second.items()
     ]
     with_locks = load(locked)

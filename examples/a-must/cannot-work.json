@@ -36,6 +36,6 @@
     { "id": "every-deep-dish-place", "complete": { "satisfies": "deep-dish" } }
   ],
   "decisions": [
-    { "id": "lock-show", "lock": "blues-show", "persons": ["alex"] }
+    { "id": "lock-show", "lock": "blues-show", "persons": ["alex"], "by": "alex", "at": "2027-05-07T19:05:00-05:00[America/Chicago]" }
   ]
 }

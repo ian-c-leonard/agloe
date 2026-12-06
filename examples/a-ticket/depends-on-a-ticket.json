@@ -35,8 +35,8 @@
     { "id": "walk-from-museum-length", "way": "walk-from-museum", "duration": "PT5M" }
   ],
   "decisions": [
-    { "id": "lock-skydeck", "lock": "skydeck", "persons": ["alex", "sam"] },
-    { "id": "lock-gallery-talk", "lock": "gallery-talk", "persons": ["jo"] },
-    { "id": "lock-lunch", "lock": "lunch", "persons": ["alex", "sam", "jo"] }
+    { "id": "lock-skydeck", "lock": "skydeck", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T10:05:00-05:00[America/Chicago]" },
+    { "id": "lock-gallery-talk", "lock": "gallery-talk", "persons": ["jo"], "by": "jo", "at": "2027-05-08T10:10:00-05:00[America/Chicago]" },
+    { "id": "lock-lunch", "lock": "lunch", "persons": ["alex", "sam", "jo"], "by": "alex", "at": "2027-05-08T10:15:00-05:00[America/Chicago]" }
   ]
 }

@@ -20,6 +20,7 @@ from tests.stories import (
     every,
     lasts,
     lock,
+    made,
     must,
     ranks,
     satisfies,
@@ -161,13 +162,13 @@ def test_the_decisions_of_a_fix_make_its_plan_work() -> None:
             dict[str, Any],
             optimizer_report.as_json(file, compiler.check(file), Repair((fix,), Answer.FEASIBLE)),
         )
-        made = shape["repair"]["fixes"][0]["decisions"]
+        suggested = shape["repair"]["fixes"][0]["decisions"]
         decisions = list(document["decisions"])
-        for count, decision in enumerate(made):
+        for count, decision in enumerate(suggested):
             written = {"id": f"fix-{number}-{count}", **decision}
             if "undoes" in written:
                 written["why"] = "The visit runs until noon"
-            decisions.append(written)
+            decisions.append(made(written, document["persons"][0]["id"]))
         mended = load({**document, "decisions": decisions})
         ranked = compiler.rank(mended, 1)
         assert ranked is not None

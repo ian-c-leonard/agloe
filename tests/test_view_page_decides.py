@@ -15,7 +15,7 @@ import pytest
 
 from agloe.view.serve import BUSY, CHANGED, NO_REQUEST, STOPPED
 from agloe.view.write import NO_REASON, NOT_A_LINE, NOT_BACK, Refused, with_the_decision
-from tests.test_view_write import a_file
+from tests.test_view_write import ONE_LOCK, a_file
 
 type Answer = tuple[int | None, object]
 
@@ -29,7 +29,7 @@ CANNOT_TELL = (
     "The view did not answer as expected. The page cannot tell whether the DECISION was"
     " written. If the page stays as it is, load it again."
 )
-THE_FILE = a_file('[{ "id": "lock-a", "lock": "visit", "persons": ["sam"] }]')
+THE_FILE = a_file(ONE_LOCK)
 
 
 def the_page(
@@ -56,7 +56,7 @@ def the_page(
 def the_view_says(why: str) -> str | None:
     """The problem that the view has with this reason for taking a LOCK back, or None."""
     try:
-        with_the_decision(THE_FILE, {"undoes": "lock-a", "why": why})
+        with_the_decision(THE_FILE, {"undoes": "lock-a", "why": why, "by": "alex"}, 0)
     except Refused as refused:
         (problem,) = refused.problems
         return problem

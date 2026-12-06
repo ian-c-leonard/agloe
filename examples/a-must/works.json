@@ -37,6 +37,6 @@
     { "id": "walk-to-club-length", "way": "walk-to-club", "duration": "PT15M" }
   ],
   "decisions": [
-    { "id": "lock-show", "lock": "blues-show", "persons": ["alex"] }
+    { "id": "lock-show", "lock": "blues-show", "persons": ["alex"], "by": "alex", "at": "2027-05-07T19:05:00-05:00[America/Chicago]" }
   ]
 }

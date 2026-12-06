@@ -30,7 +30,7 @@
     { "id": "flight-tickets", "booking": { "options": ["flight"], "covers": ["alex", "sam"] } }
   ],
   "decisions": [
-    { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"] },
-    { "id": "lock-flight", "lock": "flight", "persons": ["alex", "sam"] }
+    { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T14:05:00-05:00[America/Chicago]" },
+    { "id": "lock-flight", "lock": "flight", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T14:10:00-05:00[America/Chicago]" }
   ]
 }

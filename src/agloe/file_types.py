@@ -463,23 +463,31 @@ class CompleteTransfers(TypedDict):
 class TripStart(TypedDict):
     id: Id
     trip_starts_at: Time
+    by: Id
+    at: Time
 
 
 class TripEnd(TypedDict):
     id: Id
     trip_ends_at: Time
+    by: Id
+    at: Time
 
 
 class Cap(TypedDict):
     id: Id
     budget: Id
     spend_at_most: Money
+    by: Id
+    at: Time
 
 
 class Undoing(TypedDict):
     id: Id
     undoes: Id
     why: NotRequired[Name]
+    by: Id
+    at: Time
 
 
 type Rank = list[Id]
@@ -489,6 +497,8 @@ class Ranking(TypedDict):
     id: Id
     person: Id
     ranking: list[Rank]
+    by: Id
+    at: Time
 
 
 class GoingAhead(TypedDict):
@@ -525,6 +535,8 @@ class Lock(TypedDict):
     id: Id
     lock: Id
     persons: list[Id]
+    by: Id
+    at: Time
 
 
 EachDay = TypedDict(
@@ -561,6 +573,8 @@ class Choice(TypedDict):
     person: Id
     chose: PlanSeen
     over: PlanSeen
+    by: Id
+    at: Time
 
 
 class Want(TypedDict):

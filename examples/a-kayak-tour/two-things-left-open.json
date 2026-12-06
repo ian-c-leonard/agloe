@@ -24,6 +24,6 @@
     { "id": "sam-swims", "person": "sam", "capability": "swimming", "has": true }
   ],
   "decisions": [
-    { "id": "lock-kayak-tour", "lock": "kayak-tour", "persons": ["alex", "sam", "jo"] }
+    { "id": "lock-kayak-tour", "lock": "kayak-tour", "persons": ["alex", "sam", "jo"], "by": "alex", "at": "2027-07-11T15:05:00-05:00[America/Chicago]" }
   ]
 }

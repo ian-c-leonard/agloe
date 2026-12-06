@@ -53,9 +53,9 @@
     { "id": "walk-length", "way": "walk", "duration": "PT10M" }
   ],
   "decisions": [
-    { "id": "lock-art", "lock": "art", "persons": ["alex", "sam"] },
-    { "id": "lock-field", "lock": "field", "persons": ["alex", "sam"] },
-    { "id": "lock-adler", "lock": "adler", "persons": ["alex"] },
-    { "id": "lock-boat", "lock": "boat", "persons": ["sam"] }
+    { "id": "lock-art", "lock": "art", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T10:05:00-05:00[America/Chicago]" },
+    { "id": "lock-field", "lock": "field", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T10:10:00-05:00[America/Chicago]" },
+    { "id": "lock-adler", "lock": "adler", "persons": ["alex"], "by": "alex", "at": "2027-05-08T10:15:00-05:00[America/Chicago]" },
+    { "id": "lock-boat", "lock": "boat", "persons": ["sam"], "by": "sam", "at": "2027-05-08T10:20:00-05:00[America/Chicago]" }
   ]
 }

@@ -99,7 +99,7 @@ def test_a_ranking_ranks_the_wants_that_a_person_holds() -> None:
 
 def test_a_ranking_names_a_person_and_wants_of_the_file() -> None:
     wants = (SAM_LIKES_IT, SAM_DISLIKES_FOOD)
-    assert refused(*wants, decisions=(ranks("jo", "museum"),)) == (
+    assert refused(*wants, decisions=({**ranks("jo", "museum"), "by": "alex"},)) == (
         "/decisions/0: jo is not a PERSON in this FILE",
     )
     assert refused(*wants, decisions=(ranks("sam", "nothing"),)) == (

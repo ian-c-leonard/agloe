@@ -21,18 +21,28 @@ from typing import Any
 
 import pytest
 
+from agloe.file import instant
 from agloe.view import View, serve
 from agloe.view.write import NEITHER, NO_REASON, Damaged, with_the_decision
 from tests.stories import EXAMPLES
 from tests.test_view import Sent, asked, kinds, port_of, put, serving
 
 STORY = EXAMPLES / "flight-home"
-# Nobody has decided that Alex and Sam take the train.
-LOCK: dict[str, Any] = {"lock": "blue-line", "persons": ["alex", "sam"]}
+# Nobody has decided that Alex and Sam take the train. Alex decides it on the page.
+LOCK: dict[str, Any] = {"lock": "blue-line", "persons": ["alex", "sam"], "by": "alex"}
+# When the view's clock says that the page's DECISIONs are made, in these tests.
+AT = "2027-05-10T12:00:00-05:00[America/Chicago]"
+NOW = instant(AT)
 CHANGED = {"problems": ["the FILE is no longer as the page shows it"]}
 NO_REQUEST = {"problems": ["this is no request to add a DECISION"]}
 
 type Said = dict[str, Any]
+
+
+@pytest.fixture(autouse=True)
+def a_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The view's clock says the same time in every test."""
+    monkeypatch.setattr(serve, "now", lambda: NOW)
 
 
 def a_trip(tmp_path: Path, name: str = "works") -> Path:
@@ -130,9 +140,10 @@ def test_the_view_adds_a_lock_that_its_page_sends(tmp_path: Path) -> None:
         assert headers["X-Content-Type-Options"] == "nosniff"
         assert headers["Cross-Origin-Resource-Policy"] == "same-origin"
         # The FILE is the FILE as it was with that one record more, and nothing is beside it.
-        after, given = with_the_decision(before, LOCK)
+        after, given = with_the_decision(before, LOCK, NOW)
         assert (path.read_bytes(), given) == (after, "lock-blue-line")
-        assert json.loads(after)["decisions"][-1] == {"id": "lock-blue-line", **LOCK}
+        # It says who made it, and when: the time of the view's clock.
+        assert json.loads(after)["decisions"][-1] == {"id": "lock-blue-line", **LOCK, "at": AT}
         assert beside(path) == ["trip.json"]
         # The view sees the change as it sees every change, and the COMPILER checks the new FILE.
         second = page.until("report")[-1]
@@ -148,12 +159,14 @@ def test_the_view_adds_a_decision_that_undoes_another(tmp_path: Path) -> None:
         page = Sent(view)
         page.until("report")
         why = "The museum is closed on Saturday — we go on Sunday."
-        status, said = decided(view, 1, {"undoes": "lock-visit", "why": why})
+        status, said = decided(view, 1, {"undoes": "lock-visit", "why": why, "by": "alex"})
         assert (status, said) == (200, {"id": "undo-lock-visit"})
         assert json.loads(path.read_bytes())["decisions"][-1] == {
             "id": "undo-lock-visit",
             "undoes": "lock-visit",
             "why": why,
+            "by": "alex",
+            "at": AT,
         }
         report = page.until("report")[-1]
         assert report["revision"] == 2
@@ -178,9 +191,9 @@ def test_a_decision_for_another_state_of_the_file_is_not_written(
     made = serve.with_the_decision
     readied: list[object] = []
 
-    def and_counted(content: bytes, sent: object) -> tuple[bytes, str]:
+    def and_counted(content: bytes, sent: object, now: int) -> tuple[bytes, str]:
         readied.append(sent)
-        return made(content, sent)
+        return made(content, sent, now)
 
     monkeypatch.setattr(serve, "with_the_decision", and_counted)
     try:
@@ -214,14 +227,16 @@ def test_a_decision_for_another_state_of_the_file_is_not_written(
         path.write_bytes(before)
         view.seen = before
         assert view.decide(view.id, 3, LOCK) == (200, {"id": "lock-blue-line"})
-        assert path.read_bytes() == with_the_decision(before, LOCK)[0]
+        assert path.read_bytes() == with_the_decision(before, LOCK, NOW)[0]
         # A view that is closed writes nothing, and says that it has stopped.
         looked(view, path, 3)
         again = path.read_bytes()
         view.close()
         stopped = {"problems": ["the view has stopped"]}
         ready = len(readied)
-        assert view.decide(view.id, 3, {"undoes": "lock-blue-line", "why": "A slip."}) == (
+        assert view.decide(
+            view.id, 3, {"undoes": "lock-blue-line", "why": "A slip.", "by": "alex"}
+        ) == (
             503,
             stopped,
         )
@@ -267,8 +282,8 @@ def test_an_edit_that_somebody_makes_while_the_view_works_is_not_lost(
     assert theirs != before
     made = serve.with_the_decision
 
-    def and_meanwhile(content: bytes, sent: object) -> tuple[bytes, str]:
-        new = made(content, sent)
+    def and_meanwhile(content: bytes, sent: object, now: int) -> tuple[bytes, str]:
+        new = made(content, sent, now)
         put(path, theirs)
         return new
 
@@ -293,8 +308,8 @@ def test_a_view_that_stops_while_it_works_writes_nothing_and_says_so(
     with serving(path) as view:
         Sent(view).until("report")
 
-        def and_closed(content: bytes, sent: object) -> tuple[bytes, str]:
-            new = made(content, sent)
+        def and_closed(content: bytes, sent: object, now: int) -> tuple[bytes, str]:
+            new = made(content, sent, now)
             view.close()
             return new
 
@@ -344,9 +359,12 @@ def test_a_view_that_stops_waits_for_a_write_that_is_under_way(
         assert not closing.is_alive()
         assert answers == [(200, {"id": "lock-blue-line"})]
         after = path.read_bytes()
-        assert after == with_the_decision(before, LOCK)[0]
+        assert after == with_the_decision(before, LOCK, NOW)[0]
         # The view has stopped: a second DECISION is not written.
-        assert view.decide(view.id, 1, {"undoes": "lock-visit", "why": "A slip."})[0] == 503
+        assert (
+            view.decide(view.id, 1, {"undoes": "lock-visit", "why": "A slip.", "by": "alex"})[0]
+            == 503
+        )
         assert path.read_bytes() == after
 
 
@@ -468,8 +486,8 @@ def test_a_decision_goes_into_the_file_that_the_name_leads_to(
     path.symlink_to(first)
     made = serve.with_the_decision
 
-    def and_led_elsewhere(content: bytes, sent: object) -> tuple[bytes, str]:
-        new = made(content, sent)
+    def and_led_elsewhere(content: bytes, sent: object, now: int) -> tuple[bytes, str]:
+        new = made(content, sent, now)
         led_to(path, second)
         return new
 
@@ -478,13 +496,13 @@ def test_a_decision_goes_into_the_file_that_the_name_leads_to(
         Sent(view).until("report")
         assert decided(view, 1, LOCK) == (200, {"id": "lock-blue-line"})
         assert first.read_bytes() == before
-        assert second.read_bytes() == with_the_decision(before, LOCK)[0]
+        assert second.read_bytes() == with_the_decision(before, LOCK, NOW)[0]
         monkeypatch.undo()
 
         # A file with other content takes the name: that is another state, and no DECISION
         # for the state that the page shows is written into it.
-        def and_led_back(content: bytes, sent: object) -> tuple[bytes, str]:
-            new = made(content, sent)
+        def and_led_back(content: bytes, sent: object, now: int) -> tuple[bytes, str]:
+            new = made(content, sent, now)
             led_to(path, first)
             return new
 
@@ -492,10 +510,10 @@ def test_a_decision_goes_into_the_file_that_the_name_leads_to(
         page = Sent(view)
         while page.until("report")[-1]["revision"] != 2:
             pass  # the view has not looked at the FILE again yet
-        undoing = {"undoes": "lock-blue-line", "why": "A slip."}
+        undoing = {"undoes": "lock-blue-line", "why": "A slip.", "by": "alex"}
         assert decided(view, 2, undoing) == (409, CHANGED)
         assert first.read_bytes() == before
-        assert second.read_bytes() == with_the_decision(before, LOCK)[0]
+        assert second.read_bytes() == with_the_decision(before, LOCK, NOW)[0]
 
 
 def test_a_write_that_could_not_be_undone_is_not_answered_as_nothing_written(
@@ -525,10 +543,10 @@ def test_a_decision_that_takes_a_while_does_not_hold_the_pages_up(
     making, go_on = threading.Event(), threading.Event()
     made = serve.with_the_decision
 
-    def slowly(content: bytes, sent: object) -> tuple[bytes, str]:
+    def slowly(content: bytes, sent: object, now: int) -> tuple[bytes, str]:
         making.set()
         assert go_on.wait(20)
-        return made(content, sent)
+        return made(content, sent, now)
 
     monkeypatch.setattr(serve, "with_the_decision", slowly)
     with serving(path) as view:
@@ -537,7 +555,7 @@ def test_a_decision_that_takes_a_while_does_not_hold_the_pages_up(
         answers: dict[str, tuple[int, Said | None]] = {}
 
         def sends(who: str, persons: list[str]) -> threading.Thread:
-            request = {"lock": "blue-line", "persons": persons}
+            request = {"lock": "blue-line", "persons": persons, "by": "alex"}
             thread = threading.Thread(
                 target=lambda: answers.update({who: decided(view, 1, request)})
             )
@@ -570,17 +588,19 @@ def test_the_view_writes_only_what_the_format_takes(tmp_path: Path) -> None:
     with serving(path) as view:
         Sent(view).until("report")
         # What the reader refuses, in the reader's words.
-        status, said = decided(view, 1, {"lock": "dinner", "persons": ["alex"]})
+        status, said = decided(view, 1, {"lock": "dinner", "persons": ["alex"], "by": "alex"})
         assert status == 422 and said is not None
         assert said["problems"] == ["/decisions/2: dinner is not an OPTION in this FILE"]
         # A reason that shows nothing: the view says what to do.
-        blank = {"undoes": "lock-visit", "why": chr(0x200B)}
+        blank = {"undoes": "lock-visit", "why": chr(0x200B), "by": "alex"}
         assert decided(view, 1, blank) == (400, {"problems": [NO_REASON]})
         # What is no LOCK and no DECISION that undoes another: a FACT, a time of the TRIP.
         for other in (
             {"option": "blue-line", "duration": "PT45M"},
             {"trip_starts_at": "2027-05-15T09:00:00-05:00[America/Chicago]"},
-            {"lock": "blue-line", "persons": ["alex"], "id": "mine"},
+            {"lock": "blue-line", "persons": ["alex"], "by": "alex", "id": "mine"},
+            # A LOCK that does not say who makes it.
+            {"lock": "blue-line", "persons": ["alex"]},
             "lock-blue-line",
             None,
         ):
@@ -811,9 +831,9 @@ def test_the_view_has_a_few_requests_in_hand_at_a_time_and_no_more(
         answer = serve._Asked._answer  # pyright: ignore[reportPrivateUsage]
         free: list[tuple[str, bool]] = []
 
-        def and_looks(content: bytes, sent: object) -> tuple[bytes, str]:
+        def and_looks(content: bytes, sent: object, now: int) -> tuple[bytes, str]:
             free.append(("making", view.in_hand.acquire(blocking=False)))
-            return made(content, sent)
+            return made(content, sent, now)
 
         def and_looks_too(self: Any, status: int, said: dict[str, object]) -> None:
             free.append(("answering", view.in_hand.acquire(blocking=False)))
@@ -821,7 +841,7 @@ def test_the_view_has_a_few_requests_in_hand_at_a_time_and_no_more(
 
         monkeypatch.setattr(serve, "with_the_decision", and_looks)
         monkeypatch.setattr(serve._Asked, "_answer", and_looks_too)  # pyright: ignore[reportPrivateUsage]
-        assert decided(view, 1, {"lock": "dinner", "persons": ["alex"]})[0] == 422
+        assert decided(view, 1, {"lock": "dinner", "persons": ["alex"], "by": "alex"})[0] == 422
         # The view lets go of a request just after it has sent the answer, so the answer
         # can come before the place is free again.
         until_free(view)
@@ -1001,7 +1021,7 @@ def test_the_file_stays_the_same_file_with_all_that_belongs_to_it(tmp_path: Path
     with serving(path) as view:
         Sent(view).until("report")
         assert decided(view, 1, LOCK) == (200, {"id": "lock-blue-line"})
-    after = with_the_decision(before, LOCK)[0]
+    after = with_the_decision(before, LOCK, NOW)[0]
     assert (path.read_bytes(), (tmp_path / "copy.json").read_bytes()) == (after, after)
     now = path.stat()
     assert (now.st_dev, now.st_ino, now.st_mode, now.st_uid, now.st_gid, now.st_nlink) == (

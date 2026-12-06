@@ -41,8 +41,8 @@
     { "id": "every-place-for-the-car", "complete": { "rights_to": "ferry", "for_object": "car", "offers": ["car-deck"] } }
   ],
   "decisions": [
-    { "id": "lock-ferry", "lock": "ferry", "persons": ["alex", "sam"] },
-    { "id": "lock-drive", "lock": "drive", "persons": ["alex", "sam"] },
-    { "id": "trip-money-cap", "budget": "trip-money", "spend_at_most": { "amount": "125.00", "currency": "USD" } }
+    { "id": "lock-ferry", "lock": "ferry", "persons": ["alex", "sam"], "by": "alex", "at": "2027-07-11T06:05:00-05:00[America/Chicago]" },
+    { "id": "lock-drive", "lock": "drive", "persons": ["alex", "sam"], "by": "alex", "at": "2027-07-11T06:10:00-05:00[America/Chicago]" },
+    { "id": "trip-money-cap", "budget": "trip-money", "spend_at_most": { "amount": "125.00", "currency": "USD" }, "by": "alex", "at": "2027-07-11T06:15:00-05:00[America/Chicago]" }
   ]
 }

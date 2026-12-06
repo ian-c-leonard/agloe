@@ -18,7 +18,17 @@ from agloe.answers import Answer, Report
 from agloe.file import File, read
 from agloe.reference import Step
 from agloe.view.trip import shown
-from tests.stories import EXAMPLES, before_ways_left, lock, moves, seconds, starts_at, stays, trip
+from tests.stories import (
+    EXAMPLES,
+    before_ways_left,
+    lock,
+    made,
+    moves,
+    seconds,
+    starts_at,
+    stays,
+    trip,
+)
 from tests.test_view_calendar import in_words, parts, sent_for
 
 FILES = sorted(
@@ -297,9 +307,7 @@ def test_a_plan_that_holds_however_long_things_take_warns_of_nothing(tmp_path: P
 
     def decided(document: dict[str, Any]) -> None:
         later_bag_drop(document)
-        document["decisions"].append(
-            {"id": "lock-train", "lock": "blue-line", "persons": ["alex", "sam"]}
-        )
+        document["decisions"].append(lock("blue-line", "alex", "sam"))
 
     listed, _ = changed(tmp_path, "flight-home/works-but-risky", decided)
     assert (listed["says"], listed["groups"]) == (NOTHING, [])
@@ -596,10 +604,10 @@ def test_the_deadlines_of_a_report_are_no_part_of_a_case(tmp_path: Path) -> None
 
 def undo_a_start(document: dict[str, Any]) -> None:
     """The FILE gets a time for the start of the TRIP that is undone, with the reason."""
-    document["decisions"] += [
-        {"id": "early-start", "trip_starts_at": "2027-05-10T08:00:00-05:00[America/Chicago]"},
-        {"id": "start-later", "undoes": "early-start", "why": "Nobody is up that early."},
-    ]
+    early = {"id": "early-start", "trip_starts_at": "2027-05-10T08:00:00-05:00[America/Chicago]"}
+    later = {"id": "start-later", "undoes": "early-start", "why": "Nobody is up that early."}
+    first = document["persons"][0]["id"]
+    document["decisions"] += [made(early, first), made(later, first)]
 
 
 UNDONE = (

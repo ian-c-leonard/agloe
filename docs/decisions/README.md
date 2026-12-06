@@ -25,3 +25,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0019](0019-an-offer-can-say-when-it-goes-on-sale.md) | An OFFER can say when it goes on sale | Accepted |
 | [0020](0020-a-report-is-written-shorter-only-where-it-says-the-same.md) | A report is written shorter only where it says the same | Accepted |
 | [0021](0021-a-check-can-work-in-several-processes.md) | A check can work in several processes | Accepted |
+| [0022](0022-every-decision-says-who-made-it-and-when.md) | Every DECISION says who made it and when | Accepted |

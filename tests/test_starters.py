@@ -11,7 +11,7 @@ from agloe import compiler, optimizer
 from agloe.cli import main
 from agloe.file import load, read
 from agloe.starters import as_json, fit
-from tests.stories import EXAMPLES, at, must, ranks, starts_from, stays, trip_document
+from tests.stories import EXAMPLES, at, made, must, ranks, starts_from, stays, trip_document
 
 NIGHTS = EXAMPLES / "a-bed-each-night"
 FILES = sorted(
@@ -51,7 +51,7 @@ def added(document: dict[str, Any], zone: str = "America/Chicago") -> dict[str, 
     return {
         **document,
         "wants": [*document["wants"], *wants],
-        "decisions": [*decisions, *rankings],
+        "decisions": [*decisions, *(made(each, each["person"]) for each in rankings)],
     }
 
 

@@ -32,7 +32,7 @@
     { "id": "jo-does-not-drive-manual", "person": "jo", "capability": "drive-manual", "has": false }
   ],
   "decisions": [
-    { "id": "lock-drive-out", "lock": "drive-out", "persons": ["alex"] },
-    { "id": "lock-drive-back", "lock": "drive-back", "persons": ["alex"] }
+    { "id": "lock-drive-out", "lock": "drive-out", "persons": ["alex"], "by": "alex", "at": "2027-07-10T08:05:00-05:00[America/Chicago]" },
+    { "id": "lock-drive-back", "lock": "drive-back", "persons": ["alex"], "by": "alex", "at": "2027-07-10T08:10:00-05:00[America/Chicago]" }
   ]
 }

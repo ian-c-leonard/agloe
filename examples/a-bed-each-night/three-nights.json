@@ -32,8 +32,8 @@
     { "id": "cottage-has-a-bed", "option": "cottage-sunday", "satisfies": { "want": "bed", "degree": 10 } }
   ],
   "decisions": [
-    { "id": "trip-start", "trip_starts_at": "2027-05-14T12:00:00-05:00[America/Chicago]" },
-    { "id": "trip-end", "trip_ends_at": "2027-05-17T14:00:00-05:00[America/Chicago]" },
-    { "id": "jo-ranks", "person": "jo", "ranking": [["bed"]] }
+    { "id": "trip-start", "trip_starts_at": "2027-05-14T12:00:00-05:00[America/Chicago]", "by": "jo", "at": "2027-05-07T12:05:00-05:00[America/Chicago]" },
+    { "id": "trip-end", "trip_ends_at": "2027-05-17T14:00:00-05:00[America/Chicago]", "by": "jo", "at": "2027-05-07T12:10:00-05:00[America/Chicago]" },
+    { "id": "jo-ranks", "person": "jo", "ranking": [["bed"]], "by": "jo", "at": "2027-05-07T12:15:00-05:00[America/Chicago]" }
   ]
 }

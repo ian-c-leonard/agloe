@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from agloe.file import Booking, read
-from tests.stories import EXAMPLES
+from tests.stories import EXAMPLES, made
 from tests.test_view_calendar import drawn, in_words, parts, with_its_report
 
 STORY = EXAMPLES / "a-ticket"
@@ -93,7 +93,9 @@ def test_a_cap_says_what_a_plan_charges_to_it_only_where_the_report_says_so(
     jos = {"id": "jo-money", "name": "Jo's money", "persons": ["jo"], "currencies": ["USD"]}
     content["budgets"].append(jos)
     limit = {"amount": "50.00", "currency": "USD"}
-    content["decisions"].append({"id": "jo-cap", "budget": "jo-money", "spend_at_most": limit})
+    content["decisions"].append(
+        made({"id": "jo-cap", "budget": "jo-money", "spend_at_most": limit}, "jo")
+    )
     path = tmp_path / "trip.json"
     path.write_text(json.dumps(content))
     sent, found, words = in_words(path)

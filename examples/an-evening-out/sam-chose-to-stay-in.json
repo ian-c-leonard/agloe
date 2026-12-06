@@ -38,7 +38,7 @@
     { "id": "every-view", "complete": { "satisfies": "view" } }
   ],
   "decisions": [
-    { "id": "sam-ranks", "person": "sam", "ranking": [["blues"], ["deep-dish"], ["view"]] },
-    { "id": "sam-chose", "person": "sam", "chose": { "options": [], "delivers": [{ "want": "blues", "degree": 0 }] }, "over": { "options": ["blues-bar"], "delivers": [{ "want": "blues", "degree": 9 }] } }
+    { "id": "sam-ranks", "person": "sam", "ranking": [["blues"], ["deep-dish"], ["view"]], "by": "sam", "at": "2027-05-08T19:05:00-05:00[America/Chicago]" },
+    { "id": "sam-chose", "person": "sam", "chose": { "options": [], "delivers": [{ "want": "blues", "degree": 0 }] }, "over": { "options": ["blues-bar"], "delivers": [{ "want": "blues", "degree": 9 }] }, "by": "sam", "at": "2027-05-08T19:10:00-05:00[America/Chicago]" }
   ]
 }

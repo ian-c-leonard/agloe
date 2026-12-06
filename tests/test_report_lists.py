@@ -17,7 +17,7 @@ import pytest
 from agloe import compiler, report
 from agloe.answers import Answer, Report
 from agloe.file import File, load
-from tests.stories import Document, before_ways_left, budget, cap, needs_right, offer
+from tests.stories import Document, before_ways_left, budget, cap, made, needs_right, offer
 from tests.test_cross_check import random_trip
 from tests.test_offers_for_objects import a_trip_with_offers
 from tests.test_offers_that_expire import generated, with_a_cap
@@ -36,7 +36,7 @@ def menus(
         walk_up.add("tavern-is-walk-up")
     document["facts"] = [each for each in document["facts"] if each["id"] not in walk_up]
     document["facts"] += facts
-    document["decisions"] += decisions
+    document["decisions"] += [made(each, document["persons"][0]["id"]) for each in decisions]
     if budgets:
         document["budgets"] = list(budgets)
     return load(document)

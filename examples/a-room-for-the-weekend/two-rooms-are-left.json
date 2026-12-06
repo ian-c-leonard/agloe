@@ -31,7 +31,7 @@
     { "id": "the-weekend", "offer": { "options": ["friday-night", "saturday-night"], "places": 2, "holds": 2, "prices": [{ "amount": "300.00", "currency": "USD" }] } }
   ],
   "decisions": [
-    { "id": "lock-friday", "lock": "friday-night", "persons": ["alex", "sam"] },
-    { "id": "lock-saturday", "lock": "saturday-night", "persons": ["alex", "jo"] }
+    { "id": "lock-friday", "lock": "friday-night", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-07T23:05:00-05:00[America/Chicago]" },
+    { "id": "lock-saturday", "lock": "saturday-night", "persons": ["alex", "jo"], "by": "alex", "at": "2027-05-07T23:10:00-05:00[America/Chicago]" }
   ]
 }

@@ -133,7 +133,7 @@
       "persons": [
         "alex",
         "sam"
-      ]
+      ], "by": "alex", "at": "2027-05-07T19:05:00-05:00[America/Chicago]"
     },
     {
       "id": "lock-steak",
@@ -141,7 +141,7 @@
       "persons": [
         "alex",
         "sam"
-      ]
+      ], "by": "alex", "at": "2027-05-07T19:10:00-05:00[America/Chicago]"
     }
   ]
 }

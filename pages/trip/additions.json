@@ -11,7 +11,7 @@
       { "id": "lunch-is-walk-up", "option": "lunch", "needs_right": false }
     ],
     "decisions": [
-      { "id": "lock-lunch", "lock": "lunch", "persons": ["alex", "sam"] }
+      { "id": "lock-lunch", "lock": "lunch", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T14:15:00-05:00[America/Chicago]" }
     ]
   },
   "coffee": {
@@ -26,7 +26,7 @@
       { "id": "coffee-is-walk-up", "option": "coffee", "needs_right": false }
     ],
     "decisions": [
-      { "id": "lock-coffee", "lock": "coffee", "persons": ["alex", "sam"] }
+      { "id": "lock-coffee", "lock": "coffee", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T14:15:00-05:00[America/Chicago]" }
     ]
   },
   "cab": {

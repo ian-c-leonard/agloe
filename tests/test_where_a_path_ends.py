@@ -40,6 +40,7 @@ from tests.stories import (
     ends_at,
     lasts,
     lock,
+    made,
     moves,
     must,
     must_not,
@@ -101,7 +102,7 @@ def day_out(
         "ways": list(ways),
         "wants": [ends_at("cottage", "alex")] if wants is None else list(wants),
         "facts": [*(fact for fact in facts if fact["id"] not in without), *more],
-        "decisions": [lock("visit", *persons), *decisions],
+        "decisions": [made(each, persons[0]) for each in (lock("visit", *persons), *decisions)],
     }
 
 
@@ -378,7 +379,7 @@ def test_a_person_who_cannot_reach_their_first_option_makes_the_trip_infeasible(
     assert found.missing == ((other_ways("hotel", "museum", None),),)
 
     no_walk["facts"].append(complete("hotel", None))
-    no_walk["decisions"].append(trip_starts(0))
+    no_walk["decisions"].append(made(trip_starts(0), "alex"))
     found = checked(load(no_walk))
     assert found.answer is Answer.INFEASIBLE
     assert found.conflict == (

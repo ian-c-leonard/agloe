@@ -39,6 +39,9 @@ let byKeys = false; // whether the reader last used the keyboard, and not the po
 // it draws. It is null where the page does not draw the FILE as it is now.
 let decides = null;
 let editing = false; // whether the page says "Editing": it offers nothing and sends nothing otherwise
+// The TRIP whose PERSONs the page offers as the one who is deciding. Each DECISION that the
+// page sends says who made it: the PERSON chosen, while the page says "Editing".
+let deciders = null;
 const pending = new Set(); // the views that a DECISION is on its way to
 let toldBy = null; // the view that what the page says of a DECISION is about
 // The OPTION that the last DECISION the page sent is about, with the view it went to. The
@@ -668,7 +671,9 @@ function tell(words, view = null) {
 function offer() {
   const used = decides !== null && spent.get(decides.view) === decides.revision;
   const why =
-    decides === null
+    part("deciding").value === ""
+      ? "Say who is deciding, at the top of the page."
+      : decides === null
       ? state.lost
         ? "The view is not answering. The page sends nothing until it hears the view again."
         : "The page does not show the FILE as it is now."
@@ -694,7 +699,7 @@ function offer() {
  * the page offers nothing more for this state.
  */
 async function send(decision, option) {
-  if (!editing || decides === null || pending.has(decides.view)) return;
+  if (!editing || decides === null || pending.has(decides.view) || part("deciding").value === "") return;
   const sentFor = decides;
   about = { view: sentFor.view, option, refused: null };
   settle();
@@ -704,7 +709,8 @@ async function send(decision, option) {
   let status = null;
   let body = null;
   try {
-    const reply = await fetch("decisions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...sentFor, decision }) });
+    const by = part("deciding").value;
+    const reply = await fetch("decisions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...sentFor, decision: { ...decision, by } }) });
     body = await reply.json();
     status = reply.status;
   } catch {
@@ -1156,9 +1162,25 @@ function show() {
   }
 }
 
+/**
+ * Offer the PERSONs of the TRIP that the page draws as the one who is deciding. The one chosen
+ * stays chosen while the TRIP has them. A TRIP of one PERSON has them chosen at once.
+ */
+function offerDeciders(trip) {
+  if (trip === null || trip === deciders) return;
+  deciders = trip;
+  const box = part("deciding");
+  const chosen = box.value;
+  const persons = trip.persons;
+  const option = (value, text) => Object.assign(document.createElement("option"), { value, textContent: text });
+  box.replaceChildren(option("", "Who is deciding?"), ...persons.map((person) => option(person.id, person.name)));
+  box.value = persons.some((person) => person.id === chosen) ? chosen : persons.length === 1 ? persons[0].id : "";
+}
+
 function showParts() {
   const said = says(state);
   decides = said.decides;
+  offerDeciders(said.calendar?.trip ?? null);
   // What the page said of a DECISION was about the FILE of the view that it heard then.
   // So was a question that it asks: it goes at once, whatever the new view has to draw.
   if (toldBy !== null && state.view !== toldBy) tell("");
@@ -1246,6 +1268,7 @@ for (const each of document.querySelectorAll("#mode input")) each.checked = each
 part("mode").addEventListener("change", (event) => {
   editing = event.target.value === "editing";
   about = null;
+  part("deciding-part").hidden = !editing;
   for (const each of document.querySelectorAll(".decide")) each.hidden = !editing;
   tell("");
   settle();
@@ -1263,6 +1286,8 @@ document.querySelector("main").addEventListener("click", (event) => {
 // nothing. The question closes as it is sent. "Keep it" and the Escape key close it, and
 // nothing is sent.
 part("back-why").addEventListener("input", offer);
+// Who is deciding: each button can be pressed only once the person has said.
+part("deciding").addEventListener("change", offer);
 // The person puts the question away. A reason that was kept for this LOCK goes with it.
 const dismiss = () => {
   if (asking === null) return;

@@ -1,8 +1,10 @@
 """A DECISION that a person makes on the page, put into a FILE.
 
-The page sends a LOCK, or a DECISION that undoes another. ``with_the_decision`` gives the
-content of the FILE with that one record more, at the end of its list of DECISIONs, and the id
-that the record got. The record is put into the text at one place, written as the list around
+The page sends a LOCK, or a DECISION that undoes another, with the PERSON who makes it.
+``with_the_decision`` gives the content of the FILE with that one record more, at the end of
+its list of DECISIONs, and the id that the record got. The record says who made it, and when:
+the time at which the view writes it, on the clocks of the time zone that the FILE's reports
+use. The record is put into the text at one place, written as the list around
 it is written: every character that was in the FILE is still there, in its place. The reader
 that the COMPILER uses has to accept the FILE as it is and as it would be, so the page can
 write nothing that the format refuses.
@@ -29,10 +31,13 @@ import stat
 from pathlib import Path
 from typing import cast
 
-from agloe.file import FileError, parse
+from agloe.file import FileError, parse, written
 from agloe.names import seen_as
 
-NEITHER = "the page can add a LOCK, or a DECISION that undoes another, and this is neither"
+NEITHER = (
+    "the page can add a LOCK, or a DECISION that undoes another, with the PERSON who makes it,"
+    " and this is neither"
+)
 NO_REASON = "give a reason for taking back this DECISION"
 NOT_A_LINE = "a reason is one line of text: it holds no line break and no control character"
 NOT_BACK = "a part of it was written, and the old content could not be put back"
@@ -66,63 +71,70 @@ class Damaged(OSError):
     """A write failed halfway, and the old content could not be put back."""
 
 
-def with_the_decision(content: bytes, sent: object) -> tuple[bytes, str]:
+def with_the_decision(content: bytes, sent: object, now: int) -> tuple[bytes, str]:
     """The content of a FILE with one DECISION more, and the id that the DECISION got.
 
     ``content`` is the FILE as it is. ``sent`` is what the page sent: a LOCK as
-    ``{"lock": OPTION, "persons": [PERSON, ...]}``, or a DECISION that undoes another as
-    ``{"undoes": DECISION, "why": TEXT}``. The id is of the kind and of what the DECISION is
-    about, such as ``lock-dinner``, with a number after it where the FILE has that id already.
+    ``{"lock": OPTION, "persons": [PERSON, ...], "by": PERSON}``, or a DECISION that undoes
+    another as ``{"undoes": DECISION, "why": TEXT, "by": PERSON}``. ``by`` is the PERSON who
+    makes it, and ``now`` the moment at which it is made, in whole seconds since 1970. The id
+    is of the kind and of what the DECISION is about, such as ``lock-dinner``, with a number
+    after it where the FILE has that id already.
 
     Raises ``Refused`` where what the page sent is neither of the two, where the reader
     refuses the FILE as it is, and where the reader refuses the FILE with the DECISION.
     """
-    said = _said(sent)
+    said, by = _said(sent)
     try:
         text = content.decode("utf-8")
-        parse(text)
+        zone = parse(text).zone
     except UnicodeDecodeError as problem:
         raise Refused((f"not readable as JSON: {problem}",), True) from problem
     except FileError as refused:
         raise Refused(refused.problems, True) from refused
     before = _document(text)
-    record = {"id": _free(before, said), **said}
+    record: dict[str, object] = {"id": _free(before, said), **said, "by": by}
+    record["at"] = written(now, zone)
     at, more = _to_add(text, json.dumps(record, ensure_ascii=False))
-    written = f"{text[:at]}{more}{text[at:]}"
+    new = f"{text[:at]}{more}{text[at:]}"
     try:
-        parse(written)
-        after = written.encode("utf-8")
+        parse(new)
+        after = new.encode("utf-8")
     except FileError as refused:
         raise Refused(refused.problems, True) from refused
     except UnicodeEncodeError as problem:
         raise Refused((f"not writable as JSON: {problem}",), True) from problem
-    if _document(written) != {**before, "decisions": [*_records(before, "decisions"), record]}:
+    if _document(new) != {**before, "decisions": [*_records(before, "decisions"), record]}:
         raise Faulty("the new content is not the FILE with one DECISION more")
     return after, cast("str", record["id"])
 
 
-def _said(sent: object) -> dict[str, object]:
-    """What the page sent, where it is a LOCK or a DECISION that undoes another, and no more.
+def _said(sent: object) -> tuple[dict[str, object], str]:
+    """What the page sent, where it is a LOCK or a DECISION that undoes another, and no more,
+    and the PERSON who makes it.
 
     A reason is checked here, one character after another, in the way the format asks of text
     for people: one line, with something in it that shows. So the page gets a plain word on
     what is wrong with it, and a long text of blanks costs the reader no time.
     """
     given = cast("dict[object, object]", sent) if isinstance(sent, dict) else {}
-    if set(given) == {"lock", "persons"}:
+    by = given.get("by")
+    if not isinstance(by, str):
+        raise Refused((NEITHER,), False)
+    if set(given) == {"lock", "persons", "by"}:
         option, persons = given["lock"], given["persons"]
         if isinstance(option, str) and isinstance(persons, list):
             named = cast("list[object]", persons)
             if all(isinstance(person, str) for person in named):
-                return {"lock": option, "persons": list(named)}
-    if set(given) == {"undoes", "why"}:
+                return {"lock": option, "persons": list(named)}, by
+    if set(given) == {"undoes", "why", "by"}:
         undone, why = given["undoes"], given["why"]
         if isinstance(undone, str) and isinstance(why, str):
             if any(_ends_a_line(character) for character in why):
                 raise Refused((NOT_A_LINE,), False)
             if not seen_as(why):
                 raise Refused((NO_REASON,), False)
-            return {"undoes": undone, "why": why}
+            return {"undoes": undone, "why": why}, by
     raise Refused((NEITHER,), False)
 
 

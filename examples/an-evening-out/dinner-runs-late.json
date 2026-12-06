@@ -38,8 +38,8 @@
     { "id": "every-view", "complete": { "satisfies": "view" } }
   ],
   "decisions": [
-    { "id": "sam-ranks", "person": "sam", "ranking": [["blues"], ["deep-dish"], ["view"]] },
-    { "id": "lock-dinner", "lock": "dinner-pizzeria", "persons": ["sam"] },
-    { "id": "lock-rooftop", "lock": "rooftop-band", "persons": ["sam"] }
+    { "id": "sam-ranks", "person": "sam", "ranking": [["blues"], ["deep-dish"], ["view"]], "by": "sam", "at": "2027-05-08T19:05:00-05:00[America/Chicago]" },
+    { "id": "lock-dinner", "lock": "dinner-pizzeria", "persons": ["sam"], "by": "sam", "at": "2027-05-08T19:10:00-05:00[America/Chicago]" },
+    { "id": "lock-rooftop", "lock": "rooftop-band", "persons": ["sam"], "by": "sam", "at": "2027-05-08T19:15:00-05:00[America/Chicago]" }
   ]
 }

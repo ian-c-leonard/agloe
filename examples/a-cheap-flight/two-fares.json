@@ -27,6 +27,6 @@
     { "id": "travel-site-fare", "offer": { "options": ["flight"], "places": 2, "prices": [{ "amount": "260.00", "currency": "USD" }] } }
   ],
   "decisions": [
-    { "id": "sam-ranks", "person": "sam", "ranking": [["fly-home"], ["cheap-flight"]] }
+    { "id": "sam-ranks", "person": "sam", "ranking": [["fly-home"], ["cheap-flight"]], "by": "sam", "at": "2027-05-09T19:05:00-05:00[America/Chicago]" }
   ]
 }

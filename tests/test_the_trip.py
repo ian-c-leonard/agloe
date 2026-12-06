@@ -29,6 +29,7 @@ from tests.stories import (
     lasts,
     lasts_between,
     lock,
+    made,
     moves,
     seconds,
     starts_at,
@@ -38,6 +39,11 @@ from tests.stories import (
     trip_starts,
 )
 from tests.test_cross_check import any_choice, possible_world, random_trip, works_on_the_grid
+
+
+def by_alex(*decisions: Document) -> list[Document]:
+    """DECISIONs as Alex makes them, at the time of the stories' DECISIONs."""
+    return [made(each, "alex") for each in decisions]
 
 
 def a_visit(*times: Document, at: Document | None = None, length: Document | None = None) -> File:
@@ -83,7 +89,7 @@ def test_a_file_says_once_when_the_trip_starts_and_once_when_it_ends() -> None:
     document = flight_home()
     again = trip_starts(9)
     again["id"] = "trip-start-again"
-    document["decisions"] += [trip_starts(8), again]
+    document["decisions"] += by_alex(trip_starts(8), again)
     last = len(document["decisions"]) - 1
     said = f"/decisions/{last}: another DECISION already states this about the TRIP"
     assert problems(document) == said
@@ -91,15 +97,15 @@ def test_a_file_says_once_when_the_trip_starts_and_once_when_it_ends() -> None:
 
 def test_the_trip_does_not_end_before_it_starts() -> None:
     document = flight_home()
-    document["decisions"] += [trip_starts(12), trip_ends(9)]
+    document["decisions"] += by_alex(trip_starts(12), trip_ends(9))
     assert problems(document) == "/decisions: the TRIP ends before it starts"
-    document["decisions"][-1] = trip_ends(12)
+    document["decisions"][-1] = made(trip_ends(12), "alex")
     assert load(document).trip_end() == TripEnd("trip-end", seconds(12))
 
 
 def test_a_time_of_the_trip_is_a_real_time() -> None:
     document = flight_home()
-    document["decisions"].append({"id": "trip-start", "trip_starts_at": "next week"})
+    document["decisions"] += by_alex({"id": "trip-start", "trip_starts_at": "next week"})
     assert problems(document).startswith(f"/decisions/{len(document['decisions']) - 1}")
 
 
@@ -400,14 +406,14 @@ def test_a_time_is_written_so_that_it_can_be_read_back() -> None:
     assert instant(an_hour_before) == midnight - 3600
     assert written(midnight, "Europe/Paris") == "1911-03-11T00:00:00+00:00[Europe/Paris]"
     document = flight_home()
-    document["decisions"].append({"id": "trip-start", "trip_starts_at": an_hour_before})
+    document["decisions"] += by_alex({"id": "trip-start", "trip_starts_at": an_hour_before})
     start = load(document).trip_start()
     assert start is not None and start.at == midnight - 3600
 
 
 def test_a_wrong_key_in_a_decision_is_named_alone() -> None:
     document = flight_home()
-    document["decisions"].append({**trip_ends(18), "extra": True})
+    document["decisions"] += by_alex({**trip_ends(18), "extra": True})
     last = len(document["decisions"]) - 1
     assert problems(document) == (
         f"/decisions/{last}: fits no known shape; the closest miss:"
@@ -418,7 +424,7 @@ def test_a_wrong_key_in_a_decision_is_named_alone() -> None:
 def test_a_time_that_is_not_real_is_the_only_problem_reported_for_it() -> None:
     document = flight_home()
     not_a_day = {"id": "trip-end", "trip_ends_at": "2027-02-30T10:00:00-06:00[America/Chicago]"}
-    document["decisions"] += [trip_starts(9), not_a_day]
+    document["decisions"] += by_alex(trip_starts(9), not_a_day)
     last = len(document["decisions"]) - 1
     assert problems(document) == (
         f"/decisions/{last}: 2027-02-30T10:00:00-06:00[America/Chicago] is not a real date and time"
@@ -437,10 +443,10 @@ def test_a_time_that_its_zone_does_not_have_is_compared_with_nothing() -> None:
     document = flight_home()
     skipped = "2026-03-08T02:30:00-06:00[America/Chicago]"
     later = "2026-03-08T03:15:00-05:00[America/Chicago]"
-    document["decisions"] += [
+    document["decisions"] += by_alex(
         {"id": "trip-start", "trip_starts_at": skipped},
         {"id": "trip-end", "trip_ends_at": later},
-    ]
+    )
     last = len(document["decisions"]) - 2
     assert problems(document) == (
         f"/decisions/{last}: {skipped} does not agree with its time zone:"
@@ -451,7 +457,8 @@ def test_a_time_that_its_zone_does_not_have_is_compared_with_nothing() -> None:
 def test_two_real_times_are_compared_whatever_else_is_wrong() -> None:
     """The TRIP ends before it starts, and a LOCK names a PERSON the FILE does not have."""
     document = flight_home()
-    document["decisions"] += [trip_starts(12), trip_ends(9), lock("museum-visit", "nobody")]
+    nobody = {**lock("museum-visit", "nobody"), "by": "alex"}
+    document["decisions"] += by_alex(trip_starts(12), trip_ends(9), nobody)
     last = len(document["decisions"]) - 1
     assert problems(document).splitlines() == [
         f"/decisions/{last}: nobody is not a PERSON in this FILE",

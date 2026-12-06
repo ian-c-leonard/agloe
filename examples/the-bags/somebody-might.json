@@ -45,8 +45,8 @@
     { "id": "every-ticket-for-the-bags", "complete": { "needs_right_for": "bags" } }
   ],
   "decisions": [
-    { "id": "trip-start", "trip_starts_at": "2027-05-15T13:00:00-05:00[America/Chicago]" },
-    { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"] },
-    { "id": "lock-flight", "lock": "flight", "persons": ["alex", "sam"] }
+    { "id": "trip-start", "trip_starts_at": "2027-05-15T13:00:00-05:00[America/Chicago]", "by": "alex", "at": "2027-05-08T00:05:00-05:00[America/Chicago]" },
+    { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T00:10:00-05:00[America/Chicago]" },
+    { "id": "lock-flight", "lock": "flight", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T00:15:00-05:00[America/Chicago]" }
   ]
 }

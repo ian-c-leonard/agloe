@@ -54,9 +54,9 @@
     { "id": "afternoon-bike-rack", "offer": { "options": ["afternoon-ferry"], "places": 4, "for_objects": ["bike"], "prices": [{ "amount": "10.00", "currency": "USD" }] } }
   ],
   "decisions": [
-    { "id": "lock-ferry", "lock": "ferry", "persons": ["alex"] },
-    { "id": "lock-afternoon-ferry", "lock": "afternoon-ferry", "persons": ["sam"] },
-    { "id": "lock-drive", "lock": "drive", "persons": ["alex", "sam"] },
-    { "id": "trip-money-cap", "budget": "trip-money", "spend_at_most": { "amount": "140.00", "currency": "USD" } }
+    { "id": "lock-ferry", "lock": "ferry", "persons": ["alex"], "by": "alex", "at": "2027-07-11T06:05:00-05:00[America/Chicago]" },
+    { "id": "lock-afternoon-ferry", "lock": "afternoon-ferry", "persons": ["sam"], "by": "sam", "at": "2027-07-11T06:10:00-05:00[America/Chicago]" },
+    { "id": "lock-drive", "lock": "drive", "persons": ["alex", "sam"], "by": "alex", "at": "2027-07-11T06:15:00-05:00[America/Chicago]" },
+    { "id": "trip-money-cap", "budget": "trip-money", "spend_at_most": { "amount": "140.00", "currency": "USD" }, "by": "alex", "at": "2027-07-11T06:20:00-05:00[America/Chicago]" }
   ]
 }

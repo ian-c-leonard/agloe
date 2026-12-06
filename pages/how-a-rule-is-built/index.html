@@ -228,7 +228,7 @@ if of == "one":
         <div class="board" data-file="a-driver/the-driver-comes-along" data-solver="used alex sam">
           <div class="col">
             <h4>What the FILE says</h4>
-            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/the-driver-comes-along.json">{ "id": "lock-drive-out", "lock": "drive-out", "persons": ["alex"] },</pre>
+            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/the-driver-comes-along.json">{ "id": "lock-drive-out", "lock": "drive-out", "persons": ["alex"], "by": "alex", "at": "2027-07-10T08:05:00-05:00[America/Chicago]" },</pre>
             <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/the-driver-comes-along.json">{ "id": "drive-out-needs-a-driver", "option": "drive-out", "requires": { "capability": "drive-manual", "of": "one" } },</pre>
             <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/the-driver-comes-along.json">{ "id": "sam-drives-manual", "person": "sam", "capability": "drive-manual", "has": true },</pre>
           </div>
@@ -262,7 +262,7 @@ if of == "one":
         <div class="board" data-file="a-driver/cannot-work" data-solver="">
           <div class="col">
             <h4>What the FILE says</h4>
-            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/cannot-work.json">{ "id": "lock-drive-out", "lock": "drive-out", "persons": ["alex", "sam"] },</pre>
+            <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/cannot-work.json">{ "id": "lock-drive-out", "lock": "drive-out", "persons": ["alex", "sam"], "by": "alex", "at": "2027-07-10T08:05:00-05:00[America/Chicago]" },</pre>
             <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/cannot-work.json">{ "id": "drive-out-needs-a-driver", "option": "drive-out", "requires": { "capability": "drive-manual", "of": "one" } },</pre>
             <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/cannot-work.json">{ "id": "alex-does-not-drive-manual", "person": "alex", "capability": "drive-manual", "has": false },</pre>
             <pre class="lines" tabindex="0" data-lines-from="examples/a-driver/cannot-work.json">{ "id": "sam-does-not-drive-manual", "person": "sam", "capability": "drive-manual", "has": false },</pre>
