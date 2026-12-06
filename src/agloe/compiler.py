@@ -1510,13 +1510,20 @@ class _Ranking:
     def _in_the_model(self, plan: optimizer.Plan) -> bool:
         """Whether the model of the plans that might work still holds a plan that it gave.
 
-        It no longer holds one that keeps less than the most that its PERSONs in its OPTIONs
-        can keep, once that is known: see ``_keep_the_most``.
+        It no longer holds one that keeps less, or spends more, than the plans with its PERSONs
+        in its OPTIONs that hold nothing needless, once those are known: see ``_keep_the_most``.
         """
-        who, keeps = plan
-        if who not in self.maximal:
+        who, keeps, spent = plan
+        if who not in self.frontiers:
             return True
-        return set(keeps) in [set(each) for each in self.maximal[who]]
+        return any(
+            set(keeps) == set(kept)
+            and all(
+                most is None or (amount is not None and amount <= most)
+                for amount, most in zip(spent, mosts, strict=True)
+            )
+            for kept, mosts in self.frontiers[who]
+        )
 
     def _highest(
         self,
