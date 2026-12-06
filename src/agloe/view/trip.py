@@ -131,6 +131,7 @@ _TRIP: _Shape = {
     "ends": (dict, _NONE),
     "steps": list,
     "wants": list,
+    "replaced_wants": list,
     "options": list,
     "ways": list,
     "complete_travel": list,
@@ -539,6 +540,9 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
                 for step in steps
             ],
             "wants": _wants(file, names),
+            # The WANTs that another replaces, in the FILE's order: the page reads the FILE
+            # without them, and an undone DECISION can still name them.
+            "replaced_wants": [each.want.id for each in file.replaced],
             "options": [
                 {
                     "id": option.id,
@@ -1453,6 +1457,7 @@ def holds(trip: object) -> bool:
     budgets = _the_budgets(sent["budgets"], persons, _object_ids(sent["objects"]))
     steps = cast("list[object]", sent["steps"])
     chosen = frozenset[object]() if options is None else _chosen_lengths(sent["options"])
+    replaced = _all_different(sent["replaced_wants"])
     return (
         options is not None
         and ways is not None
@@ -1481,7 +1486,11 @@ def holds(trip: object) -> bool:
         and _are_objects(sent["objects"], persons, places, options)
         and _is_the_time_now(sent["now"])
         and _are_locks(sent["locks"], persons, options)
-        and _are_undone(sent["undone"], persons, options, budgets, _want_ids(sent["wants"]))
+        and replaced is not None
+        and not replaced & _want_ids(sent["wants"])
+        and _are_undone(
+            sent["undone"], persons, options, budgets, _want_ids(sent["wants"]) | replaced
+        )
     )
 
 

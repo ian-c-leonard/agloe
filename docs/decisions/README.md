@@ -28,3 +28,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0022](0022-every-decision-says-who-made-it-and-when.md) | Every DECISION says who made it and when | Accepted |
 | [0023](0023-every-fact-says-when-it-was-found-out.md) | Every FACT says when it was found out, and where from | Accepted |
 | [0024](0024-every-want-says-who-stated-it-and-when.md) | Every WANT says who stated it and when, and so does each holder | Accepted |
+| [0025](0025-a-changed-want-names-the-one-it-replaces.md) | A changed WANT names the one it replaces | Accepted |

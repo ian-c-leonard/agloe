@@ -414,7 +414,8 @@ def test_a_check_that_ends_without_a_report_has_stopped(does: str | None, tmp_pa
 EMPTY = (
     '{"zone": "UTC", "persons": [], "places": [], "starts_from": [], '
     '"itinerary": true, "days": [], '
-    '"until": null, "starts": null, "ends": null, "steps": [], "wants": [], "options": [], '
+    '"until": null, "starts": null, "ends": null, "steps": [], "wants": [], '
+    '"replaced_wants": [], "options": [], '
     '"ways": [], "complete_travel": [], "rights": [], "budgets": [], "capabilities": [], '
     '"objects": [], "now": null, "locks": [], "undone": []}'
 )

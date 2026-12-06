@@ -163,7 +163,7 @@ Describes an OPTION that a FACT says can no longer happen for this TRIP: sold ou
 
 ### WANT
 
-Something PERSONs want, or want to avoid, from the TRIP: a bed each night, seeing Iona, no starts before 7. A WANT has one or more holders, each a PERSON with their own DEGREE OF WANT for it. A holder who has not been asked has no DEGREE OF WANT yet; that is unelicited, never zero. A WANT says who stated it and when, and so does each holder's DEGREE OF WANT. When a holder changes their mind, a new DEGREE OF WANT is stated: the later one outranks the earlier, which stays in the FILE.
+Something PERSONs want, or want to avoid, from the TRIP: a bed each night, seeing Iona, no starts before 7. A WANT has one or more holders, each a PERSON with their own DEGREE OF WANT for it. A holder who has not been asked has no DEGREE OF WANT yet; that is unelicited, never zero. A WANT says who stated it and when, and so does each holder's DEGREE OF WANT. When a holder changes their mind, a new DEGREE OF WANT is stated: the later one outranks the earlier, which stays in the FILE. When what a WANT is about changes, a new WANT names the one it replaces, which stays in the FILE with the FACTs about it.
 
 A WANT is about one of two things:
 

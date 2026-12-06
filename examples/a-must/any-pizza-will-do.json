@@ -1,0 +1,43 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" }
+  ],
+  "places": [
+    { "id": "river-north", "name": "River North" },
+    { "id": "blues-club", "name": "the blues club" }
+  ],
+  "options": [
+    { "id": "dinner-pizzeria", "name": "Dinner at the deep-dish place", "place": "river-north" },
+    { "id": "dinner-tavern", "name": "Dinner at the tavern", "place": "river-north" },
+    { "id": "blues-show", "name": "Blues show", "place": "blues-club" }
+  ],
+  "ways": [
+    { "id": "walk-to-club", "name": "the walk between River North and the blues club", "between": ["river-north", "blues-club"] }
+  ],
+  "wants": [
+    { "id": "deep-dish", "name": "deep-dish pizza", "holders": [{ "person": "alex", "degree": 10, "by": "alex", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" },
+    { "id": "pizza", "name": "pizza of any kind", "replaces": ["deep-dish"], "holders": [{ "person": "alex", "degree": 10, "by": "alex", "at": "2027-05-10T18:30:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-05-10T18:30:00-05:00[America/Chicago]" }
+  ],
+  "facts": [
+    { "id": "pizzeria-time", "option": "dinner-pizzeria", "starts_at": "2027-05-14T19:45:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "pizzeria-length", "option": "dinner-pizzeria", "duration": "PT1H30M", "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "pizzeria-arrival", "option": "dinner-pizzeria", "arrive_before_start": "PT0S", "at": "2027-05-06T09:02:00-05:00[America/Chicago]" },
+    { "id": "pizzeria-serves-it", "option": "dinner-pizzeria", "satisfies": { "want": "deep-dish", "degree": 9 }, "at": "2027-05-06T09:03:00-05:00[America/Chicago]" },
+    { "id": "pizzeria-is-walk-up", "option": "dinner-pizzeria", "needs_right": false, "at": "2027-05-06T09:04:00-05:00[America/Chicago]" },
+    { "id": "tavern-time", "option": "dinner-tavern", "starts_at": "2027-05-14T19:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:05:00-05:00[America/Chicago]" },
+    { "id": "tavern-length", "option": "dinner-tavern", "duration": "PT1H", "at": "2027-05-06T09:06:00-05:00[America/Chicago]" },
+    { "id": "tavern-arrival", "option": "dinner-tavern", "arrive_before_start": "PT0S", "at": "2027-05-06T09:07:00-05:00[America/Chicago]" },
+    { "id": "tavern-is-walk-up", "option": "dinner-tavern", "needs_right": false, "at": "2027-05-06T09:08:00-05:00[America/Chicago]" },
+    { "id": "show-time", "option": "blues-show", "starts_at": "2027-05-14T21:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:09:00-05:00[America/Chicago]" },
+    { "id": "show-length", "option": "blues-show", "duration": "PT2H", "at": "2027-05-06T09:10:00-05:00[America/Chicago]" },
+    { "id": "show-doors", "option": "blues-show", "arrive_before_start": "PT10M", "at": "2027-05-06T09:11:00-05:00[America/Chicago]" },
+    { "id": "show-needs-a-ticket", "option": "blues-show", "needs_right": true, "at": "2027-05-06T09:12:00-05:00[America/Chicago]" },
+    { "id": "show-ticket", "booking": { "options": ["blues-show"], "covers": ["alex"] }, "at": "2027-05-06T09:13:00-05:00[America/Chicago]" },
+    { "id": "walk-to-club-length", "way": "walk-to-club", "duration": "PT15M", "at": "2027-05-06T09:14:00-05:00[America/Chicago]" },
+    { "id": "every-deep-dish-place", "complete": { "satisfies": "deep-dish" }, "at": "2027-05-06T09:15:00-05:00[America/Chicago]" },
+    { "id": "tavern-serves-pizza", "option": "dinner-tavern", "satisfies": { "want": "pizza", "degree": 7 }, "at": "2027-05-10T18:40:00-05:00[America/Chicago]", "source": { "text": "the tavern's menu" } }
+  ],
+  "decisions": [
+    { "id": "lock-show", "lock": "blues-show", "persons": ["alex"], "by": "alex", "at": "2027-05-07T19:05:00-05:00[America/Chicago]" }
+  ]
+}

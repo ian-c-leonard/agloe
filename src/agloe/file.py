@@ -946,6 +946,18 @@ class Held:
 
 
 @dataclass(frozen=True)
+class Replaced:
+    """A WANT that another WANT replaces, with the ids of the WANTs that replace it, and what is
+    about it alone: the FACTs about it, and the WANTs with a limit or to spend less that name it.
+    All of them stay in the FILE."""
+
+    want: Want
+    by: tuple[str, ...]
+    facts: tuple[Fact, ...] = ()
+    wants: tuple[Want, ...] = ()
+
+
+@dataclass(frozen=True)
 class Restated:
     """An entry of a WANT's holders that an entry stated later for the same PERSON outranks,
     with the entry that holds. Both stay in the FILE."""
@@ -1142,6 +1154,9 @@ class File:
     # in the FILE's order. A FILE is read as if it had never been stated, so ``wants`` gives
     # each PERSON the DEGREE OF WANT of the entry that holds.
     restated: tuple[Restated, ...] = ()
+    # Each WANT that another replaces, in the FILE's order, with what is about it alone. A FILE
+    # is read as if none of them had been stated, so ``wants`` and ``facts`` leave them out.
+    replaced: tuple[Replaced, ...] = ()
 
     @property
     def locks(self) -> tuple[Lock, ...]:
@@ -1172,6 +1187,7 @@ class File:
             undone=(),
             outranked=(),
             restated=(),
+            replaced=(),
         )
 
     def without_variants(self) -> File:
@@ -1214,6 +1230,7 @@ class File:
             undone=(),
             outranked=(),
             restated=(),
+            replaced=(),
         )
 
     def option(self, id: str) -> Option:
@@ -2819,6 +2836,47 @@ def load(document: object) -> File:
         on = want.spends.on
         if known(where, on, "WANT", want_ids) and on in not_delivered:
             problems.append(f"{where}: no OPTION delivers {on}")
+    # A WANT can name the WANTs that it replaces: what they were about changed. The FILE is read
+    # as if a WANT that another replaces had never been stated, nor what is about it alone. Each
+    # is still a record that the format checks, and stays in the FILE.
+    replaced_by: dict[str, list[str]] = {}  # the ids of the WANTs that replace each
+    replacing: dict[str, list[str]] = {}  # the ids of the WANTs that each one replaces
+    for index, want in enumerate(raw["wants"]):
+        where = f"/wants/{index}"
+        for target in want.get("replaces", ()):
+            if target == want["id"]:
+                problems.append(f"{where}: a WANT does not replace itself")
+            elif known(where, target, "WANT", want_ids):
+                replaced_by.setdefault(target, []).append(want["id"])
+                replacing.setdefault(want["id"], []).append(target)
+    # A WANT that replaces one that replaces it, in the end, leaves none of them standing.
+    for index, want in enumerate(raw["wants"]):
+        seen: set[str] = set()
+        ahead = list(replacing.get(want["id"], ()))
+        while ahead:
+            each = ahead.pop()
+            if each == want["id"]:
+                problems.append(f"/wants/{index}: {each} replaces a WANT that replaces it")
+                break
+            if each not in seen:
+                seen.add(each)
+                ahead += replacing.get(each, ())
+    # When each WANT that another replaces was replaced: when the first WANT that replaces it
+    # was stated.
+    stated_at = {each.want: each.at for each in wanted}
+    replaced_at = {
+        target: min(stated_at.get(each, 0) for each in by) for target, by in replaced_by.items()
+    }
+    # The WANTs with a limit or to spend less that name a WANT that another replaces.
+    naming: dict[str, list[str]] = {}
+    for want in wants:
+        named = want.at_most.of if want.at_most is not None else None
+        named = want.spends.on if want.spends is not None else named
+        if named in replaced_by and want.id not in replaced_by:
+            naming.setdefault(named, []).append(want.id)
+    set_aside = {*replaced_by, *(each for ids in naming.values() for each in ids)}
+    # The entries of their holders are read without them too.
+    restated = [each for each in restated if each.entry.want not in set_aside]
 
     # Each FACT says when it was found out, and can say where from. Two FACTs can be about
     # the same thing: the one found out later outranks the other, and of two found out at one
@@ -2853,11 +2911,19 @@ def load(document: object) -> File:
         alike.setdefault(about, []).append(fact["id"])
         if about not in standing or standing[about][0] < (moment or 0, index):
             standing[about] = ((moment or 0, index), fact["id"])
+    # The FACTs about a WANT that another replaces: how much an OPTION SATISFIES it, and that
+    # its set is COMPLETE. The FILE is read without them, as without the WANT.
+    about_replaced: dict[str, str] = {}
+    for fact in raw["facts"]:
+        whole = fact.get("complete", {})
+        about = fact["satisfies"]["want"] if "satisfies" in fact else whole.get("satisfies")
+        if about in replaced_by:
+            about_replaced[fact["id"]] = about
     outranked_by = {
         each: standing[about][1]
         for about, ids in alike.items()
         for each in ids
-        if each != standing[about][1]
+        if each != standing[about][1] and each not in about_replaced
     }
 
     facts: list[Fact] = []
@@ -2882,7 +2948,7 @@ def load(document: object) -> File:
     for index, fact in enumerate(raw["facts"]):
         where = f"/facts/{index}"
         claim(where, fact["id"])
-        counting = fact["id"] not in outranked_by
+        counting = fact["id"] not in outranked_by and fact["id"] not in about_replaced
         if "complete" in fact:
             whole = fact["complete"]
             if "satisfies" in whole:
@@ -3163,6 +3229,18 @@ def load(document: object) -> File:
         Outranked(fact, outranked_by[fact.id]) for fact in facts if fact.id in outranked_by
     ]
     facts = [fact for fact in facts if fact.id not in outranked_by]
+    replaced_wants = [
+        Replaced(
+            want,
+            tuple(replaced_by[want.id]),
+            tuple(fact for fact in facts if about_replaced.get(fact.id) == want.id),
+            tuple(each for each in wants if each.id in naming.get(want.id, ())),
+        )
+        for want in wants
+        if want.id in replaced_by
+    ]
+    facts = [fact for fact in facts if fact.id not in about_replaced]
+    wants = [want for want in wants if want.id not in set_aside]
     # An OPTION ends at its start plus its duration. So a fixed end stands in for one of
     # the two: the FILE states a fixed start with it, or an exact duration, and not both.
     for where, end, real in fixed_ends:
@@ -3266,14 +3344,19 @@ def load(document: object) -> File:
         not at all, or at 0, when the DECISION was made.
 
         What the PERSON held then is the entry of theirs stated last no later than that, and
-        an entry stated at that very instant counts. A later entry never makes it wrong.
+        an entry stated at that very instant counts. A later entry never makes it wrong, and
+        nor does a WANT stated later that replaces it. One that replaces it no later than that
+        does.
         """
         entries = entries_of.get((want, person), [])
         at = made_at.get(decision)
         if at is not None:
             entries = [each for each in entries if each[0][0] <= at]
         degree = max(entries)[1] if entries else None
-        if holds and person in person_ids and degree is None:
+        if holds and at is not None and replaced_at.get(want, at + 1) <= at:
+            by = replaced_by[want][0]
+            problems.append(f"{where}: {by} replaces {want} by the time this is made")
+        elif holds and person in person_ids and degree is None:
             if (want, person) in entries_of:
                 problems.append(f"{where}: {person} is no holder of {want} yet when it is made")
             else:
@@ -3462,6 +3545,7 @@ def load(document: object) -> File:
         stated=tuple(wanted),
         held=tuple(every_entry),
         restated=tuple(restated),
+        replaced=tuple(replaced_wants),
         outranked=tuple(outranked),
     )
 

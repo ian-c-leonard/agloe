@@ -660,6 +660,7 @@ class Want(TypedDict):
     name: Name
     by: Id
     at: Time
+    replaces: NotRequired[list[Id]]
     each_day: NotRequired[EachDay]
     itinerary: NotRequired[Ending | Limiting | Sharing | Spending]
     holders: list[Holder]

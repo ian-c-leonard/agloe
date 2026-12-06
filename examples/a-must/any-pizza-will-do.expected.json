@@ -1,0 +1,107 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "dinner-tavern",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T19:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T20:00:00-05:00[America/Chicago]"
+    },
+    {
+      "way": "walk-to-club",
+      "from": "river-north",
+      "to": "blues-club",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T20:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T20:15:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "blues-show",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-14T21:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T23:00:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "show-ticket"
+      }
+    }
+  ],
+  "relies_on": [
+    "tavern-time",
+    "tavern-length",
+    "tavern-arrival",
+    "tavern-is-walk-up",
+    "show-time",
+    "show-length",
+    "show-doors",
+    "show-needs-a-ticket",
+    "show-ticket",
+    "walk-to-club-length",
+    "tavern-serves-pizza",
+    "pizza",
+    "lock-show"
+  ],
+  "robust": true,
+  "ways_left": {
+    "wants": [
+      {
+        "want": "pizza",
+        "options": [
+          "dinner-tavern"
+        ],
+        "might": [
+          "dinner-pizzeria",
+          "blues-show"
+        ],
+        "complete": null
+      }
+    ],
+    "travel": [
+      {
+        "origin": "river-north",
+        "destination": "blues-club",
+        "options": [],
+        "ways": [
+          "walk-to-club"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "blues-club",
+        "destination": "river-north",
+        "options": [],
+        "ways": [
+          "walk-to-club"
+        ],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "blues-show",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      }
+    ]
+  },
+  "replaced": [
+    {
+      "want": "deep-dish",
+      "by": [
+        "pizza"
+      ],
+      "with": [
+        "pizzeria-serves-it",
+        "every-deep-dish-place"
+      ]
+    }
+  ]
+}

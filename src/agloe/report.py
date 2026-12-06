@@ -341,6 +341,17 @@ def as_json(file: File, report: Report) -> dict[str, object]:
     if report.variants:
         # The report on each VARIANT, in the order asked, after everything about the TRIP.
         out["variants"] = [_variant_as_json(file, each) for each in report.variants]
+    if file.replaced:
+        # The WANTs that the report reads the FILE without, in the FILE's order, each with the
+        # WANTs that replace it and the FACTs and WANTs about it alone.
+        out["replaced"] = [
+            {
+                "want": each.want.id,
+                "by": list(each.by),
+                "with": [*(fact.id for fact in each.facts), *(want.id for want in each.wants)],
+            }
+            for each in file.replaced
+        ]
     if file.restated:
         # The entries of holders that the report reads the FILE without, in the FILE's order:
         # each by its place among the WANT's holders, with the place of the entry that holds.
@@ -1266,6 +1277,7 @@ def as_text(file: File, report: Report) -> str:
     lines += _ways_left_in_words(file)
     lines += _offer_terms_in_words(file, clock)
     lines += _variants_in_words(file, report)
+    lines += _replaced_in_words(file, clock)
     lines += _restated_in_words(file, clock)
     lines += _outranked_in_words(file, clock)
     lines += _undone_in_words(file, clock)
@@ -1458,6 +1470,57 @@ def _variants_in_words(file: File, report: Report) -> list[str]:
             "",
             *as_text(supposing, supposed.report).removesuffix("\n").split("\n"),
         ]
+    return lines
+
+
+def _replaced_in_words(file: File, clock: Clock) -> list[str]:
+    """The WANTs that another replaces, each with what is about it alone, after everything else
+    in a report but the entries of holders and the FACTs that another outranks and the
+    DECISIONs that are undone.
+
+    Each WANT has a line: who stated it and when, what it said, and the WANTs that replace it,
+    with who stated each and when. Under it, set in further, come the FACTs about it and the
+    WANTs with a limit or to spend less that name it, each with when it was found out or stated
+    and what it said. A FILE with no such WANT gets nothing.
+
+    The times of these records are no times of the report. So these lines have a clock of their
+    own, which gives each time with its offset from UTC, and the heading names the time zone.
+    """
+    if not file.replaced:
+        return []
+    heading = (
+        "WANTs that another replaces. This report reads the FILE without them, and without what"
+        " is about them alone"
+    )
+    lines = ["", f"{heading} (times in {clock.zone}, each with its offset from UTC):"]
+    own = Clock(clock.zone, offsets=True)
+    # The records of these lines are no records of the FILE as the report reads it, so their
+    # words come from the FILE with them.
+    whole = replace(
+        file,
+        wants=(*file.wants, *(want for each in file.replaced for want in (each.want, *each.wants))),
+        facts=(*file.facts, *(fact for each in file.replaced for fact in each.facts)),
+    )
+    stated = {each.want: each for each in file.stated}
+    found = {each.fact: each.at for each in file.found}
+
+    def by(want: str) -> str:
+        """Who stated a WANT, and when."""
+        return f"stated by {_people(file, (stated[want].by,))} at {own.moment(stated[want].at)}"
+
+    for each in file.replaced:
+        said = _record(whole, own, each.want.id)
+        replacing = [f"{id}, {by(id)}" for id in each.by]
+        if len(replacing) == 1:
+            replacers = f"{replacing[0]}, replaces it"
+        else:
+            replacers = f"{', '.join(replacing[:-1])}, and {replacing[-1]}, replace it"
+        lines.append(f"  {each.want.id}, {by(each.want.id)}: {said}. {replacers}.")
+        for fact in each.facts:
+            when = own.moment(found[fact.id])
+            lines.append(f"    {fact.id}, found out at {when}: {_record(whole, own, fact.id)}.")
+        for want in each.wants:
+            lines.append(f"    {want.id}, {by(want.id)}: {_record(whole, own, want.id)}.")
     return lines
 
 

@@ -388,6 +388,13 @@
           "description": "When they stated it: the time at which they said it, not the time at which it was written down.",
           "$ref": "#/$defs/time"
         },
+        "replaces": {
+          "description": "The WANTs that this one replaces, because what they were about changed: \"a museum\" becomes \"an art museum\". Each stays in the FILE. The COMPILER reads the FILE as if it had never been stated, nor the FACTs about it, nor a WANT with a limit or to spend less that names it, and its report names them. This WANT says who holds it in its own holders.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
         "each_day": { "$ref": "#/$defs/each_day" },
         "itinerary": {
           "description": "What the WANT asks of the whole ITINERARY: one of the four. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `spends`: each PERSON who likes it would rather the TRIP spent less.",
