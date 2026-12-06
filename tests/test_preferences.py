@@ -8,11 +8,22 @@ from dataclasses import replace
 from random import Random
 from typing import Any, cast
 
-from agloe import answers, compiler, report
+from agloe import answers, compiler, optimizer, report
 from agloe.answers import Answer
 from agloe.file import File, FileError, Ranking, Undoing, Undone, Want
 from agloe.reference import broken, worst_case
-from tests.stories import at_most, ends_at, must, ranks, undoes
+from tests.stories import (
+    DECIDED,
+    FOUND,
+    FOUND_LATER,
+    STATED,
+    at_most,
+    ends_at,
+    holding,
+    must,
+    ranks,
+    undoes,
+)
 from tests.test_cross_check import random_trip
 from tests.test_limits import EVERY, a_day, checked, in_each
 from tests.test_view_calendar import sent_for
@@ -49,37 +60,87 @@ def test_a_holder_can_like_or_dislike_a_want() -> None:
     assert (museum.likes, museum.indifferent) == (("sam",), ("alex",))
 
 
-def test_a_want_names_a_person_once_whatever_their_degree() -> None:
-    for held in (
-        must("museum", "sam", likes=("sam",)),
-        must("museum", likes=("sam",), dislikes=("sam",)),
-        must("museum", dislikes=("sam",), indifferent=("sam",)),
+def test_a_later_entry_for_a_person_outranks_an_earlier_one() -> None:
+    """Of two entries for Sam stated at one instant, the one later among the holders holds."""
+    for held, holds_as in (
+        (must("museum", "sam", likes=("sam",)), "likes"),
+        (must("museum", likes=("sam",), dislikes=("sam",)), "dislikes"),
+        (must("museum", dislikes=("sam",), indifferent=("sam",)), "indifferent"),
     ):
-        assert refused(held) == ("/wants/0: sam is a holder more than once",)
+        file = a_day(*EVERY, wants=(held,))
+        (museum,) = file.wants
+        assert getattr(museum, holds_as) == ("sam",)
+        assert [(each.entry.entry, each.by.entry) for each in file.restated] == [(0, 1)]
+    # Sam said that the museum was a must, and later that it is only a like. Listed first, the
+    # later entry still holds, and Alex stated it for Sam.
+    later = holding("sam", "like", at=FOUND, by="alex")
+    held = {**must("museum", "sam"), "holders": [later, holding("sam", 10)]}
+    file = a_day(*EVERY, wants=(held,))
+    (museum,) = file.wants
+    assert (museum.musts, museum.likes) == ((), ("sam",))
+    (restated,) = file.restated
+    assert (restated.entry.degree, restated.by.degree, restated.by.by) == (10, "like", "alex")
+    assert restated.entry.at < restated.by.at
+    # Each PERSON keeps the place of their first entry.
+    held = {**must("museum", "sam", "alex"), "holders": [*must("m", "sam", "alex")["holders"]]}
+    held["holders"].append(holding("sam", "like"))
+    (museum,) = a_day(*EVERY, wants=(held,)).wants
+    assert (museum.musts, museum.likes) == (("alex",), ("sam",))
+
+
+def test_every_want_and_entry_says_who_stated_it_and_when() -> None:
+    file = a_day(*EVERY, wants=(SAM_LIKES_IT,))
+    (stated,) = file.stated
+    assert (stated.want, stated.by) == ("museum", "alex")
+    assert [(each.person, each.degree, each.by) for each in file.held] == [
+        ("alex", 10, "alex"),
+        ("sam", "like", "sam"),
+    ]
+    for part in ("by", "at"):
+        (said,) = refused({key: value for key, value in SAM_LIKES_IT.items() if key != part})
+        assert said.endswith(f"/wants/0: '{part}' is a required property")
+        entry = {key: value for key, value in holding("sam", "like").items() if key != part}
+        (said,) = refused({**SAM_LIKES_IT, "holders": [entry]})
+        assert said.endswith(f"/wants/0/holders/0: '{part}' is a required property")
+    assert refused({**SAM_LIKES_IT, "by": "jo"}) == (
+        "/wants/0/by: jo is not a PERSON in this FILE",
+    )
+    stranger = holding("sam", "like", by="jo")
+    assert refused({**SAM_LIKES_IT, "holders": [stranger]}) == (
+        "/wants/0/holders/0/by: jo is not a PERSON in this FILE",
+    )
+    (said,) = refused({**SAM_LIKES_IT, "holders": [holding("sam", "like", at="2027-02-30")]})
+    assert said.startswith("/wants/0/holders/0")
 
 
 def test_an_end_and_a_limit_can_be_a_like_and_a_want_to_share_a_like_or_a_dislike() -> None:
     limit = at_most(2, "museum", "sam")
-    limit["holders"].append({"person": "alex", "degree": "like"})
+    limit["holders"].append(holding("alex", "like"))
     assert a_day(*EVERY, wants=(SAM_LIKES_IT, limit)).wants[1].likes == ("alex",)
     limit["holders"][1]["degree"] = "dislike"
     assert refused(SAM_LIKES_IT, limit) == (
         "/wants/1/holders/1/degree: 'dislike' is not one of [10, 'like', 0]",
     )
     home = ends_at("town", "alex")
-    home["holders"].append({"person": "sam", "degree": "like"})
+    home["holders"].append(holding("sam", "like"))
     assert a_day(*EVERY, wants=(SAM_LIKES_IT, home)).wants[1].likes == ("sam",)
     home["holders"][1]["degree"] = "dislike"
     assert refused(SAM_LIKES_IT, home) == (
         "/wants/1/holders/1/degree: 'dislike' is not one of [10, 'like', 0]",
     )
-    share = {"id": "share", "name": "share", "itinerary": {"shares_with": ["alex"]}}
-    held = {**share, "holders": [{"person": "sam", "degree": "like"}]}
+    share = {
+        "id": "share",
+        "name": "share",
+        "itinerary": {"shares_with": ["alex"]},
+        "by": "sam",
+        "at": STATED,
+    }
+    held = {**share, "holders": [holding("sam", "like")]}
     assert a_day(*EVERY, wants=(SAM_LIKES_IT, held)).wants[1].likes == ("sam",)
-    held = {**share, "holders": [{"person": "sam", "degree": "dislike"}]}
+    held = {**share, "holders": [holding("sam", "dislike")]}
     assert a_day(*EVERY, wants=(SAM_LIKES_IT, held)).wants[1].dislikes == ("sam",)
     # A WANT to share can still be a must-not.
-    never = {**share, "holders": [{"person": "sam", "degree": -10}]}
+    never = {**share, "holders": [holding("sam", -10)]}
     assert a_day(*EVERY, wants=(SAM_LIKES_IT, never)).wants[1].must_nots == ("sam",)
 
 
@@ -130,6 +191,61 @@ def test_a_ranking_lists_only_wants_that_the_person_holds_and_minds() -> None:
     )
 
 
+def test_a_ranking_ranks_the_wants_as_the_person_held_them_when_it_was_made() -> None:
+    """Sam ranked food, and only later said that food does not matter to them. The ranking
+    stays right, and the OPTIMIZER weighs nothing of food for Sam."""
+    later = {
+        **SAM_DISLIKES_FOOD,
+        "holders": [holding("sam", "dislike"), holding("sam", 0, FOUND_LATER)],
+    }
+    file = a_day(*EVERY, locks=(ranks("sam", "museum", "food"),), wants=(SAM_LIKES_IT, later))
+    assert file.wants[1].indifferent == ("sam",)
+    (sam,) = [each for each in optimizer.holders(file) if each.person == "sam"]
+    assert sam.ranking == (("museum",),)
+    # A ranking made before Sam held a WANT names one that Sam held then not at all.
+    held = {**SAM_DISLIKES_FOOD, "holders": [holding("sam", "dislike", FOUND_LATER)]}
+    assert refused(SAM_LIKES_IT, held, decisions=(ranks("sam", "museum", "food"),)) == (
+        "/decisions/0: sam is no holder of food yet when it is made",
+    )
+    # An entry stated at the very instant of the ranking counts.
+    held = {**SAM_DISLIKES_FOOD, "holders": [holding("sam", "dislike", DECIDED)]}
+    a_day(*EVERY, locks=(ranks("sam", "museum", "food"),), wants=(SAM_LIKES_IT, held))
+    # And one at 0 then is refused, whatever comes later.
+    held = {
+        **SAM_DISLIKES_FOOD,
+        "holders": [holding("sam", 0), holding("sam", "like", FOUND_LATER)],
+    }
+    assert refused(SAM_LIKES_IT, held, decisions=(ranks("sam", "museum", "food"),)) == (
+        "/decisions/0: sam holds food at 0",
+    )
+
+
+def test_the_report_lists_an_entry_that_a_later_one_outranks() -> None:
+    later = holding("sam", "like", FOUND)
+    held = {**SAM_LIKES_IT, "holders": [holding("alex", 10), holding("sam", 10), later]}
+    file = a_day(*EVERY, locks=in_each("alex", "art"), wants=(held,))
+    said = report.as_text(file, checked(file))
+    heading = (
+        "DEGREEs OF WANT that one stated later outranks. This report reads the FILE without them"
+        " (times in America/Chicago, each with its offset from UTC):"
+    )
+    assert said.endswith(
+        f"\n{heading}\n  museum, for sam: sam stated at 9:00 am (UTC-6) on Friday 1 January 2027"
+        " that it is a must. sam stated at 9:00 am (UTC-5) on Friday 30 April 2027 that it is a"
+        " like, which outranks it.\n"
+    )
+    assert report.as_json(file, checked(file))["outranked_holders"] == [
+        {"want": "museum", "person": "sam", "entry": 1, "by": 2}
+    ]
+    # The rest is as in the report of a FILE that never had the entry.
+    never = a_day(*EVERY, locks=in_each("alex", "art"), wants=(SAM_LIKES_IT,))
+    assert said.startswith(report.as_text(never, checked(never)))
+    # At 0, the PERSON does not mind it.
+    held = {**SAM_LIKES_IT, "holders": [holding("alex", 10), holding("sam", 0), later]}
+    file = a_day(*EVERY, locks=in_each("alex", "art"), wants=(held,))
+    assert "that sam does not mind it. sam stated at" in report.as_text(file, checked(file))
+
+
 def test_a_file_holds_one_ranking_for_a_person_among_those_that_hold() -> None:
     twice = (ranks("sam", "museum"), ranks("sam", "food", id="again"))
     assert refused(SAM_LIKES_IT, SAM_DISLIKES_FOOD, decisions=twice) == (
@@ -167,10 +283,10 @@ def test_a_like_or_a_dislike_asks_nothing_of_the_compiler() -> None:
     """Sam likes the museums, or dislikes them: the report is the one where Sam does not mind."""
     for locks in ((), in_each("sam", "art"), in_each("alex", "art"), in_each("alex", "lunch")):
         for alex in (must("museum", "alex"), must("museum", never=("alex",))):
-            mind = {**alex, "holders": [*alex["holders"], {"person": "sam", "degree": 0}]}
+            mind = {**alex, "holders": [*alex["holders"], holding("sam", 0)]}
             plain = checked(a_day(*EVERY, locks=locks, wants=(mind,)))
             for degree in ("like", "dislike"):
-                held = {**alex, "holders": [*alex["holders"], {"person": "sam", "degree": degree}]}
+                held = {**alex, "holders": [*alex["holders"], holding("sam", degree)]}
                 assert checked(a_day(*EVERY, locks=locks, wants=(held,))) == plain
     # A WANT that nobody holds but as a like is not relied on.
     found = checked(

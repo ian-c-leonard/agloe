@@ -21,6 +21,7 @@ from tests.stories import (
     at,
     cutoff,
     ends_at,
+    holding,
     lasts,
     moves,
     must,
@@ -50,7 +51,7 @@ def evening(
 ) -> File:
     """Sam's evening at the pier, with whatever Sam has ranked, these WAYs and more WANTs."""
     home = ends_at("hotel", id="home")
-    home["holders"] = [{"person": "sam", "degree": "like"}]
+    home.update(holders=[holding("sam", "like")], by="sam")
     facts = [
         starts_from("sam", "pier"),
         {"id": "show-time", "option": "show", "starts_at": at(21, 30), "at": FOUND},
@@ -150,7 +151,7 @@ def test_the_report_names_the_liked_end_that_each_plan_keeps() -> None:
 def ending(place: str, *, id: str, must: bool = False) -> Document:
     """A WANT to end the TRIP at a PLACE, a like for Sam, or a must."""
     found = ends_at(place, id=id)
-    found["holders"] = [{"person": "sam", "degree": 10 if must else "like"}]
+    found.update(holders=[holding("sam", 10 if must else "like")], by="sam")
     return found
 
 

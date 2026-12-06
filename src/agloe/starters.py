@@ -168,7 +168,8 @@ def as_text(file: File, fitted: Fitted) -> str:
     places = {place.id: place.name for place in file.places}
     lines = [
         "Starter WANTs for this TRIP. Each is an ordinary WANT: add those that fit to the FILE,"
-        " and change or drop any of them."
+        " and change or drop any of them. Like every WANT, each says who stated it and when, and"
+        " so does each entry of its holders, once someone does."
     ]
     for want in fitted.wants:
         who = _listed([names[person] for person in want.holders])

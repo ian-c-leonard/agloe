@@ -16,7 +16,7 @@
     { "id": "walk-from-tower", "name": "the walk between Willis Tower and the rooftop restaurant", "between": ["willis-tower", "rooftop"] }
   ],
   "wants": [
-    { "id": "view", "name": "a view from high up", "holders": [{ "person": "alex", "degree": 10 }, { "person": "jo", "degree": -10 }] }
+    { "id": "view", "name": "a view from high up", "holders": [{ "person": "alex", "degree": 10, "by": "alex", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }, { "person": "jo", "degree": -10, "by": "jo", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }
   ],
   "facts": [
     { "id": "skydeck-time", "option": "skydeck", "starts_at": "2027-05-15T10:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },

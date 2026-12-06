@@ -10,7 +10,7 @@ from agloe import report
 from agloe.answers import Answer
 from agloe.file import FileError, load
 from agloe.reference import Unknown, unknowns
-from tests.stories import FOUND, lock
+from tests.stories import FOUND, holding, lock, wanted
 from tests.test_where_a_path_ends import checked, has_no_record_to_spare
 
 STAY = Path(__file__).parent.parent / "examples" / "a-weekend-stay"
@@ -245,12 +245,14 @@ def test_a_place_of_the_weekend_is_shared_with_nobody() -> None:
         ("saturday-night", "jo", "the-twin"),
     ]
     stated["wants"].append(
-        {
-            "id": "alex-and-jo-share",
-            "name": "sharing a room",
-            "itinerary": {"shares_with": ["alex", "jo"]},
-            "holders": [{"person": "alex", "degree": 10}, {"person": "jo", "degree": 10}],
-        }
+        wanted(
+            {
+                "id": "alex-and-jo-share",
+                "name": "sharing a room",
+                "itinerary": {"shares_with": ["alex", "jo"]},
+                "holders": [holding("alex", 10), holding("jo", 10)],
+            }
+        )
     )
     file = load(stated)
     found = checked(file)

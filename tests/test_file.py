@@ -571,10 +571,11 @@ def test_a_holder_is_a_person_of_the_file() -> None:
     assert problems(document) == "/wants/0: jo is not a PERSON in this FILE"
 
 
-def test_a_want_names_each_person_once() -> None:
+def test_a_want_can_name_a_person_again_and_the_later_entry_holds() -> None:
     document = with_a_window_seat()
     document["wants"] = [must("window-seat", "alex", "sam", "alex")]
-    assert problems(document) == "/wants/0: alex is a holder more than once"
+    assert load(document).wants[0].musts == ("alex", "sam")
+    assert [(each.entry.entry, each.by.entry) for each in load(document).restated] == [(0, 2)]
 
 
 def test_a_want_has_a_holder() -> None:
@@ -597,9 +598,11 @@ def test_minus_ten_makes_a_want_a_must_not() -> None:
 
 
 def test_a_person_holds_a_want_as_a_must_or_as_a_must_not() -> None:
+    """Alex said that a window seat was a must, and then that it is a must-not."""
     document = with_a_window_seat()
     document["wants"] = [must("window-seat", "alex", never=["alex"])]
-    assert problems(document) == "/wants/0: alex is a holder more than once"
+    (seat,) = load(document).wants
+    assert (seat.musts, seat.must_nots) == ((), ("alex",))
 
 
 def test_a_holder_states_a_degree_of_want() -> None:

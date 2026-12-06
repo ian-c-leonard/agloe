@@ -63,6 +63,7 @@ from agloe.file import (
     File,
     GoingAhead,
     Has,
+    Held,
     KnownFrom,
     Lock,
     Money,
@@ -340,6 +341,18 @@ def as_json(file: File, report: Report) -> dict[str, object]:
     if report.variants:
         # The report on each VARIANT, in the order asked, after everything about the TRIP.
         out["variants"] = [_variant_as_json(file, each) for each in report.variants]
+    if file.restated:
+        # The entries of holders that the report reads the FILE without, in the FILE's order:
+        # each by its place among the WANT's holders, with the place of the entry that holds.
+        out["outranked_holders"] = [
+            {
+                "want": each.entry.want,
+                "person": each.entry.person,
+                "entry": each.entry.entry,
+                "by": each.by.entry,
+            }
+            for each in file.restated
+        ]
     if file.outranked:
         # The FACTs that the report reads the FILE without, in the FILE's order.
         out["outranked"] = [{"fact": each.fact.id, "by": each.by} for each in file.outranked]
@@ -1253,6 +1266,7 @@ def as_text(file: File, report: Report) -> str:
     lines += _ways_left_in_words(file)
     lines += _offer_terms_in_words(file, clock)
     lines += _variants_in_words(file, report)
+    lines += _restated_in_words(file, clock)
     lines += _outranked_in_words(file, clock)
     lines += _undone_in_words(file, clock)
     return "\n".join(lines) + "\n"
@@ -1445,6 +1459,42 @@ def _variants_in_words(file: File, report: Report) -> list[str]:
             *as_text(supposing, supposed.report).removesuffix("\n").split("\n"),
         ]
     return lines
+
+
+def _restated_in_words(file: File, clock: Clock) -> list[str]:
+    """The entries of holders that an entry stated later outranks, after everything else in a
+    report but the FACTs that another outranks and the DECISIONs that are undone.
+
+    Each has a line: the WANT and the PERSON, who stated the entry and when, and what it said,
+    then the same of the entry that holds. A FILE with no such entry gets nothing.
+
+    The times of such an entry are no times of the report. So these lines have a clock of their
+    own, which gives each time with its offset from UTC, and the heading names the time zone.
+    """
+    if not file.restated:
+        return []
+    heading = (
+        "DEGREEs OF WANT that one stated later outranks. This report reads the FILE without them"
+    )
+    lines = ["", f"{heading} (times in {clock.zone}, each with its offset from UTC):"]
+    own = Clock(clock.zone, offsets=True)
+    for each in file.restated:
+        old, new = each.entry, each.by
+        lines.append(
+            f"  {_want(file, old.want)}, for {_people(file, (old.person,))}:"
+            f" {_people(file, (old.by,))} stated at {own.moment(old.at)} that {_held(file, old)}."
+            f" {_people(file, (new.by,))} stated at {own.moment(new.at)} that {_held(file, new)},"
+            " which outranks it."
+        )
+    return lines
+
+
+def _held(file: File, entry: Held) -> str:
+    """What an entry of a WANT's holders says: it is a must, or Sam does not mind it."""
+    if entry.degree == 0:
+        return f"{_people(file, (entry.person,))} does not mind it"
+    kinds: dict[int | str, str] = {10: "a must", -10: "a must-not", "like": "a like"}
+    return f"it is {kinds.get(entry.degree, 'a dislike')}"
 
 
 def _outranked_in_words(file: File, clock: Clock) -> list[str]:

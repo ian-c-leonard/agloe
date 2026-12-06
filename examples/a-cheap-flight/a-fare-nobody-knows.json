@@ -14,8 +14,8 @@
   ],
   "ways": [],
   "wants": [
-    { "id": "fly-home", "name": "to fly home", "holders": [{ "person": "sam", "degree": 10 }] },
-    { "id": "cheap-flight", "name": "a cheap flight home", "itinerary": { "spends": { "currency": "USD", "on": "fly-home", "fine": "280.00", "too_much": "400.00" } }, "holders": [{ "person": "sam", "degree": "like" }] }
+    { "id": "fly-home", "name": "to fly home", "holders": [{ "person": "sam", "degree": 10, "by": "sam", "at": "2027-04-30T09:00:00-05:00[America/Chicago]" }], "by": "sam", "at": "2027-04-30T09:00:00-05:00[America/Chicago]" },
+    { "id": "cheap-flight", "name": "a cheap flight home", "itinerary": { "spends": { "currency": "USD", "on": "fly-home", "fine": "280.00", "too_much": "400.00" } }, "holders": [{ "person": "sam", "degree": "like", "by": "sam", "at": "2027-04-30T09:01:00-05:00[America/Chicago]" }], "by": "sam", "at": "2027-04-30T09:01:00-05:00[America/Chicago]" }
   ],
   "facts": [
     { "id": "flight-time", "option": "flight", "starts_at": "2027-05-16T19:00:00-05:00[America/Chicago]", "at": "2027-05-08T09:00:00-05:00[America/Chicago]" },

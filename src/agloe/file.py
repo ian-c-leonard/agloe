@@ -923,6 +923,38 @@ class Outranked:
 
 
 @dataclass(frozen=True)
+class Stated:
+    """Who stated what a WANT is about, and when: ``by`` is a PERSON of the FILE, and ``at`` a
+    moment."""
+
+    want: str
+    by: str
+    at: int
+
+
+@dataclass(frozen=True)
+class Held:
+    """One entry of a WANT's holders: the DEGREE OF WANT of ``person``, which ``by`` stated at
+    the moment ``at``. ``entry`` is its place among the WANT's holders, from 0."""
+
+    want: str
+    entry: int
+    person: str
+    degree: int | str
+    by: str
+    at: int
+
+
+@dataclass(frozen=True)
+class Restated:
+    """An entry of a WANT's holders that an entry stated later for the same PERSON outranks,
+    with the entry that holds. Both stay in the FILE."""
+
+    entry: Held
+    by: Held
+
+
+@dataclass(frozen=True)
 class Ranking:
     """A DECISION: how one PERSON ranks the WANTs they hold, most important first.
 
@@ -1101,6 +1133,15 @@ class File:
     # Each FACT that a FACT found out later about the same thing outranks, in the FILE's
     # order. A FILE is read as if it had never been stated, so ``facts`` leaves it out.
     outranked: tuple[Outranked, ...] = ()
+    # Who stated each WANT, and when, in the FILE's order.
+    stated: tuple[Stated, ...] = ()
+    # Each entry of the WANTs' holders, those that are outranked among them, in the FILE's
+    # order.
+    held: tuple[Held, ...] = ()
+    # Each entry of a WANT's holders that an entry stated later for the same PERSON outranks,
+    # in the FILE's order. A FILE is read as if it had never been stated, so ``wants`` gives
+    # each PERSON the DEGREE OF WANT of the entry that holds.
+    restated: tuple[Restated, ...] = ()
 
     @property
     def locks(self) -> tuple[Lock, ...]:
@@ -1130,6 +1171,7 @@ class File:
             variants=(),
             undone=(),
             outranked=(),
+            restated=(),
         )
 
     def without_variants(self) -> File:
@@ -1171,6 +1213,7 @@ class File:
             variants=(),
             undone=(),
             outranked=(),
+            restated=(),
         )
 
     def option(self, id: str) -> Option:
@@ -2647,20 +2690,45 @@ def load(document: object) -> File:
 
     wants: list[Want] = []
     each_day_at: list[str] = []  # where each WANT for each day is
-    # The DEGREE OF WANT of each holder, by the WANT and the PERSON.
-    degree_of: dict[tuple[str, str], int | str] = {}
+    # Every entry of each holder, by the WANT and the PERSON, in the order in which they were
+    # stated: when, and the entry's place among the holders.
+    entries_of: dict[tuple[str, str], list[tuple[tuple[int, int], int | str]]] = {}
+    wanted: list[Stated] = []  # who stated each WANT, and when
+    every_entry: list[Held] = []  # each entry of the WANTs' holders
+    restated: list[Restated] = []
     for index, want in enumerate(raw["wants"]):
         where = f"/wants/{index}"
         claim(where, want["id"])
-        holders = [holder["person"] for holder in want["holders"]]
-        for person in holders:
+        known(f"{where}/by", want["by"], "PERSON", person_ids)
+        moment = when(where, want["at"], counts=False)
+        if moment is not None:
+            wanted.append(Stated(want["id"], want["by"], moment))
+        # Each WANT and each entry of its holders says who stated it and when. Of a PERSON's
+        # entries, the one stated later holds, and of two stated at one instant, the one later
+        # in the list. The WANT is read with that entry alone.
+        holding: dict[str, tuple[tuple[int, int], Held | None, int | str]] = {}
+        entries: list[tuple[str, Held | None]] = []
+        for entry, each in enumerate(want["holders"]):
+            there, person = f"{where}/holders/{entry}", each["person"]
             known(where, person, "PERSON", person_ids)
-        for person in sorted({person for person in holders if holders.count(person) > 1}):
-            problems.append(f"{where}: {person} is a holder more than once")
+            known(f"{there}/by", each["by"], "PERSON", person_ids)
+            moment = when(there, each["at"], counts=False)
+            record = None
+            if moment is not None:
+                record = Held(want["id"], entry, person, each["degree"], each["by"], moment)
+                every_entry.append(record)
+            stamp = (moment or 0, entry)
+            entries_of.setdefault((want["id"], person), []).append((stamp, each["degree"]))
+            entries.append((person, record))
+            if person not in holding or holding[person][0] < stamp:
+                holding[person] = (stamp, record, each["degree"])
+        for person, record in entries:
+            latest = holding[person][1]
+            if record is not None and latest is not None and record is not latest:
+                restated.append(Restated(record, latest))
         by_degree: dict[int | str, list[str]] = {10: [], -10: [], 0: [], "like": [], "dislike": []}
-        for each in want["holders"]:
-            by_degree[each["degree"]].append(each["person"])
-            degree_of.setdefault((want["id"], each["person"]), each["degree"])
+        for person, (_, _, degree) in holding.items():
+            by_degree[degree].append(person)
         musts, must_nots, indifferent = (tuple(by_degree[degree]) for degree in (10, -10, 0))
         likes, dislikes = tuple(by_degree["like"]), tuple(by_degree["dislike"])
         asks = want.get("itinerary", {})
@@ -3191,12 +3259,25 @@ def load(document: object) -> File:
         else:
             decisions.append(record)
 
-    def held_by(where: str, person: str, want: str, holds: bool) -> None:
-        """Refuse a WANT that a ranking or a choice that holds names, where the PERSON holds
-        it not at all, or at 0."""
-        degree = degree_of.get((want, person))
+    made_at = {each.decision: each.at for each in made_by}
+
+    def held_by(where: str, person: str, want: str, holds: bool, decision: str) -> None:
+        """Refuse a WANT that a ranking or a choice that holds names, where the PERSON held it
+        not at all, or at 0, when the DECISION was made.
+
+        What the PERSON held then is the entry of theirs stated last no later than that, and
+        an entry stated at that very instant counts. A later entry never makes it wrong.
+        """
+        entries = entries_of.get((want, person), [])
+        at = made_at.get(decision)
+        if at is not None:
+            entries = [each for each in entries if each[0][0] <= at]
+        degree = max(entries)[1] if entries else None
         if holds and person in person_ids and degree is None:
-            problems.append(f"{where}: {person} is no holder of {want}")
+            if (want, person) in entries_of:
+                problems.append(f"{where}: {person} is no holder of {want} yet when it is made")
+            else:
+                problems.append(f"{where}: {person} is no holder of {want}")
         elif holds and degree == 0:
             problems.append(f"{where}: {person} holds {want} at 0")
 
@@ -3246,7 +3327,7 @@ def load(document: object) -> File:
                     problems.append(f"{where}: {want} is ranked more than once")
                 # Only a ranking that holds weighs the WANTs: it ranks only those that the
                 # PERSON holds, and not at 0.
-                held_by(where, person, want, holds)
+                held_by(where, person, want, holds, decision["id"])
             order = tuple(tuple(rank) for rank in decision["ranking"])
             decided(Ranking(decision["id"], person, order))
             continue
@@ -3283,7 +3364,7 @@ def load(document: object) -> File:
                     if listed.count(want) > 1:
                         problems.append(f"{where}/{side}: {want} is listed more than once")
                     # Only a choice that holds weighs the WANTs, as a ranking does.
-                    held_by(f"{where}/{side}", person, want, holds)
+                    held_by(f"{where}/{side}", person, want, holds, decision["id"])
                     if want in unweighed:
                         problems.append(
                             f"{where}/{side}: {want} names no amounts, so no plan delivers"
@@ -3378,6 +3459,9 @@ def load(document: object) -> File:
         going_ahead=tuple(going_ahead),
         made=tuple(made_by),
         found=tuple(found),
+        stated=tuple(wanted),
+        held=tuple(every_entry),
+        restated=tuple(restated),
         outranked=tuple(outranked),
     )
 

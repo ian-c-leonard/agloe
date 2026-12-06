@@ -14,7 +14,7 @@ from agloe.optimizer import (
     rank,
     whole_preferences,
 )
-from tests.stories import Document, ranks
+from tests.stories import Document, holding, ranks, wanted
 from tests.test_preferences import with_preferences
 from tests.test_rooms_for_the_weekend import PEOPLE, a_weekend, rooms, weekend
 
@@ -32,9 +32,11 @@ def shares(
     id: str, *named: str, likes: tuple[str, ...] = (), dislikes: tuple[str, ...] = ()
 ) -> Document:
     """A WANT to share a place with the PERSONs ``named``, a like or a dislike for these."""
-    holders = [{"person": person, "degree": "like"} for person in likes]
-    holders += [{"person": person, "degree": "dislike"} for person in dislikes]
-    return {"id": id, "name": id, "itinerary": {"shares_with": list(named)}, "holders": holders}
+    holders = [holding(person, "like") for person in likes]
+    holders += [holding(person, "dislike") for person in dislikes]
+    return wanted(
+        {"id": id, "name": id, "itinerary": {"shares_with": list(named)}, "holders": holders}
+    )
 
 
 WANTS = (

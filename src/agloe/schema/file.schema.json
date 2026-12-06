@@ -57,7 +57,11 @@
       "type": "array",
       "items": { "oneOf": [{ "$ref": "#/$defs/way_one_way" }, { "$ref": "#/$defs/way_both_ways" }] }
     },
-    "wants": { "type": "array", "items": { "$ref": "#/$defs/want" } },
+    "wants": {
+      "type": "array",
+      "description": "The WANTs. Each one says who stated it, `by`, a PERSON of the FILE, and when, `at`, and so does each entry of its holders. A new one goes after those already there.",
+      "items": { "$ref": "#/$defs/want" }
+    },
     "facts": {
       "type": "array",
       "description": "The FACTs. Each one says when it was found out, `at`, and it can say where it came from, `source`. A new one goes after those already there. Two FACTs can be about the same thing, such as when one OPTION starts: then the one found out later outranks the other, and of two found out at one instant, the one that comes later in this list. The COMPILER reads the FILE as if a FACT that another outranks had never been stated, and its report names it. An OFFER and a BOOKING are each about themselves, and none outranks another.",
@@ -332,10 +336,10 @@
     },
     "want": {
       "title": "Want",
-      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes, with whom they share a place, or what the TRIP spends. A WANT that an OPTION can deliver can be one for each day, with `each_day`: a bed each night. Each holder is a PERSON with their own DEGREE OF WANT, and a WANT names each PERSON at most once. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder. A WANT to spend less, and a WANT for each day, can be a like or at 0, and a WANT for each day a dislike too.",
+      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes, with whom they share a place, or what the TRIP spends. A WANT that an OPTION can deliver can be one for each day, with `each_day`: a bed each night. Each holder is a PERSON with their own DEGREE OF WANT. A WANT can name a PERSON in more than one entry: of a PERSON's entries, the one stated later holds, and of two stated at one instant, the one later in the list. The COMPILER reads the FILE as if the others had never been stated, and its report names them. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder. A WANT to spend less, and a WANT for each day, can be a like or at 0, and a WANT for each day a dislike too.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "holders"],
+      "required": ["id", "name", "holders", "by", "at"],
       "not": { "required": ["itinerary", "each_day"] },
       "allOf": [
         {
@@ -376,6 +380,14 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "name": { "$ref": "#/$defs/name" },
+        "by": {
+          "description": "The PERSON who stated what the WANT is about.",
+          "$ref": "#/$defs/id"
+        },
+        "at": {
+          "description": "When they stated it: the time at which they said it, not the time at which it was written down.",
+          "$ref": "#/$defs/time"
+        },
         "each_day": { "$ref": "#/$defs/each_day" },
         "itinerary": {
           "description": "What the WANT asks of the whole ITINERARY: one of the four. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `spends`: each PERSON who likes it would rather the TRIP spent less.",
@@ -393,9 +405,17 @@
             "title": "Holder",
             "type": "object",
             "additionalProperties": false,
-            "required": ["person", "degree"],
+            "required": ["person", "degree", "by", "at"],
             "properties": {
               "person": { "$ref": "#/$defs/id" },
+              "by": {
+                "description": "The PERSON who stated this PERSON's DEGREE OF WANT: the PERSON themselves, or another, such as a parent for a child.",
+                "$ref": "#/$defs/id"
+              },
+              "at": {
+                "description": "When it was stated: the time at which it was said, not the time at which it was written down.",
+                "$ref": "#/$defs/time"
+              },
               "degree": {
                 "description": "The DEGREE OF WANT. 10 makes the WANT a must for this PERSON, and -10 makes it a must-not. \"like\" and \"dislike\" are preferences: the WANT asks nothing of the COMPILER for this PERSON, and the OPTIMIZER counts it. 0 says that this PERSON does not mind: the WANT asks nothing of them. It is for a PERSON who said so, never for one who has not been asked.",
                 "enum": [10, "like", 0, "dislike", -10]

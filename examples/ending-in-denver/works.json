@@ -18,7 +18,7 @@
     { "id": "walk", "name": "the walk between the hotel and the Art Institute", "between": ["hotel", "art-institute"] }
   ],
   "wants": [
-    { "id": "ending-in-denver", "name": "ending the trip in Denver", "itinerary": { "ends_at": "denver" }, "holders": [{ "person": "alex", "degree": 10 }, { "person": "sam", "degree": 10 }] }
+    { "id": "ending-in-denver", "name": "ending the trip in Denver", "itinerary": { "ends_at": "denver" }, "holders": [{ "person": "alex", "degree": 10, "by": "alex", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }, { "person": "sam", "degree": 10, "by": "sam", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }
   ],
   "facts": [
     { "id": "alex-start", "person": "alex", "starts_from": "hotel", "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },

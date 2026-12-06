@@ -34,7 +34,7 @@ The document that records one TRIP in the Agloe format, valid against the publis
 
 ## 2. What the FILE records
 
-A FILE changes only by adding records of three kinds: FACTs, WANTs and DECISIONs. Each record is dated and carries its author, its source where it has one, and an optional reason.
+A FILE changes only by adding records of three kinds: FACTs, WANTs and DECISIONs. Each record says when it was stated. A FACT says when it was found out, and where from where it can. A WANT says who stated it, and each holder's DEGREE OF WANT says who stated it, each with its own time. A DECISION says who made it. A change is a new record, and the earlier one stays in the FILE.
 
 ### FACT
 
@@ -163,7 +163,7 @@ Describes an OPTION that a FACT says can no longer happen for this TRIP: sold ou
 
 ### WANT
 
-Something PERSONs want, or want to avoid, from the TRIP: a bed each night, seeing Iona, no starts before 7. A WANT has one or more holders, each a PERSON with their own DEGREE OF WANT for it. A holder who has not been asked has no DEGREE OF WANT yet; that is unelicited, never zero.
+Something PERSONs want, or want to avoid, from the TRIP: a bed each night, seeing Iona, no starts before 7. A WANT has one or more holders, each a PERSON with their own DEGREE OF WANT for it. A holder who has not been asked has no DEGREE OF WANT yet; that is unelicited, never zero. A WANT says who stated it and when, and so does each holder's DEGREE OF WANT. When a holder changes their mind, a new DEGREE OF WANT is stated: the later one outranks the earlier, which stays in the FILE.
 
 A WANT is about one of two things:
 
@@ -186,7 +186,7 @@ How one holder stands toward one WANT.
 Nobody gives a preference a number. How much a WANT counts for its holder, a must or a preference, comes from the holder's ranking of their WANTs and their choices between plans: see SCORE.
 
 *Uses:* WANT, PERSON, → CONSTRAINT, → ITINERARY, → SATISFIES, → SCORE.
-*Notes:* a DEGREE OF WANT belongs to one holder and one WANT. Two holders of the same WANT may differ.
+*Notes:* a DEGREE OF WANT belongs to one holder and one WANT. Two holders of the same WANT may differ. Of a holder's DEGREEs OF WANT for one WANT, the one stated last holds.
 
 ### DECOMPOSED
 

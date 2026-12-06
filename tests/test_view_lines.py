@@ -599,10 +599,34 @@ def test_the_lines_of_a_fact_that_a_later_one_outranks_are_read_by_themselves() 
     assert line["text"].endswith(", outranks it.")
     assert (line["about"], line["step"], line["record"]) == ([], None, None)
     never = {**content, "facts": [each for each in content["facts"] if each["id"] != "flight-time"]}
-    (before,) = lines_of([asked_about(parse(json.dumps(never)))])
+    alone = asked_about(parse(json.dumps(never)))
+    (before,) = lines_of([alone])
     assert len(found) == len(before) + 3 and found[: len(before) - 1] == before[:-1]
     rights = next(n for n, line in enumerate(found) if line["text"].startswith("Rights left"))
     assert found[rights + 1]["about"]
+    assert stated_of(asked) == stated_of(alone)
+
+
+def test_the_lines_of_a_degree_of_want_that_a_later_one_outranks_are_read_by_themselves() -> None:
+    """Alex said that deep-dish pizza was a must, and later that it is only a like. Every line
+    before the list is as in the report on the FILE that has only the like, and the page keeps
+    the same of the report's own words."""
+    content = json.loads((EXAMPLES / "a-must" / "alex-only-likes-it.json").read_text())
+    asked = asked_about(parse(json.dumps(content)))
+    (found,) = lines_of([asked])
+    heading = next(n for n, line in enumerate(found) if line["text"].startswith("DEGREEs OF"))
+    (line,) = found[heading + 1 : -1]
+    assert line["text"].startswith("  deep-dish pizza, for Alex: Alex stated at ")
+    assert line["text"].endswith(" that it is a like, which outranks it.")
+    assert (line["about"], line["step"], line["record"]) == ([], None, None)
+    (want,) = content["wants"]
+    never = {**content, "wants": [{**want, "holders": want["holders"][1:]}]}
+    alone = asked_about(parse(json.dumps(never)))
+    (before,) = lines_of([alone])
+    assert len(found) == len(before) + 3 and found[: len(before) - 1] == before[:-1]
+    rights = next(n for n, line in enumerate(found) if line["text"].startswith("Rights left"))
+    assert found[rights + 1]["about"]
+    assert stated_of(asked) == stated_of(alone)
 
 
 def a_busy_morning(*decisions: dict[str, Any]) -> File:

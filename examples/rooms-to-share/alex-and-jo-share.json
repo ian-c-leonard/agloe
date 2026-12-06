@@ -15,7 +15,7 @@
   ],
   "ways": [],
   "wants": [
-    { "id": "alex-and-jo-share", "name": "sharing a place", "itinerary": { "shares_with": ["alex", "jo"] }, "holders": [{ "person": "alex", "degree": 10 }, { "person": "jo", "degree": 10 }] }
+    { "id": "alex-and-jo-share", "name": "sharing a place", "itinerary": { "shares_with": ["alex", "jo"] }, "holders": [{ "person": "alex", "degree": 10, "by": "alex", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" }, { "person": "jo", "degree": 10, "by": "jo", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" }
   ],
   "facts": [
     { "id": "night-time", "option": "night", "starts_at": "2027-05-14T23:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },

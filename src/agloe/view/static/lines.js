@@ -19,10 +19,11 @@
 // one. What a place of each OFFER costs to take back once it is bought comes with them. They
 // are about no plan, no case and no conflict, so they are read by themselves.
 //
-// Last in a report comes the list of the DECISIONs that are undone, and before it the list of
-// the FACTs that a FACT found out later outranks. The report reads the FILE without them, so
-// everything before the lists is as in the report of a FILE that never had them. Each list is
-// read by itself, and nothing else is looked for in the FACTs that are outranked.
+// Last in a report comes the list of the DECISIONs that are undone, before it the list of the
+// FACTs that a FACT found out later outranks, and before that the list of the DEGREEs OF WANT
+// that one stated later outranks. The report reads the FILE without them, so everything before
+// the lists is as in the report of a FILE that never had them. Each list is read by itself, and
+// nothing else is looked for in the FACTs and the DEGREEs OF WANT that are outranked.
 //
 // Nothing here judges a TRIP. It finds what the report already says, line by line.
 
@@ -159,18 +160,28 @@ const undoneFrom = (texts) => {
 /** The line above the FACTs that a FACT found out later outranks. */
 const OUTRANKED = /^FACTs that a FACT found out later outranks\. This report reads the FILE without them \(times in .+, each with its offset from UTC\):$/;
 
+/** The line above the DEGREEs OF WANT that one stated later outranks. */
+const RESTATED = /^DEGREEs OF WANT that one stated later outranks\. This report reads the FILE without them \(times in .+, each with its offset from UTC\):$/;
+
 /**
- * Where the list of the FACTs that a FACT found out later outranks starts among the lines of a
- * report that come before `end`: at its heading, or at `end` where the report has no such list.
- * It comes last before `end`, so every line after its heading is set in, and the heading is the
- * last line before them that is not.
+ * Where a list with this heading starts among the lines of a report that come before `end`: at
+ * its heading, or at `end` where the report has no such list. It comes last before `end`, so
+ * every line after its heading is set in, and the heading is the last line before them that is
+ * not.
  */
-const outrankedFrom = (texts, end) => {
+const listFrom = (texts, end, heading) => {
   let at = end - 1;
   if (at >= 0 && texts[at] === "") at -= 1;
   while (at >= 0 && texts[at].startsWith("  ")) at -= 1;
-  return at >= 0 && at < end - 1 && OUTRANKED.test(texts[at]) ? at : end;
+  return at >= 0 && at < end - 1 && heading.test(texts[at]) ? at : end;
 };
+
+/**
+ * Where the lists start that a report reads the FILE without: the DEGREEs OF WANT and the FACTs
+ * that are outranked, and the DECISIONs that are undone, in that order, each where the report
+ * has it. Where it has none of them, how many lines there are.
+ */
+const apartFrom = (texts) => listFrom(texts, listFrom(texts, undoneFrom(texts), OUTRANKED), RESTATED);
 
 /**
  * How the heading over each list of the ways left reads, in the order in which a report gives
@@ -319,6 +330,9 @@ function partsIn(found, inLists) {
  * of `rights` to its OPTION, as the page names it, and a line of `offer_terms` to its OFFER,
  * `offer:ID`.
  *
+ * The lines of the DEGREEs OF WANT and of the FACTs that are outranked come after the ways left,
+ * each list under its heading, and are tied to nothing.
+ *
  * The lines of the DECISIONs that are undone are the last of a report, under their heading.
  * Each is tied to what its DECISION was about: a LOCK to its OPTION, as the page names it, and
  * a cap to itself, `cap:ID`. A time of the TRIP, a ranking, a choice and a DECISION to go ahead
@@ -330,9 +344,9 @@ function partsIn(found, inLists) {
 export function lines(text, report, trip) {
   const all = text.split("\n");
   const from = undoneFrom(all);
-  const outranked = outrankedFrom(all, from);
-  const ways = waysFrom(all, outranked);
-  const found = [...before(all.slice(0, ways), report, trip), ...waysLeft(all.slice(ways, outranked), report, trip), ...all.slice(outranked).map((line) => one(line))];
+  const apart = apartFrom(all);
+  const ways = waysFrom(all, apart);
+  const found = [...before(all.slice(0, ways), report, trip), ...waysLeft(all.slice(ways, apart), report, trip), ...all.slice(apart).map((line) => one(line))];
   const listed = undoneIn(report);
   const sent = trip === null ? [] : trip.undone;
   const rows = found.slice(from + 1).filter((line) => line.text.startsWith("  "));
@@ -734,13 +748,14 @@ function before(all, report, trip) {
  * in. `whole` says that every line which looks like a warning is tied to its step. Where it
  * is false, the warnings here are not all of them.
  *
- * The list of the DECISIONs that are undone is no part of any of this: the report reads the
- * FILE without them, and says of a plan, a case or a conflict what it would say without them.
- * Nor are the ways left, which are about no plan, no case and no conflict.
+ * The lists of the DEGREEs OF WANT and the FACTs that are outranked, and of the DECISIONs that
+ * are undone, are no part of any of this: the report reads the FILE without them, and says of a
+ * plan, a case or a conflict what it would say without them. Nor are the ways left, which are
+ * about no plan, no case and no conflict.
  */
 export function statedIn(all) {
   const texts = all.map((line) => line.text);
-  const tied = all.slice(0, waysFrom(texts, undoneFrom(texts)));
+  const tied = all.slice(0, waysFrom(texts, apartFrom(texts)));
   const cases = [];
   const under = [];
   const inList = [];

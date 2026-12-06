@@ -35,6 +35,10 @@ FOUND = "2027-04-30T09:00:00-05:00[America/Chicago]"
 # day before the day of the stories.
 FOUND_LATER = "2027-05-14T09:00:00-05:00[America/Chicago]"
 
+# When the stories' WANTs, and each entry of their holders, were stated: before any FACT was
+# found out or any DECISION made.
+STATED = "2027-01-01T09:00:00-06:00[America/Chicago]"
+
 
 def outranked(document: Mapping[str, Any]) -> list[tuple[str, str]]:
     """Each FACT of a FILE that a FACT found out later outranks, with the FACT that holds."""
@@ -142,12 +146,25 @@ def must(
     Those in ``indifferent`` are holders at 0: they said that they do not mind. It is a like
     for those in ``likes``, and a dislike for those in ``dislikes``.
     """
-    holders = [{"person": person, "degree": 10} for person in persons]
-    holders += [{"person": person, "degree": -10} for person in never]
-    holders += [{"person": person, "degree": "like"} for person in likes]
-    holders += [{"person": person, "degree": "dislike"} for person in dislikes]
-    holders += [{"person": person, "degree": 0} for person in indifferent]
-    return {"id": id, "name": id, "holders": holders}
+    holders = [holding(person, 10) for person in persons]
+    holders += [holding(person, -10) for person in never]
+    holders += [holding(person, "like") for person in likes]
+    holders += [holding(person, "dislike") for person in dislikes]
+    holders += [holding(person, 0) for person in indifferent]
+    return wanted({"id": id, "name": id, "holders": holders})
+
+
+def holding(person: str, degree: int | str, at: str = STATED, by: str | None = None) -> Document:
+    """An entry of a WANT's holders: the PERSON's DEGREE OF WANT, stated by themselves unless
+    ``by`` says who, at the time of the stories' WANTs unless ``at`` says when."""
+    return {"person": person, "degree": degree, "by": by or person, "at": at}
+
+
+def wanted(want: Document) -> Document:
+    """A WANT that says who stated it and when: where it does not say so, its first holder
+    stated it at the time of the stories' WANTs."""
+    first = want["holders"][0]["person"] if want["holders"] else "nobody"
+    return {**want, "by": want.get("by", first), "at": want.get("at", STATED)}
 
 
 def ranks(person: str, *places: str | Sequence[str], id: str | None = None) -> Document:
@@ -209,8 +226,8 @@ def starts_from(person: str, place: str) -> Document:
 
 def ends_at(place: str, *persons: str, id: str = "ending") -> Document:
     """The WANT to end the TRIP at a PLACE, as a must for these PERSONs."""
-    holders = [{"person": person, "degree": 10} for person in persons]
-    return {"id": id, "name": id, "itinerary": {"ends_at": place}, "holders": holders}
+    holders = [holding(person, 10) for person in persons]
+    return wanted({"id": id, "name": id, "itinerary": {"ends_at": place}, "holders": holders})
 
 
 def at_most(
@@ -224,13 +241,13 @@ def at_most(
     """A WANT with a limit, as a must for these PERSONs and a like for those in ``likes``: at
     most so many OPTIONs that SATISFY another WANT. With ``each_day``, so many that start on
     any one day in Chicago."""
-    holders = [{"person": person, "degree": 10} for person in persons]
-    holders += [{"person": person, "degree": "like"} for person in likes]
+    holders = [holding(person, 10) for person in persons]
+    holders += [holding(person, "like") for person in likes]
     limit: Document = {"at_most": {"times": times, "of": of}}
     if each_day:
         limit["at_most"].update(per="day", time_zone="America/Chicago")
     name = id or f"few-{of}"
-    return {"id": name, "name": name, "itinerary": limit, "holders": holders}
+    return wanted({"id": name, "name": name, "itinerary": limit, "holders": holders})
 
 
 def trip_starts(hour: int, minute: int = 0) -> Document:
