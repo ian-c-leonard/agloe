@@ -309,7 +309,7 @@
     },
     "want": {
       "title": "Want",
-      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes, or with whom they share a place. A WANT that an OPTION can deliver can be one for each day, with `each_day`: a bed each night. Each holder is a PERSON with their own DEGREE OF WANT, and a WANT names each PERSON at most once. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder. A WANT for each day can be a like, a dislike or at 0.",
+      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes, with whom they share a place, or what the TRIP spends. A WANT that an OPTION can deliver can be one for each day, with `each_day`: a bed each night. Each holder is a PERSON with their own DEGREE OF WANT, and a WANT names each PERSON at most once. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder. A WANT to spend less, and a WANT for each day, can be a like or at 0, and a WANT for each day a dislike too.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name", "holders"],
@@ -329,6 +329,17 @@
           }
         },
         {
+          "if": {
+            "required": ["itinerary"],
+            "properties": { "itinerary": { "required": ["spends"] } }
+          },
+          "then": {
+            "properties": {
+              "holders": { "items": { "properties": { "degree": { "enum": ["like", 0] } } } }
+            }
+          }
+        },
+        {
           "if": { "required": ["each_day"] },
           "then": {
             "properties": {
@@ -344,11 +355,12 @@
         "name": { "$ref": "#/$defs/name" },
         "each_day": { "$ref": "#/$defs/each_day" },
         "itinerary": {
-          "description": "What the WANT asks of the whole ITINERARY: one of the three. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them.",
+          "description": "What the WANT asks of the whole ITINERARY: one of the four. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `spends`: each PERSON who likes it would rather the TRIP spent less.",
           "oneOf": [
             { "$ref": "#/$defs/ending" },
             { "$ref": "#/$defs/limiting" },
-            { "$ref": "#/$defs/sharing" }
+            { "$ref": "#/$defs/sharing" },
+            { "$ref": "#/$defs/spending" }
           ]
         },
         "holders": {
@@ -425,6 +437,28 @@
           "minItems": 1,
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/id" }
+        }
+      }
+    },
+    "spending": {
+      "title": "Spending",
+      "description": "What a WANT to spend less asks: each PERSON who likes it would rather the TRIP spent less, in `currency`. It adds up everything the TRIP buys, or, with `on`, what is bought for the OPTIONs that might SATISFY that WANT, one of the FILE that an OPTION can deliver. Each BOOKING in it counts, paid already or not. A plan delivers it fully where it spends `fine` or less there, not at all where it spends `too_much` or more, or where nobody knows what it spends, and in between by the share of the way from `too_much` down to `fine`. `fine` is less than `too_much`. Without `fine` and `too_much`, the PERSONs who like it have said only that less is better: it weighs nothing against other WANTs, and of two plans that come out the same, the one that spends less comes first. It is a like or at 0: a cap is the way to keep what the TRIP spends under an amount.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["spends"],
+      "properties": {
+        "spends": {
+          "title": "Spends",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["currency"],
+          "dependentRequired": { "fine": ["too_much"], "too_much": ["fine"] },
+          "properties": {
+            "currency": { "$ref": "#/$defs/currency" },
+            "on": { "$ref": "#/$defs/id" },
+            "fine": { "$ref": "#/$defs/amount" },
+            "too_much": { "$ref": "#/$defs/amount" }
+          }
         }
       }
     },
@@ -1277,7 +1311,7 @@
     },
     "choice": {
       "title": "Choice",
-      "description": "A DECISION: which of two plans one PERSON chose, for themselves alone. `chose` is the plan they chose and `over` the plan they chose it over. The two plans name different OPTIONs. A FILE holds at most one choice of a PERSON between the same two sets of OPTIONs. The COMPILER never reads it: the OPTIMIZER weighs the PERSON's WANTs by it, unless no set of weights agrees with it and the PERSON's later rankings and choices. Then the OPTIMIZER sets it aside, and its report says so.",
+      "description": "A DECISION: which of two plans one PERSON chose, for themselves alone. `chose` is the plan they chose and `over` the plan they chose it over. The two plans name different OPTIONs, or the same OPTIONs and deliver differently: they keep different likes about the whole ITINERARY, or spend differently. A FILE holds at most one choice of a PERSON between the same two sets of OPTIONs, and between two plans with the same OPTIONs at most one between the same two sets of what they delivered. The COMPILER never reads it: the OPTIMIZER weighs the PERSON's WANTs by it, unless no set of weights agrees with it and the PERSON's later rankings and choices. Then the OPTIMIZER sets it aside, and its report says so.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "person", "chose", "over"],
@@ -1306,7 +1340,7 @@
             "properties": {
               "want": { "$ref": "#/$defs/id" },
               "degree": {
-                "description": "A DEGREE OF SATISFACTION from 0 to 10. For a WANT for each day, it is the mean over the WANT's days, and can be a fraction written as text, such as \"60/7\".",
+                "description": "A DEGREE OF SATISFACTION from 0 to 10. For a WANT for each day, it is the mean over the WANT's days, and can be a fraction written as text, such as \"60/7\". For a WANT to spend less, it can be a fraction too.",
                 "type": ["integer", "string"],
                 "minimum": 0,
                 "maximum": 10,

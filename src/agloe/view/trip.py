@@ -78,6 +78,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from typing import cast
 
 from agloe import report as reports
@@ -96,6 +97,7 @@ from agloe.file import (
     NeedsRight,
     Offer,
     Ranking,
+    Spends,
     Start,
     TripStart,
     Unwritable,
@@ -221,9 +223,18 @@ _WANT: _Shape = {
     "ends_at": (str, _NONE),
     "at_most": (dict, _NONE),
     "shares_with": list,
+    "spends": (dict, _NONE),
     "each_day": (dict, _NONE),
     "complete": (str, _NONE),
     "options": list,
+}
+# What a WANT to spend less asks: a currency, the id of the WANT whose OPTIONs it counts the
+# purchases of where it names one, and what is fine to spend and what is too much, or neither.
+_SPENDS: _Shape = {
+    "currency": str,
+    "on": (str, _NONE),
+    "fine": (dict, _NONE),
+    "too_much": (dict, _NONE),
 }
 # The limit that a WANT sets: at most so many OPTIONs that SATISFY another WANT, by its id.
 _LIMIT: _Shape = {"times": int, "of": str, "time_zone": (str, _NONE)}
@@ -651,7 +662,10 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     the WANT, where it holds one. ``at_most`` is the limit that the WANT sets, where it sets
     one: how many times at most, the id of the WANT that it counts, and for a limit for each
     day the time zone whose clocks tell the days apart. ``shares_with`` holds the PERSONs
-    whom a WANT to share names, in the FILE's order. ``likes`` and ``dislikes`` hold the
+    whom a WANT to share names, in the FILE's order. ``spends`` is what a WANT to spend less
+    asks, where it is one: its currency, the WANT whose OPTIONs it counts the purchases of,
+    where it names one, and what is fine to spend and what is too much, each as the report
+    writes an amount. ``likes`` and ``dislikes`` hold the
     PERSONs for whom the WANT is a like or a dislike, and ``indifferent`` those who said that
     they do not mind it: its holders at 0. ``each_day`` is the stretch of each day of a WANT
     for each day, as the FILE writes it.
@@ -681,6 +695,18 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                     "time_zone": want.at_most.zone,
                 },
                 "shares_with": [each.id for each in file.persons if each.id in want.shares_with],
+                "spends": None
+                if want.spends is None
+                else {
+                    "currency": want.spends.currency,
+                    "on": want.spends.on,
+                    "fine": None
+                    if want.spends.fine is None
+                    else _spent(want.spends.fine, want.spends),
+                    "too_much": None
+                    if want.spends.too_much is None
+                    else _spent(want.spends.too_much, want.spends),
+                },
                 "each_day": None
                 if want.each_day is None
                 else {
@@ -943,6 +969,12 @@ def _objects(file: File, names: Mapping[str, str]) -> list[Trip]:
             }
         )
     return objects
+
+
+def _spent(units: int, spends: Spends) -> Trip:
+    """An amount of a WANT to spend less, in ten-thousandths, as the report writes it, with its
+    currency."""
+    return {"amount": reports.amount(units, spends.places), "currency": spends.currency}
 
 
 def _money(money: Money) -> Trip:
@@ -1986,6 +2018,35 @@ def _are_terms(terms: object) -> bool:
     return True
 
 
+def _spends_less(spends: object, said: Mapping[str, object], delivered: set[object]) -> bool:
+    """Whether a WANT to spend less asks what such a WANT can: amounts in its currency, the
+    one that is fine less than the one that is too much, or neither, and a WANT that an OPTION
+    can deliver where it names one. It is a like or at 0 for each holder, and about nothing
+    else."""
+    if not _fits(spends, _SPENDS):
+        return False
+    asked = cast("dict[str, object]", spends)
+    fine, too_much = asked["fine"], asked["too_much"]
+    if (fine is None) != (too_much is None):
+        return False
+    if fine is not None and (not _is_money(fine) or not _is_money(too_much)):
+        return False
+    amounts = [cast("dict[str, str]", each) for each in (fine, too_much) if each is not None]
+    return (
+        all(each["currency"] == asked["currency"] for each in amounts)
+        and (not amounts or Decimal(amounts[0]["amount"]) < Decimal(amounts[1]["amount"]))
+        and (asked["on"] is None or asked["on"] in delivered)
+        and not said["musts"]
+        and not said["must_nots"]
+        and not said["dislikes"]
+        and said["ends_at"] is None
+        and said["at_most"] is None
+        and not said["shares_with"]
+        and said["complete"] is None
+        and not said["options"]
+    )
+
+
 def _is_money(money: object) -> bool:
     """Whether this is an amount of money in a currency, or None where the FILE states none."""
     if money is None:
@@ -2097,12 +2158,15 @@ def _are_wants(
     A WANT is a must for some of the PERSONs and a must-not for others, a like or a dislike
     for others, and some hold it at 0: they do not mind. It names nobody twice, and somebody
     holds it. No OPTION delivers a WANT about the whole ITINERARY: one about where the TRIP
-    ends, one that sets a limit, and one to share a place. So no FACT states every OPTION that
-    SATISFIES such a WANT. The first two can be a like for somebody, and are a must-not or a
-    dislike for nobody. A limit is of one time or more, and it counts another WANT of the
-    TRIP, one that an OPTION can deliver. A WANT to share names PERSONs of the TRIP. A WANT
-    for each day is one that an OPTION can deliver, with a stretch from one time on the clock
-    until another in a time zone, and it is a must and a must-not for nobody.
+    ends, one that sets a limit, one to share a place and one to spend less. So no FACT states
+    every OPTION that SATISFIES such a WANT. The first two can be a like for somebody, and are
+    a must-not or a dislike for nobody. A limit is of one time or more, and it counts another
+    WANT of the TRIP, one that an OPTION can deliver. A WANT to share names PERSONs of the
+    TRIP. A WANT to spend less is a like or at 0 for each holder. It names a currency, what is
+    fine to spend in it and a larger amount that is too much, and where it names a WANT, one
+    that an OPTION can deliver. A WANT for each day is one that an OPTION can deliver, with a
+    stretch from one time on the clock until another in a time zone, and it is a must and a
+    must-not for nobody.
     It names each OPTION once, an OPTION of the TRIP, with a DEGREE OF SATISFACTION from 0 to 10.
     """
     seen: set[str] = set()
@@ -2115,6 +2179,7 @@ def _are_wants(
                 parts.get("ends_at") is None
                 and parts.get("at_most") is None
                 and not parts.get("shares_with")
+                and parts.get("spends") is None
             )
             if delivers and isinstance(parts.get("id"), str):
                 delivered_wants.add(parts.get("id"))
@@ -2148,7 +2213,11 @@ def _are_wants(
             ]
         )
         ends_at = said["ends_at"]
+        spends = said["spends"]
+        if spends is not None and not _spends_less(spends, said, delivered_wants):
+            return False
         whole = ends_at is not None or limit is not None or bool(said["shares_with"])
+        whole = whole or spends is not None
         if whole and said["dislikes"] and not said["shares_with"]:
             return False
         # A WANT for each day is one that an OPTION can deliver, and a like, a dislike or at

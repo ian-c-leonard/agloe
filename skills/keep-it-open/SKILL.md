@@ -36,6 +36,7 @@ Repeat until the traveler is happy and nothing is forced:
    - `questions`: the question whose answer could change a SCORE the most comes first. Ask the traveler, and write the answer into the FILE as their choice or their ranking, after the DECISIONs already there.
    - `unknowns`: each FACT that nobody has stated and that could raise the best SCORE. Find out the ones that could raise it most.
    - `unranked` and `no_wants_yet`: a traveler who has not ranked some WANTs, or has not said what they want. The ranking assumes nothing about them until they do, so ask them. If they do not answer and the others have to move on, one of the others can decide to go ahead without it: write that DECISION, and the report lists it under `gone_ahead` until the traveler says something.
+   - `no_amounts`: a traveler who said that spending less is better, but not what is fine to spend and what is too much. Until they say, it only breaks ties. Ask for the two amounts in their own words, or offer two real plans at different prices and ask which they would rather have.
    - `set_aside`: a traveler whose ranking and choices do not fit together. Their latest ones count, and the ones listed are set aside. Ask the traveler whether those still hold, and undo whichever one they no longer stand by.
 4. **Choose the next action**, in this order:
    1. **Something forced, soon.** A DEADLINE or a BET that falls before you can learn more. Weigh it (below), tell the traveler what it rules out and what undoing it costs, and lock or buy only with their yes.

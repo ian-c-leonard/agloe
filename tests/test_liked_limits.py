@@ -89,14 +89,14 @@ def test_a_plan_delivers_a_liked_limit_where_it_keeps_it() -> None:
 
 
 def test_a_plan_keeps_each_liked_limit_that_it_can() -> None:
-    plans = dict(plans_that_work(museum_day()))
+    plans = {who: keeps for who, keeps, _ in plans_that_work(museum_day())}
     # With two museums or fewer, the plan keeps the limit. With three, it cannot.
     assert plans[ART_AND_HISTORY] == (TWO_AT_MOST,)
     assert plans[ALL_THREE] == ()
     assert plans[((), (), ())] == (TWO_AT_MOST,)
     assert len(plans) == 8
     # A plan that could keep the limit and does not is not ranked.
-    assert (ART_AND_HISTORY, ()) not in ranked_plans(museum_day())
+    assert (ART_AND_HISTORY, (), ()) not in ranked_plans(museum_day())
 
 
 def test_a_liked_limit_weighs_as_its_place_in_the_ranking_says() -> None:
@@ -153,7 +153,9 @@ def test_a_limit_kept_counts_every_option_that_might_count_toward_it() -> None:
     for fact in document["facts"]:
         if fact["id"] == "science-gives-museum":
             fact["satisfies"]["degree"] = 0
-    assert dict(plans_that_work(load(document)))[ALL_THREE] == (TWO_AT_MOST,)
+    assert {who: keeps for who, keeps, _ in plans_that_work(load(document))}[ALL_THREE] == (
+        TWO_AT_MOST,
+    )
     # Where nobody has said, seeing all three may break it, so no plan with all three keeps
     # it, as for a must.
     document["facts"] = [
@@ -161,7 +163,7 @@ def test_a_limit_kept_counts_every_option_that_might_count_toward_it() -> None:
         for fact in document["facts"]
         if fact["id"] not in ("science-gives-museum", "every-museum")
     ]
-    plans = dict(plans_that_work(load(document)))
+    plans = {who: keeps for who, keeps, _ in plans_that_work(load(document))}
     assert plans[ALL_THREE] == ()
     assert plans[ART_AND_HISTORY] == (TWO_AT_MOST,)
 
@@ -218,7 +220,7 @@ def weekend(*decisions: Any, degrees: tuple[int, int, int] = (8, 7, 9)) -> File:
 def test_a_plan_that_can_keep_one_limit_or_another_is_two_plans() -> None:
     every_one = (("sam",), ("sam",), ("sam",))
     file = weekend()
-    plans = [keeps for who, keeps in plans_that_work(file) if who == every_one]
+    plans = [keeps for who, keeps, _ in plans_that_work(file) if who == every_one]
     # The plan that keeps the limit listed first in the FILE comes first.
     assert plans == [(ONE_MUSEUM,), (ONE_WALK,)]
     assert plan_order(file, every_one, (ONE_MUSEUM,)) < plan_order(file, every_one, (ONE_WALK,))

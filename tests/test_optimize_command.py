@@ -164,6 +164,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
     club = {
         "plan": [{"option": "club", "persons": ["sam"]}],
         "keeps": [],
+        "spends": [],
         # 43 1/3, to the millionth.
         "shortfall": "43333333/1000000",
         "scores": [{"person": "sam", "score": "55"}],
@@ -174,7 +175,8 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "sure": False,
         "shortfall": "20",
         "keeps": [],
-        "rival": {"plan": club["plan"], "keeps": [], "questions": [question]},
+        "spends": [],
+        "rival": {"plan": club["plan"], "keeps": [], "spends": [], "questions": [question]},
         "scores": [{"person": "sam", "score": "670/9"}],
         "total": "670/9",
         "could_gain": [],
@@ -191,6 +193,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "no_wants_yet": [],
         "gone_ahead": [],
         "set_aside": [],
+        "no_amounts": [],
     }
     # With one plan asked for, none comes next.
     assert main(["optimize", str(written(tmp_path, document)), "--json", "--plans", "1"]) == 0

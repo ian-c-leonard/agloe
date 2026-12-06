@@ -1,0 +1,32 @@
+{
+  "persons": [
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "ohare", "name": "O'Hare" },
+    { "id": "home", "name": "home" }
+  ],
+  "budgets": [
+    { "id": "trip-money", "name": "the trip money", "persons": ["sam"], "currencies": ["USD"] }
+  ],
+  "options": [
+    { "id": "flight", "name": "Flight home", "from": "ohare", "to": "home" }
+  ],
+  "ways": [],
+  "wants": [
+    { "id": "fly-home", "name": "to fly home", "holders": [{ "person": "sam", "degree": 10 }] },
+    { "id": "cheap-flight", "name": "a cheap flight home", "itinerary": { "spends": { "currency": "USD", "on": "fly-home", "fine": "280.00", "too_much": "400.00" } }, "holders": [{ "person": "sam", "degree": "like" }] }
+  ],
+  "facts": [
+    { "id": "flight-time", "option": "flight", "starts_at": "2027-05-16T19:00:00-05:00[America/Chicago]" },
+    { "id": "flight-length", "option": "flight", "duration": "PT2H30M" },
+    { "id": "flight-needs-a-ticket", "option": "flight", "needs_right": true },
+    { "id": "flight-gets-sam-home", "option": "flight", "satisfies": { "want": "fly-home", "degree": 10 } },
+    { "id": "every-flight-home", "complete": { "satisfies": "fly-home" } },
+    { "id": "airline-fare", "offer": { "options": ["flight"], "places": 4, "prices": [{ "amount": "320.00", "currency": "USD" }] } },
+    { "id": "travel-site-fare", "offer": { "options": ["flight"], "places": 2, "prices": [{ "amount": "260.00", "currency": "USD" }] } }
+  ],
+  "decisions": [
+    { "id": "sam-ranks", "person": "sam", "ranking": [["fly-home"], ["cheap-flight"]] }
+  ]
+}

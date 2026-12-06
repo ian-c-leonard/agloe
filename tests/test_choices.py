@@ -81,8 +81,8 @@ def test_a_choice_names_a_person_and_options_and_wants_of_the_file() -> None:
     assert refused(chooses("sam", (("bar",), {"blues": 9}), P_SEEN)) == (
         "/decisions/0/chose: bar is not an OPTION in this FILE",
     )
-    assert refused(chooses("sam", Q_SEEN, (("club",), {}))) == (
-        "/decisions/0: the two plans of a choice name the same OPTIONs",
+    assert refused(chooses("sam", Q_SEEN, (("club",), {"blues": 9, "pizza": 0}))) == (
+        "/decisions/0: the two plans of a choice name the same OPTIONs and deliver the same",
     )
     assert refused(chooses("sam", Q_SEEN, (("pizzeria",), {"jazz": 9}))) == (
         "/decisions/0/over: jazz is not a WANT in this FILE",
@@ -132,6 +132,23 @@ def test_a_file_holds_one_choice_of_a_person_between_the_same_two_plans() -> Non
     rooftop: Seen = (("rooftop",), {"blues": 7, "view": 6})
     file = evening(chooses("sam", Q_SEEN, P_SEEN), chooses("sam", rooftop, Q_SEEN, id="more"))
     assert [each.id for each in file.choices] == ["sam-chose", "more"]
+
+
+def test_two_plans_with_the_same_options_are_told_apart_by_what_they_delivered() -> None:
+    # Two plans with Sam at the club can deliver differently, where they keep different likes
+    # about the whole ITINERARY or spend differently.
+    more: Seen = (("club",), {"blues": 9, "view": 6})
+    file = evening(chooses("sam", more, Q_SEEN))
+    assert file.choices == (Choice("sam-chose", "sam", seen(more), seen(Q_SEEN)),)
+    # One choice between the same two, whichever Sam chose.
+    again = chooses("sam", Q_SEEN, more, id="again")
+    assert refused(chooses("sam", more, Q_SEEN), again) == (
+        "/decisions/1: another DECISION already says which of these two plans sam chose",
+    )
+    # A third plan at the club makes another choice.
+    less: Seen = (("club",), {"blues": 9, "view": 3})
+    both = evening(chooses("sam", more, Q_SEEN), chooses("sam", more, less, id="other"))
+    assert [each.id for each in both.choices] == ["sam-chose", "other"]
 
 
 def test_a_choice_that_is_undone_is_still_a_record_of_the_file() -> None:
@@ -552,7 +569,7 @@ def with_choices(rng: Random, file: File) -> File:
     way, and can contradict.
     """
     try:
-        plans = [who for who, _ in plans_that_work(file)]
+        plans = [who for who, *_ in plans_that_work(file)]
     except TooLarge:
         return file
     if len(plans) < 2:
@@ -663,7 +680,7 @@ def test_the_solver_weighs_choices_on_evenings_as_the_reference_does() -> None:
         made = (
             as_chosen(file, sam, sizes, [one, other], f"sam-chose-{number}", rng.random() < 0.05)
             for number, (one, other) in enumerate(
-                combinations([who for who, _ in plans_that_work(file)], 2)
+                combinations([who for who, *_ in plans_that_work(file)], 2)
             )
             if rng.random() < 0.6
         )
@@ -700,7 +717,7 @@ def test_the_solver_weighs_many_choices_as_the_reference_does() -> None:
         liked = tuple(must(want, likes=("sam",)) for want in wants)
         file = evening(ranks("sam", *wants), wants=liked, degrees=degrees)
         (sam,) = holders(file)
-        pairs = list(combinations([who for who, _ in plans_that_work(file)], 2))
+        pairs = list(combinations([who for who, *_ in plans_that_work(file)], 2))
         rng.shuffle(pairs)
         made = (
             as_chosen(file, sam, some_weights(rng, sam), list(two), f"sam-chose-{number}")

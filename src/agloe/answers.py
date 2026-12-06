@@ -65,11 +65,14 @@ from agloe.reference import (
     first_shown,
     goes_along,
     has_to_end_at,
+    in_scope,
     in_world,
     just_before,
     longest_case,
     no_better_than,
+    payments,
     places_taken,
+    price_of,
     said_about,
     shared_way_to_pay,
     taking_a_place,
@@ -794,7 +797,12 @@ def _on_the_trip(
         supplies, brought = _supplied(file, chosen)
         objects, held = _carried(file, worst, chosen, rights)
         used = {cover.by for cover in rights} | brought | held
-        relies_on = [fact.id for fact in file.facts if _relied_on(file, chosen, fact, used)]
+        spent = _settling_what_is_spent(file, worst, rights)
+        relies_on = [
+            fact.id
+            for fact in file.facts
+            if fact.id in spent or _relied_on(file, chosen, fact, used)
+        ]
         relies_on += [want.id for want in file.wants if want.musts or want.must_nots]
         # Every LOCK and every cap, and the times of the TRIP where the plan has anything.
         relies_on += [each.id for each in file.decisions if isinstance(each, Lock | Cap) or chosen]
@@ -1295,6 +1303,40 @@ def _carried(
         stays += arrivals(trail[-1], None)
         carried.append(Carried(thing.id, tuple(stays), tuple(uses)))
     return tuple(carried), relied
+
+
+def _settling_what_is_spent(file: File, worst: World, rights: Sequence[Cover]) -> set[str]:
+    """The FACTs that settle what a plan spends in the scope of each WANT to spend less that
+    has a most, as the OPTIMIZER asks about a plan: the ids.
+
+    The plan relies on them as on what settles a cap. They are every BOOKING in the scope, in
+    the worst case, and what keeps out of the scope a BOOKING, or a place that the plan buys,
+    that costs something in the WANT's currency, or that nobody knows the price of. That is
+    the FACT about each of its OPTIONs that it does not SATISFY the WANT that the scope names,
+    and the FACT that that WANT's set is COMPLETE, where one of its OPTIONs has no FACT about
+    the WANT. ``rights`` gives the places that the plan buys, as ``_covers`` gives them.
+    """
+    offers = {fact.id: fact for fact in file.facts if isinstance(fact, Offer)}
+    bookings = [fact for fact in file.facts if isinstance(fact, Booking)]
+    bought = [offers[cover.by] for cover in rights if cover.to_buy and cover.by in offers]
+    found: set[str] = set()
+    for want in file.spending_limited:
+        spends = want.spends
+        if spends is None:
+            continue
+        found.update(each.id for each in bookings if in_scope(worst, spends, each.options))
+        if spends.on is None:
+            continue
+        costs = [(each.options, payments(spends, each)) for each in bookings]
+        costs += [(offer.options, price_of(spends, offer)) for offer in bought]
+        for options, cost in costs:
+            if cost == 0 or in_scope(worst, spends, options):
+                continue
+            for option in options:
+                stated = file.satisfies(option, spends.on) or file.complete_for(spends.on)
+                if stated is not None:
+                    found.add(stated.id)
+    return found
 
 
 def _settles(file: File, itinerary: Itinerary, whole: CompleteFor) -> bool:

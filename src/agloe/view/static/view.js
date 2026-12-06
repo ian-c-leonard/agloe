@@ -1104,7 +1104,12 @@ function drawContents() {
     const target = parts.find((each) => `#${each.id}` === toPart);
     if (target !== undefined) {
       if (coming === 0 && !part("report-part").hidden) toPart = null;
-      requestAnimationFrame(() => target.scrollIntoView());
+      // The row may have changed in this very frame, before the page measures it again: it
+      // is measured here, so that the part comes to rest under the row as it is now.
+      requestAnimationFrame(() => {
+        measureTheRow();
+        target.scrollIntoView();
+      });
     }
   }
 }
@@ -1132,8 +1137,11 @@ function awaited(does) {
 }
 
 // A part comes to rest under the row of links, however many lines the row takes.
+function measureTheRow() {
+  document.documentElement.style.setProperty("--row-of-links", `${part("contents").offsetHeight}px`);
+}
 if (typeof ResizeObserver === "function") {
-  new ResizeObserver(() => document.documentElement.style.setProperty("--row-of-links", `${part("contents").offsetHeight}px`)).observe(part("contents"));
+  new ResizeObserver(measureTheRow).observe(part("contents"));
 }
 
 /** What the page shows now, with the row of links to its parts, and what the keyboard reaches. */

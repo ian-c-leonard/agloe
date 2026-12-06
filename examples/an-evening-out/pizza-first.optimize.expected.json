@@ -4,6 +4,7 @@
     "sure": true,
     "shortfall": "0",
     "keeps": [],
+    "spends": [],
     "rival": null,
     "scores": [
       {
@@ -30,6 +31,7 @@
           }
         ],
         "keeps": [],
+        "spends": [],
         "shortfall": "43333333/1000000",
         "scores": [
           {
@@ -50,6 +52,7 @@
           }
         ],
         "keeps": [],
+        "spends": [],
         "shortfall": "90",
         "scores": [
           {
@@ -65,7 +68,8 @@
     "unranked": [],
     "no_wants_yet": [],
     "gone_ahead": [],
-    "set_aside": []
+    "set_aside": [],
+    "no_amounts": []
   },
   "report": {
     "answer": "FEASIBLE",

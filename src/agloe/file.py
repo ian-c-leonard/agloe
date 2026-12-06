@@ -243,6 +243,31 @@ class AtMost:
 
 
 @dataclass(frozen=True)
+class Spends:
+    """What a WANT to spend less asks: that a plan spends what is ``fine``, or less.
+
+    It adds up, in ``currency``, what the TRIP buys: everything, or with ``on`` what is bought
+    for the OPTIONs that might SATISFY that WANT, one that an OPTION can deliver. ``fine`` and
+    ``too_much`` are the PERSON's own amounts in ten-thousandths, the first below the second.
+    Both are None where the PERSONs who like it have said only that less is better: then it
+    weighs nothing, and only breaks ties. It is a like or at 0 for each holder.
+
+    ``most`` is no part of a FILE as it is read. The OPTIMIZER sets it for a plan: an ITINERARY
+    of the plan spends no more than that in the WANT's scope, and the way to pay keeps to it as
+    it keeps to a cap. None: nothing limits what it spends.
+    """
+
+    currency: str
+    on: str | None
+    fine: int | None
+    too_much: int | None
+    most: int | None = None
+    # The most decimal places that ``fine`` and ``too_much`` are written with: a report writes
+    # what a plan spends with as many, and more where it needs them.
+    places: int = 0
+
+
+@dataclass(frozen=True)
 class EachDay:
     """What makes a WANT one for each day: a stretch of each day, by the clocks of ``zone``.
 
@@ -285,15 +310,29 @@ class Want:
     # For a WANT for each day, its stretch of each day. Such a WANT is one that an OPTION can
     # deliver, and it is a like, a dislike or at 0 for each holder.
     each_day: EachDay | None = None
+    # What a WANT to spend less adds up, and the PERSON's amounts. It is about the whole
+    # ITINERARY too, and a like or at 0 for each holder.
+    spends: Spends | None = None
 
     @property
     def delivered(self) -> bool:
         """Whether this is a WANT about something an OPTION can deliver.
 
-        The other WANTs are about the whole ITINERARY: where the TRIP ends, a limit, or with
-        whom a PERSON shares a place.
+        The other WANTs are about the whole ITINERARY: where the TRIP ends, a limit, with
+        whom a PERSON shares a place, or what the TRIP spends.
         """
-        return self.ends_at is None and self.at_most is None and not self.shares_with
+        return (
+            self.ends_at is None
+            and self.at_most is None
+            and not self.shares_with
+            and self.spends is None
+        )
+
+    @property
+    def weighs(self) -> bool:
+        """Whether this WANT can count for a SCORE. Every WANT can, but a WANT to spend less
+        that names no amounts: nothing says how much a dollar is worth to the PERSON."""
+        return self.spends is None or self.spends.fine is not None
 
     def sharing(self) -> tuple[frozenset[frozenset[str]], frozenset[frozenset[str]]]:
         """The pairs of PERSONs that this WANT asks to share a place, and those it asks not to.
@@ -1261,6 +1300,21 @@ class File:
             if isinstance(each, Cap)
         }
 
+    @cached_property
+    def spending(self) -> tuple[Want, ...]:
+        """The WANTs to spend less, in the FILE's order."""
+        return tuple(want for want in self.wants if want.spends is not None)
+
+    @cached_property
+    def spending_limited(self) -> tuple[Want, ...]:
+        """The WANTs to spend less for which the OPTIMIZER has set a most, in the FILE's order:
+        a way to pay keeps what is bought in each one's scope within it."""
+        return tuple(
+            want
+            for want in self.spending
+            if want.spends is not None and want.spends.most is not None
+        )
+
     def bookings(self, option: str) -> tuple[Booking, ...]:
         """The BOOKINGs for this OPTION, in the FILE's order."""
         return self._bookings_for.get(option, ())
@@ -2085,12 +2139,12 @@ def _on_the_clock(text: str) -> int:
 
 
 def _degree_seen(
-    where: str, each: shape.Delivered, for_each_day: set[str], problems: list[str]
+    where: str, each: shape.Delivered, in_parts: set[str], problems: list[str]
 ) -> Degree:
     """What a plan of a choice delivered of one WANT, as the choice writes it.
 
     A whole number is a DEGREE OF SATISFACTION. Text is a fraction, such as 60/7, and is for
-    a WANT for each day alone. Either lies from 0 to 10.
+    a WANT for each day or a WANT to spend less alone. Either lies from 0 to 10.
     """
     written = each["degree"]
     if isinstance(written, int | float):
@@ -2099,10 +2153,10 @@ def _degree_seen(
     found = Fraction(int(top), int(bottom))
     if found > 10:
         problems.append(f"{where}: {written} is more than 10")
-    elif each["want"] not in for_each_day:
+    elif each["want"] not in in_parts:
         problems.append(
             f"{where}: what a plan delivers of {each['want']} is a whole number: it is no WANT"
-            " for each day"
+            " for each day and no WANT to spend less"
         )
     return found
 
@@ -2135,6 +2189,21 @@ def read(path: Path) -> File:
     except ValueError as problem:
         raise FileError([f"not readable as JSON: {problem}"]) from problem
     return parse(text)
+
+
+def _amounts_in(found: object, currency: str) -> list[str]:
+    """Each amount of money in this part of a FILE, as text, in this currency."""
+    if isinstance(found, list):
+        return [
+            amount for each in cast("list[object]", found) for amount in _amounts_in(each, currency)
+        ]
+    if not isinstance(found, dict):
+        return []
+    parts = cast("dict[str, object]", found)
+    amount = parts.get("amount")
+    if isinstance(amount, str) and parts.get("currency") == currency:
+        return [amount]
+    return [each for part in parts.values() for each in _amounts_in(part, currency)]
 
 
 def parse(text: str) -> File:
@@ -2490,6 +2559,31 @@ def load(document: object) -> File:
         shares_with = tuple(asks.get("shares_with", ()))
         for person in shares_with:
             known(where, person, "PERSON", person_ids)
+        spending = asks.get("spends")
+        spends = None
+        if spending is not None:
+            currency = spending["currency"]
+            fine = too_much = None
+            # Without amounts of its own, as many decimal places as the prices and payments of
+            # the FILE in its currency are written with.
+            decimals = max(
+                (
+                    -int(Decimal(amount).as_tuple().exponent)
+                    for amount in _amounts_in(raw["facts"], currency)
+                ),
+                default=0,
+            )
+            # The schema holds both amounts or neither.
+            if "fine" in spending and "too_much" in spending:
+                ends = (spending["fine"], spending["too_much"])
+                fine = Money(Decimal(ends[0]), currency).units
+                too_much = Money(Decimal(ends[1]), currency).units
+                if fine >= too_much:
+                    problems.append(
+                        f"{where}: what is fine to spend is not less than what is too much"
+                    )
+                decimals = max(-int(Decimal(each).as_tuple().exponent) for each in ends)
+            spends = Spends(currency, spending.get("on"), fine, too_much, None, decimals)
         each_day = None
         stretch = want.get("each_day")
         if stretch is not None:
@@ -2514,11 +2608,14 @@ def load(document: object) -> File:
                 likes,
                 dislikes,
                 each_day,
+                spends,
             )
         )
     want_ids = {want.id for want in wants}
-    for_each_day = {want.id for want in wants if want.each_day is not None}
+    # What a plan delivers of these can be a fraction.
+    in_parts = {want.id for want in wants if want.each_day is not None or want.spends is not None}
     not_delivered = {want.id for want in wants if not want.delivered}
+    unweighed = {want.id for want in wants if not want.weighs}
     # A limit names a WANT of the FILE that an OPTION can deliver.
     for index, want in enumerate(wants):
         if want.at_most is None:
@@ -2526,6 +2623,14 @@ def load(document: object) -> File:
         where = f"/wants/{index}"
         if known(where, want.at_most.of, "WANT", want_ids) and want.at_most.of in not_delivered:
             problems.append(f"{where}: no OPTION delivers {want.at_most.of}")
+    # A WANT to spend less names a WANT of the FILE that an OPTION can deliver, where it names one.
+    for index, want in enumerate(wants):
+        if want.spends is None or want.spends.on is None:
+            continue
+        where = f"/wants/{index}"
+        on = want.spends.on
+        if known(where, on, "WANT", want_ids) and on in not_delivered:
+            problems.append(f"{where}: no OPTION delivers {on}")
 
     facts: list[Fact] = []
     stated: set[tuple[str, type]] = set()
@@ -2949,7 +3054,7 @@ def load(document: object) -> File:
     going_ahead: list[GoingAhead] = []
     gone_ahead: set[str] = set()  # the PERSONs whom a DECISION that holds goes ahead without
     # Each PERSON and the two sets of OPTIONs between which a choice that holds chose.
-    chosen_between: set[tuple[str, frozenset[frozenset[str]]]] = set()
+    chosen_between: set[tuple[str, frozenset[object]]] = set()
     undone: dict[str, Undone] = {}  # by the id of the DECISION that undoes
     capped: set[tuple[str, str]] = set()
 
@@ -3059,14 +3164,31 @@ def load(document: object) -> File:
                         problems.append(f"{where}/{side}: {want} is listed more than once")
                     # Only a choice that holds weighs the WANTs, as a ranking does.
                     held_by(f"{where}/{side}", person, want, holds)
+                    if want in unweighed:
+                        problems.append(
+                            f"{where}/{side}: {want} names no amounts, so no plan delivers"
+                            " a DEGREE OF SATISFACTION of it"
+                        )
                 delivers = tuple(
-                    (each["want"], _degree_seen(f"{where}/{side}", each, for_each_day, problems))
+                    (each["want"], _degree_seen(f"{where}/{side}", each, in_parts, problems))
                     for each in plan["delivers"]
                 )
                 sides.append(PlanSeen(tuple(plan["options"]), delivers))
-            pair = frozenset(frozenset(plan.options) for plan in sides)
+            # Two plans with the same OPTIONs can keep different likes about the whole
+            # ITINERARY, or spend differently. Then what they delivered tells them apart.
+            pair: frozenset[object] = frozenset(frozenset(plan.options) for plan in sides)
             if len(pair) < 2:
-                problems.append(f"{where}: the two plans of a choice name the same OPTIONs")
+                pair = frozenset(
+                    (
+                        frozenset(plan.options),
+                        frozenset((want, degree) for want, degree in plan.delivers if degree),
+                    )
+                    for plan in sides
+                )
+            if len(pair) < 2:
+                problems.append(
+                    f"{where}: the two plans of a choice name the same OPTIONs and deliver the same"
+                )
             elif holds and (person, pair) in chosen_between:
                 problems.append(
                     f"{where}: another DECISION already says which of these two plans"

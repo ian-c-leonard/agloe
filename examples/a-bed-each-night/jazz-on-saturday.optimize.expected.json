@@ -4,6 +4,7 @@
     "sure": false,
     "shortfall": "21666667/1000000",
     "keeps": [],
+    "spends": [],
     "rival": {
       "plan": [
         {
@@ -20,6 +21,7 @@
         }
       ],
       "keeps": [],
+      "spends": [],
       "questions": [
         {
           "person": "jo",
@@ -96,6 +98,7 @@
           }
         ],
         "keeps": [],
+        "spends": [],
         "shortfall": "38333333/1000000",
         "scores": [
           {
@@ -122,6 +125,7 @@
           }
         ],
         "keeps": [],
+        "spends": [],
         "shortfall": "38333333/1000000",
         "scores": [
           {
@@ -137,7 +141,8 @@
     "unranked": [],
     "no_wants_yet": [],
     "gone_ahead": [],
-    "set_aside": []
+    "set_aside": [],
+    "no_amounts": []
   },
   "report": {
     "answer": "FEASIBLE",

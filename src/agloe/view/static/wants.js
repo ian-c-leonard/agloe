@@ -12,6 +12,7 @@
 // Nothing here judges a TRIP. Whether an ITINERARY SATISFIES a WANT is for the COMPILER to say:
 // the page puts the WANT, its OPTIONs and who takes part side by side, and says no more.
 
+import { amountOf } from "./money.js";
 import { listed, marksBy } from "./named.js";
 import { whoIsIn } from "./who.js";
 
@@ -24,8 +25,11 @@ import { whoIsIn } from "./who.js";
  * end somewhere else. So does a WANT that sets a limit: it says how many OPTIONs at most, and
  * names the WANT that it counts, as the report does. A WANT to
  * share says with whom those for whom it is a must share a place, and with whom those for whom
- * it is a must-not share none, and who would rather share or would rather not. Where such a WANT asks nothing of anybody, this says what it is
- * about, and then who does not mind. A WANT for each day first says its stretch of each day.
+ * it is a must-not share none, and who would rather share or would rather not. A WANT to spend
+ * less says who would rather spend less, on the whole TRIP or on the OPTIONs that might SATISFY
+ * the WANT it names, with what is fine to spend and what is too much where it says. Where
+ * such a WANT asks nothing of anybody, this says what it is about, and then who does not mind.
+ * A WANT for each day first says its stretch of each day.
  */
 function holdsOf(want, name, place, called) {
   const free = want.indifferent.length ? `${listed(want.indifferent.map(name))} ${want.indifferent.length > 1 ? "do" : "does"} not mind.` : null;
@@ -48,6 +52,13 @@ function holdsOf(want, name, place, called) {
     ];
     if (!asks.length) return `To ${most}: ${free}`;
     return after(asks.join(" "));
+  }
+  if (want.spends !== null) {
+    const { on, fine, too_much: tooMuch } = want.spends;
+    const scope = on === null ? "on the TRIP" : `on the OPTIONs that might SATISFY ${called(on)}`;
+    const most = fine === null ? "" : `, where ${amountOf(fine)} is fine and ${amountOf(tooMuch)} is too much`;
+    if (!want.likes.length) return `To spend less ${scope}${most}: ${free}`;
+    return after(`${listed(want.likes.map(name))} would rather spend less ${scope}${most}.`);
   }
   if (want.shares_with.length) {
     // It can name its own holders, and nobody shares with themselves. So two or more holders
@@ -91,7 +102,7 @@ function holdsOf(want, name, place, called) {
  * says that an OPTION SATISFIES the WANT where the FILE names none that does.
  */
 function wholeOf(want) {
-  if (want.ends_at !== null || want.at_most !== null || want.shares_with.length) return null;
+  if (want.ends_at !== null || want.at_most !== null || want.shares_with.length || want.spends !== null) return null;
   const some = want.options.some((option) => option.degree > 0);
   if (want.complete !== null) return some ? "The FILE states every OPTION that SATISFIES it." : "The FILE states every OPTION that SATISFIES it, and it names none.";
   if (some) return "Other OPTIONs may SATISFY it too: the FILE does not say that these are all.";
@@ -127,7 +138,7 @@ export function wants(trip, report = null, stated = null) {
     id: want.id,
     name: want.name,
     holds: holdsOf(want, name, (id) => place.get(id), (id) => called.get(id)),
-    ends: want.ends_at === null && want.at_most === null && !want.shares_with.length ? null : "It is about the whole ITINERARY: no OPTION delivers it.",
+    ends: want.ends_at === null && want.at_most === null && !want.shares_with.length && want.spends === null ? null : "It is about the whole ITINERARY: no OPTION delivers it.",
     whole: wholeOf(want),
     // A WANT's own records: itself, and the FACT that the FILE states every OPTION for it.
     ...marked([want.id, ...(want.complete === null ? [] : [want.complete])], (need) => need.want === want.id, "The report names this WANT in what the FILE does not say."),
