@@ -2573,17 +2573,16 @@ def load(document: object) -> File:
                 ),
                 default=0,
             )
-            if "fine" in spending:
-                fine = Money(Decimal(spending["fine"]), currency).units
-                too_much = Money(Decimal(spending["too_much"]), currency).units
+            # The schema holds both amounts or neither.
+            if "fine" in spending and "too_much" in spending:
+                ends = (spending["fine"], spending["too_much"])
+                fine = Money(Decimal(ends[0]), currency).units
+                too_much = Money(Decimal(ends[1]), currency).units
                 if fine >= too_much:
                     problems.append(
                         f"{where}: what is fine to spend is not less than what is too much"
                     )
-                decimals = max(
-                    -int(Decimal(spending[each]).as_tuple().exponent)
-                    for each in ("fine", "too_much")
-                )
+                decimals = max(-int(Decimal(each).as_tuple().exponent) for each in ends)
             spends = Spends(currency, spending.get("on"), fine, too_much, None, decimals)
         each_day = None
         stretch = want.get("each_day")
