@@ -159,8 +159,13 @@ def test_every_example_is_sent_as_a_trip_that_a_page_can_draw(path: Path) -> Non
     assert sent["places"] == [{"id": each.id, "name": each.name} for each in file.places]
     assert sent["itinerary"] is (expected(path)["answer"] == "FEASIBLE")
     assert sent["until"] is None
-    in_the_file = json.loads(path.read_text()).get("wants", [])
-    assert [want["id"] for want in sent["wants"]] == [want["id"] for want in in_the_file]
+    # Each WANT of the FILE is sent, in its order: those that hold, and apart from them those
+    # that another replaces, which the page reads the FILE without.
+    in_the_file = [want["id"] for want in json.loads(path.read_text()).get("wants", [])]
+    replaced = [each.want.id for each in file.replaced]
+    assert [want["id"] for want in sent["wants"]] == [each.id for each in file.wants]
+    assert sent["replaced_wants"] == replaced
+    assert sorted([want["id"] for want in sent["wants"]] + replaced) == sorted(in_the_file)
     # Every OPTION of the FILE is sent, in the FILE's order, with what the FILE says of it.
     assert [option["id"] for option in sent["options"]] == [each.id for each in file.options]
     for option, each in zip(sent["options"], file.options, strict=True):

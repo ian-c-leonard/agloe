@@ -629,6 +629,37 @@ def test_the_lines_of_a_degree_of_want_that_a_later_one_outranks_are_read_by_the
     assert stated_of(asked) == stated_of(alone)
 
 
+def test_the_lines_of_a_want_that_another_replaces_are_read_by_themselves() -> None:
+    """Any pizza will do for Alex now. The WANT for deep-dish pizza and the FACTs about it stay
+    in the FILE, and every line before their list is as in the report on the FILE that never
+    had them."""
+    content = json.loads((EXAMPLES / "a-must" / "any-pizza-will-do.json").read_text())
+    asked = asked_about(parse(json.dumps(content)))
+    (found,) = lines_of([asked])
+    heading = next(n for n, line in enumerate(found) if line["text"].startswith("WANTs that"))
+    rows = found[heading + 1 : -1]
+    assert [line["text"].split(",")[0] for line in rows] == [
+        "  deep-dish",
+        "    pizzeria-serves-it",
+        "    every-deep-dish-place",
+    ]
+    assert all((line["about"], line["step"], line["record"]) == ([], None, None) for line in rows)
+    aside = {"deep-dish", "pizzeria-serves-it", "every-deep-dish-place"}
+    never = {
+        **content,
+        "wants": [
+            {key: value for key, value in each.items() if key != "replaces"}
+            for each in content["wants"]
+            if each["id"] not in aside
+        ],
+        "facts": [each for each in content["facts"] if each["id"] not in aside],
+    }
+    alone = asked_about(parse(json.dumps(never)))
+    (before,) = lines_of([alone])
+    assert len(found) == len(before) + 5 and found[: len(before) - 1] == before[:-1]
+    assert stated_of(asked) == stated_of(alone)
+
+
 def a_busy_morning(*decisions: dict[str, Any]) -> File:
     """LOCKs put Alex in a visit and in a tour at one time, so no plan works."""
     return trip(
