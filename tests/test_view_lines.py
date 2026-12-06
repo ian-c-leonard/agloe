@@ -249,9 +249,9 @@ def test_the_lines_are_the_report_and_each_is_tied_to_what_it_is_about() -> None
         carried += bool(expected)
         # Each case in which the trip works has one line, in the order of the report as JSON.
         # Where the report writes them in lists, each part of them has one line.
-        missing = said.get("missing", [])
-        listed = said.get("missing_in_lists", {"all_of": [], "one_from_each": []})
-        starts_of = [
+        missing: list[Any] = said.get("missing", [])
+        listed: dict[str, Any] = said.get("missing_in_lists", {"all_of": [], "one_from_each": []})
+        starts_of: list[str] = [
             *(["  - "] * len(listed["all_of"])),
             *(
                 f"  {n}. "
@@ -267,9 +267,9 @@ def test_the_lines_are_the_report_and_each_is_tied_to_what_it_is_about() -> None
             assert line["step"] is None and line["record"] is None, name
             # One case is a sentence. It says that the trip works, or that it might.
             one = ("The trip works if ", "The trip might work if ")
-            starts = one if len(missing) == 1 else (f"  {line['case'] + 1}. ",)
+            starts: tuple[str, ...] = one if len(missing) == 1 else (f"  {line['case'] + 1}. ",)
             if starts_of:
-                starts = (starts_of[line["case"]],)
+                starts = (starts_of[cast("int", line["case"])],)
             assert line["text"].startswith(starts), name
     assert plans > 10
     assert depends > 10
