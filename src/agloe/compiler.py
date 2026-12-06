@@ -4363,6 +4363,15 @@ class _Search:
         That fixes who takes part in which OPTION. Then each like and dislike of a WANT about
         the whole ITINERARY is kept where it can be, in the order of ``keeping``. The orders
         and WAYs of the choice are any that the model allows.
+
+        Some of these values are found with no question to the solver, where the answer before
+        already gives the least that the value can be. Each OPTION holds every PERSON at most,
+        so the OPTIONs with somebody in them are at least the times PERSONs take part divided
+        by the number of PERSONs. And of the groups of PERSONs that can be in an OPTION, the
+        first PERSON who can take part, alone, comes first: each group before it holds a
+        PERSON who cannot. On the slowest ranking of a test drive, a trip for one PERSON, 57
+        of the 78 questions of plan order were not asked, and the call took 39 s instead of
+        50 s.
         """
         model, file = self.model, self.file
         columns = [[row[index] for row in self.takes] for index in range(len(file.options))]
@@ -4371,13 +4380,25 @@ class _Search:
             somebody = model.new_bool_var(f"somebody in {option.id}")
             model.add_max_equality(somebody, [0, *column])
             someone.append(somebody)
-        for amount in (sum(each for row in self.takes for each in row), sum(someone)):
-            least = self._least(amount)
-            if least is None:
-                return None
-            model.add(amount == least)
-        for column, yes in zip(columns, self._settle(someone), strict=True):
+        taking_part = sum(each for row in self.takes for each in row)
+        least = self._least(taking_part)
+        if least is None:
+            return None
+        model.add(taking_part == least)
+        # Each OPTION holds every PERSON at most, so at least this many have somebody in them.
+        least = self._least(sum(someone), floor=-(-least // max(len(file.persons), 1)))
+        if least is None:
+            raise AssertionError("a model that had an answer has none now")
+        model.add(sum(someone) == least)
+        for index, (column, yes) in enumerate(zip(columns, self._settle(someone), strict=True)):
             if yes:
+                # Each group of PERSONs that comes before the first PERSON who can take part,
+                # alone, holds a PERSON who cannot.
+                first = next(n for n in range(len(column)) if (n, index) not in self.left_out)
+                if self._alone_before(column, first):
+                    for number, each in enumerate(column):
+                        model.add(each == int(number == first))
+                    continue
                 place = self._place_of(column)
                 least = self._least(place)
                 if least is None:
@@ -4468,7 +4489,11 @@ class _Search:
         return fixed
 
     def _least(
-        self, amount: cp_model.LinearExprT, cuts: bool = True, plain_first: bool = False
+        self,
+        amount: cp_model.LinearExprT,
+        cuts: bool = True,
+        plain_first: bool = False,
+        floor: int | None = None,
     ) -> int | None:
         """The least value this amount can take, or None when the model has no answer.
 
@@ -4490,11 +4515,16 @@ class _Search:
         shown, the guess took those plans from 341 s to 249 s. The first question has no
         answer before it, and it is given no guess at all: with an empty one, the solver took
         three times as long on it. ``cuts`` is as ``_solver`` has it.
+
+        ``floor`` is a value that the amount cannot go below. Where the answer before gives
+        the amount just that value, it is the least, and nothing is asked.
         """
         made = len(self.model.proto.variables)  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
-        if plain_first and self.answered is not None and len(self.guess) == made:
+        if self.answered is not None and len(self.guess) == made:
             before = self.answered.value(amount)
-            if not self._can_be_less(amount, before, cuts):
+            if before == floor:
+                return before
+            if plain_first and not self._can_be_less(amount, before, cuts):
                 return before
         self.model.minimize(amount)
         if self.guess:
@@ -4511,6 +4541,15 @@ class _Search:
         answer = solver.response_proto.solution  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
         self.guess, self.answered = list(cast(Iterable[int], answer)), solver
         return solver.value(amount)
+
+    def _alone_before(self, column: Sequence[cp_model.IntVar], number: int) -> bool:
+        """Whether the answer before has just this PERSON in the OPTION of this column, and
+        still holds."""
+        made = len(self.model.proto.variables)  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+        if self.answered is None or len(self.guess) != made:
+            return False
+        answered = self.answered
+        return all(answered.value(each) == int(n == number) for n, each in enumerate(column))
 
     def _can_be_less(self, amount: cp_model.LinearExprT, value: int, cuts: bool) -> bool:
         """Whether the amount can be less than this value: a plain question.
