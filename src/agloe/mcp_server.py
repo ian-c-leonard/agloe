@@ -62,7 +62,9 @@ def _asked(variants: Sequence[dict[str, Any]] | None) -> list[str]:
         "the report, with `answer` FEASIBLE, INFEASIBLE or UNDETERMINED and its evidence, or "
         '{"refused": [...]} where the FILE or a VARIANT does not follow the format. With '
         "`variants`, what-if versions of the TRIP that are not written in the FILE, the "
-        "report has `variants` too: each with its id, its name, its PINs and its own report."
+        "report has `variants` too: each with its id, its name, its PINs and its own report. "
+        "With `jobs` above 1, the check works in that many processes at once, and the report "
+        "is the same."
     ),
     annotations=_READS_ONLY,
 )
@@ -72,8 +74,11 @@ async def check(
     ] = None,
     path: Annotated[str | None, Field(description="the path of a FILE on this machine")] = None,
     variants: Annotated[list[dict[str, Any]] | None, _VARIANTS] = None,
+    jobs: Annotated[
+        int, Field(ge=1, description="how many processes the check may work in at once")
+    ] = 1,
 ) -> dict[str, Any]:
-    return await _command("check", file, path, _asked(variants))
+    return await _command("check", file, path, ["--jobs", str(jobs), *_asked(variants)])
 
 
 @server.tool(

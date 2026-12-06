@@ -47,6 +47,17 @@ def _asks_about_variants(command: argparse.ArgumentParser) -> None:
     )
 
 
+def _jobs(text: str) -> int:
+    """A number of processes: a whole number, 1 or more."""
+    try:
+        jobs = int(text)
+    except ValueError:
+        jobs = 0
+    if jobs < 1:
+        raise argparse.ArgumentTypeError(f"{text} is not a whole number of processes, 1 or more")
+    return jobs
+
+
 def main(arguments: Sequence[str] | None = None) -> int:
     """Run the command. Returns 0 for FEASIBLE, 1 for another answer, 2 when there is no report."""
     parser = argparse.ArgumentParser(
@@ -70,11 +81,20 @@ def main(arguments: Sequence[str] | None = None) -> int:
             "With --json, a FILE or a VARIANT that does not follow the format gets the line "
             '{"refused": [...]}, with each problem in words. '
             "To stop a check, end the command: closing its output does not stop the search. "
+            "With --jobs N, the check works in N processes at once, and the report is the same "
+            "as with one. "
             "Give - for the FILE to read it from standard input, as UTF-8."
         ),
     )
     check.add_argument(
         "file", type=Path, help="the trip, as a JSON FILE, or - to read it from standard input"
+    )
+    check.add_argument(
+        "--jobs",
+        type=_jobs,
+        default=1,
+        metavar="N",
+        help="how many processes the check may work in at once, 1 by default",
     )
     check.add_argument("--json", action="store_true", help="print the report as JSON")
     _asks_about_variants(check)
@@ -290,7 +310,12 @@ def main(arguments: Sequence[str] | None = None) -> int:
         return _starters(file, name, chosen.json, chosen.time_zone)
     # The answer comes ahead of the report where it is asked for. Each is written out at once,
     # so whoever reads the answer has it while the search for the evidence goes on.
-    series = compiler.reports(file) if chosen.answer_first else iter([compiler.check(file)])
+    jobs = chosen.jobs
+    series = (
+        compiler.reports(file, jobs=jobs)
+        if chosen.answer_first
+        else iter([compiler.check(file, jobs=jobs)])
+    )
     answer = None
     for found in series:
         try:

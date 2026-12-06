@@ -7,11 +7,23 @@ search is the reference checker's, which tries everything. The COMPILER passes i
 search instead, and the answers and the evidence are worked out here in either case.
 """
 
-from collections.abc import Callable, Collection, Container, Iterable, Iterator, Sequence, Set
+from collections.abc import (
+    Callable,
+    Collection,
+    Container,
+    Generator,
+    Iterable,
+    Iterator,
+    Sequence,
+    Set,
+)
+from concurrent.futures import Executor, ProcessPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from enum import Enum
 from itertools import combinations, islice
+from typing import cast
 
 from agloe.file import (
     FIRST_TIME,
@@ -726,6 +738,7 @@ def check(
     can_work: CanWork = can_work,
     longest_run: int = 1,
     again: Works | None = None,
+    jobs: int = 1,
 ) -> Report:
     """The answer for this TRIP, with its evidence.
 
@@ -737,9 +750,10 @@ def check(
     for the search for a conflict, as ``_conflict`` says. ``again`` says, with no search,
     whether a plan that the search found before works in a world: True only where one does.
     The search for the longest a length can be uses it, as ``_first_failing`` says.
+    ``jobs`` is how many processes the check may work in, as ``reports`` says.
     """
     *_, report = reports(
-        file, shown, works, can_work, ahead=False, longest_run=longest_run, again=again
+        file, shown, works, can_work, ahead=False, longest_run=longest_run, again=again, jobs=jobs
     )
     if not isinstance(report, Report):
         raise AssertionError("a check ended with no Report")
@@ -754,24 +768,93 @@ def reports(
     ahead: bool = True,
     longest_run: int = 1,
     again: Works | None = None,
+    jobs: int = 1,
 ) -> Iterator[Answer | Report]:
     """The answer as soon as it is proved, and then the Report that ``check`` gives.
 
     Both are about the TRIP, as ``_on_the_trip`` gives them. The Report then has the Report on
     each VARIANT asked about, from the same search: the TRIP with each PIN of the VARIANT as
     one more LOCK. One VARIANT plays no part in another's check, or in the TRIP's.
+
+    With ``jobs`` above 1, the check works on the sets of an UNDETERMINED TRIP in that many
+    processes at once, as ``_each`` says. The Report is the same: only how soon it comes
+    changes. ``shown``, ``works``, ``can_work`` and ``again`` then go to the other processes,
+    so they have to be functions of a module, or methods of something that can be sent.
     """
-    for found in _on_the_trip(file, shown, works, can_work, ahead, longest_run, again):
-        if isinstance(found, Report) and file.variants:
-            supposed = [
-                Supposed(
-                    variant.id,
-                    check(file.supposing(variant), shown, works, can_work, longest_run, again),
-                )
-                for variant in file.variants
-            ]
-            found = replace(found, variants=tuple(supposed))
-        yield found
+    with _processes(jobs):
+        for found in _on_the_trip(file, shown, works, can_work, ahead, longest_run, again):
+            if isinstance(found, Report) and file.variants:
+                supposed = [
+                    Supposed(
+                        variant.id,
+                        check(file.supposing(variant), shown, works, can_work, longest_run, again),
+                    )
+                    for variant in file.variants
+                ]
+                found = replace(found, variants=tuple(supposed))
+            yield found
+
+
+@dataclass
+class _Processes:
+    """The processes that the check in this process works in: how many, and the others, once
+    they have started. None: they have not."""
+
+    jobs: int = 1
+    others: Executor | None = None
+
+
+_HERE = _Processes()
+
+
+@contextmanager
+def _processes(jobs: int) -> Generator[None]:
+    """Lets the check work in this many processes, until it is done.
+
+    The processes start when they are first needed, and stop when the check is done. A check
+    inside a check, such as that of a VARIANT, works in the same processes. A process that
+    does work for a check works in itself alone.
+    """
+    if jobs < 2 or _HERE.jobs > 1:
+        yield
+        return
+    _HERE.jobs = jobs
+    try:
+        yield
+    finally:
+        others, _HERE.others, _HERE.jobs = _HERE.others, None, 1
+        if others is not None:
+            others.shutdown(cancel_futures=True)
+
+
+def _each[T, R](work: Callable[..., R], items: Sequence[T], *context: object) -> list[R]:
+    """``work(*context, item)`` for each item, in the order of the items.
+
+    Where the check works in several processes, the items are shared out among them in runs
+    of items that follow one another, a few runs for each process, and what each run gives
+    comes back in order. Each run asks its own questions: what a search learns in one run
+    only saves work there, and no answer turns on it. So whatever the number of processes,
+    the answers are the same. ``work`` and the context go to the other processes, so they
+    have to be things that can be sent.
+    """
+    if _HERE.jobs < 2 or len(items) < 2:
+        return [work(*context, item) for item in items]
+    if _HERE.others is None:
+        _HERE.others = ProcessPoolExecutor(_HERE.jobs)
+    count = min(len(items), _HERE.jobs * _RUNS_EACH)
+    runs = [items[len(items) * at // count : len(items) * (at + 1) // count] for at in range(count)]
+    done = _HERE.others.map(_run, [(work, context, run) for run in runs])
+    return [cast("R", found) for answers in done for found in answers]
+
+
+_RUNS_EACH = 4
+"""How many runs of items each process takes, at most, so that none waits long for another."""
+
+
+def _run(task: tuple[Callable[..., object], tuple[object, ...], Sequence[object]]) -> list[object]:
+    """What ``work`` gives for each item of a run, in another process: ``_each`` sends it."""
+    work, context, run = task
+    return [work(*context, item) for item in run]
 
 
 def _on_the_trip(
@@ -869,7 +952,7 @@ def _on_the_trip(
         yield Report(Answer.UNDETERMINED, missing=missing, plans=plans, before=before)
         return
     missing = _missing(file, works, shown, again)
-    plans = tuple(_plan(file, some, shown) for some in missing) if file.caps else ()
+    plans = tuple(_each(_plan_of, missing, file, shown)) if file.caps else ()
     yield Report(Answer.UNDETERMINED, missing=missing, plans=plans)
 
 
@@ -936,8 +1019,9 @@ def _by_stretch(
             break
         if not can_work(Remaining(seen)):
             continue
-        for some in _missing(seen, works, shown, again):
-            plan = _plan(seen, some, shown) if file.caps else None
+        found = _missing(seen, works, shown, again)
+        plans = _each(_plan_of, found, seen, shown) if file.caps else [None] * len(found)
+        for some, plan in zip(found, plans, strict=True):
             place = listed.get((some, plan))
             turns_on_the_time = any(needed.bets for needed in some)
             if place is not None and (not turns_on_the_time or reach[place] == until):
@@ -1559,21 +1643,34 @@ def _missing(
                 enough = [named for _, _, named in sorted(found, key=lambda each: each[:2])]
                 if enough:
                     alone = count + size == 1
-                    return tuple(
-                        tuple(
-                            Missing(
-                                u,
-                                limit := _limit(file, u, works, again) if alone else None,
-                                bought,
-                                _most_required(file, u, works) if alone else None,
-                                _to_bring(file, some, u, shown),
-                                _bets(file, u, limit, works, shown, again),
-                            )
-                            for u, bought in zip(some, _bought(file, some, shown), strict=True)
-                        )
-                        for some in _worth_listing(enough)
-                    )
+                    listing = _worth_listing(enough)
+                    return tuple(_each(_each_missing, listing, file, works, shown, again, alone))
     raise AssertionError("the best case works, so some unknown FACTs make it work")
+
+
+def _each_missing(
+    file: File,
+    works: Works,
+    shown: Shown,
+    again: Works | None,
+    alone: bool,
+    some: tuple[Unknown, ...],
+) -> tuple[Missing, ...]:
+    """Each unknown FACT of a set that is enough, with what a report says of it.
+
+    ``alone`` says that the set holds this FACT and nothing else.
+    """
+    return tuple(
+        Missing(
+            u,
+            limit := _limit(file, u, works, again) if alone else None,
+            bought,
+            _most_required(file, u, works) if alone else None,
+            _to_bring(file, some, u, shown),
+            _bets(file, u, limit, works, shown, again),
+        )
+        for u, bought in zip(some, _bought(file, some, shown), strict=True)
+    )
 
 
 class _EnoughSets:
@@ -2083,6 +2180,11 @@ def _purchases(
     if plan is None:
         raise AssertionError("a set of unknown FACTs that is enough shows no ITINERARY")
     return [cover for cover in _covers(file, world, plan) if cover.to_buy and cover.again is None]
+
+
+def _plan_of(file: File, shown: Shown, enough: Sequence[Missing]) -> Plan:
+    """``_plan`` with the set last, for ``_each``."""
+    return _plan(file, enough, shown)
 
 
 def _plan(file: File, enough: Sequence[Missing], shown: Shown) -> Plan:
