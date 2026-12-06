@@ -374,8 +374,8 @@ class Offer(TypedDict):
     holds: NotRequired[int]
     for_objects: NotRequired[list[Id]]
     prices: NotRequired[list[Money]]
-    expires: NotRequired[Time]
-    opens: NotRequired[Time]
+    expires: NotRequired[Time | CountedTime]
+    opens: NotRequired[Time | CountedTime]
     cancelling: NotRequired[list[TermForCancelling]]
     changing: NotRequired[list[TermForChanging]]
 

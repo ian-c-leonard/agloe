@@ -576,10 +576,15 @@ def deadlines(file: File) -> tuple[Deadline, ...]:
 
 @dataclass(frozen=True)
 class Expiry:
-    """A DEADLINE: the time at which an OFFER expires. Its places can be bought before it."""
+    """A DEADLINE: the time at which an OFFER expires. Its places can be bought before it.
 
-    at: int
+    ``counted`` is how the FILE states the time where it counts from another moment. ``at`` is
+    None where the FILE does not fix that moment: nobody knows the time yet.
+    """
+
+    at: int | None
     offer: str
+    counted: Counted | None = None
 
 
 def expiries(file: File) -> tuple[Expiry, ...]:
@@ -588,21 +593,29 @@ def expiries(file: File) -> tuple[Expiry, ...]:
     Each OFFER that states when it expires has one. Where the FILE states the time now,
     these are the ones after it: an OFFER has expired at the time it states. Where it
     states none, they are all of them. Expiries at one instant come in the FILE's order.
+    Those whose time nobody knows yet come last, in the FILE's order: nobody knows whether
+    they have passed.
     """
     found = [
-        Expiry(offer.expires, offer.id)
-        for offer in file.dated_offers()
-        if offer.expires is not None and offer.id not in file.expired
+        Expiry(fact.expires, fact.id, fact.expires_counted)
+        for fact in file.facts
+        if isinstance(fact, Offer)
+        and (fact.expires is not None or fact.expires_counted is not None)
+        and fact.id not in file.expired
     ]
-    return tuple(sorted(found, key=lambda each: each.at))
+    return tuple(sorted(found, key=lambda each: (each.at is None, each.at or 0)))
 
 
 @dataclass(frozen=True)
 class Opening:
-    """A DEADLINE: the time at which an OFFER goes on sale. Its places can be bought from it."""
+    """A DEADLINE: the time at which an OFFER goes on sale. Its places can be bought from it.
 
-    at: int
+    ``counted`` and a time of None mean what they mean for an expiry.
+    """
+
+    at: int | None
     offer: str
+    counted: Counted | None = None
 
 
 def openings(file: File) -> tuple[Opening, ...]:
@@ -610,37 +623,51 @@ def openings(file: File) -> tuple[Opening, ...]:
 
     Each OFFER that states when it goes on sale has one. Where the FILE states the time now,
     these are the ones after it: at that very time, the OFFER is on sale. Where it states
-    none, they are all of them. Those at one instant come in the FILE's order.
+    none, they are all of them. Those at one instant come in the FILE's order. Those whose
+    time nobody knows yet come last, in the FILE's order, unless the OFFER has expired: it
+    went on sale before that.
     """
     now = file.now()
     found = [
-        Opening(fact.opens, fact.id)
+        Opening(fact.opens, fact.id, fact.opens_counted)
         for fact in file.facts
         if isinstance(fact, Offer)
-        and fact.opens is not None
-        and (now is None or fact.opens > now.at)
+        and (
+            (fact.opens is not None and (now is None or fact.opens > now.at))
+            or (
+                fact.opens is None
+                and fact.opens_counted is not None
+                and fact.id not in file.expired
+            )
+        )
     ]
-    return tuple(sorted(found, key=lambda each: each.at))
+    return tuple(sorted(found, key=lambda each: (each.at is None, each.at or 0)))
 
 
 def every_deadline(file: File) -> tuple[Deadline | Expiry | Opening, ...]:
     """Every DEADLINE that a report of this FILE lists, earliest first.
 
     Those at one instant come in the FILE's order of FACTs, a BOOKING and an OFFER alike.
-    An OFFER goes on sale before it expires, so its two never come at one instant.
+    An OFFER goes on sale before it expires, so its two never come at one instant. Those
+    whose time nobody knows yet come last, in the FILE's order, and where an OFFER has two,
+    the time it goes on sale comes first.
     """
     order = {fact.id: at for at, fact in enumerate(file.facts)}
 
-    def place(found: Deadline | Expiry | Opening) -> tuple[bool, int, int]:
+    def place(found: Deadline | Expiry | Opening) -> tuple[bool, int, int, bool]:
         named = order[found.booking if isinstance(found, Deadline) else found.offer]
-        return found.at is None, found.at or 0, named
+        return found.at is None, found.at or 0, named, isinstance(found, Expiry)
 
     return tuple(sorted([*deadlines(file), *expiries(file), *openings(file)], key=place))
 
 
 def with_no_expiry(file: File) -> tuple[str, ...]:
     """The OFFERs that do not state when they expire, in the FILE's order."""
-    return tuple(fact.id for fact in file.facts if isinstance(fact, Offer) and fact.expires is None)
+    return tuple(
+        fact.id
+        for fact in file.facts
+        if isinstance(fact, Offer) and fact.expires is None and fact.expires_counted is None
+    )
 
 
 def _the_same(one: Sequence[Money] | None, other: Sequence[Money] | None) -> bool:

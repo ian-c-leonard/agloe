@@ -2,11 +2,11 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-06
-- **Decided by:** Ian Leonard
+- **Decided by:** Ian Leonard. How a time that counts from a moment that a plan chooses is read was settled by Claude, under his rule that such a detail is settled by what a person needs to be able to say in a FILE. He can still overrule it.
 
 ## Context
 
-A FILE states each time as a fixed moment. Sellers state many of theirs from another moment: a room can be cancelled for nothing until 48 hours before the night starts, and a flight for 24 hours after it is bought. Where that other moment is known, an agent can work the time out and write it down, but then the FILE no longer says what the seller said, and the worked-out time goes wrong when the other moment changes. Where it is not known, the FILE cannot say it at all: a place that is not bought yet has no time of purchase.
+A FILE states each time as a fixed moment. Sellers state many of theirs from another moment: a room can be cancelled for nothing until 48 hours before the night starts, a flight for 24 hours after it is bought, and a ticket is on sale from 30 days before the concert. People do too: the shuttle leaves 30 minutes after the flight lands. Where that other moment is known, an agent can work the time out and write it down, but then the FILE no longer says what the seller said, and the worked-out time goes wrong when the other moment changes. Where it is not known, the FILE cannot say it at all: a place that is not bought yet has no time of purchase.
 
 ## Options considered
 
@@ -24,7 +24,8 @@ Option 1.
 - **The length.** It counts days, hours, minutes and seconds. A day is a day on the clock of the moment it counts from, as in iCalendar: two days before 11:30 pm is 11:30 pm two days earlier, even where the clocks change in between. Hours, minutes and seconds are exact. A length after a purchase counts no days: a place not bought yet has no clock.
 - **Where the other moment is known.** The start of an OPTION is known where the FILE gives it a fixed start, or a fixed end and an exact duration. Its end is known where the FILE gives it a fixed end, or a fixed start and an exact duration. The purchase of a BOOKING is known where the BOOKING says when it was made. The time is then that moment, as if the FILE stated it.
 - **Where it is not.** A start that a plan chooses, or that no FACT states, is not known, and nor is the purchase of a place that is not bought yet. The time is then not known yet. The report says so, and what it waits for. Nothing is assumed.
-- **Where a FILE can state it.** The time from which a term of a BOOKING or of an OFFER holds: a term for cancelling, or for changing. A BOOKING can say when it was made, with `made_at`, which is no later than when it was found out.
+- **Where the plan chooses the moment.** Where the moment is the start or the end of an OPTION that a plan chooses, the time moves with the plan: in each plan it counts from that plan's moment. "The shuttle meets whichever flight we take" can then be said. Where nobody can know the moment until the day, as when a flight may land late, the time is known only then, and the checkers take the worst case, as for any length of time that nobody knows in advance.
+- **Where a FILE can state it.** Anywhere it states a time about the trip: the time from which a term of a BOOKING or of an OFFER holds, when an OFFER goes on sale and when it expires, when something can first be known, when an OPTION starts or ends, the times of its windows, the span of a COMPLETE set of departures, and when the TRIP starts and ends. Only a term counts from the purchase. A BOOKING can say when it was made, with `made_at`, which is no later than when it was found out.
 - **What stays a fixed moment.** When a record was stated, found out or made, and the time now: each is a moment at which somebody said or did something.
 
 ## Consequences
@@ -32,4 +33,5 @@ Option 1.
 - A DEADLINE whose time is not known yet is listed apart, with what it waits for. Nobody knows whether it has passed, unless a term after it has, or a term before it has not. Where such a term might hold now, nobody knows what cancelling costs now.
 - The terms of a BOOKING or an OFFER stay in the order of time. Where the times of two of them are known, the later one comes later in the list.
 - The STAKE of a BET for a place whose terms count from its purchase is known where it is the same whenever the place is bought, between the earliest time it can be and the time its OFFER expires. Otherwise the report says that it depends on when the place is bought.
-- The other times of the FILE, such as when an OFFER expires or goes on sale, or when an OPTION starts, take this form by decisions of their own: they need a rule for a moment that a plan chooses.
+- An OFFER goes on sale before it expires, where the two times can be told apart as the terms are. The places of an OFFER whose expiry nobody knows yet can be bought, as those of an OFFER that states none.
+- The rules give this form to the terms of BOOKINGs and OFFERs, and to when an OFFER goes on sale and expires. Each of the other times takes it with its own change to the rules, and a moment that a plan chooses needs the checkers to follow it from plan to plan. Until they do, a time that counts from such a moment is not known yet.

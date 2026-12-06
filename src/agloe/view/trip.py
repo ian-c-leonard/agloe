@@ -772,6 +772,8 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
     # The names of OPTIONs in a list that "and" joins: those of a BOOKING.
     listed = _names((*file.options, *file.ways), "and")
     either = _names([*file.persons, *file.objects], "or")
+    # Times in the words of a report, with their offsets from UTC.
+    clock = reports.Clock(file.zone, True)
     rights: list[Trip] = []
     for option in file.options:
         need, complete = needs.get(option.id), file.rights_complete(option.id)
@@ -841,9 +843,7 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
                                 {
                                     "since": None
                                     if term.from_purchase
-                                    else reports.term_starts(
-                                        file, reports.Clock(file.zone, True), term, booking
-                                    ),
+                                    else reports.term_starts(file, clock, term, booking),
                                     "costs": None
                                     if term.costs is None
                                     else [_money(each) for each in term.costs],
@@ -873,25 +873,35 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
                         "objects": [each.id for each in file.objects if each.id in offer.objects],
                         "names": {each: either[each] for each in offer.objects},
                         # Until when its places can be bought, in the words of a report and
-                        # with its offset from UTC: the card names no time zone. Then whether
-                        # that time has passed by the time now that the FILE states. None:
-                        # nobody knows, because the FILE states no time now.
+                        # with its offset from UTC: the card names no time zone. Where the
+                        # FILE counts it from another moment, the words say so, or that
+                        # nobody knows it yet. Then whether that time has passed by the time
+                        # now that the FILE states. None: nobody knows, because the FILE
+                        # states no time now.
                         "until": None
-                        if offer.expires is None
-                        else reports.Clock(file.zone, True).moment(offer.expires),
+                        if offer.expires is None and offer.expires_counted is None
+                        else reports.as_stated(
+                            file, clock, offer.expires, offer.expires_counted, offer
+                        ),
                         "expired": None
-                        if offer.expires is not None
+                        if (offer.expires is not None or offer.expires_counted is not None)
                         and file.now() is None
                         and offer.id not in file.expired
                         else offer.id in file.expired,
                         # From when its places can be bought, in the same words, where that
-                        # is after the time now or nobody knows the time now. None: they can
-                        # be bought already.
+                        # is after the time now, nobody knows the time now, or nobody knows
+                        # yet when it is. None: they can be bought already.
                         "opens": None
-                        if offer.opens is None
+                        if (offer.opens is None and offer.opens_counted is None)
                         or offer.id in file.expired
-                        or ((now := file.now()) is not None and offer.opens <= now.at)
-                        else reports.Clock(file.zone, True).moment(offer.opens),
+                        or (
+                            offer.opens is not None
+                            and (now := file.now()) is not None
+                            and offer.opens <= now.at
+                        )
+                        else reports.as_stated(
+                            file, clock, offer.opens, offer.opens_counted, offer
+                        ),
                     }
                     for offer in offers
                 ],

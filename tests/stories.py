@@ -360,16 +360,17 @@ def offer(
     id: str | None = None,
     price: str | None = "10.00 USD",
     objects: Sequence[str] = (),
-    expires: str | None = None,
+    expires: str | Document | None = None,
     also: Sequence[str] = (),
     holds: int = 1,
-    opens: str | None = None,
+    opens: str | Document | None = None,
 ) -> Document:
     """An OFFER: this many PERSONs can still buy a right to an OPTION, at this price each.
 
     With no price, nobody knows what a place costs. With ``objects``, the places are for
     those OBJECTs and not for PERSONs. ``expires`` is the time at which it expires, and
-    ``opens`` the time at which it goes on sale. ``also`` are more OPTIONs that each place
+    ``opens`` the time at which it goes on sale: each a time, or a time counted from another
+    moment. ``also`` are more OPTIONs that each place
     gives a right to. ``holds`` is how many PERSONs share one place.
     """
     offered: Document = {"options": [option, *also], "places": places}
