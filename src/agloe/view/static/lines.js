@@ -116,6 +116,8 @@ const stakeOf = (line, offer) =>
     `At STAKE: unknown. The terms of ${offer} do not say what cancelling costs then.`,
     `At STAKE: what the place cost. The terms of ${offer} say that the seller accepts no cancellation then.`,
     `Nothing is at STAKE: by the terms of ${offer}, cancelling costs nothing then.`,
+    `At STAKE: unknown. When a term for cancelling a place of ${offer} starts depends on when the place is bought.`,
+    `At STAKE: unknown. When a term for cancelling a place of ${offer} starts is not known yet.`,
   ].includes(line) ||
   (line.startsWith("At STAKE: ") && line.endsWith(`, what cancelling a place of ${offer} costs then, by its terms.`));
 /** How a line starts that says what the lines marked "!" under the steps of a plan mean. */
@@ -130,6 +132,8 @@ const TERMS = /^(?:This report uses .+ as the time now \(times in .+\)\.|This FI
 
 /** How the line above the DEADLINEs reads: one where the FILE states the time now, one where it does not. */
 const DEADLINES = /^(?:DEADLINEs after that time, earliest first:|This FILE does not state the time now\. So nobody knows which of its DEADLINEs have passed\. )/;
+/** The line above the DEADLINEs whose time nobody knows yet. */
+const UNKNOWN_DEADLINES = "DEADLINEs whose time nobody knows yet, so nobody knows whether they have passed:";
 /** What a line for one DEADLINE says after its time, up to the id of the BOOKING, by the kind of its term. */
 const STARTS = { cancelling: "a term for cancelling ", changing: "a term for changes to " };
 /** The line above what each BOOKING costs at the time now, and at any time: to cancel, and the fee for a change. */
@@ -680,7 +684,8 @@ function before(all, report, trip) {
   }
   // The last part of a report. Under the heading of the DEADLINEs, a line for each one
   // names its BOOKING or its OFFER right after its time, in the order of the report as
-  // JSON, and a line for a BOOKING says first which kind of term starts. Under each of two
+  // JSON, and a line for a BOOKING says first which kind of term starts. Those whose time
+  // nobody knows yet come last in the report as JSON, under a heading of their own. Under each of two
   // more headings for each kind of term, a line for each BOOKING starts with its id. Up to
   // three lines name the BOOKINGs that state no terms: of neither kind, for cancelling only
   // and for changing only. One line names the OFFERs that state no time of
@@ -707,7 +712,9 @@ function before(all, report, trip) {
     each.offer === undefined
       ? { names: (text) => afterItsTime(text).startsWith(`${STARTS[each.kind]}${each.booking}, the BOOKING for `), about: `booking:${each.booking}` }
       : { names: (text) => afterItsTime(text).startsWith(`${each.offer}, the OFFER for `), about: `offer:${each.offer}` };
-  tie(setInUnder((text) => DEADLINES.test(text)), terms.deadlines.map(ofDeadline));
+  const timed = terms.deadlines.filter((each) => each.known !== false);
+  tie(setInUnder((text) => DEADLINES.test(text)), timed.map(ofDeadline));
+  tie(setInUnder((text) => text === UNKNOWN_DEADLINES), terms.deadlines.filter((each) => each.known === false).map(ofDeadline));
   for (const kind of KINDS_OF_TERMS) {
     tie(setInUnder((text) => text === COSTS_NOW[kind]), terms.now[kind].map(atItsStart));
     tie(setInUnder((text) => text === COSTS_AT_ANY_TIME[kind]), terms.always[kind].map(atItsStart));
@@ -813,12 +820,17 @@ export function statedIn(all) {
   const also = paragraphs(last < 0 ? [] : tied.slice(last + 1, ends));
   const whole = tied.every((line) => line.warns || !WARNING.test(line.text));
   const explains = tied.flatMap((line) => (line.text.startsWith(EXPLAINS) ? [line.text] : []));
-  // The DEADLINEs are under their one heading in the last part of the report, set in. The
-  // line that opens that part says which time the report takes as the time now.
-  const heads = tied.flatMap((line, at) => (at >= ends && DEADLINES.test(line.text) ? [at] : []));
-  const due = [];
-  for (let at = heads[0] + 1; heads.length === 1 && at < tied.length && tied[at].text.startsWith("  "); at += 1) due.push(said(tied[at]));
-  const deadlines = heads.length === 1 ? { over: [...new Set([tied[ends].text, tied[heads[0]].text])], lines: due } : null;
+  // The DEADLINEs are under their one heading in the last part of the report, set in, and
+  // those whose time nobody knows yet under one of their own. The line that opens that part
+  // says which time the report takes as the time now.
+  const setIn = (isHeading) => {
+    const heads = tied.flatMap((line, at) => (at >= ends && isHeading(line.text) ? [at] : []));
+    const rows = [];
+    for (let at = heads[0] + 1; heads.length === 1 && at < tied.length && tied[at].text.startsWith("  "); at += 1) rows.push(said(tied[at]));
+    return heads.length === 1 ? { over: tied[heads[0]].text, rows } : null;
+  };
+  const lists = [setIn((text) => DEADLINES.test(text)), setIn((text) => text === UNKNOWN_DEADLINES)].filter((each) => each !== null);
+  const deadlines = lists.length ? { over: [...new Set([tied[ends].text, ...lists.map((each) => each.over)])], lines: lists.flatMap((each) => each.rows) } : null;
   return { heading: cases.length > 1 && heading !== undefined ? heading.text : null, cases, under, inList, first, also, charged, records, conflict: over < 0 ? null : tied[over].text, warnings, explains, whole, deadlines };
 }
 

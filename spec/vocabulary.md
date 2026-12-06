@@ -351,7 +351,7 @@ The program that orders the FEASIBLE ITINERARIES of a TRIP by SCORE, and propose
 
 ### DEADLINE
 
-A dated point at which something about the TRIP changes unless a DECISION comes first: an OFFER expires, a BOOKING's cancellation cost rises, a price changes, or a DECISION a PERSON has set a date for falls due. DEADLINEs come from OFFER and BOOKING terms, from BETs, and from PERSONs. The COMPILER lists every upcoming DEADLINE with its STAKE, earliest first.
+A dated point at which something about the TRIP changes unless a DECISION comes first: an OFFER expires, a BOOKING's cancellation cost rises, a price changes, or a DECISION a PERSON has set a date for falls due. DEADLINEs come from OFFER and BOOKING terms, from BETs, and from PERSONs. A term can date its DEADLINE from another moment, as a seller does: 48 hours before check-in, or 24 hours after booking. Where nothing fixes that moment yet, nobody knows when the DEADLINE is, and the COMPILER says so. The COMPILER lists every upcoming DEADLINE with its STAKE, earliest first.
 
 *Uses:* TRIP, DECISION, OFFER, BOOKING, PERSON, COMPILER, → BET, → STAKE.
 

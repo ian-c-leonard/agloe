@@ -46,8 +46,9 @@ FREE: Costs = [("0.00", "USD")]
 ALL: Costs = [("189.00", "USD")]
 
 
-def term(costs: Costs | None = None, since: str | None = None) -> Document:
-    """One term for cancelling: what it costs, from when. None: the term leaves it out."""
+def term(costs: Costs | None = None, since: str | Document | None = None) -> Document:
+    """One term for cancelling: what it costs, from when: a time, or a time counted from
+    another. None: the term leaves it out."""
     stated: Document = {} if since is None else {"from": since}
     if costs is not None:
         stated["costs"] = [{"amount": amount, "currency": currency} for amount, currency in costs]
@@ -232,6 +233,7 @@ def found(document: Document) -> list[tuple[str, str, str, tuple[Money, ...] | N
     return [
         (each.booking, written(each.at, file.zone), each.change, each.stake)
         for each in deadlines(file)
+        if each.at is not None
     ]
 
 
