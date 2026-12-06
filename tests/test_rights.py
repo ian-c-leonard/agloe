@@ -462,11 +462,14 @@ def test_the_rights_a_report_asks_for_work_together_in_one_plan() -> None:
         [right("river", "alex"), right("river", "jo"), right("tower", "sam")],
         [right("river", "alex"), right("tower", "sam"), right("tower", "jo")],
     ]
-    assert in_words(file)[-2:] == [
-        "  1. A right to river is found for each of alex and jo and a right to tower is found"
-        " for sam.",
-        "  2. A right to river is found for alex and a right to tower is found for each of sam"
-        " and jo.",
+    assert in_words(file)[-6:] == [
+        "The trip works in any of 2 cases. In each, all of these hold, and one entry of the list"
+        " below:",
+        "  - A right to river is found for alex.",
+        "  - A right to tower is found for sam.",
+        "List 1, one entry of these 2:",
+        "  1. A right to river is found for jo.",
+        "  2. A right to tower is found for jo.",
     ]
     too_few = [right("river", "alex"), right("tower", "sam")]
     assert not itineraries(file, with_these_at_best(file, too_few))

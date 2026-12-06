@@ -439,10 +439,13 @@ def test_each_case_says_everything_its_set_holds() -> None:
     length = Unknown("duration", "tour")
     assert asked(checked(file)) == [[length, right("tour", "alex")], [length, right("tour", "sam")]]
     more = "in addition to the 1 place on OFFER"
-    assert in_words(file)[-3:] == [
-        "The trip works in any of these cases:",
-        f"  1. tour is quick enough and a right to tour is found for alex, {more}.",
-        f"  2. tour is quick enough and a right to tour is found for sam, {more}.",
+    assert in_words(file)[-5:] == [
+        "The trip works in any of 2 cases. In each, all of these hold, and one entry of the list"
+        " below:",
+        "  - tour is quick enough.",
+        "List 1, one entry of these 2:",
+        f"  1. A right to tour is found for alex, {more}.",
+        f"  2. A right to tour is found for sam, {more}.",
     ]
 
 

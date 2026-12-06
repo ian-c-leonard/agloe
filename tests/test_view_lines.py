@@ -248,15 +248,28 @@ def test_the_lines_are_the_report_and_each_is_tied_to_what_it_is_about() -> None
         assert sorted(about) == sorted(expected), name
         carried += bool(expected)
         # Each case in which the trip works has one line, in the order of the report as JSON.
-        missing = said.get("missing", [])
+        # Where the report writes them in lists, each part of them has one line.
+        missing: list[Any] = said.get("missing", [])
+        listed: dict[str, Any] = said.get("missing_in_lists", {"all_of": [], "one_from_each": []})
+        starts_of: list[str] = [
+            *(["  - "] * len(listed["all_of"])),
+            *(
+                f"  {n}. "
+                for entries in listed["one_from_each"]
+                for n in range(1, len(entries) + 1)
+            ),
+        ]
         states = [line for line in found if line["case"] is not None]
-        assert [line["case"] for line in states] == list(range(len(missing))), name
-        depends += bool(missing)
+        parts = len(missing) + len(starts_of)
+        assert [line["case"] for line in states] == list(range(parts)), name
+        depends += bool(parts)
         for line in states:
             assert line["step"] is None and line["record"] is None, name
             # One case is a sentence. It says that the trip works, or that it might.
             one = ("The trip works if ", "The trip might work if ")
-            starts = one if len(missing) == 1 else (f"  {line['case'] + 1}. ",)
+            starts: tuple[str, ...] = one if len(missing) == 1 else (f"  {line['case'] + 1}. ",)
+            if starts_of:
+                starts = (starts_of[cast("int", line["case"])],)
             assert line["text"].startswith(starts), name
     assert plans > 10
     assert depends > 10
@@ -1554,7 +1567,11 @@ def test_a_line_that_only_looks_like_a_case_is_tied_to_none() -> None:
 
 
 def test_what_a_report_says_under_a_case_is_between_the_lines_of_the_cases() -> None:
-    """With a cap on what a BUDGET spends, the report shows a plan under each case."""
+    """With a cap on what a BUDGET spends, the report shows a plan under each case.
+
+    Each case also asks what a BOOKING paid, so the report writes them as that and one entry
+    of a list. The plan is under each entry, and each line of a part is tied like a case.
+    """
     written = json.loads((EXAMPLES / "a-ticket" / "depends-on-the-price.json").read_text())
     cap = {
         "id": "trip-cap",
@@ -1566,24 +1583,32 @@ def test_what_a_report_says_under_a_case_is_between_the_lines_of_the_cases() -> 
     found = compiler.check(file)
     in_words = report.as_text(file, found)
     as_json = report.as_json(file, found)
-    assert len(cast("list[Any]", as_json["missing"])) == 2
+    listed = cast("dict[str, Any]", as_json["missing_in_lists"])
+    assert [len(entries) for entries in listed["one_from_each"]] == [2]
     asked = {"text": in_words, "report": as_json, "trip": shown(file, found)}
     (tied,) = lines_of([asked])
     states = [line for line in tied if line["case"] is not None]
     assert [(line["case"], line["text"][:30]) for line in states] == [
-        (0, "  1. A right to Skydeck visit "),
-        (1, "  2. A place from skydeck-tick"),
+        (0, "  - The FILE states what alex-"),
+        (1, "  1. A right to Skydeck visit "),
+        (2, "  2. A place from skydeck-tick"),
     ]
-    # Between the two is what the report says of the first case, further in.
-    first, second = (tied.index(line) for line in states)
+    # Between the two entries is what the report says of the first, further in: its plan.
+    first, second = (tied.index(line) for line in states[1:])
     between = tied[first + 1 : second]
     assert between
     assert all(line["text"].startswith("     ") and line["case"] is None for line in between)
-    # With a line numbered out of turn under the heading, the words are not the cases of the
+    assert all(line["under"] == 1 for line in between)
+    # With a line numbered out of turn under the list, the words are not the cases of the
     # report as JSON, and nothing is tied.
     lines = in_words.split("\n")
-    out_of_turn = "\n".join([*lines[: second + 1], "  4. Something else.", *lines[second + 1 :]])
+    after = tied.index(states[-1]) + 3
+    out_of_turn = "\n".join([*lines[:after], "  4. Something else.", *lines[after:]])
     (tied,) = lines_of([{**asked, "text": out_of_turn}])
+    assert all(line["case"] is None for line in tied)
+    # Nor with a list of another length than the JSON's.
+    other = in_words.replace("one entry of these 2.", "one entry of these 3.")
+    (tied,) = lines_of([{**asked, "text": other}])
     assert all(line["case"] is None for line in tied)
 
 

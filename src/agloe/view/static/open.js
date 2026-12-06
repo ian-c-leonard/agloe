@@ -14,7 +14,7 @@
 // condition that the report states on another line. Which PERSON a LOCK names for an OPTION
 // is in the FILE, and the view sends it with each step.
 
-import { casesIn, listed, ruledOut, someone, termsIn, toBuyIn } from "./named.js";
+import { casesIn, listed, listsIn, ruledOut, someone, termsIn, toBuyIn } from "./named.js";
 import { clocksOf, dateName, fromTo } from "./times.js";
 
 /** When a step of a plan happens: Saturday 15 May 2027, 3:00 pm to 4:00 pm. */
@@ -38,7 +38,11 @@ function whenOf(step) {
  *   names as ruling out every plan, by its id and with its line. The heading is the report's
  *   own line over them.
  * - `cases`, for a TRIP that depends on what the FILE does not say: each case in which the
- *   report says the trip works, with its line.
+ *   report says the trip works, with its line. Where the report writes the cases as all of
+ *   some things plus one entry of each of some lists, each of those things and each entry is
+ *   an item with its line: the things under the heading of the cases, and each list in a group
+ *   of its own, under the report's heading of that list. Where no thing is in every case, the
+ *   first list is under both headings.
  * - `warnings`, for a plan: each thing that the report warns of at a step, with the step.
  *   The heading is what the report says of its warnings, in its own lines: what they mean,
  *   and under which condition they come true. Those lines speak of each line marked "!" and
@@ -98,7 +102,21 @@ export function open(trip, report = null, stated = null) {
     const cases = casesIn(report);
     if (!cases.length || cases.some((_, n) => typeof stated.cases[n] !== "string")) return none;
     const items = cases.map((_, n) => item("", stated.cases[n], { records: [`case:${n}`], mark: "asked", more: further(stated.under[n] ?? []) }));
-    return { says: "The FILE does not say enough to tell whether this trip works.", count: items.length, clash: false, asked: true, groups: [group("cases", stated.heading ?? "", items, stated.also, stated.first), ...due] };
+    const says = "The FILE does not say enough to tell whether this trip works.";
+    const inLists = listsIn(report);
+    if (inLists === null) return { says, count: items.length, clash: false, asked: true, groups: [group("cases", stated.heading ?? "", items, stated.also, stated.first), ...due] };
+    // A report that writes its cases in lists: what every case holds, under the heading of
+    // the cases, and then each list under its own heading, as the report says them.
+    const all = inLists.all_of.length;
+    const sizes = inLists.one_from_each.map((entries) => entries.length);
+    const starts = sizes.map((_, n) => all + sizes.slice(0, n).reduce((sum, size) => sum + size, 0));
+    const heads = starts.map((at) => stated.inList[at]);
+    if (stated.heading === null || heads.some((head) => typeof head !== "string")) return none;
+    const lists = starts.map((at, n) => [heads[n], items.slice(at, at + sizes[n])]);
+    const groups = all ? [[stated.heading, items.slice(0, all)], ...lists] : [[`${stated.heading}\n${heads[0]}`, lists[0][1]], ...lists.slice(1)];
+    const last = groups.length - 1;
+    const made = groups.map(([heading, some], n) => group("cases", heading, some, n === last ? stated.also : [], n === 0 ? stated.first : []));
+    return { says, count: items.length, clash: false, asked: true, groups: [...made, ...due] };
   }
   if (report.answer !== "FEASIBLE" || trip.itinerary !== true || !stated.whole) return none;
   const clocks = typeof trip.zone === "string" ? clocksOf(trip.zone) : "";

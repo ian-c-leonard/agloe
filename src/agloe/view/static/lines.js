@@ -6,7 +6,10 @@
 // id, in the order in which the report as JSON lists them. The view sends the steps of the plan
 // in the report's order. Where a trip depends on what the FILE does not say, the report states
 // each case in which the trip works: one case in a sentence, several in a numbered list, in
-// the order of the report as JSON. Under a plan, it says who meets what each OPTION requires,
+// the order of the report as JSON. Where the cases are all of some things plus one entry of
+// each of some lists, it can say so instead: each of those things on a line of its own, and
+// then each list under its heading, an entry to a line. Each such line is a part of the
+// cases, and is tied like a case. Under a plan, it says who meets what each OPTION requires,
 // one requirement to a line, in the order of the report as JSON. So a line can be tied to the
 // step it shows or is about, to the record it names, or to the case it states, and to nothing
 // else.
@@ -22,7 +25,7 @@
 //
 // Nothing here judges a TRIP. It finds what the report already says, line by line.
 
-import { KINDS_OF_TERMS, betsIn, boughtIn, cappedIn, casesIn, chosenIn, listed, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans, undoneIn, waysLeftIn, whyOf } from "./named.js";
+import { KINDS_OF_TERMS, betsIn, boughtIn, cappedIn, casesIn, chosenIn, listed, listsIn, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans, undoneIn, waysLeftIn, whyOf } from "./named.js";
 import { span } from "./times.js";
 
 /**
@@ -37,6 +40,15 @@ const WARNING = /^ {4}! /;
 const ONE_CASE = /^The trip (?:works|might work) if /;
 /** The line above the cases in which a trip works or might, where the report lists several. */
 const CASES = /^The trip (?:works|might work|works, or might work,) in any of these cases:$/;
+/**
+ * The line above the cases in which a trip works or might, where the report writes them as
+ * all of some things plus one entry of each of some lists.
+ */
+const LISTED = /^The trip (?:works|might work|works, or might work,) in any of [\d,]+ cases\. In each, /;
+/** The heading of one of those lists, with its number and how many entries it has. */
+const LIST = /^List (\d+), one entry of these (\d+)[.:]/;
+/** The line over the one plan that such a report gives for every case. */
+const IN_EACH_CASE = "In each case:";
 /**
  * A warning that says who still has to buy a right. It says "if it needs one" where nobody
  * knows whether the OPTION needs a right. A place of an OFFER for several OPTIONs gives a
@@ -215,6 +227,44 @@ function listsOf(report) {
 }
 
 /**
+ * The lines of the parts of the cases of a report that writes them in lists, at the place of
+ * each part as `casesIn` gives them, or null where the words do not hold them as the report as
+ * JSON does. Under the one heading of the cases, each thing that every case holds is on a line
+ * of its own that starts with "-". Then each list has its heading, with its number and how many
+ * entries it has, and under it each entry on a line numbered in turn. What the report says of
+ * a part is under its line, further in. After the last list comes a blank line, or the line
+ * over the plan for every case.
+ */
+function partsIn(found, inLists) {
+  const heads = found.flatMap((line, at) => (LISTED.test(line.text) ? [at] : []));
+  if (heads.length !== 1) return null;
+  const parts = [];
+  let at = heads[0] + 1;
+  const under = (inset) => {
+    while (at < found.length && found[at].text.startsWith(" ".repeat(inset)) && found[at].text.trim() !== "") at += 1;
+  };
+  for (let n = 0; n < inLists.all_of.length; n += 1) {
+    if (at >= found.length || !found[at].text.startsWith("  - ")) return null;
+    parts.push(at);
+    at += 1;
+    under(4);
+  }
+  for (const [number, entries] of inLists.one_from_each.entries()) {
+    const heading = at < found.length ? LIST.exec(found[at].text) : null;
+    if (heading === null || Number(heading[1]) !== number + 1 || Number(heading[2]) !== entries.length) return null;
+    at += 1;
+    for (let n = 0; n < entries.length; n += 1) {
+      if (at >= found.length || !found[at].text.startsWith(`  ${n + 1}. `)) return null;
+      parts.push(at);
+      at += 1;
+      under(5);
+    }
+  }
+  // After the lists, a blank line, or the plan for every case.
+  return at === found.length || found[at].text.trim() === "" || found[at].text === IN_EACH_CASE ? parts : null;
+}
+
+/**
  * Each line of a report in words: its text, the step of the TRIP that it shows or is about,
  * the record that it names, and the case that it states, as its place in `missing` of the
  * report as JSON. `step`, `record` and `case` are null where a line has none. `under` is the
@@ -237,7 +287,10 @@ function listsOf(report) {
  * where they name a whole list of the report as JSON, one id after another, under the heading
  * of that list. So a line that only starts like an id, such as the total in a currency, is
  * tied to nothing. Lines are tied
- * to cases only where the words state as many cases as the report as JSON holds. A line that
+ * to cases only where the words state as many cases as the report as JSON holds. Where the
+ * report writes its cases in lists, its lines are tied to their parts, at the places that
+ * `casesIn` gives them, only where the words hold as many of each, and as many lists, as the
+ * report as JSON. The lines of the plan for every case are tied as those under a case are. A line that
  * says who meets a requirement is tied to the step that its OPTION is, only where the words
  * hold one line for each requirement of the report as JSON. A line that says who buys a place
  * is tied to the OFFER only where the report as JSON names that OFFER for the same step, or
@@ -366,7 +419,12 @@ function before(all, report, trip) {
   // lines are tied where they are numbered in turn, as many as the report as JSON holds.
   const cases = casesIn(report);
   const free = (line) => line !== undefined && line.step === null && line.record === null;
-  if (cases.length === 1) {
+  const inLists = listsIn(report);
+  if (inLists !== null) {
+    // A report that writes its cases in lists: each part of them is tied like a case.
+    const parts = partsIn(found, inLists);
+    if (parts !== null && parts.every((at) => free(found[at]))) parts.forEach((at, n) => (found[at].case = n));
+  } else if (cases.length === 1) {
     const states = found.filter((line) => ONE_CASE.test(line.text));
     if (states.length === 1 && free(states[0])) states[0].case = 0;
   } else if (cases.length > 1) {
@@ -390,15 +448,11 @@ function before(all, report, trip) {
   const bought = boughtIn(report);
   const capped = cappedIn(report);
   const inSeveral = togetherInPlans(report);
-  found.forEach((line, at) => {
-    if (line.case === null) return;
-    const offers = bought[line.case] ?? [];
-    const caps = capped[line.case] ?? [];
-    const things = inSeveral[line.case] ?? [];
+  const inset = (text) => text.length - text.trimStart().length;
+  const tiePlan = (at, offers, caps, things, under) => {
     const together = [];
-    const inset = (text) => text.length - text.trimStart().length;
-    for (let next = at + 1; next < found.length && found[next].text.trim() !== "" && inset(found[next].text) > inset(line.text); next += 1) {
-      found[next].under = line.case;
+    for (let next = at + 1; next < found.length && found[next].text.trim() !== "" && inset(found[next].text) > inset(found[at].text); next += 1) {
+      found[next].under = under;
       if (!free(found[next])) continue;
       const words = found[next].text.trimStart();
       if (ONE_PLAN.test(words)) found[next].about = offers.map((offer) => `offer:${offer}`);
@@ -407,7 +461,17 @@ function before(all, report, trip) {
       if (cap !== undefined) found[next].about = [`cap:${cap}`];
     }
     if (together.length === things.length && things.every((id) => known.has(id))) together.forEach((each, n) => (each.about = [`object:${things[n]}`]));
+  };
+  found.forEach((line, at) => {
+    if (line.case !== null) tiePlan(at, bought.each[line.case] ?? [], capped.each[line.case] ?? [], inSeveral.each[line.case] ?? [], line.case);
   });
+  // A report that writes its cases in lists gives the plan that is the same for every case
+  // once, after the lists, under a line of its own. Its lines are tied in the same way, and
+  // are under no case.
+  const every = found.flatMap((line, at) => (free(line) && line.text === IN_EACH_CASE ? [at] : []));
+  if (inLists !== null && every.length === 1 && bought.every !== null && capped.every !== null && inSeveral.every !== null) {
+    tiePlan(every[0], bought.every, capped.every, inSeveral.every, null);
+  }
   // The BETs of a case come last under its line, three lines for each: who has to buy a
   // place before the length can be known, what a longer length does, and the STAKE. The
   // first names the OFFER that the plan takes the place from, and the third names it again.
@@ -627,7 +691,9 @@ function before(all, report, trip) {
  * What the report states, in its own words, for the parts of the page that say it again, from
  * its lines. For the cases in which the trip works: the line of each case, at the place of the
  * case, and the heading over them where the report lists several. In `under`, at the place of
- * each case: the lines that the report sets under the line of that case. For the caps of a
+ * each case: the lines that the report sets under the line of that case. Where the report
+ * writes its cases in lists, each part is in the place of a case, and `inList` holds, at the
+ * place of each, the heading of its list, or null for a thing that every case holds. For the caps of a
  * plan, in `charged`: what the report says is charged to each cap and what it has left, by
  * the id of the cap. In `records`: what the report says of each record that it lists by its
  * id, in the first line that does so. In `conflict`: the line over the records that rule out
@@ -659,6 +725,8 @@ export function statedIn(all) {
   const tied = all.slice(0, waysFrom(texts, undoneFrom(texts)));
   const cases = [];
   const under = [];
+  const inList = [];
+  let list = null; // the heading of the list that the lines are in, where the report writes its cases in lists
   const charged = {};
   const records = {};
   const warnings = [];
@@ -666,7 +734,10 @@ export function statedIn(all) {
   let capped = false;
   let last = -1; // the last line of the cases, or of the records that rule out every plan
   for (const [at, line] of tied.entries()) {
+    if (LISTED.test(line.text)) list = null;
+    if (LIST.test(line.text)) list = line.text;
     if (line.case !== null) cases[line.case] = line.text.trim();
+    if (line.case !== null) inList[line.case] = line.text.startsWith("  - ") ? null : list;
     if (line.under !== null) (under[line.under] ??= []).push(said(line));
     if (line.case !== null || line.under !== null) last = at;
     // A warning keeps its mark: the report says what its lines marked "!" mean.
@@ -679,7 +750,7 @@ export function statedIn(all) {
     if (!line.text.startsWith("  ")) capped = line.text === CAPS;
     else if (capped && line.record !== null && line.text.startsWith(`  ${line.record}: at most `)) charged[line.record] = line.text.slice(line.text.lastIndexOf(": ") + 2);
   }
-  const heading = tied.find((line) => CASES.test(line.text));
+  const heading = tied.find((line) => CASES.test(line.text) || LISTED.test(line.text));
   // The line over the records that rule out every plan: the lines under it name them.
   const over = tied.findIndex((line, at) => CONFLICT.test(line.text) && at + 1 < tied.length && tied[at + 1].record !== null);
   if (over >= 0) for (last = over; last + 1 < tied.length && tied[last + 1].record !== null; last += 1);
@@ -710,7 +781,7 @@ export function statedIn(all) {
   const due = [];
   for (let at = heads[0] + 1; heads.length === 1 && at < tied.length && tied[at].text.startsWith("  "); at += 1) due.push(said(tied[at]));
   const deadlines = heads.length === 1 ? { over: [...new Set([tied[ends].text, tied[heads[0]].text])], lines: due } : null;
-  return { heading: cases.length > 1 && heading !== undefined ? heading.text : null, cases, under, first, also, charged, records, conflict: over < 0 ? null : tied[over].text, warnings, explains, whole, deadlines };
+  return { heading: cases.length > 1 && heading !== undefined ? heading.text : null, cases, under, inList, first, also, charged, records, conflict: over < 0 ? null : tied[over].text, warnings, explains, whole, deadlines };
 }
 
 /**

@@ -29,7 +29,7 @@ Repeat until the traveler is happy and nothing is forced:
    - **What the traveler rules out is a must-not,** such as "Nikko is a no". Write it, rather than taking the OPTION out of the FILE, so that the FILE says why no plan has it.
 2. **Check.** Run `agloe check FILE --json` and read the whole report:
    - `answer`: FEASIBLE, INFEASIBLE or UNDETERMINED. An INFEASIBLE trip comes with the records that conflict, under `conflict`, and `agloe optimize` gives the fixes that take PERSONs out of LOCKs.
-   - `missing`: for an UNDETERMINED trip, what has to turn out well for it to work. Each is something to find out.
+   - `missing`: for an UNDETERMINED trip, what has to turn out well for it to work. Each is something to find out. Where those cases are all of some things plus one from each of some lists, the report writes them so, under `missing_in_lists`: `all_of` holds what every case needs, and `one_from_each` the lists, each entry with what it `needs`. It is the same set of cases, written shorter.
    - `deadlines`, and the BETs under `missing`: when something changes unless someone acts, and what is at STAKE. This is the measure "decide by". A DEADLINE of the kind "opening" is when an OFFER goes on sale: where its places are scarce, that is when to buy. When the traveler learns when places go on sale, write it on the OFFER (its "opens" time).
    - `ways_left`: for each WANT, each route and each right, the ways the FILE lists, and whether a FACT says that those are all. Where nobody has said so, there may be more: look for them before you lock one.
    - `cancelling_now`, `changing_now` and `offer_terms`: what taking back each BOOKING costs now, and what a place of each OFFER would cost to take back once bought. This is the measure "can it be undone". `no_terms_for_cancelling` names the BOOKINGs whose terms nobody has written down: find them out.
@@ -41,7 +41,7 @@ Repeat until the traveler is happy and nothing is forced:
    - `set_aside`: a traveler whose ranking and choices do not fit together. Their latest ones count, and the ones listed are set aside. Ask the traveler whether those still hold, and undo whichever one they no longer stand by.
 4. **Choose the next action**, in this order:
    1. **Something forced, soon.** A DEADLINE or a BET that falls before you can learn more. Weigh it (below), tell the traveler what it rules out and what undoing it costs, and lock or buy only with their yes.
-   2. **Something to find out.** From `missing`, from `unknowns`, and from lists in `ways_left` that nobody has said are complete. Take first what is most at stake, or what decides the most: an option that rules out a lot is worth knowing about early.
+   2. **Something to find out.** From `missing` (or `missing_in_lists`), from `unknowns`, and from lists in `ways_left` that nobody has said are complete. Take first what is most at stake, or what decides the most: an option that rules out a lot is worth knowing about early.
    3. **Something to ask.** The first of `questions`, or a WANT the traveler has not ranked.
    4. **Nothing.** Leave the trip open. Say what will force the next decision, and when.
 5. **Write the result into the FILE**, and check again.
@@ -55,7 +55,7 @@ Repeat until the traveler is happy and nothing is forced:
 
 `agloe weigh FILE --json` weighs every OPTION, every WANT's ways and every route. It can take half a minute on a trip with forty options. Read it across the options of one open part, such as the flights home: the option that rules out the most narrows the trip the most, and the one on which the most hangs is the one to protect.
 
-Both measures need a plan that works in the worst case. While the trip is UNDETERMINED, find out what `missing` asks first.
+Both measures need a plan that works in the worst case. While the trip is UNDETERMINED, find out what `missing` or `missing_in_lists` asks first.
 
 To show the traveler a LOCK before they say yes, ask `agloe optimize FILE --variant VARIANT`: it shows the plan with the LOCK beside the plan without it. A VARIANT comes with the question and is never written in the FILE.
 

@@ -1187,8 +1187,8 @@ def test_the_options_for_one_object_are_named_together_with_two_objects() -> Non
 def test_two_cases_that_turn_on_one_right_say_once_that_a_booking_is_enough() -> None:
     """Alex has the bike on the first train, and nobody says whether that train needs a
     right for it. Then the express needs one that nothing gives, and nobody says whether
-    the local needs one. Each case names the first train. The report says once that a
-    BOOKING for the first train is enough instead."""
+    the local needs one. Every case names the first train, so the report names it once. It
+    says once that a BOOKING for the first train is enough instead."""
     places = ["stop-0", "stop-1", "stop-2"]
     options = [moves("train-0", "stop-0", "stop-1"), moves("express", "stop-1", "stop-2")]
     options += [moves("local", "stop-1", "stop-2"), stays("ride", "stop-2")]
@@ -1199,11 +1199,13 @@ def test_two_cases_that_turn_on_one_right_say_once_that_a_booking_is_enough() ->
     locks = [lock("train-0", "alex"), lock("ride", "alex")]
     file = trip(["alex"], places, options, facts, locks, objects=["bike"], object_rights=True)
     found = checked(file)
-    assert cases_of(file, found)[:2] == [
-        "train-0 needs no right for bike and a right to express is found that covers bike.",
-        "train-0 and local need no right for bike.",
-    ]
     words = report.as_text(file, found)
+    assert "  - train-0 needs no right for bike." in words.split("\n")
+    assert cases_of(file, found) == [
+        "A right to express is found that covers bike.",
+        "local needs no right for bike.",
+        "There are other WAYs from stop-1 to stop-2 that are quick enough.",
+    ]
     instead = "a BOOKING for it that covers bike is enough instead."
     assert words.count(f"If train-0 does need a right for bike, {instead}") == 1
     assert words.count(f"If local does need a right for bike, {instead}") == 1

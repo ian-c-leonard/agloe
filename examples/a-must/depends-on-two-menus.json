@@ -1,0 +1,55 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" }
+  ],
+  "places": [
+    { "id": "river-north", "name": "River North" },
+    { "id": "blues-club", "name": "the blues club" }
+  ],
+  "options": [
+    { "id": "dinner-tavern", "name": "Dinner at the tavern", "place": "river-north" },
+    { "id": "dinner-pub", "name": "Dinner at the pub", "place": "river-north" },
+    { "id": "blues-show", "name": "Blues show", "place": "blues-club" },
+    { "id": "gelato", "name": "Gelato next door", "place": "blues-club" },
+    { "id": "diner-pie", "name": "Pie at the diner", "place": "blues-club" }
+  ],
+  "ways": [
+    { "id": "walk-to-club", "name": "the walk between River North and the blues club", "between": ["river-north", "blues-club"] }
+  ],
+  "wants": [
+    { "id": "deep-dish", "name": "deep-dish pizza", "holders": [{ "person": "alex", "degree": 10 }] },
+    { "id": "dessert", "name": "dessert after the show", "holders": [{ "person": "alex", "degree": 10 }] }
+  ],
+  "facts": [
+    { "id": "tavern-time", "option": "dinner-tavern", "starts_at": "2027-05-14T19:00:00-05:00[America/Chicago]" },
+    { "id": "tavern-length", "option": "dinner-tavern", "duration": "PT1H" },
+    { "id": "tavern-arrival", "option": "dinner-tavern", "arrive_before_start": "PT0S" },
+    { "id": "tavern-is-walk-up", "option": "dinner-tavern", "needs_right": false },
+    { "id": "tavern-has-no-dessert", "option": "dinner-tavern", "satisfies": { "want": "dessert", "degree": 0 } },
+    { "id": "pub-time", "option": "dinner-pub", "starts_at": "2027-05-14T19:00:00-05:00[America/Chicago]" },
+    { "id": "pub-length", "option": "dinner-pub", "duration": "PT1H" },
+    { "id": "pub-arrival", "option": "dinner-pub", "arrive_before_start": "PT0S" },
+    { "id": "pub-is-walk-up", "option": "dinner-pub", "needs_right": false },
+    { "id": "pub-has-no-dessert", "option": "dinner-pub", "satisfies": { "want": "dessert", "degree": 0 } },
+    { "id": "show-time", "option": "blues-show", "starts_at": "2027-05-14T21:00:00-05:00[America/Chicago]" },
+    { "id": "show-length", "option": "blues-show", "duration": "PT2H" },
+    { "id": "show-does-not-serve-pizza", "option": "blues-show", "satisfies": { "want": "deep-dish", "degree": 0 } },
+    { "id": "show-is-no-dessert", "option": "blues-show", "satisfies": { "want": "dessert", "degree": 0 } },
+    { "id": "show-needs-a-ticket", "option": "blues-show", "needs_right": true },
+    { "id": "show-ticket", "booking": { "options": ["blues-show"], "covers": ["alex"] } },
+    { "id": "gelato-time", "option": "gelato", "starts_at": "2027-05-14T23:15:00-05:00[America/Chicago]" },
+    { "id": "gelato-length", "option": "gelato", "duration": "PT30M" },
+    { "id": "gelato-arrival", "option": "gelato", "arrive_before_start": "PT0S" },
+    { "id": "gelato-is-walk-up", "option": "gelato", "needs_right": false },
+    { "id": "gelato-is-no-pizza", "option": "gelato", "satisfies": { "want": "deep-dish", "degree": 0 } },
+    { "id": "pie-time", "option": "diner-pie", "starts_at": "2027-05-14T23:15:00-05:00[America/Chicago]" },
+    { "id": "pie-length", "option": "diner-pie", "duration": "PT45M" },
+    { "id": "pie-arrival", "option": "diner-pie", "arrive_before_start": "PT0S" },
+    { "id": "pie-is-walk-up", "option": "diner-pie", "needs_right": false },
+    { "id": "pie-is-no-pizza", "option": "diner-pie", "satisfies": { "want": "deep-dish", "degree": 0 } },
+    { "id": "walk-to-club-length", "way": "walk-to-club", "duration": "PT15M" }
+  ],
+  "decisions": [
+    { "id": "lock-show", "lock": "blues-show", "persons": ["alex"] }
+  ]
+}

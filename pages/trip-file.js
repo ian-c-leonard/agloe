@@ -162,8 +162,10 @@ export function scene(file, report) {
     return by === null ? 45 : Math.max(STEP, by - leaves);
   };
   // What the report asks for. It may ask for several things together, or offer several cases, so
-  // the day shows a length it asks for and leaves the rest to the report's own words.
-  const missing = (found.missing || []).flat();
+  // the day shows a length it asks for and leaves the rest to the report's own words. It can
+  // write the cases as all of some things plus one entry of each of some lists.
+  const lists = found.missing_in_lists;
+  const missing = [...(found.missing || []).flat(), ...(lists ? [...lists.all_of, ...lists.one_from_each.flat().flatMap((entry) => entry.needs)] : [])];
   for (const ride of items.filter((item) => item.kind === "ride")) {
     const step = planned.get(ride.id);
     ride.leaves = step ? minutesOf(step.start) : leaving(ride.from);

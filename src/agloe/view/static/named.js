@@ -69,16 +69,57 @@ export function findsOf(clash) {
 }
 
 /**
+ * The cases of a report that writes them as all of some things plus one entry of each of
+ * some lists: what every case holds, in `all_of`, the lists, in `one_from_each`, each entry
+ * with what it `needs` and its `plan`, where it has one, and in `plan` the plan where it is
+ * the same for every case. Only a report with the answer UNDETERMINED writes its cases so. A
+ * report that holds anything else there holds none.
+ */
+export function listsIn(report) {
+  const listed = report !== null && typeof report === "object" && report.answer === "UNDETERMINED" ? report.missing_in_lists : null;
+  const isRecord = (each) => each !== null && typeof each === "object" && !Array.isArray(each);
+  const isNeeds = (needs) => Array.isArray(needs) && needs.every(isRecord);
+  const isEntry = (entry) => isRecord(entry) && isNeeds(entry.needs) && entry.needs.length > 0 && (entry.plan === undefined || isRecord(entry.plan));
+  const isList = (entries) => Array.isArray(entries) && entries.length > 1 && entries.every(isEntry);
+  if (!isRecord(listed) || !isNeeds(listed.all_of) || !Array.isArray(listed.one_from_each) || !listed.one_from_each.length) return null;
+  if (!listed.one_from_each.every(isList) || (listed.plan !== undefined && !isRecord(listed.plan))) return null;
+  return listed;
+}
+
+/**
  * The cases in which a report says the trip works, where the trip depends on what the FILE
  * does not say: for each case, the list of the things that it needs. Only a report with the
  * answer UNDETERMINED holds any. Each case needs one thing at least, and a list that is not of
  * that shape is none.
+ *
+ * A report that writes its cases in lists is read by its parts, each in place of a case: each
+ * thing that every case holds, as a part of its own, and then each entry of each list, in
+ * their order. A part is said on a line of its own, as a case is, and each thing that a case
+ * needs is in a part. So whatever the parts name, some case names, and the other way round.
  */
 export function casesIn(report) {
+  const listed = listsIn(report);
+  if (listed !== null) return [...listed.all_of.map((need) => [need]), ...listed.one_from_each.flatMap((entries) => entries.map((entry) => entry.needs))];
   const missing = report !== null && typeof report === "object" && report.answer === "UNDETERMINED" ? report.missing : null;
   const isNeed = (need) => need !== null && typeof need === "object" && !Array.isArray(need);
   const isCase = (needs) => Array.isArray(needs) && needs.length > 0 && needs.every(isNeed);
   return Array.isArray(missing) && missing.every(isCase) ? missing : [];
+}
+
+/**
+ * The one plan that a report gives for each case in which the trip works, in `each`, at the
+ * place of the case. Only a report with one plan for each of its cases holds any. A report
+ * that writes its cases in lists gives a plan to each entry of the first list, where the
+ * plans differ from case to case: `each` holds them at the place of each part, with null for
+ * the parts that have none. Where the plan is the same for every case, the report gives it
+ * once, and it is in `every`. Null: there is none such.
+ */
+export function plansIn(report) {
+  const cases = casesIn(report);
+  const listed = listsIn(report);
+  if (listed === null) return { each: cases.length && Array.isArray(report.plans) && report.plans.length === cases.length ? report.plans : [], every: null };
+  const each = [...listed.all_of.map(() => null), ...listed.one_from_each.flatMap((entries) => entries.map((entry) => entry.plan ?? null))];
+  return { each: each.some((plan) => plan !== null) ? each : [], every: listed.plan ?? null };
 }
 
 /**
@@ -183,15 +224,27 @@ export function termsIn(report) {
 
 /**
  * The OFFERs that somebody buys a place of in the one plan that a report gives for each case
- * in which the trip works: a list for each case, at the place of the case. Only a report with
- * one plan for each of its cases holds any.
+ * in which the trip works: in `each`, a list for each case, at the place of the case, and in
+ * `every`, the list for the plan for every case, or null. Only a report with one plan for each
+ * of its cases holds any. `plansIn` says where the plans are.
  */
 export function boughtIn(report) {
-  const cases = casesIn(report);
-  const plans = cases.length && Array.isArray(report.plans) && report.plans.length === cases.length ? report.plans : [];
-  const isRecord = (each) => each !== null && typeof each === "object" && !Array.isArray(each);
-  if (!plans.every((plan) => isRecord(plan) && Array.isArray(plan.buys) && plan.buys.every((buy) => isRecord(buy) && typeof buy.offer === "string"))) return [];
-  return plans.map((plan) => [...new Set(plan.buys.map((buy) => buy.offer))]);
+  return eachPlan(report, (plan) => (Array.isArray(plan.buys) && plan.buys.every((buy) => isRecord(buy) && typeof buy.offer === "string") ? [...new Set(plan.buys.map((buy) => buy.offer))] : null));
+}
+
+const isRecord = (each) => each !== null && typeof each === "object" && !Array.isArray(each);
+
+/**
+ * What `read` finds in the one plan that a report gives for each case, at the place of the
+ * case, as `plansIn` places them: nothing for a part with no plan. `every` is what it finds in
+ * the plan for every case, or null. `read` gives null for a plan that is not of its shape,
+ * and then the report has none of it: `each` is empty and `every` is null.
+ */
+function eachPlan(report, read) {
+  const plans = plansIn(report);
+  const each = plans.each.map((plan) => (plan === null ? [] : isRecord(plan) ? read(plan) : null));
+  const every = plans.every === null ? null : read(plans.every);
+  return each.includes(null) ? { each: [], every: null } : { each, every };
 }
 
 /**
@@ -278,15 +331,12 @@ export function betsIn(report) {
 
 /**
  * The caps that a report states under the one plan that it gives for each case in which the
- * trip works: a list of their ids for each case, at the place of the case. Only a report with
- * one plan for each of its cases holds any.
+ * trip works: in `each`, a list of their ids for each case, at the place of the case, and in
+ * `every`, the list for the plan for every case, or null. Only a report with one plan for
+ * each of its cases holds any. `plansIn` says where the plans are.
  */
 export function cappedIn(report) {
-  const cases = casesIn(report);
-  const plans = cases.length && Array.isArray(report.plans) && report.plans.length === cases.length ? report.plans : [];
-  const isRecord = (each) => each !== null && typeof each === "object" && !Array.isArray(each);
-  if (!plans.every((plan) => isRecord(plan) && Array.isArray(plan.caps) && plan.caps.every((row) => isRecord(row) && typeof row.cap === "string"))) return [];
-  return plans.map((plan) => plan.caps.map((row) => row.cap));
+  return eachPlan(report, (plan) => (Array.isArray(plan.caps) && plan.caps.every((row) => isRecord(row) && typeof row.cap === "string") ? plan.caps.map((row) => row.cap) : null));
 }
 
 /** The OPTIONs that a list in one of those things names, each in a record of its own. */
@@ -432,15 +482,14 @@ export function togetherIn(report) {
 
 /**
  * The OBJECTs that take places in one set of OPTIONs or in another in the one plan that a
- * report gives for each case in which the trip works: a list of their ids for each case, at
- * the place of the case. Only a report with one plan for each of its cases holds any.
+ * report gives for each case in which the trip works: in `each`, a list of their ids for each
+ * case, at the place of the case, and in `every`, the list for the plan for every case, or
+ * null. Only a report with one plan for each of its cases holds any. `plansIn` says where the
+ * plans are.
  */
 export function togetherInPlans(report) {
-  const cases = casesIn(report);
-  const plans = cases.length && Array.isArray(report.plans) && report.plans.length === cases.length ? report.plans : [];
-  const isRecord = (each) => each !== null && typeof each === "object" && !Array.isArray(each);
-  const named = (plan) => (isRecord(plan) && Array.isArray(plan.places_together) && plan.places_together.every((each) => isRecord(each) && typeof each.object === "string") ? plan.places_together : []);
-  return plans.map((plan) => named(plan).map((each) => each.object));
+  const named = (plan) => (Array.isArray(plan.places_together) && plan.places_together.every((each) => isRecord(each) && typeof each.object === "string") ? plan.places_together : []);
+  return eachPlan(report, (plan) => named(plan).map((each) => each.object));
 }
 
 /** The cases that need something for which `about` says yes, as their places among the cases. */
@@ -468,15 +517,28 @@ export function marksBy(report, stated) {
 
 /**
  * What the report says of these cases, in its own lines: the line of the one case, or the
- * heading of the list and the line of each of these. `stated` holds those words, as lines.js
- * finds them. Where the page has no words for one of the cases, this says `otherwise`.
+ * heading of the list and the line of each of these. Where the report writes its cases in
+ * lists, these are parts of them, and a part that is an entry of a list comes after the
+ * heading of that list. `stated` holds those words, as lines.js finds them. Where the page has
+ * no words for one of the cases, this says `otherwise`.
  */
 export function saidOf(cases, stated, otherwise) {
   const known = stated !== null && typeof stated === "object";
   const words = known && Array.isArray(stated.cases) ? stated.cases : [];
   const heading = known && typeof stated.heading === "string" ? stated.heading : null;
+  const inList = known && Array.isArray(stated.inList) ? stated.inList : [];
   const said = cases.map((at) => (typeof words[at] === "string" ? words[at] : null));
   if (!said.length) return [];
   if (said.includes(null)) return [otherwise];
-  return heading === null ? said : [heading, ...said];
+  if (heading === null) return said;
+  // A part of cases written in lists comes after the heading of its list, said once.
+  const lines = [heading];
+  let list = null;
+  cases.forEach((at, n) => {
+    const head = typeof inList[at] === "string" ? inList[at] : null;
+    if (head !== null && head !== list) lines.push(head);
+    list = head;
+    lines.push(said[n]);
+  });
+  return lines;
 }
