@@ -1,0 +1,110 @@
+{
+  "answer": "UNDETERMINED",
+  "missing_in_lists": {
+    "all_of": [
+      {
+        "what": "cutoff",
+        "option": "blues-show",
+        "at_most": null
+      }
+    ],
+    "one_from_each": [
+      [
+        {
+          "needs": [
+            {
+              "what": "satisfies",
+              "option": "dinner-tavern",
+              "want": "deep-dish",
+              "at_most": null
+            }
+          ]
+        },
+        {
+          "needs": [
+            {
+              "what": "satisfies",
+              "option": "dinner-pub",
+              "want": "deep-dish",
+              "at_most": null
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "needs": [
+            {
+              "what": "satisfies",
+              "option": "gelato",
+              "want": "dessert",
+              "at_most": null
+            }
+          ]
+        },
+        {
+          "needs": [
+            {
+              "what": "satisfies",
+              "option": "diner-pie",
+              "want": "dessert",
+              "at_most": null
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  "ways_left": {
+    "wants": [
+      {
+        "want": "deep-dish",
+        "options": [],
+        "might": [
+          "dinner-tavern",
+          "dinner-pub"
+        ],
+        "complete": null
+      },
+      {
+        "want": "dessert",
+        "options": [],
+        "might": [
+          "gelato",
+          "diner-pie"
+        ],
+        "complete": null
+      }
+    ],
+    "travel": [
+      {
+        "origin": "river-north",
+        "destination": "blues-club",
+        "options": [],
+        "ways": [
+          "walk-to-club"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "blues-club",
+        "destination": "river-north",
+        "options": [],
+        "ways": [
+          "walk-to-club"
+        ],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "blues-show",
+        "places": 0,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      }
+    ]
+  }
+}

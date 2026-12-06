@@ -753,6 +753,14 @@ def test_a_step_with_nobody_in_it_is_no_decision_of_a_person() -> None:
     assert said(listed) == [(CHOICES, [("lunch", '"nobody" and alex')])]
 
 
+def parts_of(found: dict[str, Any]) -> int:
+    """How many cases a report as JSON holds, or parts of them where it writes them in lists."""
+    if "missing_in_lists" not in found:
+        return len(found.get("missing", []))
+    listed = found["missing_in_lists"]
+    return len(listed["all_of"]) + sum(len(entries) for entries in listed["one_from_each"])
+
+
 def test_every_example_lists_what_its_report_says() -> None:
     """For every example: the list holds each record that rules out every plan, each case in
     which the trip works, and each line that the report marks with "!", and no other. Of a
@@ -766,7 +774,10 @@ def test_every_example_lists_what_its_report_says() -> None:
     kinds: set[str] = set()
     for path, (sent, found, text), listed_of in zip(FILES, asked, listed, strict=True):
         name = f"{path.parent.name}/{path.stem}"
-        groups = {group["kind"]: group["items"] for group in listed_of["groups"]}
+        # The cases can be in several groups: a report can write them in lists.
+        groups: dict[str, list[dict[str, Any]]] = {}
+        for group in listed_of["groups"]:
+            groups.setdefault(group["kind"], []).extend(group["items"])
         kinds |= set(groups)
         # A DEADLINE is a time to keep in view, and is not counted among what is open.
         due = groups.pop("deadlines", [])
@@ -796,7 +807,7 @@ def test_every_example_lists_what_its_report_says() -> None:
             [record] for record in found.get("conflict", [])
         ], name
         assert [item["records"] for item in groups.get("cases", [])] == [
-            [f"case:{n}"] for n in range(len(found.get("missing", [])))
+            [f"case:{n}"] for n in range(parts_of(found))
         ], name
         warned = [line.strip() for line in text.split("\n") if line.startswith("    ! ")]
         assert [item["says"] for item in groups.get("warnings", [])] == warned, name
@@ -843,7 +854,7 @@ def test_every_example_lists_what_its_report_says() -> None:
             if group["kind"] != "deadlines"
             for line in [
                 *(line["says"] for lines in group["first"] for line in lines),
-                group["says"],
+                *group["says"].split("\n"),
                 *(
                     words
                     for item in group["items"]

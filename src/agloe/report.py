@@ -90,6 +90,7 @@ from agloe.file import (
     local,
     written,
 )
+from agloe.lists import Lists, in_lists
 from agloe.measures import ways_left
 from agloe.names import to_show as _names
 from agloe.reference import (
@@ -282,51 +283,25 @@ def as_json(file: File, report: Report) -> dict[str, object]:
         out["at_worst"] = [_broken_as_json(file, report, found) for found in report.at_worst]
     if report.conflict:
         out["conflict"] = list(report.conflict)
+    listed = _in_lists(file, clock_for(file, report), report)
     if report.missing or report.before:
-        # A case that holds only before a time has that time as its last condition.
-        untils = report.before or [None] * len(report.missing)
-        out["missing"] = [
-            [
-                *(_missing_as_json(file, needed) for needed in enough),
-                *([] if until is None else [{"what": "time", "before": written(until, file.zone)}]),
+        if listed is not None:
+            # Each case is all of some things plus one entry of each of some lists.
+            out["missing_in_lists"] = _listed_as_json(file, listed)
+        else:
+            # A case that holds only before a time has that time as its last condition.
+            untils = report.before or [None] * len(report.missing)
+            out["missing"] = [
+                [_thing_as_json(file, thing) for thing in _things(enough, until)]
+                for enough, until in zip(report.missing, untils, strict=True)
             ]
-            for enough, until in zip(report.missing, untils, strict=True)
-        ]
         if _bets_of(report):
             # The report looks for one kind of BET, and a reader of the JSON is told so too.
             out["other_bets_may_exist"] = True
     if report.caps:
         out["caps"] = [_cap_as_json(file, row) for row in report.caps]
-    if report.plans:
-        out["plans"] = [
-            {
-                "buys": [
-                    {
-                        "person": cover.person,
-                        **({"object": cover.object} if cover.object is not None else {}),
-                        "option": cover.option,
-                        "offer": cover.by,
-                        **_also_for(file, cover.option, cover.by),
-                        "price": _money_as_json(cover.price),
-                        "budget": cover.budget,
-                        **(
-                            {"shared_by": _shared_by_as_json(cover.shared_by)}
-                            if cover.shared_by
-                            else {}
-                        ),
-                        "only_if_needed": right_needed(file, cover) is None,
-                    }
-                    for cover in plan.buys
-                ],
-                **(
-                    {"places_together": _together_as_json(plan.buys)}
-                    if _together(plan.buys)
-                    else {}
-                ),
-                "caps": [_cap_as_json(file, row) for row in plan.caps],
-            }
-            for plan in report.plans
-        ]
+    if report.plans and listed is None:
+        out["plans"] = [_plan_as_json(file, plan) for plan in report.plans]
     if report.conflict and file.caps:
         held = [each for each in file.caps.values() if each.id in report.conflict]
         out["caps"] = [
@@ -738,6 +713,63 @@ def _broken_as_json(file: File, report: Report, found: Broken) -> dict[str, obje
     return out
 
 
+def _plan_as_json(file: File, plan: Plan) -> dict[str, object]:
+    """One plan for a case: who buys which place, and the sum for each cap."""
+    return {
+        "buys": [
+            {
+                "person": cover.person,
+                **({"object": cover.object} if cover.object is not None else {}),
+                "option": cover.option,
+                "offer": cover.by,
+                **_also_for(file, cover.option, cover.by),
+                "price": _money_as_json(cover.price),
+                "budget": cover.budget,
+                **({"shared_by": _shared_by_as_json(cover.shared_by)} if cover.shared_by else {}),
+                "only_if_needed": right_needed(file, cover) is None,
+            }
+            for cover in plan.buys
+        ],
+        **({"places_together": _together_as_json(plan.buys)} if _together(plan.buys) else {}),
+        "caps": [_cap_as_json(file, row) for row in plan.caps],
+    }
+
+
+def _thing_as_json(file: File, thing: Missing | _Before) -> dict[str, object]:
+    """One thing that a case needs: an unknown FACT, or that a time has not come yet."""
+    if isinstance(thing, _Before):
+        return {"what": "time", "before": written(thing.until, file.zone)}
+    return _missing_as_json(file, thing)
+
+
+def _listed_as_json(file: File, listed: _Listed) -> dict[str, object]:
+    """The cases as all of some things plus one entry of each of some lists.
+
+    Each entry holds what it ``needs``. A plan is under each entry of the first list, where
+    those decide it, or once for every case.
+    """
+    found = listed.lists
+
+    def plan_of(then: tuple[_Then, ...]) -> dict[str, object]:
+        plan = then[0].plan if then else None
+        return {} if plan is None else {"plan": _plan_as_json(file, plan)}
+
+    return {
+        "all_of": [_thing_as_json(file, thing) for thing in found.common],
+        "one_from_each": [
+            [
+                {
+                    "needs": [_thing_as_json(file, thing) for thing in entry.things],
+                    **plan_of(entry.extra),
+                }
+                for entry in entries
+            ]
+            for entries in found.lists
+        ],
+        **plan_of(found.extra),
+    }
+
+
 def _missing_as_json(file: File, needed: Missing) -> dict[str, object]:
     unknown = needed.unknown
     out: dict[str, object] = {"what": unknown.what}
@@ -1081,9 +1113,12 @@ def as_text(file: File, report: Report) -> str:
             ]
             for at, enough in zip(seen, report.missing, strict=True)
         ]
+        listed = _in_lists(file, clock, report)
         if len(cases) == 1:
             lines.append(f"The trip {works} if {cases[0]}.")
             lines += [f"  {line}" for line in (*plans[0], *bets[0])]
+        elif listed is not None:
+            lines += _listed_in_words(listed, works)
         else:
             lines.append(f"The trip {works} in any of these cases:")
             for number, (case, plan) in enumerate(zip(cases, plans, strict=True), 1):
@@ -1100,7 +1135,9 @@ def as_text(file: File, report: Report) -> str:
             moved = {unknown.about for unknown in asked if unknown.what == "another transfer"}
             names = [_names(file.objects)[each.id] for each in file.objects if each.id in moved]
             this = "That is" if len(cases) == 1 else "These cases are"
-            if len(unsettled) < len(cases):
+            if len(unsettled) < len(cases) and listed is not None:
+                this = "Each case that asks for another transfer is"
+            elif len(unsettled) < len(cases):
                 one = len(unsettled) == 1
                 which = _listed([str(number) for number in unsettled])
                 this = f"Case {which} is" if one else f"Cases {which} are"
@@ -1215,6 +1252,38 @@ def as_text(file: File, report: Report) -> str:
     lines += _variants_in_words(file, report)
     lines += _undone_in_words(file, clock)
     return "\n".join(lines) + "\n"
+
+
+def _listed_in_words(listed: _Listed, works: str) -> list[str]:
+    """The cases in which a trip works, as all of some conditions plus one entry of each list.
+
+    That is the same as the list of every case: the trip works where all of the first hold,
+    and one entry of each list holds too. A plan is under each entry of the first list, where
+    those decide it, or once at the end for every case.
+    """
+    found = listed.lists
+    count = len(found.lists)
+    each = "the list below" if count == 1 else f"each of the {count} lists below"
+    cases = f"The trip {works} in any of {len(found.cases()):,} cases. In each,"
+    if listed.all_of:
+        lines = [f"{cases} all of these hold, and one entry of {each}:"]
+        for condition, bets in listed.all_of:
+            lines.append(f"  - {_with_a_capital(condition)}.")
+            lines += [f"    {line}" for line in bets]
+    else:
+        lines = [f"{cases} one entry of {each} holds:"]
+    for number, (entries, said) in enumerate(zip(found.lists, listed.entries, strict=True), 1):
+        planned = number == 1 and any(entry.extra and entry.extra[0].words for entry in entries)
+        under = ". Under each is one plan for the cases that take it" if planned else ""
+        lines.append(f"List {number}, one entry of these {len(entries)}{under}:")
+        for at, (entry, (text, bets)) in enumerate(zip(entries, said, strict=True), 1):
+            plan = entry.extra[0].words if entry.extra else ()
+            lines.append(f"  {at}. {_with_a_capital(text)}.")
+            lines += [f"     {line}" for line in (*plan, *bets)]
+    if found.extra and found.extra[0].words:
+        lines.append("In each case:")
+        lines += [f"  {line}" for line in found.extra[0].words]
+    return lines
 
 
 def _ways_left_in_words(file: File) -> list[str]:
@@ -2410,6 +2479,109 @@ def _with_a_capital(words: str) -> str:
     return f"{words[0].upper()}{words[1:]}" if isinstance(words, _OwnWords) else words
 
 
+@dataclass(frozen=True)
+class _Before:
+    """The last condition of a case in a FILE that states no time now: a time has not come."""
+
+    until: int
+
+
+def _things(enough: Sequence[Missing], until: int | None) -> list[Missing | _Before]:
+    """What a case needs: its unknown FACTs, and last the time it holds until, if any."""
+    return [*enough, *([] if until is None else [_Before(until)])]
+
+
+@dataclass(frozen=True)
+class _Then:
+    """The plan that a report gives for a case, in words and as it is. None: it gives none."""
+
+    words: tuple[str, ...]
+    plan: Plan | None
+
+
+@dataclass(frozen=True)
+class _Listed:
+    """The cases of an UNDETERMINED report as all of some things plus one entry of each list.
+
+    ``all_of`` holds each thing that every case holds, in words, with the lines of its BETs.
+    ``entries`` holds, for each list, each entry in words, with the lines of its BETs.
+    """
+
+    lists: Lists[Missing | _Before, _Then]
+    all_of: tuple[_Said, ...]
+    entries: tuple[tuple[_Said, ...], ...]
+
+
+type _Said = tuple[str, tuple[str, ...]]
+"""A part of a case in words, with the lines of its BETs."""
+
+
+def _in_lists(file: File, clock: Clock, report: Report) -> _Listed | None:
+    """The cases of a report as all of some things plus one entry of each of some lists.
+
+    None where that would say less, or no less, than the cases as they are: where ``in_lists``
+    finds no such lists, and where the words of a part would not be the same in each case that
+    holds it. A plan goes with a case, so it is under the entries that decide it, or once.
+    """
+    if len(report.missing) < 2 or (report.plans and len(report.plans) != len(report.missing)):
+        return None
+    untils = report.before or [None] * len(report.missing)
+    timed = not report.before
+    seen = {until: file if timed else as_seen(file, until) for until in set(untils)}
+    cases: list[tuple[list[Missing | _Before], _Then]] = []
+    for number, (enough, until) in enumerate(zip(report.missing, untils, strict=True)):
+        plan = report.plans[number] if report.plans else None
+        settled = not any(needed.unknown.what == "another transfer" for needed in enough)
+        said = () if plan is None else tuple(_plan_in_words(seen[until], plan, settled))
+        cases.append((_things(enough, until), _Then(said, plan)))
+    found = in_lists(cases)
+    if found is None:
+        return None
+
+    def in_words(things: Sequence[Missing | _Before], at: File, alone: bool) -> _Said:
+        """A part of a case in words, with the lines of its BETs."""
+        enough = [each for each in things if isinstance(each, Missing)]
+        until = next((each.until for each in things if isinstance(each, _Before)), None)
+        case = _case(at, enough, timed, alone) if enough else ""
+        bets = [
+            line
+            for needed in enough
+            for bet in needed.bets
+            for line in _bet(at, clock, needed.unknown, bet)
+        ]
+        return _timed(clock, case, until), tuple(bets)
+
+    # Each part is said once: each thing that every case holds on a line of its own, and each
+    # entry of a list on its line. So its words have to be the same in each case that holds
+    # it: in the stretch of time of the case, and whether its FACT is the only one of the case.
+    parts = [
+        *((thing,) for thing in found.common),
+        *(entry.things for entries in found.lists for entry in entries),
+    ]
+    words: dict[tuple[Missing | _Before, ...], _Said] = {}
+    known: dict[tuple[tuple[Missing | _Before, ...], int | None, bool], _Said] = {}
+    for enough, until in zip(report.missing, untils, strict=True):
+        held = set(_things(enough, until))
+        for part in parts:
+            if set(part) <= held:
+                key = (part, until, len(enough) == 1)
+                if key not in known:
+                    known[key] = in_words(part, seen[until], len(enough) == 1)
+                if words.setdefault(part, known[key]) != known[key]:
+                    return None
+    return _Listed(
+        found,
+        tuple(words[(thing,)] for thing in found.common),
+        tuple(tuple(words[entry.things] for entry in entries) for entries in found.lists),
+    )
+
+
+def _before_words(clock: Clock, until: int) -> str:
+    """The condition that a time has not come yet."""
+    # The case is said again where no other line names the clocks, so it names them itself.
+    return _OwnWords(f"it is before {clock.moment(until)} ({clock.zone})")
+
+
 def _timed(clock: Clock, case: str, until: int | None) -> str:
     """A case with the time that it holds until: the last condition of the case.
 
@@ -2417,8 +2589,7 @@ def _timed(clock: Clock, case: str, until: int | None) -> str:
     """
     if until is None:
         return case
-    # The case is said again where no other line names the clocks, so it names them itself.
-    cutoff = f"it is before {clock.moment(until)} ({clock.zone})"
+    cutoff = _before_words(clock, until)
     if not case:
         return _OwnWords(cutoff)
     return (
@@ -2428,7 +2599,9 @@ def _timed(clock: Clock, case: str, until: int | None) -> str:
     )
 
 
-def _case(file: File, enough: Sequence[Missing], timed: bool = True) -> str:
+def _case(
+    file: File, enough: Sequence[Missing], timed: bool = True, alone: bool | None = None
+) -> str:
     """One set of unknown FACTs that would be enough, in words.
 
     PERSONs who need another OPTION for the same WANT are named together, as "each of". The
@@ -2441,7 +2614,13 @@ def _case(file: File, enough: Sequence[Missing], timed: bool = True) -> str:
     ``timed`` is False for a FILE that states no time now. Then nobody knows how many places
     are on OFFER for an OPTION with an OFFER that states when it expires, so the words give
     no number of them.
+
+    ``alone`` says whether the FACTs are the whole of their set, where they are only a part
+    of it, written on a line of their own. A FACT that is the only one of its set says less:
+    "the FILE says how long the cab takes".
     """
+    if alone is None:
+        alone = len(enough) == 1
     parts: list[str] = []
     for_whom: dict[str | None, list[str]] = {}
     transfers: list[str] = []  # they come last, as in the fixed order
@@ -2480,7 +2659,7 @@ def _case(file: File, enough: Sequence[Missing], timed: bool = True) -> str:
                 found = f"a right to {each}{_listed(names)} is found that covers {thing}"
                 parts.append(_OwnWords(found))
         else:
-            parts.append(_wanted(file, group[0], len(enough) == 1))
+            parts.append(_wanted(file, group[0], alone))
     for want, persons in for_whom.items():
         who = _people(file, tuple(persons))
         each = "each of " if len(persons) > 1 else ""
