@@ -20,7 +20,7 @@ Questions like this come up for each kind of statement that a PERSON can make. S
 
 Option 3, in four parts.
 
-1. **The FILE records what each PERSON said.** Each statement says who made it. Later means later among the FILE's DECISIONs, which are written in the order in which they are made.
+1. **The FILE records what each PERSON said.** A ranking or a choice names the PERSON who made it. Later means later among the FILE's DECISIONs, which are written in the order in which they are made.
 2. **Nothing is deleted.** A change of mind is a new statement. The earlier one stays in the FILE.
 3. **A PERSON's later statement outranks their own earlier one** on the same subject. Nobody's statement outranks another PERSON's.
 4. **A clash is never settled silently.** Agloe plans from the latest statements that fit together, names each one it sets aside, and says that it is open, for the agent to settle with that PERSON. What is open never stops planning.
