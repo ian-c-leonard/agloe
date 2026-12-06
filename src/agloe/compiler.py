@@ -635,6 +635,8 @@ class _Ranking:
         # that much.
         self.scores: dict[optimizer.Plan, tuple[_Scores, _Exact]] = {}
         self.shortfalls: dict[optimizer.Plan, tuple[Fraction, optimizer.Plan]] = {}
+        # Each plan that the rules accepted, in the order found.
+        self.working: dict[optimizer.Plan, None] = {}
 
     def _shares(
         self, holder: weights.Holder, sizes: Mapping[str, Fraction]
@@ -743,8 +745,11 @@ class _Ranking:
         return found
 
     def _plan(self, search: _Search, choice: _Choice) -> optimizer.Plan:
-        """The plan of the solver's choice: who takes part, and the WANTs it keeps."""
-        return choice[0], tuple(pair for pair in self.liked if pair in search.kept)
+        """The plan of a choice of the solver that the rules accepted: who takes part, and the
+        WANTs it keeps. It is kept among the plans that work."""
+        plan = choice[0], tuple(pair for pair in self.liked if pair in search.kept)
+        self.working[plan] = None
+        return plan
 
     def _comes_to(self, amount: int) -> Fraction:
         """The millionth of a point that this amount of the model comes to."""
@@ -782,19 +787,32 @@ class _Ranking:
         """The worst shortfall of a plan that works, to the millionth, and a plan that beats
         it by that much: the plan itself where no plan beats it.
 
-        The model is asked for the plan that beats it by the most, and each plan found is
-        checked in fractions. Where the model's most is too close to the edge of a
-        millionth to say which millionth the worst shortfall comes to, it is asked again for a
-        plan beyond the edge, without the plans already checked.
+        The plans found to work so far are checked first, in fractions. The model is asked
+        for the plan that beats it by more than the most of those, to the millionth, without
+        them, and each plan found is checked in fractions. Where the model's most is too close
+        to the edge of a millionth to say which millionth the worst shortfall comes to, it is
+        asked again for a plan beyond the edge, without the plans already checked.
+
+        Asked from nothing, the solver finds better and better plans one after another, and
+        the best comes last: on a Japan drive call, two such questions took 5 s each, through
+        nine and twelve plans. Where a plan found to work so far beats the plan by as much as
+        any, the model only has to show that none beats it by more.
         """
         if plan in self.shortfalls:
             return self.shortfalls[plan]
         theirs = self._scored(plan)[0]
         most, rival = Fraction(0), plan
         asked = [plan]
-        # A plan that beats it by more than nothing, to the millionth, beats it in the model by
+        # The plans found to work so far beat it by this much, and are not asked for again.
+        for other in self.working:
+            if other != plan:
+                beats = self._beats(plan, other)
+                if beats > most:
+                    most, rival = beats, other
+                asked.append(other)
+        # A plan that beats it by more than that, to the millionth, beats it in the model by
         # this much at least.
-        low = ceil(self.per_point * _HALF - self.ahead_error)
+        low = ceil(self.per_point * (to_the_millionth(most) + _HALF) - self.ahead_error)
         while True:
             search, sums, _ = self._model(asked)
             ahead = sum(self._ahead(search, sums, theirs))
@@ -971,13 +989,18 @@ class _Ranking:
 
     def best(self) -> Fraction | None:
         """The best SCORE: the highest total under the middle weights of a plan that works,
-        to the millionth, or None where no plan works."""
+        to the millionth, or None where no plan works.
+
+        It starts from the highest total of the plans found to work so far. Then the model is
+        asked only whether a plan comes to a higher one. On a Japan drive call, asked from
+        nothing, the solver took 5 s to climb to the same total through ten plans.
+        """
 
         def build(without: Sequence[optimizer.Plan]) -> tuple[_Search, cp_model.LinearExprT]:
             search, _, middle = self._model(without)
             return search, sum(middle.values())
 
-        return self._highest(build, lambda plan: True)[0]
+        return self._highest(build, lambda plan: True, list(self.working))[0]
 
     def unknowns(self, best: Fraction) -> tuple[optimizer.Unknown, ...]:
         """Each FACT that nobody has stated and that could raise the best SCORE, ``best``, as
@@ -1276,7 +1299,10 @@ class _Ranking:
         return self._highest_first(build, comes_to_least)
 
     def _highest(
-        self, build: _Build, taken: Callable[[optimizer.Plan], bool]
+        self,
+        build: _Build,
+        taken: Callable[[optimizer.Plan], bool],
+        known: Sequence[optimizer.Plan] = (),
     ) -> tuple[Fraction | None, list[optimizer.Plan]]:
         """The highest total under the middle weights, to the millionth, of the plans that
         ``taken`` takes, or None where there is none, with the plans that it refused.
@@ -1284,12 +1310,19 @@ class _Ranking:
         ``build`` is as ``_highest_first`` has it. The highest total in the model is asked for,
         and the plan found is checked. Where the model's total leaves room for a plan with a
         higher total, to the millionth, the model is asked again for such a plan, without the
-        plans already checked.
+        plans already checked. ``known`` are plans that work and that ``taken`` takes: they
+        count as checked before the model is asked anything.
         """
         refused: list[optimizer.Plan] = []
         checked: list[optimizer.Plan] = []
         highest: Fraction | None = None
         low: int | None = None
+        for plan in known:
+            reached = to_the_millionth(self._total(plan))
+            highest = reached if highest is None else max(highest, reached)
+            checked.append(plan)
+        if highest is not None:
+            low = ceil(self.per_point * (highest + _HALF) - self.total_error)
         while True:
             search, total = build([*refused, *checked])
             if low is not None:
