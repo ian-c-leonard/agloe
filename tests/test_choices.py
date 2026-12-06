@@ -19,11 +19,11 @@ from agloe.file import Choice, Degree, File, FileError, PlanSeen, Undoing, Undon
 from agloe.optimizer import (
     Rival,
     TooLarge,
-    contradicting,
     delivered,
     holders,
     plans_that_work,
     rank,
+    set_aside,
 )
 from agloe.reference import Who
 from agloe.weights import Holder, corners, corners_of, middle_of, score
@@ -231,8 +231,51 @@ def test_choices_that_contradict_the_ranking_agree_with_no_weights() -> None:
         chooses("sam", (("rooftop",), {"blues": 7, "view": 6}), Q_SEEN, id="again"),
     )
     assert len(file.choices) == 2
-    assert holders(file)[0].choices == ()
-    assert contradicting(file) == ("sam",)
+    # The two choices are later than the ranking, and they fit together: they stand, and the
+    # ranking is set aside.
+    (weighed,) = holders(file)
+    assert (weighed.ranking, len(weighed.choices)) == ((), 2)
+    assert weighed.free == ("blues", "pizza", "view")
+    assert set_aside(file) == (("sam", ("sam-ranks",)),)
+
+
+def test_a_later_statement_outranks_an_earlier_one() -> None:
+    """Sam chose the pizzeria, a 5 for pizza, over the club's 9 for blues, and ranked blues
+    first after that. The ranking is later, so it stands, and the choice is set aside. Both
+    stay in the FILE."""
+    chose: Seen = (("pizzeria",), {"pizza": 5})
+    file = evening(chooses("sam", chose, Q_SEEN), BLUES_FIRST)
+    (weighed,) = holders(file)
+    assert (weighed.ranking, weighed.choices) == ((("blues",), ("pizza",), ("view",)), ())
+    assert set_aside(file) == (("sam", ("sam-chose",)),)
+    assert len(file.choices) == 1
+    # The other way round, the choice is later: it stands, and the ranking is set aside.
+    file = evening(BLUES_FIRST, chooses("sam", chose, Q_SEEN))
+    (weighed,) = holders(file)
+    assert (weighed.ranking, len(weighed.choices)) == ((), 1)
+    assert set_aside(file) == (("sam", ("sam-ranks",)),)
+    # The last choice has pizza weigh at least 1.8 times blues, and the one before has the
+    # view weigh at least as much as blues: the two fit together. The first has blues weigh
+    # at least as much as the pizza and the view together, which fits with neither, and so
+    # does the ranking, with blues first.
+    file = evening(
+        BLUES_FIRST,
+        chooses("sam", Q_SEEN, (("pizzeria", "rooftop"), {"pizza": 9, "view": 9}), id="first"),
+        chooses("sam", (("rooftop",), {"view": 9}), Q_SEEN, id="second"),
+        chooses("sam", (("pizzeria",), {"pizza": 5}), Q_SEEN, id="third"),
+    )
+    assert set_aside(file) == (("sam", ("sam-ranks", "first")),)
+    assert len(holders(file)[0].choices) == 2
+    # A choice that no set of weights agrees with, even alone, is set aside however late.
+    worse = chooses(
+        "sam",
+        (("club",), {"blues": 1}),
+        (("pizzeria", "rooftop"), {"blues": 9, "pizza": 9, "view": 9}),
+        id="worse",
+    )
+    alone = evening(BLUES_FIRST, worse)
+    assert set_aside(alone) == (("sam", ("worse",)),)
+    assert holders(alone)[0].ranking == (("blues",), ("pizza",), ("view",))
 
 
 def share(sign: int, degree: Degree) -> Degree:
@@ -350,7 +393,7 @@ def test_a_choice_settles_the_evening_for_sam() -> None:
         (P, 20),
         (((), ("sam",), ()), 20),
     ]
-    assert found.contradicting == ()
+    assert found.set_aside == ()
 
 
 def test_a_choice_counts_where_the_person_has_ranked_nothing() -> None:
@@ -368,7 +411,7 @@ def test_a_choice_counts_where_the_person_has_ranked_nothing() -> None:
     assert found.unranked == (("sam", ("blues", "pizza", "view")),)
     found = ranked(evening(chooses("sam", Q_SEEN, P_SEEN)))
     assert (found.who, found.sure, found.shortfall, found.rival) == (Q, True, 0, None)
-    assert found.contradicting == ()
+    assert found.set_aside == ()
     # Sam has still not ranked them: a choice narrows the weights, and ranks nothing. That is
     # left to do, and the report says so.
     file = evening(chooses("sam", Q_SEEN, P_SEEN))
@@ -395,34 +438,49 @@ def test_a_choice_counts_where_the_person_has_ranked_nothing() -> None:
     assert found.scores == (("sam", middle_of(holder)["blues"] * 9 / 10),)
 
 
-def test_the_report_notes_choices_that_contradict_and_weighs_by_the_ranking_alone() -> None:
+def test_the_report_says_what_it_sets_aside_as_open() -> None:
+    """Blues first, and then Sam chose the pizzeria, a 5 for pizza, over the club's 9 for
+    blues. The choice is later: the OPTIMIZER weighs Sam's WANTs by it, as if the ranking were
+    not there, and the report says that the ranking is set aside, as something open."""
     chose: Seen = (("pizzeria",), {"pizza": 5})
     file = evening(BLUES_FIRST, chooses("sam", chose, Q_SEEN))
     found = ranked(file)
-    alone = ranked(evening(BLUES_FIRST))
-    assert found == replace(alone, contradicting=("sam",))
+    without = ranked(evening(chooses("sam", chose, Q_SEEN)))
+    # Sam has ranked every WANT, so none is left to rank: the ranking is there, set aside.
+    assert found == replace(without, unranked=(), set_aside=(("sam", ("sam-ranks",)),))
     said = optimizer_report.as_text(file, found)
     assert (
-        "\nNOTE: sam's choice between two plans contradicts sam's ranking: no set of weights"
-        " agrees with both. The OPTIMIZER weighs sam's WANTs by the ranking alone.\n"
+        "\n\nOPEN: no set of weights agrees with all that sam has said of how much sam wants"
+        " things. A later statement outranks an earlier one, so the OPTIMIZER weighs sam's"
+        " WANTs by the latest that fit together, and sets aside sam's ranking sam-ranks. Ask"
+        " sam whether it still holds.\n\n"
     ) in said
-    assert "NOTE" not in optimizer_report.as_text(evening(BLUES_FIRST), alone)
-    first = cast("dict[str, Any]", optimizer_report.as_json(file, found)["first"])
-    assert first["contradicting"] == ["sam"]
-    # Two choices that contradict each other.
-    file = evening(
-        BLUES_FIRST,
-        chooses("sam", (("club",), {"blues": 1}), (("pizzeria",), {"pizza": 9})),
-        chooses("sam", (("rooftop",), {"blues": 7, "view": 6}), Q_SEEN, id="again"),
+    assert "OPEN" not in optimizer_report.as_text(
+        evening(BLUES_FIRST), ranked(evening(BLUES_FIRST))
     )
+    first = cast("dict[str, Any]", optimizer_report.as_json(file, found)["first"])
+    assert first["set_aside"] == [{"person": "sam", "decisions": ["sam-ranks"]}]
+    # Two choices set aside, and the ranking with them: each has blues weigh at least as much
+    # as the pizza or the view, and the last choice has the pizza weigh more than both.
+    file = evening(
+        chooses("sam", (("club",), {"blues": 9}), (("pizzeria",), {"pizza": 9}), id="first"),
+        chooses("sam", (("rooftop",), {"view": 9}), (("pizzeria",), {"pizza": 9}), id="second"),
+        BLUES_FIRST,
+        chooses(
+            "sam",
+            (("pizzeria",), {"pizza": 5}),
+            (("club", "rooftop"), {"blues": 9, "view": 9}),
+            id="third",
+        ),
+    )
+    assert set_aside(file) == (("sam", ("first", "second", "sam-ranks")),)
     assert (
-        "\nNOTE: sam's choices between two plans contradict each other or sam's ranking: no set"
-        " of weights agrees with them all. The OPTIMIZER weighs sam's WANTs by the ranking"
-        " alone.\n"
+        "sets aside sam's ranking sam-ranks and sam's choices first and second between two"
+        " plans. Ask sam whether they still hold."
     ) in optimizer_report.as_text(file, ranked(file))
 
 
-def test_the_note_names_each_person_whose_choices_contradict() -> None:
+def test_the_report_names_each_person_whose_statements_do_not_fit() -> None:
     wants = tuple(must(want, likes=("sam", "jo")) for want in ("blues", "pizza", "view"))
     chose: Seen = (("pizzeria",), {"pizza": 5})
     file = load(
@@ -436,12 +494,10 @@ def test_the_note_names_each_person_whose_choices_contradict() -> None:
         )
     )
     found = ranked(file)
-    assert found.contradicting == ("sam", "jo")
-    assert (
-        "\nNOTE: the choices of sam and jo between two plans contradict each other or the"
-        " ranking of whoever made them: no set of weights agrees with all that each has said."
-        " The OPTIMIZER weighs each one's WANTs by their ranking alone.\n"
-    ) in optimizer_report.as_text(file, found)
+    assert found.set_aside == (("sam", ("sam-ranks",)), ("jo", ("jo-ranks",)))
+    said = optimizer_report.as_text(file, found)
+    assert "and sets aside sam's ranking sam-ranks. Ask sam whether it still holds." in said
+    assert "and sets aside jo's ranking jo-ranks. Ask jo whether it still holds." in said
 
 
 def some_weights(rng: Random, holder: Holder) -> dict[str, Fraction]:
@@ -519,7 +575,7 @@ def with_choices(rng: Random, file: File) -> File:
             if pair not in pairs:
                 pairs.add(pair)
                 made.append(found)
-    return replace(file, choices=tuple(made))
+    return replace(file, said=(*file.rankings, *made))
 
 
 def test_the_solver_weighs_choices_as_the_reference_does() -> None:
@@ -560,7 +616,9 @@ def test_the_solver_weighs_choices_as_the_reference_does() -> None:
                 for holder in holders(file)
                 if holder.person in before.rival.closer
             ]
-            file = replace(file, choices=tuple(each for each in answers if each is not None))
+            file = replace(
+                file, said=(*file.rankings, *(each for each in answers if each is not None))
+            )
         else:
             file = with_choices(rng, file)
         expected = rank(file, 3)
@@ -568,7 +626,7 @@ def test_the_solver_weighs_choices_as_the_reference_does() -> None:
         if expected is None or before is None or not file.choices:
             continue
         chosen += 1
-        if expected.contradicting:
+        if expected.set_aside:
             contradicted += 1
             continue
         assert expected.shortfall <= before.shortfall
@@ -609,13 +667,13 @@ def test_the_solver_weighs_choices_on_evenings_as_the_reference_does() -> None:
             )
             if rng.random() < 0.6
         )
-        file = replace(file, choices=tuple(each for each in made if each is not None))
+        file = replace(file, said=(*file.rankings, *(each for each in made if each is not None)))
         expected = rank(file, 3)
         assert compiler.rank(file, 3) == expected
         assert expected is not None
-        if expected.contradicting:
+        if expected.set_aside:
             contradicted += 1
-        elif expected.scores != ranked(replace(file, choices=())).scores:
+        elif expected.scores != ranked(replace(file, said=file.rankings)).scores:
             moved += 1
     assert moved > 15
     assert contradicted > 3
@@ -648,7 +706,7 @@ def test_the_solver_weighs_many_choices_as_the_reference_does() -> None:
             as_chosen(file, sam, some_weights(rng, sam), list(two), f"sam-chose-{number}")
             for number, two in enumerate(pairs[: rng.randint(3, 7)])
         )
-        file = replace(file, choices=tuple(each for each in made if each is not None))
+        file = replace(file, said=(*file.rankings, *(each for each in made if each is not None)))
         expected = rank(file, 3)
         assert compiler.rank(file, 3) == expected
         ranking = compiler._Ranking(file)  # pyright: ignore[reportPrivateUsage]

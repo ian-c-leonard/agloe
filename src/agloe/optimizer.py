@@ -18,7 +18,7 @@ from math import prod
 
 from agloe import answers, measures
 from agloe.answers import Answer, Report
-from agloe.file import Booking, Decision, Degree, File, Lock, Satisfies, Want
+from agloe.file import Booking, Choice, Decision, Degree, File, Lock, Ranking, Satisfies, Want
 from agloe.reference import (
     Routes,
     Who,
@@ -161,8 +161,9 @@ class Ranked:
     ``far_behind`` names the PERSONs it leaves far behind. ``unranked`` gives each PERSON who
     holds a WANT that they have not ranked, with those WANTs, in the FILE's order, and
     ``no_wants_yet`` names each PERSON who holds no WANT at all. Neither holds what
-    ``gone_ahead`` lists: what a DECISION goes ahead without. ``contradicting`` names those
-    whose choices contradict each other or their ranking. ``report`` is the COMPILER's report
+    ``gone_ahead`` lists: what a DECISION goes ahead without. ``set_aside`` gives each
+    PERSON whose rankings and choices do not fit together, with those that the OPTIMIZER sets
+    aside, as ``set_aside`` gives them. ``report`` is the COMPILER's report
     on the plan: it shows the ITINERARY with those PERSONs in those OPTIONs that "Which
     ITINERARY is shown" puts first, with those likes as musts and those dislikes as must-nots.
     ``next`` holds the plans ranked next, as many as were asked for. ``raising_the_lowest``
@@ -184,7 +185,7 @@ class Ranked:
     unranked: tuple[tuple[str, tuple[str, ...]], ...]
     no_wants_yet: tuple[str, ...]
     gone_ahead: tuple[WentAhead, ...]
-    contradicting: tuple[str, ...]
+    set_aside: tuple[tuple[str, tuple[str, ...]], ...]
     report: Report
     next: tuple[Placed, ...]
     raising_the_lowest: tuple[Placed, ...]
@@ -212,37 +213,75 @@ class Ranked:
 def holders(file: File) -> list[Holder]:
     """What each PERSON has said of the WANTs they hold, in the FILE's order of PERSONs.
 
-    Each PERSON's ranking is the one of the FILE that holds. The WANTs they hold but have not
-    ranked are free, in the FILE's order: nothing is assumed of how much they weigh. A WANT
-    they hold at 0 is in neither. Each sign is 1 for a must or a like, and -1 for a must-not
-    or a dislike. Their choices that hold are with them, in the FILE's order, unless no set of
-    weights agrees with their ranking and every one of their choices: then they have none, as
-    ``contradicting`` says.
+    Each sign is 1 for a must or a like, and -1 for a must-not or a dislike. A WANT they hold
+    at 0 has none. Their ranking and their choices are those that the OPTIMIZER weighs their
+    WANTs by: the ones that hold, less those that ``set_aside`` names. The WANTs they hold, not
+    at 0, that this ranking does not rank are free, in the FILE's order: nothing is assumed of
+    how much they weigh.
     """
-    found: list[Holder] = []
+    return [_weighed(file, person.id)[0] for person in file.persons]
+
+
+def set_aside(file: File) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """Each PERSON whose rankings and choices no set of weights agrees with all at once, with
+    the ids of those that the OPTIMIZER sets aside, in the FILE's order of PERSONs and of
+    DECISIONs.
+
+    A later one outranks an earlier one of the same PERSON. So they are taken from the last
+    in the FILE's order to the first, and each is kept where some set of weights agrees with
+    it and with every one kept so far. Each of the others is set aside: it stays in the FILE,
+    and the OPTIMIZER weighs the PERSON's WANTs without it. A choice with which no set of
+    weights agrees, even alone, is set aside too.
+    """
+    found: list[tuple[str, tuple[str, ...]]] = []
     for person in file.persons:
-        signs = {want.id: sign for want in file.wants if (sign := _sign(want, person.id))}
-        ranking = next((each.order for each in file.rankings if each.person == person.id), ())
-        ranked = {want for rank in ranking for want in rank}
-        free = tuple(want for want in signs if want not in ranked)
-        choices = tuple(
-            (dict(each.chose.delivers), dict(each.over.delivers))
-            for each in file.choices
-            if each.person == person.id
-        )
-        holder = Holder(person.id, ranking, signs, choices, free)
-        agrees = not holder.holds or corners_of(holder)
-        found.append(holder if agrees else Holder(person.id, ranking, signs, (), free))
-    return found
+        aside = _weighed(file, person.id)[1]
+        if aside:
+            found.append((person.id, aside))
+    return tuple(found)
 
 
-def contradicting(file: File) -> tuple[str, ...]:
-    """The PERSONs whose choices contradict each other or their ranking, in the FILE's order:
-    no set of weights agrees with their ranking and every one of their choices."""
-    chose = {each.person for each in file.choices}
-    return tuple(
-        holder.person for holder in holders(file) if holder.person in chose and not holder.choices
+def _weighed(file: File, person: str) -> tuple[Holder, tuple[str, ...]]:
+    """What the OPTIMIZER weighs a PERSON's WANTs by, as ``holders`` gives it, and the ids of
+    their rankings and choices that it sets aside, as ``set_aside`` says why, in the FILE's
+    order."""
+    signs = {want.id: sign for want in file.wants if (sign := _sign(want, person))}
+    said = [each for each in file.said if each.person == person]
+    whole = _holder(person, signs, said)
+    if not whole.holds or corners_of(whole):
+        return whole, ()
+    kept: list[Ranking | Choice] = []
+    aside: list[str] = []
+    for each in reversed(said):
+        tried = _holder(person, signs, [each, *kept])
+        if not tried.holds or corners_of(tried):
+            kept.insert(0, each)
+        else:
+            aside.insert(0, each.id)
+    return _holder(person, signs, kept), tuple(aside)
+
+
+def _holder(person: str, signs: Mapping[str, int], said: Sequence[Ranking | Choice]) -> Holder:
+    """A PERSON's WANTs, weighed by these rankings and choices of theirs, in the FILE's order.
+    Of rankings, a PERSON has one that holds at most."""
+    ranking = next((each.order for each in said if isinstance(each, Ranking)), ())
+    ranked = {want for rank in ranking for want in rank}
+    free = tuple(want for want in signs if want not in ranked)
+    choices = tuple(
+        (dict(each.chose.delivers), dict(each.over.delivers))
+        for each in said
+        if isinstance(each, Choice)
     )
+    return Holder(person, ranking, signs, choices, free)
+
+
+def _unranked(file: File, person: str) -> tuple[str, ...]:
+    """The WANTs that a PERSON holds, not at 0, that no ranking of theirs that holds ranks, in
+    the FILE's order. A ranking that the OPTIMIZER sets aside ranks them all the same: what is
+    open about it is what ``set_aside`` says."""
+    ranking = next((each.order for each in file.rankings if each.person == person), ())
+    ranked = {want for rank in ranking for want in rank}
+    return tuple(want.id for want in file.wants if _sign(want, person) and want.id not in ranked)
 
 
 def _sign(want: Want, person: str) -> int:
@@ -259,11 +298,12 @@ def unranked(file: File) -> tuple[tuple[str, tuple[str, ...]], ...]:
     in the FILE's order: what is left for them to rank. A WANT that a DECISION goes ahead
     without their ranking of is left out: that is not open."""
     found: list[tuple[str, tuple[str, ...]]] = []
-    for holder in holders(file):
-        without = _gone_ahead_without(file, holder.person)
-        left = tuple(want for want in holder.free if without is None or want not in without)
+    for person in file.persons:
+        without = _gone_ahead_without(file, person.id)
+        free = _unranked(file, person.id)
+        left = tuple(want for want in free if without is None or want not in without)
         if left:
-            found.append((holder.person, left))
+            found.append((person.id, left))
     return tuple(found)
 
 
@@ -284,14 +324,14 @@ def gone_ahead(file: File) -> tuple[WentAhead, ...]:
     said is open again."""
     nothing = set(_holding_nothing(file))
     found: list[WentAhead] = []
-    for holder in holders(file):
-        made = next((each for each in file.going_ahead if each.person == holder.person), None)
+    for person in (each.id for each in file.persons):
+        made = next((each for each in file.going_ahead if each.person == person), None)
         if made is None or made.since:
             continue
-        if not made.unranked and holder.person in nothing:
-            found.append(WentAhead(holder.person, made.id, made.by, made.at, ()))
-        elif kept := tuple(want for want in holder.free if want in made.unranked):
-            found.append(WentAhead(holder.person, made.id, made.by, made.at, kept))
+        if not made.unranked and person in nothing:
+            found.append(WentAhead(person, made.id, made.by, made.at, ()))
+        elif kept := tuple(want for want in _unranked(file, person) if want in made.unranked):
+            found.append(WentAhead(person, made.id, made.by, made.at, kept))
     return tuple(found)
 
 
@@ -1159,7 +1199,7 @@ def shown_first(
         unranked(file),
         no_wants_yet(file),
         gone_ahead(file),
-        contradicting(file),
+        set_aside(file),
         report,
         ranked_next,
         raised,

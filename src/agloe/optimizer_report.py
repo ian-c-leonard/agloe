@@ -140,42 +140,20 @@ def as_text(
                 lines += [f"{to}: the plan ranked {place}."]
             else:
                 lines += [f"{to}: {_behind(plan.shortfall)}", *_placed(file, plan)]
-    if ranked.contradicting:
-        who = [names[person] for person in ranked.contradicting]
-        made = sum(each.person in ranked.contradicting for each in file.choices)
-        if len(who) == 1 and made == 1:
-            (one,) = who
-            said = (
-                f"{one}'s choice between two plans contradicts {one}'s ranking: no set of"
-                f" weights agrees with both. The OPTIMIZER weighs {one}'s WANTs by the ranking"
-                " alone."
-            )
-        elif len(who) == 1:
-            (one,) = who
-            said = (
-                f"{one}'s choices between two plans contradict each other or {one}'s ranking:"
-                f" no set of weights agrees with them all. The OPTIMIZER weighs {one}'s WANTs"
-                " by the ranking alone."
-            )
-        else:
-            said = (
-                f"the choices of {_listed(who)} between two plans contradict each other or the"
-                " ranking of whoever made them: no set of weights agrees with all that each"
-                " has said. The OPTIMIZER weighs each one's WANTs by their ranking alone."
-            )
-        lines += ["", f"NOTE: {said}"]
     lines += _side_by_side(file, ranked.who, variants)
     lines += ["", "The plan shown first:", ""]
     return "\n".join(lines) + "\n" + report.as_text(file, ranked.report)
 
 
 def _open(file: File, ranked: Ranked) -> list[str]:
-    """What the PERSONs have not said of what they want, in the FILE's order of PERSONs: who
-    holds no WANT, and who has not ranked the WANTs they hold. Each is open, or a NOTE where
-    a DECISION goes ahead without it."""
+    """What is open of what the PERSONs say they want, in the FILE's order of PERSONs: who
+    holds no WANT, who has not ranked the WANTs they hold, and whose rankings and choices do
+    not fit together. The first two are a NOTE instead where a DECISION goes ahead without
+    them."""
     names, wants = to_show(file.persons, "and"), to_show(file.wants, "and")
     clock = report.Clock(file.zone, offsets=True)
     unranked = dict(ranked.unranked)
+    aside = dict(ranked.set_aside)
     went = {each.person: each for each in ranked.gone_ahead}
 
     def nothing_said(name: str) -> str:
@@ -217,7 +195,27 @@ def _open(file: File, ranked: Ranked) -> list[str]:
                 f"OPEN: {name} has not ranked {_listed([wants[want] for want in free])}. Until"
                 f" {name} does, {assumed(name, free)}",
             ]
+        if person in aside:
+            lines += ["", f"OPEN: {_not_fitting(file, name, aside[person])}"]
     return lines
+
+
+def _not_fitting(file: File, name: str, ids: Sequence[str]) -> str:
+    """What the report says of a PERSON whose rankings and choices do not fit together: which
+    of them the OPTIMIZER sets aside, the ids in the FILE's order."""
+    rankings = {each.id for each in file.rankings}
+    ranked = [f"{name}'s ranking {id}" for id in ids if id in rankings]
+    chose = [id for id in ids if id not in rankings]
+    if chose:
+        which = "choice" if len(chose) == 1 else "choices"
+        ranked.append(f"{name}'s {which} {_listed(chose)} between two plans")
+    still = "it still holds" if len(ids) == 1 else "they still hold"
+    return (
+        f"no set of weights agrees with all that {name} has said of how much {name} wants"
+        f" things. A later statement outranks an earlier one, so the OPTIMIZER weighs {name}'s"
+        f" WANTs by the latest that fit together, and sets aside {_listed(ranked)}. Ask {name}"
+        f" whether {still}."
+    )
 
 
 def _side_by_side(file: File, trip: Who, variants: Sequence[Supposed]) -> list[str]:
@@ -408,7 +406,8 @@ def as_json(
     ``gone_ahead`` lists what a DECISION goes ahead without, of what a PERSON has not said:
     the PERSON, the DECISION, who made it and when, as the FILE writes a time, and the WANTs
     whose ranking it goes ahead without, or none where the PERSON holds no WANT.
-    ``contradicting`` names those whose choices contradict each other or their ranking.
+    ``set_aside`` gives each PERSON whose rankings and choices do not fit together, with the
+    ids of those that the OPTIMIZER sets aside, under ``decisions``.
     ``report`` is the COMPILER's report on the plan shown first, or on the TRIP where no
     plan works.
     ``variants`` is there where ``variants`` are given: for each VARIANT asked about, its id,
@@ -496,7 +495,9 @@ def as_json(
                 }
                 for each in ranked.gone_ahead
             ],
-            "contradicting": list(ranked.contradicting),
+            "set_aside": [
+                {"person": person, "decisions": list(ids)} for person, ids in ranked.set_aside
+            ],
         },
         **side,
         "report": report.as_json(file, ranked.report),

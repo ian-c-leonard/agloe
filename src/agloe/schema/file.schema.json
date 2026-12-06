@@ -102,6 +102,7 @@
     },
     "decisions": {
       "type": "array",
+      "description": "The DECISIONs, in the order in which they are made: a new one goes after those already there. Where a PERSON's rankings and choices do not fit together, a later one outranks an earlier one.",
       "items": {
         "oneOf": [
           { "$ref": "#/$defs/lock" },
@@ -1234,7 +1235,7 @@
     },
     "ranking": {
       "title": "Ranking",
-      "description": "A DECISION: how one PERSON ranks the WANTs they hold, most important first. Each place in `ranking` holds one WANT, or several that weigh the same for the PERSON. It lists each WANT at most once, and only WANTs that the PERSON holds as a must, a must-not, a like or a dislike. It need not list all of them. A FILE holds at most one ranking for a PERSON. The COMPILER never reads it: the OPTIMIZER weighs the PERSON's WANTs by it.",
+      "description": "A DECISION: how one PERSON ranks the WANTs they hold, most important first. Each place in `ranking` holds one WANT, or several that weigh the same for the PERSON. It lists each WANT at most once, and only WANTs that the PERSON holds as a must, a must-not, a like or a dislike. It need not list all of them. A FILE holds at most one ranking for a PERSON. The COMPILER never reads it: the OPTIMIZER weighs the PERSON's WANTs by it, unless no set of weights agrees with it and the PERSON's later choices. Then the OPTIMIZER sets it aside, and its report says so.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "person", "ranking"],
@@ -1276,7 +1277,7 @@
     },
     "choice": {
       "title": "Choice",
-      "description": "A DECISION: which of two plans one PERSON chose, for themselves alone. `chose` is the plan they chose and `over` the plan they chose it over. The two plans name different OPTIONs. A FILE holds at most one choice of a PERSON between the same two sets of OPTIONs. The COMPILER never reads it: the OPTIMIZER weighs the PERSON's WANTs by it.",
+      "description": "A DECISION: which of two plans one PERSON chose, for themselves alone. `chose` is the plan they chose and `over` the plan they chose it over. The two plans name different OPTIONs. A FILE holds at most one choice of a PERSON between the same two sets of OPTIONs. The COMPILER never reads it: the OPTIMIZER weighs the PERSON's WANTs by it, unless no set of weights agrees with it and the PERSON's later rankings and choices. Then the OPTIMIZER sets it aside, and its report says so.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "person", "chose", "over"],

@@ -647,7 +647,7 @@ def with_trade_offs(rng: Random, file: File) -> File:
                 places.append((want,))
         if places:
             rankings.append(Ranking(f"{person}-ranks", person, tuple(places)))
-    return replace(file, wants=tuple(wants), facts=tuple(facts), rankings=tuple(rankings))
+    return replace(file, wants=tuple(wants), facts=tuple(facts), said=(*rankings, *file.choices))
 
 
 def test_the_plan_shown_first_is_one_the_compiler_finds_works() -> None:
