@@ -75,8 +75,11 @@ def test_a_choice_says_which_of_two_plans_a_person_chose() -> None:
 
 
 def test_a_choice_names_a_person_and_options_and_wants_of_the_file() -> None:
-    assert refused(chooses("jo", Q_SEEN, P_SEEN)) == (
+    assert refused({**chooses("jo", Q_SEEN, P_SEEN), "by": "sam"}) == (
         "/decisions/0: jo is not a PERSON in this FILE",
+    )
+    assert refused({**chooses("sam", Q_SEEN, P_SEEN), "by": "jo"}) == (
+        "/decisions/0/by: jo is not a PERSON in this FILE",
     )
     assert refused(chooses("sam", (("bar",), {"blues": 9}), P_SEEN)) == (
         "/decisions/0/chose: bar is not an OPTION in this FILE",

@@ -26,6 +26,6 @@
     { "id": "no-other-room", "complete": { "rights_to": "night", "offers": ["rooms"] } }
   ],
   "decisions": [
-    { "id": "lock-night", "lock": "night", "persons": ["alex", "sam", "jo"] }
+    { "id": "lock-night", "lock": "night", "persons": ["alex", "sam", "jo"], "by": "alex", "at": "2027-05-07T23:05:00-05:00[America/Chicago]" }
   ]
 }

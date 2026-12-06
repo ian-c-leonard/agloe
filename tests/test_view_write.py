@@ -18,11 +18,12 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
-from agloe.file import Lock, parse
+from agloe.file import Lock, instant, parse
+from agloe.file import written as time_written
 from agloe.view import write
 from agloe.view.write import (
     NEITHER,
@@ -67,7 +68,11 @@ def a_file(decisions: str, ending: str = "\n") -> bytes:
         '  "options": [{ "id": "visit", "name": "Visit", "place": "museum" }],',
         '  "ways": [],',
         '  "wants": [],',
-        '  "facts": [{ "id": "visit-is-free", "option": "visit", "needs_right": false }],',
+        '  "facts": [',
+        '    { "id": "visit-time", "option": "visit",'
+        ' "starts_at": "2027-05-15T10:00:00-05:00[America/Chicago]" },',
+        '    { "id": "visit-is-free", "option": "visit", "needs_right": false }',
+        "  ],",
         f'  "decisions": {decisions}',
         "}",
         "",
@@ -88,19 +93,38 @@ def the_piece(before: bytes, after: bytes) -> bytes:
     return after[at : at + more]
 
 
+# When the page's DECISIONs are made in these tests: the view writes the time of its clock.
+NOW = "2027-05-10T12:00:00-05:00[America/Chicago]"
+MADE = f'"by": "alex", "at": "{NOW}"'
 LOCK: Document = {"lock": "visit", "persons": ["alex"]}
-START = '{"id": "trip-start", "trip_starts_at": "2027-05-15T09:00:00-05:00[America/Chicago]"}'
-ADDED = '{"id": "lock-visit", "lock": "visit", "persons": ["alex"]}'
+START = (
+    '{"id": "trip-start", "trip_starts_at": "2027-05-15T09:00:00-05:00[America/Chicago]", '
+    f"{MADE}}}"
+)
+ADDED = f'{{"id": "lock-visit", "lock": "visit", "persons": ["alex"], {MADE}}}'
+BY: Document = {"by": "alex", "at": NOW}
+ONE_LOCK = f'[{{ "id": "lock-a", "lock": "visit", "persons": ["sam"], {MADE} }}]'
+
+
+def deciding(content: bytes, sent: object, by: str = "alex") -> tuple[bytes, str]:
+    """What the view writes where the page sends this, made by ``by`` at ``NOW``."""
+    given = {**cast("Document", sent), "by": by} if isinstance(sent, dict) else sent
+    return with_the_decision(content, given, instant(NOW))
 
 
 def test_a_lock_goes_to_the_end_of_the_decisions_and_nothing_else_changes() -> None:
     """Nobody has decided that Sam takes the visit. A person decides it on the page."""
     before = content_of("sam-skips-the-visit")
-    after, given = with_the_decision(before, {"lock": "lunch", "persons": ["sam"]})
+    after, given = deciding(before, {"lock": "lunch", "persons": ["sam"]}, by="sam")
     # The id is of the kind and of what the DECISION is about. This one is taken, so it counts on.
     assert "lock-lunch" in {each["id"] for each in decisions_of(before)}
     assert given == "lock-lunch-2"
-    added = '    {"id": "lock-lunch-2", "lock": "lunch", "persons": ["sam"]}'
+    # It says who made it, and when: the time of the view's clock, as the FILE's reports
+    # show times.
+    added = (
+        '    {"id": "lock-lunch-2", "lock": "lunch", "persons": ["sam"],'
+        f' "by": "sam", "at": "{NOW}"}}'
+    )
     # One line more, after the last DECISION, set in as that one is. Every other line is as it was.
     was, now = before.decode().split("\n"), after.decode().split("\n")
     at = now.index(added)
@@ -113,7 +137,7 @@ def test_a_lock_goes_to_the_end_of_the_decisions_and_nothing_else_changes() -> N
 
 def test_a_decision_that_undoes_another_names_it_and_states_why() -> None:
     before = content_of("works")
-    after, given = with_the_decision(
+    after, given = deciding(
         before, {"undoes": "lock-skydeck", "why": 'Sam said "no" — the café is closed.'}
     )
     assert given == "undo-lock-skydeck"
@@ -123,6 +147,8 @@ def test_a_decision_that_undoes_another_names_it_and_states_why() -> None:
             "id": "undo-lock-skydeck",
             "undoes": "lock-skydeck",
             "why": 'Sam said "no" — the café is closed.',
+            "by": "alex",
+            "at": NOW,
         },
     ]
     # The reason is written as the person wrote it, in the letters of the FILE.
@@ -147,15 +173,16 @@ def test_a_decision_that_undoes_another_names_it_and_states_why() -> None:
         (f"[ {START} ]", f"[ {START}, {ADDED} ]"),
         # A record to a line: the new one is set in as the last one is, whatever sets it in.
         (
-            '[\n\t\t{ "id": "lock-a", "lock": "visit", "persons": ["sam"] }\n\t]',
-            f'[\n\t\t{{ "id": "lock-a", "lock": "visit", "persons": ["sam"] }},\n\t\t{ADDED}\n\t]',
+            f'[\n\t\t{{ "id": "lock-a", "lock": "visit", "persons": ["sam"], {MADE} }}\n\t]',
+            f'[\n\t\t{{ "id": "lock-a", "lock": "visit", "persons": ["sam"], {MADE} }},\n\t\t'
+            f"{ADDED}\n\t]",
         ),
         # A record over several lines, with blanks after it.
         (
             '[\n    {\n      "id": "lock-a",\n      "lock": "visit",\n      "persons": [\n'
-            '        "sam"\n      ]\n    }  \n  ]',
+            f'        "sam"\n      ],\n      {MADE}\n    }}  \n  ]',
             '[\n    {\n      "id": "lock-a",\n      "lock": "visit",\n      "persons": [\n'
-            '        "sam"\n      ]\n    },\n'
+            f'        "sam"\n      ],\n      {MADE}\n    }},\n'
             f"    {ADDED}  \n  ]",
         ),
     ],
@@ -173,7 +200,7 @@ def test_a_decision_that_undoes_another_names_it_and_states_why() -> None:
 )
 def test_the_new_record_is_written_as_the_list_is(decisions: str, written: str) -> None:
     before = a_file(decisions)
-    after, given = with_the_decision(before, LOCK)
+    after, given = deciding(before, LOCK)
     assert given == "lock-visit"
     assert after == a_file(written)
     # One piece went in, and it holds the record. Nothing that was there is gone.
@@ -191,7 +218,7 @@ def test_the_line_endings_of_the_file_are_kept(ending: str) -> None:
         ),
     ):
         before = a_file(decisions, ending=ending)
-        after, _ = with_the_decision(before, LOCK)
+        after, _ = deciding(before, LOCK)
         assert after == a_file(written, ending=ending), decisions
         # No line ends in another way than the lines of the FILE do.
         assert after.count(b"\r") == after.count(ending.encode()), decisions
@@ -209,9 +236,9 @@ def test_the_list_of_decisions_is_found_wherever_it_is_and_whatever_is_around_it
     }
     before = json.dumps(tricky, ensure_ascii=False).encode()
     assert b"\n" not in before
-    after, given = with_the_decision(before, LOCK)
+    after, given = deciding(before, LOCK)
     assert given == "lock-visit"
-    expected = {**tricky, "decisions": [{"id": "lock-visit", **LOCK}]}
+    expected = {**tricky, "decisions": [{"id": "lock-visit", **LOCK, **BY}]}
     assert json.loads(after) == expected
     assert list(json.loads(after)) == list(tricky)
     # The record is all that went in, between the two brackets.
@@ -221,19 +248,20 @@ def test_the_list_of_decisions_is_found_wherever_it_is_and_whatever_is_around_it
     # The name of the list can be written with a letter by its number, as JSON allows.
     spelled = before.replace(b'"decisions"', b'"decis\\u0069ons"')
     assert json.loads(spelled) == tricky
-    after, given = with_the_decision(spelled, LOCK)
+    after, given = deciding(spelled, LOCK)
     assert (given, json.loads(after)) == ("lock-visit", expected)
     assert the_piece(spelled, after) == ADDED.encode()
     # A line break after the last brace ends the FILE. It is one line all the same.
-    ended, _ = with_the_decision(before + b"\n", LOCK)
-    assert ended == with_the_decision(before, LOCK)[0] + b"\n"
-    ended, _ = with_the_decision(before + b"\r\n  ", LOCK)
+    ended, _ = deciding(before + b"\n", LOCK)
+    assert ended == deciding(before, LOCK)[0] + b"\n"
+    ended, _ = deciding(before + b"\r\n  ", LOCK)
     assert the_piece(before + b"\r\n  ", ended) == ADDED.encode()
     # A FILE on one line with a DECISION in it gets the next one on that line.
-    again, given = with_the_decision(after, {"lock": "visit", "persons": ["alex"]})
+    again, given = deciding(after, {"lock": "visit", "persons": ["alex"]})
     assert given == "lock-visit-2"
     assert (
-        the_piece(after, again) == b', {"id": "lock-visit-2", "lock": "visit", "persons": ["alex"]}'
+        the_piece(after, again)
+        == f', {{"id": "lock-visit-2", "lock": "visit", "persons": ["alex"], {MADE}}}'.encode()
     )
 
 
@@ -244,17 +272,17 @@ def test_a_text_before_the_list_or_in_it_can_hold_what_json_is_made_of() -> None
     document = json.loads(a_file("[]"))
     document["persons"][0]["name"] = odd
     document["decisions"] = [
-        {"id": "lock-a", "lock": "visit", "persons": ["sam"]},
-        {"id": "no-lock-a", "undoes": "lock-a", "why": odd + '"'},
+        {"id": "lock-a", "lock": "visit", "persons": ["sam"], **BY},
+        {"id": "no-lock-a", "undoes": "lock-a", "why": odd + '"', **BY},
     ]
     assert list(document).index("persons") < list(document).index("decisions")
     for before in (
         json.dumps(document, ensure_ascii=False).encode(),
         json.dumps(document, ensure_ascii=False, indent=2).encode() + b"\n",
     ):
-        after, given = with_the_decision(before, LOCK)
+        after, given = deciding(before, LOCK)
         assert given == "lock-visit"
-        expected = {**document, "decisions": [*document["decisions"], {"id": given, **LOCK}]}
+        expected = {**document, "decisions": [*document["decisions"], {"id": given, **LOCK, **BY}]}
         assert json.loads(after) == expected
         # The record went in after the last DECISION, and nowhere else.
         piece = the_piece(before, after)
@@ -264,7 +292,7 @@ def test_a_text_before_the_list_or_in_it_can_hold_what_json_is_made_of() -> None
 
 def test_an_empty_list_on_a_line_set_in_by_a_tab_gets_a_tab_more() -> None:
     before = a_file("[]").replace(b"\n  ", b"\n\t")
-    after, _ = with_the_decision(before, LOCK)
+    after, _ = deciding(before, LOCK)
     assert after == a_file(f"[\n\t\t{ADDED}\n\t]").replace(b"\n  ", b"\n\t")
 
 
@@ -279,7 +307,7 @@ def test_a_number_of_the_file_is_kept_as_it_is_written() -> None:
         except Exception:  # the reader does not take this spelling of two: nothing to keep
             assert number.startswith("2.0000")
             continue
-        after, _ = with_the_decision(before, {"lock": "lunch", "persons": ["sam"]})
+        after, _ = deciding(before, {"lock": "lunch", "persons": ["sam"]})
         assert f'"places": {number}'.encode() in after
         the_piece(before, after)
     # A number that no ordinary reader of numbers takes is read as it is written too.
@@ -296,13 +324,15 @@ def test_an_id_is_given_that_nothing_in_the_file_has() -> None:
     document = json.loads(a_file("[]"))
     document["persons"].append({"id": "lock-visit", "name": "Lo"})
     document["facts"].append({"id": "lock-visit-2", "option": "visit", "duration": "PT1H"})
-    document["decisions"].append({"id": "lock-visit-3", "lock": "visit", "persons": ["sam"]})
-    after, given = with_the_decision(json.dumps(document).encode(), LOCK)
+    document["decisions"].append({"id": "lock-visit-3", "lock": "visit", "persons": ["sam"], **BY})
+    after, given = deciding(json.dumps(document).encode(), LOCK)
     assert given == "lock-visit-4"
-    assert decisions_of(after)[-1] == {"id": "lock-visit-4", **LOCK}
+    assert decisions_of(after)[-1] == {"id": "lock-visit-4", **LOCK, **BY}
     # One that undoes counts on in the same way.
-    document["decisions"].append({"id": "undo-lock-visit-3", "lock": "visit", "persons": ["alex"]})
-    after, given = with_the_decision(
+    document["decisions"].append(
+        {"id": "undo-lock-visit-3", "lock": "visit", "persons": ["alex"], **BY}
+    )
+    after, given = deciding(
         json.dumps(document).encode(), {"undoes": "lock-visit-3", "why": "A slip."}
     )
     assert given == "undo-lock-visit-3-2"
@@ -342,14 +372,14 @@ def test_an_id_is_given_that_nothing_in_the_file_has() -> None:
     ids=str,
 )
 def test_what_is_no_lock_and_no_undoing_is_not_written(sent: object) -> None:
-    before = a_file('[{ "id": "lock-a", "lock": "visit", "persons": ["sam"] }]')
+    before = a_file(ONE_LOCK)
     with pytest.raises(Refused) as refused:
-        with_the_decision(before, sent)
+        deciding(before, sent)
     assert refused.value.problems == (NEITHER,)
     assert not refused.value.by_the_format
     # It is refused whatever the FILE is: the view looks at what was sent first.
     with pytest.raises(Refused) as refused:
-        with_the_decision(b"{", sent)
+        deciding(b"{", sent)
     assert refused.value.problems == (NEITHER,)
 
 
@@ -388,9 +418,9 @@ def test_what_is_no_lock_and_no_undoing_is_not_written(sent: object) -> None:
 )
 def test_a_reason_is_one_line_that_shows_something(why: str, problem: str) -> None:
     """The view says in plain words what is wrong with a reason, before the reader sees it."""
-    before = a_file('[{ "id": "lock-a", "lock": "visit", "persons": ["sam"] }]')
+    before = a_file(ONE_LOCK)
     with pytest.raises(Refused) as refused:
-        with_the_decision(before, {"undoes": "lock-a", "why": why})
+        deciding(before, {"undoes": "lock-a", "why": why})
     assert refused.value.problems == (problem,)
     assert not refused.value.by_the_format
 
@@ -398,16 +428,16 @@ def test_a_reason_is_one_line_that_shows_something(why: str, problem: str) -> No
 def test_a_long_reason_costs_no_more_time_than_its_length() -> None:
     """Sixty thousand blanks are no reason, and sixty thousand letters are one. A check that
     tried every way to split such a text would take minutes."""
-    before = a_file('[{ "id": "lock-a", "lock": "visit", "persons": ["sam"] }]')
+    before = a_file(ONE_LOCK)
     started = time.monotonic()
     with pytest.raises(Refused) as refused:
-        with_the_decision(before, {"undoes": "lock-a", "why": " " * 60000})
+        deciding(before, {"undoes": "lock-a", "why": " " * 60000})
     assert refused.value.problems == (NO_REASON,)
     with pytest.raises(Refused) as refused:
-        with_the_decision(before, {"undoes": "lock-a", "why": "a" * 30000 + "\n" + "a" * 30000})
+        deciding(before, {"undoes": "lock-a", "why": "a" * 30000 + "\n" + "a" * 30000})
     assert refused.value.problems == (NOT_A_LINE,)
     long = "word " * 12000
-    after, _ = with_the_decision(before, {"undoes": "lock-a", "why": long})
+    after, _ = deciding(before, {"undoes": "lock-a", "why": long})
     assert decisions_of(after)[-1]["why"] == long
     assert time.monotonic() - started < 20
 
@@ -424,18 +454,36 @@ def test_a_long_reason_costs_no_more_time_than_its_length() -> None:
 )
 def test_a_decision_that_the_format_refuses_is_not_written(sent: object, problem: str) -> None:
     """The reader that the COMPILER uses says what is wrong, in its own words."""
-    before = a_file('[{ "id": "lock-a", "lock": "visit", "persons": ["sam"] }]')
+    before = a_file(ONE_LOCK)
     with pytest.raises(Refused) as refused:
-        with_the_decision(before, sent)
+        deciding(before, sent)
     assert any(problem in each for each in refused.value.problems), refused.value.problems
     assert refused.value.by_the_format
+
+
+def test_a_decision_says_who_made_it() -> None:
+    """The page sends the PERSON who makes the DECISION. Without one it sends no DECISION, and
+    one that is not a PERSON of the FILE is refused by the format."""
+    before = a_file(ONE_LOCK)
+    for sent in (LOCK, {"undoes": "lock-a", "why": "A slip."}):
+        with pytest.raises(Refused) as refused:
+            with_the_decision(before, sent, instant(NOW))
+        assert refused.value.problems == (NEITHER,)
+        assert not refused.value.by_the_format
+        with pytest.raises(Refused) as refused:
+            with_the_decision(before, {**sent, "by": 7}, instant(NOW))
+        assert refused.value.problems == (NEITHER,)
+        with pytest.raises(Refused) as refused:
+            deciding(before, sent, by="jo")
+        assert refused.value.by_the_format
+        assert any("jo is not a PERSON" in each for each in refused.value.problems)
 
 
 def test_a_decision_is_undone_once_and_one_that_undoes_is_not_undone() -> None:
     before = content_of("sam-skips-the-visit")
     for target in ("lock-skydeck", "sam-skips-skydeck"):
         with pytest.raises(Refused) as refused:
-            with_the_decision(before, {"undoes": target, "why": "Again."})
+            deciding(before, {"undoes": target, "why": "Again."})
         assert refused.value.by_the_format, target
 
 
@@ -454,7 +502,7 @@ def test_a_decision_is_undone_once_and_one_that_undoes_is_not_undone() -> None:
 )
 def test_nothing_is_added_to_a_file_that_the_reader_refuses(content: bytes) -> None:
     with pytest.raises(Refused) as refused:
-        with_the_decision(content, LOCK)
+        deciding(content, LOCK)
     assert refused.value.by_the_format
     assert refused.value.problems
 
@@ -468,9 +516,11 @@ def test_every_example_takes_a_lock_and_keeps_every_character() -> None:
         if not document["options"] or not document["persons"]:
             continue
         option, person = document["options"][0]["id"], document["persons"][0]["id"]
-        after, given = with_the_decision(before, {"lock": option, "persons": [person]})
+        after, given = deciding(before, {"lock": option, "persons": [person]}, by=person)
         name = f"{path.parent.name}/{path.stem}"
-        record = {"id": given, "lock": option, "persons": [person]}
+        # The time is written as the FILE's reports show times.
+        at = time_written(instant(NOW), parse(before.decode()).zone)
+        record = {"id": given, "lock": option, "persons": [person], "by": person, "at": at}
         assert json.loads(after) == {**document, "decisions": [*document["decisions"], record]}, (
             name
         )
@@ -484,7 +534,7 @@ def test_the_view_writes_nothing_that_is_not_the_file_with_one_record_more(
 ) -> None:
     """Should the view ever take another list for the list of DECISIONs, or put the record
     where it changes what the FILE says, it sees that before anything is written."""
-    before = a_file('[{ "id": "lock-a", "lock": "visit", "persons": ["sam"] }]')
+    before = a_file(ONE_LOCK)
     text = before.decode()
     # The list of FACTs in the place of the list of DECISIONs: the reader refuses a LOCK there.
     facts = text.index("[", text.index('"facts"'))
@@ -495,7 +545,7 @@ def test_the_view_writes_nothing_that_is_not_the_file_with_one_record_more(
 
     monkeypatch.setattr(write, "_the_list", of_the_facts)
     with pytest.raises(Refused):
-        with_the_decision(before, LOCK)
+        deciding(before, LOCK)
     monkeypatch.undo()
     # The list of PERSONs of a LOCK in the place of the list of DECISIONs: the reader takes a
     # FILE in which one PERSON more is named, and it is another FILE.
@@ -511,7 +561,7 @@ def test_the_view_writes_nothing_that_is_not_the_file_with_one_record_more(
     monkeypatch.setattr(write, "_the_list", of_the_persons)
     monkeypatch.setattr(write, "_to_add", a_name)
     with pytest.raises(Faulty):
-        with_the_decision(before, LOCK)
+        deciding(before, LOCK)
 
 
 def beside(path: Path) -> list[str]:

@@ -33,8 +33,8 @@
     { "id": "every-way", "complete": { "leaving": { "earliest": "2027-05-14T00:00:00-05:00[America/Chicago]", "latest": "2027-05-14T23:59:00-05:00[America/Chicago]" } } }
   ],
   "decisions": [
-    { "id": "lock-breakfast", "lock": "breakfast", "persons": ["alex"] },
-    { "id": "lock-museum", "lock": "museum", "persons": ["alex"] },
-    { "id": "lock-lunch", "lock": "lunch", "persons": ["alex"] }
+    { "id": "lock-breakfast", "lock": "breakfast", "persons": ["alex"], "by": "alex", "at": "2027-05-07T00:05:00-05:00[America/Chicago]" },
+    { "id": "lock-museum", "lock": "museum", "persons": ["alex"], "by": "alex", "at": "2027-05-07T00:10:00-05:00[America/Chicago]" },
+    { "id": "lock-lunch", "lock": "lunch", "persons": ["alex"], "by": "alex", "at": "2027-05-07T00:15:00-05:00[America/Chicago]" }
   ]
 }

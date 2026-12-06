@@ -40,11 +40,11 @@
     { "id": "walk-from-museum-length", "way": "walk-from-museum", "duration": "PT5M" }
   ],
   "decisions": [
-    { "id": "lock-skydeck", "lock": "skydeck", "persons": ["alex", "sam"] },
-    { "id": "lock-gallery-talk", "lock": "gallery-talk", "persons": ["jo"] },
-    { "id": "lock-lunch", "lock": "lunch", "persons": ["alex", "sam", "jo"] },
-    { "id": "trip-cap", "budget": "trip-money", "spend_at_most": { "amount": "50.00", "currency": "USD" } },
-    { "id": "raise-the-cap", "undoes": "trip-cap" },
-    { "id": "higher-trip-cap", "budget": "trip-money", "spend_at_most": { "amount": "100.00", "currency": "USD" } }
+    { "id": "lock-skydeck", "lock": "skydeck", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T10:05:00-05:00[America/Chicago]" },
+    { "id": "lock-gallery-talk", "lock": "gallery-talk", "persons": ["jo"], "by": "jo", "at": "2027-05-08T10:10:00-05:00[America/Chicago]" },
+    { "id": "lock-lunch", "lock": "lunch", "persons": ["alex", "sam", "jo"], "by": "alex", "at": "2027-05-08T10:15:00-05:00[America/Chicago]" },
+    { "id": "trip-cap", "budget": "trip-money", "spend_at_most": { "amount": "50.00", "currency": "USD" }, "by": "alex", "at": "2027-05-08T10:20:00-05:00[America/Chicago]" },
+    { "id": "raise-the-cap", "undoes": "trip-cap", "by": "alex", "at": "2027-05-08T10:25:00-05:00[America/Chicago]" },
+    { "id": "higher-trip-cap", "budget": "trip-money", "spend_at_most": { "amount": "100.00", "currency": "USD" }, "by": "alex", "at": "2027-05-08T10:30:00-05:00[America/Chicago]" }
   ]
 }

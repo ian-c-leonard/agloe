@@ -601,7 +601,8 @@ def test_the_model_has_no_route_that_nobody_can_take(monkeypatch: pytest.MonkeyP
     """
     day = [trip_starts(8), trip_ends(20)]
     file = lunch_and_a_boat(others=3)
-    file = replace(file, decisions=(*file.decisions, *trip([], [], [], [], day).decisions))
+    them = trip([file.persons[0].id], [], [], [], day)
+    file = replace(file, decisions=(*file.decisions, *them.decisions))
     seen: list[tuple[frozenset[tuple[str, str]] | None, int]] = []
     search = compiler._Search.__init__  # pyright: ignore[reportPrivateUsage]
 

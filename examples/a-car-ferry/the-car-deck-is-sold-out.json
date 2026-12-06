@@ -38,7 +38,7 @@
     { "id": "the-car-deck-is-full", "complete": { "rights_to": "ferry", "for_object": "car" } }
   ],
   "decisions": [
-    { "id": "lock-ferry", "lock": "ferry", "persons": ["alex", "sam"] },
-    { "id": "lock-drive", "lock": "drive", "persons": ["alex", "sam"] }
+    { "id": "lock-ferry", "lock": "ferry", "persons": ["alex", "sam"], "by": "alex", "at": "2027-07-11T06:05:00-05:00[America/Chicago]" },
+    { "id": "lock-drive", "lock": "drive", "persons": ["alex", "sam"], "by": "alex", "at": "2027-07-11T06:10:00-05:00[America/Chicago]" }
   ]
 }

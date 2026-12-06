@@ -43,6 +43,6 @@
     { "id": "every-view", "complete": { "satisfies": "view" } }
   ],
   "decisions": [
-    { "id": "sam-ranks", "person": "sam", "ranking": [["blues"], ["deep-dish"], ["view"]] }
+    { "id": "sam-ranks", "person": "sam", "ranking": [["blues"], ["deep-dish"], ["view"]], "by": "sam", "at": "2027-05-08T19:05:00-05:00[America/Chicago]" }
   ]
 }

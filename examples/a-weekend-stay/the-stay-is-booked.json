@@ -28,8 +28,8 @@
     { "id": "the-stay", "booking": { "options": ["friday-night", "saturday-night"], "covers": ["alex"], "paid": [{ "amount": "300.00", "currency": "USD", "budget": "alex-card" }] } }
   ],
   "decisions": [
-    { "id": "lock-friday", "lock": "friday-night", "persons": ["alex"] },
-    { "id": "lock-saturday", "lock": "saturday-night", "persons": ["alex"] },
-    { "id": "alex-card-cap", "budget": "alex-card", "spend_at_most": { "amount": "300.00", "currency": "USD" } }
+    { "id": "lock-friday", "lock": "friday-night", "persons": ["alex"], "by": "alex", "at": "2027-05-07T23:05:00-05:00[America/Chicago]" },
+    { "id": "lock-saturday", "lock": "saturday-night", "persons": ["alex"], "by": "alex", "at": "2027-05-07T23:10:00-05:00[America/Chicago]" },
+    { "id": "alex-card-cap", "budget": "alex-card", "spend_at_most": { "amount": "300.00", "currency": "USD" }, "by": "alex", "at": "2027-05-07T23:15:00-05:00[America/Chicago]" }
   ]
 }

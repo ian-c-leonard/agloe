@@ -33,6 +33,7 @@ from tests.stories import (
     lasts,
     lasts_as_chosen,
     lock,
+    made,
     moves,
     needs_right,
     needs_right_for,
@@ -1308,7 +1309,9 @@ def test_what_the_report_says_is_charged_to_a_cap_is_kept_in_its_own_words(
     jos = {"id": "jo-money", "name": "Jo's money", "persons": ["jo"], "currencies": ["USD"]}
     content["budgets"].append(jos)
     limit = {"amount": "50.00", "currency": "USD"}
-    content["decisions"].append({"id": "jo-cap", "budget": "jo-money", "spend_at_most": limit})
+    content["decisions"].append(
+        made({"id": "jo-cap", "budget": "jo-money", "spend_at_most": limit}, "jo")
+    )
     path = tmp_path / "trip.json"
     path.write_text(json.dumps(content))
     asked = asked_of(path)
@@ -1578,7 +1581,7 @@ def test_what_a_report_says_under_a_case_is_between_the_lines_of_the_cases() -> 
         "budget": "trip-money",
         "spend_at_most": {"amount": "200.00", "currency": "USD"},
     }
-    written["decisions"].append(cap)
+    written["decisions"].append(made(cap, written["persons"][0]["id"]))
     file = parse(json.dumps(written))
     found = compiler.check(file)
     in_words = report.as_text(file, found)

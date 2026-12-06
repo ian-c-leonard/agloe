@@ -37,8 +37,8 @@
     { "id": "jo-does-not-drive-manual", "person": "jo", "capability": "drive-manual", "has": false }
   ],
   "decisions": [
-    { "id": "lock-drive-out", "lock": "drive-out", "persons": ["alex", "sam"] },
-    { "id": "lock-drive-back", "lock": "drive-back", "persons": ["alex", "sam"] },
-    { "id": "lock-brunch", "lock": "brunch", "persons": ["jo"] }
+    { "id": "lock-drive-out", "lock": "drive-out", "persons": ["alex", "sam"], "by": "alex", "at": "2027-07-10T08:05:00-05:00[America/Chicago]" },
+    { "id": "lock-drive-back", "lock": "drive-back", "persons": ["alex", "sam"], "by": "alex", "at": "2027-07-10T08:10:00-05:00[America/Chicago]" },
+    { "id": "lock-brunch", "lock": "brunch", "persons": ["jo"], "by": "jo", "at": "2027-07-10T08:15:00-05:00[America/Chicago]" }
   ]
 }

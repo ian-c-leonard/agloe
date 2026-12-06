@@ -241,6 +241,11 @@ def _said(line: bytes) -> Event:
     return event
 
 
+def now() -> int:
+    """The time now, in whole seconds since 1970: when a DECISION that a page sends is made."""
+    return int(time.time())
+
+
 class NotAHost(ValueError):
     """What was given as one more name for the view is no name of a host."""
 
@@ -485,7 +490,7 @@ class View:
             if isinstance(was, str):
                 return HTTPStatus.CONFLICT, {"problems": [f"the FILE cannot be read: {was}"]}
             try:
-                after, given = with_the_decision(was, sent)
+                after, given = with_the_decision(was, sent, now())
                 with self._writing:
                     with self.changed:
                         if self.closed:

@@ -11,6 +11,8 @@ ranking or a choice of theirs after it, opens it again.
 from dataclasses import replace
 from typing import Any, cast
 
+import pytest
+
 from agloe import optimizer_report, report
 from agloe.file import File, FileError, GoingAhead, Undoing, Undone, instant, load
 from agloe.optimizer import WentAhead
@@ -81,7 +83,7 @@ def test_a_decision_goes_ahead_without_what_a_person_has_not_said() -> None:
 def test_a_person_goes_ahead_without_another_persons_input() -> None:
     assert refused(going_ahead("jo")) == ("/decisions/1: jo is not a PERSON in this FILE",)
     assert refused(going_ahead("lee", by="jo")) == (
-        "/decisions/1: jo is not a PERSON in this FILE",
+        "/decisions/1/by: jo is not a PERSON in this FILE",
     )
     assert refused(going_ahead("sam", "jazz")) == ("/decisions/1: jazz is not a WANT in this FILE",)
     # Nobody goes ahead without their own input: that would be a PERSON saying that they will
@@ -98,7 +100,11 @@ def test_a_person_goes_ahead_without_another_persons_input() -> None:
         "/decisions/1: 2027-02-30T18:00:00-08:00[America/Los_Angeles] is not a real date and time",
     )
     # It says who decided it and when, and names each WANT once.
-    (said,) = refused({key: value for key, value in LEE_SAYS_NOTHING.items() if key != "at"})
+    document = evening_document(KIM_RANKS, LEE_SAYS_NOTHING, persons=PERSONS, wants=WANTS)
+    del document["decisions"][1]["at"]
+    with pytest.raises(FileError) as refusal:
+        load(document)
+    (said,) = refusal.value.problems
     assert "/decisions/1" in said
     (said,) = refused({**LEE_SAYS_NOTHING, "unranked": []})
     assert said.endswith("[] should be non-empty")
@@ -225,8 +231,12 @@ def test_what_a_person_says_after_it_opens_it_again() -> None:
     found = ranked(night(SAM_UNRANKED, ranks("sam", "view")))
     assert found.unranked == (("sam", ("blues", "pizza")),)
     assert found.gone_ahead == ()
-    # A ranking that came before it is what Sam had said when Kim decided: it stays so.
-    found = ranked(night(ranks("sam", "view"), going_ahead("sam", "blues", "pizza")))
+    # A ranking made before it is what Sam had said when Kim decided: it stays so, wherever
+    # the FILE lists it.
+    earlier = {**ranks("sam", "view"), "at": "2027-03-04T19:00:00-06:00[America/Chicago]"}
+    found = ranked(night(earlier, going_ahead("sam", "blues", "pizza")))
+    assert found.unranked == ()
+    found = ranked(night(going_ahead("sam", "blues", "pizza"), earlier))
     assert found.unranked == ()
     assert [each.unranked for each in found.gone_ahead] == [("blues", "pizza")]
     # A choice after it opens it again too.

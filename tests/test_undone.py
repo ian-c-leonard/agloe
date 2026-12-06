@@ -537,5 +537,5 @@ def test_the_schema_by_itself_asks_a_reason_to_be_text_for_people() -> None:
     schema = json.loads((root / "src" / "agloe" / "schema" / "file.schema.json").read_text())
     undoing = schema["$defs"]["undoing"]
     assert undoing["properties"]["why"] == {"$ref": "#/$defs/name"}
-    assert undoing["required"] == ["id", "undoes"]
+    assert undoing["required"] == ["id", "undoes", "by", "at"]
     assert undoing["additionalProperties"] is False

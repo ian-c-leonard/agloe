@@ -968,6 +968,15 @@ class Choice:
 
 
 @dataclass(frozen=True)
+class Made:
+    """Who made a DECISION, and when: ``by`` is a PERSON of the FILE, and ``at`` a moment."""
+
+    decision: str
+    by: str
+    at: int
+
+
+@dataclass(frozen=True)
 class GoingAhead:
     """A DECISION: one PERSON, ``by``, decides at the time ``at`` that the TRIP goes ahead
     without input that another PERSON, ``person``, has not given.
@@ -977,8 +986,8 @@ class GoingAhead:
     ahead without their saying what they want. The COMPILER never reads it, and neither
     does the OPTIMIZER's ranking: its report lists these gaps as gone ahead without, not as
     open, for as long as they last. ``since`` holds the ids of the rankings and choices of
-    ``person`` that hold and come after it among the FILE's DECISIONs: what they have said
-    since. Where there is one, the TRIP goes ahead without nothing.
+    ``person`` that hold and are made after it: what they have said since. Where there is one,
+    the TRIP goes ahead without nothing.
     """
 
     id: str
@@ -1046,8 +1055,8 @@ class File:
     # Each DECISION that is undone, with the one that undoes it, in the order of those that undo.
     undone: tuple[Undone, ...] = ()
     # What PERSONs have said of how much they want things: the rankings and the choices that
-    # hold, in the FILE's order. They are DECISIONs, but the COMPILER never reads them, so they
-    # are kept apart from those that it reads.
+    # hold, in the order in which they were made. They are DECISIONs, but the COMPILER never
+    # reads them, so they are kept apart from those that it reads.
     said: tuple[Ranking | Choice, ...] = ()
     # Every id of the FILE, of each record, those that are undone among them.
     ids: frozenset[str] = frozenset()
@@ -1060,6 +1069,8 @@ class File:
     # The DECISIONs to go ahead without a PERSON's input that hold, in the FILE's order, kept
     # apart as the rankings are.
     going_ahead: tuple[GoingAhead, ...] = ()
+    # Who made each DECISION, and when, those that are undone among them, in the FILE's order.
+    made: tuple[Made, ...] = ()
 
     @property
     def locks(self) -> tuple[Lock, ...]:
@@ -3053,6 +3064,17 @@ def load(document: object) -> File:
     undoing_ids = {decision["id"] for decision in raw["decisions"] if "undoes" in decision}
     undoings: dict[str, Undoing] = {}  # by the id of the DECISION that each one undoes
     reasons_owed: dict[str, str] = {}  # where the one that undoes a DECISION states no reason
+    # Each DECISION says who made it and when. Of two, the later is the one made at the later
+    # time, and of two made at one instant, the one later in the FILE.
+    made_by: list[Made] = []
+    later: dict[str, tuple[int, int]] = {}
+    for index, decision in enumerate(raw["decisions"]):
+        where = f"/decisions/{index}"
+        known(f"{where}/by", decision["by"], "PERSON", person_ids)
+        moment = when(where, decision["at"], counts=False)
+        if moment is not None:
+            made_by.append(Made(decision["id"], decision["by"], moment))
+        later[decision["id"]] = (moment or 0, index)
     for index, decision in enumerate(raw["decisions"]):
         if "undoes" not in decision:
             continue
@@ -3084,17 +3106,17 @@ def load(document: object) -> File:
     undone: dict[str, Undone] = {}  # by the id of the DECISION that undoes
     capped: set[tuple[str, str]] = set()
 
-    def decided(made: Decision | Ranking | Choice | GoingAhead) -> None:
+    def decided(record: Decision | Ranking | Choice | GoingAhead) -> None:
         """Keep a DECISION with those that hold, or with those that are undone."""
-        by = undoings.get(made.id)
+        by = undoings.get(record.id)
         if by is not None:
-            undone[by.id] = Undone(made, by)
-        elif isinstance(made, (Ranking, Choice)):
-            weighing.append(made)
-        elif isinstance(made, GoingAhead):
-            going_ahead.append(made)
+            undone[by.id] = Undone(record, by)
+        elif isinstance(record, (Ranking, Choice)):
+            weighing.append(record)
+        elif isinstance(record, GoingAhead):
+            going_ahead.append(record)
         else:
-            decisions.append(made)
+            decisions.append(record)
 
     def held_by(where: str, person: str, want: str, holds: bool) -> None:
         """Refuse a WANT that a ranking or a choice that holds names, where the PERSON holds
@@ -3158,7 +3180,6 @@ def load(document: object) -> File:
         if "going_ahead_without" in decision:
             person, by = decision["going_ahead_without"], decision["by"]
             known(where, person, "PERSON", person_ids)
-            known(where, by, "PERSON", person_ids)
             if by == person:
                 problems.append(f"{where}: {by} cannot go ahead without their own input")
             elif holds and person in gone_ahead:
@@ -3169,8 +3190,8 @@ def load(document: object) -> File:
                 gone_ahead.add(person)
             for want in decision.get("unranked", []):
                 known(where, want, "WANT", want_ids)
-            at = when(where, decision["at"], counts=False)
-            if at is not None:
+            if any(each.decision == decision["id"] for each in made_by):
+                at, _ = later[decision["id"]]
                 unranked = tuple(decision.get("unranked", []))
                 decided(GoingAhead(decision["id"], person, by, at, unranked))
             continue
@@ -3235,16 +3256,17 @@ def load(document: object) -> File:
         if at is not None:
             decided(kind(decision["id"], at))
 
-    # What each PERSON has said since a DECISION went ahead without their input: their
-    # rankings and choices that hold and come after it, in the FILE's order.
-    order = {each["id"]: at for at, each in enumerate(raw["decisions"])}
+    # The rankings and the choices that hold, in the order in which they were made. What each
+    # PERSON has said since a DECISION went ahead without their input: their rankings and
+    # choices that hold and are made after it.
+    weighing.sort(key=lambda each: later[each.id])
     going_ahead = [
         replace(
             each,
             since=tuple(
-                later.id
-                for later in weighing
-                if later.person == each.person and order[later.id] > order[each.id]
+                said.id
+                for said in weighing
+                if said.person == each.person and later[said.id] > later[each.id]
             ),
         )
         for each in going_ahead
@@ -3281,6 +3303,7 @@ def load(document: object) -> File:
         tuple(weighing),
         frozenset(seen),
         going_ahead=tuple(going_ahead),
+        made=tuple(made_by),
     )
 
 

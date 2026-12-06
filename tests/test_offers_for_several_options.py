@@ -10,6 +10,7 @@ from agloe import report
 from agloe.answers import Answer
 from agloe.file import FileError, load
 from agloe.reference import Unknown, unknowns
+from tests.stories import lock
 from tests.test_where_a_path_ends import checked, has_no_record_to_spare
 
 STAY = Path(__file__).parent.parent / "examples" / "a-weekend-stay"
@@ -62,9 +63,7 @@ def with_sunday(document: dict[str, Any], price: str = "200.00") -> dict[str, An
         },
     ]
     record(document, "saturday-rooms")["complete"]["offers"] = ["the-weekend", "the-end"]
-    document["decisions"].insert(
-        2, {"id": "lock-sunday", "lock": "sunday-night", "persons": ["alex"]}
-    )
+    document["decisions"].insert(2, lock("sunday-night", "alex"))
     record(document, "alex-card-cap")["spend_at_most"]["amount"] = "500.00"
     return document
 

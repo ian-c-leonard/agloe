@@ -36,8 +36,8 @@
     { "id": "all-ways", "complete": { "leaving": { "earliest": "2027-05-15T00:00:00-05:00[America/Chicago]", "latest": "2027-05-15T23:59:00-05:00[America/Chicago]" } } }
   ],
   "decisions": [
-    { "id": "lock-skydeck", "lock": "skydeck", "persons": ["alex", "sam"] },
-    { "id": "lock-gallery-talk", "lock": "gallery-talk", "persons": ["jo"] },
-    { "id": "lock-lunch", "lock": "lunch", "persons": ["alex", "sam", "jo"] }
+    { "id": "lock-skydeck", "lock": "skydeck", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T00:05:00-05:00[America/Chicago]" },
+    { "id": "lock-gallery-talk", "lock": "gallery-talk", "persons": ["jo"], "by": "jo", "at": "2027-05-08T00:10:00-05:00[America/Chicago]" },
+    { "id": "lock-lunch", "lock": "lunch", "persons": ["alex", "sam", "jo"], "by": "alex", "at": "2027-05-08T00:15:00-05:00[America/Chicago]" }
   ]
 }

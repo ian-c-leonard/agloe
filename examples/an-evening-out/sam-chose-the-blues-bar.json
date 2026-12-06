@@ -38,7 +38,7 @@
     { "id": "every-view", "complete": { "satisfies": "view" } }
   ],
   "decisions": [
-    { "id": "sam-ranks", "person": "sam", "ranking": [["blues"], ["deep-dish"], ["view"]] },
-    { "id": "sam-chose", "person": "sam", "chose": { "options": ["blues-bar"], "delivers": [{ "want": "blues", "degree": 9 }, { "want": "deep-dish", "degree": 0 }, { "want": "view", "degree": 0 }] }, "over": { "options": ["dinner-pizzeria", "rooftop-band"], "delivers": [{ "want": "blues", "degree": 7 }, { "want": "deep-dish", "degree": 9 }, { "want": "view", "degree": 6 }] } }
+    { "id": "sam-ranks", "person": "sam", "ranking": [["blues"], ["deep-dish"], ["view"]], "by": "sam", "at": "2027-05-08T19:05:00-05:00[America/Chicago]" },
+    { "id": "sam-chose", "person": "sam", "chose": { "options": ["blues-bar"], "delivers": [{ "want": "blues", "degree": 9 }, { "want": "deep-dish", "degree": 0 }, { "want": "view", "degree": 0 }] }, "over": { "options": ["dinner-pizzeria", "rooftop-band"], "delivers": [{ "want": "blues", "degree": 7 }, { "want": "deep-dish", "degree": 9 }, { "want": "view", "degree": 6 }] }, "by": "sam", "at": "2027-05-08T19:10:00-05:00[America/Chicago]" }
   ]
 }

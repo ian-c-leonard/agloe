@@ -33,7 +33,7 @@
     { "id": "walk-from-tower-length", "way": "walk-from-tower", "duration": "PT20M" }
   ],
   "decisions": [
-    { "id": "lock-skydeck", "lock": "skydeck", "persons": ["alex", "sam", "jo"] },
-    { "id": "lock-lunch", "lock": "lunch", "persons": ["alex", "sam", "jo"] }
+    { "id": "lock-skydeck", "lock": "skydeck", "persons": ["alex", "sam", "jo"], "by": "alex", "at": "2027-05-08T10:05:00-05:00[America/Chicago]" },
+    { "id": "lock-lunch", "lock": "lunch", "persons": ["alex", "sam", "jo"], "by": "alex", "at": "2027-05-08T10:10:00-05:00[America/Chicago]" }
   ]
 }

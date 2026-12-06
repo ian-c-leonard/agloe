@@ -16,6 +16,7 @@ from tests.stories import (
     any_time,
     every,
     flight_home,
+    made,
     must,
     ranks,
     satisfies,
@@ -214,12 +215,15 @@ def test_the_answer_to_the_question_goes_into_the_file_and_settles_it(
         ("rival", "shown", ["club"]),
         ("shown", "rival", ["pizzeria", "rooftop"]),
     ):
-        answer = {
-            "id": "sam-answers",
-            "person": question["person"],
-            "chose": question[chose],
-            "over": question[over],
-        }
+        answer = made(
+            {
+                "id": "sam-answers",
+                "person": question["person"],
+                "chose": question[chose],
+                "over": question[over],
+            },
+            question["person"],
+        )
         answered = {**document, "decisions": [*document["decisions"], answer]}
         assert main(["optimize", str(written(tmp_path, answered)), "--json"]) == 0
         shape = json.loads(capsys.readouterr().out)

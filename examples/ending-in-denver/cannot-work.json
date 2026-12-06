@@ -41,8 +41,8 @@
     { "id": "every-way-to-denver", "complete": { "to": "denver", "leaving": { "earliest": "2027-05-15T12:00:00-05:00[America/Chicago]", "latest": "2027-05-15T19:30:00-05:00[America/Chicago]" } } }
   ],
   "decisions": [
-    { "id": "trip-start", "trip_starts_at": "2027-05-15T12:00:00-05:00[America/Chicago]" },
-    { "id": "trip-end", "trip_ends_at": "2027-05-15T19:30:00-05:00[America/Chicago]" },
-    { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"] }
+    { "id": "trip-start", "trip_starts_at": "2027-05-15T12:00:00-05:00[America/Chicago]", "by": "alex", "at": "2027-05-08T12:05:00-05:00[America/Chicago]" },
+    { "id": "trip-end", "trip_ends_at": "2027-05-15T19:30:00-05:00[America/Chicago]", "by": "alex", "at": "2027-05-08T12:10:00-05:00[America/Chicago]" },
+    { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T12:15:00-05:00[America/Chicago]" }
   ]
 }

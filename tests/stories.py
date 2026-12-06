@@ -24,6 +24,11 @@ def at(hour: int, minute: int = 0, day: int = 15) -> str:
     return f"2027-05-{day:02d}T{hour:02d}:{minute:02d}:00-05:00[America/Chicago]"
 
 
+# When the DECISIONs of the stories are made, unless a story says: two weeks before the day of
+# the stories. Made at one instant, they come in the order in which a FILE lists them.
+DECIDED = "2027-05-01T09:00:00-05:00[America/Chicago]"
+
+
 def seconds(hour: int, minute: int = 0) -> int:
     return instant(at(hour, minute))
 
@@ -102,7 +107,14 @@ def complete(origin: str | None, destination: str | None) -> Document:
 
 
 def lock(option: str, *persons: str) -> Document:
-    return {"id": f"lock-{option}", "lock": option, "persons": list(persons)}
+    """A LOCK, made by its first PERSON."""
+    return {
+        "id": f"lock-{option}",
+        "lock": option,
+        "persons": list(persons),
+        "by": persons[0],
+        "at": DECIDED,
+    }
 
 
 def must(
@@ -132,7 +144,13 @@ def ranks(person: str, *places: str | Sequence[str], id: str | None = None) -> D
     Each place is one WANT, or several that tie there.
     """
     order = [[place] if isinstance(place, str) else list(place) for place in places]
-    return {"id": id or f"{person}-ranks", "person": person, "ranking": order}
+    return {
+        "id": id or f"{person}-ranks",
+        "person": person,
+        "ranking": order,
+        "by": person,
+        "at": DECIDED,
+    }
 
 
 type Seen = tuple[Sequence[str], Mapping[str, int]]
@@ -157,6 +175,8 @@ def chooses(person: str, chose: Seen, over: Seen, id: str | None = None) -> Docu
         "person": person,
         "chose": seen(chose),
         "over": seen(over),
+        "by": person,
+        "at": DECIDED,
     }
 
 
@@ -554,8 +574,14 @@ def trip_document(
         "ways": list(ways),
         "wants": list(wants),
         "facts": stated,
-        "decisions": decisions,
+        "decisions": [made(decision, persons[0]) for decision in decisions],
     }
+
+
+def made(decision: Document, by: str) -> Document:
+    """A DECISION that says who made it and when: where it does not say so, ``by`` made it at
+    the time of the stories' DECISIONs."""
+    return {**decision, "by": decision.get("by", by), "at": decision.get("at", DECIDED)}
 
 
 def flight_home() -> Document:

@@ -185,7 +185,8 @@ def as_text(file: File, fitted: Fitted) -> str:
         lines += [
             "",
             "A bed each night ranks highest. Each PERSON's ranking with it first, which takes the"
-            " place of their ranking in the FILE, with its id:",
+            " place of their ranking in the FILE, with its id. Like every DECISION, it says who"
+            " made it and when, once someone does:",
             *(f"  {_line(record(each))}" for each in fitted.rankings),
         ]
     if fitted.not_yet:

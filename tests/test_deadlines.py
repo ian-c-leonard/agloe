@@ -18,7 +18,17 @@ from agloe.answers import (
     with_no_terms,
 )
 from agloe.file import Booking, FileError, Money, Now, Term, instant, load, written
-from tests.stories import EXAMPLES, Document, before_ways_left, lasts, lock, named, starts_at, stays
+from tests.stories import (
+    EXAMPLES,
+    Document,
+    before_ways_left,
+    lasts,
+    lock,
+    made,
+    named,
+    starts_at,
+    stays,
+)
 
 type Costs = list[tuple[str, str]]
 
@@ -462,7 +472,10 @@ def test_a_deadline_is_listed_after_its_option_has_started_and_after_the_trip_en
     later = "2027-06-01T12:00:00-05:00[America/Chicago]"
     document = a_night(term(FREE), term(ALL, later), now=MONDAY)
     document["decisions"].append(
-        {"id": "the-end", "trip_ends_at": "2027-05-16T12:00:00-05:00[America/Chicago]"}
+        made(
+            {"id": "the-end", "trip_ends_at": "2027-05-16T12:00:00-05:00[America/Chicago]"},
+            document["persons"][0]["id"],
+        )
     )
     assert [when for _, when, _, _ in found(document)] == [later]
 

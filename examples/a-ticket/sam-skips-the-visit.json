@@ -36,10 +36,10 @@
     { "id": "walk-from-museum-length", "way": "walk-from-museum", "duration": "PT5M" }
   ],
   "decisions": [
-    { "id": "lock-skydeck", "lock": "skydeck", "persons": ["alex", "sam"] },
-    { "id": "lock-gallery-talk", "lock": "gallery-talk", "persons": ["jo"] },
-    { "id": "lock-lunch", "lock": "lunch", "persons": ["alex", "sam", "jo"] },
-    { "id": "sam-skips-skydeck", "undoes": "lock-skydeck", "why": "The 10:00 am visit is sold out, so Sam skips it." },
-    { "id": "lock-skydeck-for-alex", "lock": "skydeck", "persons": ["alex"] }
+    { "id": "lock-skydeck", "lock": "skydeck", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T10:05:00-05:00[America/Chicago]" },
+    { "id": "lock-gallery-talk", "lock": "gallery-talk", "persons": ["jo"], "by": "jo", "at": "2027-05-08T10:10:00-05:00[America/Chicago]" },
+    { "id": "lock-lunch", "lock": "lunch", "persons": ["alex", "sam", "jo"], "by": "alex", "at": "2027-05-08T10:15:00-05:00[America/Chicago]" },
+    { "id": "sam-skips-skydeck", "undoes": "lock-skydeck", "why": "The 10:00 am visit is sold out, so Sam skips it.", "by": "alex", "at": "2027-05-08T10:20:00-05:00[America/Chicago]" },
+    { "id": "lock-skydeck-for-alex", "lock": "skydeck", "persons": ["alex"], "by": "alex", "at": "2027-05-08T10:25:00-05:00[America/Chicago]" }
   ]
 }

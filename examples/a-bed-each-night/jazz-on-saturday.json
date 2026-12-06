@@ -42,8 +42,8 @@
     { "id": "every-jazz", "complete": { "satisfies": "jazz" } }
   ],
   "decisions": [
-    { "id": "trip-start", "trip_starts_at": "2027-05-14T12:00:00-05:00[America/Chicago]" },
-    { "id": "trip-end", "trip_ends_at": "2027-05-17T14:00:00-05:00[America/Chicago]" },
-    { "id": "jo-ranks", "person": "jo", "ranking": [["bed"], ["jazz"]] }
+    { "id": "trip-start", "trip_starts_at": "2027-05-14T12:00:00-05:00[America/Chicago]", "by": "jo", "at": "2027-05-07T12:05:00-05:00[America/Chicago]" },
+    { "id": "trip-end", "trip_ends_at": "2027-05-17T14:00:00-05:00[America/Chicago]", "by": "jo", "at": "2027-05-07T12:10:00-05:00[America/Chicago]" },
+    { "id": "jo-ranks", "person": "jo", "ranking": [["bed"], ["jazz"]], "by": "jo", "at": "2027-05-07T12:15:00-05:00[America/Chicago]" }
   ]
 }
