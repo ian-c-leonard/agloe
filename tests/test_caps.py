@@ -1213,7 +1213,8 @@ def test_a_group_with_nothing_to_choose_is_asked_about_no_order(
     """Six are LOCKed into the one tour, and the cap has room for four tickets.
 
     The report names each two of them who could find another right. Each plan takes one
-    question to the solver: nobody has an order to choose, and the tour has to happen.
+    question to the solver: nobody has an order to choose, and the tour has to happen. Asked
+    about each PERSON's order, it would take one more question for each of the six.
     """
     file = a_group_on_one_tour(6, "40 USD")
     found = compiler.check(file)
@@ -1225,7 +1226,7 @@ def test_a_group_with_nothing_to_choose_is_asked_about_no_order(
     solves.clear()
     monkeypatch.setattr(compiler._Search, "_only_order", lambda self, number: None)  # pyright: ignore[reportPrivateUsage, reportUnknownLambdaType, reportUnknownArgumentType]
     assert compiler.shown(file, reference.best_case(file)) is not None
-    assert len(solves) > 10
+    assert len(solves) == 7
     assert compiler.check(file) == found
 
 

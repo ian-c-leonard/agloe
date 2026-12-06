@@ -4294,36 +4294,102 @@ class _Search:
         }
 
         # Each PERSON in turn: the OPTION listed first that can come next, or nothing more.
-        ends = count  # the two ends of a path, as one point of its circuit
         orders: list[tuple[int, ...]] = []
         for number in range(len(file.persons)):
             only = self._only_order(number)
             if only is not None:
                 orders.append(only)
                 continue
-            follows = self.follows[number]
-            order: list[int] = []
-            here = ends
-            while True:
-                stop = self.nothing[number] if here == ends else follows[here, ends]
-                ahead = {
-                    index: follows[here, index]
-                    for index in range(count)
-                    if index not in order and (here, index) in follows
-                }
-                amount = sum(index * arc for index, arc in ahead.items()) - stop
-                found = self._least(amount, plain_first=True)
-                if found is None or found not in (-1, *ahead):
-                    raise AssertionError("a path the solver accepted has no next OPTION")
-                if found == -1:
-                    model.add(stop == 1)
-                    break
-                model.add(ahead[found] == 1)
-                order.append(found)
-                here = found
-            orders.append(tuple(order))
+            orders.append(self._first_order(number))
         attended = {index for order in orders for index in order}
         return self._who(orders), tuple(orders), None, None, None, frozenset(chosen - attended)
+
+    def _first_order(self, number: int) -> tuple[int, ...]:
+        """The OPTIONs this PERSON does, in order, as "Which ITINERARY is shown" puts them:
+        at each step the OPTION listed first that can come next, or nothing more, which comes
+        before any OPTION. The order is fixed in the model.
+
+        The answer before gives an order. The solver is asked once whether some order comes
+        before it: one that goes the same way for some steps and then takes an earlier OPTION
+        or stops. Where none does, that order is the first. Otherwise the answer is such an
+        order, and the question is asked again of it. Most often the answer before has the
+        first order already. On a test drive draft that shows a plan for each of 324 sets of
+        FACTs, the orders took 22 s this way, and 56 s with a question for each step.
+        """
+        model = self.model
+        follows = self.follows[number]
+        ends = len(self.file.options)
+
+        def stop_at(here: int) -> cp_model.IntVar:
+            return self.nothing[number] if here == ends else follows[here, ends]
+
+        while True:
+            answered = self.answered
+            if answered is None:
+                raise AssertionError("an order was asked for with no answer before it")
+            order: list[int] = []
+            here = ends
+            while not answered.boolean_value(stop_at(here)):
+                found = next(
+                    (
+                        after
+                        for (before, after), arc in follows.items()
+                        if before == here and after != ends and answered.boolean_value(arc)
+                    ),
+                    None,
+                )
+                if found is None:
+                    raise AssertionError("a path the solver accepted has no next OPTION")
+                order.append(found)
+                here = found
+            if not self._comes_before(number, order):
+                here = ends
+                for after in order:
+                    model.add(follows[here, after] == 1)
+                    here = after
+                model.add(stop_at(here) == 1)
+                return tuple(order)
+
+    def _comes_before(self, number: int, order: Sequence[int]) -> bool:
+        """Whether this PERSON can do OPTIONs in an order that comes before this one: a plain
+        question. An order comes before another where it goes the same way for some steps and
+        then takes an OPTION listed earlier, or stops. Where it can, that answer is the next
+        guess."""
+        model = self.model
+        follows = self.follows[number]
+        ends = len(self.file.options)
+        earlier: list[cp_model.IntVar] = []
+        so_far: cp_model.IntVar | None = None  # the order goes this way up to here
+        here = ends
+        for step, after in enumerate(order):
+            stop = self.nothing[number] if here == ends else follows[here, ends]
+            sooner = [
+                arc
+                for (before, other), arc in follows.items()
+                if before == here and other != ends and other < after and other not in order[:step]
+            ]
+            turns = model.new_bool_var(f"{number} turns off before step {step}")
+            _when(model.add_bool_or([stop, *sooner]), turns)
+            if so_far is not None:
+                model.add_implication(turns, so_far)
+            earlier.append(turns)
+            goes = model.new_bool_var(f"{number} goes the same way to step {step}")
+            model.add_implication(goes, follows[here, after])
+            if so_far is not None:
+                model.add_implication(goes, so_far)
+            so_far, here = goes, after
+        if not earlier:
+            return False
+        asked = model.add(sum(earlier) >= 1)
+        solver, status = self._solve(least=True)
+        domain = asked.proto.linear.domain  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        domain.clear()  # pyright: ignore[reportUnknownMemberType]
+        domain.extend([cp_model.INT_MIN, cp_model.INT_MAX])  # pyright: ignore[reportUnknownMemberType]
+        if status == cp_model.INFEASIBLE:
+            return False
+        answer = solver.response_proto.solution  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        self.guess, self.answered = list(cast(Iterable[int], answer)), solver
+        return True
 
     def best(
         self, amount: cp_model.LinearExprT, floor: int | None = None, probing: bool = True
@@ -4503,9 +4569,9 @@ class _Search:
         the least. With ``plain_first``, the solver is first asked the plain question whether
         the amount can be less. Where it cannot, that value is the least, with no search for a
         least value. ``first_in_file_order`` asks so: on a test drive draft that shows a plan
-        for each of 120 sets of FACTs, 2,330 of 2,450 of its questions had their least value
-        in the answer before, and the plain questions took 9.4 s where proving the least
-        values took 20.6 s. ``first_in_plan_order`` does not: its model holds a least total,
+        for each of 324 sets of FACTs, each of the 324 questions that had an answer before had
+        its least value there, and its questions took 10.2 s where proving the least values
+        took 11.9 s. ``first_in_plan_order`` does not: its model holds a least total,
         and there the plain questions took longer. On one call of a test drive they took
         36 s, and proving the least values 13 s.
 
