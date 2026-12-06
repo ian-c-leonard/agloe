@@ -176,8 +176,8 @@ export const KINDS_OF_TERMS = ["cancelling", "changing"];
 /**
  * What a report says that cancelling and changing cost at the time now, for each kind of
  * terms: the BOOKINGs by their ids, each with its `costs` (amounts, an empty list for
- * nothing, null where the FILE states none) and whether the seller accepts none (`refused`).
- * Only a report on a FILE that states the time now holds any. A list that is not of that
+ * nothing, null where the FILE states none), whether the seller accepts none (`refused`),
+ * and whether nobody knows yet which term holds (`unknown`). Only a report on a FILE that states the time now holds any. A list that is not of that
  * shape is none.
  */
 export function costsNowIn(report) {
@@ -189,7 +189,7 @@ export function costsNowIn(report) {
     KINDS_OF_TERMS.map((kind) => {
       const rows = stated[`${kind}_now`];
       const read = Array.isArray(rows) && rows.every(isRow) ? rows : [];
-      return [kind, new Map(read.map((row) => [row.booking, { costs: row.costs, refused: row.accepted === false }]))];
+      return [kind, new Map(read.map((row) => [row.booking, { costs: row.costs, refused: row.accepted === false, unknown: row.term_known === false }]))];
     }),
   );
 }

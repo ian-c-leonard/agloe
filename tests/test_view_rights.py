@@ -691,6 +691,12 @@ def test_every_example_says_what_holds_now_in_the_words_of_its_report() -> None:
         """What the card says for one row of the report, from the words of that row."""
         if value.startswith("the seller accepts no "):
             return f"The report says that {value} now."
+        if value.startswith("not known yet, since "):
+            why = value.removeprefix("not known yet, since ")
+            what = (
+                "what cancelling costs" if kind == "cancelling" else "what the fee for a change is"
+            )
+            return f"The report says that nobody knows yet {what} now, since {why}."
         if value == "the FILE does not say" and kind == "cancelling":
             return "The report says that the FILE does not say what cancelling costs now."
         if value == "the FILE does not say":
