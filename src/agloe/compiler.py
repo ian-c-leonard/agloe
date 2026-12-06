@@ -116,19 +116,22 @@ class DoesNotFit(Exception):
     """The numbers of a TRIP's model do not fit in the 64 bits the solver counts with."""
 
 
-def check(file: File) -> Report:
-    """The answer for this TRIP, with its evidence. The same Report as the reference checker's."""
-    *_, report = reports(file, ahead=False)
+def check(file: File, jobs: int = 1) -> Report:
+    """The answer for this TRIP, with its evidence. The same Report as the reference checker's.
+
+    ``jobs`` is how many processes the check may work in, as ``answers.reports`` says.
+    """
+    *_, report = reports(file, ahead=False, jobs=jobs)
     if not isinstance(report, Report):
         raise AssertionError("a check ended with no Report")
     return report
 
 
-def reports(file: File, ahead: bool = True) -> Iterator[Answer | Report]:
+def reports(file: File, ahead: bool = True, jobs: int = 1) -> Iterator[Answer | Report]:
     """The answer as soon as it is proved, and then the Report that ``check`` gives.
 
     The series is the reference checker's: ``answers.reports`` says when each answer is
-    proved, and what ``ahead`` is for.
+    proved, what ``ahead`` is for, and how the check works in ``jobs`` processes.
 
     Where the numbers of a FILE do not fit the solver, the reference checker starts over. Both
     are exact, so its answer is the one the solver proved. What was given before is not given
@@ -136,20 +139,21 @@ def reports(file: File, ahead: bool = True) -> Iterator[Answer | Report]:
     """
     given: list[Answer | Report] = []
     try:
-        asked = _Asked()
+        asking = _Asking()
         for report in answers.reports(
             file,
             shown,
-            lambda left, world: works(left, world, asked),
-            lambda left: can_work(left, asked),
+            asking.works,
+            asking.can_work,
             ahead,
             longest_run=_LONGEST_RUN,
-            again=lambda left, world: _works_again(left, world, asked),
+            again=asking.again,
+            jobs=jobs,
         ):
             given.append(report)
             yield report
     except DoesNotFit:
-        rest = answers.reports(file, ahead=ahead)
+        rest = answers.reports(file, ahead=ahead, jobs=jobs)
         for said in given:
             if next(rest) != said:
                 raise AssertionError("the solver proved an answer that the rules refuse") from None
@@ -1727,6 +1731,40 @@ def _have_to_take(
     return have_to
 
 
+class _Asking:
+    """The solver's search, as ``answers.reports`` asks it, with what the check learns as it
+    goes: ``_Asked``.
+
+    It can be sent to another process, where a check works in several. It takes along the
+    choices kept so far. What the solver answers there stays in that process: each search sent
+    there learns from those sent before it, for as long as the process lasts, which is as long
+    as the check. That saves work, and no answer turns on it.
+    """
+
+    def __init__(self) -> None:
+        self.asked = _Asked()
+
+    def __getstate__(self) -> dict[str, object]:
+        return {"among": self.asked.among, "kept": self.asked.kept}
+
+    def __setstate__(self, state: dict[str, object]) -> None:
+        self.asked = _ASKED_HERE
+        among = cast("tuple[tuple[str, ...], tuple[str, ...]]", state["among"])
+        self.asked.take(among, cast("list[tuple[_Choice, _Ways]]", state["kept"]))
+
+    def works(self, file: File, world: World) -> bool:
+        """``works``, with what this check has learned."""
+        return works(file, world, self.asked)
+
+    def can_work(self, remaining: Remaining) -> bool:
+        """``can_work``, with what this check has learned."""
+        return can_work(remaining, self.asked)
+
+    def again(self, file: File, world: World) -> bool:
+        """``_works_again``, with what this check has learned."""
+        return _works_again(file, world, self.asked)
+
+
 class _Asked:
     """What one check has learned, so as to ask the solver less.
 
@@ -1772,6 +1810,16 @@ class _Asked:
                 return True
         return False
 
+    def take(
+        self, among: tuple[tuple[str, ...], tuple[str, ...]], kept: list[tuple[_Choice, _Ways]]
+    ) -> None:
+        """Take choices that another search kept, ahead of those kept here."""
+        if not kept:
+            return
+        if among != self.among:
+            self.among, self.kept = among, []
+        self.kept = [*kept, *(each for each in self.kept if each not in kept)][:_MOST_KEPT]
+
     def keep(self, file: File, world: World, choice: _Choice) -> None:
         """Keep a choice that works by the rules in this world, ahead of those kept before."""
         among = _among(file)
@@ -1790,6 +1838,10 @@ type _Ways = tuple[frozenset[tuple[str, str]] | None, int, Mapping[str, tuple[in
 # A choice of the solver that the rules accepted, with the WAYs of the FILE and of the world
 # it was accepted in.
 type _Accepted = tuple[_Choice, tuple[Way, ...], _Ways]
+
+
+_ASKED_HERE = _Asked()
+"""What searches sent to this process learn, where a check works in several: ``_Asking``."""
 
 
 def _ways(world: World) -> _Ways:

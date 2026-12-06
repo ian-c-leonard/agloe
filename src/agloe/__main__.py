@@ -4,4 +4,6 @@ import sys
 
 from agloe.cli import main
 
-sys.exit(main())
+# A check that works in several processes starts them from here, and they must not run it.
+if __name__ == "__main__":
+    sys.exit(main())

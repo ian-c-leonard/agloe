@@ -24,3 +24,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0018](0018-a-later-statement-outranks-an-earlier-one.md) | A later statement outranks an earlier one | Accepted |
 | [0019](0019-an-offer-can-say-when-it-goes-on-sale.md) | An OFFER can say when it goes on sale | Accepted |
 | [0020](0020-a-report-is-written-shorter-only-where-it-says-the-same.md) | A report is written shorter only where it says the same | Accepted |
+| [0021](0021-a-check-can-work-in-several-processes.md) | A check can work in several processes | Accepted |

@@ -86,6 +86,15 @@ def test_a_file_that_breaks_the_format_is_refused() -> None:
     assert result.structured_content == {"refused": ["/places/0: 'name' is a required property"]}
 
 
+def test_a_check_in_several_processes_gives_the_same() -> None:
+    path = EXAMPLES / "a-must" / "depends-on-two-menus.json"
+    result = call("check", {"path": str(path), "jobs": 2})
+    assert not result.is_error
+    assert result.structured_content == json.loads(beside(path, ".expected.json").read_text())
+    refused = call("check", {"path": str(path), "jobs": 0})
+    assert refused.is_error
+
+
 @pytest.mark.parametrize("arguments", [{}, {"file": {}, "path": "trip.json"}])
 def test_a_check_takes_the_text_or_the_path(arguments: dict[str, Any]) -> None:
     result = call("check", arguments)
