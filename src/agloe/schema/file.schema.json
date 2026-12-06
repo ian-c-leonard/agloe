@@ -909,6 +909,10 @@
               "description": "When the OFFER expires: its places can be bought before this time, and no longer at it. Left out: nobody has said when it expires.",
               "$ref": "#/$defs/time"
             },
+            "opens": {
+              "description": "When the OFFER goes on sale: its places can be bought from this time, and not before it. It is before the time the OFFER expires. Left out: its places can be bought already.",
+              "$ref": "#/$defs/time"
+            },
             "cancelling": {
               "description": "What cancelling a place costs once it is bought: terms in the order of time, as a BOOKING states them. Each term holds from its time until the time of the next. A first term without a time holds from when the place is bought.",
               "type": "array",

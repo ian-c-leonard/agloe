@@ -640,7 +640,8 @@ class Offer:
     part. An OFFER for one OPTION that names ``objects`` is for them: each place is a right
     that covers any one of those OBJECTs, and no PERSON takes it. ``expires`` is when it
     expires: its places can be bought before that time, and no longer at it. None: nobody has
-    said when it expires.
+    said when it expires. ``opens`` is when it goes on sale: its places can be bought from that
+    time, and not before it. None: they can be bought already. It changes no answer.
 
     ``holds`` is how many PERSONs one place of an OFFER for PERSONs holds: a room for two.
     Each PERSON who shares a place has a right from it, and ``price`` is for the place. The
@@ -660,6 +661,7 @@ class Offer:
     holds: int = 1
     cancelling: tuple[Term, ...] = ()
     changing: tuple[Term, ...] = ()
+    opens: int | None = None
 
     def terms(self, kind: str) -> tuple[Term, ...]:
         """Its terms of one kind, "cancelling" or "changing", in the order of time."""
@@ -2816,6 +2818,10 @@ def load(document: object) -> File:
             price = next(iter(quoted), None)
             until = fact["offer"].get("expires")
             expires = None if until is None else when(where, until)
+            since = fact["offer"].get("opens")
+            opens = None if since is None else when(where, since)
+            if opens is not None and expires is not None and opens >= expires:
+                problems.append(f"{where}: the OFFER goes on sale only once it has expired")
             holds = int(fact["offer"].get("holds", 1))
             if named and "holds" in fact["offer"]:
                 problems.append(
@@ -2827,7 +2833,9 @@ def load(document: object) -> File:
                 terms_stated(f"{where}/offer/cancelling", fact["offer"].get("cancelling", ())),
                 terms_stated(f"{where}/offer/changing", fact["offer"].get("changing", ())),
             )
-            facts.append(Offer(fact["id"], sold, on_offer, price, named, expires, holds, *terms))
+            facts.append(
+                Offer(fact["id"], sold, on_offer, price, named, expires, holds, *terms, opens)
+            )
             continue
         if "has" in fact:
             known(where, fact["person"], "PERSON", person_ids)

@@ -27,6 +27,7 @@ from agloe.answers import (
     Deadline,
     Expiry,
     Missing,
+    Opening,
     Plan,
     Report,
     Supposed,
@@ -38,6 +39,7 @@ from agloe.answers import (
     not_accepted_at_any_time,
     not_accepted_now,
     one_each,
+    openings,
     right_needed,
     with_no_expiry,
     with_no_terms,
@@ -1582,6 +1584,8 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
         f" starts. {_change_in_words(each)}"
         if isinstance(each, Deadline)
         else f"  {clock.moment(each.at)}: {_expiry_in_words(file, offers[each.offer])}"
+        if isinstance(each, Expiry)
+        else f"  {clock.moment(each.at)}: {_opening_in_words(file, offers[each.offer])}"
         for each in every_deadline(file)
     ]
     zone = f"(times in {file.zone})"
@@ -1608,7 +1612,7 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
         stated = any(costs_now(file, kind) for kind in KINDS_OF_TERMS)
         if rows:
             lines += ["", "DEADLINEs after that time, earliest first:", *rows]
-        elif stated or file.dated_offers():
+        elif stated or file.dated_offers() or _going_on_sale(file):
             lines += ["", "No DEADLINE comes after that time."]
         for kind in KINDS_OF_TERMS:
             costs = costs_now(file, kind)
@@ -1651,12 +1655,17 @@ def _states_terms(file: File) -> bool:
     """Whether a report of this FILE has a last part: the time now, DEADLINEs, terms.
 
     It has one where the FILE states the time now, terms for cancelling a BOOKING or for
-    changing it, or when an OFFER expires.
+    changing it, when an OFFER expires, or when an OFFER goes on sale.
     """
     stated = any(
         isinstance(fact, Booking) and (fact.cancelling or fact.changing) for fact in file.facts
     )
-    return file.now() is not None or stated or bool(file.dated_offers())
+    return file.now() is not None or stated or bool(file.dated_offers()) or _going_on_sale(file)
+
+
+def _going_on_sale(file: File) -> bool:
+    """Whether an OFFER of the FILE states when it goes on sale."""
+    return any(isinstance(fact, Offer) and fact.opens is not None for fact in file.facts)
 
 
 def _with_expired(file: File, offers: Sequence[str]) -> list[str]:
@@ -1673,6 +1682,17 @@ def _expiry_in_words(file: File, offer: Offer) -> str:
 
     Nothing is added up: nobody loses the price of every place by waiting.
     """
+    return _sale_in_words(file, offer, "expires", "ends")
+
+
+def _opening_in_words(file: File, offer: Offer) -> str:
+    """What begins when an OFFER goes on sale: the chance to buy its places, at its price."""
+    return _sale_in_words(file, offer, "goes on sale", "begins")
+
+
+def _sale_in_words(file: File, offer: Offer, does: str, chance: str) -> str:
+    """The line of a DEADLINE of an OFFER: what it ``does``, and that the chance to buy its
+    places, at its price, ends or begins."""
     one = offer.places == 1
     places = "1 place" if one else f"up to {offer.places} places"
     if offer.price is None:
@@ -1681,10 +1701,10 @@ def _expiry_in_words(file: File, offer: Offer) -> str:
         price = " at no cost"
     else:
         price = f" at {offer.price}{'' if one else ' each'}"
-    ends = f"The chance to buy {places}{price} ends."
+    said = f"The chance to buy {places}{price} {chance}."
     if offer.price is None:
-        ends += f" The FILE does not state {'its' if one else 'their'} price."
-    return f"{offer.id}, the OFFER for {_booked(file, offer)}, expires. {ends}"
+        said += f" The FILE does not state {'its' if one else 'their'} price."
+    return f"{offer.id}, the OFFER for {_booked(file, offer)}, {does}. {said}"
 
 
 @dataclass(frozen=True)
@@ -1830,7 +1850,7 @@ def _terms_as_json(file: File) -> dict[str, object]:
             **({"accepted_from_then": False} if each.refused_after else {}),
         }
         if isinstance(each, Deadline)
-        else _expiry_as_json(file, each, offers[each.offer])
+        else _sale_as_json(file, each, offers[each.offer])
         for each in every_deadline(file)
     ]
     for kind in KINDS_OF_TERMS:
@@ -1867,14 +1887,15 @@ def _terms_as_json(file: File) -> dict[str, object]:
     return out
 
 
-def _expiry_as_json(file: File, found: Expiry, offer: Offer) -> dict[str, object]:
-    """One expiry for the report as JSON: the OFFER, its places and its price.
+def _sale_as_json(file: File, found: Expiry | Opening, offer: Offer) -> dict[str, object]:
+    """When an OFFER expires or goes on sale, for the report as JSON: the OFFER, its places
+    and its price.
 
     The price is None where the FILE states none.
     """
     return {
         "at": written(found.at, file.zone),
-        "kind": "expiry",
+        "kind": "expiry" if isinstance(found, Expiry) else "opening",
         "offer": offer.id,
         "options": _in_file_order(file, offer),
         "places": offer.places,
@@ -2264,12 +2285,16 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
     shown = _names([*file.persons, *file.objects], "and")
     expiries = {each.id: each.expires for each in file.dated_offers()}
     offers = {fact.id: fact for fact in file.facts if isinstance(fact, Offer)}
+    # An OFFER that goes on sale after the time now, or where nobody knows the time now.
+    later = {each.offer: each.at for each in openings(file)}
     for (option, offer, budget, shared, only_if_needed), covers in _to_buy(file, report).items():
         # A place of an OFFER for several OPTIONs gives a right to each of them.
         others = [each for each in _in_file_order(file, offers[offer]) if each != option]
-        # A place of an OFFER that states when it expires has to be bought before then.
-        expires = expiries.get(offer or "")
-        by_when = "" if expires is None else f", before {clock.moment(expires)}"
+        # A place of an OFFER that states when it expires has to be bought before then, and
+        # one of an OFFER that goes on sale later can be bought from then.
+        expires, opens = expiries.get(offer or ""), later.get(offer or "")
+        by_when = "" if opens is None else f", on sale from {clock.moment(opens)}"
+        by_when += "" if expires is None else f", before {clock.moment(expires)}"
         buyers = [cover.person for cover in covers if cover.person is not None]
         covered = [cover.object for cover in covers if cover.object is not None]
         one = len(covers) == 1
@@ -2871,6 +2896,12 @@ def _record(file: File, clock: Clock, record: str) -> str:
             if file.now() is None and not gone:
                 can = "can be bought"
             bought = f"that {can} until {clock.moment(found.expires)}"
+        # An OFFER that goes on sale after the time now, or where nobody knows the time now,
+        # says from when its places can be bought.
+        now = file.now()
+        if found.opens is not None and (now is None or now.at < found.opens) and not gone:
+            until = "" if found.expires is None else f" until {clock.moment(found.expires)}"
+            bought = f"that can be bought from {clock.moment(found.opens)}{until}"
         if found.objects:
             # Each place covers one of the OBJECTs it names. They are named as a BOOKING
             # names them: no PERSON shows the same name.
