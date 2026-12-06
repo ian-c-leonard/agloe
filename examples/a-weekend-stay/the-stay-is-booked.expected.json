@@ -46,7 +46,8 @@
         "amount": "300.00",
         "currency": "USD",
         "budget": "alex-card",
-        "by": null
+        "by": null,
+        "outside_budgets": false
       }
     ],
     "not_stated": [],

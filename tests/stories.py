@@ -259,6 +259,11 @@ def needs_right(option: str) -> Document:
     return {"id": f"{option}-needs-right", "option": option, "needs_right": True}
 
 
+OUTSIDE = "<none of the FILE's BUDGETs>"
+"""Where a payment of ``booking`` came from, where it says that it came from none of the
+FILE's BUDGETs."""
+
+
 def booking(
     option: str,
     *persons: str,
@@ -266,33 +271,37 @@ def booking(
     paid: str | None = None,
     budget: str | None = None,
     by: str | None = None,
-    payments: Sequence[tuple[str, str | None]] = (),
+    payments: Sequence[tuple[str | None, str | None]] = (),
     also: Sequence[str] = (),
 ) -> Document:
     """A BOOKING for an OPTION that covers these PERSONs, and for the OPTIONs in ``also`` too.
 
     ``paid`` is what it paid, such as "32.00 USD", ``budget`` the BUDGET the money came from
     and ``by`` the PERSON who paid. ``payments`` are its parts where it paid in parts instead:
-    each an amount and the BUDGET it came from, or None.
+    each an amount and the BUDGET it came from, or None. A ``budget`` of ``OUTSIDE`` says
+    that the money came from none of the FILE's BUDGETs: then the amount can be None, and
+    with ``budget`` it is a payment even where ``paid`` is None.
     """
-    covers: Document = {"options": [option, *also], "covers": list(persons)}
-    if paid is not None:
-        amount, currency = paid.split()
-        payment: Document = {"amount": amount, "currency": currency}
-        if budget is not None:
-            payment["budget"] = budget
-        if by is not None:
-            payment["by"] = by
-        covers["paid"] = [payment]
-    if payments:
-        parts: list[Document] = []
-        for written, source in payments:
+
+    def payment(written: str | None, source: str | None) -> Document:
+        part: Document = {}
+        if written is not None:
             amount, currency = written.split()
-            part: Document = {"amount": amount, "currency": currency}
-            if source is not None:
-                part["budget"] = source
-            parts.append(part)
-        covers["paid"] = parts
+            part = {"amount": amount, "currency": currency}
+        if source == OUTSIDE:
+            part["outside_budgets"] = True
+        elif source is not None:
+            part["budget"] = source
+        return part
+
+    covers: Document = {"options": [option, *also], "covers": list(persons)}
+    if paid is not None or budget == OUTSIDE:
+        stated = payment(paid, budget)
+        if by is not None:
+            stated["by"] = by
+        covers["paid"] = [stated]
+    if payments:
+        covers["paid"] = [payment(written, source) for written, source in payments]
     return {"id": id or f"{option}-booking", "booking": covers}
 
 

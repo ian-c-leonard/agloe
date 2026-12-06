@@ -90,14 +90,16 @@
         "amount": "32.00",
         "currency": "USD",
         "budget": null,
-        "by": "alex"
+        "by": "alex",
+        "outside_budgets": false
       },
       {
         "booking": "sam-skydeck-ticket",
         "amount": "32.00",
         "currency": "USD",
         "budget": null,
-        "by": "sam"
+        "by": "sam",
+        "outside_budgets": false
       }
     ],
     "not_stated": [],

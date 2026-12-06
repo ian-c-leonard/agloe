@@ -28,11 +28,23 @@ class Money(TypedDict):
     currency: Currency
 
 
-class Payment(TypedDict):
+class Payment1(TypedDict):
     amount: Amount
-    currency: Currency
+    currency: NotRequired[Currency]
     budget: NotRequired[Id]
+    outside_budgets: NotRequired[Literal[True]]
     by: NotRequired[Id]
+
+
+class Payment2(TypedDict):
+    amount: NotRequired[Amount]
+    currency: NotRequired[Currency]
+    budget: NotRequired[Id]
+    outside_budgets: Literal[True]
+    by: NotRequired[Id]
+
+
+type Payment = Payment1 | Payment2
 
 
 class Budget(TypedDict):

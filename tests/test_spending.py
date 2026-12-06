@@ -21,6 +21,7 @@ from agloe.optimizer import (
 )
 from agloe.reference import spent, worst_case
 from tests.stories import (
+    OUTSIDE,
     Document,
     booking,
     budget,
@@ -166,6 +167,15 @@ def test_every_booking_counts_and_a_price_in_another_currency_does_not() -> None
     unknown = a_tour(booking("tour", "sam"), satisfies("tour", "tour-it"), wants=wants)
     assert plans_that_work(unknown)[0][2] == (None,)
     assert compiler.rank(unknown) == rank(unknown)
+    # A payment from none of the FILE's BUDGETs counts like any other where it states its
+    # amount. Where it states none, nobody knows what is spent.
+    own = booking("tour", "sam", paid="12.00 USD", budget=OUTSIDE)
+    paid_own = a_tour(own, *rides, satisfies("tour", "tour-it"), wants=wants)
+    assert plans_that_work(paid_own)[0][2] == (12 * DOLLAR,)
+    hidden = booking("tour", "sam", budget=OUTSIDE)
+    hidden_own = a_tour(hidden, satisfies("tour", "tour-it"), wants=wants)
+    assert plans_that_work(hidden_own)[0][2] == (None,)
+    assert compiler.rank(hidden_own) == rank(hidden_own)
 
 
 def test_a_want_that_names_another_counts_only_what_is_bought_for_it() -> None:
@@ -366,7 +376,8 @@ def a_trip_with_prices(rng: Random) -> File:
         if rng.random() < 0.2:
             paid = rng.choice([None, "15.00 USD", "40.00 USD"])
             covered = rng.sample(persons, 1)
-            facts.append(booking(id, *covered, id=f"{id}-booked", paid=paid, budget="money"))
+            source = rng.choice(["money", OUTSIDE])
+            facts.append(booking(id, *covered, id=f"{id}-booked", paid=paid, budget=source))
         if rng.random() < 0.3:
             decisions.append(lock(id, *rng.sample(persons, 1)))
     for id in ids:

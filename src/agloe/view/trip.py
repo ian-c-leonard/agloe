@@ -265,7 +265,13 @@ _BOOKING: _Shape = {
 _BOOKED: _Shape = {"option": str, "name": str}
 _TERMS: _Shape = {"cancelling": list, "changing": list}
 _TERM: _Shape = {"since": (str, _NONE), "costs": (list, _NONE), "refused": bool}
-_PAID: _Shape = {"amount": str, "currency": str, "budget": (str, _NONE), "by": (str, _NONE)}
+_PAID: _Shape = {
+    "amount": (str, _NONE),
+    "currency": (str, _NONE),
+    "budget": (str, _NONE),
+    "by": (str, _NONE),
+    "outside_budgets": bool,
+}
 _BUDGET: _Shape = {
     "id": str,
     "name": str,
@@ -798,12 +804,23 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
                             each: holders[each] for each in (*booking.covers, *booking.objects)
                         },
                         # Each of its payments, in the order of the FILE, with the BUDGET that
-                        # the money came from and the PERSON who paid, where it names them.
-                        # None: the BOOKING states no payment.
+                        # the money came from and the PERSON who paid, where it names them,
+                        # and whether the money came from none of the FILE's BUDGETs. The
+                        # amount and its currency are None where the FILE does not state
+                        # them. None: the BOOKING states no payment.
                         "paid": None
                         if booking.paid is None
                         else [
-                            {**_money(part.money), "budget": part.budget, "by": part.by}
+                            {
+                                **(
+                                    {"amount": None, "currency": None}
+                                    if part.money is None
+                                    else _money(part.money)
+                                ),
+                                "budget": part.budget,
+                                "by": part.by,
+                                "outside_budgets": part.outside,
+                            }
                             for part in booking.paid
                         ],
                         # Its terms for cancelling and for changing, each kind in the order
@@ -1832,7 +1849,8 @@ def _are_payments(paid: object, persons: frozenset[str], budgets: frozenset[str]
     """Whether this is what a BOOKING paid, or None where it states no payment.
 
     One payment at least. Each is an amount of money, with a BUDGET of the TRIP or none, and a
-    PERSON of the TRIP or none.
+    PERSON of the TRIP or none. A payment from none of the FILE's BUDGETs names no BUDGET, and
+    can have no amount and no currency.
     """
     if paid is None:
         return True
@@ -1843,9 +1861,12 @@ def _are_payments(paid: object, persons: frozenset[str], budgets: frozenset[str]
         if not _fits(part, _PAID):
             return False
         said = cast("dict[str, object]", part)
+        outside = said["outside_budgets"] is True
+        money = {"amount": said["amount"], "currency": said["currency"]}
+        unstated = said["amount"] is None and said["currency"] is None
         if not (
-            _is_money({"amount": said["amount"], "currency": said["currency"]})
-            and (said["budget"] is None or said["budget"] in budgets)
+            (_is_money(money) or (outside and unstated))
+            and (said["budget"] is None or (said["budget"] in budgets and not outside))
             and (said["by"] is None or said["by"] in persons)
         ):
             return False

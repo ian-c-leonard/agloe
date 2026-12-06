@@ -267,9 +267,7 @@ def as_json(file: File, report: Report) -> dict[str, object]:
                 "paid": [
                     {
                         "booking": fact.id,
-                        **(_money_as_json(part.money) or {}),
-                        "budget": part.budget,
-                        "by": part.by,
+                        **_payment_as_json(part),
                     }
                     for fact in file.facts
                     if isinstance(fact, Booking)
@@ -341,9 +339,7 @@ def as_json(file: File, report: Report) -> dict[str, object]:
         out["payments"] = [
             {
                 "booking": fact.id,
-                **(_money_as_json(part.money) or {}),
-                "budget": part.budget,
-                "by": part.by,
+                **_payment_as_json(part),
             }
             for fact in file.facts
             if isinstance(fact, Booking) and fact.id in report.conflict
@@ -542,7 +538,7 @@ def _money(file: File, report: Report) -> dict[str, _Sums] | None:
         if isinstance(fact, Booking) and fact.paid is not None:
             stated = True
             for part in fact.paid:
-                if part.money.amount:
+                if part.money is not None and part.money.amount:
                     money.setdefault(part.money.currency, _Sums()).paid.append(part.money.amount)
     bought = one_each(
         cover
@@ -705,6 +701,18 @@ def _where_as_json(where: Where) -> dict[str, str | None]:
 
 def _money_as_json(price: Money | None) -> dict[str, str] | None:
     return None if price is None else {"amount": str(price.amount), "currency": price.currency}
+
+
+def _payment_as_json(part: Payment) -> dict[str, object]:
+    """One payment of a BOOKING: its amount and currency, null where the FILE does not state
+    them, the BUDGET and the PERSON who paid, null where it names none, and whether the money
+    came from none of the FILE's BUDGETs."""
+    return {
+        **(_money_as_json(part.money) or {"amount": None, "currency": None}),
+        "budget": part.budget,
+        "by": part.by,
+        "outside_budgets": part.outside,
+    }
 
 
 def _broken_as_json(file: File, report: Report, found: Broken) -> dict[str, object]:
@@ -2614,7 +2622,10 @@ def _wanted(file: File, needed: Missing, alone: bool) -> str:
         unnamed = [
             f"the {part.money}"
             for part in booking.paid
-            if part.budget is None and part.money.amount and part.money.currency in capped
+            if part.unknown_source
+            and part.money is not None
+            and part.money.amount
+            and part.money.currency in capped
         ]
         which = "which BUDGET" if len(unnamed) == 1 else "which BUDGETs"
         return _OwnWords(f"the FILE states {which} {_listed(unnamed)} of {booking.id} came from")
@@ -3074,11 +3085,16 @@ def _paid(paid: Payment, people: dict[str, str], pots: dict[str, str]) -> str:
     ``people`` and ``pots`` are the names to show for the PERSONs and the BUDGETs. Commas
     keep the parts apart, and a name that holds a comma is shown in quotes.
     """
-    parts = [str(paid.money) if paid.money.amount else "nothing"]
+    if paid.money is None:
+        parts = ["an amount that the FILE does not state"]
+    else:
+        parts = [str(paid.money) if paid.money.amount else "nothing"]
     if paid.by is not None:
         parts.append(f"paid by {people[paid.by]}")
     if paid.budget is not None:
         parts.append(f"from {pots[paid.budget]}")
+    if paid.outside:
+        parts.append("from none of the FILE's BUDGETs")
     return ", ".join(parts)
 
 

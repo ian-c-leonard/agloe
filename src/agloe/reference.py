@@ -1084,6 +1084,9 @@ def _world(
                 no_bound = no_bound or not charged_nothing
                 continue
             for part in fact.paid:
+                # Money from none of the FILE's BUDGETs charged no cap.
+                if part.outside or part.money is None:
+                    continue
                 if part.budget is not None:
                     key = (part.budget, part.money.currency)
                     if key in stated:
@@ -2016,10 +2019,16 @@ def in_scope(world: World, spends: Spends, options: Iterable[str]) -> bool:
 
 def payments(spends: Spends, booking: Booking) -> int | None:
     """What a BOOKING paid in the currency of a WANT to spend less, in ten-thousandths. None:
-    it states no payment."""
+    it states no payment, or a payment with no amount."""
     if booking.paid is None:
         return None
-    return sum(part.money.units for part in booking.paid if part.money.currency == spends.currency)
+    total = 0
+    for part in booking.paid:
+        if part.money is None:
+            return None
+        if part.money.currency == spends.currency:
+            total += part.money.units
+    return total
 
 
 def booked(file: File, world: World, spends: Spends) -> int | None:

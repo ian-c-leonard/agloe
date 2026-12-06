@@ -548,12 +548,20 @@ class Payment:
     """One payment of a BOOKING: its whole price, or one of the parts that add up to it.
 
     ``budget`` is the BUDGET the money came from, and ``by`` the PERSON who paid. None: nobody
-    knows.
+    knows. ``outside`` says that the money came from none of the FILE's BUDGETs: then it has
+    no ``budget``, and ``money`` can be None, where the FILE does not state the amount. Any
+    other payment states its amount.
     """
 
-    money: Money
+    money: Money | None
     budget: str | None = None
     by: str | None = None
+    outside: bool = False
+
+    @property
+    def unknown_source(self) -> bool:
+        """Whether nobody knows which BUDGET the money came from: one of the FILE or none."""
+        return self.budget is None and not self.outside
 
 
 @dataclass(frozen=True)
@@ -605,15 +613,16 @@ class Booking:
         return sum(
             part.money.units
             for part in self.paid or ()
-            if part.budget == budget and part.money.currency == currency
+            if part.budget == budget and part.money is not None and part.money.currency == currency
         )
 
     def unnamed(self, currency: str) -> int:
-        """What its payments that name no BUDGET paid in this currency, in ten-thousandths."""
+        """What its payments whose BUDGET nobody knows paid in this currency, in
+        ten-thousandths. A payment from none of the FILE's BUDGETs is not one of them."""
         return sum(
             part.money.units
             for part in self.paid or ()
-            if part.budget is None and part.money.currency == currency
+            if part.unknown_source and part.money is not None and part.money.currency == currency
         )
 
     def terms(self, kind: str) -> tuple[Term, ...]:
@@ -1332,7 +1341,7 @@ class File:
         """Whether a cap could turn on what this BOOKING charged, and the FILE does not say.
 
         That is a BOOKING with no stated payment, in a FILE with a cap. It is also a payment
-        above nothing that names no BUDGET, in a currency that some cap is in.
+        above nothing whose BUDGET nobody knows, in a currency that some cap is in.
         """
         if not self.caps:
             return False
@@ -2756,14 +2765,23 @@ def load(document: object) -> File:
             if "paid" in agreed:
                 parts: list[Payment] = []
                 for receipt in agreed["paid"]:
-                    money = Money(Decimal(receipt["amount"]), receipt["currency"])
+                    money = None
+                    # The schema holds the amount and its currency together, or neither.
+                    if "amount" in receipt and "currency" in receipt:
+                        money = Money(Decimal(receipt["amount"]), receipt["currency"])
                     source, payer = receipt.get("budget"), receipt.get("by")
                     listed = source is not None and known(where, source, "BUDGET", budget_ids)
-                    if source is not None and listed and money.currency not in held[source]:
+                    if (
+                        source is not None
+                        and listed
+                        and money is not None
+                        and money.currency not in held[source]
+                    ):
                         problems.append(f"{where}: {source} holds no {money.currency}")
                     if payer is not None:
                         known(where, payer, "PERSON", person_ids)
-                    parts.append(Payment(money, source, payer))
+                    outside = receipt.get("outside_budgets", False)
+                    parts.append(Payment(money, source, payer, outside))
                 paid = tuple(parts)
             facts.append(
                 Booking(
@@ -3361,6 +3379,18 @@ def _message(error: ValidationError, shapes: dict[str, dict[str, object]]) -> st
             "a WANT for each day is one that an OPTION can deliver: it asks nothing of the"
             " whole ITINERARY"
         )
+    if error.validator == "not" and error.validator_value == {
+        "required": ["budget", "outside_budgets"]
+    }:
+        return (
+            "a payment names the BUDGET it came from, or says that it came from none of the"
+            " FILE's BUDGETs, not both"
+        )
+    if error.validator == "anyOf" and error.validator_value == [
+        {"required": ["amount"]},
+        {"required": ["outside_budgets"]},
+    ]:
+        return "a payment states its amount, unless it came from none of the FILE's BUDGETs"
     if error.validator == "pattern":
         for shape in shapes.values():
             if shape.get("pattern") == error.validator_value:
