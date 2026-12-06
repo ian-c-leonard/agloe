@@ -840,13 +840,14 @@ class _Ranking:
     def take(self, worked: Mapping[optimizer.Plan, _Accepted]) -> None:
         """Count among the plans that work each of these that the rules accept for this
         FILE: with the same PERSONs in the same OPTIONs, in the same orders, with the WANTs
-        it keeps as musts. Where the FILE and the world have the same WAYs as where it was
+        it keeps as musts, and spending no more than it spends in the scope of each WANT to
+        spend less. Where the FILE and the world have the same WAYs as where it was
         accepted, the WAYs the solver chose are tried first. Then any WAYs are."""
         ways, theirs = self.file.ways, _ways(self.world)
         for plan, (choice, listed, taken) in worked.items():
             if plan in self.working:
                 continue
-            file = optimizer.keeping(self.file, plan[1])
+            file = optimizer.spending(optimizer.keeping(self.file, plan[1]), plan[2])
             who, orders, by, falls, in_order, empty = choice
             found = None
             if by is not None and (listed, taken) == (ways, theirs):
