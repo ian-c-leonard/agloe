@@ -2583,9 +2583,13 @@ def the_solver_gives_up_after(monkeypatch: pytest.MonkeyPatch, conflicts: int) -
     its_own = compiler._solver  # pyright: ignore[reportPrivateUsage]
 
     def capped(
-        relax: bool = True, least: bool = False, cuts: bool = True, probing: bool = True
+        relax: bool = True,
+        least: bool = False,
+        cuts: bool = True,
+        probing: bool = True,
+        listed_first: bool = False,
     ) -> cp_model.CpSolver:
-        solver = its_own(relax, least, cuts, probing)
+        solver = its_own(relax, least, cuts, probing, listed_first)
         solver.parameters.max_number_of_conflicts = conflicts
         return solver
 
