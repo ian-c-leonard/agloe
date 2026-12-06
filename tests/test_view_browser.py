@@ -3092,6 +3092,17 @@ def test_the_page_sends_nothing_until_it_knows_who_is_deciding(
         assert deciding.input_value() == "sam"
 
 
+def test_the_one_person_of_a_trip_is_the_one_deciding(chromium: Browser, tmp_path: Path) -> None:
+    """Where the FILE has one PERSON, the page has them chosen as soon as it says "Editing"."""
+    content = json.loads((EXAMPLES / "a-cheap-flight" / "a-fare-nobody-knows.json").read_text())
+    with opened(chromium, written(tmp_path, content)) as page:
+        page.locator("#report .row").first.wait_for()
+        page.get_by_label("Editing").check()
+        deciding = page.get_by_label("Deciding")
+        assert deciding.locator("option").all_text_contents() == ["Who is deciding?", "Sam"]
+        assert deciding.input_value() == "sam"
+
+
 def test_a_person_adds_a_lock_on_the_page_and_takes_it_back(
     chromium: Browser, tmp_path: Path
 ) -> None:
