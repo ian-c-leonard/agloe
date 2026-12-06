@@ -118,6 +118,17 @@ class Sharing(TypedDict):
     shares_with: list[Id]
 
 
+class Spends(TypedDict):
+    currency: Currency
+    on: NotRequired[Id]
+    fine: NotRequired[Amount]
+    too_much: NotRequired[Amount]
+
+
+class Spending(TypedDict):
+    spends: Spends
+
+
 class Limit(TypedDict):
     times: int
     of: Id
@@ -543,7 +554,7 @@ class Want(TypedDict):
     id: Id
     name: Name
     each_day: NotRequired[EachDay]
-    itinerary: NotRequired[Ending | Limiting | Sharing]
+    itinerary: NotRequired[Ending | Limiting | Sharing | Spending]
     holders: list[Holder]
 
 
