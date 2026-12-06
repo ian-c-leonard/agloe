@@ -187,7 +187,8 @@ class Ranked:
     ``no_wants_yet`` names each PERSON who holds no WANT at all. Neither holds what
     ``gone_ahead`` lists: what a DECISION goes ahead without. ``set_aside`` gives each
     PERSON whose rankings and choices do not fit together, with those that the OPTIMIZER sets
-    aside, as ``set_aside`` gives them. ``report`` is the COMPILER's report
+    aside, as ``set_aside`` gives them. ``no_amounts`` gives each WANT to spend less that
+    names no amounts, with the PERSONs who like it. ``report`` is the COMPILER's report
     on the plan: it shows the ITINERARY with those PERSONs in those OPTIONs that "Which
     ITINERARY is shown" puts first, with those likes as musts, those dislikes as must-nots and
     what it spends as the most it spends.
@@ -211,6 +212,7 @@ class Ranked:
     no_wants_yet: tuple[str, ...]
     gone_ahead: tuple[WentAhead, ...]
     set_aside: tuple[tuple[str, tuple[str, ...]], ...]
+    no_amounts: tuple[tuple[str, tuple[str, ...]], ...]
     report: Report
     next: tuple[Placed, ...]
     raising_the_lowest: tuple[Placed, ...]
@@ -289,8 +291,10 @@ def _weighed(file: File, person: str) -> tuple[Holder, tuple[str, ...]]:
 
 def _holder(person: str, signs: Mapping[str, int], said: Sequence[Ranking | Choice]) -> Holder:
     """A PERSON's WANTs, weighed by these rankings and choices of theirs, in the FILE's order.
-    Of rankings, a PERSON has one that holds at most."""
-    ranking = next((each.order for each in said if isinstance(each, Ranking)), ())
+    Of rankings, a PERSON has one that holds at most. It weighs only the WANTs that weigh: a
+    WANT to spend less that names no amounts is no part of it."""
+    named = next((each.order for each in said if isinstance(each, Ranking)), ())
+    ranking = tuple(kept for rank in named if (kept := tuple(w for w in rank if w in signs)))
     ranked = {want for rank in ranking for want in rank}
     free = tuple(want for want in signs if want not in ranked)
     choices = tuple(
@@ -311,7 +315,10 @@ def _unranked(file: File, person: str) -> tuple[str, ...]:
 
 
 def _sign(want: Want, person: str) -> int:
-    """1 for a must or a like, -1 for a must-not or a dislike, and 0 for anything else."""
+    """1 for a must or a like, -1 for a must-not or a dislike, and 0 for anything else, and
+    for a WANT that weighs nothing."""
+    if not want.weighs:
+        return 0
     if person in want.musts or person in want.likes:
         return 1
     if person in want.must_nots or person in want.dislikes:
@@ -330,6 +337,19 @@ def unranked(file: File) -> tuple[tuple[str, tuple[str, ...]], ...]:
         left = tuple(want for want in free if without is None or want not in without)
         if left:
             found.append((person.id, left))
+    return tuple(found)
+
+
+def no_amounts(file: File) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """Each WANT to spend less that names no amounts, with the PERSONs who like it, in the
+    FILE's order of WANTs and of PERSONs: they have not said what is fine to spend and what is
+    too much, so it weighs nothing and only breaks ties. A WANT that nobody likes is left out:
+    it asks nothing."""
+    found: list[tuple[str, tuple[str, ...]]] = []
+    for want in file.spending:
+        likes = tuple(person.id for person in file.persons if person.id in want.likes)
+        if not want.weighs and likes:
+            found.append((want.id, likes))
     return tuple(found)
 
 
@@ -691,13 +711,14 @@ def by_spending(spends: Spends, amount: int | None) -> Degree:
 
     10 where that is what is fine or less, nothing where it is too much or more, or where
     nobody knows it (None), and in between the share of the way from too much down to fine,
-    times 10.
+    times 10. A WANT that names no amounts weighs nothing, and delivers nothing.
     """
-    if amount is None or amount >= spends.too_much:
+    fine, too_much = spends.fine, spends.too_much
+    if amount is None or fine is None or too_much is None or amount >= too_much:
         return 0
-    if amount <= spends.fine:
+    if amount <= fine:
         return 10
-    degree = Fraction(10 * (spends.too_much - amount), spends.too_much - spends.fine)
+    degree = Fraction(10 * (too_much - amount), too_much - fine)
     return degree.numerator if degree.denominator == 1 else degree
 
 
@@ -962,24 +983,24 @@ def _cheapest_within(
 
 def plan_order(
     file: File, who: Who, keeps: Keeps = (), spends: Spent = ()
-) -> tuple[int, int, list[int], list[list[int]], list[int], list[tuple[int, int]]]:
-    """The order of plans with the same worst shortfall.
+) -> tuple[list[tuple[int, int]], int, int, list[int], list[list[int]], list[int]]:
+    """The order of plans with the same worst shortfall and total.
 
-    PERSONs take part fewer times first, then fewer OPTIONs, then the OPTIONs listed first in
-    the FILE, and then, going through those OPTIONs in the FILE's order, the PERSONs in each,
-    as lists in the FILE's order of PERSONs. Python compares lists as the rules do: one
-    PERSON at a time, and a list that is the start of the other comes first. Then the plan
-    that keeps a like or a dislike of a WANT about the whole ITINERARY that the other does not
-    comes first, the first such WANT and PERSON in the order of ``whole_preferences`` deciding.
-    Last, the plan that spends less in the scope of the first WANT to spend less where they
-    differ comes first. An amount comes before what nobody knows.
+    The plan that spends less in the scope of the first WANT to spend less where they differ
+    comes first. An amount comes before what nobody knows. Then PERSONs take part fewer times
+    first, then fewer OPTIONs, then the OPTIONs listed first in the FILE, and then, going
+    through those OPTIONs in the FILE's order, the PERSONs in each, as lists in the FILE's
+    order of PERSONs. Python compares lists as the rules do: one PERSON at a time, and a list
+    that is the start of the other comes first. Last, the plan that keeps a like or a dislike
+    of a WANT about the whole ITINERARY that the other does not comes first, the first such
+    WANT and PERSON in the order of ``whole_preferences`` deciding.
     """
     people = [person.id for person in file.persons]
     used = [index for index, persons in enumerate(who) if persons]
     taking_part = sum(len(persons) for persons in who)
     persons = [sorted(people.index(person) for person in who[index]) for index in used]
     amounts = [(1, 0) if amount is None else (0, amount) for amount in spends]
-    return (taking_part, len(used), used, persons, _keeps_order(file, keeps), amounts)
+    return (amounts, taking_part, len(used), used, persons, _keeps_order(file, keeps))
 
 
 def _keeps_order(file: File, keeps: Keeps) -> list[int]:
@@ -1413,6 +1434,7 @@ def shown_first(
         no_wants_yet(file),
         gone_ahead(file),
         set_aside(file),
+        no_amounts(file),
         report,
         ranked_next,
         raised,

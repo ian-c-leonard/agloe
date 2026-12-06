@@ -138,7 +138,7 @@ def test_a_place_that_several_share_is_bought_once() -> None:
     together = (("alex", "jo"),)
     assert ranked_plans(file) == [(together, (), (120 * DOLLAR,))]
     # Alex would rather share with Jo: that keeps a like, and spends 30 dollars more. Neither
-    # plan holds anything needless.
+    # plan holds anything needless. Plan order puts the one that spends less first.
     liked = (shares("with-jo", "jo", likes=("alex",)), CHEAP_WEEKEND)
     sharing = weekend(
         rooms("double", "saturday", places=1, holds=2, price="150.00 USD"),
@@ -147,8 +147,8 @@ def test_a_place_that_several_share_is_bought_once() -> None:
         wants=liked,
     )
     assert ranked_plans(sharing) == [
-        (together, (("with-jo", "alex"),), (150 * DOLLAR,)),
         (together, (), (120 * DOLLAR,)),
+        (together, (("with-jo", "alex"),), (150 * DOLLAR,)),
     ]
     assert compiler.rank(sharing, 2) == rank(sharing, 2)
 
@@ -328,7 +328,7 @@ def test_a_person_can_choose_between_two_plans_that_differ_only_in_what_they_spe
 # -------------------------------- Both OPTIMIZERs agree --------------------------------------
 
 PRICES = ["20.00 USD", "30.00 USD", "45.00 USD", "12.50 USD", "10.00 EUR", None]
-ENDS = [("20.00", "60.00"), ("30.00", "100.00"), ("50.00", "80.00"), ("0", "45.00")]
+ENDS = [("20.00", "60.00"), ("30.00", "100.00"), ("50.00", "80.00"), ("0", "45.00"), None]
 
 
 def a_trip_with_prices(rng: Random) -> File:
@@ -387,13 +387,17 @@ def a_trip_with_prices(rng: Random) -> File:
         if rng.random() < 0.5:
             facts.append(every(want))
     for number in range(rng.choice([1, 1, 2])):
-        fine, too_much = rng.choice(ENDS)
+        ends = rng.choice(ENDS)
         likes = [person for person in persons if rng.random() < 0.8] or persons[:1]
         on = rng.choice([None, *fun])
         currency = rng.choice(["USD", "USD", "EUR"])
-        wants.append(
-            spends_less(f"cheap-{number}", fine, too_much, *likes, on=on, currency=currency)
-        )
+        fine, too_much = ("1", "2") if ends is None else ends
+        want = spends_less(f"cheap-{number}", fine, too_much, *likes, on=on, currency=currency)
+        if ends is None:
+            # Only that less is better.
+            for amount in ("fine", "too_much"):
+                del want["itinerary"]["spends"][amount]
+        wants.append(want)
     if len(persons) > 1 and rng.random() < 0.3:
         first, second = rng.sample(persons, 2)
         wants.append(shares("together", second, likes=(first,)))
@@ -419,7 +423,7 @@ def test_both_optimizers_rank_plans_by_what_they_spend_alike() -> None:
     What the plan shown first spends is what its ITINERARY spends, with that as the most.
     """
     rng = Random(20261205)
-    ranked = differ = 0
+    ranked = differ = without = 0
     for _ in range(120):
         file = a_trip_with_prices(rng)
         try:
@@ -430,6 +434,7 @@ def test_both_optimizers_rank_plans_by_what_they_spend_alike() -> None:
         if found is None:
             continue
         ranked += 1
+        without += bool(found.no_amounts)
         plans = [(found.who, found.keeps, found.spent), *(each.plan for each in found.next)]
         differ += len({(who, keeps) for who, keeps, _ in plans}) < len(plans)
         limited = spending(keeping(file, found.keeps), found.spent)
@@ -437,6 +442,7 @@ def test_both_optimizers_rank_plans_by_what_they_spend_alike() -> None:
         assert spent(limited, worst_case(limited), itinerary) == found.spent
     assert ranked > 50
     assert differ > 0
+    assert without > 5
 
 
 def test_both_checkers_keep_to_the_most_a_plan_spends_alike() -> None:
@@ -455,3 +461,104 @@ def test_both_checkers_keep_to_the_most_a_plan_spends_alike() -> None:
         assert compiler.check(limited) == found
         seen.add(found.answer)
     assert seen == set(answers.Answer)
+
+
+# --------------------------------- A WANT with no amounts -----------------------------------
+
+
+def cheaper(id: str, *likes: str, on: str | None = None) -> Document:
+    """A WANT to spend less in dollars that names no amounts: these PERSONs have said only that
+    less is better."""
+    asked: Document = {"currency": "USD"}
+    if on is not None:
+        asked["on"] = on
+    holders = [{"person": person, "degree": "like"} for person in likes]
+    return {"id": id, "name": id, "itinerary": {"spends": asked}, "holders": holders}
+
+
+def two_tours(*wants: Document, decisions: Sequence[Document] = ()) -> File:
+    """Sam has to take a tour: the early one at 30 dollars, listed first, or the late one at
+    20 dollars."""
+    options = [stays("early", "dock"), stays("late", "dock")]
+    stated = [
+        starts_at("early", 9),
+        starts_at("late", 14),
+        *(lasts(option, "PT1H") for option in ("early", "late")),
+        *(needs_right(option) for option in ("early", "late")),
+        offer("early", 1, price="30.00 USD"),
+        offer("late", 1, price="20.00 USD"),
+        satisfies("early", "tour-it"),
+        satisfies("late", "tour-it"),
+        every("tour-it"),
+    ]
+    return trip(
+        ["sam"],
+        ["dock"],
+        options,
+        stated,
+        list(decisions),
+        wants=[must("tour-it", "sam"), *wants],
+        rights=True,
+    )
+
+
+def test_a_want_to_spend_less_can_say_only_that_less_is_better() -> None:
+    file = a_tour(
+        offer("tour", 1, price="8.50 USD"), wants=[must("tour-it", "sam"), cheaper("cheap", "sam")]
+    )
+    # It writes what a plan spends with as many decimal places as the FILE's prices.
+    assert file.wants[1].spends == Spends("USD", None, None, None, None, 2)
+    assert not file.wants[1].weighs
+    assert file.wants[0].weighs
+
+    def document(*wants: Document, decisions: Sequence[Document] = ()) -> Document:
+        stated = [starts_at("tour", 10), lasts("tour", "PT1H")]
+        options = [stays("tour", "dock")]
+        return trip_document(["sam"], ["dock"], options, stated, list(decisions), wants=wants)
+
+    # Both amounts, or neither.
+    one = spends_less("cheap", "1", "2", "sam")
+    del one["itinerary"]["spends"]["too_much"]
+    assert "too_much" in refused(document(one))
+    # Nobody saw a DEGREE OF SATISFACTION of it, so a choice cannot say one.
+    seen = {
+        "id": "sam-chose",
+        "person": "sam",
+        "chose": {"options": [], "delivers": [{"want": "cheap", "degree": 10}]},
+        "over": {"options": ["tour"], "delivers": [{"want": "cheap", "degree": 0}]},
+    }
+    assert refused(document(cheaper("cheap", "sam"), decisions=[seen])) == (
+        "/decisions/0/chose: cheap names no amounts, so no plan delivers a DEGREE OF"
+        " SATISFACTION of it\n"
+        "/decisions/0/over: cheap names no amounts, so no plan delivers a DEGREE OF"
+        " SATISFACTION of it"
+    )
+
+
+def test_a_want_with_no_amounts_weighs_nothing_and_breaks_ties() -> None:
+    # Sam ranks spending less first, but has not said what is fine and what is too much. So
+    # it weighs nothing: Sam's SCORE is the same for both tours.
+    file = two_tours(cheaper("cheap", "sam"), decisions=[ranks("sam", "cheap", "tour-it")])
+    found = rank(file, 2)
+    assert found is not None
+    assert compiler.rank(file, 2) == found
+    # Of two plans with the same total, the one that spends less comes first, though the dear
+    # tour is listed first.
+    assert (found.who, found.spent, found.sure) == (((), ("sam",)), (20 * DOLLAR,), True)
+    assert dict(found.scores) == {"sam": 100}
+    assert [(each.who, each.spent) for each in found.next] == [((("sam",), ()), (30 * DOLLAR,))]
+    assert found.no_amounts == (("cheap", ("sam",)),)
+    words = optimizer_report.as_text(file, found)
+    assert (
+        "OPEN: sam has not said, for cheap, what is fine to spend and what is too much. Until"
+        " sam does, it weighs nothing against sam's other WANTs, and only breaks ties: of two"
+        " plans that come out the same, the one that spends less comes first.\n"
+    ) in words
+    first = cast("dict[str, Any]", optimizer_report.as_json(file, found)["first"])
+    assert first["no_amounts"] == [{"want": "cheap", "persons": ["sam"]}]
+    # A WANT with amounts breaks ties as well: both tours cost what is fine.
+    fine = two_tours(spends_less("cheap", "40.00", "60.00", "sam"))
+    found = rank(fine, 2)
+    assert found is not None
+    assert compiler.rank(fine, 2) == found
+    assert (found.who, found.spent, found.no_amounts) == (((), ("sam",)), (20 * DOLLAR,), ())

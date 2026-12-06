@@ -229,8 +229,13 @@ _WANT: _Shape = {
     "options": list,
 }
 # What a WANT to spend less asks: a currency, the id of the WANT whose OPTIONs it counts the
-# purchases of where it names one, and what is fine to spend and what is too much.
-_SPENDS: _Shape = {"currency": str, "on": (str, _NONE), "fine": dict, "too_much": dict}
+# purchases of where it names one, and what is fine to spend and what is too much, or neither.
+_SPENDS: _Shape = {
+    "currency": str,
+    "on": (str, _NONE),
+    "fine": (dict, _NONE),
+    "too_much": (dict, _NONE),
+}
 # The limit that a WANT sets: at most so many OPTIONs that SATISFY another WANT, by its id.
 _LIMIT: _Shape = {"times": int, "of": str, "time_zone": (str, _NONE)}
 # The stretch of each day of a WANT for each day: from a time on the clock until another, by
@@ -695,8 +700,12 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 else {
                     "currency": want.spends.currency,
                     "on": want.spends.on,
-                    "fine": _spent(want.spends.fine, want.spends),
-                    "too_much": _spent(want.spends.too_much, want.spends),
+                    "fine": None
+                    if want.spends.fine is None
+                    else _spent(want.spends.fine, want.spends),
+                    "too_much": None
+                    if want.spends.too_much is None
+                    else _spent(want.spends.too_much, want.spends),
                 },
                 "each_day": None
                 if want.each_day is None
@@ -2011,18 +2020,21 @@ def _are_terms(terms: object) -> bool:
 
 def _spends_less(spends: object, said: Mapping[str, object], delivered: set[object]) -> bool:
     """Whether a WANT to spend less asks what such a WANT can: amounts in its currency, the
-    one that is fine less than the one that is too much, and a WANT that an OPTION can deliver
-    where it names one. It is a like or at 0 for each holder, and about nothing else."""
+    one that is fine less than the one that is too much, or neither, and a WANT that an OPTION
+    can deliver where it names one. It is a like or at 0 for each holder, and about nothing
+    else."""
     if not _fits(spends, _SPENDS):
         return False
     asked = cast("dict[str, object]", spends)
     fine, too_much = asked["fine"], asked["too_much"]
-    if not _is_money(fine) or not _is_money(too_much) or fine is None or too_much is None:
+    if (fine is None) != (too_much is None):
         return False
-    amounts = [cast("dict[str, str]", each) for each in (fine, too_much)]
+    if fine is not None and (not _is_money(fine) or not _is_money(too_much)):
+        return False
+    amounts = [cast("dict[str, str]", each) for each in (fine, too_much) if each is not None]
     return (
         all(each["currency"] == asked["currency"] for each in amounts)
-        and Decimal(amounts[0]["amount"]) < Decimal(amounts[1]["amount"])
+        and (not amounts or Decimal(amounts[0]["amount"]) < Decimal(amounts[1]["amount"]))
         and (asked["on"] is None or asked["on"] in delivered)
         and not said["musts"]
         and not said["must_nots"]

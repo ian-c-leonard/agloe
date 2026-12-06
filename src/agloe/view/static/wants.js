@@ -27,7 +27,7 @@ import { whoIsIn } from "./who.js";
  * share says with whom those for whom it is a must share a place, and with whom those for whom
  * it is a must-not share none, and who would rather share or would rather not. A WANT to spend
  * less says who would rather spend less, on the whole TRIP or on the OPTIONs that might SATISFY
- * the WANT it names, with what is fine to spend and what is too much. Where
+ * the WANT it names, with what is fine to spend and what is too much where it says. Where
  * such a WANT asks nothing of anybody, this says what it is about, and then who does not mind.
  * A WANT for each day first says its stretch of each day.
  */
@@ -56,9 +56,9 @@ function holdsOf(want, name, place, called) {
   if (want.spends !== null) {
     const { on, fine, too_much: tooMuch } = want.spends;
     const scope = on === null ? "on the TRIP" : `on the OPTIONs that might SATISFY ${called(on)}`;
-    const most = `${amountOf(fine)} is fine and ${amountOf(tooMuch)} is too much`;
-    if (!want.likes.length) return `To spend less ${scope}, where ${most}: ${free}`;
-    return after(`${listed(want.likes.map(name))} would rather spend less ${scope}, where ${most}.`);
+    const most = fine === null ? "" : `, where ${amountOf(fine)} is fine and ${amountOf(tooMuch)} is too much`;
+    if (!want.likes.length) return `To spend less ${scope}${most}: ${free}`;
+    return after(`${listed(want.likes.map(name))} would rather spend less ${scope}${most}.`);
   }
   if (want.shares_with.length) {
     // It can name its own holders, and nobody shares with themselves. So two or more holders

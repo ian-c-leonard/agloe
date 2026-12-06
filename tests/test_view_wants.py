@@ -175,6 +175,18 @@ def test_a_want_to_spend_less_says_on_what_and_how_much() -> None:
         "To spend less on the TRIP, where 280.00 USD is fine and 400.00 USD is too much:"
         " Sam does not mind."
     )
+    # Sam has said only that less is better.
+    _, cheaper = wants_of("a-cheap-flight/cheaper-is-better")["wants"]
+    assert cheaper["holds"] == (
+        "Sam would rather spend less on the OPTIONs that might SATISFY to fly home."
+    )
+    sent = drawn(EXAMPLES / "a-cheap-flight" / "cheaper-is-better.json")
+    assert sent["wants"][1]["spends"] == {
+        "currency": "USD",
+        "on": "fly-home",
+        "fine": None,
+        "too_much": None,
+    }
 
 
 def test_a_want_for_each_day_says_its_stretch_of_each_day() -> None:
@@ -371,4 +383,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 33
+    assert with_wants == 34

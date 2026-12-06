@@ -249,7 +249,8 @@ class Spends:
     It adds up, in ``currency``, what the TRIP buys: everything, or with ``on`` what is bought
     for the OPTIONs that might SATISFY that WANT, one that an OPTION can deliver. ``fine`` and
     ``too_much`` are the PERSON's own amounts in ten-thousandths, the first below the second.
-    It is a like or at 0 for each holder.
+    Both are None where the PERSONs who like it have said only that less is better: then it
+    weighs nothing, and only breaks ties. It is a like or at 0 for each holder.
 
     ``most`` is no part of a FILE as it is read. The OPTIMIZER sets it for a plan: an ITINERARY
     of the plan spends no more than that in the WANT's scope, and the way to pay keeps to it as
@@ -258,8 +259,8 @@ class Spends:
 
     currency: str
     on: str | None
-    fine: int
-    too_much: int
+    fine: int | None
+    too_much: int | None
     most: int | None = None
     # The most decimal places that ``fine`` and ``too_much`` are written with: a report writes
     # what a plan spends with as many, and more where it needs them.
@@ -326,6 +327,12 @@ class Want:
             and not self.shares_with
             and self.spends is None
         )
+
+    @property
+    def weighs(self) -> bool:
+        """Whether this WANT can count for a SCORE. Every WANT can, but a WANT to spend less
+        that names no amounts: nothing says how much a dollar is worth to the PERSON."""
+        return self.spends is None or self.spends.fine is not None
 
     def sharing(self) -> tuple[frozenset[frozenset[str]], frozenset[frozenset[str]]]:
         """The pairs of PERSONs that this WANT asks to share a place, and those it asks not to.
@@ -2184,6 +2191,21 @@ def read(path: Path) -> File:
     return parse(text)
 
 
+def _amounts_in(found: object, currency: str) -> list[str]:
+    """Each amount of money in this part of a FILE, as text, in this currency."""
+    if isinstance(found, list):
+        return [
+            amount for each in cast("list[object]", found) for amount in _amounts_in(each, currency)
+        ]
+    if not isinstance(found, dict):
+        return []
+    parts = cast("dict[str, object]", found)
+    amount = parts.get("amount")
+    if isinstance(amount, str) and parts.get("currency") == currency:
+        return [amount]
+    return [each for part in parts.values() for each in _amounts_in(part, currency)]
+
+
 def parse(text: str) -> File:
     """Read a FILE from its text. Raises FileError as ``read`` does for the same text."""
 
@@ -2541,13 +2563,27 @@ def load(document: object) -> File:
         spends = None
         if spending is not None:
             currency = spending["currency"]
-            fine = Money(Decimal(spending["fine"]), currency).units
-            too_much = Money(Decimal(spending["too_much"]), currency).units
-            if fine >= too_much:
-                problems.append(f"{where}: what is fine to spend is not less than what is too much")
+            fine = too_much = None
+            # Without amounts of its own, as many decimal places as the prices and payments of
+            # the FILE in its currency are written with.
             decimals = max(
-                -int(Decimal(spending[each]).as_tuple().exponent) for each in ("fine", "too_much")
+                (
+                    -int(Decimal(amount).as_tuple().exponent)
+                    for amount in _amounts_in(raw["facts"], currency)
+                ),
+                default=0,
             )
+            if "fine" in spending:
+                fine = Money(Decimal(spending["fine"]), currency).units
+                too_much = Money(Decimal(spending["too_much"]), currency).units
+                if fine >= too_much:
+                    problems.append(
+                        f"{where}: what is fine to spend is not less than what is too much"
+                    )
+                decimals = max(
+                    -int(Decimal(spending[each]).as_tuple().exponent)
+                    for each in ("fine", "too_much")
+                )
             spends = Spends(currency, spending.get("on"), fine, too_much, None, decimals)
         each_day = None
         stretch = want.get("each_day")
@@ -2580,6 +2616,7 @@ def load(document: object) -> File:
     # What a plan delivers of these can be a fraction.
     in_parts = {want.id for want in wants if want.each_day is not None or want.spends is not None}
     not_delivered = {want.id for want in wants if not want.delivered}
+    unweighed = {want.id for want in wants if not want.weighs}
     # A limit names a WANT of the FILE that an OPTION can deliver.
     for index, want in enumerate(wants):
         if want.at_most is None:
@@ -3128,6 +3165,11 @@ def load(document: object) -> File:
                         problems.append(f"{where}/{side}: {want} is listed more than once")
                     # Only a choice that holds weighs the WANTs, as a ranking does.
                     held_by(f"{where}/{side}", person, want, holds)
+                    if want in unweighed:
+                        problems.append(
+                            f"{where}/{side}: {want} names no amounts, so no plan delivers"
+                            " a DEGREE OF SATISFACTION of it"
+                        )
                 delivers = tuple(
                     (each["want"], _degree_seen(f"{where}/{side}", each, in_parts, problems))
                     for each in plan["delivers"]

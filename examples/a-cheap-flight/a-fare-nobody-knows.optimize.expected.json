@@ -33,7 +33,8 @@
     "unranked": [],
     "no_wants_yet": [],
     "gone_ahead": [],
-    "set_aside": []
+    "set_aside": [],
+    "no_amounts": []
   },
   "report": {
     "answer": "FEASIBLE",

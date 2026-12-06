@@ -75,7 +75,8 @@
           "sam-ranks"
         ]
       }
-    ]
+    ],
+    "no_amounts": []
   },
   "report": {
     "answer": "FEASIBLE",

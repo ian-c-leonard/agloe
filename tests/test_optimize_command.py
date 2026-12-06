@@ -193,6 +193,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "no_wants_yet": [],
         "gone_ahead": [],
         "set_aside": [],
+        "no_amounts": [],
     }
     # With one plan asked for, none comes next.
     assert main(["optimize", str(written(tmp_path, document)), "--json", "--plans", "1"]) == 0

@@ -592,7 +592,7 @@ class _Ranking:
         self.steps: dict[str, tuple[int, int]] = {}
         for want in file.spending:
             spends = want.spends
-            if spends is None:
+            if spends is None or spends.fine is None or spends.too_much is None:
                 continue
             amounts = [spends.fine, spends.too_much]
             amounts += [
@@ -1095,7 +1095,7 @@ class _Ranking:
         # below too much, up to all of them, and none where nobody knows what it spends.
         saved: dict[str, cp_model.IntVar] = {}
         for want, (amount, unknown) in zip(self.file.spending, search.spends, strict=True):
-            if want.spends is None:
+            if want.spends is None or want.spends.too_much is None:
                 continue
             steps, step = self.steps[want.id]
             too_much = want.spends.too_much
@@ -4890,13 +4890,13 @@ class _Search:
     def first_in_plan_order(self) -> _Choice | None:
         """A choice whose plan "plan order" puts first, or None where the model has no answer.
 
-        PERSONs take part fewer times first, then fewer OPTIONs have somebody in them, then
-        the OPTIONs listed first in the FILE, and then, going through those OPTIONs in the
-        FILE's order, the PERSONs listed first in it. Each is made least in turn, and fixed.
-        That fixes who takes part in which OPTION. Then each like and dislike of a WANT about
-        the whole ITINERARY is kept where it can be, in the order of ``keeping``. Then what
-        is spent in the scope of each WANT to spend less is made least in turn, an amount
-        before what nobody knows. The orders and WAYs of the choice are any that the model
+        What is spent in the scope of each WANT to spend less is made least first, in turn,
+        an amount before what nobody knows. Then PERSONs take part fewer times first, then
+        fewer OPTIONs have somebody in them, then the OPTIONs listed first in the FILE, and
+        then, going through those OPTIONs in the FILE's order, the PERSONs listed first in it.
+        Each is made least in turn, and fixed. That fixes who takes part in which OPTION. Then
+        each like and dislike of a WANT about the whole ITINERARY is kept where it can be, in
+        the order of ``keeping``. The orders and WAYs of the choice are any that the model
         allows.
 
         Some of these values are found with no question to the solver, where the answer before
@@ -4909,6 +4909,8 @@ class _Search:
         50 s.
         """
         model, file = self.model, self.file
+        if not self.spend_least():
+            return None
         columns = [[row[index] for row in self.takes] for index in range(len(file.options))]
         someone: list[cp_model.IntVar] = []
         for option, column in zip(file.options, columns, strict=True):
@@ -4940,8 +4942,6 @@ class _Search:
                     raise AssertionError("a model that had an answer has none now")
                 model.add(place == least)
         self._settle(list(self.keep.values()))
-        if not self.spend_least():
-            raise AssertionError("a model that had an answer has none now")
         return self.any()
 
     def spend_least(self) -> bool:

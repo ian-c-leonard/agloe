@@ -152,7 +152,7 @@ def _open(file: File, ranked: Ranked) -> list[str]:
     """What is open of what the PERSONs say they want, in the FILE's order of PERSONs: who
     holds no WANT, who has not ranked the WANTs they hold, and whose rankings and choices do
     not fit together. The first two are a NOTE instead where a DECISION goes ahead without
-    them."""
+    them. Then, in the FILE's order of WANTs, each WANT to spend less that names no amounts."""
     names, wants = to_show(file.persons, "and"), to_show(file.wants, "and")
     clock = report.Clock(file.zone, offsets=True)
     unranked = dict(ranked.unranked)
@@ -200,7 +200,23 @@ def _open(file: File, ranked: Ranked) -> list[str]:
             ]
         if person in aside:
             lines += ["", f"OPEN: {_not_fitting(file, name, aside[person])}"]
+    for want, persons in ranked.no_amounts:
+        lines += ["", f"OPEN: {_without_amounts([names[each] for each in persons], wants[want])}"]
     return lines
+
+
+def _without_amounts(who: list[str], want: str) -> str:
+    """What the report says of a WANT to spend less that names no amounts, and the PERSONs
+    who like it."""
+    if len(who) == 1:
+        has, until, theirs = "has", f"{who[0]} does", f"{who[0]}'s"
+    else:
+        has, until, theirs = "have", "they do", "their"
+    return (
+        f"{_listed(who)} {has} not said, for {want}, what is fine to spend and what is too"
+        f" much. Until {until}, it weighs nothing against {theirs} other WANTs, and only breaks"
+        " ties: of two plans that come out the same, the one that spends less comes first."
+    )
 
 
 def _not_fitting(file: File, name: str, ids: Sequence[str]) -> str:
@@ -410,7 +426,8 @@ def as_json(
     the PERSON, the DECISION, who made it and when, as the FILE writes a time, and the WANTs
     whose ranking it goes ahead without, or none where the PERSON holds no WANT.
     ``set_aside`` gives each PERSON whose rankings and choices do not fit together, with the
-    ids of those that the OPTIMIZER sets aside, under ``decisions``.
+    ids of those that the OPTIMIZER sets aside, under ``decisions``. ``no_amounts`` gives
+    each WANT to spend less that names no amounts, with the ``persons`` who like it.
     ``report`` is the COMPILER's report on the plan shown first, or on the TRIP where no
     plan works.
     ``variants`` is there where ``variants`` are given: for each VARIANT asked about, its id,
@@ -501,6 +518,9 @@ def as_json(
             ],
             "set_aside": [
                 {"person": person, "decisions": list(ids)} for person, ids in ranked.set_aside
+            ],
+            "no_amounts": [
+                {"want": want, "persons": list(persons)} for want, persons in ranked.no_amounts
             ],
         },
         **side,

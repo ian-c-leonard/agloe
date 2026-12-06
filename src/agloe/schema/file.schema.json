@@ -442,7 +442,7 @@
     },
     "spending": {
       "title": "Spending",
-      "description": "What a WANT to spend less asks: each PERSON who likes it would rather the TRIP spent less, in `currency`. It adds up everything the TRIP buys, or, with `on`, what is bought for the OPTIONs that might SATISFY that WANT, one of the FILE that an OPTION can deliver. Each BOOKING in it counts, paid already or not. A plan delivers it fully where it spends `fine` or less there, not at all where it spends `too_much` or more, or where nobody knows what it spends, and in between by the share of the way from `too_much` down to `fine`. `fine` is less than `too_much`. It is a like or at 0: a cap is the way to keep what the TRIP spends under an amount.",
+      "description": "What a WANT to spend less asks: each PERSON who likes it would rather the TRIP spent less, in `currency`. It adds up everything the TRIP buys, or, with `on`, what is bought for the OPTIONs that might SATISFY that WANT, one of the FILE that an OPTION can deliver. Each BOOKING in it counts, paid already or not. A plan delivers it fully where it spends `fine` or less there, not at all where it spends `too_much` or more, or where nobody knows what it spends, and in between by the share of the way from `too_much` down to `fine`. `fine` is less than `too_much`. Without `fine` and `too_much`, the PERSONs who like it have said only that less is better: it weighs nothing against other WANTs, and of two plans that come out the same, the one that spends less comes first. It is a like or at 0: a cap is the way to keep what the TRIP spends under an amount.",
       "type": "object",
       "additionalProperties": false,
       "required": ["spends"],
@@ -451,7 +451,8 @@
           "title": "Spends",
           "type": "object",
           "additionalProperties": false,
-          "required": ["currency", "fine", "too_much"],
+          "required": ["currency"],
+          "dependentRequired": { "fine": ["too_much"], "too_much": ["fine"] },
           "properties": {
             "currency": { "$ref": "#/$defs/currency" },
             "on": { "$ref": "#/$defs/id" },
