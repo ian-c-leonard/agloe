@@ -336,11 +336,18 @@ def taking_part(file: File) -> frozenset[tuple[str, str]]:
     the OPTION, as ``optimizer.taking_part`` finds them by trying every plan.
 
     The model of the TRIP in its worst case keeps every stay, so that it holds every plan that
-    works. It is asked for the plan with the most PERSONs in OPTIONs that no plan found so far
-    has them in, and the reference checker checks that plan. Where the rules refuse it, the
-    next model leaves it out, as for ``works``. Once the most is none, no plan that works has
-    another PERSON in another OPTION. Where the numbers of a FILE do not fit the solver, it
-    tries every plan.
+    works. It is asked for a plan with a PERSON in an OPTION that no plan found so far has
+    them in, and the reference checker checks that plan. Where the rules refuse it, the next
+    model leaves it out, as for ``works``. Once there is none, no plan that works has another
+    PERSON in another OPTION. Where the numbers of a FILE do not fit the solver, it tries
+    every plan.
+
+    The solver decides first whether each such PERSON is in each such OPTION, and tries yes
+    first, so a plan it gives has many of them. It is not asked for the plan with the most,
+    which it would have to prove. On a fortnight's trip, weighing three OPTIONs asked that
+    37 times, at about a second each. The plain questions came to 38, about 50 ms each.
+    Without that order, each plain answer had about one more PERSON in an OPTION, and it took
+    240 questions.
     """
     world = _with_the_ways_that_can_start(file, reference.worst_case(file))
     if reference.passed_by_the_bookings(file, world):
@@ -356,11 +363,9 @@ def taking_part(file: File) -> frozenset[tuple[str, str]]:
             left = [pair for pair in sorted(every - found) if pair not in search.left_out]
             if not left:
                 break
-            gained = -sum(search.takes[number][index] for number, index in left)
-            answer = search.best(gained, probing=False)
-            if answer is None or answer[1] == 0:
+            choice = search.with_one_of(left)
+            if choice is None:
                 break
-            choice = answer[0]
             if _checked(file, world, choice, any_will_do=True, counts_less=search.counts_less):
                 people = [person.id for person in file.persons]
                 found |= {
@@ -1664,7 +1669,11 @@ def _checked(
 
 
 def _solver(
-    relax: bool = True, least: bool = False, cuts: bool = True, probing: bool = True
+    relax: bool = True,
+    least: bool = False,
+    cuts: bool = True,
+    probing: bool = True,
+    listed_first: bool = False,
 ) -> cp_model.CpSolver:
     """A solver set up to give the same result every time.
 
@@ -1691,10 +1700,13 @@ def _solver(
 
     ``probing`` False makes the solver's first pass over the model, which tries out values
     of its yes-or-no choices before the search, lighter. It is for the questions that
-    ``taking_part`` asks, many of them about one large model, each with little to search:
-    on a fortnight's trip the full pass took over half of each, and the lighter one halved
-    most of them. Elsewhere the full pass can pay for itself: the lighter one for every
-    question made some calls twice as slow.
+    ``taking_part`` asks, many of them about one large model, each with little to search: see
+    ``_Search.with_one_of``. Elsewhere the full pass can pay for itself: the lighter one for
+    every question made some calls twice as slow.
+
+    ``listed_first`` has the solver decide first the choices that the model lists for it, in
+    the order and with the value that the list says, before it searches as it otherwise
+    would: see ``_Search.with_one_of``.
 
     Its simplification step is switched off. In OR-Tools 9.15 that step reported that nothing
     works for a model that had an answer. A wrong "nothing works" is the one mistake nothing
@@ -1715,6 +1727,8 @@ def _solver(
         solver.parameters.cut_level = 0
     if not probing:
         solver.parameters.cp_model_probing_level = 1
+    if listed_first:
+        solver.parameters.search_branching = cp_model.PARTIAL_FIXED_SEARCH
     return solver
 
 
@@ -4249,13 +4263,18 @@ class _Search:
         return self._found(solver, status)
 
     def _solve(
-        self, relax: bool = True, cuts: bool = True, probing: bool = True, least: bool = False
+        self,
+        relax: bool = True,
+        cuts: bool = True,
+        probing: bool = True,
+        least: bool = False,
+        listed_first: bool = False,
     ) -> tuple[cp_model.CpSolver, object]:
-        """The solver's answer for the model as it stands. ``cuts`` and ``probing`` are as
-        ``_solver`` has them. ``least`` sets the solver up as for a question with something to
-        make least, which a question with an objective always is."""
+        """The solver's answer for the model as it stands. ``cuts``, ``probing`` and
+        ``listed_first`` are as ``_solver`` has them. ``least`` sets the solver up as for a
+        question with something to make least, which a question with an objective always is."""
         least = least or self.model.has_objective()
-        solver = _solver(relax, least=least, cuts=cuts, probing=probing)
+        solver = _solver(relax, least=least, cuts=cuts, probing=probing, listed_first=listed_first)
         status = solver.solve(self.model)
         if status == cp_model.MODEL_INVALID:
             why = self.model.validate()
@@ -4461,6 +4480,30 @@ class _Search:
         if status != cp_model.OPTIMAL:
             raise AssertionError(f"the solver stopped early: {solver.status_name(status)}")
         return self._found(solver, status), int(solver.value(amount))
+
+    def with_one_of(self, pairs: Sequence[tuple[int, int]]) -> _Choice | None:
+        """A choice with at least one of these PERSONs in their OPTION, or None where no
+        choice has one. Each pair is a PERSON and an OPTION, by position in the FILE.
+
+        The solver decides first whether each PERSON is in their OPTION, in this order, and
+        tries yes first. So the choice it finds has many of them, though not always the most.
+        The question is otherwise plain, with the lighter first pass of ``_solver``. The full
+        pass settles many of these choices before the search, so the order says less: on a
+        fortnight's trip, weighing three OPTIONs took 156 questions and 95 s that way, and 38
+        questions and 2 s with the lighter pass.
+        """
+        model = self.model
+        taking = [self.takes[number][index] for number, index in pairs]
+        some = model.new_bool_var("at least one of them takes part")
+        _when(model.add(sum(taking) >= 1), some)
+        model.add_assumption(some)
+        model.add_decision_strategy(taking, cp_model.CHOOSE_FIRST, cp_model.SELECT_MAX_VALUE)
+        solver, status = self._solve(relax=bool(self.file.caps), probing=False, listed_first=True)
+        model.clear_assumptions()
+        model.proto.search_strategy.clear()  # pyright: ignore[reportUnknownMemberType]
+        if status == cp_model.INFEASIBLE:
+            return None
+        return self._found(solver, status)
 
     def first_in_plan_order(self) -> _Choice | None:
         """A choice whose plan "plan order" puts first, or None where the model has no answer.

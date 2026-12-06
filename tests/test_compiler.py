@@ -287,10 +287,14 @@ def test_a_least_value_at_its_floor_is_asked_for_as_a_plain_question(
     its_own = compiler._solver  # pyright: ignore[reportPrivateUsage]
 
     def counted(
-        relax: bool = True, least: bool = False, cuts: bool = True, probing: bool = True
+        relax: bool = True,
+        least: bool = False,
+        cuts: bool = True,
+        probing: bool = True,
+        listed_first: bool = False,
     ) -> Any:
         made.append(least)
-        return its_own(relax, least, cuts, probing)
+        return its_own(relax, least, cuts, probing, listed_first)
 
     monkeypatch.setattr(compiler, "_solver", counted)
     for decisions, fewest in (([], 0), ([lock("talk", "sam")], 1)):
