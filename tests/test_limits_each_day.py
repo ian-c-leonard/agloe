@@ -381,8 +381,8 @@ def test_more_days_to_try_change_no_report(monkeypatch: pytest.MonkeyPatch) -> N
     files = [a_few_days(rng) for _ in range(50)]
     usual = [answers.check(file) for file in files]
 
-    def three_times_as_many(counted: int, timed: int = 0) -> int:
-        return 9 * counted + 6 * timed + 9
+    def three_times_as_many(counted: int, timed: int = 0, over: int = 0) -> int:
+        return 9 * counted + 6 * timed + 9 * over + 9
 
     monkeypatch.setattr(reference, "most_days_on", three_times_as_many)
     assert [answers.check(file) for file in files] == usual
@@ -625,8 +625,8 @@ def test_days_further_away_change_no_report(
     usual = [checked(file) for file in files]
     assert {found.answer for found in usual} == {Answer.UNDETERMINED}
 
-    def far(counted: int, timed: int = 0) -> int:
-        return 20 * counted + 20 * timed + 20
+    def far(counted: int, timed: int = 0, over: int = 0) -> int:
+        return 20 * counted + 20 * timed + 20 * over + 20
 
     monkeypatch.setattr(reference, "most_days_on", far)
     assert [answers.check(file) for file in files] == usual

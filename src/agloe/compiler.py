@@ -2312,9 +2312,10 @@ class _Search:
         room += (len(options) + ends) * max(len(self.file.places), 1) * slowest
         # A limit for each day can move an OPTION on to another day, and a WANT about the
         # time of day to another time: by no more days than the rule for start times tries.
-        each_day, timed = len(self._counted_each_day()), len(self._counted_by_the_clock())
-        if each_day or timed:
-            room += reference.most_days_on(each_day, timed) * _LONGEST_DAY
+        each_day = len(self._counted_each_day())
+        timed, over = len(self._counted_by_the_clock()), len(self._counted_by_the_clock(True))
+        if each_day or timed or over:
+            room += reference.most_days_on(each_day, timed, over) * _LONGEST_DAY
         self.room = room
         self.earliest, self.latest = -room, max([*fixed, *spans], default=0) - self.zero + room
         if self.latest + room >= _FURTHEST:
@@ -4066,11 +4067,15 @@ class _Search:
             )
         ]
 
-    def _counted_by_the_clock(self) -> list[int]:
-        """The OPTIONs that a WANT about the time of day that is a must for somebody counts
-        or might count, by position: they SATISFY the WANT that it names, or nobody knows, or
-        the solver chooses."""
-        named = {want.starts.of for want in self.file.wants if want.starts and want.musts}
+    def _counted_by_the_clock(self, ends: bool = False) -> list[int]:
+        """The OPTIONs that a WANT about when an OPTION starts, or with ``ends`` about when it
+        is over, that is a must for somebody counts or might count, by position: they SATISFY
+        the WANT that it names, or nobody knows, or the solver chooses."""
+        named = {
+            want.time_of_day.of
+            for want in self.file.wants
+            if want.time_of_day and want.time_of_day.ends == ends and want.musts
+        }
         return [
             index
             for index, option in enumerate(self.file.options)
@@ -4082,8 +4087,8 @@ class _Search:
 
     def _day_zones(self) -> list[str]:
         """The time zones of the limits for each day that are a must for somebody, or that
-        the model may keep for somebody, and of the WANTs about the time of day that are a
-        must for somebody."""
+        the model may keep for somebody, and of the WANTs about when an OPTION starts that are
+        a must for somebody."""
         return sorted(
             {
                 *(
@@ -4093,7 +4098,11 @@ class _Search:
                     and want.at_most.zone is not None
                     and self._asks(want)
                 ),
-                *(want.starts.zone for want in self.file.wants if want.starts and want.musts),
+                *(
+                    want.time_of_day.zone
+                    for want in self.file.wants
+                    if want.time_of_day and not want.time_of_day.ends and want.musts
+                ),
             }
         )
 
@@ -4104,10 +4113,13 @@ class _Search:
         return tuple(
             sorted(
                 {
-                    (want.starts.zone, seconds, after)
+                    (want.time_of_day.zone, seconds, after)
                     for want in self.file.wants
-                    if want.starts is not None and want.musts
-                    for seconds, after in ((want.starts.earliest, 0), (want.starts.latest, 1))
+                    if want.time_of_day is not None and want.musts
+                    for seconds, after in (
+                        (want.time_of_day.earliest, 0),
+                        (want.time_of_day.latest, 1),
+                    )
                     if seconds is not None
                 }
             )
@@ -4215,32 +4227,48 @@ class _Search:
 
     def _keep_to_the_times_of_day(self) -> None:
         """Every WANT about the time of day is kept: nobody for whom it is a must takes part
-        in an OPTION that SATISFIES the WANT it names and starts outside its times.
+        in an OPTION that SATISFIES the WANT it names and starts outside its times, or runs
+        past its time.
 
         An OPTION counts where it SATISFIES that WANT or nobody knows, and an OPTION of an
         open pair where the solver chooses that it SATISFIES the WANT. Each stretch in which
         such an OPTION can start lies on one side of each time of day of such a WANT, on one
-        date: the start of the stretch says whether the WANT allows it.
+        date: the start of the stretch says whether a WANT about when it starts allows it. For
+        a WANT about when it is over, it says the time by which the OPTION is over, the same
+        for each start in it: the OPTION starts in time to be over by then. An OPTION that
+        takes a day or more, or that has no end, can start in no stretch.
         """
         model, file, world = self.model, self.file, self.world
         for want in file.wants:
-            timing = want.starts
+            timing = want.time_of_day
             if timing is None or not want.musts:
                 continue
             for index, option in enumerate(file.options):
                 pair = (option.id, timing.of)
                 if pair not in world.might_satisfy and pair not in self.does:
                     continue
-                does = [self.does[pair].negated()] if pair in self.does else []
-                outside = [
-                    chosen for since, chosen in self._stretches(index) if not timing.keeps(since)
-                ]
+                does = [self.does[pair]] if pair in self.does else []
+                lasts = None if self.endless[index] else self.lasts[index]
+                outside: list[cp_model.IntVar] = []
+                latest: list[tuple[cp_model.IntVar, int]] = []
+                for since, chosen in self._stretches(index):
+                    if not timing.ends:
+                        if not timing.keeps(since):
+                            outside.append(chosen)
+                    elif lasts is None or lasts >= 86_400:
+                        outside.append(chosen)
+                    else:
+                        latest.append((chosen, timing.by(since) - lasts - self.zero))
                 for number, person in enumerate(file.persons):
                     if person.id not in want.musts:
                         continue
                     takes = self.takes[number][index]
                     for chosen in outside:
-                        model.add_bool_or([chosen.negated(), takes.negated(), *does])
+                        model.add_bool_or(
+                            [chosen.negated(), takes.negated(), *(each.negated() for each in does)]
+                        )
+                    for chosen, at in latest:
+                        _when(model.add(self.start[index] <= at), chosen, takes, *does)
 
     def _delivered(self) -> list[Want]:
         """The WANTs about something an OPTION can deliver.

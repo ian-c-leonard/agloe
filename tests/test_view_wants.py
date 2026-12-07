@@ -262,6 +262,24 @@ def test_a_want_about_the_time_of_day_says_what_it_rules_out() -> None:
         assert f"a restaurant dinner and {words}, by the clocks" in shown["wants"][1]["holds"]
 
 
+def test_a_want_about_when_an_option_is_over_says_what_it_rules_out() -> None:
+    """Sam wants the show over by 10:30 pm, by the clocks of Chicago."""
+    early = wants_of("the-show-over-by-half-past-ten/works")["wants"][1]
+    assert early["holds"] == (
+        "Sam must take part in no OPTION that SATISFIES an improv show and runs past 10:30 pm,"
+        " by the clocks of America/Chicago."
+    )
+    assert early["ends"] == "It is about the whole ITINERARY: no OPTION delivers it."
+    assert early["whole"] is None
+    sent = drawn(EXAMPLES / "the-show-over-by-half-past-ten" / "works.json")
+    assert sent["wants"][1]["starts"] is None
+    assert sent["wants"][1]["ends"] == {
+        "of": "show",
+        "time_zone": "America/Chicago",
+        "not_after": "22:30",
+    }
+
+
 def test_a_want_says_whether_its_options_are_all_that_satisfy_it() -> None:
     """What stands under the OPTIONs of a WANT never says more than the FILE does."""
     sent = drawn(EXAMPLES / "a-must-not" / "works.json")
@@ -433,4 +451,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 42
+    assert with_wants == 45

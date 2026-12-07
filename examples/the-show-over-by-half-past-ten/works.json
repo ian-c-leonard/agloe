@@ -1,0 +1,133 @@
+{
+  "persons": [
+    {
+      "id": "sam",
+      "name": "Sam"
+    }
+  ],
+  "places": [
+    {
+      "id": "old-town",
+      "name": "Old Town"
+    }
+  ],
+  "options": [
+    {
+      "id": "late-set",
+      "name": "The late improv set",
+      "place": "old-town"
+    },
+    {
+      "id": "early-set",
+      "name": "The early improv set",
+      "place": "old-town"
+    }
+  ],
+  "ways": [],
+  "wants": [
+    {
+      "id": "show",
+      "name": "an improv show",
+      "holders": [
+        {
+          "person": "sam",
+          "degree": 10,
+          "by": "sam",
+          "at": "2027-04-28T09:00:00-05:00[America/Chicago]"
+        }
+      ],
+      "by": "sam",
+      "at": "2027-04-28T09:00:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "home-early",
+      "name": "the show over by 10:30 pm",
+      "itinerary": {
+        "ends": {
+          "of": "show",
+          "time_zone": "America/Chicago",
+          "not_after": "22:30"
+        }
+      },
+      "holders": [
+        {
+          "person": "sam",
+          "degree": 10,
+          "by": "sam",
+          "at": "2027-04-28T09:01:00-05:00[America/Chicago]"
+        }
+      ],
+      "by": "sam",
+      "at": "2027-04-28T09:01:00-05:00[America/Chicago]"
+    }
+  ],
+  "facts": [
+    {
+      "id": "late-set-time",
+      "option": "late-set",
+      "starts_at": "2027-05-15T21:30:00-05:00[America/Chicago]",
+      "at": "2027-05-06T09:00:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "late-set-length",
+      "option": "late-set",
+      "duration": "PT1H30M",
+      "at": "2027-05-06T09:01:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "late-set-entry",
+      "option": "late-set",
+      "arrive_before_start": "PT0S",
+      "at": "2027-05-06T09:02:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "late-set-is-a-show",
+      "option": "late-set",
+      "satisfies": {
+        "want": "show",
+        "degree": 9
+      },
+      "at": "2027-05-06T09:03:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "late-set-is-walk-up",
+      "option": "late-set",
+      "needs_right": false,
+      "at": "2027-05-06T09:04:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "early-set-time",
+      "option": "early-set",
+      "starts_at": "2027-05-15T20:00:00-05:00[America/Chicago]",
+      "at": "2027-05-06T09:05:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "early-set-length",
+      "option": "early-set",
+      "duration": "PT1H30M",
+      "at": "2027-05-06T09:06:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "early-set-entry",
+      "option": "early-set",
+      "arrive_before_start": "PT0S",
+      "at": "2027-05-06T09:07:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "early-set-is-a-show",
+      "option": "early-set",
+      "satisfies": {
+        "want": "show",
+        "degree": 9
+      },
+      "at": "2027-05-06T09:08:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "early-set-is-walk-up",
+      "option": "early-set",
+      "needs_right": false,
+      "at": "2027-05-06T09:09:00-05:00[America/Chicago]"
+    }
+  ],
+  "decisions": []
+}

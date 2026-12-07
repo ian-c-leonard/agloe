@@ -1545,7 +1545,8 @@ def _settles(file: File, itinerary: Itinerary, whole: CompleteFor) -> bool:
     does too where a PERSON with a limit on the WANT takes part in such OPTIONs, and they
     would put the PERSON over the limit if they SATISFIED the WANT: on the whole TRIP, or on
     one day where the limit is for each day. And it does where a PERSON for whom a WANT about
-    the time of day that names it is a must takes part in such an OPTION, outside its times.
+    the time of day that names it is a must takes part in such an OPTION, outside its times or
+    past its time.
     """
     held_back = next(set(want.must_nots) for want in file.wants if want.id == whole.want)
     taken = [step for step in itinerary if step.option is not None]
@@ -1553,11 +1554,11 @@ def _settles(file: File, itinerary: Itinerary, whole: CompleteFor) -> bool:
     if any(stated[step.option] is None and held_back.intersection(step.persons) for step in taken):
         return True
     for timed in file.times_of(whole.want):
-        timing = timed.starts
+        timing = timed.time_of_day
         if timing is not None and any(
             stated[step.option] is None
             and not set(timed.musts).isdisjoint(step.persons)
-            and not timing.keeps(step.start)
+            and not timing.keeps(step.start, step.end)
             for step in taken
         ):
             return True
@@ -2612,7 +2613,8 @@ def _beyond(file: File) -> int:
     Only two fixed times can limit a length of time: it must fit between them. So a length
     longer than the time between the earliest and the latest fixed time has no limit. The
     times the TRIP starts and ends are fixed times too, and so are the times of a window
-    and a fixed end.
+    and a fixed end. A WANT about when an OPTION is over limits a length too, to less than
+    a day: an OPTION that takes a day or more runs past its time.
     """
     fixed = [moment for fact in file.facts if isinstance(fact, Start) for moment in fact.times()]
     # A fixed end is a fixed time, and so is the start that it gives with an exact duration.
@@ -2623,7 +2625,10 @@ def _beyond(file: File) -> int:
     for fact in file.facts:
         if isinstance(fact, Complete):
             fixed += [fact.earliest - 1, fact.latest + 1]
-    return max(fixed) - min(fixed) + 1 if fixed else 1
+    found = max(fixed) - min(fixed) + 1 if fixed else 1
+    if any(want.time_of_day and want.time_of_day.ends and want.musts for want in file.wants):
+        return max(found, 86_400)
+    return found
 
 
 def _most_required(file: File, unknown: Unknown, works: Works) -> str | None:
