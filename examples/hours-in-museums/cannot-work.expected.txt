@@ -1,0 +1,22 @@
+INFEASIBLE: this trip cannot work.
+
+These FACTs, WANTs and DECISIONs rule out every plan by themselves. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
+  art-length: Art Institute visit takes 2 h
+  art-is-a-museum: Art Institute visit SATISFIES a museum visit, 8 out of 10
+  field-length: Field Museum visit takes 2 h
+  field-is-a-museum: Field Museum visit SATISFIES a museum visit, 8 out of 10
+  adler-length: Adler Planetarium visit takes 1 h 30 min
+  adler-is-a-museum: Adler Planetarium visit SATISFIES a museum visit, 8 out of 10
+  four-hours: no more than four hours in museums is a must for Jo: to take part in at most 4 h of OPTIONs that SATISFY a museum visit
+  lock-art: Jo and Sam take part in Art Institute visit
+  lock-field: Jo and Sam take part in Field Museum visit
+  lock-adler: Jo and Sam take part in Adler Planetarium visit
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a museum visit: Art Institute visit, Field Museum visit and Adler Planetarium visit. Nobody has said that these are all.
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to the Field Museum: the WAY "the bus between the Art Institute and the Field Museum". Nobody has said that these are all.
+  From the Field Museum to the Art Institute: the WAY "the bus between the Art Institute and the Field Museum". Nobody has said that these are all.
+  From the Field Museum to the Adler Planetarium: the WAY "the walk between the Field Museum and the Adler Planetarium". Nobody has said that these are all.
+  From the Adler Planetarium to the Field Museum: the WAY "the walk between the Field Museum and the Adler Planetarium". Nobody has said that these are all.

@@ -4224,11 +4224,14 @@ class _Search:
 
     def _keep_to_the_limits(self) -> None:
         """Every limit is kept: nobody for whom it is a must takes part in more OPTIONs that
-        SATISFY the named WANT. Nor does anybody for whom the solver chooses to keep it.
+        SATISFY the named WANT, or spends more time in them. Nor does anybody for whom the
+        solver chooses to keep it.
 
         An OPTION counts where it SATISFIES that WANT or nobody knows. An OPTION of an open
         pair counts where the solver chooses that it SATISFIES the WANT. Another OPTION for
-        the WANT, outside the FILE, is not counted: it is at most that PERSON's one.
+        the WANT, outside the FILE, is not counted: it is at most that PERSON's one, and it
+        takes no time. A limit on the time spent counts each OPTION by how long it takes in
+        this world, and one with no end by more than the limit.
         """
         model, file, world = self.model, self.file, self.world
         for want in file.wants:
@@ -4249,18 +4252,26 @@ class _Search:
             if want.at_most.each_day:
                 self._keep_to_a_limit_each_day(want, might, open_here)
                 continue
+            at_most = want.at_most
+            lengths = {
+                index: reference.lasts_in(world, file.options[index].id)
+                for index in [*might, *(index for index, _ in open_here)]
+            }
             for number, person in enumerate(file.persons):
                 kept = self._kept_when(want, person.id)
                 if kept is None:
                     continue
                 takes = self.takes[number]
-                times: list[cp_model.IntVar] = [takes[index] for index in might]
+                times: list[tuple[cp_model.IntVar, int]] = [
+                    (takes[index], at_most.counts(lengths[index])) for index in might
+                ]
                 for index, does in open_here:
                     both = model.new_bool_var(f"{person.id} counts {index} toward {want.id}")
                     model.add_bool_or([takes[index].negated(), does.negated(), both])
-                    times.append(both)
-                if len(times) > want.at_most.times:
-                    _when(model.add(sum(times) <= want.at_most.times), *kept)
+                    times.append((both, at_most.counts(lengths[index])))
+                if at_most.over(lengths[index] for index in lengths):
+                    counted = sum(each * size for each, size in times)
+                    _when(model.add(counted <= at_most.most), *kept)
 
     def _asks(self, want: Want) -> bool:
         """Whether this WANT about the whole ITINERARY is a must for somebody, or the model
@@ -4427,10 +4438,14 @@ class _Search:
         ``open_here`` those that count where the solver chooses that they SATISFY the WANT.
         """
         model, file = self.model, self.file
-        if want.at_most is None:
+        at_most = want.at_most
+        if at_most is None:
             return
         counted = [(index, None) for index in might] + [(index, does) for index, does in open_here]
-        zone = want.at_most.zone or "UTC"
+        lengths = {
+            index: reference.lasts_in(self.world, file.options[index].id) for index, _ in counted
+        }
+        zone = at_most.zone or "UTC"
         on_days = {index: self._on_each_day(index, zone) for index, _ in counted}
         days = sorted({day for found in on_days.values() for day in found})
         for number, person in enumerate(file.persons):
@@ -4439,7 +4454,7 @@ class _Search:
                 continue
             takes = self.takes[number]
             for day in days:
-                times: list[cp_model.IntVar] = []
+                times: list[tuple[cp_model.IntVar, int]] = []
                 for index, does in counted:
                     on = on_days[index].get(day)
                     if on is None:
@@ -4451,9 +4466,10 @@ class _Search:
                     parts = [takes[index], does] if does is not None else [takes[index]]
                     counted_here: list[cp_model.LinearExprT] = [*parts, on]
                     model.add(both >= sum(counted_here) - len(parts))
-                    times.append(both)
-                if len(times) > want.at_most.times:
-                    _when(model.add(sum(times) <= want.at_most.times), *kept)
+                    times.append((both, at_most.counts(lengths[index])))
+                if at_most.over(lengths[index] for index, _ in counted):
+                    on_the_day = sum(each * size for each, size in times)
+                    _when(model.add(on_the_day <= at_most.most), *kept)
 
     def _keep_to_the_times_of_day(self) -> None:
         """Every WANT about the time of day is kept: nobody for whom it is a must takes part

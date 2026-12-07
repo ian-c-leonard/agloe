@@ -1,0 +1,34 @@
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  10:00 am to 12:00 pm: Art Institute visit, Jo and Sam
+  12:00 pm to 12:20 pm: the bus between the Art Institute and the Field Museum, from the Art Institute to the Field Museum, Jo and Sam
+
+Sunday 16 May 2027 (times in America/Chicago)
+  10:00 am to 12:00 pm: Field Museum visit, Jo and Sam
+
+The plan relies on these FACTs, WANTs and DECISIONs:
+  art-time: Art Institute visit starts at 10:00 am on Saturday 15 May 2027
+  art-length: Art Institute visit takes 2 h
+  art-entry: nobody has to be at the Art Institute before Art Institute visit starts
+  art-is-a-museum: Art Institute visit SATISFIES a museum visit, 8 out of 10
+  art-is-walk-up: nobody needs a right to take part in Art Institute visit
+  field-time: Field Museum visit happens inside one of 2 windows: it starts no earlier than 1:00 pm on Saturday 15 May 2027 and no later than 3:00 pm; or it starts no earlier than 10:00 am on Sunday 16 May 2027 and no later than 3:00 pm
+  field-length: Field Museum visit takes 2 h
+  field-entry: nobody has to be at the Field Museum before Field Museum visit starts
+  field-is-a-museum: Field Museum visit SATISFIES a museum visit, 8 out of 10
+  field-is-walk-up: nobody needs a right to take part in Field Museum visit
+  bus-length: the bus between the Art Institute and the Field Museum takes 20 min
+  museum: a museum visit is a must for Sam
+  four-hours: no more than two hours in museums a day is a must for Jo: to take part in at most 2 h of OPTIONs that SATISFY a museum visit on any one day, by the clocks of America/Chicago
+  lock-art: Jo and Sam take part in Art Institute visit
+  lock-field: Jo and Sam take part in Field Museum visit
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a museum visit: Art Institute visit, Field Museum visit and Adler Planetarium visit. Nobody has said that these are all.
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to the Field Museum: the WAY "the bus between the Art Institute and the Field Museum". Nobody has said that these are all.
+  From the Field Museum to the Art Institute: the WAY "the bus between the Art Institute and the Field Museum". Nobody has said that these are all.
+  From the Field Museum to the Adler Planetarium: the WAY "the walk between the Field Museum and the Adler Planetarium". Nobody has said that these are all.
+  From the Adler Planetarium to the Field Museum: the WAY "the walk between the Field Museum and the Adler Planetarium". Nobody has said that these are all.

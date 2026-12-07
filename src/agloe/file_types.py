@@ -234,11 +234,23 @@ class OverBy(TypedDict):
     ends: Ends
 
 
-class Limit(TypedDict):
+class Limit1(TypedDict):
     times: int
+    duration: NotRequired[Length]
     of: Id
     per: NotRequired[Literal["day"]]
     time_zone: NotRequired[str]
+
+
+class Limit2(TypedDict):
+    times: NotRequired[int]
+    duration: Length
+    of: Id
+    per: NotRequired[Literal["day"]]
+    time_zone: NotRequired[str]
+
+
+type Limit = Limit1 | Limit2
 
 
 class Limiting(TypedDict):

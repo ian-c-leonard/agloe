@@ -750,17 +750,18 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
     reopened = [pair for pair in unsaid if wants[pair[1]].musts]
 
     def can_be_passed(want: str) -> bool:
-        """Whether a limit on this WANT allows fewer OPTIONs than could SATISFY it, or a
-        WANT about the time of day that is a must names it.
+        """Whether a limit on this WANT allows fewer OPTIONs than could SATISFY it, or less
+        time than they take, or a WANT about the time of day that is a must names it.
 
         Those are the OPTIONs that a FACT says SATISFY it, and the ones that are reopened.
         A limit that allows them all is in nobody's way, however they turn out. A WANT about
         the time of day holds each of them to its times.
         """
-        most = sum(file.says(option.id, want) is True for option in file.options)
-        most += sum(pair[1] == want for pair in unsaid)
+        counted = [option.id for option in file.options if file.says(option.id, want) is True]
+        counted += [pair[0] for pair in unsaid if pair[1] == want]
+        lengths = [lasts_in(best, option) for option in counted]
         return bool(file.times_of(want)) or any(
-            limit.at_most is not None and most > limit.at_most.times
+            limit.at_most is not None and limit.at_most.over(lengths)
             for limit in file.limits_on(want)
         )
 
@@ -1528,7 +1529,7 @@ def _each_alone(
         *_starts(world, itinerary),
         *_durations(world, itinerary),
         *_musts(file, world, taking_part),
-        *_limits(file, world, taking_part, starts),
+        *_limits(file, world, taking_part, starts, ends),
         *_times_of_day(file, world, taking_part, starts, ends),
         *_must_nots(file, world, taking_part),
         *_requirements(file, world, taking_part),
@@ -3754,27 +3755,45 @@ def _limits(
     world: World,
     taking_part: Mapping[str, tuple[str, ...]],
     starts: Mapping[str, int],
+    ends: Mapping[str, int | None] | None = None,
 ) -> list[Broken]:
     """Every limit is kept: nobody for whom it is a must takes part in more OPTIONs that
-    SATISFY the named WANT.
+    SATISFY the named WANT, or spends more time in them.
 
     Where nobody knows whether an OPTION SATISFIES that WANT, it counts. Each OPTION counts
     once, and only for such a PERSON who takes part in it. Another OPTION for the named WANT,
     outside the FILE, is not counted: a PERSON takes part in it only where no listed OPTION
-    meets their must, and then it is their one, which every limit allows. One Broken for
-    each WANT with a limit, naming every holder who is over it in the FILE's order.
+    meets their must, and then it is their one, which every limit allows, and it takes no
+    time. For a limit on the times, one Broken for each WANT, naming every holder who is
+    over it in the FILE's order. For a limit on the time spent, one Broken for each OPTION
+    at which a holder goes over it, naming each such holder: the first OPTION, by start and
+    then in the FILE's order, after which the time spent is more than the limit. They come
+    in the FILE's order of OPTIONs.
 
     A limit for each day counts the OPTIONs that start on one day. ``starts`` gives the
     start of each OPTION that has one. An OPTION with no start there is on no day yet, and
-    such a limit does not count it.
+    such a limit does not count it, unless it is over a limit on the time spent by itself.
+    ``ends`` gives the end of each OPTION that has a start,
+    or None where nobody knows it: a limit on the time spent counts the time between the two.
+    Without ``ends``, it counts how long each OPTION takes in this world.
     """
     out: list[Broken] = []
+    order = {option.id: index for index, option in enumerate(file.options)}
     for want in file.wants:
-        if want.at_most is not None:
-            over = _over_the_limit(file, world, want, taking_part, starts)
+        if want.at_most is None:
+            continue
+        over = _over_the_limit(file, world, want, taking_part, starts, ends)
+        if want.at_most.seconds is None:
             if over:
-                who = _in_file_order_of_persons(file, over)
+                who = _in_file_order_of_persons(file, [person for person, _ in over])
                 out.append(Broken(Constraint.MUST, None, who, want=want.id))
+            continue
+        at: dict[str | None, list[str]] = {}
+        for person, option in over:
+            at.setdefault(option, []).append(person)
+        for option in sorted(at, key=lambda each: order.get(each or "", -1)):
+            who = _in_file_order_of_persons(file, at[option])
+            out.append(Broken(Constraint.MUST, option, who, want=want.id))
     return out
 
 
@@ -3784,25 +3803,70 @@ def _over_the_limit(
     limit: Want,
     taking_part: Mapping[str, tuple[str, ...]],
     starts: Mapping[str, int],
-) -> list[str]:
-    """The PERSONs whom a plan puts over one limit, as ``_limits`` counts."""
-    if limit.at_most is None:
+    ends: Mapping[str, int | None] | None,
+) -> list[tuple[str, str | None]]:
+    """The PERSONs whom a plan puts over one limit, as ``_limits`` counts, each with the
+    OPTION at which they go over a limit on the time spent, or None for a limit on the times.
+    """
+    at_most = limit.at_most
+    if at_most is None:
         return []
-    over: list[str] = []
+    order = {option.id: index for index, option in enumerate(file.options)}
+
+    def length(option: str) -> int | None:
+        """How long the OPTION takes here, or None where nobody knows its end."""
+        if ends is None:
+            return lasts_in(world, option)
+        end = ends.get(option)
+        return None if end is None or option not in starts else end - starts[option]
+
+    def passes(options: Sequence[str]) -> str | None:
+        """The OPTION at which these OPTIONs, in the order of their starts, go over a limit on
+        the time spent, or None where they do not."""
+        spent = 0
+        in_turn = sorted(options, key=lambda each: (starts.get(each, _LAST_SECOND), order[each]))
+        for option in in_turn:
+            took = length(option)
+            if took is None:
+                return option
+            spent += took
+            if spent > at_most.most:
+                return option
+        return None
+
+    over: list[tuple[str, str | None]] = []
     for person in limit.musts:
         taken = [
             option
             for option, persons in taking_part.items()
-            if person in persons and (option, limit.at_most.of) in world.might_satisfy
+            if person in persons and (option, at_most.of) in world.might_satisfy
         ]
-        most = len(taken)
-        if limit.at_most.each_day:
-            zone = limit.at_most.zone
-            days = Counter(day_in(zone, starts[option]) for option in taken if option in starts)
-            most = max(days.values(), default=0)
-        if most > limit.at_most.times:
-            over.append(person)
+        days: dict[int | None, list[str]] = {}
+        for option in taken:
+            if not at_most.each_day:
+                days.setdefault(None, []).append(option)
+            elif option in starts:
+                days.setdefault(day_in(at_most.zone, starts[option]), []).append(option)
+            elif at_most.seconds is not None and at_most.over([length(option)]):
+                # An OPTION that is on no day yet, and that takes longer than a limit on the
+                # time spent for each day allows, puts the PERSON over it on whichever day it
+                # starts.
+                over.append((person, option))
+        for on_the_day in days.values():
+            if at_most.seconds is None:
+                if at_most.over(length(option) for option in on_the_day):
+                    over.append((person, None))
+                    break
+            elif (option := passes(on_the_day)) is not None:
+                over.append((person, option))
     return over
+
+
+def lasts_in(world: World, option: str) -> int | None:
+    """How long an OPTION takes in this world, as an ITINERARY in it times the OPTION, or None
+    where it has no end there: a CONTROLLABLE duration takes its shortest value."""
+    terms = world.terms[option]
+    return None if terms.longest is None else terms.shortest
 
 
 def _times_of_day(
@@ -7039,12 +7103,17 @@ def _timings(
         if limits
     }
     movable = [index for index in daily if index not in fixed]
+    # How long each of those OPTIONs takes, as this world times it.
+    lengths = {index: lasts_in(world, file.options[index].id) for index in daily}
     # A limit can move an OPTION only where it can bite: somebody for whom it is a must takes
-    # part in more OPTIONs that it counts than it allows on the whole TRIP. A WANT about the
-    # time of day can always bite.
+    # part in more OPTIONs that it counts than it allows on the whole TRIP, or spends more
+    # time in them. A WANT about the time of day can always bite.
     can_bite = any(want.time_of_day for limits in daily.values() for want in limits) or any(
-        sum(person in who[index] and want in limits for index, limits in daily.items())
-        > want.at_most.times
+        want.at_most.over(
+            lengths[index]
+            for index, limits in daily.items()
+            if person in who[index] and want in limits
+        )
         for limits in daily.values()
         for want in limits
         if want.at_most is not None
@@ -7093,9 +7162,9 @@ def _timings(
                     day = known_days[want.at_most.zone, moment] = day_in(want.at_most.zone, moment)
                 for person in want.musts:
                     if person in who[index]:
-                        each[want.id, person, day] += 1
+                        each[want.id, person, day] += want.at_most.counts(lengths[index])
         most = {
-            want.id: want.at_most.times
+            want.id: want.at_most.most
             for limits in daily.values()
             for want in limits
             if want.at_most is not None

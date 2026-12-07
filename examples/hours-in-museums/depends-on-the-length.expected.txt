@@ -1,0 +1,12 @@
+UNDETERMINED: the FILE does not say enough to tell.
+
+The trip works if Adler Planetarium visit takes 1 h 30 min or less.
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a museum visit: Art Institute visit, Field Museum visit and Adler Planetarium visit. Nobody has said that these are all.
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to the Field Museum: the WAY "the bus between the Art Institute and the Field Museum". Nobody has said that these are all.
+  From the Field Museum to the Art Institute: the WAY "the bus between the Art Institute and the Field Museum". Nobody has said that these are all.
+  From the Field Museum to the Adler Planetarium: the WAY "the walk between the Field Museum and the Adler Planetarium". Nobody has said that these are all.
+  From the Adler Planetarium to the Field Museum: the WAY "the walk between the Field Museum and the Adler Planetarium". Nobody has said that these are all.

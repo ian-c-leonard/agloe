@@ -1,0 +1,114 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "art",
+      "persons": [
+        "jo",
+        "sam"
+      ],
+      "start": "2027-05-15T10:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T12:00:00-05:00[America/Chicago]"
+    },
+    {
+      "way": "bus",
+      "from": "art-institute",
+      "to": "field-museum",
+      "persons": [
+        "jo"
+      ],
+      "start": "2027-05-15T12:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T12:20:00-05:00[America/Chicago]"
+    },
+    {
+      "way": "bus",
+      "from": "art-institute",
+      "to": "field-museum",
+      "persons": [
+        "sam"
+      ],
+      "start": "2027-05-15T12:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T12:20:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "field",
+      "persons": [
+        "jo",
+        "sam"
+      ],
+      "start": "2027-05-15T13:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T15:00:00-05:00[America/Chicago]"
+    }
+  ],
+  "relies_on": [
+    "art-time",
+    "art-length",
+    "art-entry",
+    "art-is-a-museum",
+    "art-is-walk-up",
+    "field-time",
+    "field-length",
+    "field-entry",
+    "field-is-a-museum",
+    "field-is-walk-up",
+    "bus-length",
+    "museum",
+    "four-hours",
+    "lock-art",
+    "lock-field"
+  ],
+  "robust": true,
+  "ways_left": {
+    "wants": [
+      {
+        "want": "museum",
+        "options": [
+          "art",
+          "field",
+          "adler"
+        ],
+        "might": [],
+        "complete": null
+      }
+    ],
+    "travel": [
+      {
+        "origin": "art-institute",
+        "destination": "field-museum",
+        "options": [],
+        "ways": [
+          "bus"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "field-museum",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "bus"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "field-museum",
+        "destination": "planetarium",
+        "options": [],
+        "ways": [
+          "walk"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "planetarium",
+        "destination": "field-museum",
+        "options": [],
+        "ways": [
+          "walk"
+        ],
+        "complete": []
+      }
+    ],
+    "rights": []
+  }
+}
