@@ -2311,8 +2311,16 @@ class _Search:
         ]
         self.zero = min([*fixed, *spans], default=0)
         room = sum(each.shortest for each in terms) + sum(each.margin or 0 for each in terms) + 1
-        # A start tied to another's is so far from it.
+        # A start tied to another's is so far from it, and so is one that a window holds to
+        # another's.
         room += sum(abs(each.tied[1]) for each in terms if each.tied is not None)
+        room += sum(
+            abs(moves[1]) + each.shortest
+            for each in terms
+            for window in each.windows
+            for moves in window.moves
+            if moves is not None
+        )
         slowest = max([world.unlisted_takes, *(shortest for shortest, _ in world.takes.values())])
         # Travel after each OPTION, and at each end of a path that the FILE gives an end. A
         # WANT gives a path an end only for a PERSON for whom it is a must, or for whom the
@@ -2359,7 +2367,7 @@ class _Search:
         # can serve a purpose, as ``could_run_alone`` says: any other OPTION happens just
         # where a PERSON takes part.
         alone = set(reference.could_run_alone(file, self.world))
-        anchors = {each.to for each in file.tied}
+        anchors = file.anchors
         for index, option in enumerate(file.options):
             if index in alone:
                 for row in self.takes:
@@ -2380,9 +2388,9 @@ class _Search:
                 # requires of one PERSON, they can have an OBJECT that the stay requires,
                 # hands over, keeps or carries: they can bring it, take it or leave it there,
                 # or they can pay for a place there that others share, or the start of another
-                # OPTION is tied to the stay's: the stay gives it its start. Without the stay
-                # they are in the same PLACE at the same times, and every CONSTRAINT is as easy
-                # to meet or easier. So the model leaves such stays out.
+                # OPTION or a time of its window counts from the stay's: the stay gives it.
+                # Without the stay they are in the same PLACE at the same times, and every
+                # CONSTRAINT is as easy to meet or easier. So the model leaves such stays out.
                 if self.only is not None:
                     # The plan is given. An OPTION that cannot happen leaves it no answer.
                     if person.id not in self.only[index]:
@@ -4728,18 +4736,23 @@ class _Search:
 
         The solver chooses the window. ``lasts`` is None for an OPTION with no limit to how
         long it takes: a window with a latest end cannot hold it.
+
+        A time of a window that moves with the plan counts from the start of another OPTION,
+        where that one happens. Where it does not, nobody knows the time: in a world in which
+        that turns out well it sets no limit, and in any other the window holds nothing.
         """
-        model, option = self.model, self.file.options[index]
-        windows = self.terms[index].windows
+        model, option, terms = self.model, self.file.options[index], self.terms[index]
+        windows = terms.windows
         if not windows:
             return
+        place_of = {each.id: number for number, each in enumerate(self.file.options)}
         inside = [
             model.new_bool_var(f"window {number} of {option.id}") for number in range(len(windows))
         ]
         model.add(sum(inside) == self.used[index])
         for window, chosen in zip(windows, inside, strict=True):
             limits = reference.start_limits(window, lasts)
-            if limits is None:
+            if limits is None or (window.moves[2] is not None and lasts is None):
                 model.add(chosen == 0)
                 continue
             earliest, latest = limits
@@ -4747,6 +4760,19 @@ class _Search:
                 _when(model.add(self.start[index] >= earliest - self.zero), chosen)
             if latest is not None:
                 _when(model.add(self.start[index] <= latest - self.zero), chosen)
+            for place, moves in enumerate(window.moves):
+                if moves is None:
+                    continue
+                other = place_of[moves[0]]
+                if not terms.loose:
+                    model.add_implication(chosen, self.used[other])
+                if place == 0:
+                    kept = model.add(self.start[index] >= self.start[other] + moves[1])
+                else:
+                    # A latest end holds the start that long earlier as the OPTION takes.
+                    ends = moves[1] - lasts if place == 2 and lasts is not None else moves[1]
+                    kept = model.add(self.start[index] <= self.start[other] + ends)
+                _when(kept, chosen, self.used[other])
 
     def _keep_the_ties(self) -> None:
         """An OPTION whose start is tied to another's starts so long after that one, where both

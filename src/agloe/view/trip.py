@@ -1808,10 +1808,21 @@ def _the_options(
         windows = cast("list[object]", said["windows"])
         if windows and (start is not None or said["any_time"] is not False):
             return None  # an OPTION has one kind of start
-        for window in windows:
-            times = cast("dict[str, object]", window).values() if _fits(window, _WINDOW) else [0]
-            stated = [at for at in times if at is not None]
-            if not stated or not all(_is_a_time(at) for at in stated):
+        counted = cast("list[object]", said["windows_counted"])
+        if len(counted) != len(windows) or not all(
+            _fits(each, _WINDOW_COUNTED) for each in counted
+        ):
+            return None
+        # A window states at least one time. A time that moves with the plan has no time
+        # here, and the words say how the FILE counts it.
+        for window, words in zip(windows, counted, strict=True):
+            if not _fits(window, _WINDOW):
+                return None
+            times = cast("dict[str, object]", window)
+            said_as = cast("dict[str, object]", words)
+            if not all(at is None or _is_a_time(at) for at in times.values()):
+                return None
+            if all(times[limit] is None and said_as[limit] is None for limit in times):
                 return None
         if not _is_a_length(length):
             return None
@@ -1831,11 +1842,6 @@ def _the_options(
         ):
             return None
         if not _fits(said["known_counted"], _KNOWN_COUNTED):
-            return None
-        counted = cast("list[object]", said["windows_counted"])
-        if len(counted) != len(windows) or not all(
-            _fits(each, _WINDOW_COUNTED) for each in counted
-        ):
             return None
         if said["start_counted"] is not None and start is None:
             return None

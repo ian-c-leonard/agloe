@@ -29,6 +29,7 @@ from tests.stories import (
     moves,
     satisfies,
     starts_at,
+    starts_from,
     stays,
     takes,
     trip,
@@ -316,6 +317,30 @@ def test_a_page_is_sent_the_tie() -> None:
     assert options["shuttle"]["start"] is None
     assert "shuttle-time" in options["shuttle"]["records"]
     assert options["boat-tour"]["tied"] is None
+
+
+def test_a_tie_limits_a_length_with_no_fixed_time() -> None:
+    """Sam looks round the dock, takes a ferry of unknown length to the pier, and meets a
+    guide there two hours after the look round starts. Nothing in the FILE is at a fixed time,
+    yet the ferry has to take two hours or less."""
+    file = trip(
+        ["sam"],
+        ["dock", "pier"],
+        [stays("look", "dock"), moves("ferry", "dock", "pier"), stays("guide", "pier")],
+        [
+            starts_from("sam", "dock"),
+            any_time("look"),
+            lasts("look", "PT0S"),
+            any_time("ferry"),
+            tied("guide", "PT2H", "after", "start", "look"),
+            lasts("guide", "PT0S"),
+            *(cutoff(option, "PT0S") for option in ("look", "ferry", "guide")),
+        ],
+        [lock(option, "sam") for option in ("look", "ferry", "guide")],
+    )
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    assert "The trip works if ferry takes 2 h or less." in report.as_text(file, found)
 
 
 # Both checkers.

@@ -413,6 +413,11 @@ class Want:
         )
 
 
+type Moving = tuple[str, int]
+"""A time that moves with the plan: the OPTION from whose start it counts, and how many
+seconds after that start it comes, below zero for before."""
+
+
 @dataclass(frozen=True)
 class Window:
     """A stretch of time in which an OPTION can happen.
@@ -427,6 +432,14 @@ class Window:
     # How the FILE states each of the three where it counts it from another moment, in the
     # same order. Its time is worked out where the FILE fixes that moment.
     counted: tuple[Counted | None, Counted | None, Counted | None] = (None, None, None)
+    # Each of the three that moves with the plan, in the same order: the OPTION from whose
+    # start each plan counts it, and how many seconds after that start it comes, below zero
+    # for before. Its time above is then None.
+    moves: tuple[Moving | None, Moving | None, Moving | None] = (None, None, None)
+
+    def moving(self) -> bool:
+        """Whether a time of this window moves with the plan."""
+        return self.moves != (None, None, None)
 
 
 @dataclass(frozen=True)
@@ -446,9 +459,14 @@ class Start:
     counted: Counted | None = None
 
     def times(self) -> list[int]:
-        """Every time that this FACT states, in its order."""
+        """Every time that this FACT states, in its order. A time that moves with the plan is
+        none of them."""
         stated = [self.at, *(t for w in self.windows for t in (w.earliest, w.latest, w.ends_by))]
         return [moment for moment in stated if moment is not None]
+
+    def moving(self) -> bool:
+        """Whether a time of a window of this FACT moves with the plan."""
+        return any(window.moving() for window in self.windows)
 
 
 @dataclass(frozen=True)
@@ -1435,6 +1453,16 @@ class File:
         return self._start_of.get(option)
 
     @cached_property
+    def anchors(self) -> frozenset[str]:
+        """Each OPTION from whose start a time moves with the plan: the start of another OPTION
+        that is tied to it, or a time of a window."""
+        windows = [
+            window for fact in self.facts if isinstance(fact, Start) for window in fact.windows
+        ]
+        found = {moves[0] for window in windows for moves in window.moves if moves is not None}
+        return frozenset({*found, *(each.to for each in self.tied)})
+
+    @cached_property
     def facts_read(self) -> tuple[Fact, ...]:
         """The FACTs that the COMPILER reads, in the FILE's order: those that hold, and those
         that tie the start of an OPTION to another's."""
@@ -2161,7 +2189,7 @@ class File:
         """The same FILE with one FACT, WANT or DECISION left out.
 
         A WANT that is left out stays in the FILE as a must and a must-not for nobody, so it
-        asks nothing of anyone and the FACTs about it still name a WANT. A start that moves
+        asks nothing of anyone and the FACTs about it still name a WANT. A time that moves
         with the plan can stop moving with it, or start to, where the FACT left out is about
         the length or the fixed end that it counts with.
         """
@@ -2170,7 +2198,7 @@ class File:
         if record in {each.fact.id for each in (*tied, *untimed)} or any(
             isinstance(fact, Duration | End) for fact in self.facts if fact.id == record
         ):
-            tied, untimed = _tied_again(facts, tied, untimed, record)
+            facts, tied, untimed = _tied_again(facts, tied, untimed, record)
         return replace(
             self,
             wants=tuple(
@@ -3023,7 +3051,9 @@ def _with_counted_times(
     when an OPTION starts or ends, or about the span of a COMPLETE set of travel, that count
     a time from a moment that the FILE does not fix: nobody knows that time yet, so the FILE
     is read without them. Last, those of them whose time moves with the plan, as ``_tied``
-    gives them: each plan gives that time, so neither list has them.
+    gives them: each plan gives that time, so the list of those that nobody knows has none
+    of them. A FACT that ties the start of its OPTION to another's is in a list of its own,
+    and one about windows holds with its times that move.
 
     Those FACTs come first: one OPTION's start can count from another's end, which counts from
     a third. So they are worked out in turns, each with the moments that the turns before fixed,
@@ -3062,15 +3092,17 @@ def _with_counted_times(
     # Of those that count from a moment that the FILE does not fix, some move with the plan.
     lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
     with_ends = {fact.option for fact in facts if isinstance(fact, End)}
-    tied = [
-        found
-        for each in untimed
-        for found in [_tied(each.fact, lengths, with_ends)]
-        if found is not None
-    ]
-    moving = {each.fact.id for each in tied}
-    untimed = [each for each in untimed if each.fact.id not in moving]
-    facts = [fact for fact in facts if fact.id not in waiting]
+    tied: list[Tied] = []
+    moving: dict[str, Start] = {}
+    for each in untimed:
+        moves = _tied(each.fact, lengths, with_ends)
+        if isinstance(moves, Tied):
+            tied.append(moves)
+        elif moves is not None:
+            moving[moves.id] = moves
+    tying = {each.fact.id for each in tied}
+    untimed = [each for each in untimed if each.fact.id not in tying | moving.keys()]
+    facts = [moving.get(fact.id, fact) for fact in facts if fact.id not in waiting - moving.keys()]
     for fact in [*facts, *(each.fact for each in untimed)]:
         where = records_at.get(fact.id, "")
         if not _counts_from(fact):
@@ -3156,40 +3188,74 @@ def _tied_again(
     tied: Sequence[Tied],
     untimed: Sequence[Untimed],
     record: str,
-) -> tuple[tuple[Tied, ...], tuple[Untimed, ...]]:
-    """The FACTs whose time moves with the plan, and those whose time nobody knows yet, once
-    ``record`` is left out of a FILE that has these FACTs left. Each list stays in the FILE's
-    order."""
+) -> tuple[tuple[Fact, ...], tuple[Tied, ...], tuple[Untimed, ...]]:
+    """The FACTs that hold, those that tie the start of an OPTION to another's, and those
+    whose time nobody knows yet, once ``record`` is left out of a FILE that has these FACTs
+    left. A FACT about windows whose times move with the plan holds where they still can.
+    Each list stays in the order it had."""
     lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
-    counted = [*(each.fact for each in tied), *(each.fact for each in untimed)]
+    moving = [fact for fact in facts if isinstance(fact, Start) and fact.moving()]
+    counted = [
+        *(each.fact for each in tied),
+        *(each.fact for each in untimed),
+        *(_unmoved(fact) for fact in moving),
+    ]
     with_ends = {
         fact.option for fact in [*facts, *counted] if isinstance(fact, End) and fact.id != record
     }
     waits = {each.fact.id: each for each in untimed}
     again: list[Tied] = []
     still: list[Untimed] = []
+    holds: dict[str, Start] = {}
     for fact in counted:
         if fact.id == record:
             continue
         found = _tied(fact, lengths, with_ends)
-        if found is not None:
+        if isinstance(found, Tied):
             again.append(found)
+        elif found is not None:
+            holds[found.id] = found
         else:
-            still.append(waits.get(fact.id) or Untimed(fact, tuple(_counts_from(fact))))
+            still.append(waits.get(fact.id) or Untimed(fact, _not_known(fact)))
     order = {fact.id: number for number, fact in enumerate(counted)}
     return (
+        tuple(holds.get(fact.id, fact) for fact in facts if fact not in moving or fact.id in holds),
         tuple(sorted(again, key=lambda each: order[each.fact.id])),
         tuple(sorted(still, key=lambda each: order[each.fact.id])),
     )
 
 
-def _tied(fact: Fact, lengths: Mapping[str, Duration], with_ends: Set[str]) -> Tied | None:
-    """How a FACT that counts a time from a moment that the FILE does not fix ties the start
-    of its OPTION to another's, or None where the time does not move with the plan.
+def _unmoved(fact: Start) -> Start:
+    """A FACT about windows as the FILE states it, before any of its times moves with the
+    plan."""
+    windows = tuple(replace(window, moves=(None, None, None)) for window in fact.windows)
+    return replace(fact, windows=windows)
 
-    It does where the FACT states a fixed start, of an OPTION with no fixed end, or a fixed
-    end, of an OPTION with an exact duration, and counts it by hours, minutes and seconds from
-    the start of another OPTION, or from the end of one with an exact duration.
+
+def _not_known(fact: Fact) -> tuple[Counted, ...]:
+    """How a FACT counts each of its times that nobody knows yet: those not worked out."""
+    if not isinstance(fact, Start):
+        return tuple(_counts_from(fact))
+    stated = [(fact.at, fact.counted)]
+    stated += [
+        each
+        for window in fact.windows
+        for each in zip(
+            (window.earliest, window.latest, window.ends_by), window.counted, strict=True
+        )
+    ]
+    return tuple(counts for at, counts in stated if counts is not None and at is None)
+
+
+def _tied(fact: Fact, lengths: Mapping[str, Duration], with_ends: Set[str]) -> Tied | Start | None:
+    """How a FACT that counts a time from a moment that the FILE does not fix moves with the
+    plan, or None where it does not.
+
+    A FACT that states a fixed start, of an OPTION with no fixed end, or a fixed end, of an
+    OPTION with an exact duration, ties the start of its OPTION to another's, where it counts
+    that time by hours, minutes and seconds from the start of another OPTION, or from the end
+    of one with an exact duration. A FACT about windows holds with each of its times that
+    nobody knows moving with the plan, where each counts in that way.
     """
 
     def exact(option: str) -> int | None:
@@ -3198,21 +3264,39 @@ def _tied(fact: Fact, lengths: Mapping[str, Duration], with_ends: Set[str]) -> T
             return None
         return taken.shortest if taken.longest == taken.shortest else None
 
-    if isinstance(fact, Start) and not fact.windows and fact.option not in with_ends:
-        counts, lasts = fact.counted, 0
+    def moves(counts: Counted | None) -> Moving | None:
+        """The OPTION from whose start a time counts, and how many seconds after it."""
+        if counts is None or counts.days or counts.option is None:
+            return None
+        seconds = counts.seconds if counts.after else -counts.seconds
+        if counts.moment == "end":
+            taken = exact(counts.option)
+            if taken is None:
+                return None
+            seconds += taken
+        return (counts.option, seconds)
+
+    if isinstance(fact, Start) and fact.windows:
+        windows: list[Window] = []
+        for window in fact.windows:
+            found: list[Moving | None] = []
+            times = (window.earliest, window.latest, window.ends_by)
+            for at, counts in zip(times, window.counted, strict=True):
+                moving = None if at is not None else moves(counts)
+                if at is None and counts is not None and moving is None:
+                    return None
+                found.append(moving)
+            windows.append(replace(window, moves=(found[0], found[1], found[2])))
+        return replace(fact, windows=tuple(windows))
+    if isinstance(fact, Start) and fact.option not in with_ends:
+        tie, lasts = moves(fact.counted), 0
     elif isinstance(fact, End):
-        counts, lasts = fact.counted, exact(fact.option)
+        tie, lasts = moves(fact.counted), exact(fact.option)
     else:
         return None
-    if counts is None or lasts is None or counts.days or counts.option is None:
+    if tie is None or lasts is None:
         return None
-    seconds = counts.seconds if counts.after else -counts.seconds
-    if counts.moment == "end":
-        taken = exact(counts.option)
-        if taken is None:
-            return None
-        seconds += taken
-    return Tied(fact, fact.option, counts.option, seconds - lasts)
+    return Tied(fact, fact.option, tie[0], tie[1] - lasts)
 
 
 def load(document: object) -> File:
