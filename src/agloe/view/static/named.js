@@ -197,8 +197,8 @@ export function costsNowIn(report) {
 /**
  * What a report says in its last part, by BOOKING and by OFFER. `deadlines` holds each
  * DEADLINE in the report's order: the `booking` whose term starts, with the `kind` of the
- * term, "cancelling" or "changing", or the `offer` that expires or goes on sale, and
- * whether its time is `known`. `now` and `always` hold,
+ * term, "cancelling" or "changing", or the `offer` that expires or goes on sale, whether
+ * that time `moves` with the plan, and whether its time is `known`: one that moves is not. `now` and `always` hold,
  * for each kind of term, the BOOKINGs whose cost the report states for the time now and for
  * any time, and `none` those that state no terms of that kind. `undated` holds the OFFERs
  * that state no time of expiry. A list that is not of that shape is none.
@@ -212,7 +212,7 @@ export function termsIn(report) {
   // An OFFER has two: when it goes on sale, and when it expires.
   const ofAnOffer = (each) => each.kind === "expiry" || each.kind === "opening";
   const isDeadline = (each) => isRecord(each) && (ofAnOffer(each) ? typeof each.offer === "string" && each.booking === undefined : KINDS_OF_TERMS.includes(each.kind) && typeof each.booking === "string" && each.offer === undefined);
-  const deadlines = Array.isArray(stated.deadlines) && stated.deadlines.every(isDeadline) ? stated.deadlines.map((each) => (ofAnOffer(each) ? { offer: each.offer, known: each.at !== null } : { booking: each.booking, kind: each.kind, known: each.at !== null })) : [];
+  const deadlines = Array.isArray(stated.deadlines) && stated.deadlines.every(isDeadline) ? stated.deadlines.map((each) => (ofAnOffer(each) ? { offer: each.offer, known: each.at !== null, moves: each.moves === true } : { booking: each.booking, kind: each.kind, known: each.at !== null })) : [];
   const byKind = (read) => Object.fromEntries(KINDS_OF_TERMS.map((kind) => [kind, read(kind)]));
   return {
     deadlines,

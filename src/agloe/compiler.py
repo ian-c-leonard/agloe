@@ -2091,6 +2091,13 @@ class _Search:
         # counts what is bought.
         self.priced = bool(file.caps or file.spending)
         self._offers = {fact.id: fact for fact in file.facts if isinstance(fact, Offer)}
+        # Each OFFER whose expiry moves with the plan, with the OPTION it counts from and the
+        # earliest start of that OPTION at which it is open, and the choice that it is open.
+        self.kept_open = {
+            offer: (option, earliest)
+            for offer, option, earliest in reference.kept_open(file, world)
+        }
+        self.open: dict[str, cp_model.IntVar] = {}
         # For each WANT to spend less, by its key: each purchase of a place whose price
         # nobody knows, in its scope.
         self.unpriced: dict[tuple[str, str], list[cp_model.IntVar]] = {}
@@ -2302,7 +2309,8 @@ class _Search:
             for bound in (self.file.trip_opens(), self.file.trip_closes())
             if bound is not None
         ]
-        # A time of a window counts like a fixed time: a start can be held to it.
+        # A time of a window counts like a fixed time: a start can be held to it. So does the
+        # earliest start at which an OFFER whose expiry moves with the plan is open.
         spans += [
             moment
             for each in terms
@@ -2310,6 +2318,7 @@ class _Search:
             for moment in (window.earliest, window.latest, window.ends_by)
             if moment is not None
         ]
+        spans += [earliest for _, earliest in self.kept_open.values()]
         self.zero = min([*fixed, *spans], default=0)
         room = sum(each.shortest for each in terms) + sum(each.margin or 0 for each in terms) + 1
         # A start tied to another's is so far from it, and so is one that a window holds to
@@ -3291,6 +3300,7 @@ class _Search:
             picks: list[cp_model.IntVar] = []
             for offer, budget, key, units in reference.pairs_to_pay(file, world, option, thing):
                 pick = model.new_bool_var(f"{thing} takes a place of {offer} paid from {budget}")
+                self._while_open(offer, pick)
                 picks.append(pick)
                 filled.setdefault(offer, []).append(pick)
                 # What the place draws on its cap, and adds in the scope of each WANT to spend
@@ -3423,6 +3433,7 @@ class _Search:
                     continue
                 who = f"{person.id} holds a place of {offer.id}"
                 hold = model.new_bool_var(who)
+                self._while_open(offer.id, hold)
                 if self.priced:
                     first = file.first_option(offer)
                     pairs = reference.pairs_to_pay(file, world, first, person.id)
@@ -3496,6 +3507,7 @@ class _Search:
         for slot in range(min(offer.places, len(wanting) * len(offer.options))):
             place = f"place {slot + 1} of {offer.id}"
             bought = model.new_bool_var(f"{place} is bought")
+            self._while_open(offer.id, bought)
             if before is not None:
                 model.add(before >= bought)
             before = bought
@@ -3641,6 +3653,7 @@ class _Search:
                     theirs = [pair for pair in pairs[number] if pair[0] == offer]
                     who = f"{people[number].id} takes a place of {offer}"
                     for pick in self._pay_for_a_place(who, theirs):
+                        self._while_open(offer, pick)
                         picks.append(pick)
                         filled.setdefault(offer, []).append(pick)
                 if not picks and number not in held:
@@ -3664,7 +3677,8 @@ class _Search:
         wanted = {offer.id for number in buyers for offer in able[number]}
         offers = [offer for offer in singles if offer.id in wanted]
         places = sum(offer.places for offer in offers)
-        if all(len(able[number]) == len(offers) for number in buyers):
+        moving = any(offer.id in self.kept_open for offer in offers)
+        if not moving and all(len(able[number]) == len(offers) for number in buyers):
             if places < len(buyers):
                 model.add(
                     sum(self.takes[number][index] - held.get(number, 0) for number in buyers)
@@ -3679,6 +3693,7 @@ class _Search:
                 for offer in able[number]
             ]
             for offer, pick in zip(able[number], picks, strict=True):
+                self._while_open(offer.id, pick)
                 taken[offer.id].append(pick)
             model.add(sum(picks) + held.get(number, 0) >= takes)
         for offer in offers:
@@ -3790,6 +3805,7 @@ class _Search:
             for slot in range(min(offer.places, len(without))):
                 name = f"place {slot + 1} of {offer.id} is bought"
                 bought = model.new_bool_var(name)
+                self._while_open(offer.id, bought)
                 if before is not None:
                     model.add(before >= bought)
                 before = bought
@@ -3828,6 +3844,25 @@ class _Search:
                 self._rule_out(number, index)
                 continue
             model.add(sum(chosen[number]) + held.get(number, 0) == self.takes[number][index])
+
+    def _while_open(self, offer: str, taken: cp_model.IntVar) -> None:
+        """A place of an OFFER whose expiry moves with the plan is taken only while it is open.
+
+        The OFFER is open in a plan without the OPTION that its expiry counts from. In a plan
+        with it, it is open where that OPTION starts late enough that the time now comes
+        before the OFFER expires. One choice says that it is open, for every place of it.
+        """
+        held = self.kept_open.get(offer)
+        if held is None:
+            return
+        if offer not in self.open:
+            option, earliest = held
+            index = next(n for n, each in enumerate(self.file.options) if each.id == option)
+            is_open = self.model.new_bool_var(f"{offer} is open")
+            begins = self.start[index] >= earliest - self.zero
+            _when(self.model.add(begins), is_open, self.used[index])
+            self.open[offer] = is_open
+        self.model.add_implication(taken, self.open[offer])
 
     def _pay_for_a_place(
         self,

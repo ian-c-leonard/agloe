@@ -831,7 +831,10 @@ class Offer:
     can be bought from that time, and not before it. None: they can be bought already, or
     nobody knows yet. It changes no answer. ``expires_counted`` and ``opens_counted`` hold
     either time where the FILE states it as a length of time from another moment: where the
-    FILE does not fix that moment, the time is None, and nobody knows it yet.
+    FILE does not fix that moment, the time is None, and nobody knows it yet. Then
+    ``expires_moves`` and ``opens_moves`` give the OPTION and the seconds after its start
+    where the time moves with the plan, as a time of a window does: each plan that has the
+    OPTION gives the time.
 
     ``holds`` is how many PERSONs one place of an OFFER for PERSONs holds: a room for two.
     Each PERSON who shares a place has a right from it, and ``price`` is for the place. The
@@ -854,10 +857,24 @@ class Offer:
     opens: int | None = None
     expires_counted: Counted | None = None
     opens_counted: Counted | None = None
+    expires_moves: Moving | None = None
+    opens_moves: Moving | None = None
 
     def terms(self, kind: str) -> tuple[Term, ...]:
         """Its terms of one kind, "cancelling" or "changing", in the order of time."""
         return self.changing if kind == "changing" else self.cancelling
+
+    def moving(self, lengths: Mapping[str, Duration]) -> Offer:
+        """The same OFFER, with the times that move with the plan worked out from these
+        lengths of OPTIONs: a time that counts from the end of an OPTION moves only where its
+        length is exact."""
+        return replace(
+            self,
+            expires_moves=None
+            if self.expires is not None
+            else _moving(self.expires_counted, lengths),
+            opens_moves=None if self.opens is not None else _moving(self.opens_counted, lengths),
+        )
 
 
 @dataclass(frozen=True)
@@ -1763,6 +1780,11 @@ class File:
             fact for fact in self.facts if isinstance(fact, Offer) and fact.expires is not None
         )
 
+    @cached_property
+    def moving_offers(self) -> tuple[Offer, ...]:
+        """The OFFERs whose expiry moves with the plan, in the FILE's order."""
+        return tuple(fact for fact in self.facts if isinstance(fact, Offer) and fact.expires_moves)
+
     def offers(self, option: str) -> tuple[Offer, ...]:
         """The OFFERs for PERSONs to take part in this OPTION that have not expired.
 
@@ -2216,6 +2238,9 @@ class File:
         decisions = tuple(each for each in self.decisions if each.id != record)
         if any(isinstance(fact, Duration) for fact in self.facts if fact.id == record):
             lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
+            facts = tuple(
+                fact.moving(lengths) if isinstance(fact, Offer) else fact for fact in facts
+            )
             decisions = tuple(
                 replace(each, moves=_moving(each.counted, lengths))
                 if isinstance(each, TripStart | TripEnd) and each.at is None
@@ -3172,7 +3197,7 @@ def _with_counted_times(
                     fact.expires, fact.expires_counted, fact, f"{where}/offer/expires"
                 ),
                 opens=worked_out(fact.opens, fact.opens_counted, fact, f"{where}/offer/opens"),
-            )
+            ).moving(lengths)
             if (
                 _comes_before(
                     (fact.opens, fact.opens_counted), (fact.expires, fact.expires_counted)

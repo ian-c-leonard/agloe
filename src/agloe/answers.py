@@ -649,14 +649,23 @@ def every_deadline(file: File) -> tuple[Deadline | Expiry | Opening, ...]:
 
     Those at one instant come in the FILE's order of FACTs, a BOOKING and an OFFER alike.
     An OFFER goes on sale before it expires, so its two never come at one instant. Those
-    whose time nobody knows yet come last, in the FILE's order, and where an OFFER has two,
-    the time it goes on sale comes first.
+    whose time moves with the plan come next, and those whose time nobody knows yet last,
+    each in the FILE's order, and where an OFFER has two, the time it goes on sale comes
+    first.
     """
     order = {fact.id: at for at, fact in enumerate(file.facts)}
+    offers = {fact.id: fact for fact in file.facts if isinstance(fact, Offer)}
 
-    def place(found: Deadline | Expiry | Opening) -> tuple[bool, int, int, bool]:
+    def moves(found: Deadline | Expiry | Opening) -> bool:
+        if isinstance(found, Deadline):
+            return False
+        offer = offers[found.offer]
+        return (offer.expires_moves if isinstance(found, Expiry) else offer.opens_moves) is not None
+
+    def place(found: Deadline | Expiry | Opening) -> tuple[int, int, int, bool]:
         named = order[found.booking if isinstance(found, Deadline) else found.offer]
-        return found.at is None, found.at or 0, named, isinstance(found, Expiry)
+        later = 0 if found.at is not None else 1 if moves(found) else 2
+        return later, found.at or 0, named, isinstance(found, Expiry)
 
     return tuple(sorted([*deadlines(file), *expiries(file), *openings(file)], key=place))
 
@@ -1143,10 +1152,17 @@ def _relied_on(file: File, itinerary: Itinerary, fact: Fact, used: Set[str]) -> 
     charged, and that is how each cap is known to hold. It relies on no FACT that the rights
     to an OPTION are COMPLETE. ``used`` also holds the FACTs about CAPABILITIES and about
     OBJECTs that it relies on. It relies on the time now where it takes a place of an OFFER
-    that states when it expires: the place can be bought only before that time.
+    that states when it expires: the place can be bought only before that time. So it does
+    where the expiry moves with the plan and the plan has the OPTION it counts from: the
+    time now is why that OPTION starts late enough.
     """
     if isinstance(fact, Now):
-        return any(offer.id in used for offer in file.dated_offers())
+        options = {step.option for step in itinerary}
+        return any(offer.id in used for offer in file.dated_offers()) or any(
+            offer.id in used and moves[0] in options
+            for offer in file.moving_offers
+            if (moves := offer.expires_moves) is not None
+        )
     if isinstance(fact, KnownFrom):
         # It asks nothing of a plan: it says when something else can be known.
         return False
@@ -2781,7 +2797,9 @@ def _bets(
     first time at which the three things hold is given, and the place only might be a BET.
 
     A plan that takes a place for an OBJECT, or a place of an OFFER for several OPTIONs, is
-    not looked at: this says nothing about it.
+    not looked at: this says nothing about it. Nor is a place of an OFFER whose expiry moves
+    with the plan. Where such an OFFER expires in the plan by the time of a BET, its place is
+    bought by then, as one that could not wait.
     """
     if limit is None or unknown.option is None or unknown.what not in ("duration", "cutoff"):
         return ()
@@ -2800,6 +2818,12 @@ def _bets(
         return ()
     expires = {offer.id: offer.expires for offer in dated}
     times = sorted({offer.expires for offer in dated if offer.expires is not None})
+    begins = {step.option: step.start for step in plan if step.option is not None}
+    ending = {
+        offer.id: begins[moves[0]] + moves[1]
+        for offer in file.moving_offers
+        if (moves := offer.expires_moves) is not None and moves[0] in begins
+    }
     said = file.known_from(unknown.option, unknown.what)
     known = None if said is None or said.at is None else (said.id, said.at)
     beyond = _beyond(file)
@@ -2827,7 +2851,8 @@ def _bets(
             by_then = [
                 each
                 for each in bought
-                if (ends := expires.get(each.by)) is not None and ends <= moment
+                if (ends := expires.get(each.by, ending.get(each.by))) is not None
+                and ends <= moment
             ]
             later = _once_bought(file, by_then, moment)
             clash = _clash(later, unknown, limit, beyond, cover.option, cover.person, works, again)

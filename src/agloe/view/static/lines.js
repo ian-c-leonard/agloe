@@ -135,6 +135,8 @@ const TERMS = /^(?:This report uses .+ as the time now \(times in .+\)\.|This FI
 
 /** How the line above the DEADLINEs reads: one where the FILE states the time now, one where it does not. */
 const DEADLINES = /^(?:DEADLINEs after that time, earliest first:|This FILE does not state the time now\. So nobody knows which of its DEADLINEs have passed\. )/;
+/** The line above the DEADLINEs whose time moves with the plan. */
+const MOVING_DEADLINES = "DEADLINEs whose time moves with the plan: each plan gives it.";
 /** The line above the DEADLINEs whose time nobody knows yet. */
 const UNKNOWN_DEADLINES = "DEADLINEs whose time nobody knows yet, so nobody knows whether they have passed:";
 /** What a line for one DEADLINE says after its time, up to the id of the BOOKING, by the kind of its term. */
@@ -697,7 +699,8 @@ function before(all, report, trip) {
   // The last part of a report. Under the heading of the DEADLINEs, a line for each one
   // names its BOOKING or its OFFER right after its time, in the order of the report as
   // JSON, and a line for a BOOKING says first which kind of term starts. Those whose time
-  // nobody knows yet come last in the report as JSON, under a heading of their own. Under each of two
+  // moves with the plan come next in the report as JSON, and those whose time nobody knows
+  // yet last, each under a heading of their own. Under each of two
   // more headings for each kind of term, a line for each BOOKING starts with its id. Up to
   // three lines name the BOOKINGs that state no terms: of neither kind, for cancelling only
   // and for changing only. One line names the OFFERs that state no time of
@@ -726,7 +729,8 @@ function before(all, report, trip) {
       : { names: (text) => afterItsTime(text).startsWith(`${each.offer}, the OFFER for `), about: `offer:${each.offer}` };
   const timed = terms.deadlines.filter((each) => each.known !== false);
   tie(setInUnder((text) => DEADLINES.test(text)), timed.map(ofDeadline));
-  tie(setInUnder((text) => text === UNKNOWN_DEADLINES), terms.deadlines.filter((each) => each.known === false).map(ofDeadline));
+  tie(setInUnder((text) => text === MOVING_DEADLINES), terms.deadlines.filter((each) => each.moves === true).map(ofDeadline));
+  tie(setInUnder((text) => text === UNKNOWN_DEADLINES), terms.deadlines.filter((each) => each.known === false && each.moves !== true).map(ofDeadline));
   for (const kind of KINDS_OF_TERMS) {
     tie(setInUnder((text) => text === COSTS_NOW[kind]), terms.now[kind].map(atItsStart));
     tie(setInUnder((text) => text === COSTS_AT_ANY_TIME[kind]), terms.always[kind].map(atItsStart));
@@ -835,7 +839,8 @@ export function statedIn(all) {
   const whole = tied.every((line) => line.warns || !WARNING.test(line.text));
   const explains = tied.flatMap((line) => (line.text.startsWith(EXPLAINS) ? [line.text] : []));
   // The DEADLINEs are under their one heading in the last part of the report, set in, and
-  // those whose time nobody knows yet under one of their own. The line that opens that part
+  // those whose time moves with the plan and those whose time nobody knows yet under one of
+  // their own each. The line that opens that part
   // says which time the report takes as the time now.
   const setIn = (isHeading) => {
     const heads = tied.flatMap((line, at) => (at >= ends && isHeading(line.text) ? [at] : []));
@@ -843,7 +848,7 @@ export function statedIn(all) {
     for (let at = heads[0] + 1; heads.length === 1 && at < tied.length && tied[at].text.startsWith("  "); at += 1) rows.push(said(tied[at]));
     return heads.length === 1 ? { over: tied[heads[0]].text, rows } : null;
   };
-  const lists = [setIn((text) => DEADLINES.test(text)), setIn((text) => text === UNKNOWN_DEADLINES)].filter((each) => each !== null);
+  const lists = [setIn((text) => DEADLINES.test(text)), setIn((text) => text === MOVING_DEADLINES), setIn((text) => text === UNKNOWN_DEADLINES)].filter((each) => each !== null);
   const deadlines = lists.length ? { over: [...new Set([tied[ends].text, ...lists.map((each) => each.over)])], lines: lists.flatMap((each) => each.rows) } : null;
   return { heading: cases.length > 1 && heading !== undefined ? heading.text : null, cases, under, inList, first, also, charged, records, conflict: over < 0 ? null : tied[over].text, warnings, explains, whole, deadlines };
 }
