@@ -168,35 +168,48 @@ class Sharing(TypedDict):
     shares_with: list[Id]
 
 
-class Spends(TypedDict):
+class FewerTimes(TypedDict):
+    fine: NotRequired[int]
+    too_much: NotRequired[int]
+
+
+class LessMoney(TypedDict):
     currency: Currency
-    on: NotRequired[Id]
     fine: NotRequired[Amount]
     too_much: NotRequired[Amount]
 
 
-class Spending(TypedDict):
-    spends: Spends
+class Less1(TypedDict):
+    of: Id
+    times: FewerTimes
+    money: NotRequired[LessMoney]
+
+
+class Less2(TypedDict):
+    of: NotRequired[Id]
+    times: NotRequired[FewerTimes]
+    money: LessMoney
+
+
+type Less = Less1 | Less2
+
+
+class PreferringLess(TypedDict):
+    less: Less
+
+
+class MoreTimes(TypedDict):
+    fine: NotRequired[int]
+    too_little: NotRequired[int]
 
 
 class More(TypedDict):
     of: Id
-    fine: NotRequired[int]
-    too_few: NotRequired[int]
+    times: MoreTimes
 
 
-class CountingMore(TypedDict):
+class PreferringMore(TypedDict):
     more: More
-
-
-class Fewer(TypedDict):
-    of: Id
-    fine: NotRequired[int]
-    too_many: NotRequired[int]
-
-
-class CountingFewer(TypedDict):
-    fewer: Fewer
 
 
 class InWords(TypedDict):
@@ -780,15 +793,7 @@ class Want(TypedDict):
     replaces: NotRequired[list[Id]]
     each_day: NotRequired[EachDay]
     itinerary: NotRequired[
-        Ending
-        | Limiting
-        | Starting
-        | OverBy
-        | Sharing
-        | Spending
-        | CountingMore
-        | CountingFewer
-        | InWords
+        Ending | Limiting | Starting | OverBy | Sharing | PreferringLess | PreferringMore | InWords
     ]
     holders: list[Holder]
 

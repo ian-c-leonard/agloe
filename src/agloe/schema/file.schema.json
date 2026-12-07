@@ -406,7 +406,7 @@
             "required": ["itinerary"],
             "properties": {
               "itinerary": {
-                "anyOf": [{ "required": ["spends"] }, { "required": ["more"] }, { "required": ["fewer"] }]
+                "anyOf": [{ "required": ["less"] }, { "required": ["more"] }]
               }
             }
           },
@@ -458,16 +458,15 @@
         },
         "each_day": { "$ref": "#/$defs/each_day" },
         "itinerary": {
-          "description": "What the WANT asks of the whole ITINERARY: one of the nine. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT. `starts`: each of them takes part in no OPTION that SATISFIES another WANT and starts outside the times of day that it states. `ends`: each of them takes part in no OPTION that SATISFIES another WANT and runs past the time of day that it states. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `spends`: each PERSON who likes it would rather the TRIP spent less. `more`: each PERSON who likes it would rather take part in more OPTIONs that SATISFY another WANT. `fewer`: each of them would rather take part in fewer. `words`: what a PERSON said, in their words, where nothing that a FILE can say checks it.",
+          "description": "What the WANT asks of the whole ITINERARY: one of the eight. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT, or spends at most so long in them. `starts`: each of them takes part in no OPTION that SATISFIES another WANT and starts outside the times of day that it states. `ends`: each of them takes part in no OPTION that SATISFIES another WANT and runs past the time of day that it states. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `less`: each PERSON who likes it would rather the plan had less of an amount: fewer OPTIONs that SATISFY another WANT, or less money spent. `more`: each of them would rather take part in more OPTIONs that SATISFY another WANT. `words`: what a PERSON said, in their words, where nothing that a FILE can say checks it.",
           "oneOf": [
             { "$ref": "#/$defs/ending" },
             { "$ref": "#/$defs/limiting" },
             { "$ref": "#/$defs/starting" },
             { "$ref": "#/$defs/over_by" },
             { "$ref": "#/$defs/sharing" },
-            { "$ref": "#/$defs/spending" },
-            { "$ref": "#/$defs/counting_more" },
-            { "$ref": "#/$defs/counting_fewer" },
+            { "$ref": "#/$defs/preferring_less" },
+            { "$ref": "#/$defs/preferring_more" },
             { "$ref": "#/$defs/in_words" }
           ]
         },
@@ -570,31 +569,51 @@
         }
       }
     },
-    "spending": {
-      "title": "Spending",
-      "description": "What a WANT to spend less asks: each PERSON who likes it would rather the TRIP spent less, in `currency`. It adds up everything the TRIP buys, or, with `on`, what is bought for the OPTIONs that might SATISFY that WANT, one of the FILE that an OPTION can deliver. Each BOOKING in it counts, paid already or not. A price in another currency counts at the rate from that currency into `currency` that a FACT states, and where none does, nobody knows what it counts for. A plan delivers it fully where it spends `fine` or less there, not at all where it spends `too_much` or more, or where nobody knows what it spends, and in between by the share of the way from `too_much` down to `fine`. `fine` is less than `too_much`. Without `fine` and `too_much`, the PERSONs who like it have said only that less is better: it weighs nothing against other WANTs, and of two plans that come out the same, the one that spends less comes first. It is a like or at 0: a cap is the way to keep what the TRIP spends under an amount.",
+    "preferring_less": {
+      "title": "PreferringLess",
+      "description": "A preference about an amount: each PERSON who likes it would rather the plan had less of it. It states which amount, each in its own unit, as a limit states the number of OPTIONs or the time in them. `times`: how many OPTIONs that SATISFY the WANT `of` the PERSON takes part in. `money`: what the TRIP spends in `currency`, on everything that it buys, or, with `of`, on what is bought for the OPTIONs that might SATISFY that WANT. Each states, in the PERSON's own words, what is `fine` and what is `too_much`, more than fine. A plan delivers it fully where it has what is fine or less, not at all where it has what is too much or more, or where nobody knows how much it has, and in between by the share of the way from too much down to fine. Where the PERSON has said only that less is better, it states neither: then it weighs nothing against other WANTs, and of two plans that come out the same, the one with less comes first. `of` names a WANT of the FILE that an OPTION can deliver. It is a like or at 0: a limit is the must about how many OPTIONs, and a cap the way to keep what the TRIP spends under an amount.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["spends"],
+      "required": ["less"],
       "properties": {
-        "spends": {
-          "title": "Spends",
+        "less": {
+          "title": "Less",
           "type": "object",
           "additionalProperties": false,
-          "required": ["currency"],
-          "dependentRequired": { "fine": ["too_much"], "too_much": ["fine"] },
+          "oneOf": [{ "required": ["times", "of"] }, { "required": ["money"] }],
           "properties": {
-            "currency": { "$ref": "#/$defs/currency" },
-            "on": { "$ref": "#/$defs/id" },
-            "fine": { "$ref": "#/$defs/amount" },
-            "too_much": { "$ref": "#/$defs/amount" }
+            "of": { "$ref": "#/$defs/id" },
+            "times": {
+              "title": "FewerTimes",
+              "description": "How many OPTIONs that SATISFY the WANT `of` each PERSON who likes it takes part in. Each OPTION that might SATISFY that WANT counts once, at any DEGREE OF SATISFACTION.",
+              "type": "object",
+              "additionalProperties": false,
+              "dependentRequired": { "fine": ["too_much"], "too_much": ["fine"] },
+              "properties": {
+                "fine": { "type": "integer", "minimum": 0, "maximum": 999999998 },
+                "too_much": { "type": "integer", "minimum": 1, "maximum": 999999999 }
+              }
+            },
+            "money": {
+              "title": "LessMoney",
+              "description": "What the TRIP spends in `currency`. Each BOOKING in its scope counts, paid already or not, and each place of an OFFER that the plan buys there. A price in another currency counts at the rate from that currency into `currency` that a FACT states, and where none does, nobody knows what it counts for.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["currency"],
+              "dependentRequired": { "fine": ["too_much"], "too_much": ["fine"] },
+              "properties": {
+                "currency": { "$ref": "#/$defs/currency" },
+                "fine": { "$ref": "#/$defs/amount" },
+                "too_much": { "$ref": "#/$defs/amount" }
+              }
+            }
           }
         }
       }
     },
-    "counting_more": {
-      "title": "CountingMore",
-      "description": "A WANT that counts, for each holder, the OPTIONs they take part in that SATISFY the WANT `of`, and prefers more of them: what is `fine`, and a smaller count that is `too_few`, in the PERSON's own words. A plan delivers 10 where the count is fine or more, nothing where it is too few or fewer, and in between the share of the way from too few up to fine. Where the PERSON has said only that more is better, it names neither count: then it weighs nothing, and only breaks ties. An OPTION counts once, where a FACT says that it SATISFIES that WANT, at any DEGREE OF SATISFACTION. That WANT is one of the FILE that an OPTION can deliver.",
+    "preferring_more": {
+      "title": "PreferringMore",
+      "description": "A preference about an amount: each PERSON who likes it would rather the plan had more of it. The amount is `times`: how many OPTIONs that SATISFY the WANT `of` the PERSON takes part in. It states, in the PERSON's own words, what is `fine` and what is `too_little`, less than fine. A plan delivers it fully where it has what is fine or more, not at all where it has what is too little or less, and in between by the share of the way from too little up to fine. Where the PERSON has said only that more is better, it states neither: then it weighs nothing against other WANTs, and only breaks ties. `of` names a WANT of the FILE that an OPTION can deliver. It is a like or at 0.",
       "type": "object",
       "additionalProperties": false,
       "required": ["more"],
@@ -603,33 +622,20 @@
           "title": "More",
           "type": "object",
           "additionalProperties": false,
-          "required": ["of"],
-          "dependentRequired": { "fine": ["too_few"], "too_few": ["fine"] },
+          "required": ["of", "times"],
           "properties": {
             "of": { "$ref": "#/$defs/id" },
-            "fine": { "type": "integer", "minimum": 1, "maximum": 999999999 },
-            "too_few": { "type": "integer", "minimum": 0, "maximum": 999999998 }
-          }
-        }
-      }
-    },
-    "counting_fewer": {
-      "title": "CountingFewer",
-      "description": "A WANT that counts, for each holder, the OPTIONs they take part in that SATISFY the WANT `of`, and prefers fewer of them: what is `fine`, and a larger count that is `too_many`, in the PERSON's own words. A plan delivers 10 where the count is fine or fewer, nothing where it is too many or more, and in between the share of the way from too many down to fine. Where the PERSON has said only that fewer is better, it names neither count: then it weighs nothing, and only breaks ties. Each OPTION that might SATISFY that WANT counts once, at any DEGREE OF SATISFACTION. That WANT is one of the FILE that an OPTION can deliver.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["fewer"],
-      "properties": {
-        "fewer": {
-          "title": "Fewer",
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["of"],
-          "dependentRequired": { "fine": ["too_many"], "too_many": ["fine"] },
-          "properties": {
-            "of": { "$ref": "#/$defs/id" },
-            "fine": { "type": "integer", "minimum": 0, "maximum": 999999998 },
-            "too_many": { "type": "integer", "minimum": 1, "maximum": 999999999 }
+            "times": {
+              "title": "MoreTimes",
+              "description": "How many OPTIONs that SATISFY the WANT `of` each PERSON who likes it takes part in. An OPTION counts once, where a FACT says that it SATISFIES that WANT, at any DEGREE OF SATISFACTION.",
+              "type": "object",
+              "additionalProperties": false,
+              "dependentRequired": { "fine": ["too_little"], "too_little": ["fine"] },
+              "properties": {
+                "fine": { "type": "integer", "minimum": 1, "maximum": 999999999 },
+                "too_little": { "type": "integer", "minimum": 0, "maximum": 999999998 }
+              }
+            }
           }
         }
       }

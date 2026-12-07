@@ -46,6 +46,6 @@ Option 1.
 
 ## Consequences
 
-- The format gains `words` in the `itinerary` of a WANT, beside `ends_at`, `at_most`, `starts`, `ends`, `shares_with` and `spends`.
+- The format gains `words` in the `itinerary` of a WANT, beside `ends_at`, `at_most`, `starts`, `ends`, `shares_with`, `less` and `more`.
 - No CONSTRAINT reads such a WANT, and no unknown FACT is about one.
 - The first line of a FEASIBLE report changes where a must or a must-not is stated only in words.

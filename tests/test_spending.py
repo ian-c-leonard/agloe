@@ -58,11 +58,11 @@ def spends_less(
     currency: str = "USD",
 ) -> Document:
     """A WANT to spend less: what is fine to spend and what is too much, liked by these."""
-    asked: Document = {"currency": currency, "fine": fine, "too_much": too_much}
+    asked: Document = {"money": {"currency": currency, "fine": fine, "too_much": too_much}}
     if on is not None:
-        asked["on"] = on
+        asked["of"] = on
     holders = [holding(person, "like") for person in likes]
-    return wanted({"id": id, "name": id, "itinerary": {"spends": asked}, "holders": holders})
+    return wanted({"id": id, "name": id, "itinerary": {"less": asked}, "holders": holders})
 
 
 def a_tour(*facts: Document, wants: Sequence[Document], persons: Sequence[str] = ("sam",)) -> File:
@@ -414,7 +414,7 @@ def a_trip_with_prices(rng: Random) -> File:
         if ends is None:
             # Only that less is better.
             for amount in ("fine", "too_much"):
-                del want["itinerary"]["spends"][amount]
+                del want["itinerary"]["less"]["money"][amount]
         wants.append(want)
     if len(persons) > 1 and rng.random() < 0.3:
         first, second = rng.sample(persons, 2)
@@ -503,11 +503,11 @@ def test_both_checkers_keep_to_the_most_a_plan_spends_alike() -> None:
 def cheaper(id: str, *likes: str, on: str | None = None) -> Document:
     """A WANT to spend less in dollars that names no amounts: these PERSONs have said only that
     less is better."""
-    asked: Document = {"currency": "USD"}
+    asked: Document = {"money": {"currency": "USD"}}
     if on is not None:
-        asked["on"] = on
+        asked["of"] = on
     holders = [holding(person, "like") for person in likes]
-    return wanted({"id": id, "name": id, "itinerary": {"spends": asked}, "holders": holders})
+    return wanted({"id": id, "name": id, "itinerary": {"less": asked}, "holders": holders})
 
 
 def two_tours(*wants: Document, decisions: Sequence[Document] = ()) -> File:
@@ -552,7 +552,7 @@ def test_a_want_to_spend_less_can_say_only_that_less_is_better() -> None:
 
     # Both amounts, or neither.
     one = spends_less("cheap", "1", "2", "sam")
-    del one["itinerary"]["spends"]["too_much"]
+    del one["itinerary"]["less"]["money"]["too_much"]
     assert "too_much" in refused(document(one))
     # Nobody saw a DEGREE OF SATISFACTION of it, so a choice cannot say one.
     seen = {
