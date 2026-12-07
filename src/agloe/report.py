@@ -1072,7 +1072,7 @@ def _times_stated(file: File, records: tuple[str, ...]) -> list[int]:
         elif isinstance(found, (End, TripStart, TripEnd)):
             times += [] if found.at is None else [found.at]
         elif isinstance(found, Complete):
-            times += [found.earliest, found.latest]
+            times += [moment for moment in (found.earliest, found.latest) if moment is not None]
         elif isinstance(found, Offer):
             times += [] if found.expires is None else [found.expires]
     return times
@@ -2304,9 +2304,18 @@ def _counted_time(
         return said
     if at is None and isinstance(record, Offer) and _moves(record, counted):
         return said
+    if at is None and isinstance(record, Complete) and _span_moves(record, counted):
+        return said
     if at is None or counted in _waits(file, record):
         return f"{said} (not known yet, since {why})"
     return f"{clock.moment(at)} ({said})"
+
+
+def _span_moves(span: Complete, counted: Counted) -> bool:
+    """Whether this end of the span of a COMPLETE set of travel, as the FILE counts it, moves
+    with the plan."""
+    ends = zip(span.counted, span.moves, strict=True)
+    return any(counts is counted and moves is not None for counts, moves in ends)
 
 
 def _moves(offer: Offer, counted: Counted) -> bool:
@@ -3436,9 +3445,9 @@ def _record(file: File, clock: Clock, record: str) -> str:
         return asked
     if isinstance(found, Complete):
         places = _names(file.places)
-        if found.counted == (None, None):
-            first = clock.day(found.earliest)
-            span = f"{clock.moment(found.earliest)} and {clock.time(found.latest, first)}"
+        if (fixed := found.fixed()) is not None and found.counted == (None, None):
+            first = clock.day(fixed[0])
+            span = f"{clock.moment(fixed[0])} and {clock.time(fixed[1], first)}"
         else:
             ends = zip((found.earliest, found.latest), found.counted, strict=True)
             span = " and ".join(as_stated(file, clock, at, counts, found) for at, counts in ends)

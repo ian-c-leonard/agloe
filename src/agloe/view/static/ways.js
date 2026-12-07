@@ -30,7 +30,8 @@ function travelOf(fact, place) {
   const which = from === null && to === null ? "Every way from one PLACE straight to another" : from === null ? `Every way straight to ${to}` : to === null ? `Every way straight from ${from}` : `Every way straight from ${from} to ${to}`;
   const { earliest, latest } = fact.counted;
   if (earliest === null && latest === null) return `${which} that leaves between ${clock(fact.earliest)} on ${dateName(fact.earliest.at)} and ${clock(fact.latest, fact.earliest)} is listed.`;
-  const end = (at, counted) => `${clock(at)} on ${dateName(at.at)}${counted === null ? "" : ` (${counted})`}`;
+  // An end that moves with the plan has no time of its own: each plan gives it one.
+  const end = (at, counted) => (at === null ? counted : `${clock(at)} on ${dateName(at.at)}${counted === null ? "" : ` (${counted})`}`);
   return `${which} that leaves between ${end(fact.earliest, earliest)} and ${end(fact.latest, latest)} is listed.`;
 }
 

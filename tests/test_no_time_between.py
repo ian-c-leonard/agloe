@@ -165,11 +165,7 @@ def test_no_itinerary_has_a_person_in_two_options_that_are_apart() -> None:
                     seen[f"{kind}, with a ride in the FILE"] += 1
                 if world.unlisted:
                     seen[f"{kind}, in a world with unlisted WAYs"] += 1
-                    if any(
-                        fact.rules_out(*pair, fact.earliest)
-                        for fact in spans
-                        for pair in world.unlisted
-                    ):
+                    if any(fact.covers(*pair) for fact in spans for pair in world.unlisted):
                         seen[f"{kind}, where a COMPLETE FACT is about one of them"] += 1
                 both = (
                     Lock("both-one", file.options[one].id, (file.persons[0].id,)),

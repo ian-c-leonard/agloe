@@ -1,0 +1,29 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" }
+  ],
+  "places": [
+    { "id": "museum", "name": "the museum" },
+    { "id": "airport", "name": "the airport" }
+  ],
+  "options": [
+    { "id": "visit", "name": "Museum visit", "place": "museum" },
+    { "id": "flight", "name": "Flight home", "place": "airport" }
+  ],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    { "id": "visit-time", "option": "visit", "starts_at": "2027-05-15T10:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },
+    { "id": "visit-length", "option": "visit", "duration": "PT3H", "at": "2027-05-07T09:01:00-05:00[America/Chicago]" },
+    { "id": "visit-is-walk-up", "option": "visit", "needs_right": false, "at": "2027-05-07T09:02:00-05:00[America/Chicago]" },
+    { "id": "flight-times", "option": "flight", "starts_within": [{ "earliest_start": "2027-05-15T14:00:00-05:00[America/Chicago]", "latest_start": "2027-05-15T14:00:00-05:00[America/Chicago]" }], "at": "2027-05-07T09:03:00-05:00[America/Chicago]" },
+    { "id": "flight-length", "option": "flight", "duration": "PT2H", "at": "2027-05-07T09:04:00-05:00[America/Chicago]" },
+    { "id": "flight-check-in", "option": "flight", "arrive_before_start": "PT1H", "at": "2027-05-07T09:05:00-05:00[America/Chicago]" },
+    { "id": "flight-is-booked", "option": "flight", "needs_right": false, "at": "2027-05-07T09:06:00-05:00[America/Chicago]" },
+    { "id": "every-ride-before-the-flight", "complete": { "from": "museum", "to": "airport", "leaving": { "earliest": { "length": "PT3H", "before": "start", "of": "flight" }, "latest": { "length": "PT0S", "after": "start", "of": "flight" } } }, "at": "2027-05-07T09:07:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-visit", "lock": "visit", "persons": ["alex"], "by": "alex", "at": "2027-05-08T00:05:00-05:00[America/Chicago]" },
+    { "id": "lock-flight", "lock": "flight", "persons": ["alex"], "by": "alex", "at": "2027-05-08T00:10:00-05:00[America/Chicago]" }
+  ]
+}

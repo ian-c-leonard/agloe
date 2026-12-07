@@ -4058,13 +4058,14 @@ def _along_each_path(
     """
     groups: dict[tuple[Constraint, int, int | None], list[str]] = {}
     elsewhere: dict[str, list[str]] = {}
+    starts = {step.option: step.start for step in itinerary if step.option is not None}
     for person in file.persons:
         path = [placed for placed in order if person.id in placed[1].persons]
         start = file.starts_from(person.id)
         for constraint, (position, _), late in (
             *_places(path, None if start is None else start.place),
             *_arrivals(world, path),
-            *_listed(file, world, path),
+            *_listed(file, world, path, starts),
         ):
             groups.setdefault((constraint, position, late), []).append(person.id)
         asked = has_to_end_at(file, person.id)
@@ -4199,11 +4200,13 @@ def _arrivals(world: World, path: list[_Placed]) -> _Found:
     return found
 
 
-def _listed(file: File, world: World, path: list[_Placed]) -> _Found:
+def _listed(file: File, world: World, path: list[_Placed], starts: Mapping[str, int]) -> _Found:
     """A COMPLETE set is the whole set: an unlisted WAY needs a world that has it.
 
     No world has one that goes straight between the PLACEs of a COMPLETE FACT and starts within
-    its span. The span includes both of its ends.
+    its span. The span includes both of its ends. ``starts`` gives the start of each OPTION of
+    the plan: an end of a span that moves with the plan is so long after one of them, and a
+    span with an end that counts from an OPTION outside the plan rules nothing out.
     """
     found: _Found = []
     for placed in path:
@@ -4214,7 +4217,10 @@ def _listed(file: File, world: World, path: list[_Placed]) -> _Found:
         if world.unlisted is not None and here not in world.unlisted:
             found.append((Constraint.LISTED, placed, None))
         for fact in file.facts:
-            if isinstance(fact, Complete) and fact.rules_out(*here, step.start):
+            if not isinstance(fact, Complete) or not fact.covers(*here):
+                continue
+            span = fact.span_in(starts)
+            if span is not None and span[0] <= step.start <= span[1]:
                 found.append((Constraint.LISTED, placed, None))
     return found
 
@@ -6407,7 +6413,7 @@ class NoTimeBetween:
         ruling = tuple(
             number
             for number, fact in enumerate(self._complete)
-            if fact.earliest <= over and there_by <= fact.latest
+            if (span := fact.fixed()) is not None and span[0] <= over and there_by <= span[1]
         )
         if self._joined(ruling) is None:
             return False
@@ -6694,6 +6700,8 @@ def _timings(
     The start times are those of "Which ITINERARY is shown". A COMPLETE FACT rules out an
     unlisted WAY only within its span. So each unlisted WAY between the PLACEs of such a FACT
     is tried as it falls, then before the first span that rules it out, then after each one.
+    A span that moves with the plan is one more choice for the WAY: as it falls, before the
+    span, after it.
 
     An OPTION with windows happens inside one of them. So the plan is timed once for each
     choice of a window for each such OPTION, in the order of ``choices_of_windows``, and
@@ -6701,7 +6709,8 @@ def _timings(
     fall that works is the one given.
 
     ``falls`` says when each such WAY is started in a plan that is known to work. Then the
-    WAY is tried only in the opening that holds its time. The opening leaves fixed starts,
+    WAY is tried only in the opening that holds its time, and on each side of each span that
+    moves with the plan. The opening leaves fixed starts,
     limits and gaps, and the plan's own times meet them all. So the rule for start times has
     an answer within that opening.
 
@@ -6954,6 +6963,20 @@ def _timings(
             if not too_early and not too_late:
                 fits.append(opening)
         openings.append(fits)
+    # A span that moves with the plan rules such a WAY out where every OPTION that an end of
+    # it counts from happens: then the plan gives the span its time. Each such span is one
+    # more choice for the WAY: as it falls, before the span, after it. Before or after an end
+    # that moves is a least time between the start of the WAY and that of the OPTION, as a
+    # tie sets. These choices come after the openings, WAY by WAY, each WAY's spans in the
+    # FILE's order.
+    moving_spans = [
+        (node, fact)
+        for node in range(listed, count)
+        if unlisted(node)
+        for fact in spans_moving(file, origin(node), destination(node))
+        if all(end is None or happens[place_of[end[0]]] for end in fact.moves)
+    ]
+    sides: list[list[bool | None]] = [[None, True, False] for _ in moving_spans]
     if falls is not None:
         # The PERSON, the position and the place of each WAY, in the order of ``legs``. The
         # opening that holds the time of a WAY comes after each span that ends before it.
@@ -7015,6 +7038,7 @@ def _timings(
             for fact in file.facts
             if isinstance(fact, Complete)
             for moment in (fact.earliest, fact.latest)
+            if moment is not None
         ),
         *(bound for bound in (counted_from, trip_ends) if bound is not None),
         *(floor for _, floor in floors),
@@ -7174,7 +7198,7 @@ def _timings(
     as_timed: dict[int, _StepOrder] | None = None
     # A limit for each day can move an OPTION to another day, so the plain times need not be
     # the times of the plan.
-    one_way = not ruled_out and not windowed and not movable and not floors
+    one_way = not ruled_out and not moving_spans and not windowed and not movable and not floors
     if not any_will_do and one_way and _asked_about(file, world, who, empty)[1]:
         plain = _times(count, [*gaps, *ties], fixed, not_before, no_later, counted_from)
         if plain is not None:
@@ -7246,12 +7270,12 @@ def _timings(
         # expiry moves with the plan holds its OPTION to start late enough, none first, and with
         # each, every choice of an opening for each WAY.
         in_turn_they_fall = (
-            (chosen, lifted, choice)
+            (chosen, lifted, choice[: len(openings)], choice[len(openings) :])
             for chosen in choices_of_windows([limits for _, limits in windowed], can_hold)
             for lifted in product(*([None, floor] for floor in floors))
-            for choice in product(*openings)
+            for choice in product(*openings, *sides)
         )
-        for chosen, lifted, choice in in_turn_they_fall:
+        for chosen, lifted, choice, sided in in_turn_they_fall:
             earliest, latest = inside(chosen)
             for floor in lifted:
                 if floor is not None:
@@ -7267,6 +7291,15 @@ def _timings(
                     before = spans[opening][0] - 1
                     latest[node] = min(before, latest.get(node, before))
             moved = between(chosen)
+            for (node, fact), side in zip(moving_spans, sided, strict=True):
+                if side is True and fact.earliest is not None:
+                    latest[node] = min(fact.earliest - 1, latest.get(node, fact.earliest - 1))
+                elif side is True and (end := fact.moves[0]) is not None:
+                    moved.append((node, place_of[end[0]], 1 - end[1]))
+                elif side is False and fact.latest is not None:
+                    earliest[node] = max(fact.latest + 1, earliest.get(node, fact.latest + 1))
+                elif side is False and (end := fact.moves[1]) is not None:
+                    moved.append((place_of[end[0]], node, end[1] + 1))
             starts = _times(count, [*timed_gaps, *moved], fixed, earliest, latest, counted_from)
             if starts is None:
                 continue
@@ -7721,12 +7754,15 @@ def spans_closed(file: File, origin: str, destination: str) -> list[tuple[int, i
     """The spans of time in which no unlisted WAY goes straight from one PLACE to another.
 
     These are the spans of the COMPLETE FACTs about the two PLACEs, earliest first, with spans
-    that overlap or meet joined into one.
+    that overlap or meet joined into one. A span that moves with the plan is not one of them:
+    see ``spans_moving``.
     """
     spans = sorted(
-        (fact.earliest, fact.latest)
+        span
         for fact in file.facts
         if isinstance(fact, Complete) and fact.covers(origin, destination)
+        for span in [fact.fixed()]
+        if span is not None
     )
     joined: list[tuple[int, int]] = []
     for earliest, latest in spans:
@@ -7735,6 +7771,19 @@ def spans_closed(file: File, origin: str, destination: str) -> list[tuple[int, i
         else:
             joined.append((earliest, latest))
     return joined
+
+
+def spans_moving(file: File, origin: str, destination: str) -> list[Complete]:
+    """The COMPLETE FACTs about travel straight from one PLACE to another whose span moves with
+    the plan, in the FILE's order. Each plan in which the OPTIONs they count from happen gives
+    the span its time."""
+    return [
+        fact
+        for fact in file.facts
+        if isinstance(fact, Complete)
+        and fact.moves != (None, None)
+        and fact.covers(origin, destination)
+    ]
 
 
 def _in_the_order_they_happen(

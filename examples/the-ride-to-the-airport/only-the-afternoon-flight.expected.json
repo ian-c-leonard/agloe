@@ -1,0 +1,16 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "visit-time",
+    "visit-length",
+    "flight-times",
+    "every-ride-before-the-flight",
+    "lock-visit",
+    "lock-flight"
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": []
+  }
+}
