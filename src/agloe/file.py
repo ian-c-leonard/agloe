@@ -552,24 +552,44 @@ class Cutoff:
 class Complete:
     """A FACT: the FILE lists every OPTION and WAY that goes straight from one PLACE to another.
 
-    A PLACE that is None stands for every PLACE.
+    A PLACE that is None stands for every PLACE. An end of the span that counts from a moment
+    that the FILE does not fix is None. Where it moves with the plan, ``moves`` gives the
+    OPTION from whose start it counts and how many seconds after that start it comes, for each
+    end in turn.
     """
 
     id: str
     origin: str | None
     destination: str | None
-    earliest: int  # the span of starting times the FACT covers, both ends included
-    latest: int
+    earliest: int | None  # the span of starting times the FACT covers, both ends included
+    latest: int | None
     # How the FILE states each end of the span where it counts it from another moment.
     counted: tuple[Counted | None, Counted | None] = (None, None)
+    moves: tuple[Moving | None, Moving | None] = (None, None)
 
     def covers(self, origin: str, destination: str) -> bool:
         """Whether this FACT is about travel straight from one of these PLACEs to the other."""
         return self.origin in (None, origin) and self.destination in (None, destination)
 
-    def rules_out(self, origin: str, destination: str, start: int) -> bool:
-        """Whether this FACT says no unlisted WAY goes between these PLACEs at this time."""
-        return self.covers(origin, destination) and self.earliest <= start <= self.latest
+    def fixed(self) -> tuple[int, int] | None:
+        """The span where the FILE fixes both of its ends, or None where it does not."""
+        if self.earliest is None or self.latest is None:
+            return None
+        return (self.earliest, self.latest)
+
+    def span_in(self, starts: Mapping[str, int]) -> tuple[int, int] | None:
+        """The span in a plan whose OPTIONs start at ``starts``: an end that moves with the
+        plan is that long after the start of its OPTION. None where nobody knows an end: an
+        OPTION that it counts from is not in the plan."""
+        ends: list[int] = []
+        for at, moves in zip((self.earliest, self.latest), self.moves, strict=True):
+            if at is not None:
+                ends.append(at)
+            elif moves is not None and moves[0] in starts:
+                ends.append(starts[moves[0]] + moves[1])
+            else:
+                return None
+        return (ends[0], ends[1])
 
 
 @dataclass(frozen=True)
@@ -3141,7 +3161,7 @@ def _with_counted_times(
     lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
     with_ends = {fact.option for fact in facts if isinstance(fact, End)}
     tied: list[Tied] = []
-    moving: dict[str, Start] = {}
+    moving: dict[str, Start | Complete] = {}
     for each in untimed:
         moves = _tied(each.fact, lengths, with_ends)
         if isinstance(moves, Tied):
@@ -3242,7 +3262,12 @@ def _tied_again(
     left. A FACT about windows whose times move with the plan holds where they still can.
     Each list stays in the order it had."""
     lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
-    moving = [fact for fact in facts if isinstance(fact, Start) and fact.moving()]
+    moving = [
+        fact
+        for fact in facts
+        if (isinstance(fact, Start) and fact.moving())
+        or (isinstance(fact, Complete) and fact.moves != (None, None))
+    ]
     counted = [
         *(each.fact for each in tied),
         *(each.fact for each in untimed),
@@ -3254,7 +3279,7 @@ def _tied_again(
     waits = {each.fact.id: each for each in untimed}
     again: list[Tied] = []
     still: list[Untimed] = []
-    holds: dict[str, Start] = {}
+    holds: dict[str, Start | Complete] = {}
     for fact in counted:
         if fact.id == record:
             continue
@@ -3273,15 +3298,20 @@ def _tied_again(
     )
 
 
-def _unmoved(fact: Start) -> Start:
-    """A FACT about windows as the FILE states it, before any of its times moves with the
-    plan."""
+def _unmoved[T: Start | Complete](fact: T) -> T:
+    """A FACT about windows or about a span as the FILE states it, before any of its times
+    moves with the plan."""
+    if isinstance(fact, Complete):
+        return replace(fact, moves=(None, None))
     windows = tuple(replace(window, moves=(None, None, None)) for window in fact.windows)
     return replace(fact, windows=windows)
 
 
 def _not_known(fact: Fact) -> tuple[Counted, ...]:
     """How a FACT counts each of its times that nobody knows yet: those not worked out."""
+    if isinstance(fact, Complete):
+        ends = zip((fact.earliest, fact.latest), fact.counted, strict=True)
+        return tuple(counts for at, counts in ends if counts is not None and at is None)
     if not isinstance(fact, Start):
         return tuple(_counts_from(fact))
     stated = [(fact.at, fact.counted)]
@@ -3295,7 +3325,9 @@ def _not_known(fact: Fact) -> tuple[Counted, ...]:
     return tuple(counts for at, counts in stated if counts is not None and at is None)
 
 
-def _tied(fact: Fact, lengths: Mapping[str, Duration], with_ends: Set[str]) -> Tied | Start | None:
+def _tied(
+    fact: Fact, lengths: Mapping[str, Duration], with_ends: Set[str]
+) -> Tied | Start | Complete | None:
     """How a FACT that counts a time from a moment that the FILE does not fix moves with the
     plan, or None where it does not.
 
@@ -3303,8 +3335,17 @@ def _tied(fact: Fact, lengths: Mapping[str, Duration], with_ends: Set[str]) -> T
     OPTION with an exact duration, ties the start of its OPTION to another's, where it counts
     that time by hours, minutes and seconds from the start of another OPTION, or from the end
     of one with an exact duration. A FACT about windows holds with each of its times that
-    nobody knows moving with the plan, where each counts in that way.
+    nobody knows moving with the plan, where each counts in that way, and so does a FACT
+    about the span of a COMPLETE set of travel.
     """
+    if isinstance(fact, Complete):
+        ends: list[Moving | None] = []
+        for at, counts in zip((fact.earliest, fact.latest), fact.counted, strict=True):
+            moving = None if at is not None else _moving(counts, lengths)
+            if at is None and moving is None:
+                return None
+            ends.append(moving)
+        return replace(fact, moves=(ends[0], ends[1]))
 
     if isinstance(fact, Start) and fact.windows:
         windows: list[Window] = []
@@ -3894,9 +3935,7 @@ def load(document: object) -> File:
             latest, late = option_time(where, leaving["latest"], "complete/leaving/latest")
             if (earliest is None and early is None) or (latest is None and late is None):
                 continue
-            made_span = Complete(
-                fact["id"], origin, destination, earliest or 0, latest or 0, (early, late)
-            )
+            made_span = Complete(fact["id"], origin, destination, earliest, latest, (early, late))
             if early is None and late is None:
                 problems += [f"{where}: {each}" for each in _span_problems(made_span)]
             else:

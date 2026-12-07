@@ -1633,8 +1633,9 @@ def _with_the_ways_that_can_start(file: File, world: World) -> World:
         isinstance(fact, Complete)
         and fact.origin is None
         and fact.destination is None
-        and fact.earliest <= opens
-        and closes <= fact.latest
+        and (span := fact.fixed()) is not None
+        and span[0] <= opens
+        and closes <= span[1]
         for fact in file.facts
     )
     return replace(world, unlisted=frozenset()) if whole else world
@@ -2303,7 +2304,15 @@ class _Search:
         """
         model, options, terms, world = self.model, self.file.options, self.terms, self.world
         fixed = [each.fixed_start for each in terms if each.fixed_start is not None]
-        spans = [moment for fact in self.facts for moment in (fact.earliest - 1, fact.latest + 1)]
+        spans = [
+            moment
+            for fact in self.facts
+            for moment in (
+                None if fact.earliest is None else fact.earliest - 1,
+                None if fact.latest is None else fact.latest + 1,
+            )
+            if moment is not None
+        ]
         spans += [
             bound
             for bound in (self.file.trip_opens(), self.file.trip_closes())
@@ -2331,8 +2340,12 @@ class _Search:
             for moves in window.moves
             if moves is not None
         )
-        # So is a step from a time of the TRIP that moves with the plan.
+        # So is a step from a time of the TRIP that moves with the plan, and a WAY from the
+        # OPTION that an end of a span which moves with the plan counts from.
         room += sum(abs(each.moves[1]) for each in self.file.trip_moves() if each.moves)
+        room += sum(
+            abs(moves[1]) + 1 for fact in self.facts for moves in fact.moves if moves is not None
+        )
         slowest = max([world.unlisted_takes, *(shortest for shortest, _ in world.takes.values())])
         # Travel after each OPTION, and at each end of a path that the FILE gives an end. A
         # WANT gives a path an end only for a PERSON for whom it is a must, or for whom the
@@ -5288,15 +5301,27 @@ class _Search:
     ) -> None:
         """An unlisted WAY taken under ``when`` starts outside the span of each COMPLETE FACT.
 
-        Only the FACTs about travel straight between these two PLACEs count.
+        Only the FACTs about travel straight between these two PLACEs count. An end of a span
+        that moves with the plan is so long after the start of an OPTION, and the span rules
+        the WAY out only where that OPTION happens.
         """
         model = self.model
+        place_of = {option.id: index for index, option in enumerate(self.file.options)}
         for fact in self.facts:
             if not fact.covers(origin, destination):
                 continue
+            ends: list[_Amount] = []
+            held = [when]
+            for at, moves in zip((fact.earliest, fact.latest), fact.moves, strict=True):
+                if at is not None:
+                    ends.append(at - self.zero)
+                elif moves is not None:
+                    index = place_of[moves[0]]
+                    ends.append(self.start[index] + moves[1])
+                    held.append(self.used[index])
             sooner = model.new_bool_var(f"{moment.name} starts before the span of {fact.id}")
-            _when(model.add(moment <= fact.earliest - 1 - self.zero), when, sooner)
-            _when(model.add(moment >= fact.latest + 1 - self.zero), when, sooner.negated())
+            _when(model.add(moment <= ends[0] - 1), *held, sooner)
+            _when(model.add(moment >= ends[1] + 1), *held, sooner.negated())
 
     def _settle(self, choices: Sequence[cp_model.IntVar], plain_first: bool = False) -> list[bool]:
         """Fix these yes-or-no choices: "yes" wherever it can be, the earlier choices first.

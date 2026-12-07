@@ -1,0 +1,18 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "other ways",
+        "from": "museum",
+        "to": "airport",
+        "at_most": "PT5H"
+      }
+    ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": []
+  }
+}

@@ -192,8 +192,8 @@ _TRAVEL: _Shape = {
     "record": str,
     "from": (str, _NONE),
     "to": (str, _NONE),
-    "earliest": dict,
-    "latest": dict,
+    "earliest": (dict, _NONE),
+    "latest": (dict, _NONE),
     "counted": dict,
 }
 # How the FACT counts each end of its span from another moment, in words, or None.
@@ -494,7 +494,9 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
     times += [end.at for option in file.options if (end := file.end(option.id)) is not None]
     # So are the two ends of each span in which the FILE lists every way of some travel.
     listed = [fact for fact in file.facts if isinstance(fact, Complete)]
-    times += [moment for fact in listed for moment in (fact.earliest, fact.latest)]
+    times += [
+        moment for fact in listed for moment in (fact.earliest, fact.latest) if moment is not None
+    ]
     # And each time at which something about an OPTION can first be known.
     times += [fact.at for fact in file.facts if isinstance(fact, KnownFrom) and fact.at is not None]
     held = [
@@ -650,6 +652,7 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
                     "record": fact.id,
                     "from": fact.origin,
                     "to": fact.destination,
+                    # Each end, or None where it moves with the plan.
                     "earliest": time(fact.earliest),
                     "latest": time(fact.latest),
                     # How the FACT counts each end from another moment, in words, or None.
@@ -2005,18 +2008,24 @@ def _is_travel_listed_in_full(travel: object, places: frozenset[str]) -> bool:
     """Whether these are the FACTs of such a TRIP that the FILE lists every way of some travel.
 
     Each is a FACT of its own. It names a PLACE of the TRIP, or none for every PLACE, at each
-    end, and a span between two times.
+    end, and a span between two times. An end that moves with the plan has no time, and says
+    how the FILE counts it.
     """
     records: list[object] = []
     for fact in cast("list[object]", travel):
-        if not _fits(fact, _TRAVEL):
+        if not _fits(fact, _TRAVEL) or not _fits(
+            cast("dict[str, object]", fact)["counted"], _SPAN_COUNTED
+        ):
             return False
         said = cast("dict[str, object]", fact)
+        counted = cast("dict[str, object]", said["counted"])
         if (
             not said["record"]
             or not all(said[end] is None or said[end] in places for end in ("from", "to"))
-            or not all(_is_a_time(said[end]) for end in ("earliest", "latest"))
-            or not _fits(said["counted"], _SPAN_COUNTED)
+            or not all(
+                _is_a_time(said[end]) or (said[end] is None and counted[end] is not None)
+                for end in ("earliest", "latest")
+            )
         ):
             return False
         records.append(said["record"])
