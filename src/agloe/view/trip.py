@@ -101,6 +101,7 @@ from agloe.file import (
     Ranking,
     Spends,
     Start,
+    StartPreferred,
     TimeOfDay,
     TripEnd,
     TripStart,
@@ -263,6 +264,8 @@ _WANT: _Shape = {
     "more": (dict, _NONE),
     "fewer": (dict, _NONE),
     "less_time": (dict, _NONE),
+    "later": (dict, _NONE),
+    "earlier": (dict, _NONE),
     "words": (str, _NONE),
     "each_day": (dict, _NONE),
     "complete": (str, _NONE),
@@ -284,6 +287,22 @@ _FEWER: _Shape = {"of": str, "fine": (int, _NONE), "too_many": (int, _NONE)}
 # What a WANT for less time asks: the WANT whose OPTIONs it counts the time in, and how much
 # time is fine and how much is too much, in seconds, or neither.
 _LESS_TIME: _Shape = {"of": str, "fine": (int, _NONE), "too_much": (int, _NONE)}
+# What a preference about the time of day asks, as the FILE writes it: that the OPTIONs that
+# SATISFY another WANT, by its id, start later, with the time that is fine and the one that is
+# too early, or earlier, with the time that is fine and the one that is too late, each a time
+# of day on the clocks of a time zone. It names both times or neither.
+_LATER: _Shape = {
+    "of": str,
+    "time_zone": str,
+    "fine": (str, _NONE),
+    "too_little": (str, _NONE),
+}
+_EARLIER: _Shape = {
+    "of": str,
+    "time_zone": str,
+    "fine": (str, _NONE),
+    "too_much": (str, _NONE),
+}
 # The limit that a WANT sets: at most so many OPTIONs that SATISFY another WANT, by its id.
 _LIMIT: _Shape = {
     "times": (int, _NONE),
@@ -312,6 +331,9 @@ _EACH_DAY: _Shape = {
     "last_day": (str, _NONE),
 }
 _CLOCK = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
+# The kinds of preference about an amount that a WANT can be, each with its own key: more or
+# fewer OPTIONs that SATISFY another WANT, less time in them, or their start later or earlier.
+_AMOUNTS = ("more", "fewer", "less_time", "later", "earlier")
 _MOST_TIMES = 999_999_999  # the most times that the format takes for a limit
 _DELIVERY: _Shape = {"option": str, "name": str, "degree": int, "record": str}
 _RIGHTS: _Shape = {
@@ -841,6 +863,7 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
         complete = file.complete_for(want.id)
         stated = [(option, file.satisfies(option.id, want.id)) for option in file.options]
         timing = want.time_of_day
+        preferred = want.starts_preferred
         wants.append(
             {
                 "id": want.id,
@@ -895,6 +918,8 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 "less_time": None
                 if want.counts is None or not want.counts.time
                 else {"of": want.counts.of, "fine": want.counts.fine, "too_much": want.counts.too},
+                "later": None if preferred is None or not preferred.later else _prefers(preferred),
+                "earlier": None if preferred is None or preferred.later else _prefers(preferred),
                 "words": want.words,
                 "each_day": None
                 if want.each_day is None
@@ -930,6 +955,19 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
 def _clock(seconds: int) -> str:
     """A time of day as the FILE writes it: 15:00."""
     return f"{seconds // 3600:02}:{seconds % 3600 // 60:02}"
+
+
+def _prefers(preferred: StartPreferred) -> Trip:
+    """A preference about the time of day, as the FILE writes it: the WANT whose OPTIONs it
+    counts, the time zone, and the time that is fine and the one that is too early or too
+    late, where it names them."""
+    fine, too = (None if each is None else _clock(each) for each in (preferred.fine, preferred.too))
+    return {
+        "of": preferred.of,
+        "time_zone": preferred.zone,
+        "fine": fine,
+        "too_little" if preferred.later else "too_much": too,
+    }
 
 
 def _starts(timing: TimeOfDay) -> Trip:
@@ -2343,7 +2381,7 @@ def _counts(counting: object, said: Mapping[str, object], delivered: set[object]
         and said["ends"] is None
         and said["spends"] is None
         and said["words"] is None
-        and sum(said[kind] is not None for kind in ("more", "fewer", "less_time")) == 1
+        and sum(said[kind] is not None for kind in _AMOUNTS) == 1
         and not said["shares_with"]
         and said["complete"] is None
         and not said["options"]
@@ -2375,6 +2413,44 @@ def _spends_less(spends: object, said: Mapping[str, object], delivered: set[obje
         and said["at_most"] is None
         and said["starts"] is None
         and said["ends"] is None
+        and not said["shares_with"]
+        and said["complete"] is None
+        and not said["options"]
+    )
+
+
+def _prefers_a_time(timing: object, said: Mapping[str, object], delivered: set[object]) -> bool:
+    """Whether a preference about the time of day asks what such a WANT can: that the
+    OPTIONs that SATISFY a WANT that an OPTION can deliver start later, where what is too
+    early comes before what is fine, or earlier, where what is fine comes before what is too
+    late, each a time of day as the FILE writes it on the clocks of a time zone, or neither
+    time. It is a like or at 0 for each holder, and about nothing else."""
+    later = timing is said["later"]
+    if not _fits(timing, _LATER if later else _EARLIER):
+        return False
+    asked = cast("dict[str, object]", timing)
+    fine = cast("str | None", asked["fine"])
+    too = cast("str | None", asked["too_little" if later else "too_much"])
+    if (fine is None) != (too is None):
+        return False
+    if fine is not None and too is not None:
+        if not _CLOCK.fullmatch(fine) or not _CLOCK.fullmatch(too):
+            return False
+        if (fine <= too) if later else (fine >= too):
+            return False
+    return (
+        is_a_time_zone(cast("str", asked["time_zone"]))
+        and asked["of"] in delivered
+        and not said["musts"]
+        and not said["must_nots"]
+        and not said["dislikes"]
+        and said["ends_at"] is None
+        and said["at_most"] is None
+        and said["starts"] is None
+        and said["ends"] is None
+        and said["spends"] is None
+        and said["words"] is None
+        and sum(said[kind] is not None for kind in _AMOUNTS) == 1
         and not said["shares_with"]
         and said["complete"] is None
         and not said["options"]
@@ -2550,9 +2626,7 @@ def _are_wants(
                 and parts.get("ends") is None
                 and not parts.get("shares_with")
                 and parts.get("spends") is None
-                and parts.get("more") is None
-                and parts.get("fewer") is None
-                and parts.get("less_time") is None
+                and all(parts.get(kind) is None for kind in _AMOUNTS)
                 and parts.get("words") is None
             )
             if delivers and isinstance(parts.get("id"), str):
@@ -2597,6 +2671,11 @@ def _are_wants(
         )
         if counting is not None and not _counts(counting, said, delivered_wants):
             return False
+        preferring = next(
+            (said[kind] for kind in ("later", "earlier") if said[kind] is not None), None
+        )
+        if preferring is not None and not _prefers_a_time(preferring, said, delivered_wants):
+            return False
         timing = said["starts"]
         if timing is not None and not _times_of_day(timing, said, delivered_wants):
             return False
@@ -2605,7 +2684,7 @@ def _are_wants(
             return False
         whole = ends_at is not None or limit is not None or bool(said["shares_with"])
         whole = whole or spends is not None or timing is not None or over is not None
-        whole = whole or counting is not None
+        whole = whole or counting is not None or preferring is not None
         if whole and said["dislikes"] and not said["shares_with"]:
             return False
         # A WANT for each day is one that an OPTION can deliver, and a like, a dislike or at

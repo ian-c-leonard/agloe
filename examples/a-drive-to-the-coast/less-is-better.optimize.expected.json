@@ -5,6 +5,7 @@
     "shortfall": "0",
     "keeps": [],
     "spends": [],
+    "starts": [],
     "rival": null,
     "scores": [
       {
@@ -44,6 +45,7 @@
         ],
         "keeps": [],
         "spends": [],
+        "starts": [],
         "shortfall": "0",
         "scores": [
           {
@@ -77,6 +79,7 @@
         ],
         "keeps": [],
         "spends": [],
+        "starts": [],
         "shortfall": "0",
         "scores": [
           {
@@ -101,7 +104,8 @@
         ]
       }
     ],
-    "not_counted": []
+    "not_counted": [],
+    "weighs_nothing": []
   },
   "report": {
     "answer": "FEASIBLE",

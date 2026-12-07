@@ -1,0 +1,43 @@
+Of the plans that work, this one comes first, though not for sure: under some sets of weights that agree with every PERSON's ranking and choices, another plan has a higher total, by 50 at most. Each other plan can fall at least as far behind.
+
+OPEN: Alex has not ranked a restaurant dinner and a late dinner. Until Alex does, the OPTIMIZER assumes nothing about how much they weigh for Alex beyond what Alex's choices between two plans say.
+
+OPEN: Sam has not ranked a restaurant dinner and an early dinner. Until Sam does, the OPTIMIZER assumes nothing about how much they weigh for Sam beyond what Sam's choices between two plans say.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Alex: 65
+  Sam: 65
+  in all: 130
+
+The plan that can beat it by 50:
+  Dinner at the steakhouse: Alex and Sam, starting at 6:00 pm on Saturday 15 May 2027
+
+No question to one PERSON would settle the two plans: each PERSON for whom one of them can be better finds it no worse whatever the weights. How much each weighs their WANTs against each other settles it.
+
+Ranked 2nd: another plan can have a higher total, by 100 at most.
+  Dinner at the steakhouse: Alex and Sam, starting at 6:00 pm on Saturday 15 May 2027
+  SCOREs: Alex 40; Sam 90; in all 130
+  It leaves Alex far behind: Alex's SCORE is less than half the average of the others' SCOREs.
+
+Ranked 3rd: another plan can have a higher total, by 100 at most.
+  Dinner at the steakhouse: Alex and Sam, starting at 7:30 pm on Saturday 15 May 2027
+  SCOREs: Alex 90; Sam 40; in all 130
+  It leaves Sam far behind: Sam's SCORE is less than half the average of the others' SCOREs.
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  6:45 pm to 8:45 pm: Dinner at the steakhouse, Alex and Sam
+
+The plan relies on these FACTs and WANTs:
+  steak-time: Dinner at the steakhouse starts no earlier than 5:00 pm on Saturday 15 May 2027 and no later than 9:00 pm
+  steak-length: Dinner at the steakhouse takes 2 h
+  steak-entry: nobody has to be at River North before Dinner at the steakhouse starts
+  steak-is-dinner: Dinner at the steakhouse SATISFIES a restaurant dinner, 8 out of 10
+  steak-is-walk-up: nobody needs a right to take part in Dinner at the steakhouse
+  dinner: a restaurant dinner is a must for Alex and Sam
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a restaurant dinner: Dinner at the steakhouse. The FILE says that these are all (every-dinner).

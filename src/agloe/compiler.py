@@ -470,7 +470,7 @@ def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
         optimizer.placed(file, *plan, behind=behind)
         for plan, behind in ranking.raising_the_lowest(first[0])
     )
-    (who, keeps, spends), behind = first
+    (who, keeps, spends, _), behind = first
     rival = ranking.first_rival(first[0], behind) if behind > 0 else None
     # The plan is one of the TRIP's, so its report is on the TRIP alone.
     kept = optimizer.spending(optimizer.keeping(file, keeps), spends).without_variants()
@@ -584,10 +584,19 @@ class _Ranking:
     comes to that millionth. Where one does not, the plan is checked in fractions, and the
     model is asked whether another plan comes beyond that millionth.
 
-    Each choice that the solver makes is checked by the rules, as for ``works``.
+    Each choice that the solver makes is checked by the rules, as for ``works``. A FILE with
+    a preference about the time of day does not fit: its plans set when OPTIONs start, and the
+    solver does not search those starts.
     """
 
     def __init__(self, file: File) -> None:
+        if any(want.starts_preferred is not None for want in file.wants):
+            # A plan sets the start of an OPTION for such a preference, and the solver does
+            # not search the starts yet: the OPTIMIZER that tries every plan ranks the FILE.
+            raise DoesNotFit(
+                "a plan of this TRIP sets when an OPTION starts, for a preference about the time"
+                " of day"
+            )
         self.file = file
         self.world = _with_the_ways_that_can_start(file, reference.worst_case(file))
         self.holders = optimizer.holders(file)
@@ -906,9 +915,11 @@ class _Ranking:
 
     def _plan(self, search: _Search, choice: _Choice) -> optimizer.Plan:
         """The plan of a choice of the solver that the rules accepted: who takes part, the
-        WANTs it keeps, and what it spends in the scope of each WANT to spend less. It is kept
+        WANTs it keeps, and what it spends in the scope of each WANT to spend less. It sets no
+        start: the solver ranks no FILE with a preference about the time of day. It is kept
         among the plans that work."""
-        plan = choice[0], tuple(pair for pair in self.liked if pair in search.kept), search.spent
+        kept = tuple(pair for pair in self.liked if pair in search.kept)
+        plan: optimizer.Plan = choice[0], kept, search.spent, ()
         self.working[plan] = None
         self.accepted.setdefault(plan, (choice, self.file.ways, _ways(self.world)))
         return plan
@@ -1028,7 +1039,7 @@ class _Ranking:
         """Whether a plan that works holds something needless, as ``optimizer.needless`` says,
         or could keep one more like or dislike of a WANT about the whole ITINERARY, or spend
         less in the scope of a WANT to spend less."""
-        who, keeps, spends = plan
+        who, keeps, spends, _ = plan
         if not any(
             set(keeps) == set(kept) and spends == spent for kept, spent in self._frontier(who)
         ):
@@ -1048,8 +1059,8 @@ class _Ranking:
         for less in optimizer.smaller(who):
             if optimizer.counts_fewer(self.file, less, who):
                 continue
-            if never_lower((less, self.liked, nothing)) and any(
-                never_lower((less, kept, spent)) for kept, spent in self._frontier(less)
+            if never_lower((less, self.liked, nothing, ())) and any(
+                never_lower((less, kept, spent, ())) for kept, spent in self._frontier(less)
             ):
                 return True
         return False
@@ -1460,7 +1471,7 @@ class _Ranking:
         needless, and is left out too."""
         model, takes = search.model, search.takes
         persons = [person.id for person in self.file.persons]
-        for who, keeps, spent in left_out:
+        for who, keeps, spent, _ in left_out:
             same = [
                 takes[number][index] if person in there else takes[number][index].negated()
                 for index, there in enumerate(who)
@@ -1708,7 +1719,7 @@ class _Ranking:
         It no longer holds one that keeps less, or spends more, than the plans with its PERSONs
         in its OPTIONs that hold nothing needless, once those are known: see ``_keep_the_most``.
         """
-        who, keeps, spent = plan
+        who, keeps, spent, _ = plan
         if who not in self.frontiers:
             return True
         return any(

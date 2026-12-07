@@ -5,6 +5,7 @@
     "shortfall": "10",
     "keeps": [],
     "spends": [],
+    "starts": [],
     "rival": {
       "plan": [
         {
@@ -28,6 +29,7 @@
       ],
       "keeps": [],
       "spends": [],
+      "starts": [],
       "questions": [
         {
           "person": "sam",
@@ -112,6 +114,7 @@
         ],
         "keeps": [],
         "spends": [],
+        "starts": [],
         "shortfall": "25",
         "scores": [
           {
@@ -139,6 +142,7 @@
         ],
         "keeps": [],
         "spends": [],
+        "starts": [],
         "shortfall": "26666667/1000000",
         "scores": [
           {
@@ -156,7 +160,8 @@
     "gone_ahead": [],
     "set_aside": [],
     "no_amounts": [],
-    "not_counted": []
+    "not_counted": [],
+    "weighs_nothing": []
   },
   "report": {
     "answer": "FEASIBLE",

@@ -13,6 +13,7 @@
         }
       }
     ],
+    "starts": [],
     "rival": null,
     "scores": [
       {
@@ -42,7 +43,8 @@
         ]
       }
     ],
-    "not_counted": []
+    "not_counted": [],
+    "weighs_nothing": []
   },
   "report": {
     "answer": "FEASIBLE",

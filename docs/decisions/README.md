@@ -36,3 +36,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0030](0030-a-limit-can-be-on-the-time-spent.md) | A limit can be on the time spent | Accepted |
 | [0031](0031-a-rate-between-two-currencies-is-a-fact.md) | A rate between two currencies is a FACT | Accepted |
 | [0032](0032-a-want-can-prefer-less-time.md) | A WANT can prefer less time | Accepted |
+| [0033](0033-a-want-can-prefer-a-time-of-day.md) | A WANT can prefer a time of day | Accepted |

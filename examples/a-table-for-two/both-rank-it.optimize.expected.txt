@@ -1,0 +1,33 @@
+Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Alex: 95
+  Sam: 60
+  in all: 155
+
+Ranked 2nd: another plan can have a higher total, by 50 at most.
+  Dinner at the steakhouse: Alex and Sam, starting at 6:45 pm on Saturday 15 May 2027
+  SCOREs: Alex 57.5; Sam 72.5; in all 130
+
+Ranked 3rd: another plan can have a higher total, by 100 at most.
+  Dinner at the steakhouse: Alex and Sam, starting at 6:00 pm on Saturday 15 May 2027
+  SCOREs: Alex 20; Sam 85; in all 105
+  It leaves Alex far behind: Alex's SCORE is less than half the average of the others' SCOREs.
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  7:30 pm to 9:30 pm: Dinner at the steakhouse, Alex and Sam
+
+The plan relies on these FACTs and WANTs:
+  steak-time: Dinner at the steakhouse starts no earlier than 5:00 pm on Saturday 15 May 2027 and no later than 9:00 pm
+  steak-length: Dinner at the steakhouse takes 2 h
+  steak-entry: nobody has to be at River North before Dinner at the steakhouse starts
+  steak-is-dinner: Dinner at the steakhouse SATISFIES a restaurant dinner, 8 out of 10
+  steak-is-walk-up: nobody needs a right to take part in Dinner at the steakhouse
+  dinner: a restaurant dinner is a must for Alex and Sam
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a restaurant dinner: Dinner at the steakhouse. The FILE says that these are all (every-dinner).

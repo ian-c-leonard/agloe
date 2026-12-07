@@ -158,14 +158,14 @@ def test_a_plan_works_where_an_itinerary_with_just_those_persons_works() -> None
     # with neither of the others.
     # Nobody likes a limit, so no plan keeps one.
     assert plans == [
-        (((), (), ()), (), ()),
-        ((("sam",), (), ()), (), ()),
-        (((), ("sam",), ()), (), ()),
-        (((), (), ("sam",)), (), ()),
-        ((("sam",), ("sam",), ()), (), ()),
+        (((), (), ()), (), (), ()),
+        ((("sam",), (), ()), (), (), ()),
+        (((), ("sam",), ()), (), (), ()),
+        (((), (), ("sam",)), (), (), ()),
+        ((("sam",), ("sam",), ()), (), (), ()),
     ]
     # A LOCK puts Sam in the club in every plan.
-    assert plans_that_work(evening(lock("club", "sam"))) == [(((), (), ("sam",)), (), ())]
+    assert plans_that_work(evening(lock("club", "sam"))) == [(((), (), ("sam",)), (), (), ())]
 
 
 def test_a_plan_has_one_person_or_one_option_less_in_each_smaller_plan() -> None:
@@ -826,10 +826,10 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
         asked = holders(file)
         gives = {plan: delivered(file, *plan) for plan in plans_that_work(file)}
         every = list(gives.values())
-        same = optimizer.plan_order(file, expected.who, expected.keeps)[:4]
+        same = optimizer.plan_order(file, expected.who, expected.keeps)[:5]
         tied = sum(
             to_the_millionth(shortfall(asked, given, every)) == expected.shortfall
-            and optimizer.plan_order(file, *plan)[:4] == same
+            and optimizer.plan_order(file, *plan)[:5] == same
             for plan, given in gives.items()
         )
         alike += tied > 1

@@ -2,6 +2,8 @@ Of the plans that work, this one comes first for sure: no set of weights that ag
 
 OPEN: no set of weights agrees with all that Sam has said of how much Sam wants things. A later statement outranks an earlier one, so the OPTIMIZER weighs Sam's WANTs by the latest that fit together, and sets aside Sam's ranking sam-ranks. Ask Sam whether it still holds.
 
+OPEN: Sam's choices between two plans leave live blues weighing nothing for Sam, though Sam holds it. Ask Sam whether it still holds.
+
 SCOREs under the middle weights of each PERSON's ranking and choices:
   Sam: 75
   in all: 75

@@ -5,6 +5,7 @@
     "shortfall": "0",
     "keeps": [],
     "spends": [],
+    "starts": [],
     "rival": null,
     "scores": [
       {
@@ -32,6 +33,7 @@
         ],
         "keeps": [],
         "spends": [],
+        "starts": [],
         "shortfall": "60",
         "scores": [
           {
@@ -53,6 +55,7 @@
         ],
         "keeps": [],
         "spends": [],
+        "starts": [],
         "shortfall": "90",
         "scores": [
           {
@@ -77,7 +80,15 @@
       }
     ],
     "no_amounts": [],
-    "not_counted": []
+    "not_counted": [],
+    "weighs_nothing": [
+      {
+        "person": "sam",
+        "wants": [
+          "blues"
+        ]
+      }
+    ]
   },
   "report": {
     "answer": "FEASIBLE",

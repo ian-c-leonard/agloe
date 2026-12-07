@@ -32,7 +32,9 @@ import { whoIsIn } from "./who.js";
  * that counts says who would rather take part in more OPTIONs that SATISFY the WANT it names,
  * or in fewer, with how many are fine and how many too few or too many. A WANT for less
  * time says who would rather spend less time in the OPTIONs that SATISFY the WANT it names,
- * with how much is fine and how much too much. A WANT
+ * with how much is fine and how much too much. A preference about the time of day says who
+ * would rather the OPTIONs that SATISFY the WANT it names started later, or earlier, with
+ * the time that is fine and the one that is too early or too late. A WANT
  * about the time of day says which OPTIONs those for whom it is a must take part in none of,
  * as the report does. A WANT in words only gives its words, which nothing checks. Where
  * such a WANT asks nothing of anybody, this says what it is about, and then who does not mind.
@@ -109,6 +111,19 @@ function holdsOf(want, name, place, called) {
     if (!want.likes.length) return `To spend ${what}: ${free}`;
     return after(`${listed(want.likes.map(name))} would rather spend ${what}.`);
   }
+  if (want.later !== null || want.earlier !== null) {
+    // It reads when the OPTIONs that SATISFY another WANT start, and prefers later or earlier.
+    const later = want.later !== null;
+    const { of, time_zone: zone, fine } = later ? want.later : want.earlier;
+    const too = later ? want.later.too_little : want.earlier.too_much;
+    const tooSaid = `${too === null ? "" : ofTheClock(too)} is too ${later ? "early" : "late"}`;
+    const fineSaid = `${fine === null ? "" : ofTheClock(fine)} is fine`;
+    const [first, then] = later ? [tooSaid, fineSaid] : [fineSaid, tooSaid];
+    const how = fine === null ? "" : `, where ${first} and ${then}`;
+    const what = `OPTIONs that SATISFY ${called(of)} starting ${later ? "later" : "earlier"}${how}, by the clocks of ${zone}`;
+    if (!want.likes.length) return `To take part in ${what}: ${free}`;
+    return after(`${listed(want.likes.map(name))} would rather take part in ${what}.`);
+  }
   if (want.shares_with.length) {
     // It can name its own holders, and nobody shares with themselves. So two or more holders
     // of one kind whom it names share with each other, and a holder whom it names alone is
@@ -160,7 +175,7 @@ function ofTheClock(written) {
 
 /** Whether a WANT is about the whole ITINERARY, so that no OPTION delivers it. */
 function aboutTheItinerary(want) {
-  return want.ends_at !== null || want.at_most !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.words !== null;
+  return want.ends_at !== null || want.at_most !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.later !== null || want.earlier !== null || want.words !== null;
 }
 
 /**

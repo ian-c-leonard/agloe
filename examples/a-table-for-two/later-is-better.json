@@ -1,0 +1,26 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "river-north", "name": "River North" }
+  ],
+  "options": [
+    { "id": "steak", "name": "Dinner at the steakhouse", "place": "river-north" }
+  ],
+  "ways": [],
+  "wants": [
+    { "id": "dinner", "name": "a restaurant dinner", "holders": [{ "person": "alex", "degree": 10, "by": "alex", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" }, { "person": "sam", "degree": 10, "by": "sam", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" },
+    { "id": "late-dinner", "name": "a late dinner", "itinerary": { "more": { "of": "dinner", "starts": { "time_zone": "America/Chicago" } } }, "holders": [{ "person": "alex", "degree": "like", "by": "alex", "at": "2027-04-28T09:01:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-04-28T09:01:00-05:00[America/Chicago]" }
+  ],
+  "facts": [
+    { "id": "steak-time", "option": "steak", "starts_within": [{ "earliest_start": "2027-05-15T17:00:00-05:00[America/Chicago]", "latest_start": "2027-05-15T21:00:00-05:00[America/Chicago]" }], "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "steak-length", "option": "steak", "duration": "PT2H", "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "steak-entry", "option": "steak", "arrive_before_start": "PT0S", "at": "2027-05-06T09:02:00-05:00[America/Chicago]" },
+    { "id": "steak-is-dinner", "option": "steak", "satisfies": { "want": "dinner", "degree": 8 }, "at": "2027-05-06T09:03:00-05:00[America/Chicago]" },
+    { "id": "steak-is-walk-up", "option": "steak", "needs_right": false, "at": "2027-05-06T09:04:00-05:00[America/Chicago]" },
+    { "id": "every-dinner", "complete": { "satisfies": "dinner" }, "at": "2027-05-06T09:05:00-05:00[America/Chicago]" }
+  ],
+  "decisions": []
+}

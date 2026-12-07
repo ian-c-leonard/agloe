@@ -184,11 +184,18 @@ class LessMoney(TypedDict):
     too_much: NotRequired[Amount]
 
 
+class EarlierStart(TypedDict):
+    time_zone: str
+    fine: NotRequired[Clock]
+    too_much: NotRequired[Clock]
+
+
 class Less1(TypedDict):
     of: Id
     times: FewerTimes
     duration: NotRequired[LessTime]
     money: NotRequired[LessMoney]
+    starts: NotRequired[EarlierStart]
 
 
 class Less2(TypedDict):
@@ -196,16 +203,26 @@ class Less2(TypedDict):
     times: NotRequired[FewerTimes]
     duration: LessTime
     money: NotRequired[LessMoney]
+    starts: NotRequired[EarlierStart]
 
 
 class Less3(TypedDict):
+    of: Id
+    times: NotRequired[FewerTimes]
+    duration: NotRequired[LessTime]
+    money: NotRequired[LessMoney]
+    starts: EarlierStart
+
+
+class Less4(TypedDict):
     of: NotRequired[Id]
     times: NotRequired[FewerTimes]
     duration: NotRequired[LessTime]
     money: LessMoney
+    starts: NotRequired[EarlierStart]
 
 
-type Less = Less1 | Less2 | Less3
+type Less = Less1 | Less2 | Less3 | Less4
 
 
 class PreferringLess(TypedDict):
@@ -217,9 +234,25 @@ class MoreTimes(TypedDict):
     too_little: NotRequired[int]
 
 
-class More(TypedDict):
+class LaterStart(TypedDict):
+    time_zone: str
+    fine: NotRequired[Clock]
+    too_little: NotRequired[Clock]
+
+
+class More1(TypedDict):
     of: Id
     times: MoreTimes
+    starts: NotRequired[LaterStart]
+
+
+class More2(TypedDict):
+    of: Id
+    times: NotRequired[MoreTimes]
+    starts: LaterStart
+
+
+type More = More1 | More2
 
 
 class PreferringMore(TypedDict):

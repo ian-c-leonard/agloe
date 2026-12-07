@@ -1,0 +1,147 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "shortfall": "0",
+    "keeps": [],
+    "spends": [],
+    "starts": [
+      {
+        "option": "steak",
+        "at": "2027-05-15T19:30:00-05:00[America/Chicago]"
+      }
+    ],
+    "rival": null,
+    "scores": [
+      {
+        "person": "alex",
+        "score": "95"
+      },
+      {
+        "person": "sam",
+        "score": "60"
+      }
+    ],
+    "total": "155",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "best": "155",
+    "unknowns": [],
+    "questions": [],
+    "far_behind": [],
+    "next": [
+      {
+        "plan": [
+          {
+            "option": "steak",
+            "persons": [
+              "alex",
+              "sam"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "starts": [
+          {
+            "option": "steak",
+            "at": "2027-05-15T18:45:00-05:00[America/Chicago]"
+          }
+        ],
+        "shortfall": "50",
+        "scores": [
+          {
+            "person": "alex",
+            "score": "115/2"
+          },
+          {
+            "person": "sam",
+            "score": "145/2"
+          }
+        ],
+        "total": "130",
+        "far_behind": []
+      },
+      {
+        "plan": [
+          {
+            "option": "steak",
+            "persons": [
+              "alex",
+              "sam"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "starts": [
+          {
+            "option": "steak",
+            "at": "2027-05-15T18:00:00-05:00[America/Chicago]"
+          }
+        ],
+        "shortfall": "100",
+        "scores": [
+          {
+            "person": "alex",
+            "score": "20"
+          },
+          {
+            "person": "sam",
+            "score": "85"
+          }
+        ],
+        "total": "105",
+        "far_behind": [
+          "alex"
+        ]
+      }
+    ],
+    "raising_the_lowest": [],
+    "unranked": [],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [],
+    "not_counted": [],
+    "weighs_nothing": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "steak",
+        "persons": [
+          "alex",
+          "sam"
+        ],
+        "start": "2027-05-15T19:30:00-05:00[America/Chicago]",
+        "end": "2027-05-15T21:30:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "steak-time",
+      "steak-length",
+      "steak-entry",
+      "steak-is-dinner",
+      "steak-is-walk-up",
+      "dinner"
+    ],
+    "robust": true,
+    "ways_left": {
+      "wants": [
+        {
+          "want": "dinner",
+          "options": [
+            "steak"
+          ],
+          "might": [],
+          "complete": "every-dinner"
+        }
+      ],
+      "travel": [],
+      "rights": []
+    }
+  }
+}

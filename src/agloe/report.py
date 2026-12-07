@@ -86,6 +86,7 @@ from agloe.file import (
     RequiresObject,
     Satisfies,
     Start,
+    StartPreferred,
     StartsFrom,
     Term,
     TimeOfDay,
@@ -698,6 +699,24 @@ def _counting(file: File, counts: Counts) -> str:
     fine = f"{are(counts.fine)} fine"
     first, then = (too, fine) if counts.more else (fine, too)
     return f"{what}, where {first} and {then}"
+
+
+def _starting(file: File, preferred: StartPreferred) -> str:
+    """What a preference about the time of day prefers, in words: OPTIONs that SATISFY dinner
+    starting later, where 6:00 pm is too early and 7:30 pm is fine, by the clocks of
+    America/Chicago. With no times: OPTIONs that SATISFY dinner starting later, by the clocks
+    of America/Chicago."""
+    which = "later" if preferred.later else "earlier"
+    what = f"OPTIONs that SATISFY {_want(file, preferred.of)} starting {which}"
+    clocks = f"by the clocks of {preferred.zone}"
+    if preferred.fine is None or preferred.too is None:
+        return f"{what}, {clocks}"
+    fine = f"{_of_the_clock(preferred.fine)} is fine"
+    if preferred.later:
+        first, then = f"{_of_the_clock(preferred.too)} is too early", fine
+    else:
+        first, then = fine, f"{_of_the_clock(preferred.too)} is too late"
+    return f"{what}, where {first} and {then}, {clocks}"
 
 
 def _times_of_day(file: File, starts: TimeOfDay) -> str:
@@ -3586,6 +3605,9 @@ def _record(file: File, clock: Clock, record: str) -> str:
             each = "each " if len(kinds[0][1]) > 1 else ""
             verb = "spend" if found.counts.time else "take part in"
             asked = f"{asked}: {each}to {verb} {_counting(file, found.counts)}"
+        elif found.starts_preferred is not None:
+            each = "each " if len(kinds[0][1]) > 1 else ""
+            asked = f"{asked}: {each}to take part in {_starting(file, found.starts_preferred)}"
         elif found.ends_at is not None:
             asked = f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"
         elif found.shares_with:

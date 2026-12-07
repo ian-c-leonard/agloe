@@ -87,12 +87,12 @@ def test_a_plan_delivers_a_liked_end_where_it_keeps_it() -> None:
 
 
 def test_a_plan_keeps_a_liked_end_where_the_path_ends_there() -> None:
-    plans = {who: keeps for who, keeps, _ in plans_that_work(evening())}
+    plans = {who: keeps for who, keeps, *_ in plans_that_work(evening())}
     # Only the ferry takes Sam to the hotel. At the show, or doing nothing, Sam ends the TRIP
     # at the pier, where Sam starts from.
     assert plans == {FERRY: (HOME,), SHOW: (), NOTHING: ()}
     # A walk takes Sam home after the show, or with nothing else to do.
-    plans = {who: keeps for who, keeps, _ in plans_that_work(evening(ways=(WALK,)))}
+    plans = {who: keeps for who, keeps, *_ in plans_that_work(evening(ways=(WALK,)))}
     assert plans == {FERRY: (HOME,), SHOW: (HOME,), NOTHING: (HOME,)}
     assert (SHOW, (), ()) not in ranked_plans(evening(ways=(WALK,)))
 
@@ -162,16 +162,16 @@ def test_two_liked_ends_at_two_places_are_two_plans() -> None:
     file = evening(ways=(WALK, station), wants=(ending("station", id="at-station"),))
     plans = plans_that_work(file)
     assert [plan for plan in plans if plan[0] == NOTHING] == [
-        (NOTHING, (HOME,), ()),
-        (NOTHING, (("at-station", "sam"),), ()),
+        (NOTHING, (HOME,), (), ()),
+        (NOTHING, (("at-station", "sam"),), (), ()),
     ]
     assert compiler.rank(file, 6) == rank(file, 6)
     # Where Sam must end the TRIP at the station, no plan keeps the end at the hotel.
     file = evening(ways=(WALK, station), wants=(ending("station", id="at-station", must=True),))
-    assert {keeps for _, keeps, _ in plans_that_work(file)} == {()}
+    assert {keeps for _, keeps, *_ in plans_that_work(file)} == {()}
     # Two WANTs that Sam likes at one PLACE are kept together.
     file = evening(ways=(WALK,), wants=(ending("hotel", id="at-hotel"),))
-    assert {who: keeps for who, keeps, _ in plans_that_work(file)}[SHOW] == (
+    assert {who: keeps for who, keeps, *_ in plans_that_work(file)}[SHOW] == (
         HOME,
         ("at-hotel", "sam"),
     )
