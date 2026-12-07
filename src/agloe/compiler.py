@@ -2310,11 +2310,11 @@ class _Search:
         ends = any(isinstance(fact, StartsFrom) for fact in self.file.facts)
         ends += any(want.ends_at is not None and self._asks(want) for want in self.file.wants)
         room += (len(options) + ends) * max(len(self.file.places), 1) * slowest
-        # A limit for each day can move an OPTION on to another day: by no more days than
-        # the rule for start times tries.
-        each_day = len(self._counted_each_day())
-        if each_day:
-            room += reference.most_days_on(each_day) * _LONGEST_DAY
+        # A limit for each day can move an OPTION on to another day, and a WANT about the
+        # time of day to another time: by no more days than the rule for start times tries.
+        each_day, timed = len(self._counted_each_day()), len(self._counted_by_the_clock())
+        if each_day or timed:
+            room += reference.most_days_on(each_day, timed) * _LONGEST_DAY
         self.room = room
         self.earliest, self.latest = -room, max([*fixed, *spans], default=0) - self.zero + room
         if self.latest + room >= _FURTHEST:
@@ -3988,6 +3988,7 @@ class _Search:
                         met.append(here)
                     model.add_bool_or(met)
         self._keep_to_the_limits()
+        self._keep_to_the_times_of_day()
         return meets
 
     def _keep_to_the_limits(self) -> None:
@@ -4065,25 +4066,63 @@ class _Search:
             )
         ]
 
+    def _counted_by_the_clock(self) -> list[int]:
+        """The OPTIONs that a WANT about the time of day that is a must for somebody counts
+        or might count, by position: they SATISFY the WANT that it names, or nobody knows, or
+        the solver chooses."""
+        named = {want.starts.of for want in self.file.wants if want.starts and want.musts}
+        return [
+            index
+            for index, option in enumerate(self.file.options)
+            if any(
+                (option.id, want) in self.world.might_satisfy or (option.id, want) in self.does
+                for want in named
+            )
+        ]
+
     def _day_zones(self) -> list[str]:
         """The time zones of the limits for each day that are a must for somebody, or that
-        the model may keep for somebody."""
+        the model may keep for somebody, and of the WANTs about the time of day that are a
+        must for somebody."""
         return sorted(
             {
-                want.at_most.zone
-                for want in self.file.wants
-                if want.at_most is not None and want.at_most.zone is not None and self._asks(want)
+                *(
+                    want.at_most.zone
+                    for want in self.file.wants
+                    if want.at_most is not None
+                    and want.at_most.zone is not None
+                    and self._asks(want)
+                ),
+                *(want.starts.zone for want in self.file.wants if want.starts and want.musts),
             }
+        )
+
+    def _clocks(self) -> tuple[tuple[str, int, int], ...]:
+        """The times of day at which the stretches of time are cut: each earliest time that
+        a WANT about the time of day that is a must for somebody states, and the second after
+        each latest time, each with its time zone."""
+        return tuple(
+            sorted(
+                {
+                    (want.starts.zone, seconds, after)
+                    for want in self.file.wants
+                    if want.starts is not None and want.musts
+                    for seconds, after in ((want.starts.earliest, 0), (want.starts.latest, 1))
+                    if seconds is not None
+                }
+            )
         )
 
     def _stretches(self, index: int) -> list[tuple[int, cp_model.IntVar]]:
         """The stretches of time in which an OPTION can start, each with the choice that it
         starts in that one, and a time in it.
 
-        Each stretch lies on one day by the clocks of every limit for each day. An OPTION
-        with a fixed start has one stretch, its start. For another, the times of the model
-        are cut wherever the date changes by one of those clocks, and the solver chooses
-        the stretch that holds the start, as it chooses a window. The times of the model
+        Each stretch lies on one day by the clocks of every limit for each day and every WANT
+        about the time of day, and on one side of each time of day that such a WANT states.
+        An OPTION with a fixed start has one stretch, its start. For another, the times of
+        the model are cut wherever the date changes by one of those clocks, and at each of
+        those times of day, and the solver chooses the stretch that holds the start, as it
+        chooses a window. The times of the model
         are cut no earlier than the TRIP starts and no later than it ends, where a DECISION
         says when: no OPTION starts outside them.
         """
@@ -4105,9 +4144,12 @@ class _Search:
             raise DoesNotFit("the times this TRIP can reach are on too many days")
         marks = sorted(
             {
-                mark
-                for zone in self._day_zones()
-                for mark in reference.day_changes(zone, first + 1, last)
+                *(
+                    mark
+                    for zone in self._day_zones()
+                    for mark in reference.day_changes(zone, first + 1, last)
+                ),
+                *reference.clock_cuts(self._clocks(), first, last),
             }
         )
         if len(marks) >= _MOST_DAYS:
@@ -4170,6 +4212,35 @@ class _Search:
                     times.append(both)
                 if len(times) > want.at_most.times:
                     _when(model.add(sum(times) <= want.at_most.times), *kept)
+
+    def _keep_to_the_times_of_day(self) -> None:
+        """Every WANT about the time of day is kept: nobody for whom it is a must takes part
+        in an OPTION that SATISFIES the WANT it names and starts outside its times.
+
+        An OPTION counts where it SATISFIES that WANT or nobody knows, and an OPTION of an
+        open pair where the solver chooses that it SATISFIES the WANT. Each stretch in which
+        such an OPTION can start lies on one side of each time of day of such a WANT, on one
+        date: the start of the stretch says whether the WANT allows it.
+        """
+        model, file, world = self.model, self.file, self.world
+        for want in file.wants:
+            timing = want.starts
+            if timing is None or not want.musts:
+                continue
+            for index, option in enumerate(file.options):
+                pair = (option.id, timing.of)
+                if pair not in world.might_satisfy and pair not in self.does:
+                    continue
+                does = [self.does[pair].negated()] if pair in self.does else []
+                outside = [
+                    chosen for since, chosen in self._stretches(index) if not timing.keeps(since)
+                ]
+                for number, person in enumerate(file.persons):
+                    if person.id not in want.musts:
+                        continue
+                    takes = self.takes[number][index]
+                    for chosen in outside:
+                        model.add_bool_or([chosen.negated(), takes.negated(), *does])
 
     def _delivered(self) -> list[Want]:
         """The WANTs about something an OPTION can deliver.

@@ -234,6 +234,34 @@ def test_a_want_for_each_day_says_the_days_that_it_names() -> None:
     assert shown["wants"][0]["holds"].startswith("For each day from Friday 14 May 2027: an")
 
 
+def test_a_want_about_the_time_of_day_says_what_it_rules_out() -> None:
+    """Alex will not have dinner before 7 pm, by the clocks of Chicago."""
+    late = wants_of("dinner-not-before-seven/works")["wants"][1]
+    assert late["holds"] == (
+        "Alex must take part in no OPTION that SATISFIES a restaurant dinner and starts before"
+        " 7:00 pm, by the clocks of America/Chicago."
+    )
+    assert late["ends"] == "It is about the whole ITINERARY: no OPTION delivers it."
+    assert late["whole"] is None
+    sent = drawn(EXAMPLES / "dinner-not-before-seven" / "works.json")
+    assert sent["wants"][1]["starts"] == {
+        "of": "dinner",
+        "time_zone": "America/Chicago",
+        "not_before": "19:00",
+        "not_after": None,
+    }
+    cases = [
+        ((None, "21:00"), "starts after 9:00 pm"),
+        (("19:00", "21:00"), "starts before 7:00 pm or after 9:00 pm"),
+        # Times that run past midnight.
+        (("22:00", "02:00"), "starts after 2:00 am and before 10:00 pm"),
+    ]
+    for (earliest, latest), words in cases:
+        sent["wants"][1]["starts"].update({"not_before": earliest, "not_after": latest})
+        (shown,) = all_wants([sent])
+        assert f"a restaurant dinner and {words}, by the clocks" in shown["wants"][1]["holds"]
+
+
 def test_a_want_says_whether_its_options_are_all_that_satisfy_it() -> None:
     """What stands under the OPTIONs of a WANT never says more than the FILE does."""
     sent = drawn(EXAMPLES / "a-must-not" / "works.json")
@@ -405,4 +433,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 38
+    assert with_wants == 42

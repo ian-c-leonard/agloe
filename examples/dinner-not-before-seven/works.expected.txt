@@ -1,0 +1,22 @@
+FEASIBLE: this trip works.
+
+Friday 14 May 2027 (times in America/Chicago)
+  7:00 pm to 8:30 pm: Dinner at the deep-dish place, Alex and Sam
+
+Saturday 15 May 2027 (times in America/Chicago)
+  7:00 pm to 9:00 pm: Dinner at the steakhouse, Alex and Sam
+
+The plan relies on these FACTs, WANTs and DECISIONs:
+  pizza-time: Dinner at the deep-dish place starts at 7:00 pm on Friday 14 May 2027
+  pizza-length: Dinner at the deep-dish place takes 1 h 30 min
+  pizza-entry: nobody has to be at River North before Dinner at the deep-dish place starts
+  pizza-is-dinner: Dinner at the deep-dish place SATISFIES a restaurant dinner, 9 out of 10
+  pizza-is-walk-up: nobody needs a right to take part in Dinner at the deep-dish place
+  steak-time: Dinner at the steakhouse starts no earlier than 5:00 pm on Saturday 15 May 2027 and no later than 9:00 pm
+  steak-length: Dinner at the steakhouse takes 2 h
+  steak-entry: nobody has to be at River North before Dinner at the steakhouse starts
+  steak-is-dinner: Dinner at the steakhouse SATISFIES a restaurant dinner, 8 out of 10
+  steak-is-walk-up: nobody needs a right to take part in Dinner at the steakhouse
+  late-dinner: dinner not before 7 pm is a must for Alex: to take part in no OPTION that SATISFIES a restaurant dinner and starts before 7:00 pm, by the clocks of America/Chicago
+  lock-pizza: Alex and Sam take part in Dinner at the deep-dish place
+  lock-steak: Alex and Sam take part in Dinner at the steakhouse

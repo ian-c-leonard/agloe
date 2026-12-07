@@ -179,6 +179,27 @@ class Spending(TypedDict):
     spends: Spends
 
 
+class Starts1(TypedDict):
+    of: Id
+    time_zone: str
+    not_before: Clock
+    not_after: NotRequired[Clock]
+
+
+class Starts2(TypedDict):
+    of: Id
+    time_zone: str
+    not_before: NotRequired[Clock]
+    not_after: Clock
+
+
+type Starts = Starts1 | Starts2
+
+
+class Starting(TypedDict):
+    starts: Starts
+
+
 class Limit(TypedDict):
     times: int
     of: Id
@@ -695,7 +716,7 @@ class Want(TypedDict):
     at: Time
     replaces: NotRequired[list[Id]]
     each_day: NotRequired[EachDay]
-    itinerary: NotRequired[Ending | Limiting | Sharing | Spending]
+    itinerary: NotRequired[Ending | Limiting | Starting | Sharing | Spending]
     holders: list[Holder]
 
 

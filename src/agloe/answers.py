@@ -1544,13 +1544,23 @@ def _settles(file: File, itinerary: Itinerary, whole: CompleteFor) -> bool:
     about the WANT. Only the COMPLETE set says that such an OPTION does not SATISFY it. It
     does too where a PERSON with a limit on the WANT takes part in such OPTIONs, and they
     would put the PERSON over the limit if they SATISFIED the WANT: on the whole TRIP, or on
-    one day where the limit is for each day.
+    one day where the limit is for each day. And it does where a PERSON for whom a WANT about
+    the time of day that names it is a must takes part in such an OPTION, outside its times.
     """
     held_back = next(set(want.must_nots) for want in file.wants if want.id == whole.want)
     taken = [step for step in itinerary if step.option is not None]
     stated = {step.option: file.satisfies(step.option or "", whole.want) for step in taken}
     if any(stated[step.option] is None and held_back.intersection(step.persons) for step in taken):
         return True
+    for timed in file.times_of(whole.want):
+        timing = timed.starts
+        if timing is not None and any(
+            stated[step.option] is None
+            and not set(timed.musts).isdisjoint(step.persons)
+            and not timing.keeps(step.start)
+            for step in taken
+        ):
+            return True
     for limit in file.limits_on(whole.want):
         if limit.at_most is None:
             continue

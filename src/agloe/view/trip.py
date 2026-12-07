@@ -244,6 +244,7 @@ _WANT: _Shape = {
     "indifferent": list,
     "ends_at": (str, _NONE),
     "at_most": (dict, _NONE),
+    "starts": (dict, _NONE),
     "shares_with": list,
     "spends": (dict, _NONE),
     "each_day": (dict, _NONE),
@@ -260,6 +261,14 @@ _SPENDS: _Shape = {
 }
 # The limit that a WANT sets: at most so many OPTIONs that SATISFY another WANT, by its id.
 _LIMIT: _Shape = {"times": int, "of": str, "time_zone": (str, _NONE)}
+# The times of day that a WANT about the time of day states, as the FILE writes them, for the
+# OPTIONs that SATISFY another WANT, by its id. It states one of them or both.
+_STARTS: _Shape = {
+    "of": str,
+    "time_zone": str,
+    "not_before": (str, _NONE),
+    "not_after": (str, _NONE),
+}
 # The stretch of each day of a WANT for each day: from a time on the clock until another, by
 # the clocks of a time zone.
 _EACH_DAY: _Shape = {
@@ -737,7 +746,10 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     OPTION does not. ``complete`` is the FACT that the FILE states every OPTION that SATISFIES
     the WANT, where it holds one. ``at_most`` is the limit that the WANT sets, where it sets
     one: how many times at most, the id of the WANT that it counts, and for a limit for each
-    day the time zone whose clocks tell the days apart. ``shares_with`` holds the PERSONs
+    day the time zone whose clocks tell the days apart. ``starts`` is what a WANT about the
+    time of day asks, where it is one: the id of the WANT whose OPTIONs it counts, its time
+    zone, and its earliest and latest times of day as the FILE writes them, where it states
+    them. ``shares_with`` holds the PERSONs
     whom a WANT to share names, in the FILE's order. ``spends`` is what a WANT to spend less
     asks, where it is one: its currency, the WANT whose OPTIONs it counts the purchases of,
     where it names one, and what is fine to spend and what is too much, each as the report
@@ -769,6 +781,16 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                     "times": want.at_most.times,
                     "of": want.at_most.of,
                     "time_zone": want.at_most.zone,
+                },
+                "starts": None
+                if want.starts is None
+                else {
+                    "of": want.starts.of,
+                    "time_zone": want.starts.zone,
+                    "not_before": None
+                    if want.starts.earliest is None
+                    else _clock(want.starts.earliest),
+                    "not_after": None if want.starts.latest is None else _clock(want.starts.latest),
                 },
                 "shares_with": [each.id for each in file.persons if each.id in want.shares_with],
                 "spends": None
@@ -2182,6 +2204,35 @@ def _spends_less(spends: object, said: Mapping[str, object], delivered: set[obje
         and not said["dislikes"]
         and said["ends_at"] is None
         and said["at_most"] is None
+        and said["starts"] is None
+        and not said["shares_with"]
+        and said["complete"] is None
+        and not said["options"]
+    )
+
+
+def _times_of_day(timing: object, said: Mapping[str, object], delivered: set[object]) -> bool:
+    """Whether a WANT about the time of day is as the FILE states one.
+
+    It names a WANT that an OPTION can deliver and a time zone, and one time of day or two as
+    the FILE writes them. It is a must or at 0 for each holder, and nothing else of the WANT
+    says what it is about.
+    """
+    if not _fits(timing, _STARTS):
+        return False
+    asked = cast("dict[str, object]", timing)
+    times = [asked[end] for end in ("not_before", "not_after")]
+    return (
+        any(each is not None for each in times)
+        and all(each is None or _CLOCK.fullmatch(cast("str", each)) for each in times)
+        and is_a_time_zone(cast("str", asked["time_zone"]))
+        and asked["of"] in delivered
+        and not said["must_nots"]
+        and not said["likes"]
+        and not said["dislikes"]
+        and said["ends_at"] is None
+        and said["at_most"] is None
+        and said["spends"] is None
         and not said["shares_with"]
         and said["complete"] is None
         and not said["options"]
@@ -2319,6 +2370,7 @@ def _are_wants(
             delivers = (
                 parts.get("ends_at") is None
                 and parts.get("at_most") is None
+                and parts.get("starts") is None
                 and not parts.get("shares_with")
                 and parts.get("spends") is None
             )
@@ -2357,8 +2409,11 @@ def _are_wants(
         spends = said["spends"]
         if spends is not None and not _spends_less(spends, said, delivered_wants):
             return False
+        timing = said["starts"]
+        if timing is not None and not _times_of_day(timing, said, delivered_wants):
+            return False
         whole = ends_at is not None or limit is not None or bool(said["shares_with"])
-        whole = whole or spends is not None
+        whole = whole or spends is not None or timing is not None
         if whole and said["dislikes"] and not said["shares_with"]:
             return False
         # A WANT for each day is one that an OPTION can deliver, and a like, a dislike or at

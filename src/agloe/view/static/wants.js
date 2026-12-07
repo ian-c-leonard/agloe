@@ -28,7 +28,9 @@ import { whoIsIn } from "./who.js";
  * share says with whom those for whom it is a must share a place, and with whom those for whom
  * it is a must-not share none, and who would rather share or would rather not. A WANT to spend
  * less says who would rather spend less, on the whole TRIP or on the OPTIONs that might SATISFY
- * the WANT it names, with what is fine to spend and what is too much where it says. Where
+ * the WANT it names, with what is fine to spend and what is too much where it says. A WANT
+ * about the time of day says which OPTIONs those for whom it is a must take part in none of,
+ * as the report does. Where
  * such a WANT asks nothing of anybody, this says what it is about, and then who does not mind.
  * A WANT for each day first says its stretch of each day.
  */
@@ -53,6 +55,19 @@ function holdsOf(want, name, place, called) {
     ];
     if (!asks.length) return `To ${most}: ${free}`;
     return after(asks.join(" "));
+  }
+  if (want.starts !== null) {
+    const { of, time_zone: zone, not_before: earliest, not_after: latest } = want.starts;
+    const [from, until] = [earliest, latest].map((written) => (written === null ? null : ofTheClock(written)));
+    // Where the latest time is earlier on the clock than the earliest, the times run past
+    // midnight. The FILE writes both as 00:00 to 23:59, so they compare as text.
+    let outside = `before ${from} or after ${until}`;
+    if (from === null) outside = `after ${until}`;
+    else if (until === null) outside = `before ${from}`;
+    else if (latest < earliest) outside = `after ${until} and before ${from}`;
+    const none = `take part in no OPTION that SATISFIES ${called(of)} and starts ${outside}, by the clocks of ${zone}`;
+    if (!want.musts.length) return `To ${none}: ${free}`;
+    return after(`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${none}.`);
   }
   if (want.spends !== null) {
     const { on, fine, too_much: tooMuch } = want.spends;
@@ -100,12 +115,23 @@ function holdsOf(want, name, place, called) {
   return said.join(" ");
 }
 
+/** A time of day as the FILE writes it, 19:00, as the report writes it: 7:00 pm. */
+function ofTheClock(written) {
+  const [hour, minute] = written.split(":").map(Number);
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "am" : "pm"}`;
+}
+
+/** Whether a WANT is about the whole ITINERARY, so that no OPTION delivers it. */
+function aboutTheItinerary(want) {
+  return want.ends_at !== null || want.at_most !== null || want.starts !== null || want.shares_with.length > 0 || want.spends !== null;
+}
+
 /**
  * Whether the OPTIONs under a WANT are all that SATISFY it, as far as the FILE says. It never
  * says that an OPTION SATISFIES the WANT where the FILE names none that does.
  */
 function wholeOf(want) {
-  if (want.ends_at !== null || want.at_most !== null || want.shares_with.length || want.spends !== null) return null;
+  if (aboutTheItinerary(want)) return null;
   const some = want.options.some((option) => option.degree > 0);
   if (want.complete !== null) return some ? "The FILE states every OPTION that SATISFIES it." : "The FILE states every OPTION that SATISFIES it, and it names none.";
   if (some) return "Other OPTIONs may SATISFY it too: the FILE does not say that these are all.";
@@ -141,7 +167,7 @@ export function wants(trip, report = null, stated = null) {
     id: want.id,
     name: want.name,
     holds: holdsOf(want, name, (id) => place.get(id), (id) => called.get(id)),
-    ends: want.ends_at === null && want.at_most === null && !want.shares_with.length && want.spends === null ? null : "It is about the whole ITINERARY: no OPTION delivers it.",
+    ends: aboutTheItinerary(want) ? "It is about the whole ITINERARY: no OPTION delivers it." : null,
     whole: wholeOf(want),
     // A WANT's own records: itself, and the FACT that the FILE states every OPTION for it.
     ...marked([want.id, ...(want.complete === null ? [] : [want.complete])], (need) => need.want === want.id, "The report names this WANT in what the FILE does not say."),
