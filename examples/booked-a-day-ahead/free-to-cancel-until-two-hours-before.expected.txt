@@ -1,0 +1,25 @@
+FEASIBLE: this trip works.
+
+Friday 14 May 2027 (times in America/Chicago)
+  10:00 am to 11:30 am: River boat tour, Sam
+
+The plan relies on these FACTs and DECISIONs:
+  boat-times: River boat tour happens inside one of 3 windows: it starts no earlier than 10:00 am on Friday 14 May 2027 and no later than 10:00 am; or it starts no earlier than 3:00 pm on Friday 14 May 2027 and no later than 3:00 pm; or it starts no earlier than 10:00 am on Saturday 15 May 2027 and no later than 10:00 am
+  boat-length: River boat tour takes 1 h 30 min
+  boat-needs-a-seat: people need a right to take part in River boat tour
+  sams-seat: a BOOKING for River boat tour covers Sam
+  lock-boat: Sam takes part in River boat tour
+
+This report uses 2:00 pm on Thursday 13 May 2027 as the time now (times in America/Chicago). The FACT today states it.
+
+DEADLINEs whose time moves with the plan: each plan gives it.
+  24 h before River boat tour starts: boat-seats, the OFFER for River boat tour, expires. The chance to buy up to 10 places at 25.00 USD each ends.
+  2 h before River boat tour starts: a term for cancelling sams-seat, the BOOKING for River boat tour, starts. Cancelling costs 25.00 USD in it, and nothing in the term before it. At STAKE: 25.00 USD.
+
+What cancelling costs now:
+  sams-seat, the BOOKING for River boat tour: not known yet, since a term whose time moves with the plan may have started
+
+No terms for changing are stated for sams-seat.
+
+Rights left to each OPTION that needs one:
+  River boat tour: 10 places on offer, and a BOOKING for Sam. The FILE says that there is no other right (only-these-seats).

@@ -763,7 +763,9 @@ class Term:
     ``since`` is that time. None: from when the BOOKING was made, or the place bought, or a
     time that nobody knows yet. ``counted`` is how the FILE states the time where it states
     it as a length of time before or after another moment: then ``since`` is the time that
-    comes out, or None where the FILE does not fix that moment.
+    comes out, or None where the FILE does not fix that moment. ``moves`` gives the OPTION and
+    the seconds after its start where the time moves with the plan: each plan that has the
+    OPTION gives it.
     ``costs`` is what the holder loses by cancelling, or the fee for a change: one amount for
     each currency, all of them together, with no amount of nothing among them. So an empty
     tuple says that it costs nothing. None: nobody has said what it costs while the term
@@ -778,6 +780,7 @@ class Term:
     costs: tuple[Money, ...] | None
     refused: bool = False
     counted: Counted | None = None
+    moves: Moving | None = None
 
     @property
     def from_purchase(self) -> bool:
@@ -835,6 +838,15 @@ class Booking:
     def terms(self, kind: str) -> tuple[Term, ...]:
         """Its terms of one kind, "cancelling" or "changing", in the order of time."""
         return self.changing if kind == "changing" else self.cancelling
+
+    def moving(self, lengths: Mapping[str, Duration]) -> Booking:
+        """The same BOOKING, with the times of its terms that move with the plan worked out
+        from these lengths of OPTIONs."""
+        return replace(
+            self,
+            cancelling=_terms_moving(self.cancelling, lengths),
+            changing=_terms_moving(self.changing, lengths),
+        )
 
 
 @dataclass(frozen=True)
@@ -894,6 +906,8 @@ class Offer:
             if self.expires is not None
             else _moving(self.expires_counted, lengths),
             opens_moves=None if self.opens is not None else _moving(self.opens_counted, lengths),
+            cancelling=_terms_moving(self.cancelling, lengths),
+            changing=_terms_moving(self.changing, lengths),
         )
 
 
@@ -1089,7 +1103,9 @@ class KnownFrom:
     ``what`` is "start", "duration" or "cutoff", as an unknown FACT about an OPTION is named.
     Nobody can find the answer out before ``at``. ``counted`` is how the FILE states that time
     where it counts from another moment. Where the FILE does not fix that moment, ``at`` is
-    None: nobody knows the time yet.
+    None: nobody knows the time yet, or it moves with the plan. Then ``moves`` gives the
+    OPTION and the seconds after its start where it moves: each plan that has the OPTION
+    gives the time.
     """
 
     id: str
@@ -1097,6 +1113,12 @@ class KnownFrom:
     what: str
     at: int | None
     counted: Counted | None = None
+    moves: Moving | None = None
+
+    def moving(self, lengths: Mapping[str, Duration]) -> KnownFrom:
+        """The same FACT, with a time that moves with the plan worked out from these lengths of
+        OPTIONs."""
+        return replace(self, moves=None if self.at is not None else _moving(self.counted, lengths))
 
 
 type Fact = (
@@ -2292,7 +2314,8 @@ class File:
         if any(isinstance(fact, Duration) for fact in self.facts if fact.id == record):
             lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
             facts = tuple(
-                fact.moving(lengths) if isinstance(fact, Offer) else fact for fact in facts
+                fact.moving(lengths) if isinstance(fact, Offer | Booking | KnownFrom) else fact
+                for fact in facts
             )
             decisions = tuple(
                 replace(each, moves=_moving(each.counted, lengths))
@@ -3245,7 +3268,7 @@ def _with_counted_times(
             where = records_at.get(fact.id, "")
             fact = replace(
                 fact, at=worked_out(None, fact.counted, fact, f"{where}/{fact.what}_known_from")
-            )
+            ).moving(lengths)
         if isinstance(fact, Offer):
             where = records_at.get(fact.id, "")
             fact = replace(
@@ -3284,7 +3307,11 @@ def _with_counted_times(
                     problems.append(f"{where}/{at}: it does not start after the term before it")
                 terms.append(term)
             lists[kind] = tuple(terms)
-        found.append(replace(fact, cancelling=lists["cancelling"], changing=lists["changing"]))
+        found.append(
+            replace(fact, cancelling=lists["cancelling"], changing=lists["changing"]).moving(
+                lengths
+            )
+        )
     return found, untimed, tied
 
 
@@ -3405,6 +3432,15 @@ def _tied(
     if tie is None or lasts is None:
         return None
     return Tied(fact, fact.option, tie[0], tie[1] - lasts)
+
+
+def _terms_moving(terms: Sequence[Term], lengths: Mapping[str, Duration]) -> tuple[Term, ...]:
+    """The same terms, each with a time that moves with the plan worked out from these lengths
+    of OPTIONs."""
+    return tuple(
+        replace(term, moves=None if term.since is not None else _moving(term.counted, lengths))
+        for term in terms
+    )
 
 
 def _exact(option: str, lengths: Mapping[str, Duration]) -> int | None:
