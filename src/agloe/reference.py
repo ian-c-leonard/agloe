@@ -298,6 +298,9 @@ class World:
 
     ``outside`` says that nothing is within the TRIP: nobody knows yet when it starts or
     when it ends, and that turns out badly. Where it turns out well, nothing limits it.
+    ``trip_loose`` says, of when the TRIP starts and of when it ends, that a time which moves
+    with the plan sets no limit in a plan without the OPTION it counts from. Otherwise
+    nothing is within the TRIP in such a plan.
     """
 
     terms: Mapping[str, Terms]
@@ -331,6 +334,7 @@ class World:
     undecided: frozenset[tuple[str, str]] = frozenset()
     offered: frozenset[tuple[str, str]] = frozenset()
     outside: bool = False
+    trip_loose: tuple[bool, bool] = (False, False)
 
 
 @dataclass(frozen=True)
@@ -515,7 +519,13 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
     for thing in file.objects_asked_for():
         if file.transfers_complete(thing.id) is None:
             out.append(Unknown("another transfer", about=thing.id))
-    out += [_TRIP_BOUND[type(each)] for each in file.trip_not_known()]
+    # When the TRIP starts or ends, where nobody knows it yet, or it moves with the plan: in a
+    # plan without the OPTION it counts from, nobody knows it either.
+    out += [
+        _TRIP_BOUND[type(each)]
+        for each in (file.trip_start(), file.trip_end())
+        if each is not None and each.at is None
+    ]
     return tuple(out)
 
 
@@ -1287,6 +1297,7 @@ def _world(
         # Where nobody knows yet when the TRIP starts or ends, the worst case has every step
         # outside it.
         any(not well(_TRIP_BOUND[type(each)]) for each in file.trip_not_known()),
+        (well(_TRIP_BOUND[TripStart]), well(_TRIP_BOUND[TripEnd])),
     )
 
 
@@ -3481,13 +3492,29 @@ def _within(file: File, world: World, itinerary: Itinerary) -> list[Broken]:
 
     A step with no end that anybody knows is not over when the TRIP ends. ``late`` is how long
     before the start of the TRIP a step starts, or how long after its end the step ends. In a
-    world in which nothing is within the TRIP, every step is outside it, by no known time.
+    world in which nothing is within the TRIP, every step is outside it, by no known time. So
+    it is in a plan without the OPTION that a time of the TRIP which moves with the plan
+    counts from, unless that turns out well.
     """
     opens, closes = file.trip_opens(), file.trip_closes()
+    outside = world.outside
+    # A time that moves with the plan comes so long after the start of its OPTION. Where that
+    # OPTION does not happen, nobody knows it.
+    began = {step.option: step.start for step in itinerary if step.option is not None}
+    for place, said in enumerate((file.trip_start(), file.trip_end())):
+        if said is None or said.moves is None:
+            continue
+        option, seconds = said.moves
+        if option in began and place == 0:
+            opens = began[option] + seconds
+        elif option in began:
+            closes = began[option] + seconds
+        elif not world.trip_loose[place]:
+            outside = True
     out: list[Broken] = []
     for placed in enumerate(itinerary):
         step = placed[1]
-        if world.outside:
+        if outside:
             out.append(_at(Constraint.WITHIN, placed, step.persons, None))
             continue
         if opens is not None and step.start < opens:
@@ -6729,6 +6756,23 @@ def _timings(
             not_before[node] = counted_from
         if trip_ends is not None and lasts is not None:
             no_later[node] = trip_ends - lasts
+    # A time of the TRIP that moves with the plan comes so long after the start of its OPTION.
+    # Each step starts no earlier than that time, or starts early enough to be over by then:
+    # a least time between that start and its own, as a tie sets. That OPTION's own start
+    # and a step with no known length are left to the rule itself, and so is a plan without
+    # that OPTION, in which nobody knows the time.
+    for place, said in enumerate((file.trip_start(), file.trip_end())):
+        if said is None or said.moves is None or not happens[place_of[said.moves[0]]]:
+            continue
+        anchor, seconds = place_of[said.moves[0]], said.moves[1]
+        for node in range(count):
+            lasts = takes(node)
+            if node == anchor or (node < listed and not happens[node]):
+                continue
+            if place == 0:
+                ties.append((anchor, node, seconds))
+            elif lasts is not None:
+                ties.append((node, anchor, lasts - seconds))
     # Each OPTION that happens and has windows is timed inside one of them. A window is a
     # limit on when the OPTION starts, like an opening, and it fixes no start either. Its
     # latest end limits the start by how long the OPTION takes. A window with a latest end

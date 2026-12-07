@@ -2088,6 +2088,7 @@ def made(times: list[tuple[str, str | None]]) -> Trip:
         "starts": None,
         "ends": None,
         "trip_not_known": [],
+        "trip_moves": [],
         "wants": [],
         "replaced_wants": [],
         "options": [an_option("stay", "Stay", "pier")],
@@ -2234,6 +2235,7 @@ def some_trip(chosen: random.Random) -> Trip:
         "starts": bound("trip-start"),
         "ends": bound("trip-end"),
         "trip_not_known": [],
+        "trip_moves": [],
         "steps": steps,
     }
 

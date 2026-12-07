@@ -1,0 +1,51 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "brunch",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-16T11:00:00-05:00[America/Chicago]",
+      "end": "2027-05-16T12:30:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "drive-home",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-16T12:30:00-05:00[America/Chicago]",
+      "end": "2027-05-16T16:30:00-05:00[America/Chicago]"
+    }
+  ],
+  "relies_on": [
+    "brunch-time",
+    "brunch-length",
+    "brunch-is-walk-in",
+    "drive-time",
+    "drive-length",
+    "drive-needs-nothing",
+    "trip-start",
+    "trip-end",
+    "lock-brunch",
+    "lock-drive"
+  ],
+  "robust": true,
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "cabin",
+        "destination": "home",
+        "options": [
+          "drive-home"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": []
+  }
+}

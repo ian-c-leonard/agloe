@@ -44,6 +44,7 @@ from agloe.file import (
     Offer,
     Spends,
     StartsFrom,
+    TripStart,
     Want,
     Way,
 )
@@ -2321,6 +2322,8 @@ class _Search:
             for moves in window.moves
             if moves is not None
         )
+        # So is a step from a time of the TRIP that moves with the plan.
+        room += sum(abs(each.moves[1]) for each in self.file.trip_moves() if each.moves)
         slowest = max([world.unlisted_takes, *(shortest for shortest, _ in world.takes.values())])
         # Travel after each OPTION, and at each end of a path that the FILE gives an end. A
         # WANT gives a path an end only for a PERSON for whom it is a must, or for whom the
@@ -4654,6 +4657,7 @@ class _Search:
                 model.add_bool_or([chosen.negated()])
                 earliest, latest = self.earliest, self.latest
             moment = model.new_int_var(earliest, latest, f"{chosen.name} leg {place}")
+            self._keep_within_a_moving_trip(moment, lasts, chosen)
             if free is not None:
                 _when(model.add(moment >= free), chosen)
             if way is None:
@@ -4810,6 +4814,34 @@ class _Search:
                 model.add_bool_or([happens.negated()])
             else:
                 _when(model.add(begins + lasts <= closes - self.zero), happens)
+        self._keep_within_a_moving_trip(begins, lasts, happens)
+
+    def _keep_within_a_moving_trip(
+        self, begins: _Amount, lasts: int | None, happens: cp_model.IntVar
+    ) -> None:
+        """What happens keeps to each time of the TRIP that moves with the plan, where the
+        OPTION it counts from happens: it starts no earlier than so long after that OPTION
+        starts, or it is over by then. Where that OPTION does not happen, nobody knows the
+        time: in a world in which that turns out well it sets no limit, and in any other
+        nothing is within the TRIP.
+        """
+        model, moving = self.model, self.file.trip_moves()
+        if not moving:
+            return
+        place_of = {option.id: index for index, option in enumerate(self.file.options)}
+        for said in moving:
+            if said.moves is None:
+                continue
+            other, seconds = place_of[said.moves[0]], said.moves[1]
+            used, starts = self.used[other], isinstance(said, TripStart)
+            if not self.world.trip_loose[0 if starts else 1]:
+                model.add_implication(happens, used)
+            if starts:
+                _when(model.add(begins >= self.start[other] + seconds), happens, used)
+            elif lasts is None:
+                model.add_bool_or([happens.negated(), used.negated()])
+            else:
+                _when(model.add(begins + lasts <= self.start[other] + seconds), happens, used)
 
     def _routes(self, here: str, there: str, last: bool = False) -> list[reference.Route]:
         """The routes from one PLACE to another worth choosing between, worked out once.

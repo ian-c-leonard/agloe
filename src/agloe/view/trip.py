@@ -123,7 +123,8 @@ _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _OFFSET = re.compile(r"UTC[+-][0-9]{1,2}(:[0-9]{2}(:[0-9]{2})?)?")
 _NONE = type(None)
 _NAMED: _Shape = {"id": str, "name": str}
-# A DECISION about when the TRIP starts or ends whose time nobody knows yet, in words.
+# A DECISION about when the TRIP starts or ends whose time nobody knows yet, or whose time
+# moves with the plan, in words.
 _NOT_KNOWN: _Shape = {"record": str, "ends": bool, "says": str}
 _TRIP: _Shape = {
     "zone": str,
@@ -136,6 +137,7 @@ _TRIP: _Shape = {
     "starts": (dict, _NONE),
     "ends": (dict, _NONE),
     "trip_not_known": list,
+    "trip_moves": list,
     "steps": list,
     "wants": list,
     "replaced_wants": list,
@@ -569,6 +571,15 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
                     "says": reports.record_in_words(file, each.id),
                 }
                 for each in file.trip_not_known()
+            ],
+            # Each one whose time moves with the plan, as the report says it.
+            "trip_moves": [
+                {
+                    "record": each.id,
+                    "ends": isinstance(each, TripEnd),
+                    "says": reports.record_in_words(file, each.id),
+                }
+                for each in file.trip_moves()
             ],
             "steps": [
                 {
@@ -1629,7 +1640,11 @@ def holds(trip: object) -> bool:
         and _are_where_persons_start_from(sent["starts_from"], persons, places)
         and _is_travel_listed_in_full(sent["complete_travel"], places)
         and all(_is_a_bound(sent[which], days) for which in ("starts", "ends"))
-        and all(_fits(each, _NOT_KNOWN) for each in cast("list[object]", sent["trip_not_known"]))
+        and all(
+            _fits(each, _NOT_KNOWN)
+            for key in ("trip_not_known", "trip_moves")
+            for each in cast("list[object]", sent[key])
+        )
         and all(
             _is_a_step(step, persons, places, days, planned, until is not None) for step in steps
         )

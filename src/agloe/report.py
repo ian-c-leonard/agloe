@@ -2292,6 +2292,8 @@ def _counted_time(
         return said
     if at is None and isinstance(record, Start) and record.moving():
         return said
+    if at is None and isinstance(record, TripStart | TripEnd) and record.moves is not None:
+        return said
     if at is None or counted in _waits(file, record):
         return f"{said} (not known yet, since {why})"
     return f"{clock.moment(at)} ({said})"
@@ -3238,10 +3240,17 @@ def _wanted(file: File, needed: Missing, alone: bool) -> str:
     a name from the FILE.
     """
     unknown, limit = needed.unknown, needed.at_most
-    if unknown.what == "trip start":
-        return _OwnWords("the TRIP starts early enough")
-    if unknown.what == "trip end":
-        return _OwnWords("the TRIP ends late enough")
+    if unknown.what in ("trip start", "trip end"):
+        starts = unknown.what == "trip start"
+        said = file.trip_start() if starts else file.trip_end()
+        if said is not None and said.moves is not None:
+            # Nobody knows a time of the TRIP that counts from an OPTION that does not happen.
+            side = "start" if starts else "end"
+            return _OwnWords(
+                f"the {side} of the TRIP, which counts from an OPTION outside the plan, sets no"
+                " limit"
+            )
+        return _OwnWords("the TRIP starts early enough" if starts else "the TRIP ends late enough")
     if unknown.what == "start":
         stated = file.start_given(unknown.option or "")
         if stated is not None and stated.moving():
