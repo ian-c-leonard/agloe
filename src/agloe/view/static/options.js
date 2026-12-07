@@ -23,13 +23,15 @@ const countedOf = (counted) => (counted === null ? "" : ` (${counted})`);
  * One window of an OPTION, as the report words it: "starts no earlier than 10:00 am on
  * Saturday 15 May 2027 and no later than 4:00 pm and is over by 5:00 pm". The day comes
  * once, with the first time, and with a later time only where it is on another day. A time
- * that the FILE counts from another moment gives its day, and how the FILE counts it.
+ * that the FILE counts from another moment gives its day, and how the FILE counts it. A time
+ * that moves with the plan has no time here, and is said as the FILE counts it.
  */
 function windowOf(window, counted) {
-  const times = [["no earlier than", window.earliest, counted.earliest], ["no later than", window.latest, counted.latest], ["over by", window.ends_by, counted.ends_by]].filter(([, at]) => at !== null);
+  const times = [["no earlier than", window.earliest, counted.earliest], ["no later than", window.latest, counted.latest], ["over by", window.ends_by, counted.ends_by]].filter(([, at, counts]) => at !== null || counts !== null);
   const plain = times.filter(([, , counts]) => counts === null);
   const first = plain.length ? plain[0][1] : null;
-  const said = times.map(([words, at, counts]) => `${words} ${counts !== null || at === first ? `${clock(at)} on ${dateName(at.at)}${countedOf(counts)}` : clock(at, first)}`);
+  const timeOf = (at, counts) => (at === null ? counts : counts !== null || at === first ? `${clock(at)} on ${dateName(at.at)}${countedOf(counts)}` : clock(at, first));
+  const said = times.map(([words, at, counts]) => `${words} ${timeOf(at, counts)}`);
   const starts = said.filter((each) => !each.startsWith("over by"));
   const over = said.filter((each) => each.startsWith("over by")).map((each) => `is ${each}`);
   return [...(starts.length ? [`starts ${starts.join(" and ")}`] : []), ...over].join(" and ");

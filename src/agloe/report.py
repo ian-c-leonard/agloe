@@ -2290,6 +2290,8 @@ def _counted_time(
     said, why = counted_in_words(file, counted, record.id)
     if any(each.fact.id == record.id for each in file.tied):
         return said
+    if at is None and isinstance(record, Start) and record.moving():
+        return said
     if at is None or counted in _waits(file, record):
         return f"{said} (not known yet, since {why})"
     return f"{clock.moment(at)} ({said})"
@@ -3241,6 +3243,14 @@ def _wanted(file: File, needed: Missing, alone: bool) -> str:
     if unknown.what == "trip end":
         return _OwnWords("the TRIP ends late enough")
     if unknown.what == "start":
+        stated = file.start_given(unknown.option or "")
+        if stated is not None and stated.moving():
+            # Nobody knows a time of a window that counts from an OPTION that does not happen.
+            name = _name(file, unknown.option)
+            return _OwnWords(
+                f"the times of the windows of {name} that count from an OPTION outside the plan"
+                " set no limit"
+            )
         return f"{_name(file, unknown.option)} can start at any time"
     if unknown.what == "satisfies":
         return f"{_name(file, unknown.option)} SATISFIES {_want(file, unknown.want)}"

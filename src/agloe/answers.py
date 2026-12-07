@@ -2611,11 +2611,14 @@ def _asked_of_objects(
 def _beyond(file: File) -> int:
     """A length of time that no limit can be longer than, in seconds.
 
-    Only two fixed times can limit a length of time: it must fit between them. So a length
-    longer than the time between the earliest and the latest fixed time has no limit. The
-    times the TRIP starts and ends are fixed times too, and so are the times of a window
-    and a fixed end. A WANT about when an OPTION is over limits a length too, to less than
-    a day: an OPTION that takes a day or more runs past its time.
+    Two fixed times can limit a length of time: it must fit between them. The times the TRIP
+    starts and ends are fixed times too, and so are the times of a window and a fixed end. So
+    can the least times between starts that a start tied to another's sets, or a time of a
+    window that moves with the plan, by themselves or with fixed times: a length that has to
+    fit between two starts is no longer than all of those times together and the time between
+    the earliest and the latest fixed time. So a longer length has no limit. A WANT about when
+    an OPTION is over limits a length too, to less than a day: an OPTION that takes a day or
+    more runs past its time.
     """
     fixed = [moment for fact in file.facts if isinstance(fact, Start) for moment in fact.times()]
     # A fixed end is a fixed time, and so is the start that it gives with an exact duration.
@@ -2627,6 +2630,15 @@ def _beyond(file: File) -> int:
         if isinstance(fact, Complete):
             fixed += [fact.earliest - 1, fact.latest + 1]
     found = max(fixed) - min(fixed) + 1 if fixed else 1
+    found += sum(abs(each.seconds) for each in file.tied)
+    for fact in file.facts:
+        if not isinstance(fact, Start):
+            continue
+        duration = file.duration_given(fact.option)
+        lasts = 0 if duration is None else duration.longest or duration.shortest
+        for window in fact.windows:
+            # A latest end holds the start that much earlier as the OPTION takes.
+            found += sum(abs(moves[1]) + lasts for moves in window.moves if moves is not None)
     if any(want.time_of_day and want.time_of_day.ends and want.musts for want in file.wants):
         return max(found, 86_400)
     return found

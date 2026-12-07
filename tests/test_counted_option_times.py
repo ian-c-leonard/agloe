@@ -234,7 +234,7 @@ def test_a_window_keeps_the_times_that_are_known() -> None:
                 "starts_within": [
                     {
                         "earliest_start": {"length": "PT0S", "after": "end", "of": "museum-visit"},
-                        "latest_end": {"length": "PT45M", "before": "start", "of": "flight"},
+                        "latest_end": {"length": "P1D", "before": "start", "of": "flight"},
                     }
                 ]
             },
@@ -242,7 +242,7 @@ def test_a_window_keeps_the_times_that_are_known() -> None:
     )
     (untimed,) = load(document).untimed
     assert cast("Start", untimed.fact).windows[0].earliest == instant(at(15))
-    assert untimed.waits == (counts("PT45M", "before", "start", "flight"),)
+    assert untimed.waits == (counts("P1D", "before", "start", "flight"),)
     lines = said(document)
     heading = lines.index(
         "FACTs that count a time from a moment that nobody knows yet. This report reads the FILE"
@@ -250,7 +250,7 @@ def test_a_window_keeps_the_times_that_are_known() -> None:
     )
     assert lines[heading + 1] == (
         "  train-time: Blue Line to O'Hare starts no earlier than 3:00 pm on Saturday 15 May 2027"
-        " (when Museum visit ends) and is over by 45 min before Flight home starts (not known"
+        " (when Museum visit ends) and is over by 1 day before Flight home starts (not known"
         " yet, since no FACT fixes when Flight home starts)."
     )
 

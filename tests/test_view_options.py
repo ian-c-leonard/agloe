@@ -437,6 +437,20 @@ def test_a_start_that_moves_with_another_option_is_worded_as_the_report_words_it
     assert "shuttle-time" in shuttle["records"]
 
 
+def test_a_window_that_moves_with_another_option_is_worded_as_the_report_words_it() -> None:
+    """The shuttle leaves between 15 minutes and an hour after the boat tour ends, whenever the
+    plan has the tour start. The card says so, as the report's line on that FACT does."""
+    path = EXAMPLES / "the-shuttle-after-the-tour" / "leaves-within-the-hour.json"
+    _, _, words = in_words(path)
+    said = {option["name"]: option for option in options_of(path)["options"]}
+    window = (
+        "starts no earlier than 15 min after Architecture boat tour ends and no later than 1 h"
+        " after Architecture boat tour ends"
+    )
+    assert said["Hotel shuttle to O'Hare"]["when"] == f"S{window[1:]}."
+    assert f": Hotel shuttle to O'Hare {window}\n" in words
+
+
 def test_a_range_with_two_ends_that_are_the_same_is_worded_as_the_report_words_it(
     tmp_path: Path,
 ) -> None:
