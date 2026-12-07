@@ -2614,11 +2614,11 @@ def _beyond(file: File) -> int:
     Two fixed times can limit a length of time: it must fit between them. The times the TRIP
     starts and ends are fixed times too, and so are the times of a window and a fixed end. So
     can the least times between starts that a start tied to another's sets, or a time of a
-    window that moves with the plan, by themselves or with fixed times: a length that has to
-    fit between two starts is no longer than all of those times together and the time between
-    the earliest and the latest fixed time. So a longer length has no limit. A WANT about when
-    an OPTION is over limits a length too, to less than a day: an OPTION that takes a day or
-    more runs past its time.
+    window or of the TRIP that moves with the plan, by themselves or with fixed times: a length
+    that has to fit between two starts is no longer than all of those times together and the
+    time between the earliest and the latest fixed time. So a longer length has no limit. A
+    WANT about when an OPTION is over limits a length too, to less than a day: an OPTION that
+    takes a day or more runs past its time.
     """
     fixed = [moment for fact in file.facts if isinstance(fact, Start) for moment in fact.times()]
     # A fixed end is a fixed time, and so is the start that it gives with an exact duration.
@@ -2631,6 +2631,7 @@ def _beyond(file: File) -> int:
             fixed += [fact.earliest - 1, fact.latest + 1]
     found = max(fixed) - min(fixed) + 1 if fixed else 1
     found += sum(abs(each.seconds) for each in file.tied)
+    found += sum(abs(each.moves[1]) for each in file.trip_moves() if each.moves is not None)
     for fact in file.facts:
         if not isinstance(fact, Start):
             continue

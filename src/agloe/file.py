@@ -612,24 +612,28 @@ class TripStart:
     """A DECISION: when the TRIP starts. Nothing in an ITINERARY starts before this time.
 
     ``counted`` is the time as the FILE counts it from another moment, where it does. ``at``
-    is None where the FILE does not fix that moment: nobody knows the time yet.
+    is None where the FILE does not fix that moment. Then ``moves`` gives the OPTION and the
+    seconds after its start where the time moves with the plan, as for a time of a window.
+    Otherwise it is None, and nobody knows the time yet.
     """
 
     id: str
     at: int | None
     counted: Counted | None = None
+    moves: Moving | None = None
 
 
 @dataclass(frozen=True)
 class TripEnd:
     """A DECISION: when the TRIP ends. Nothing in an ITINERARY ends after this time.
 
-    ``counted`` and ``at`` are as for ``TripStart``.
+    ``counted``, ``at`` and ``moves`` are as for ``TripStart``.
     """
 
     id: str
     at: int | None
     counted: Counted | None = None
+    moves: Moving | None = None
 
 
 @dataclass(frozen=True)
@@ -1455,11 +1459,12 @@ class File:
     @cached_property
     def anchors(self) -> frozenset[str]:
         """Each OPTION from whose start a time moves with the plan: the start of another OPTION
-        that is tied to it, or a time of a window."""
+        that is tied to it, a time of a window, or when the TRIP starts or ends."""
         windows = [
             window for fact in self.facts if isinstance(fact, Start) for window in fact.windows
         ]
         found = {moves[0] for window in windows for moves in window.moves if moves is not None}
+        found |= {each.moves[0] for each in self.trip_moves() if each.moves is not None}
         return frozenset({*found, *(each.to for each in self.tied)})
 
     @cached_property
@@ -1573,11 +1578,20 @@ class File:
 
     def trip_not_known(self) -> tuple[TripStart | TripEnd, ...]:
         """The DECISIONs about when the TRIP starts and ends whose time nobody knows yet: they
-        count it from a moment that the FILE does not fix."""
+        count it from a moment that the FILE does not fix, and it does not move with the plan."""
         return tuple(
             each
             for each in (self.trip_start(), self.trip_end())
-            if each is not None and each.at is None
+            if each is not None and each.at is None and each.moves is None
+        )
+
+    def trip_moves(self) -> tuple[TripStart | TripEnd, ...]:
+        """The DECISIONs about when the TRIP starts and ends whose time moves with the plan: each
+        plan in which the OPTION it counts from happens gives it."""
+        return tuple(
+            each
+            for each in (self.trip_start(), self.trip_end())
+            if each is not None and each.moves is not None
         )
 
     def starts_from(self, person: str) -> StartsFrom | None:
@@ -2199,6 +2213,15 @@ class File:
             isinstance(fact, Duration | End) for fact in self.facts if fact.id == record
         ):
             facts, tied, untimed = _tied_again(facts, tied, untimed, record)
+        decisions = tuple(each for each in self.decisions if each.id != record)
+        if any(isinstance(fact, Duration) for fact in self.facts if fact.id == record):
+            lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
+            decisions = tuple(
+                replace(each, moves=_moving(each.counted, lengths))
+                if isinstance(each, TripStart | TripEnd) and each.at is None
+                else each
+                for each in decisions
+            )
         return replace(
             self,
             wants=tuple(
@@ -2206,7 +2229,7 @@ class File:
                 for want in self.wants
             ),
             facts=facts,
-            decisions=tuple(each for each in self.decisions if each.id != record),
+            decisions=decisions,
             tied=tied,
             untimed=untimed,
         )
@@ -3258,45 +3281,51 @@ def _tied(fact: Fact, lengths: Mapping[str, Duration], with_ends: Set[str]) -> T
     nobody knows moving with the plan, where each counts in that way.
     """
 
-    def exact(option: str) -> int | None:
-        taken = lengths.get(option)
-        if taken is None or taken.contingent or taken.controllable:
-            return None
-        return taken.shortest if taken.longest == taken.shortest else None
-
-    def moves(counts: Counted | None) -> Moving | None:
-        """The OPTION from whose start a time counts, and how many seconds after it."""
-        if counts is None or counts.days or counts.option is None:
-            return None
-        seconds = counts.seconds if counts.after else -counts.seconds
-        if counts.moment == "end":
-            taken = exact(counts.option)
-            if taken is None:
-                return None
-            seconds += taken
-        return (counts.option, seconds)
-
     if isinstance(fact, Start) and fact.windows:
         windows: list[Window] = []
         for window in fact.windows:
             found: list[Moving | None] = []
             times = (window.earliest, window.latest, window.ends_by)
             for at, counts in zip(times, window.counted, strict=True):
-                moving = None if at is not None else moves(counts)
+                moving = None if at is not None else _moving(counts, lengths)
                 if at is None and counts is not None and moving is None:
                     return None
                 found.append(moving)
             windows.append(replace(window, moves=(found[0], found[1], found[2])))
         return replace(fact, windows=tuple(windows))
     if isinstance(fact, Start) and fact.option not in with_ends:
-        tie, lasts = moves(fact.counted), 0
+        tie, lasts = _moving(fact.counted, lengths), 0
     elif isinstance(fact, End):
-        tie, lasts = moves(fact.counted), exact(fact.option)
+        tie, lasts = _moving(fact.counted, lengths), _exact(fact.option, lengths)
     else:
         return None
     if tie is None or lasts is None:
         return None
     return Tied(fact, fact.option, tie[0], tie[1] - lasts)
+
+
+def _exact(option: str, lengths: Mapping[str, Duration]) -> int | None:
+    """How long an OPTION takes, where a FACT says exactly. Otherwise None."""
+    taken = lengths.get(option)
+    if taken is None or taken.contingent or taken.controllable:
+        return None
+    return taken.shortest if taken.longest == taken.shortest else None
+
+
+def _moving(counts: Counted | None, lengths: Mapping[str, Duration]) -> Moving | None:
+    """The OPTION from whose start a time that moves with the plan counts, and how many seconds
+    after that start it comes. None where it does not move with the plan: it counts days, from
+    no OPTION, or from the end of an OPTION with no exact duration. ``lengths`` holds the FACT
+    about how long each OPTION takes."""
+    if counts is None or counts.days or counts.option is None:
+        return None
+    seconds = counts.seconds if counts.after else -counts.seconds
+    if counts.moment == "end":
+        taken = _exact(counts.option, lengths)
+        if taken is None:
+            return None
+        seconds += taken
+    return (counts.option, seconds)
 
 
 def load(document: object) -> File:
@@ -4415,13 +4444,17 @@ def load(document: object) -> File:
         for each in going_ahead
     ]
     facts, untimed, tied = _with_counted_times(facts, clock_of, terms_at, records_at, problems)
-    # When the TRIP starts and ends, where a DECISION counts it from a moment that the FILE fixes.
+    # When the TRIP starts and ends, where a DECISION counts it from a moment that the FILE fixes,
+    # or where that time moves with the plan.
     moment = _moments(facts, clock_of)
+    lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
 
     def bound[T: TripStart | TripEnd](made: T) -> T:
         found = None if made.counted is None else moment(made.counted, made)
-        if made.counted is None or found is None:
+        if made.counted is None:
             return made
+        if found is None:
+            return replace(made, moves=_moving(made.counted, lengths))
         try:
             return replace(made, at=made.counted.counted_from(*found))
         except Unwritable:
@@ -4457,10 +4490,15 @@ def load(document: object) -> File:
         for what, said, names in (("starts", starts, named[0]), ("ends", ends, named[1])):
             if said is not None and said.at is None and not names:
                 day = "first" if what == "starts" else "last"
+                why = (
+                    "the FILE does not fix"
+                    if said.moves is None
+                    else "each plan gives, and the days do not move with the plan"
+                )
                 problems.append(
                     f"{where}: a WANT for each day needs to know when the TRIP {what}, and nobody"
-                    f" knows it yet: {records_at[said.id]} counts it from a moment that the FILE"
-                    f" does not fix. Name the WANT's {day} day, or fix that moment"
+                    f" knows it yet: {records_at[said.id]} counts it from a moment that {why}."
+                    f" Name the WANT's {day} day, or fix that moment"
                 )
     if problems:
         raise FileError(problems)

@@ -1,0 +1,27 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "drive-time",
+    "drive-length",
+    "rufus-time",
+    "rufus-length",
+    "trip-end",
+    "lock-drive",
+    "lock-rufus"
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "cabin",
+        "destination": "home",
+        "options": [
+          "drive-home"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": []
+  }
+}

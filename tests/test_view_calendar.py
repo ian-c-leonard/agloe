@@ -259,7 +259,12 @@ def test_the_calendar_says_what_the_report_says() -> None:
             report = beside(path, ".expected.txt").read_text()
             stated = [line for line in report.split("\n") if line.startswith("This report uses ")]
             assert bool(stated) is (sent["now"] is not None), name
-            assert calendar_of["says"] == f"The ITINERARY of the report.{CHICAGO}{now}", name
+            # It says in words when the TRIP starts or ends, where that time is not fixed.
+            loose = sorted(
+                [*sent["trip_not_known"], *sent["trip_moves"]], key=lambda each: each["ends"]
+            )
+            told = "".join(f" {each['record']} says that {each['says']}." for each in loose)
+            assert calendar_of["says"] == f"The ITINERARY of the report.{CHICAGO}{now}{told}", name
             with_nobody += bool(nobody)
             # The report shows when a step ends at the earliest. The calendar adds how late
             # it can end, where the FILE gives a range.
@@ -2088,6 +2093,7 @@ def made(times: list[tuple[str, str | None]]) -> Trip:
         "starts": None,
         "ends": None,
         "trip_not_known": [],
+        "trip_moves": [],
         "wants": [],
         "replaced_wants": [],
         "options": [an_option("stay", "Stay", "pier")],
@@ -2234,6 +2240,7 @@ def some_trip(chosen: random.Random) -> Trip:
         "starts": bound("trip-start"),
         "ends": bound("trip-end"),
         "trip_not_known": [],
+        "trip_moves": [],
         "steps": steps,
     }
 

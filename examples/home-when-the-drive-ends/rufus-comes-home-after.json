@@ -1,0 +1,35 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "cabin", "name": "the cabin" },
+    { "id": "home", "name": "home" }
+  ],
+  "options": [
+    { "id": "brunch", "name": "Brunch at the lodge", "place": "cabin" },
+    { "id": "drive-home", "name": "Drive home", "from": "cabin", "to": "home" },
+    { "id": "rufus", "name": "Rufus comes home", "place": "home" }
+  ],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    { "id": "brunch-time", "option": "brunch", "starts_at": "2027-05-16T11:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },
+    { "id": "brunch-length", "option": "brunch", "duration": "PT1H30M", "at": "2027-05-07T09:01:00-05:00[America/Chicago]" },
+    { "id": "brunch-is-walk-in", "option": "brunch", "needs_right": false, "at": "2027-05-07T09:02:00-05:00[America/Chicago]" },
+    { "id": "drive-time", "option": "drive-home", "starts_within": [{ "earliest_start": "2027-05-16T09:00:00-05:00[America/Chicago]", "latest_start": "2027-05-16T18:00:00-05:00[America/Chicago]" }], "at": "2027-05-07T09:03:00-05:00[America/Chicago]" },
+    { "id": "drive-length", "option": "drive-home", "duration": "PT4H", "at": "2027-05-07T09:04:00-05:00[America/Chicago]" },
+    { "id": "drive-needs-nothing", "option": "drive-home", "needs_right": false, "at": "2027-05-07T09:05:00-05:00[America/Chicago]" },
+    { "id": "rufus-time", "option": "rufus", "starts_at": "2027-05-16T18:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:06:00-05:00[America/Chicago]" },
+    { "id": "rufus-length", "option": "rufus", "duration": "PT15M", "at": "2027-05-07T09:07:00-05:00[America/Chicago]" },
+    { "id": "rufus-needs-nothing", "option": "rufus", "needs_right": false, "at": "2027-05-07T09:08:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "trip-start", "trip_starts_at": "2027-05-16T08:00:00-05:00[America/Chicago]", "by": "alex", "at": "2027-05-08T12:05:00-05:00[America/Chicago]" },
+    { "id": "trip-end", "trip_ends_at": { "length": "PT0S", "after": "end", "of": "drive-home" }, "by": "alex", "at": "2027-05-08T12:10:00-05:00[America/Chicago]" },
+    { "id": "lock-brunch", "lock": "brunch", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T12:15:00-05:00[America/Chicago]" },
+    { "id": "lock-drive", "lock": "drive-home", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T12:20:00-05:00[America/Chicago]" },
+    { "id": "lock-rufus", "lock": "rufus", "persons": ["alex"], "by": "alex", "at": "2027-05-08T12:25:00-05:00[America/Chicago]" }
+  ]
+}

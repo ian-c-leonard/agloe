@@ -169,9 +169,10 @@ def test_in_the_worst_case_nothing_is_within_a_trip_whose_end_nobody_knows() -> 
 
 
 def test_a_trip_whose_start_nobody_knows_works_where_it_can_start_early_enough() -> None:
-    """The TRIP starts an hour before a train whose start the planners choose: nobody knows
-    when that is. The visit at 2:00 pm then works if the TRIP starts early enough."""
-    before = {"length": "PT1H", "before": "start", "of": "blue-line"}
+    """The TRIP starts a day before a train whose start the planners choose. A day counts on
+    the clock, so that time does not move with the plan: nobody knows it. The visit at 2:00 pm
+    then works if the TRIP starts early enough."""
+    before = {"length": "P1D", "before": "start", "of": "blue-line"}
     document = the_story(**{"trip-start": before})
     found = checked(load(document))
     assert found.answer == Answer.UNDETERMINED

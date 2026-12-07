@@ -1,0 +1,13 @@
+INFEASIBLE: this trip cannot work.
+
+These FACTs and DECISIONs rule out every plan by themselves. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
+  drive-time: Drive home starts no earlier than 9:00 am on Sunday 16 May 2027 and no later than 6:00 pm
+  drive-length: Drive home takes 4 h
+  rufus-time: Rufus comes home starts at 6:00 pm on Sunday 16 May 2027
+  rufus-length: Rufus comes home takes 15 min
+  trip-end: the TRIP ends when Drive home ends
+  lock-drive: Alex and Sam take part in Drive home
+  lock-rufus: Alex takes part in Rufus comes home
+
+Ways left to travel straight from one PLACE to another:
+  From the cabin to home: Drive home. Nobody has said that these are all.

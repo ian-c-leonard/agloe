@@ -1,0 +1,20 @@
+FEASIBLE: this trip works.
+
+Sunday 16 May 2027 (times in America/Chicago)
+  11:00 am to 12:30 pm: Brunch at the lodge, Alex and Sam
+  12:30 pm to 4:30 pm: Drive home, Alex and Sam
+
+The plan relies on these FACTs and DECISIONs:
+  brunch-time: Brunch at the lodge starts at 11:00 am on Sunday 16 May 2027
+  brunch-length: Brunch at the lodge takes 1 h 30 min
+  brunch-is-walk-in: nobody needs a right to take part in Brunch at the lodge
+  drive-time: Drive home starts no earlier than 9:00 am on Sunday 16 May 2027 and no later than 6:00 pm
+  drive-length: Drive home takes 4 h
+  drive-needs-nothing: nobody needs a right to take part in Drive home
+  trip-start: the TRIP starts at 8:00 am on Sunday 16 May 2027
+  trip-end: the TRIP ends when Drive home ends
+  lock-brunch: Alex and Sam take part in Brunch at the lodge
+  lock-drive: Alex and Sam take part in Drive home
+
+Ways left to travel straight from one PLACE to another:
+  From the cabin to home: Drive home. Nobody has said that these are all.
