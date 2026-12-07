@@ -1312,8 +1312,8 @@ class _Ranking:
         model.add_max_equality(known, [0, under])
         nobody_knows = model.new_bool_var(f"{number} has a time nobody knows for {want}")
         model.add_max_equality(nobody_knows, unknown)
-        model.add(delivered == known).only_enforce_if(nobody_knows.negated())
-        model.add(delivered == 0).only_enforce_if(nobody_knows)
+        _when(model.add(delivered == known), nobody_knows.negated())
+        _when(model.add(delivered == 0), nobody_knows)
         return delivered
 
     def best(self) -> Fraction | None:
