@@ -1,0 +1,28 @@
+{
+  "persons": [
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "dock", "name": "the river dock" }
+  ],
+  "budgets": [
+    { "id": "sams-money", "name": "Sam's money", "persons": ["sam"], "currencies": ["USD"] }
+  ],
+  "options": [
+    { "id": "boat", "name": "River boat tour", "place": "dock" }
+  ],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    { "id": "boat-times", "option": "boat", "starts_within": [{ "earliest_start": "2027-05-14T10:00:00-05:00[America/Chicago]", "latest_start": "2027-05-14T10:00:00-05:00[America/Chicago]" }, { "earliest_start": "2027-05-14T15:00:00-05:00[America/Chicago]", "latest_start": "2027-05-14T15:00:00-05:00[America/Chicago]" }, { "earliest_start": "2027-05-15T10:00:00-05:00[America/Chicago]", "latest_start": "2027-05-15T10:00:00-05:00[America/Chicago]" }], "at": "2027-05-10T09:00:00-05:00[America/Chicago]" },
+    { "id": "boat-length", "option": "boat", "duration": "PT1H30M", "at": "2027-05-10T09:01:00-05:00[America/Chicago]" },
+    { "id": "boat-needs-a-seat", "option": "boat", "needs_right": true, "at": "2027-05-10T09:02:00-05:00[America/Chicago]" },
+    { "id": "boat-seats", "offer": { "options": ["boat"], "places": 10, "prices": [{ "amount": "25.00", "currency": "USD" }], "expires": { "length": "PT24H", "before": "start", "of": "boat" } }, "at": "2027-05-10T09:03:00-05:00[America/Chicago]" },
+    { "id": "only-these-seats", "complete": { "rights_to": "boat", "offers": ["boat-seats"] }, "at": "2027-05-10T09:04:00-05:00[America/Chicago]" },
+    { "id": "sams-seat", "booking": { "options": ["boat"], "covers": ["sam"], "made_at": "2027-05-10T10:00:00-05:00[America/Chicago]", "cancelling": [{ "costs": [{ "amount": "0.00", "currency": "USD" }] }, { "from": { "length": "PT2H", "before": "start", "of": "boat" }, "costs": [{ "amount": "25.00", "currency": "USD" }] }] }, "at": "2027-05-10T10:00:00-05:00[America/Chicago]" },
+    { "id": "today", "now": "2027-05-13T14:00:00-05:00[America/Chicago]", "at": "2027-05-13T14:00:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-boat", "lock": "boat", "persons": ["sam"], "by": "sam", "at": "2027-05-10T09:05:00-05:00[America/Chicago]" }
+  ]
+}

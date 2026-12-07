@@ -189,7 +189,7 @@ export function costsNowIn(report) {
     KINDS_OF_TERMS.map((kind) => {
       const rows = stated[`${kind}_now`];
       const read = Array.isArray(rows) && rows.every(isRow) ? rows : [];
-      return [kind, new Map(read.map((row) => [row.booking, { costs: row.costs, refused: row.accepted === false, unknown: row.term_known === false }]))];
+      return [kind, new Map(read.map((row) => [row.booking, { costs: row.costs, refused: row.accepted === false, unknown: row.term_known === false, moves: row.term_moves === true }]))];
     }),
   );
 }

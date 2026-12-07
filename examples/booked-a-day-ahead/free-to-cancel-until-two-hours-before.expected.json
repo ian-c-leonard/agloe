@@ -1,0 +1,106 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "boat",
+      "persons": [
+        "sam"
+      ],
+      "start": "2027-05-14T10:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T11:30:00-05:00[America/Chicago]",
+      "rights": {
+        "sam": "sams-seat"
+      }
+    }
+  ],
+  "relies_on": [
+    "boat-times",
+    "boat-length",
+    "boat-needs-a-seat",
+    "sams-seat",
+    "lock-boat"
+  ],
+  "robust": true,
+  "now": {
+    "fact": "today",
+    "at": "2027-05-13T14:00:00-05:00[America/Chicago]"
+  },
+  "deadlines": [
+    {
+      "at": null,
+      "stated": {
+        "length": "PT24H",
+        "before": "start",
+        "of": "boat"
+      },
+      "moves": true,
+      "kind": "expiry",
+      "offer": "boat-seats",
+      "options": [
+        "boat"
+      ],
+      "places": 10,
+      "price": {
+        "amount": "25.00",
+        "currency": "USD"
+      }
+    },
+    {
+      "at": null,
+      "stated": {
+        "length": "PT2H",
+        "before": "start",
+        "of": "boat"
+      },
+      "moves": true,
+      "kind": "cancelling",
+      "booking": "sams-seat",
+      "options": [
+        "boat"
+      ],
+      "before": [],
+      "from_then": [
+        {
+          "amount": "25.00",
+          "currency": "USD"
+        }
+      ],
+      "change": "rises",
+      "stake": [
+        {
+          "amount": "25.00",
+          "currency": "USD"
+        }
+      ],
+      "first_term": false
+    }
+  ],
+  "cancelling_now": [
+    {
+      "booking": "sams-seat",
+      "options": [
+        "boat"
+      ],
+      "costs": null,
+      "term_known": false,
+      "term_moves": true
+    }
+  ],
+  "no_terms_for_changing": [
+    "sams-seat"
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "boat",
+        "places": 10,
+        "booked": [
+          "sam"
+        ],
+        "complete": "only-these-seats"
+      }
+    ]
+  }
+}

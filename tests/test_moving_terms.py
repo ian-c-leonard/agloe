@@ -19,6 +19,7 @@ from tests.test_times_of_day import checked
 
 HOUR = 3600
 TICKET = EXAMPLES / "a-ticket" / "posted-two-hours-before.json"
+SEAT = EXAMPLES / "booked-a-day-ahead" / "free-to-cancel-until-two-hours-before.json"
 MADE = "2027-05-10T10:00:00-05:00[America/Chicago]"
 
 type Document = dict[str, Any]
@@ -108,6 +109,10 @@ def test_the_deadline_of_a_term_that_moves_is_listed_as_the_file_counts_it() -> 
     deadlines = cast("list[Document]", report.as_json(file, found)["deadlines"])
     (term,) = [each for each in deadlines if each.get("booking") == "sams-seat"]
     assert (term["at"], term["moves"]) == (None, True)
+
+
+def test_the_example_of_a_seat_is_that_file() -> None:
+    assert json.loads(SEAT.read_text()) == adding(the_boat(), a_seat(TWO_HOURS_BEFORE))
 
 
 def test_what_cancelling_costs_now_waits_for_the_plan() -> None:
