@@ -49,7 +49,7 @@ Option 1.
 
 ## Consequences
 
-- The format gains `starts` and `ends` in the `itinerary` of a WANT, beside `ends_at`, `at_most`, `shares_with` and `spends`.
+- The format gains `starts` and `ends` in the `itinerary` of a WANT, beside `ends_at`, `at_most`, `shares_with`, `less` and `more`.
 - The seventh CONSTRAINT asks that each such OPTION keeps to the WANT's times, or does not run past its time.
 - The rule for start times holds an OPTION that such a WANT counts to a stretch of time in which it can start, as it holds one that a limit for each day counts to one day. For a WANT about when an OPTION is over, the latest start of each stretch is the time that the WANT gives it, less how long the OPTION takes. Both checkers time a plan within those stretches.
 - A WANT that a WANT about the time of day names, and that another WANT replaces, takes it out of the FILE as it takes out a limit on it.

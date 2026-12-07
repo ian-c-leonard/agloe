@@ -31,24 +31,32 @@ Kai flies from Seattle to Tokyo in April. Two OFFERs sell a seat on the same fli
 
 ## Decision
 
-Option 1. Money spent is the first amount, as `spends` in the `itinerary` of a WANT, beside `ends_at`, `at_most` and `shares_with`:
+Option 1. Money spent is the first amount. A preference about an amount is `less` or `more` in the `itinerary` of a WANT, with a key that says which amount: `money` here.
 
 ```json
 {
   "id": "cheap-flight",
   "name": "a cheap flight",
-  "itinerary": {"spends": {"currency": "USD", "on": "flight", "fine": "900", "too_much": "1200"}},
+  "itinerary": {"less": {"of": "flight", "money": {"currency": "USD", "fine": "900", "too_much": "1200"}}},
   "holders": [{"person": "kai", "degree": "like"}]
 }
 ```
 
-- **What it adds up.** The WANT says what it adds up, and Agloe picks no default. Without `on`, it is everything the TRIP buys. With `on`, it is what is bought for the OPTIONs that might SATISFY the WANT it names: here, the flight. An OPTION might SATISFY it where a FACT says that it does, or where no FACT says whether it does and the FILE does not state every OPTION that does. So the scope depends on the FILE alone, and not on what turns out true. Each purchase counts once, also where several PERSONs share it.
+- **One shape for every amount.** The must and the preference say the amount the same way. A limit, `at_most`, says how many OPTIONs that SATISFY a WANT with `times`, and how long in them with `duration`. A preference, `less` or `more`, names the same amounts with the same keys, and money with `money`, and each holds what is `fine` and what is `too_much`, or, of `more`, `too_little`. So "at most three flights", "the fewer flights the better" and "the cheaper the better" read as one family:
+
+```json
+{"at_most": {"of": "flight", "times": 3}}
+{"less": {"of": "flight", "times": {"fine": 1, "too_much": 3}}}
+{"less": {"money": {"currency": "USD", "fine": "900", "too_much": "1200"}}}
+```
+
+- **What it adds up.** The WANT says what it adds up, and Agloe picks no default. Without `of`, it is everything the TRIP buys. With `of`, it is what is bought for the OPTIONs that might SATISFY the WANT it names: here, the flight. An OPTION might SATISFY it where a FACT says that it does, or where no FACT says whether it does and the FILE does not state every OPTION that does. So the scope depends on the FILE alone, and not on what turns out true. Each purchase counts once, also where several PERSONs share it.
 - **What it counts.** A plan spends the price of each BOOKING in the scope, paid already or not, and the price of each place of an OFFER that it buys in the scope. So "under 900 is fine" holds for the flight already booked as much as for the one still to buy.
 - **What it delivers.** 10 where the plan spends what is fine or less, 0 where it spends what is too much or more, and in between, the share of the way from too much down to fine: 860 dollars of a 900 to 1,200 range delivers 10, and 1,050 delivers 5. That share is its DEGREE OF SATISFACTION, and it is not always a whole number.
 - **A preference.** A holder holds it as a like, or at 0. A must about money spent, which states one limit, is not built. A FILE limits what the TRIP spends with a cap: a must about what one BUDGET pays, which the group decides as a DECISION.
 - **One currency.** A WANT names one currency. A price in another currency counts at a rate that a FACT states, as [decision 0031](0031-a-rate-between-two-currencies-is-a-fact.md) says.
 - **What nobody knows.** Where the scope holds a purchase whose price nobody knows, nobody knows what the plan spends there, and it counts as too much: the plan delivers nothing of the WANT. So the plan is sure of no more than the FILE supports, as for any WANT. An amount is less than what nobody knows, so a plan that buys a seat at a known price comes before one that buys the same seat at a price nobody knows. The OPTIMIZER's report says how much the best SCORE could rise where such a price turns out to be nothing, as it does for a FACT that nobody has stated, so that an agent knows which price is worth finding out.
-- **Without amounts.** A PERSON can say "cheaper is better" without saying what is fine and what is too much. The WANT is then written without `fine` and `too_much`. It weighs nothing against other WANTs, because nothing says how much a dollar is worth to the PERSON: a ranking may name it, and the OPTIMIZER weighs the PERSON's other WANTs by that ranking. It still says that less is better, so it breaks ties, as the next two points say. The report lists it as open, as it lists a WANT that a PERSON has not ranked: Kai has not said what is fine to spend on the flight and what is too much. That never stops the OPTIMIZER from ranking.
+- **Without amounts.** A PERSON can say "cheaper is better" without saying what is fine and what is too much. The WANT is then written without `fine` and `too_much`: `{"less": {"money": {"currency": "USD"}}}`. It weighs nothing against other WANTs, because nothing says how much a dollar is worth to the PERSON: a ranking may name it, and the OPTIMIZER weighs the PERSON's other WANTs by that ranking. It still says that less is better, so it breaks ties, as the next two points say. The report lists it as open, as it lists a WANT that a PERSON has not ranked: Kai has not said what is fine to spend on the flight and what is too much. That never stops the OPTIMIZER from ranking.
 - **Which purchases make a plan.** Two plans with the same PERSONs in the same OPTIONs that spend differently in the scope of such a WANT are two plans. A plan that could spend less in the scope of each such WANT, with everything else the same, is not ranked: that is the rule against anything needless. So in the example, the plan buys the seat for 860, and the report names that OFFER and says what the plan spends. Where one plan keeps a like only by buying a dearer place, it is ranked beside the cheaper plan that does not keep it.
 - **Ties.** Of two plans with the same worst shortfall and the same total, the one that spends less in the scope of the first WANT to spend less where they differ comes first, an amount before what nobody knows. Only then do the fixed rules of plan order decide.
 - **Choosing between prices.** A PERSON can choose between two plans that differ in what they spend: "the flight on this plan for 980, or on that one for 860?" Both plans name the same OPTIONs, so a choice tells two such plans apart by what they delivered. It records what each delivered of the WANT as the PERSON saw it, a fraction where it falls between fine and too much, so it keeps its meaning when a price changes later. The same holds for two plans that keep different likes about the whole ITINERARY. That is also how an agent checks the line between fine and too much: with two real plans, never by asking how much a price in the middle counts.
@@ -57,7 +65,7 @@ The first test is Kai's flight: both OPTIMIZERs buy the seat for 860, show it, a
 
 ## Consequences
 
-- The format gains `spends` in the `itinerary` of a WANT. The COMPILER's answer never depends on it: it is a preference, and a cap stays the way to limit what a TRIP spends.
+- The format gains `less` and `more` in the `itinerary` of a WANT, and `money` as the first amount that `less` names. The COMPILER's answer never depends on it: it is a preference, and a cap stays the way to limit what a TRIP spends.
 - A plan of the OPTIMIZER includes what it spends in the scope of each such WANT, and both OPTIMIZERs work out the least that the plans with the same PERSONs in the same OPTIONs can spend there. The ITINERARY shown for a plan buys within those amounts, so it names the OFFERs that the plan buys.
 - A choice between two plans can be between two with the same OPTIONs that deliver differently: they differ in what they spend, or in the likes about the whole ITINERARY that they keep.
 - The report says what each plan spends in the scope of each such WANT, beside the SCOREs.

@@ -28,7 +28,7 @@ Option 1.
 {
   "id": "many-temples",
   "name": "many temples",
-  "itinerary": {"more": {"of": "temple", "fine": 4, "too_few": 1}},
+  "itinerary": {"more": {"of": "temple", "times": {"fine": 4, "too_little": 1}}},
   "holders": [{"person": "kai", "degree": "like", "by": "kai", "at": "2027-04-02T09:00:00+09:00[Asia/Tokyo]"}],
   "by": "kai",
   "at": "2027-04-02T09:00:00+09:00[Asia/Tokyo]"
@@ -36,19 +36,19 @@ Option 1.
 ```
 
 ```json
-{"itinerary": {"fewer": {"of": "flight", "fine": 1, "too_many": 3}}}
+{"itinerary": {"less": {"of": "flight", "times": {"fine": 1, "too_much": 3}}}}
 ```
 
 - **What it counts.** For each holder, the OPTIONs they take part in that SATISFY the WANT it names, each once, whatever its DEGREE OF SATISFACTION: what a limit counts. How good each temple is stays with the WANT for a temple. The count says only how many.
-- **What nobody knows.** A plan counts what it is sure of. Of `more`, an OPTION counts where a FACT says that it SATISFIES the WANT. Of `fewer`, every OPTION that might SATISFY it counts, as for a limit.
-- **What it delivers.** Of `more`, 10 where the count is what is fine or more, nothing where it is too few or fewer, and in between the share of the way from too few up to fine, times 10: two temples deliver 10/3 to Kai, and three deliver 20/3. Of `fewer`, 10 where the count is fine or fewer, nothing where it is too many or more, and in between the share of the way from too many down to fine.
+- **What nobody knows.** A plan counts what it is sure of. Of `more`, an OPTION counts where a FACT says that it SATISFIES the WANT. Of `less`, every OPTION that might SATISFY it counts, as for a limit.
+- **What it delivers.** Of `more`, 10 where the count is what is fine or more, nothing where it is too few or fewer, and in between the share of the way from too few up to fine, times 10: two temples deliver 10/3 to Kai, and three deliver 20/3. Of `less`, 10 where the count is fine or fewer, nothing where it is too many or more, and in between the share of the way from too many down to fine.
 - **A preference.** A holder holds it as a like, or at 0, as a WANT to spend less. A must that a PERSON takes part in at most so many is a limit. A must that they take part in at least so many is not built: the plan left that to a decision of its own.
 - **For the whole TRIP.** A count for each day, such as "two dinners out a day is plenty", comes later, by a change to the rules of its own.
-- **Without amounts.** "The more temples, the better", with neither count, is written without `fine` and `too_few`. As a WANT to spend less without amounts, it weighs nothing, a ranking may name it, and the OPTIMIZER's report lists it as open. It still says which way is better, so it breaks ties. A temple that raises Kai's count is not needless, though it raises no SCORE. Of two plans with the same worst shortfall and the same total, the one whose count the WANT prefers comes first.
+- **Without amounts.** "The more temples, the better", with neither count, is written without `fine` and `too_little`: `{"more": {"of": "temple", "times": {}}}`. As a WANT to spend less without amounts, it weighs nothing, a ranking may name it, and the OPTIMIZER's report lists it as open. It still says which way is better, so it breaks ties. A temple that raises Kai's count is not needless, though it raises no SCORE. Of two plans with the same worst shortfall and the same total, the one whose count the WANT prefers comes first.
 
 ## Consequences
 
-- The format gains `more` and `fewer` in the `itinerary` of a WANT.
+- The format gains `times` as an amount that `more` and `less` name, as `at_most` names it, in the shape that [decision 0017](0017-a-want-can-be-about-an-amount.md) gives every preference about an amount.
 - The COMPILER reads neither, since each is a preference.
 - Both OPTIMIZERs count what each plan delivers of it, and the solver states the count as a sum over who takes part.
 - A choice between two plans records what each delivered of it, as for any WANT.

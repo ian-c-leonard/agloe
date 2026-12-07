@@ -27,12 +27,12 @@ def counting(
 ) -> dict[str, Any]:
     """A WANT that counts the OPTIONs that SATISFY ``of``: more of them, where ``fine`` are
     fine and ``too`` too few, or fewer, where ``too`` are too many."""
-    asks = {"of": of, "fine": fine, "too_few" if more else "too_many": too}
+    asks = {"of": of, "times": {"fine": fine, "too_little" if more else "too_much": too}}
     return wanted(
         {
             "id": id,
             "name": id,
-            "itinerary": {"more" if more else "fewer": asks},
+            "itinerary": {"more" if more else "less": asks},
             "holders": [holding(person, degree) for person, degree in holders],
         }
     )
@@ -67,11 +67,11 @@ def test_a_want_counts_the_options_that_satisfy_another() -> None:
 
 def test_a_want_that_counts_says_which_way_and_counts_a_want_an_option_delivers() -> None:
     assert refused(SAM_LIKES, counting("many", "museum", ("sam", "like"), fine=1, too=1)) == (
-        "/wants/1: the count that is fine is not more than too few",
+        "/wants/1: the count that is fine is not more than what is too little",
     )
     fewer = counting("few", "museum", ("sam", "like"), more=False, fine=3, too=2)
     assert refused(SAM_LIKES, fewer) == (
-        "/wants/1: the count that is fine is not fewer than too many",
+        "/wants/1: the count that is fine is not fewer than what is too much",
     )
     # It counts a WANT of the FILE that an OPTION can deliver.
     assert refused(SAM_LIKES, MORE, counting("more-more", "many-museums", ("sam", "like"))) == (
@@ -245,7 +245,7 @@ def no_counts(id: str, of: str, *holders: tuple[str, int | str], more: bool = Tr
         {
             "id": id,
             "name": id,
-            "itinerary": {"more" if more else "fewer": {"of": of}},
+            "itinerary": {"more" if more else "less": {"of": of, "times": {}}},
             "holders": [holding(person, degree) for person, degree in holders],
         }
     )
@@ -268,7 +268,7 @@ def test_a_want_can_count_with_no_counts() -> None:
         {
             "id": "many",
             "name": "many",
-            "itinerary": {"more": {"of": "museum", "fine": 3}},
+            "itinerary": {"more": {"of": "museum", "times": {"fine": 3}}},
             "holders": [holding("sam", "like")],
         }
     )

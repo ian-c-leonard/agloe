@@ -419,10 +419,10 @@ def _counts(
     if fine is None or too is None:
         return Counts(of, more)
     if more and fine <= too:
-        problems.append(f"{where}: the count that is fine is not more than too few")
+        problems.append(f"{where}: the count that is fine is not more than what is too little")
         return None
     if not more and fine >= too:
-        problems.append(f"{where}: the count that is fine is not fewer than too many")
+        problems.append(f"{where}: the count that is fine is not fewer than what is too much")
         return None
     return Counts(of, more, int(fine), int(too))
 
@@ -3896,18 +3896,20 @@ def load(document: object) -> File:
         shares_with = tuple(asks.get("shares_with", ()))
         for person in shares_with:
             known(where, person, "PERSON", person_ids)
-        more_of, fewer_of = asks.get("more"), asks.get("fewer")
+        more_of, less_of = asks.get("more"), asks.get("less")
         counts = None
         # A whole number can come as 3.0 from a document that is no text: it is the number 3.
         if more_of is not None:
-            fine, few = more_of.get("fine"), more_of.get("too_few")
+            times = more_of["times"]
+            fine, few = times.get("fine"), times.get("too_little")
             counts = _counts(where, problems, more_of["of"], True, fine, few)
-        elif fewer_of is not None:
-            fine, many = fewer_of.get("fine"), fewer_of.get("too_many")
-            counts = _counts(where, problems, fewer_of["of"], False, fine, many)
-        spending = asks.get("spends")
+        elif less_of is not None and "times" in less_of:
+            times = less_of["times"]
+            fine, many = times.get("fine"), times.get("too_much")
+            counts = _counts(where, problems, less_of.get("of", ""), False, fine, many)
+        spending = None if less_of is None else less_of.get("money")
         spends = None
-        if spending is not None:
+        if less_of is not None and spending is not None:
             currency = spending["currency"]
             fine = too_much = None
             # Without amounts of its own, as many decimal places as the prices and payments of
@@ -3929,7 +3931,7 @@ def load(document: object) -> File:
                         f"{where}: what is fine to spend is not less than what is too much"
                     )
                 decimals = max(-int(Decimal(each).as_tuple().exponent) for each in ends)
-            spends = Spends(currency, spending.get("on"), fine, too_much, None, decimals)
+            spends = Spends(currency, less_of.get("of"), fine, too_much, None, decimals)
         each_day = None
         stretch = want.get("each_day")
         if stretch is not None:
