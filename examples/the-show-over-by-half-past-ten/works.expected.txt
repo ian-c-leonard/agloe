@@ -1,0 +1,16 @@
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  8:00 pm to 9:30 pm: The early improv set, Sam
+
+The plan relies on these FACTs and WANTs:
+  early-set-time: The early improv set starts at 8:00 pm on Saturday 15 May 2027
+  early-set-length: The early improv set takes 1 h 30 min
+  early-set-entry: nobody has to be at Old Town before The early improv set starts
+  early-set-is-a-show: The early improv set SATISFIES an improv show, 9 out of 10
+  early-set-is-walk-up: nobody needs a right to take part in The early improv set
+  show: an improv show is a must for Sam
+  home-early: "the show over by 10:30 pm" is a must for Sam: to take part in no OPTION that SATISFIES an improv show and runs past 10:30 pm, by the clocks of America/Chicago
+
+Ways left to deliver each WANT that somebody must have or likes:
+  an improv show: The late improv set and The early improv set. Nobody has said that these are all.

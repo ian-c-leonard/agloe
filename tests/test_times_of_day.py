@@ -9,7 +9,7 @@ import pytest
 
 from agloe import answers, compiler, report
 from agloe.answers import Answer, Report
-from agloe.file import File, FileError, Starts, instant
+from agloe.file import File, FileError, TimeOfDay, instant
 from tests.stories import (
     any_time,
     at,
@@ -97,7 +97,9 @@ def shown(found: Report) -> list[tuple[str | None, str]]:
 
 def test_a_want_can_be_about_the_time_of_day() -> None:
     file = dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, late("19:00", "21:30")))
-    assert file.wants[1].starts == Starts("dinner", "America/Chicago", 19 * 3600, 21 * 3600 + 1800)
+    assert file.wants[1].time_of_day == TimeOfDay(
+        "dinner", "America/Chicago", 19 * 3600, 21 * 3600 + 1800
+    )
     assert not file.wants[1].delivered
 
 
@@ -176,7 +178,7 @@ def test_an_option_keeps_to_the_times_on_the_date_on_which_it_starts(
     keeps: list[tuple[int, int]],
     breaks: list[tuple[int, int]],
 ) -> None:
-    starts = Starts("dinner", "America/Chicago", earliest, latest)
+    starts = TimeOfDay("dinner", "America/Chicago", earliest, latest)
     assert all(starts.keeps(moment(hour, minute)) for hour, minute in keeps)
     assert not any(starts.keeps(moment(hour, minute)) for hour, minute in breaks)
 
@@ -184,7 +186,7 @@ def test_an_option_keeps_to_the_times_on_the_date_on_which_it_starts(
 def test_a_time_that_the_clocks_skip_is_read_with_the_offset_before_the_skip() -> None:
     """In Chicago the clocks go from 2:00 am to 3:00 am on 14 March 2027. 2:30 am is read as
     2:30 am with the offset before the skip: the time that the clocks show as 3:30 am."""
-    starts = Starts("dinner", "America/Chicago", 2 * 3600 + 1800, None)
+    starts = TimeOfDay("dinner", "America/Chicago", 2 * 3600 + 1800, None)
     shows = instant("2027-03-14T03:15:00-05:00[America/Chicago]")
     assert not starts.keeps(shows)
     assert starts.keeps(shows + 15 * 60)
@@ -204,7 +206,7 @@ def test_an_option_that_starts_at_any_time_starts_within_the_times() -> None:
     found = checked(dinners(any_time("tavern"), wants=(NOBODY_MUST, late("19:00", "21:00"))))
     assert found.answer is Answer.FEASIBLE
     start = found.itinerary[0].start
-    assert Starts("dinner", "America/Chicago", 19 * 3600, 21 * 3600).keeps(start)
+    assert TimeOfDay("dinner", "America/Chicago", 19 * 3600, 21 * 3600).keeps(start)
 
 
 def test_times_that_run_past_midnight() -> None:

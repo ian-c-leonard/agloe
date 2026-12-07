@@ -246,28 +246,48 @@ class AtMost:
 
 
 @dataclass(frozen=True)
-class Starts:
+class TimeOfDay:
     """What a WANT about the time of day asks: each OPTION that SATISFIES the WANT ``of``,
-    and in which a PERSON for whom it is a must takes part, starts within these times of day.
+    and in which a PERSON for whom it is a must takes part, starts within these times of day,
+    or, with ``ends``, does not run past ``latest``.
 
     ``earliest`` and ``latest`` are seconds after midnight on the clocks of ``zone``, or None
-    where the WANT states no such time. They are read on the date on which the OPTION
-    starts, as ``on_its_date`` reads them. Where ``latest`` is earlier than ``earliest``, the
-    times run past midnight. It is a must or at 0 for each holder.
+    where the WANT states no such time. For a start, they are read on the date on which the
+    OPTION starts, as ``on_its_date`` reads them. Where ``latest`` is earlier than
+    ``earliest``, the times run past midnight. With ``ends``, ``earliest`` is None, and an
+    OPTION keeps to ``latest`` where it is over by the first time at or after its start at
+    which the clocks show it, as ``at_or_after`` finds it, and takes less than a day. It is a
+    must or at 0 for each holder.
     """
 
     of: str
     zone: str
     earliest: int | None
     latest: int | None
+    ends: bool = False
 
-    def keeps(self, moment: int) -> bool:
-        """Whether an OPTION that starts at this time keeps to these times."""
+    def keeps(self, moment: int, end: int | None = None) -> bool:
+        """Whether an OPTION that starts at this time, and ends at ``end``, keeps to these
+        times. With ``ends``, one that nobody knows the end of, None, does not."""
+        if self.ends:
+            return self.over_by(moment, end)
         after = self.earliest is None or moment >= on_its_date(self.zone, moment, self.earliest)
         before = self.latest is None or moment <= on_its_date(self.zone, moment, self.latest)
         if self.earliest is not None and self.latest is not None and self.latest < self.earliest:
             return after or before
         return after and before
+
+    def by(self, moment: int) -> int:
+        """The time by which an OPTION that starts at this time is over, for a WANT about
+        when it is over."""
+        if self.latest is None:
+            raise ValueError("a WANT about when an OPTION is over states its time")
+        return at_or_after(self.zone, moment, self.latest)
+
+    def over_by(self, start: int, end: int | None) -> bool:
+        """Whether an OPTION from ``start`` to ``end`` is over in time for a WANT about when
+        it is over: by the time ``by`` gives, and in less than a day."""
+        return end is not None and end - start < 86_400 and end <= self.by(start)
 
 
 @dataclass(frozen=True)
@@ -345,9 +365,10 @@ class Want:
     # What a WANT to spend less adds up, and the PERSON's amounts. It is about the whole
     # ITINERARY too, and a like or at 0 for each holder.
     spends: Spends | None = None
-    # The times of day that a WANT about the time of day states. It is about the whole
-    # ITINERARY too, and a must or at 0 for each holder.
-    starts: Starts | None = None
+    # The times of day that a WANT about the time of day states, for when an OPTION starts
+    # or by when it is over. It is about the whole ITINERARY too, and a must or at 0 for each
+    # holder.
+    time_of_day: TimeOfDay | None = None
 
     @property
     def delivered(self) -> bool:
@@ -361,7 +382,7 @@ class Want:
             and self.at_most is None
             and not self.shares_with
             and self.spends is None
-            and self.starts is None
+            and self.time_of_day is None
         )
 
     @property
@@ -1794,8 +1815,8 @@ class File:
         names, looked up once."""
         named: dict[str, tuple[Want, ...]] = {}
         for want in self.wants:
-            if want.starts is not None and want.musts:
-                named[want.starts.of] = (*named.get(want.starts.of, ()), want)
+            if want.time_of_day is not None and want.musts:
+                named[want.time_of_day.of] = (*named.get(want.time_of_day.of, ()), want)
         return named
 
     @cached_property
@@ -2408,21 +2429,28 @@ def _zone_names() -> frozenset[str]:
     return frozenset(resources.files("tzdata").joinpath("zones").read_text().split())
 
 
-def on_its_date(zone: str, moment: int, seconds: int) -> int:
+def on_its_date(zone: str, moment: int, seconds: int, later: int = 0) -> int:
     """The time at which the clocks of a zone show a time of day on the date on which a
-    moment falls, by those clocks.
+    moment falls, by those clocks, or on the date ``later`` days after it.
 
     ``seconds`` is the time of day, as seconds after midnight. Where the clocks skip that
     time, it is read with the offset that they had just before the skip. Where they show it
-    twice, it is the first. Where they show no date at the moment, before the year 1 or after
-    the year 9999, the day is 24 hours from a midnight in UTC.
+    twice, it is the first. Where they show no date, before the year 1 or after the year
+    9999, the day is 24 hours from a midnight in UTC.
     """
     try:
-        on = date.fromordinal(day_of(moment, zone))
-    except Unwritable:
-        return moment - moment % 86_400 + seconds
+        on = date.fromordinal(day_of(moment, zone) + later)
+    except Unwritable, ValueError:
+        return moment - moment % 86_400 + later * 86_400 + seconds
     at = datetime(on.year, on.month, on.day, tzinfo=_zone(zone)) + timedelta(seconds=seconds)
     return round((at - _EPOCH).total_seconds())
+
+
+def at_or_after(zone: str, moment: int, seconds: int) -> int:
+    """The first time at or after a moment at which the clocks of a zone show a time of day,
+    as ``on_its_date`` reads it on each date: on the moment's date, or else on the next."""
+    found = on_its_date(zone, moment, seconds)
+    return found if found >= moment else on_its_date(zone, moment, seconds, later=1)
 
 
 def _on_the_clock(text: str) -> int:
@@ -3286,17 +3314,18 @@ def load(document: object) -> File:
                 problems.append(f"{where}: {zone} is not a time zone in the time-zone database")
                 zone = None
             at_most = AtMost(int(limit["times"]), limit["of"], zone)
-        timing = asks.get("starts")
-        starts = None
+        timing = asks.get("starts") or asks.get("ends")
+        time_of_day = None
         if timing is not None:
             zone = timing["time_zone"]
             if is_a_time_zone(zone):
                 earliest, latest = (timing.get(end) for end in ("not_before", "not_after"))
-                starts = Starts(
+                time_of_day = TimeOfDay(
                     timing["of"],
                     zone,
                     None if earliest is None else _on_the_clock(earliest),
                     None if latest is None else _on_the_clock(latest),
+                    ends="ends" in asks,
                 )
             else:
                 problems.append(f"{where}: {zone} is not a time zone in the time-zone database")
@@ -3369,7 +3398,7 @@ def load(document: object) -> File:
                 dislikes,
                 each_day,
                 spends,
-                starts,
+                time_of_day,
             )
         )
     want_ids = {want.id for want in wants}
@@ -3386,11 +3415,12 @@ def load(document: object) -> File:
             problems.append(f"{where}: no OPTION delivers {want.at_most.of}")
     # A WANT about the time of day names a WANT of the FILE that an OPTION can deliver.
     for index, want in enumerate(wants):
-        if want.starts is None:
+        if want.time_of_day is None:
             continue
         where = f"/wants/{index}"
-        if known(where, want.starts.of, "WANT", want_ids) and want.starts.of in not_delivered:
-            problems.append(f"{where}: no OPTION delivers {want.starts.of}")
+        named = want.time_of_day.of
+        if known(where, named, "WANT", want_ids) and named in not_delivered:
+            problems.append(f"{where}: no OPTION delivers {named}")
     # A WANT to spend less names a WANT of the FILE that an OPTION can deliver, where it names one.
     for index, want in enumerate(wants):
         if want.spends is None or want.spends.on is None:
@@ -3436,7 +3466,7 @@ def load(document: object) -> File:
     for want in wants:
         named = want.at_most.of if want.at_most is not None else None
         named = want.spends.on if want.spends is not None else named
-        named = want.starts.of if want.starts is not None else named
+        named = want.time_of_day.of if want.time_of_day is not None else named
         if named in replaced_by and want.id not in replaced_by:
             naming.setdefault(named, []).append(want.id)
     set_aside = {*replaced_by, *(each for ids in naming.values() for each in ids)}

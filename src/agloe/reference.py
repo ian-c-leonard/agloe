@@ -1367,6 +1367,7 @@ def _each_alone(
     """
     taking_part = {step.option: step.persons for step in itinerary if step.option is not None}
     starts = {step.option: step.start for step in itinerary if step.option is not None}
+    ends = {step.option: step.end for step in itinerary if step.option is not None}
     moved, more = _where_a_transfer_brings_it(file, world, itinerary)
     return [
         *_locks(file, itinerary),
@@ -1374,7 +1375,7 @@ def _each_alone(
         *_durations(world, itinerary),
         *_musts(file, world, taking_part),
         *_limits(file, world, taking_part, starts),
-        *_times_of_day(file, world, taking_part, starts),
+        *_times_of_day(file, world, taking_part, starts, ends),
         *_must_nots(file, world, taking_part),
         *_requirements(file, world, taking_part),
         *_within(file, itinerary),
@@ -3633,25 +3634,28 @@ def _times_of_day(
     world: World,
     taking_part: Mapping[str, tuple[str, ...]],
     starts: Mapping[str, int],
+    ends: Mapping[str, int | None],
 ) -> list[Broken]:
     """Every WANT about the time of day is kept: each OPTION that SATISFIES the WANT it
-    names, and in which a PERSON for whom it is a must takes part, starts within its times.
+    names, and in which a PERSON for whom it is a must takes part, starts within its times,
+    or does not run past its time.
 
     Where nobody knows whether an OPTION SATISFIES that WANT, it counts. ``starts`` gives the
     start of each OPTION that has one, and an OPTION with no start there is kept to nothing
-    yet. One Broken for each such OPTION and WANT, naming every such PERSON who takes part in
+    yet. ``ends`` gives the end of each OPTION that has a start, or None where nobody knows
+    it. One Broken for each such OPTION and WANT, naming every such PERSON who takes part in
     the FILE's order.
     """
     out: list[Broken] = []
     for want in file.wants:
-        timing = want.starts
+        timing = want.time_of_day
         if timing is None or not want.musts:
             continue
         for option, persons in taking_part.items():
             if (option, timing.of) not in world.might_satisfy or option not in starts:
                 continue
             who = [person for person in persons if person in want.musts]
-            if who and not timing.keeps(starts[option]):
+            if who and not timing.keeps(starts[option], ends.get(option)):
                 named = _in_file_order_of_persons(file, who)
                 out.append(Broken(Constraint.MUST, option, named, want=want.id))
     return out
@@ -3729,12 +3733,13 @@ _LAST_SECOND = 253_402_300_799
 
 def _only_over_a_day(file: File, world: World, itinerary: Itinerary) -> bool:
     """Whether this ITINERARY puts a PERSON over a limit for each day, or starts an OPTION
-    outside the times of a WANT about the time of day, and breaks no other CONSTRAINT.
+    outside the times of a WANT about the time of day, or runs one past its time, and breaks
+    no other CONSTRAINT.
     """
     each_day = {
         want.id
         for want in file.wants
-        if (want.at_most is not None and want.at_most.each_day) or want.starts is not None
+        if (want.at_most is not None and want.at_most.each_day) or want.time_of_day is not None
     }
     found = broken_as_listed(file, world, itinerary)
     return bool(found) and all(
@@ -5628,6 +5633,12 @@ def _that_work(
         for option, terms in world.terms.items()
         if terms.fixed_start is not None
     }
+    # How long each OPTION takes in a plan gives the end of one with a fixed start.
+    fixed_ends = {
+        option: None if terms.longest is None else terms.fixed_start + terms.shortest
+        for option, terms in world.terms.items()
+        if terms.fixed_start is not None
+    }
     for who in _who_takes_part(file, world) if only is None else iter((only,)):
         if fewest is not None and sum(len(persons) for persons in who) > fewest:
             break
@@ -5640,7 +5651,7 @@ def _that_work(
         wanted = (
             _musts(file, world, happening)
             or _limits(file, world, happening, fixed_starts)
-            or _times_of_day(file, world, happening, fixed_starts)
+            or _times_of_day(file, world, happening, fixed_starts, fixed_ends)
             or _must_nots(file, world, happening)
         )
         if wanted or _requirements(file, world, happening) or _rights(file, world, happening):
@@ -6722,7 +6733,7 @@ def _timings(
     # A limit can move an OPTION only where it can bite: somebody for whom it is a must takes
     # part in more OPTIONs that it counts than it allows on the whole TRIP. A WANT about the
     # time of day can always bite.
-    can_bite = any(want.starts is not None for limits in daily.values() for want in limits) or any(
+    can_bite = any(want.time_of_day for limits in daily.values() for want in limits) or any(
         sum(person in who[index] and want in limits for index, limits in daily.items())
         > want.at_most.times
         for limits in daily.values()
@@ -6755,12 +6766,14 @@ def _timings(
 
     def over_on(moments: Mapping[int, int]) -> bool:
         """Whether these OPTIONs, each on the day of its time here, put a PERSON over a limit
-        for each day, or start outside the times of a WANT about the time of day. Each tells
-        the days apart by its own clocks."""
+        for each day, or start outside the times of a WANT about when an OPTION starts. Each
+        tells the days apart by its own clocks. A piece of time keeps an OPTION to a WANT about
+        when it is over already: see ``held_to_days``."""
         each: Counter[tuple[str, str, int]] = Counter()
         for index, moment in moments.items():
             for want in daily[index]:
-                if want.starts is not None and not want.starts.keeps(moment):
+                timing = want.time_of_day
+                if timing is not None and not timing.ends and not timing.keeps(moment):
                     return True
                 if want.at_most is None:
                     continue
@@ -6797,6 +6810,13 @@ def _timings(
 
         Every piece of the stretch is tried, within ``_reach`` of the times that hold the
         plan: see there why a timing that works has one there wherever it has one at all.
+
+        A WANT about when an OPTION is over gives an OPTION that it counts until the first time
+        at or after the start of a piece at which the clocks show the WANT's time: the pieces
+        are cut just after it, so that is the same for every start in the piece. So the latest
+        start in the piece is that time less how long the OPTION takes, and a piece that this
+        leaves with no start is dropped. An OPTION that takes a day or more, or that has no
+        end, keeps to no such WANT, and has no piece.
         """
         soonest_here = _earliest_starts(count, all_gaps, fixed, earliest)
         latest_here = _latest_starts(count, all_gaps, fixed, latest)
@@ -6808,8 +6828,8 @@ def _timings(
                 for zone in [
                     want.at_most.zone or "UTC"
                     if want.at_most
-                    else want.starts.zone
-                    if want.starts
+                    else want.time_of_day.zone
+                    if want.time_of_day and not want.time_of_day.ends
                     else None
                 ]
                 if zone is not None
@@ -6819,18 +6839,27 @@ def _timings(
         # states, and the second after each latest time.
         clocks = sorted(
             {
-                (want.starts.zone, seconds, after)
+                (want.time_of_day.zone, seconds, after)
                 for limits in daily.values()
                 for want in limits
-                if want.starts is not None
-                for seconds, after in ((want.starts.earliest, 0), (want.starts.latest, 1))
+                if want.time_of_day is not None
+                for seconds, after in (
+                    (want.time_of_day.earliest, 0),
+                    (want.time_of_day.latest, 1),
+                )
                 if seconds is not None
             }
         )
         held = [*stated_times, *soonest_here.values(), *latest_here.values()] or plain
+
+        def counted(ends: bool) -> int:
+            return sum(
+                any(want.time_of_day and want.time_of_day.ends == ends for want in limits)
+                for limits in daily.values()
+            )
+
         by_day = sum(any(want.at_most for want in limits) for limits in daily.values())
-        by_time = sum(any(want.starts for want in limits) for limits in daily.values())
-        low, high = _reach(held, all_gaps, by_day, by_time)
+        low, high = _reach(held, all_gaps, by_day, counted(False), counted(True))
         reach = high - max(held)
         # Each OPTION is tried within reach of what holds the plan, and of its plain start.
         pieces: list[list[tuple[int, int]]] = []
@@ -6846,7 +6875,8 @@ def _timings(
                 high if last is None else min(last, high),
             )
             stretches = [held_there, near]
-            pieces.append(_days_to_start_on(tuple(zones), stretches, plain[node], tuple(clocks)))
+            found = _days_to_start_on(tuple(zones), stretches, plain[node], tuple(clocks))
+            pieces.append(_over_in_time(found, takes(node), daily[node]))
         on_fixed = {index: fixed[index] for index in daily if index in fixed}
 
         def within(chosen: Sequence[_Limits]) -> tuple[dict[int, int], dict[int, int]]:
@@ -6993,18 +7023,23 @@ def _timings(
 type _Limits = tuple[int | None, int | None]  # the earliest and the latest start in a window
 
 
-def most_days_on(counted: int, timed: int = 0) -> int:
+def most_days_on(counted: int, timed: int = 0, over: int = 0) -> int:
     """How many days beyond the times that hold a plan its OPTIONs are tried on: three for
-    each OPTION that a limit for each day counts, two for each that a WANT about the time of
-    day counts, and three more.
+    each OPTION that a limit for each day counts, two for each that a WANT about when an
+    OPTION starts counts, three for each that a WANT about when an OPTION is over counts, and
+    three more.
 
     ``_reach`` says why more cannot matter.
     """
-    return 3 * counted + 2 * timed + 3
+    return 3 * counted + 2 * timed + 3 * over + 3
 
 
 def _reach(
-    held: Sequence[int], gaps: Sequence[tuple[int, int, int]], counted: int, timed: int = 0
+    held: Sequence[int],
+    gaps: Sequence[tuple[int, int, int]],
+    counted: int,
+    timed: int = 0,
+    over: int = 0,
 ) -> tuple[int, int]:
     """The first and the last time at which an OPTION that a limit for each day or a WANT
     about the time of day counts is tried: as far before and after the times in ``held`` as
@@ -7022,17 +7057,28 @@ def _reach(
     the last of those, or later: on a day by every clock on which nothing else that such a
     limit counts starts. No clock is ever a whole day ahead of UTC or behind it, so three
     days on is a later day by every clock than every time before. Each such OPTION is
-    then alone on its day, which every limit allows. Each that a WANT about the time of day
-    counts is moved on to the first time after that within its times: the clocks show each
+    then alone on its day, which every limit allows. Each that a WANT about when an OPTION
+    starts counts is moved on to the first time after that within its times: the clocks show each
     time of day on each date, and a time that they skip is read on the date anyway, so that
-    is less than two days on. The steps with no earliest start move
-    back before the first time in ``held`` in the same way, first, and the rest stay where
-    they are: they start between their own earliest and latest starts, inside ``held``.
-    The steps moved on start no more than every gap of the plan after the last time in
-    ``held``, three days for each OPTION that such a limit counts, two for each that such a
-    WANT counts, and three days more.
+    is less than two days on. Each that a WANT about when an OPTION is over counts, and that
+    takes less than a day, starts just after the WANT's time on one of the next two dates,
+    and is over before the clocks show it again: no two changes of a zone's offset come
+    within two days of each other, so on one of those dates the time comes again a whole day
+    later. That is less than three days on. One that several such WANTs count starts where
+    all of them allow, on a date on which the clocks keep their offset: there they allow the
+    same times of day as on every other such date. The steps with no earliest start move back
+    before the first time in ``held`` in the same way, first, and the rest stay where they
+    are: they start between their own earliest and latest starts, inside ``held``. The steps
+    moved on start no more than every gap of the plan after the last time in ``held``, three
+    days for each OPTION that such a limit counts, two for each that a WANT about when it
+    starts counts, three for each that a WANT about when it is over counts, and three days
+    more.
+
+    Only one thing can work further away and not within reach: an OPTION that several WANTs
+    about the time of day count, where together they leave it a start only on dates on which
+    the clocks change their offset. The rule for start times does not look for such a date.
     """
-    reach = sum(gap for _, _, gap in gaps) + most_days_on(counted, timed) * 86_400
+    reach = sum(gap for _, _, gap in gaps) + most_days_on(counted, timed, over) * 86_400
     return min(held) - reach, max(held) + reach
 
 
@@ -7107,12 +7153,37 @@ def clock_cuts(clocks: tuple[tuple[str, int, int], ...], low: int, high: int) ->
     return sorted(found)
 
 
+def _over_in_time(
+    pieces: list[tuple[int, int]], lasts: int | None, wants: Iterable[Want]
+) -> list[tuple[int, int]]:
+    """The pieces of time in which an OPTION can start, each cut short so that the OPTION is
+    over by the time of each WANT about when it is over, among ``wants``.
+
+    ``lasts`` is how long the OPTION takes in the timing, or None where nobody knows. The
+    pieces are cut just after each such time, so the time by which the OPTION is over is the
+    same for every start in a piece. A piece left with no start is dropped, and an OPTION
+    that takes a day or more, or that nobody knows the end of, has none.
+    """
+    over = [want.time_of_day for want in wants if want.time_of_day and want.time_of_day.ends]
+    if not over:
+        return pieces
+    if lasts is None or lasts >= 86_400:
+        return []
+    found: list[tuple[int, int]] = []
+    for opens, closes in pieces:
+        for timing in over:
+            closes = min(closes, timing.by(opens) - lasts)
+        if opens <= closes:
+            found.append((opens, closes))
+    return found
+
+
 def _held_to_a_day(want: Want, option: str, world: World) -> bool:
     """Whether a limit for each day, or a WANT about the time of day, counts this OPTION
     where somebody for whom it is a must takes part: it might SATISFY the WANT it names."""
     if want.at_most is not None and want.at_most.each_day:
         return (option, want.at_most.of) in world.might_satisfy
-    return want.starts is not None and (option, want.starts.of) in world.might_satisfy
+    return want.time_of_day is not None and (option, want.time_of_day.of) in world.might_satisfy
 
 
 def choices_of_windows(

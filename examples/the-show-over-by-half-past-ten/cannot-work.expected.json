@@ -1,0 +1,25 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "late-set-time",
+    "late-set-length",
+    "late-set-is-a-show",
+    "home-early",
+    "lock-late-set"
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "show",
+        "options": [
+          "late-set",
+          "early-set"
+        ],
+        "might": [],
+        "complete": null
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
+}

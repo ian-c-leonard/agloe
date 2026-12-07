@@ -1,0 +1,27 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "duration",
+        "option": "early-set",
+        "at_most": "PT2H30M"
+      }
+    ]
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "show",
+        "options": [
+          "late-set",
+          "early-set"
+        ],
+        "might": [],
+        "complete": null
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
+}

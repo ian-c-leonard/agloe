@@ -69,6 +69,12 @@ function holdsOf(want, name, place, called) {
     if (!want.musts.length) return `To ${none}: ${free}`;
     return after(`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${none}.`);
   }
+  if (want.ends !== null) {
+    const { of, time_zone: zone, not_after: latest } = want.ends;
+    const none = `take part in no OPTION that SATISFIES ${called(of)} and runs past ${ofTheClock(latest)}, by the clocks of ${zone}`;
+    if (!want.musts.length) return `To ${none}: ${free}`;
+    return after(`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${none}.`);
+  }
   if (want.spends !== null) {
     const { on, fine, too_much: tooMuch } = want.spends;
     const scope = on === null ? "on the TRIP" : `on the OPTIONs that might SATISFY ${called(on)}`;
@@ -123,7 +129,7 @@ function ofTheClock(written) {
 
 /** Whether a WANT is about the whole ITINERARY, so that no OPTION delivers it. */
 function aboutTheItinerary(want) {
-  return want.ends_at !== null || want.at_most !== null || want.starts !== null || want.shares_with.length > 0 || want.spends !== null;
+  return want.ends_at !== null || want.at_most !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null;
 }
 
 /**
