@@ -264,7 +264,9 @@ def test_the_calendar_says_what_the_report_says() -> None:
                 [*sent["trip_not_known"], *sent["trip_moves"]], key=lambda each: each["ends"]
             )
             told = "".join(f" {each['record']} says that {each['says']}." for each in loose)
-            assert calendar_of["says"] == f"The ITINERARY of the report.{CHICAGO}{now}{told}", name
+            # The calendar is on the clocks that the report's days name.
+            zone = f" Times are on the clocks of {calendar_of['zone']}."
+            assert calendar_of["says"] == f"The ITINERARY of the report.{zone}{now}{told}", name
             with_nobody += bool(nobody)
             # The report shows when a step ends at the earliest. The calendar adds how late
             # it can end, where the FILE gives a range.
