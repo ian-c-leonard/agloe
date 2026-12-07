@@ -28,6 +28,7 @@
     "best": "50",
     "unknowns": [
       {
+        "kind": "satisfies",
         "option": "night-boat",
         "want": "bed",
         "degree": 10,

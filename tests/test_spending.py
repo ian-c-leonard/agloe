@@ -11,6 +11,7 @@ from agloe import answers, compiler, optimizer_report
 from agloe.file import File, FileError, Spends, load
 from agloe.optimizer import (
     TooLarge,
+    UnknownPrice,
     by_spending,
     delivered,
     keeping,
@@ -436,7 +437,7 @@ def test_both_optimizers_rank_plans_by_what_they_spend_alike() -> None:
     What the plan shown first spends is what its ITINERARY spends, with that as the most.
     """
     rng = Random(20261205)
-    ranked = differ = without = 0
+    ranked = differ = without = priced = 0
     for _ in range(120):
         file = a_trip_with_prices(rng)
         try:
@@ -448,6 +449,7 @@ def test_both_optimizers_rank_plans_by_what_they_spend_alike() -> None:
             continue
         ranked += 1
         without += bool(found.no_amounts)
+        priced += any(isinstance(each, UnknownPrice) for each in found.unknowns)
         plans = [(found.who, found.keeps, found.spent), *(each.plan for each in found.next)]
         differ += len({(who, keeps) for who, keeps, _ in plans}) < len(plans)
         limited = spending(keeping(file, found.keeps), found.spent)
@@ -456,6 +458,8 @@ def test_both_optimizers_rank_plans_by_what_they_spend_alike() -> None:
     assert ranked > 50
     assert differ > 0
     assert without > 5
+    # 16 of them could rise where a price that nobody knows is found out.
+    assert priced == 16
 
 
 def test_both_checkers_keep_to_the_most_a_plan_spends_alike() -> None:
@@ -575,3 +579,75 @@ def test_a_want_with_no_amounts_weighs_nothing_and_breaks_ties() -> None:
     assert found is not None
     assert compiler.rank(fine, 2) == found
     assert (found.who, found.spent, found.no_amounts) == (((), ("sam",)), (20 * DOLLAR,), ())
+
+
+# ---------------------------------- A price that nobody knows ----------------------------------
+
+
+def test_a_price_that_nobody_knows_could_raise_the_best_score() -> None:
+    # Sam can buy a seat for the tour at 25 dollars, or one whose price nobody knows.
+    seats = [
+        offer("tour", 1, id="seat", price="25.00 USD"),
+        offer("tour", 1, id="other-seat", price=None),
+    ]
+    wants = [must("tour-it", "sam"), spends_less("cheap", "10.00", "30.00", "sam")]
+    file = a_tour(*seats, satisfies("tour", "tour-it"), wants=wants)
+    found = rank(file)
+    assert found is not None
+    assert compiler.rank(file) == found
+    # The plan buys the seat at 25 dollars: it delivers 5/2 of spending less.
+    assert found.spent == (25 * DOLLAR,)
+    # Where the other seat costs nothing, the plan that buys it delivers 10.
+    (unknown,) = found.unknowns
+    assert isinstance(unknown, UnknownPrice)
+    assert (unknown.price_of, found.best + unknown.rise) == ("other-seat", 100)
+    words = optimizer_report.as_text(file, found)
+    assert "  by up to " in words and ", if a place of other-seat costs nothing\n" in words
+    assert "The question that could change a SCORE the most: what a place of other-seat" in words
+    first = cast("dict[str, Any]", optimizer_report.as_json(file, found)["first"])
+    assert first["unknowns"] == [
+        {"kind": "price", "price_of": "other-seat", "rise": str(unknown.rise)}
+    ]
+    assert first["questions"][0] == {
+        "kind": "price",
+        "change": str(unknown.rise),
+        "price_of": "other-seat",
+    }
+    # Where it is the only seat, and Sam only likes the tour, no plan with Sam on the tour
+    # works until somebody knows its price: in the worst case nobody can pay it. Finding it
+    # out raises no plan that works already.
+    liked = [must("tour-it", likes=["sam"]), wants[1]]
+    alone = a_tour(seats[1], satisfies("tour", "tour-it"), wants=liked)
+    found = rank(alone)
+    assert found is not None
+    assert compiler.rank(alone) == found
+    assert (found.who, found.unknowns) == (((),), ())
+
+
+def test_what_a_booking_paid_could_raise_the_best_score() -> None:
+    # Sam's BOOKING for the tour states no payment, so every plan spends what nobody knows.
+    wants = [must("tour-it", "sam"), spends_less("cheap", "10.00", "30.00", "sam")]
+    file = a_tour(booking("tour", "sam"), satisfies("tour", "tour-it"), wants=wants)
+    found = rank(file)
+    assert found is not None
+    assert compiler.rank(file) == found
+    (unknown,) = found.unknowns
+    assert isinstance(unknown, UnknownPrice)
+    assert unknown.price_of == "tour-booking"
+    words = optimizer_report.as_text(file, found)
+    assert ", if tour-booking paid nothing\n" in words
+    assert "what tour-booking paid. The best SCORE could rise by up to" in words
+    # A payment that states no amount: only what nobody knows is supposed to be nothing.
+    hidden = booking("tour", "sam", budget=OUTSIDE)
+    own = a_tour(hidden, satisfies("tour", "tour-it"), wants=wants)
+    found = rank(own)
+    assert found is not None
+    assert compiler.rank(own) == found
+    words = optimizer_report.as_text(own, found)
+    assert ", if each payment of tour-booking whose amount nobody knows was nothing\n" in words
+    # A WANT to spend less with no amounts weighs nothing, so no price could raise it.
+    plain = cheaper("cheap", "sam")
+    without = a_tour(booking("tour", "sam"), satisfies("tour", "tour-it"), wants=[wants[0], plain])
+    found = rank(without)
+    assert found is not None
+    assert found.unknowns == ()

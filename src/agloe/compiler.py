@@ -1291,15 +1291,49 @@ class _Ranking:
         nothing, the solver took 5 s to climb to the same total through ten plans.
         """
 
+        return self.best_where(lambda plan: True, list(self.working))
+
+    def best_where(
+        self, taken: Callable[[optimizer.Plan], bool], known: Sequence[optimizer.Plan] = ()
+    ) -> Fraction | None:
+        """The highest total under the middle weights of a plan that works and that ``taken``
+        takes, to the millionth, or None where there is none. ``known`` are as ``_highest``
+        has them."""
+
         def build(without: Sequence[optimizer.Plan]) -> tuple[_Search, cp_model.LinearExprT]:
             search, _, middle = self._model(without)
             return search, sum(middle.values())
 
-        return self._highest(build, lambda plan: True, list(self.working))[0]
+        return self._highest(build, taken, known)[0]
 
-    def unknowns(self, best: Fraction) -> tuple[optimizer.Unknown, ...]:
-        """Each FACT that nobody has stated and that could raise the best SCORE, ``best``, as
-        ``optimizer.unknowns`` finds them by trying every plan.
+    def unknowns(self, best: Fraction) -> tuple[optimizer.Unknown | optimizer.UnknownPrice, ...]:
+        """Each FACT that nobody has stated and each price that nobody knows that could raise
+        the best SCORE, ``best``, as ``optimizer.unknowns`` finds them by trying every plan:
+        the FACTs as ``_facts_that_could_raise`` finds them, and then the prices as
+        ``_prices_that_could_raise`` does."""
+        found = [*self._facts_that_could_raise(best), *self._prices_that_could_raise(best)]
+        # The sort is stable, so ties keep the order of the FACTs and then of the prices.
+        return tuple(sorted(found, key=lambda each: -each.rise))
+
+    def _prices_that_could_raise(self, best: Fraction) -> list[optimizer.UnknownPrice]:
+        """Each price that nobody knows and that could raise the best SCORE, ``best``, in the
+        order of ``optimizer.supposable_prices``.
+
+        For each, the FILE where it turns out as well as it can has a model of its own, and
+        that model is asked for the highest total of a plan that works there and has the same
+        PERSONs in the same OPTIONs as a plan that works in this FILE.
+        """
+        found: list[optimizer.UnknownPrice] = []
+        for record in optimizer.supposable_prices(self.file):
+            priced = _Ranking(optimizer.supposing_price(self.file, record))
+            reach = priced.best_where(lambda plan: bool(self._frontier(plan[0])))
+            if reach is not None and reach > best:
+                found.append(optimizer.UnknownPrice(record, reach - best))
+        return found
+
+    def _facts_that_could_raise(self, best: Fraction) -> list[optimizer.Unknown]:
+        """Each FACT that nobody has stated and that could raise the best SCORE, ``best``, in
+        the order of ``optimizer.supposable``.
 
         One model holds every plan that might work, and which FACT of
         ``optimizer.supposable`` it supposes. For each FACT, the highest total found so far
@@ -1317,7 +1351,7 @@ class _Ranking:
         """
         supposed = optimizer.supposable(self.file)
         if not supposed:
-            return ()
+            return []
         files = [optimizer.supposing(self.file, *each) for each in supposed]
         reached = [best for _ in supposed]
         positions = {option.id: index for index, option in enumerate(self.file.options)}
@@ -1377,12 +1411,11 @@ class _Ranking:
                 reached[number] = max(
                     reached[number], to_the_millionth(weights.total(self.holders, gives))
                 )
-        rises = [
+        return [
             optimizer.Unknown(option, want, degree, reach - best)
             for (option, want, degree), reach in zip(supposed, reached, strict=True)
             if reach > best
         ]
-        return tuple(sorted(rises, key=lambda each: -each.rise))
 
     def _leave_out(self, search: _Search, left_out: Sequence[optimizer.Plan]) -> None:
         """Leave these plans out of the model: who takes part in which OPTION, with the likes

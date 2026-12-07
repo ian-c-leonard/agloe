@@ -12,6 +12,7 @@ and everything is worked out in fractions.
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from fractions import Fraction
 from itertools import combinations, product
 from math import prod
@@ -24,8 +25,11 @@ from agloe.file import (
     Counts,
     Decision,
     Degree,
+    Fact,
     File,
     Lock,
+    Money,
+    Offer,
     Ranking,
     Satisfies,
     Spends,
@@ -158,6 +162,20 @@ class Unknown:
 
 
 @dataclass(frozen=True)
+class UnknownPrice:
+    """A price that nobody knows, which could raise the best SCORE where it is found out.
+
+    ``price_of`` is an OFFER that states no price, or a BOOKING that states no payment or a
+    payment with no amount. ``rise`` is how much the best SCORE could rise where a place of
+    the OFFER costs nothing, or the BOOKING paid nothing, as "What any plan that works could
+    gain" says: the millionth it comes to.
+    """
+
+    price_of: str
+    rise: Fraction
+
+
+@dataclass(frozen=True)
 class WentAhead:
     """What the TRIP goes ahead without, of what a PERSON has not said, as it is now.
 
@@ -200,8 +218,8 @@ class Ranked:
     ``gains`` says what this plan could deliver more of, where nobody has said, for each
     PERSON and WANT in the FILE's order. ``best`` is the best SCORE:
     the highest total under the middle weights of a plan that works, to the millionth. Each of
-    ``unknowns`` is a FACT that nobody has stated and that could raise it, as ``unknowns``
-    lists them.
+    ``unknowns`` is a FACT that nobody has stated or a price that nobody knows, and that
+    could raise it, as ``unknowns`` lists them.
     """
 
     who: Who
@@ -221,7 +239,7 @@ class Ranked:
     raising_the_lowest: tuple[Placed, ...]
     keeps: Keeps
     best: Fraction
-    unknowns: tuple[Unknown, ...]
+    unknowns: tuple[Unknown | UnknownPrice, ...]
     spent: Spent = ()
 
     @property
@@ -592,13 +610,14 @@ class Question:
 
     ``about`` is what it asks. None asks which of the plan shown first and its rival the
     PERSON would rather have. An ``Unknown`` asks whether a FACT that nobody has stated holds,
-    and ``change`` is how much the best SCORE could rise; it has no ``person``. A ``Without``
+    and an ``UnknownPrice`` what a price that nobody knows is: ``change`` is how much the best
+    SCORE could rise, and it has no ``person``. A ``Without``
     asks what could deliver a WANT for each day on its days, where the SCORE could rise.
     """
 
     person: str | None
     change: Fraction
-    about: Unknown | Without | None
+    about: Unknown | UnknownPrice | Without | None
 
 
 def questions(file: File, ranked: Ranked) -> tuple[Question, ...]:
@@ -710,21 +729,66 @@ def weigh(file: File, options: Sequence[str] | None = None) -> measures.Weighed:
     return measures.weigh(file, best_of, taking_part, options)
 
 
-def unknowns(file: File, every: Sequence[Plan]) -> tuple[Unknown, ...]:
-    """Each FACT that nobody has stated and that could raise the best SCORE of ``every``, the
-    plans that work, as "What any plan that works could gain" says.
+def unknowns(file: File, every: Sequence[Plan]) -> tuple[Unknown | UnknownPrice, ...]:
+    """Each FACT that nobody has stated and each price that nobody knows that could raise the
+    best SCORE of ``every``, the plans that work, as "What any plan that works could gain"
+    says.
 
-    The one that could raise it most comes first, and then the order of ``supposable``. Each
-    plan counts what it delivers with the FACT, as ``delivered`` does.
+    The one that could raise it most comes first, and then the order of ``supposable``, and
+    then of ``supposable_prices``. Each plan counts what it delivers with the FACT, as
+    ``delivered`` does. With a price, the plans are those that work with it and have the
+    same PERSONs in the same OPTIONs as one of ``every``, with what they keep and spend then.
     """
     best = best_score(file, every)
-    found: list[Unknown] = []
+    found: list[Unknown | UnknownPrice] = []
     for option, want, degree in supposable(file):
         rise = best_score(supposing(file, option, want, degree), every) - best
         if rise > 0:
             found.append(Unknown(option, want, degree, rise))
-    # The sort is stable, so ties keep the order of ``supposable``.
+    whos = {who for who, _, _ in every}
+    for record in supposable_prices(file):
+        priced = supposing_price(file, record)
+        plans = [plan for plan in plans_that_work(priced) if plan[0] in whos]
+        rise = best_score(priced, plans) - best if plans else Fraction(0)
+        if rise > 0:
+            found.append(UnknownPrice(record, rise))
+    # The sort is stable, so ties keep the order of ``supposable`` and ``supposable_prices``.
     return tuple(sorted(found, key=lambda each: -each.rise))
+
+
+def supposable_prices(file: File) -> list[str]:
+    """Each OFFER that states no price and each BOOKING that states no payment or a payment
+    with no amount, as "What any plan that works could gain" says, in the FILE's order of
+    FACTs: where somebody likes a WANT to spend less that names its amounts, finding it out
+    could raise the best SCORE."""
+    if not any(want.weighs and want.likes for want in file.spending):
+        return []
+    return [
+        fact.id
+        for fact in file.facts
+        if (isinstance(fact, Offer) and fact.price is None)
+        or (
+            isinstance(fact, Booking)
+            and (fact.paid is None or any(part.money is None for part in fact.paid))
+        )
+    ]
+
+
+def supposing_price(file: File, record: str) -> File:
+    """The FILE where the price that nobody knows of this OFFER or BOOKING turns out as well as
+    it can, not written in it: a place of the OFFER costs nothing, or each payment of the
+    BOOKING whose amount nobody knows was nothing, and it paid nothing where it states no
+    payment."""
+    currency = next(want.spends.currency for want in file.spending if want.spends is not None)
+    facts: list[Fact] = []
+    for fact in file.facts:
+        if fact.id == record and isinstance(fact, Offer):
+            fact = replace(fact, price=Money(Decimal(0), currency))
+        elif fact.id == record and isinstance(fact, Booking):
+            paid = fact.paid or ()
+            fact = replace(fact, paid=tuple(part for part in paid if part.money is not None))
+        facts.append(fact)
+    return replace(file, facts=tuple(facts))
 
 
 def days_without(file: File, who: Who) -> tuple[Without, ...]:
@@ -1528,7 +1592,7 @@ def shown_first(
     ranked_next: tuple[Placed, ...],
     raised: tuple[Placed, ...],
     best: Fraction,
-    found: tuple[Unknown, ...],
+    found: tuple[Unknown | UnknownPrice, ...],
 ) -> Ranked:
     """What the OPTIMIZER says of the plan it shows first, given what the ranking says of it,
     its report, its rival where it is not first for sure, the plans ranked next, the plans

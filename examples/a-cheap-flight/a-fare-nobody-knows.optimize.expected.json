@@ -25,8 +25,20 @@
     "could_reach": [],
     "days_without": [],
     "best": "91666667/1000000",
-    "unknowns": [],
-    "questions": [],
+    "unknowns": [
+      {
+        "kind": "price",
+        "price_of": "travel-site-fare",
+        "rise": "8333333/1000000"
+      }
+    ],
+    "questions": [
+      {
+        "kind": "price",
+        "change": "8333333/1000000",
+        "price_of": "travel-site-fare"
+      }
+    ],
     "far_behind": [],
     "next": [],
     "raising_the_lowest": [],

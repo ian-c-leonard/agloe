@@ -1,11 +1,16 @@
 Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
 
+The question that could change a SCORE the most: what a place of travel-site-fare costs. The best SCORE could rise by up to 8.3.
+
 SCOREs under the middle weights of each PERSON's ranking and choices:
   Sam: 91.7
   in all: 91.7
 
 What this plan spends, for each WANT to spend less:
   a cheap flight home: 320.00 USD
+
+The best SCORE of a plan that works, under the middle weights: 91.7. What nobody has said yet could raise it, in any plan that works:
+  by up to 8.3, if a place of travel-site-fare costs nothing
 
 The plan shown first:
 

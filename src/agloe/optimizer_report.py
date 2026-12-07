@@ -13,7 +13,7 @@ from fractions import Fraction
 
 from agloe import report
 from agloe.answers import Report
-from agloe.file import Counts, Degree, File, Want, written
+from agloe.file import Booking, Counts, Degree, File, Offer, Want, written
 from agloe.measures import Unavailable, Weighed
 from agloe.names import to_show
 from agloe.optimizer import (
@@ -27,6 +27,7 @@ from agloe.optimizer import (
     Repair,
     Supposed,
     Unknown,
+    UnknownPrice,
     Without,
     days_without,
     delivered,
@@ -505,13 +506,7 @@ def as_json(
             ],
             "best": str(ranked.best),
             "unknowns": [
-                {
-                    "option": each.option,
-                    "want": each.want,
-                    "degree": each.degree,
-                    "rise": str(each.rise),
-                }
-                for each in ranked.unknowns
+                {**_unknown_as_json(each), "rise": str(each.rise)} for each in ranked.unknowns
             ],
             "questions": [_question_as_json(each) for each in questions(file, ranked)],
             "far_behind": list(ranked.far_behind),
@@ -548,6 +543,14 @@ def as_json(
     }
 
 
+def _unknown_as_json(unknown: Unknown | UnknownPrice) -> dict[str, object]:
+    """A FACT that nobody has stated or a price that nobody knows, as JSON, by its kind."""
+    if isinstance(unknown, UnknownPrice):
+        return {"kind": "price", "price_of": unknown.price_of}
+    fact = {"option": unknown.option, "want": unknown.want, "degree": unknown.degree}
+    return {"kind": "satisfies", **fact}
+
+
 def _question_as_json(question: Question) -> dict[str, object]:
     """One question of the report as JSON: its kind, by how much a SCORE could change, and
     what it is about: the PERSON whose SCORE it is, or the FACT that nobody has stated."""
@@ -555,9 +558,9 @@ def _question_as_json(question: Question) -> dict[str, object]:
     about = question.about
     if about is None:
         return {"kind": "choose", "person": question.person, "change": change}
-    if isinstance(about, Unknown):
-        fact = {"option": about.option, "want": about.want, "degree": about.degree}
-        return {"kind": "satisfies", "change": change, **fact}
+    if isinstance(about, Unknown | UnknownPrice):
+        fact = _unknown_as_json(about)
+        return {"kind": fact.pop("kind"), "change": change, **fact}
     days = [date.fromordinal(day).isoformat() for day in about.days]
     shape = {"person": question.person, "change": change, "want": about.want, "days": days}
     return {"kind": "days", **shape}
@@ -846,8 +849,16 @@ def _turns_out(file: File, gain: Gain) -> str:
     return f"none of {which} SATISFIES {wants[gain.want]}"
 
 
-def _fact(file: File, unknown: Unknown) -> str:
-    """The FACT that nobody has stated, in words."""
+def _fact(file: File, unknown: Unknown | UnknownPrice) -> str:
+    """The FACT that nobody has stated, or the price that nobody knows turned out as well as it
+    can, in words."""
+    if isinstance(unknown, UnknownPrice):
+        record = next(fact for fact in file.facts if fact.id == unknown.price_of)
+        if isinstance(record, Offer):
+            return f"a place of {record.id} costs nothing"
+        if isinstance(record, Booking) and record.paid:
+            return f"each payment of {record.id} whose amount nobody knows was nothing"
+        return f"{record.id} paid nothing"
     option = to_show(file.options)[unknown.option]
     want = to_show(file.wants)[unknown.want]
     if unknown.degree:
@@ -867,6 +878,10 @@ def _asked(file: File, question: Question) -> str:
         )
     if isinstance(about, Unknown):
         return f"whether {_fact(file, about)}. The best SCORE could rise by up to {by}."
+    if isinstance(about, UnknownPrice):
+        record = next(fact for fact in file.facts if fact.id == about.price_of)
+        what = f"a place of {record.id} costs" if isinstance(record, Offer) else f"{record.id} paid"
+        return f"what {what}. The best SCORE could rise by up to {by}."
     want = to_show(file.wants)[about.want]
     return (
         f"what could deliver {want} to {name} on {_days(about.days)}. {name}'s SCORE could rise"

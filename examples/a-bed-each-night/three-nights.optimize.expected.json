@@ -43,6 +43,7 @@
     "best": "66666667/1000000",
     "unknowns": [
       {
+        "kind": "satisfies",
         "option": "night-boat",
         "want": "bed",
         "degree": 10,

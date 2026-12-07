@@ -73,6 +73,7 @@
     "best": "68888889/1000000",
     "unknowns": [
       {
+        "kind": "satisfies",
         "option": "gallery-c",
         "want": "art",
         "degree": 10,
