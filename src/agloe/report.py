@@ -659,14 +659,18 @@ def _shares_in_words(shared: Sequence[tuple[str, Money]], pots: Mapping[str, str
 
 
 def _limit(file: File, limit: AtMost) -> str:
-    """What a limit allows, in words: at most 2 OPTIONs that SATISFY a museum visit.
+    """What a limit allows, in words: at most 2 OPTIONs that SATISFY a museum visit, or, on
+    the time spent, at most 4 h of OPTIONs that SATISFY a museum visit.
 
     A limit for each day says so, and names its clocks: at most 1 OPTION that SATISFIES
     dinner on any one day, by the clocks of America/Chicago.
     """
-    options = (
-        "1 OPTION that SATISFIES" if limit.times == 1 else f"{limit.times} OPTIONs that SATISFY"
-    )
+    if limit.seconds is not None:
+        options = f"{_span(limit.seconds)} of OPTIONs that SATISFY"
+    elif limit.times == 1:
+        options = "1 OPTION that SATISFIES"
+    else:
+        options = f"{limit.times} OPTIONs that SATISFY"
     each_day = "" if limit.zone is None else f" on any one day, by the clocks of {limit.zone}"
     return f"at most {options} {_want(file, limit.of)}{each_day}"
 
@@ -810,6 +814,8 @@ def _broken_as_json(file: File, report: Report, found: Broken) -> dict[str, obje
         out["start"] = written(step.start, file.zone)
     out["persons"] = list(found.persons)
     out["late"] = None if found.late is None else length_written(found.late)
+    if found.want is not None:
+        out["want"] = found.want
     if found.object is not None:
         out["object"] = found.object
     if found.sooner is not None:
@@ -2943,7 +2949,7 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
     line_of_option: dict[str | None, int] = {
         step.option: number for number, (step, _) in enumerate(lines) if step.option is not None
     }
-    together: dict[tuple[int, Constraint, int | None], list[str]] = {}
+    together: dict[tuple[int, Constraint, int | None, str | None], list[str]] = {}
     # At each line, each OBJECT that would not be at hand: the finding says how late it
     # would arrive, and whether it might be at hand after all.
     not_at_hand: dict[int, dict[str, Broken]] = {}
@@ -2953,7 +2959,8 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
             # Each finding about this OBJECT at this step has the same delay.
             not_at_hand.setdefault(number, {})[found.object] = found
             continue
-        together.setdefault((number, found.constraint, found.late), []).extend(found.persons)
+        key = (number, found.constraint, found.late, found.want)
+        together.setdefault(key, []).extend(found.persons)
     marks: dict[int, list[str]] = {}
     # One list of PERSONs and OBJECTs: no two of them show the same name.
     shown = _names([*file.persons, *file.objects], "and")
@@ -3026,7 +3033,7 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
             f"{has} a right to this with {places} from {offer} bought for "
             f"{_name(file, bought)}{sharing}."
         )
-    for (number, constraint, late), persons in together.items():
+    for (number, constraint, late, want), persons in together.items():
         who = _people(file, tuple(persons))
         if constraint is Constraint.ARRIVAL and late is not None:
             mark = f"{who} would be {_span(late)} too late for this."
@@ -3046,6 +3053,10 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
             several = sum(starts_inside(window, step.start) for window in holding) > 1
             which = "every window that lets it start then" if several else "its window"
             mark = f"This would end {_span(late)} after the latest end of {which}."
+        elif want is not None:
+            # A must that a longer length breaks: a WANT about the time spent or about when an
+            # OPTION is over. The mark names it.
+            mark = f'This would break the rule "{constraint.value}" for {who}: {_want(file, want)}.'
         else:
             mark = f'This would break the rule "{constraint.value}" for {who}.'
         marks.setdefault(number, []).append(mark)

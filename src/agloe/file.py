@@ -228,21 +228,50 @@ class Way:
 
 @dataclass(frozen=True)
 class AtMost:
-    """What a WANT with a limit asks: at most ``times`` OPTIONs that SATISFY the WANT ``of``.
+    """What a WANT with a limit asks: at most ``times`` OPTIONs that SATISFY the WANT ``of``,
+    or at most ``seconds`` in all in them.
 
-    Each PERSON for whom the WANT is a must takes part in no more of them. ``of`` is a WANT
-    that an OPTION can deliver. With a ``zone``, the limit is for each day: it counts the
-    OPTIONs that start on any one day, by the clocks of that time zone.
+    Each PERSON for whom the WANT is a must takes part in no more of them, or spends no more
+    time in them, each from its start to its end. A limit states one of the two, and the
+    other is None. ``of`` is a WANT that an OPTION can deliver. With a ``zone``, the limit is
+    for each day: it counts the OPTIONs that start on any one day, by the clocks of that time
+    zone.
     """
 
-    times: int
+    times: int | None
     of: str
     zone: str | None = None
+    seconds: int | None = None
 
     @property
     def each_day(self) -> bool:
         """Whether the limit is for each day, and not for the whole TRIP."""
         return self.zone is not None
+
+    def over(self, lengths: Iterable[int | None]) -> bool:
+        """Whether OPTIONs that take these lengths of time, in seconds, put a PERSON over the
+        limit: more of them than ``times``, or longer in all than ``seconds``. A length that
+        is None has no end, and puts the PERSON over a limit on the time spent."""
+        if self.seconds is None:
+            return sum(1 for _ in lengths) > (self.times or 0)
+        total = 0
+        for each in lengths:
+            if each is None:
+                return True
+            total += each
+        return total > self.seconds
+
+    def counts(self, length: int | None) -> int:
+        """What one OPTION that takes this long counts toward the limit: one OPTION, or its
+        seconds. A length that is None is over any limit on the time spent by itself."""
+        if self.seconds is None:
+            return 1
+        return self.seconds + 1 if length is None else length
+
+    @property
+    def most(self) -> int:
+        """The most that the OPTIONs can count in all: ``times`` or ``seconds``."""
+        return self.seconds if self.seconds is not None else (self.times or 0)
 
 
 @dataclass(frozen=True)
@@ -3787,7 +3816,15 @@ def load(document: object) -> File:
             if zone is not None and not is_a_time_zone(zone):
                 problems.append(f"{where}: {zone} is not a time zone in the time-zone database")
                 zone = None
-            at_most = AtMost(int(limit["times"]), limit["of"], zone)
+            times = limit.get("times")
+            spent = limit.get("duration")
+            seconds = None if spent is None else length(spent)
+            if seconds == 0:
+                problems.append(
+                    f"{where}: a limit of no time at all is a must-not, so its duration is above"
+                    " nothing"
+                )
+            at_most = AtMost(None if times is None else int(times), limit["of"], zone, seconds)
         timing = asks.get("starts") or asks.get("ends")
         time_of_day = None
         if timing is not None:

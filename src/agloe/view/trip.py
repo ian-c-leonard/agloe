@@ -281,7 +281,12 @@ _SPENDS: _Shape = {
 _MORE: _Shape = {"of": str, "fine": (int, _NONE), "too_few": (int, _NONE)}
 _FEWER: _Shape = {"of": str, "fine": (int, _NONE), "too_many": (int, _NONE)}
 # The limit that a WANT sets: at most so many OPTIONs that SATISFY another WANT, by its id.
-_LIMIT: _Shape = {"times": int, "of": str, "time_zone": (str, _NONE)}
+_LIMIT: _Shape = {
+    "times": (int, _NONE),
+    "duration": (int, _NONE),
+    "of": str,
+    "time_zone": (str, _NONE),
+}
 # The times of day that a WANT about the time of day states, as the FILE writes them, for the
 # OPTIONs that SATISFY another WANT, by its id. It states one of them or both.
 _STARTS: _Shape = {
@@ -808,8 +813,9 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     FILE's order of OPTIONs, with the FACT. A DEGREE OF SATISFACTION of zero says that the
     OPTION does not. ``complete`` is the FACT that the FILE states every OPTION that SATISFIES
     the WANT, where it holds one. ``at_most`` is the limit that the WANT sets, where it sets
-    one: how many times at most, the id of the WANT that it counts, and for a limit for each
-    day the time zone whose clocks tell the days apart. ``starts`` is what a WANT about when
+    one: how many times at most, or how long in all, in seconds, with None for the other, the
+    id of the WANT that it counts, and for a limit for each day the time zone whose clocks tell
+    the days apart. ``starts`` is what a WANT about when
     an OPTION starts asks, where it is one: the id of the WANT whose OPTIONs it counts, its
     time zone, and its earliest and latest times of day as the FILE writes them, where it
     states them. ``ends`` is what a WANT about when an OPTION is over asks: the same, with the
@@ -847,6 +853,7 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 if want.at_most is None
                 else {
                     "times": want.at_most.times,
+                    "duration": want.at_most.seconds,
                     "of": want.at_most.of,
                     "time_zone": want.at_most.zone,
                 },
@@ -2547,7 +2554,9 @@ def _are_wants(
             counts = cast("dict[str, object]", limit)
             if (
                 not _fits(limit, _LIMIT)
-                or not 1 <= cast("int", counts["times"]) <= _MOST_TIMES
+                or (counts["times"] is None) == (counts["duration"] is None)
+                or not (counts["times"] is None or 1 <= cast("int", counts["times"]) <= _MOST_TIMES)
+                or not (counts["duration"] is None or cast("int", counts["duration"]) > 0)
                 or not (
                     counts["time_zone"] is None or is_a_time_zone(cast("str", counts["time_zone"]))
                 )

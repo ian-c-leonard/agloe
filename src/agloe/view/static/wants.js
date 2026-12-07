@@ -14,7 +14,7 @@
 
 import { amountOf } from "./money.js";
 import { listed, marksBy } from "./named.js";
-import { dateName } from "./times.js";
+import { dateName, span } from "./times.js";
 import { whoIsIn } from "./who.js";
 
 /**
@@ -49,7 +49,9 @@ function holdsOf(want, name, place, called) {
     return after(asks.join(" "));
   }
   if (want.at_most !== null) {
-    const options = want.at_most.times === 1 ? "1 OPTION that SATISFIES" : `${want.at_most.times} OPTIONs that SATISFY`;
+    let options = want.at_most.times === 1 ? "1 OPTION that SATISFIES" : `${want.at_most.times} OPTIONs that SATISFY`;
+    // A limit on the time spent says how long in all, as the report writes a length of time.
+    if (want.at_most.duration !== null) options = `${span(want.at_most.duration)} of OPTIONs that SATISFY`;
     const most = `take part in at most ${options} ${called(want.at_most.of)}${want.at_most.time_zone === null ? "" : ` on any one day, by the clocks of ${want.at_most.time_zone}`}`;
     const asks = [
       ...(want.musts.length ? [`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${most}.`] : []),

@@ -431,7 +431,7 @@ def works_by_trying_every_day(file: File) -> bool:
                 for limit in limits:
                     zone = limit.zone or "UTC"
                     each = [day_of(starts[index], zone) for index in range(len(fixed))]
-                    kept = kept and max(each.count(day) for day in each) <= limit.times
+                    kept = kept and max(each.count(day) for day in each) <= (limit.times or 0)
                 if kept:
                     return True
     return False
@@ -921,6 +921,7 @@ def test_the_page_is_sent_that_a_limit_is_for_each_day() -> None:
     assert holds(sent)
     assert sent["wants"][1]["at_most"] == {
         "times": 1,
+        "duration": None,
         "of": "dinner",
         "time_zone": "America/Chicago",
     }
