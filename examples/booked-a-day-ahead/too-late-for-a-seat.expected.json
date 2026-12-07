@@ -1,0 +1,48 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "boat-times",
+    "boat-needs-a-seat",
+    "boat-seats",
+    "only-these-seats",
+    "today",
+    "lock-boat"
+  ],
+  "now": {
+    "fact": "today",
+    "at": "2027-05-14T16:00:00-05:00[America/Chicago]"
+  },
+  "deadlines": [
+    {
+      "at": null,
+      "stated": {
+        "length": "PT24H",
+        "before": "start",
+        "of": "boat"
+      },
+      "moves": true,
+      "kind": "expiry",
+      "offer": "boat-seats",
+      "options": [
+        "boat"
+      ],
+      "places": 10,
+      "price": {
+        "amount": "25.00",
+        "currency": "USD"
+      }
+    }
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "boat",
+        "places": 10,
+        "booked": [],
+        "complete": "only-these-seats"
+      }
+    ]
+  }
+}

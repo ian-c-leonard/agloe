@@ -797,14 +797,16 @@ def test_every_example_lists_what_its_report_says() -> None:
         # the BOOKING or the OFFER that the report as JSON names for it.
         lines = text.split("\n")
         # The line over them is one of two that a report has, and no name can stand in for it.
-        # Those whose time nobody knows yet come after them, under a line of their own.
+        # Those whose time moves with the plan come after them, and then those whose time
+        # nobody knows yet, each under a line of their own.
         over_them = (
             "DEADLINEs after that time, earliest first:",
             "This FILE does not state the time now. So nobody knows which of its DEADLINEs have",
         )
+        moving = "DEADLINEs whose time moves with the plan: each plan gives it."
         unknown = "DEADLINEs whose time nobody knows yet, so nobody knows whether they have passed:"
         heads = [at for at, line in enumerate(lines) if line.startswith(over_them)][:1] + [
-            at for at, line in enumerate(lines) if line == unknown
+            at for at, line in enumerate(lines) if line in (moving, unknown)
         ]
         listed_lines: list[str] = []
         for at in heads:
@@ -818,7 +820,9 @@ def test_every_example_lists_what_its_report_says() -> None:
             for each in found.get("deadlines", [])
         ], name
         timed = [each for each in found.get("deadlines", []) if each["at"] is not None]
-        assert len(heads) == bool(timed) + (len(timed) < len(found.get("deadlines", []))), name
+        moves = [each for each in found.get("deadlines", []) if each.get("moves")]
+        rest = len(found.get("deadlines", [])) - len(timed) - len(moves)
+        assert len(heads) == bool(timed) + bool(moves) + bool(rest), name
         assert [item["records"] for item in groups.get("conflict", [])] == [
             [record] for record in found.get("conflict", [])
         ], name

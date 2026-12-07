@@ -301,6 +301,10 @@ class World:
     ``trip_loose`` says, of when the TRIP starts and of when it ends, that a time which moves
     with the plan sets no limit in a plan without the OPTION it counts from. Otherwise
     nothing is within the TRIP in such a plan.
+
+    ``moving_now`` is the time now by which an OFFER whose expiry moves with the plan is
+    judged. In a plan with the OPTION that the expiry counts from, the OFFER has expired where
+    it expires at that time or before it: ``timed_world`` closes it. None: none of them has.
     """
 
     terms: Mapping[str, Terms]
@@ -335,6 +339,7 @@ class World:
     offered: frozenset[tuple[str, str]] = frozenset()
     outside: bool = False
     trip_loose: tuple[bool, bool] = (False, False)
+    moving_now: int | None = None
 
 
 @dataclass(frozen=True)
@@ -1298,6 +1303,79 @@ def _world(
         # outside it.
         any(not well(_TRIP_BOUND[type(each)]) for each in file.trip_not_known()),
         (well(_TRIP_BOUND[TripStart]), well(_TRIP_BOUND[TripEnd])),
+        # An OFFER whose expiry moves with the plan has expired, in a plan, where the time now
+        # has come. Where the FILE states no time now, nobody knows that, as for an OFFER whose
+        # expiry nobody knows yet: nothing says that it has expired.
+        None if (now := file.now()) is None else now.at,
+    )
+
+
+def timed_world(file: File, world: World, itinerary: Itinerary) -> World:
+    """This world as an ITINERARY times it.
+
+    An OFFER whose expiry moves with the plan expires so long after the start of an OPTION.
+    Where the ITINERARY has that OPTION, and the OFFER expires by the time now there, it has
+    expired, and the world has it closed. Where the ITINERARY does not have the OPTION,
+    nobody knows when the OFFER expires, and nothing says that it has expired.
+    """
+    if world.moving_now is None or not file.moving_offers:
+        return world
+    starts = {step.option: step.start for step in itinerary if step.option is not None}
+    gone = frozenset(
+        offer.id
+        for offer in file.moving_offers
+        if offer.id not in world.closed
+        and (moves := offer.expires_moves) is not None
+        and moves[0] in starts
+        and starts[moves[0]] + moves[1] <= world.moving_now
+    )
+    return with_closed(file, world, gone) if gone else world
+
+
+def kept_open(file: File, world: World) -> list[tuple[str, str, int]]:
+    """Each OFFER whose expiry moves with the plan, and that can be open in this world.
+
+    With each come the OPTION that its expiry counts from, and the earliest start of that
+    OPTION at which the OFFER has not expired by the time now: in a plan with the OPTION, a
+    place of it can be bought only where the OPTION starts that late. They are in the FILE's
+    order.
+    """
+    now = world.moving_now
+    if now is None:
+        return []
+    return [
+        (offer.id, counts[0], now - counts[1] + 1)
+        for offer in file.moving_offers
+        if (counts := offer.expires_moves) is not None and offer.id not in world.closed
+    ]
+
+
+def with_closed(file: File, world: World, gone: Set[str]) -> World:
+    """The same world with these OFFERs closed as well: nobody takes a place of one.
+
+    Their places are not counted, nobody can pay for one, and an OBJECT that only a place of
+    an OFFER could cover, and that only these OFFERs covered, has nothing to cover it.
+    """
+    closed = world.closed | gone
+    lost: dict[str, int] = {}
+    for fact in file.facts:
+        if isinstance(fact, Offer) and fact.id in gone and fact.id not in world.closed:
+            for option in dict.fromkeys(fact.options):
+                if not fact.objects:
+                    lost[option] = lost.get(option, 0) + fact.places * fact.holds
+    places = {option: max(count - lost.get(option, 0), 0) for option, count in world.places.items()}
+    still = {
+        pair
+        for pair in world.offered
+        if any(offer.id not in closed for offer in file.offers_for(*pair))
+    }
+    return replace(
+        world,
+        closed=closed,
+        places=places,
+        payable=frozenset(pair for pair in world.payable if pair[0] not in gone),
+        offered=frozenset(still),
+        uncovered=world.uncovered | (world.offered - still),
     )
 
 
@@ -1337,10 +1415,14 @@ def broken(file: File, world: World, itinerary: Itinerary) -> list[Broken]:
     the steps that start at one instant, whatever time they take, and that order is part of
     the plan. So the steps are checked in the order the ITINERARY lists them, and in no
     other: the result is that of ``broken_as_listed``.
+
+    An OFFER whose expiry moves with the plan is open or not as the ITINERARY times it: see
+    ``timed_world``.
     """
     if file.objects:
         return broken_as_listed(file, world, itinerary)
     _well_formed(file, itinerary)
+    world = timed_world(file, world, itinerary)
     fewest: list[Broken] | None = None
     for order in _in_each_order(itinerary):
         found = _in_this_order(file, world, itinerary, order)
@@ -1355,9 +1437,11 @@ def broken_as_listed(file: File, world: World, itinerary: Itinerary) -> list[Bro
     """The CONSTRAINTs this ITINERARY does not meet with its steps in the order it lists them.
 
     This says what one particular plan breaks. ``broken`` may put steps that share an instant
-    in another order, and that would describe a different plan.
+    in another order, and that would describe a different plan. An OFFER whose expiry moves
+    with the plan is open or not as the ITINERARY times it, as for ``broken``.
     """
     _well_formed(file, itinerary)
+    world = timed_world(file, world, itinerary)
     placed = list(enumerate(itinerary))
     found, taking, together = _objects(file, world, placed)
     return [
@@ -1965,6 +2049,7 @@ def places_taken(
     file: File, world: World, itinerary: Itinerary
 ) -> tuple[dict[str, dict[str, bool]], dict[str, frozenset[frozenset[str]]]]:
     """What ``taking_a_place`` and ``taken_together`` give, from one walk through the plan."""
+    world = timed_world(file, world, itinerary)
     order = {thing.id: number for number, thing in enumerate(file.objects)}
     _, followed, together = _objects(file, world, list(enumerate(itinerary)))
     _, moved = _where_a_transfer_brings_it(file, world, itinerary)
@@ -2206,6 +2291,7 @@ def spent_paying(
 def spent(file: File, world: World, itinerary: Itinerary) -> Spent:
     """What an ITINERARY that works in this world spends in the scope of each WANT to spend
     less, with the way to pay that the fixed rule gives it."""
+    world = timed_world(file, world, itinerary)
     taking_part = {step.option: step.persons for step in itinerary if step.option is not None}
     taking, together = places_taken(file, world, itinerary)
     paying = shared_way_to_pay(file, world, taking_part, taking, together)
@@ -6837,6 +6923,16 @@ def _timings(
         if closes is not None and None not in latest_starts:
             no_later[node] = min(closes, no_later.get(node, closes))
 
+    # An OFFER whose expiry moves with the plan can be bought only where the OPTION it counts
+    # from starts late enough that the time now comes before the OFFER expires. So the plan
+    # is timed as the rule times it, and then with that OPTION starting that late at the
+    # earliest, like a window: a choice for each such OFFER, in the FILE's order.
+    floors: list[tuple[int, int]] = []
+    for _, option, earliest in kept_open(file, world):
+        floor = (place_of[option], earliest)
+        if happens[place_of[option]] and floor not in floors:
+            floors.append(floor)
+
     ruled_out = [
         (node, spans)
         for node in range(listed, count)
@@ -6921,6 +7017,7 @@ def _timings(
             for moment in (fact.earliest, fact.latest)
         ),
         *(bound for bound in (counted_from, trip_ends) if bound is not None),
+        *(floor for _, floor in floors),
     ]
 
     known_days: dict[tuple[str | None, int], int] = {}
@@ -7077,7 +7174,7 @@ def _timings(
     as_timed: dict[int, _StepOrder] | None = None
     # A limit for each day can move an OPTION to another day, so the plain times need not be
     # the times of the plan.
-    one_way = not ruled_out and not windowed and not movable
+    one_way = not ruled_out and not windowed and not movable and not floors
     if not any_will_do and one_way and _asked_about(file, world, who, empty)[1]:
         plain = _times(count, [*gaps, *ties], fixed, not_before, no_later, counted_from)
         if plain is not None:
@@ -7145,14 +7242,21 @@ def _timings(
             return _times(count, [*gaps, *between(chosen)], fixed, *inside(chosen)) is not None
 
         # Every choice of a window for each such OPTION, in the FILE's order of OPTIONs with
-        # the last one changing first. With each, every choice of an opening for each WAY.
+        # the last one changing first. With each, every choice of whether each OFFER whose
+        # expiry moves with the plan holds its OPTION to start late enough, none first, and with
+        # each, every choice of an opening for each WAY.
         in_turn_they_fall = (
-            (chosen, choice)
+            (chosen, lifted, choice)
             for chosen in choices_of_windows([limits for _, limits in windowed], can_hold)
+            for lifted in product(*([None, floor] for floor in floors))
             for choice in product(*openings)
         )
-        for chosen, choice in in_turn_they_fall:
+        for chosen, lifted, choice in in_turn_they_fall:
             earliest, latest = inside(chosen)
+            for floor in lifted:
+                if floor is not None:
+                    node, at = floor
+                    earliest[node] = max(at, earliest.get(node, at))
             for (node, spans), opening in zip(ruled_out, choice, strict=True):
                 if opening is None:
                     continue

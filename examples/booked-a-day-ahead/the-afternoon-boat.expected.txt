@@ -1,0 +1,26 @@
+FEASIBLE, with a WARNING: this trip works, but not everything is booked yet.
+
+Friday 14 May 2027 (times in America/Chicago)
+  3:00 pm to 4:30 pm: River boat tour, Sam
+    ! Sam still has to buy a right to this, from boat-seats, for 25.00 USD from Sam's money.
+
+WARNING: not everything is booked yet. A line marked "!" that names an OFFER says who still has to buy a right. Only a BOOKING secures one.
+
+The plan relies on these FACTs and DECISIONs:
+  boat-times: River boat tour happens inside one of 3 windows: it starts no earlier than 10:00 am on Friday 14 May 2027 and no later than 10:00 am; or it starts no earlier than 3:00 pm on Friday 14 May 2027 and no later than 3:00 pm; or it starts no earlier than 10:00 am on Saturday 15 May 2027 and no later than 10:00 am
+  boat-length: River boat tour takes 1 h 30 min
+  boat-needs-a-seat: people need a right to take part in River boat tour
+  boat-seats: an OFFER has 10 places for River boat tour that can still be bought until 24 h before River boat tour starts, for 25.00 USD each
+  today: the time now is 2:00 pm on Thursday 13 May 2027
+  lock-boat: Sam takes part in River boat tour
+
+The money of this plan, by currency:
+  USD: 25.00 still to buy (boat-seats)
+
+This report uses 2:00 pm on Thursday 13 May 2027 as the time now (times in America/Chicago). The FACT today states it.
+
+DEADLINEs whose time moves with the plan: each plan gives it.
+  24 h before River boat tour starts: boat-seats, the OFFER for River boat tour, expires. The chance to buy up to 10 places at 25.00 USD each ends.
+
+Rights left to each OPTION that needs one:
+  River boat tour: 10 places on offer. The FILE says that there is no other right (only-these-seats).

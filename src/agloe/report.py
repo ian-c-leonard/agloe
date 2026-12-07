@@ -1984,9 +1984,15 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
             return f"  {when}: {_expiry_in_words(file, offer)}"
         return f"  {when}: {_opening_in_words(file, offer)}"
 
+    def moving(each: Deadline | Expiry | Opening) -> bool:
+        return not isinstance(each, Deadline) and _sale_moves(each, offers[each.offer])
+
     found = every_deadline(file)
     rows = [row(each) for each in found if each.at is not None]
-    unknown = [row(each) for each in found if each.at is None]
+    # The time of an OFFER that counts from an OPTION whose start each plan gives moves with
+    # the plan, and so does its DEADLINE.
+    moves = [row(each) for each in found if each.at is None and moving(each)]
+    unknown = [row(each) for each in found if each.at is None and not moving(each)]
     zone = f"(times in {file.zone})"
     if now is None:
         lines = ["", "This FILE does not state the time now."]
@@ -1996,7 +2002,7 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
                 f" first {zone}:"
             )
             lines += rows
-        elif unknown:
+        elif unknown or moves:
             lines[-1] += " So nobody knows which of its DEADLINEs have passed."
         else:
             lines[-1] += " Its terms have no DEADLINE."
@@ -2006,8 +2012,10 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
         stated = any(costs_now(file, kind) for kind in KINDS_OF_TERMS)
         if rows:
             lines += ["", "DEADLINEs after that time, earliest first:", *rows]
-        elif not unknown and (stated or file.dated_offers() or _going_on_sale(file)):
+        elif not unknown and not moves and (stated or file.dated_offers() or _going_on_sale(file)):
             lines += ["", "No DEADLINE comes after that time."]
+    if moves:
+        lines += ["", "DEADLINEs whose time moves with the plan: each plan gives it.", *moves]
     if unknown:
         lines += [
             "",
@@ -2294,9 +2302,19 @@ def _counted_time(
         return said
     if at is None and isinstance(record, TripStart | TripEnd) and record.moves is not None:
         return said
+    if at is None and isinstance(record, Offer) and _moves(record, counted):
+        return said
     if at is None or counted in _waits(file, record):
         return f"{said} (not known yet, since {why})"
     return f"{clock.moment(at)} ({said})"
+
+
+def _moves(offer: Offer, counted: Counted) -> bool:
+    """Whether this time of an OFFER, as the FILE counts it, moves with the plan: when it
+    expires, or when it goes on sale."""
+    if counted is offer.expires_counted and offer.expires_moves is not None:
+        return True
+    return counted is offer.opens_counted and offer.opens_moves is not None
 
 
 def counted_in_words(file: File, counted: Counted, record: str) -> tuple[str, str]:
@@ -2426,16 +2444,26 @@ def _terms_as_json(file: File) -> dict[str, object]:
     return out
 
 
+def _sale_moves(found: Expiry | Opening, offer: Offer) -> bool:
+    """Whether the time at which an OFFER expires or goes on sale moves with the plan."""
+    if isinstance(found, Expiry):
+        return found.at is None and offer.expires_moves is not None
+    return found.at is None and offer.opens_moves is not None
+
+
 def _sale_as_json(file: File, found: Expiry | Opening, offer: Offer) -> dict[str, object]:
     """When an OFFER expires or goes on sale, for the report as JSON: the OFFER, its places
     and its price.
 
     The price is None where the FILE states none. The time is None where nobody knows it
     yet, and ``stated`` gives it as the FILE states it, where it counts from another moment.
+    Where it moves with the plan, ``moves`` says so, and the time is None too: each plan
+    gives it.
     """
     return {
         "at": None if found.at is None else written(found.at, file.zone),
         **({} if found.counted is None else {"stated": _counted_as_json(found.counted)}),
+        **({"moves": True} if _sale_moves(found, offer) else {}),
         "kind": "expiry" if isinstance(found, Expiry) else "opening",
         "offer": offer.id,
         "options": _in_file_order(file, offer),

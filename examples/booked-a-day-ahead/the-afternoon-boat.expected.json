@@ -1,0 +1,89 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "boat",
+      "persons": [
+        "sam"
+      ],
+      "start": "2027-05-14T15:00:00-05:00[America/Chicago]",
+      "end": "2027-05-14T16:30:00-05:00[America/Chicago]",
+      "rights": {
+        "sam": "boat-seats"
+      }
+    }
+  ],
+  "relies_on": [
+    "boat-times",
+    "boat-length",
+    "boat-needs-a-seat",
+    "boat-seats",
+    "today",
+    "lock-boat"
+  ],
+  "robust": true,
+  "to_buy": [
+    {
+      "option": "boat",
+      "offer": "boat-seats",
+      "persons": [
+        "sam"
+      ],
+      "only_if_needed": false,
+      "price": {
+        "amount": "25.00",
+        "currency": "USD"
+      },
+      "budget": "sams-money"
+    }
+  ],
+  "money": {
+    "paid": [],
+    "not_stated": [],
+    "totals": [
+      {
+        "currency": "USD",
+        "paid": "0",
+        "to_buy": "25.00",
+        "to_buy_at_most_if_needed": "0"
+      }
+    ]
+  },
+  "now": {
+    "fact": "today",
+    "at": "2027-05-13T14:00:00-05:00[America/Chicago]"
+  },
+  "deadlines": [
+    {
+      "at": null,
+      "stated": {
+        "length": "PT24H",
+        "before": "start",
+        "of": "boat"
+      },
+      "moves": true,
+      "kind": "expiry",
+      "offer": "boat-seats",
+      "options": [
+        "boat"
+      ],
+      "places": 10,
+      "price": {
+        "amount": "25.00",
+        "currency": "USD"
+      }
+    }
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "boat",
+        "places": 10,
+        "booked": [],
+        "complete": "only-these-seats"
+      }
+    ]
+  }
+}
