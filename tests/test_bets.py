@@ -715,7 +715,7 @@ def looked_at(file: File) -> list[Looked]:
     assert plan is not None
     bought = [cover for cover in answers._covers(file, world, plan) if cover.to_buy]  # pyright: ignore[reportPrivateUsage]
     known = file.known_from(unknown.option, unknown.what)
-    assert known is not None
+    assert known is not None and known.at is not None
     expires = {each.id: each.expires for each in file.dated_offers()}
     by_then = [
         cover

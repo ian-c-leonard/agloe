@@ -762,7 +762,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "start_known_from": { "$ref": "#/$defs/time" },
+        "start_known_from": { "description": "A time, or a length of time before or after the start or the end of an OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "at": { "$ref": "#/$defs/time" },
         "source": { "$ref": "#/$defs/source" }
       }
@@ -776,7 +776,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "duration_known_from": { "$ref": "#/$defs/time" },
+        "duration_known_from": { "description": "A time, or a length of time before or after the start or the end of an OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "at": { "$ref": "#/$defs/time" },
         "source": { "$ref": "#/$defs/source" }
       }
@@ -790,7 +790,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "cutoff_known_from": { "$ref": "#/$defs/time" },
+        "cutoff_known_from": { "description": "A time, or a length of time before or after the start or the end of an OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "at": { "$ref": "#/$defs/time" },
         "source": { "$ref": "#/$defs/source" }
       }

@@ -2746,7 +2746,8 @@ def _bets(
     wait and take that place. It is asked first because it takes no search.
 
     Where a FACT says when the length can first be known, that is the time. Where none
-    does, the times are tried in order: the time the OFFER expires, and each later time at
+    does, or where the time it states counts from a moment that nobody knows yet, the times
+    are tried in order: the time the OFFER expires, and each later time at
     which an OFFER of the FILE expires. Between two of those times nothing changes. The
     first time at which the three things hold is given, and the place only might be a BET.
 
@@ -2770,7 +2771,8 @@ def _bets(
         return ()
     expires = {offer.id: offer.expires for offer in dated}
     times = sorted({offer.expires for offer in dated if offer.expires is not None})
-    known = file.known_from(unknown.option, unknown.what)
+    said = file.known_from(unknown.option, unknown.what)
+    known = None if said is None or said.at is None else (said.id, said.at)
     beyond = _beyond(file)
     bets: list[Bet] = []
     for cover in bought:
@@ -2778,7 +2780,7 @@ def _bets(
         if cover.person is None or closes is None:
             continue
         if known is not None:
-            moments = [known.at] if known.at >= closes else []
+            moments = [known[1]] if known[1] >= closes else []
         else:
             moments = [each for each in times if each >= closes]
         can_wait: dict[frozenset[tuple[str, str]], bool] = {}
@@ -2809,7 +2811,7 @@ def _bets(
                         cover.option,
                         cover.by,
                         closes,
-                        None if known is None else known.id,
+                        None if known is None else known[0],
                         moment,
                         over,
                         max(ends for offer in closed if (ends := offer.expires) is not None),

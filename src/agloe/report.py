@@ -863,22 +863,25 @@ def _missing_as_json(file: File, needed: Missing) -> dict[str, object]:
         ]
     out["at_most"] = None if needed.at_most is None else length_written(needed.at_most)
     if needed.bets:
-        out["bets"] = [_bet_as_json(file, bet) for bet in needed.bets]
+        out["bets"] = [_bet_as_json(file, needed.unknown, bet) for bet in needed.bets]
     return out
 
 
-def _bet_as_json(file: File, bet: Bet) -> dict[str, object]:
-    """One BET for the report as JSON.
+def _bet_as_json(file: File, unknown: Unknown, bet: Bet) -> dict[str, object]:
+    """One BET for the report as JSON, under the case with the limit of the length it is about.
 
     ``known_from`` is the FACT that says when the length can first be known. None: no FACT
-    says so, and the place only might be a BET. ``at`` is the time that the report looks
-    at: the time that FACT states, or the earliest time at which the place is a BET if the
-    length can first be known then. ``before`` is the time before which the PERSON has to
-    buy a place for the OPTION then. ``clashes_with`` is None where the PERSON cannot take
-    part in the OPTION at all. ``bought_by_then`` holds the places that the clash is worked
-    out with, each as the plan pays it: the BUDGET is None for a place at no cost.
-    ``if_a_right_is_needed`` is true where nobody knows whether the OPTION needs
-    a right: the place has to be bought only if it does. ``since`` is the time that the BET
+    says so, or the time it states counts from a moment that nobody knows yet, and the place
+    only might be a BET. Then ``known_from_fact`` names such a FACT. Where the FACT counts
+    the time from another moment, ``known_from_stated`` gives it as the FILE states it.
+    ``at`` is the time that the report looks at: the time that FACT states, or the earliest
+    time at which the place is a BET if the length can first be known then. ``before`` is
+    the time before which the PERSON has to buy a place for the OPTION then.
+    ``clashes_with`` is None where the PERSON cannot take part in the OPTION at all.
+    ``bought_by_then`` holds the places that the clash is worked out with, each as the plan
+    pays it: the BUDGET is None for a place at no cost. ``if_a_right_is_needed`` is true
+    where nobody knows whether the OPTION needs a right: the place has to be bought only if
+    it does. ``since`` is the time that the BET
     holds from, in a FILE that states no time now. None: it holds whenever its case does.
     ``stake`` is None: nobody has said what is lost.
     """
@@ -909,7 +912,17 @@ def _bet_as_json(file: File, bet: Bet) -> dict[str, object]:
         "if_a_right_is_needed": file.needs_right(bet.option) is None,
         "since": None if bet.since is None else written(bet.since, file.zone),
         **_stake_as_json(file, bet),
+        **_known_from_as_json(file.known_from(unknown.option or "", unknown.what)),
     }
+
+
+def _known_from_as_json(said: KnownFrom | None) -> dict[str, object]:
+    """What a BET says as JSON of a FACT about when its length can first be known, beyond its
+    id: the FACT where nobody knows its time yet, and how it counts that time."""
+    if said is None or said.counted is None:
+        return {}
+    unknown = {"known_from_fact": said.id} if said.at is None else {}
+    return {**unknown, "known_from_stated": _counted_as_json(said.counted)}
 
 
 _ABOUT_AN_OBJECT = (
@@ -1629,9 +1642,12 @@ def _what_is_known(file: File, option: str, what: str) -> str:
 
 
 def _known_from(file: File, clock: Clock, said: KnownFrom) -> str:
-    """A FACT about the first time at which something about an OPTION can be known, in words."""
+    """A FACT about the first time at which something about an OPTION can be known, in words:
+    the time, and how the FILE states it where it counts from another moment, or that nobody
+    knows it yet."""
     what = _what_is_known(file, said.option, said.what)
-    return f"{what} can first be known at {clock.moment(said.at)}"
+    at = "" if said.at is None else "at "
+    return f"{what} can first be known {at}{as_stated(file, clock, said.at, said.counted, said)}"
 
 
 def _bets_of(report: Report) -> list[Bet]:
@@ -1654,19 +1670,25 @@ def _bet(file: File, clock: Clock, unknown: Unknown, bet: Bet) -> list[str]:
     # Where nobody knows whether the OPTION needs a right, the place is bought only if it does.
     if_needed = " if it needs a right" if file.needs_right(bet.option) is None else ""
     has_to = f"has to buy a place for it before {clock.moment(bet.before)} to keep that limit"
+    said = file.known_from(unknown.option or "", unknown.what)
     if bet.known is None:
+        # A FACT can say when, from a moment that nobody knows yet.
+        nobody = f"nobody has said when anybody can first know {length}"
+        if said is not None:
+            nobody = f"{said.id} says that {_known_from(file, clock, said)}"
         first = (
-            f"{place} might be a BET for {who}: nobody has said when anybody can first know"
-            f" {length}. If that is at {clock.moment(bet.at)}, it is one{if_needed}: with"
+            f"{place} might be a BET for {who}: {nobody}. If that is at"
+            f" {clock.moment(bet.at)}, it is one{if_needed}: with"
             f" nothing else found out, {who} then {has_to}. If the length can be known sooner,"
             " the report finds no BET."
         )
         lead = "In that case, if"
     else:
         then = " then" if if_needed else ""
+        stated = "" if said is None or said.counted is None else f" ({_said_of(file, said)})"
         first = (
             f"{place} is a BET for {who}{if_needed}: with nothing else found out, {who}{then}"
-            f" {has_to}, and {length} can first be known at {clock.moment(bet.at)}:"
+            f" {has_to}, and {length} can first be known at {clock.moment(bet.at)}{stated}:"
             f" {bet.known} states it."
         )
         lead = "If"
@@ -2110,7 +2132,11 @@ def _deadline_at(file: File, clock: Clock, found: Deadline, booking: Booking) ->
 
 
 def as_stated(
-    file: File, clock: Clock, at: int | None, counted: Counted | None, record: Booking | Offer
+    file: File,
+    clock: Clock,
+    at: int | None,
+    counted: Counted | None,
+    record: Booking | Offer | KnownFrom,
 ) -> str:
     """A time of a record in words: the moment, and how the FILE states it where it counts
     from another moment, or that nobody knows it yet."""
@@ -2129,7 +2155,7 @@ def term_starts(file: File, clock: Clock, term: Term, record: Booking | Offer) -
 
 
 def _counted_time(
-    file: File, clock: Clock, at: int | None, counted: Counted, record: Booking | Offer
+    file: File, clock: Clock, at: int | None, counted: Counted, record: Booking | Offer | KnownFrom
 ) -> str:
     """A time that the FILE states as a length of time before or after another moment.
 
@@ -2137,21 +2163,35 @@ def _counted_time(
     it is not, the words say that nobody knows the time yet, and why. A place of an OFFER is
     bought at a time of its own: the words say how long after.
     """
-    length = _offset_in_words(counted.days, counted.seconds)
-    side = "after" if counted.after else "before"
-    if counted.moment == "purchase":
-        if isinstance(record, Offer):
-            return f"{length} after it is bought"
-        said = f"{length} after {record.id} was made"
-        why = f"{record.id} does not say when it was made"
-    else:
-        name = _name(file, counted.option or "")
-        does = "starts" if counted.moment == "start" else "ends"
-        said = f"{length} {side} {name} {does}"
-        why = f"no FACT fixes when {name} {does}"
+    if counted.moment == "purchase" and isinstance(record, Offer):
+        if not counted.days and not counted.seconds:
+            return "when it is bought"
+        return f"{_offset_in_words(counted.days, counted.seconds)} after it is bought"
+    said, why = counted_in_words(file, counted, record.id)
     if at is None:
         return f"{said} (not known yet, since {why})"
     return f"{clock.moment(at)} ({said})"
+
+
+def counted_in_words(file: File, counted: Counted, record: str) -> tuple[str, str]:
+    """How the FILE states a time that counts from another moment, in words, and what fixes
+    that moment: "2 days before Night at the hotel starts", and "no FACT fixes when Night at
+    the hotel starts". ``record`` is the BOOKING whose purchase it can count from. A length of
+    nothing is the moment itself: "when Night at the hotel starts"."""
+    length = _offset_in_words(counted.days, counted.seconds)
+    at = "when" if not counted.days and not counted.seconds else None
+    if counted.moment == "purchase":
+        said = f"{at or f'{length} after'} {record} was made"
+        return said, f"{record} does not say when it was made"
+    side = "after" if counted.after else "before"
+    name = _name(file, counted.option or "")
+    does = "starts" if counted.moment == "start" else "ends"
+    return f"{at or f'{length} {side}'} {name} {does}", f"no FACT fixes when {name} {does}"
+
+
+def _said_of(file: File, said: KnownFrom) -> str:
+    """How a FACT about when something can first be known counts that time, in words."""
+    return counted_in_words(file, said.counted, said.id)[0] if said.counted else ""
 
 
 def _offset_in_words(days: int, seconds: int) -> str:

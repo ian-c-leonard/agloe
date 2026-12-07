@@ -51,12 +51,15 @@ const KNOWN = { start: "When it starts", duration: "How long it takes", cutoff: 
 
 /**
  * When something about an OPTION can first be known, where a FACT states that time: nobody
- * can find it out before. It follows what the FILE says of the same thing, after a space,
- * and is nothing where no FACT says so.
+ * can find it out before. Where the FACT counts that time from another moment, it says how,
+ * and where nobody knows that moment yet, it says so. It follows what the FILE says of the
+ * same thing, after a space, and is nothing where no FACT says so.
  */
 function knownOf(option, what) {
   const at = option.known_from[what];
-  return at === null ? "" : ` ${KNOWN[what]} can first be known at ${clock(at)} on ${dateName(at.at)}.`;
+  const counted = option.known_counted[what];
+  if (at === null) return counted === null ? "" : ` ${KNOWN[what]} can first be known ${counted}, and nobody knows yet when that is.`;
+  return ` ${KNOWN[what]} can first be known at ${clock(at)} on ${dateName(at.at)}${counted === null ? "" : ` (${counted})`}.`;
 }
 
 /** How early people must be there, as far as the FILE says. */
