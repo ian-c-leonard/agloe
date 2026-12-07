@@ -2622,7 +2622,7 @@ def _beyond(file: File) -> int:
     fixed += [fact.at for fact in file.facts if isinstance(fact, End)]
     given = [file.start_given(option.id) for option in file.options]
     fixed += [start.at for start in given if start is not None and start.at is not None]
-    fixed += [bound.at for bound in (file.trip_start(), file.trip_end()) if bound is not None]
+    fixed += [bound for bound in (file.trip_opens(), file.trip_closes()) if bound is not None]
     for fact in file.facts:
         if isinstance(fact, Complete):
             fixed += [fact.earliest - 1, fact.latest + 1]

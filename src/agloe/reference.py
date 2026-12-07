@@ -51,6 +51,8 @@ from agloe.file import (
     Satisfies,
     Spends,
     StartsFrom,
+    TripEnd,
+    TripStart,
     Unwritable,
     Want,
     Window,
@@ -288,6 +290,9 @@ class World:
     does with the OBJECT, and this world does not say either. That is so in the best case,
     for an OBJECT that another transfer brings: nothing follows it there, so ``does`` has
     no entry for the pair. The OPTION then does what suits a plan.
+
+    ``outside`` says that nothing is within the TRIP: nobody knows yet when it starts or
+    when it ends, and that turns out badly. Where it turns out well, nothing limits it.
     """
 
     terms: Mapping[str, Terms]
@@ -320,6 +325,7 @@ class World:
     uncovered: frozenset[tuple[str, str]] = frozenset()
     undecided: frozenset[tuple[str, str]] = frozenset()
     offered: frozenset[tuple[str, str]] = frozenset()
+    outside: bool = False
 
 
 @dataclass(frozen=True)
@@ -502,8 +508,12 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
     for thing in file.objects_asked_for():
         if file.transfers_complete(thing.id) is None:
             out.append(Unknown("another transfer", about=thing.id))
+    out += [_TRIP_BOUND[type(each)] for each in file.trip_not_known()]
     return tuple(out)
 
+
+# When the TRIP starts and when it ends, where nobody knows them yet.
+_TRIP_BOUND = {TripStart: Unknown("trip start"), TripEnd: Unknown("trip end")}
 
 # How what an OPTION does with an OBJECT can help.
 _ACTIONS = (
@@ -1265,6 +1275,9 @@ def _world(
         frozenset(uncovered),
         frozenset(undecided),
         frozenset(offered),
+        # Where nobody knows yet when the TRIP starts or ends, the worst case has every step
+        # outside it.
+        any(not well(_TRIP_BOUND[type(each)]) for each in file.trip_not_known()),
     )
 
 
@@ -1386,7 +1399,7 @@ def _each_alone(
         *_times_of_day(file, world, taking_part, starts, ends),
         *_must_nots(file, world, taking_part),
         *_requirements(file, world, taking_part),
-        *_within(file, itinerary),
+        *_within(file, world, itinerary),
         *_rights(file, world, taking_part, [*taking, *more], together),
         *moved,
     ]
@@ -3454,20 +3467,24 @@ def _number_of(taken: Sequence[tuple[Offer, list[str], list[bool]]], index: int)
     return sum(each.id == offer for each, _, _ in taken[: index + 1])
 
 
-def _within(file: File, itinerary: Itinerary) -> list[Broken]:
+def _within(file: File, world: World, itinerary: Itinerary) -> list[Broken]:
     """Everything happens within the TRIP: nothing starts before it starts or ends after it ends.
 
     A step with no end that anybody knows is not over when the TRIP ends. ``late`` is how long
-    before the start of the TRIP a step starts, or how long after its end the step ends.
+    before the start of the TRIP a step starts, or how long after its end the step ends. In a
+    world in which nothing is within the TRIP, every step is outside it, by no known time.
     """
-    opens, closes = file.trip_start(), file.trip_end()
+    opens, closes = file.trip_opens(), file.trip_closes()
     out: list[Broken] = []
     for placed in enumerate(itinerary):
         step = placed[1]
-        if opens is not None and step.start < opens.at:
-            out.append(_at(Constraint.WITHIN, placed, step.persons, opens.at - step.start))
-        if closes is not None and (step.end is None or step.end > closes.at):
-            late = None if step.end is None else step.end - closes.at
+        if world.outside:
+            out.append(_at(Constraint.WITHIN, placed, step.persons, None))
+            continue
+        if opens is not None and step.start < opens:
+            out.append(_at(Constraint.WITHIN, placed, step.persons, opens - step.start))
+        if closes is not None and (step.end is None or step.end > closes):
+            late = None if step.end is None else step.end - closes
             out.append(_at(Constraint.WITHIN, placed, step.persons, late))
     return out
 
@@ -6151,9 +6168,7 @@ class Routes:
         key = (here, there, first, then)
         if key not in self._at_the_ends:
             file, world = self._file, self._world
-            opens, closes = file.trip_start(), file.trip_end()
-            leaves = None if opens is None else opens.at
-            there_by = None if closes is None else closes.at
+            leaves, there_by = file.trip_opens(), file.trip_closes()
             if first is not None:
                 leaves = _over(world.terms[file.options[first].id])
             if then is not None:
@@ -6668,18 +6683,17 @@ def _timings(
     # The limits on each start that fix no start themselves. No step starts before the TRIP
     # starts, and a step with a known length starts early enough to be over when the TRIP ends.
     # An OPTION that does not happen is no step, and has no limit.
-    trip_starts, trip_ends = file.trip_start(), file.trip_end()
-    counted_from = None if trip_starts is None else trip_starts.at
+    counted_from, trip_ends = file.trip_opens(), file.trip_closes()
     not_before: dict[int, int] = {}
     no_later: dict[int, int] = {}
     for node in range(count):
         if node < listed and not happens[node]:
             continue
         lasts = takes(node)
-        if trip_starts is not None:
-            not_before[node] = trip_starts.at
+        if counted_from is not None:
+            not_before[node] = counted_from
         if trip_ends is not None and lasts is not None:
-            no_later[node] = trip_ends.at - lasts
+            no_later[node] = trip_ends - lasts
     # Each OPTION that happens and has windows is timed inside one of them. A window is a
     # limit on when the OPTION starts, like an opening, and it fixes no start either. Its
     # latest end limits the start by how long the OPTION takes. A window with a latest end
@@ -6787,7 +6801,7 @@ def _timings(
             if isinstance(fact, Complete)
             for moment in (fact.earliest, fact.latest)
         ),
-        *(bound.at for bound in (trip_starts, trip_ends) if bound is not None),
+        *(bound for bound in (counted_from, trip_ends) if bound is not None),
     ]
 
     known_days: dict[tuple[str | None, int], int] = {}

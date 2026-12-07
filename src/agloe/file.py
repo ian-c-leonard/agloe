@@ -591,18 +591,27 @@ class CompleteFor:
 
 @dataclass(frozen=True)
 class TripStart:
-    """A DECISION: when the TRIP starts. Nothing in an ITINERARY starts before this time."""
+    """A DECISION: when the TRIP starts. Nothing in an ITINERARY starts before this time.
+
+    ``counted`` is the time as the FILE counts it from another moment, where it does. ``at``
+    is None where the FILE does not fix that moment: nobody knows the time yet.
+    """
 
     id: str
-    at: int
+    at: int | None
+    counted: Counted | None = None
 
 
 @dataclass(frozen=True)
 class TripEnd:
-    """A DECISION: when the TRIP ends. Nothing in an ITINERARY ends after this time."""
+    """A DECISION: when the TRIP ends. Nothing in an ITINERARY ends after this time.
+
+    ``counted`` and ``at`` are as for ``TripStart``.
+    """
 
     id: str
-    at: int
+    at: int | None
+    counted: Counted | None = None
 
 
 @dataclass(frozen=True)
@@ -1524,6 +1533,25 @@ class File:
         """The DECISION about when the TRIP ends, if the FILE holds one."""
         return next((each for each in self.decisions if isinstance(each, TripEnd)), None)
 
+    def trip_opens(self) -> int | None:
+        """When the TRIP starts, or None where no DECISION says so or nobody knows it yet."""
+        found = self.trip_start()
+        return None if found is None else found.at
+
+    def trip_closes(self) -> int | None:
+        """When the TRIP ends, or None where no DECISION says so or nobody knows it yet."""
+        found = self.trip_end()
+        return None if found is None else found.at
+
+    def trip_not_known(self) -> tuple[TripStart | TripEnd, ...]:
+        """The DECISIONs about when the TRIP starts and ends whose time nobody knows yet: they
+        count it from a moment that the FILE does not fix."""
+        return tuple(
+            each
+            for each in (self.trip_start(), self.trip_end())
+            if each is not None and each.at is None
+        )
+
     def starts_from(self, person: str) -> StartsFrom | None:
         """The FACT about where this PERSON starts from, if the FILE states one."""
         return self._starts.get(person)
@@ -2216,9 +2244,16 @@ def _days_of(file: File, each: EachDay) -> Days:
     ends no later than it ends, follow one another. The first of them is within two days of
     the date on which the TRIP starts, and the last within three days of the date on which
     it ends. Of those, the WANT's days are the ones from the first day that it names, and up
-    to the last.
+    to the last. Where nobody knows yet when the TRIP starts, they are from the first day
+    that the WANT names, and where nobody knows when it ends, up to its last.
     """
-    starts, ends = file.trip_start(), file.trip_end()
+    starts, ends = file.trip_opens(), file.trip_closes()
+    if starts is None and file.trip_start() is not None and each.first is not None:
+        starts = _stretch_or_none(each, each.first)
+        starts = None if starts is None else starts[0]
+    if ends is None and file.trip_end() is not None and each.last is not None:
+        ends = _stretch_or_none(each, each.last)
+        ends = None if ends is None else ends[1]
     if starts is None or ends is None:
         return Days(0, 0, {})
 
@@ -2228,12 +2263,12 @@ def _days_of(file: File, each: EachDay) -> Days:
         except Unwritable:
             return day_of(moment, "UTC")
 
-    begins, closes = near(starts.at), near(ends.at)
+    begins, closes = near(starts), near(ends)
     first = next(
         (
             day
             for day in range(begins - 2, begins + 3)
-            if (found := _stretch_or_none(each, day)) is not None and found[0] >= starts.at
+            if (found := _stretch_or_none(each, day)) is not None and found[0] >= starts
         ),
         None,
     )
@@ -2241,7 +2276,7 @@ def _days_of(file: File, each: EachDay) -> Days:
         (
             day
             for day in range(closes + 1, closes - 4, -1)
-            if (found := _stretch_or_none(each, day)) is not None and found[1] <= ends.at
+            if (found := _stretch_or_none(each, day)) is not None and found[1] <= ends
         ),
         None,
     )
@@ -2254,7 +2289,7 @@ def _days_of(file: File, each: EachDay) -> Days:
         return Days(0, 0, {})
     on: dict[str, int] = {}
     for option in file.options:
-        day = _counts_on(file, each, option.id, starts.at, ends.at)
+        day = _counts_on(file, each, option.id, starts, ends)
         if day is not None and first <= day <= last:
             on[option.id] = day
     return Days(first, last - first + 1, on)
@@ -3374,7 +3409,8 @@ def load(document: object) -> File:
     way_ids = {way.id for way in ways}
 
     wants: list[Want] = []
-    each_day_at: list[str] = []  # where each WANT for each day is
+    # Where each WANT for each day is, and whether it names its first day and its last day.
+    each_day_at: list[tuple[str, bool, bool]] = []
     # Every entry of each holder, by the WANT and the PERSON, in the order in which they were
     # stated: when, and the entry's place among the holders.
     entries_of: dict[tuple[str, str], list[tuple[tuple[int, int], int | str]]] = {}
@@ -3498,7 +3534,7 @@ def load(document: object) -> File:
                 )
             else:
                 problems.append(f"{where}: {zone} is not a time zone in the time-zone database")
-            each_day_at.append(where)
+            each_day_at.append((where, bounds[0] is not None, bounds[1] is not None))
         wants.append(
             Want(
                 want["id"],
@@ -4263,15 +4299,21 @@ def load(document: object) -> File:
             decided(Choice(decision["id"], person, *sides))
             continue
         if "trip_starts_at" in decision:
-            kind, at = TripStart, when(where, decision["trip_starts_at"], counts=holds)
+            kind, key, stated_at = TripStart, "trip_starts_at", decision["trip_starts_at"]
         else:
-            kind, at = TripEnd, when(where, decision["trip_ends_at"], counts=holds)
+            kind, key, stated_at = TripEnd, "trip_ends_at", decision["trip_ends_at"]
         if holds and ("the TRIP", kind) in stated:
             problems.append(f"{where}: another DECISION already states this about the TRIP")
         if holds:
             stated.add(("the TRIP", kind))
-        if at is not None:
-            decided(kind(decision["id"], at))
+        if isinstance(stated_at, str):
+            at = when(where, stated_at, counts=holds)
+            if at is not None:
+                decided(kind(decision["id"], at))
+        else:
+            # Worked out once every FACT is read, where the FILE fixes the moment.
+            records_at[decision["id"]] = where
+            decided(kind(decision["id"], None, counted_stated(f"{where}/{key}", stated_at)))
 
     # The rankings and the choices that hold, in the order in which they were made. What each
     # PERSON has said since a DECISION went ahead without their input: their rankings and
@@ -4289,18 +4331,53 @@ def load(document: object) -> File:
         for each in going_ahead
     ]
     facts, untimed, tied = _with_counted_times(facts, clock_of, terms_at, records_at, problems)
-    starts = next((each.at for each in decisions if isinstance(each, TripStart)), None)
-    ends = next((each.at for each in decisions if isinstance(each, TripEnd)), None)
-    if starts is not None and ends is not None and ends < starts:
+    # When the TRIP starts and ends, where a DECISION counts it from a moment that the FILE fixes.
+    moment = _moments(facts, clock_of)
+
+    def bound[T: TripStart | TripEnd](made: T) -> T:
+        found = None if made.counted is None else moment(made.counted, made)
+        if made.counted is None or found is None:
+            return made
+        try:
+            return replace(made, at=made.counted.counted_from(*found))
+        except Unwritable:
+            problems.append(f"{records_at[made.id]}: it is outside the years 0001 to 9999")
+            return made
+
+    decisions = [
+        bound(each) if isinstance(each, (TripStart, TripEnd)) else each for each in decisions
+    ]
+    undone = {
+        key: replace(each, decision=bound(each.decision))
+        if isinstance(each.decision, (TripStart, TripEnd))
+        else each
+        for key, each in undone.items()
+    }
+    starts = next((each for each in decisions if isinstance(each, TripStart)), None)
+    ends = next((each for each in decisions if isinstance(each, TripEnd)), None)
+    if (
+        starts is not None
+        and ends is not None
+        and _comes_before((ends.at, ends.counted), (starts.at, starts.counted))
+    ):
         problems.append("/decisions: the TRIP ends before it starts")
-    # A WANT for each day counts the days whose stretch lies within the TRIP.
-    for where in each_day_at:
-        missing = [what for what, at in (("starts", starts), ("ends", ends)) if at is None]
+    # A WANT for each day counts the days whose stretch lies within the TRIP, or those that it
+    # names where nobody knows yet when the TRIP starts or ends.
+    for where, *named in each_day_at:
+        missing = [what for what, said in (("starts", starts), ("ends", ends)) if said is None]
         if missing:
             problems.append(
                 f"{where}: a WANT for each day needs to know when the TRIP {' and '.join(missing)}:"
                 " no DECISION says so"
             )
+        for what, said, names in (("starts", starts, named[0]), ("ends", ends, named[1])):
+            if said is not None and said.at is None and not names:
+                day = "first" if what == "starts" else "last"
+                problems.append(
+                    f"{where}: a WANT for each day needs to know when the TRIP {what}, and nobody"
+                    f" knows it yet: {records_at[said.id]} counts it from a moment that the FILE"
+                    f" does not fix. Name the WANT's {day} day, or fix that moment"
+                )
     if problems:
         raise FileError(problems)
     zone = next(iter([*zones, *clocks]), "UTC")

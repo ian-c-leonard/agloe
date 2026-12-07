@@ -246,8 +246,11 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
   const undone = trip.undone
     .flatMap((each) => [["starts", each.starts], ["ends", each.ends]].filter(([, at]) => at !== null).map(([word, at]) => ` A DECISION that the TRIP ${word} at ${at} is undone.${whyOf(each)}`))
     .join("");
+  // A DECISION about when the TRIP starts or ends whose time nobody knows yet has no line
+  // either: the calendar says it in words, as the report words it.
+  const unknown = trip.trip_not_known.map((each) => ` ${each.record} says that ${each.says}.`).join("");
   const drawn = windows.some((window) => window.parts.length) ? " A shaded band in a PERSON's column marks each window in which an OPTION that a LOCK names, and that has no fixed start, can happen." : "";
-  const says = saysOf(trip, steps.length - untimed.length, steps.some((step) => step.parts.length > 0 && step.late !== null)) + drawn + now + undone + rulesOut(ruled.size, marked.size) + warns + asks;
+  const says = saysOf(trip, steps.length - untimed.length, steps.some((step) => step.parts.length > 0 && step.late !== null)) + drawn + now + undone + unknown + rulesOut(ruled.size, marked.size) + warns + asks;
   if (!trip.days.length) return { ...none, says, zone: trip.zone, itinerary: trip.itinerary, clash: marked.size > 0, asked, persons: trip.persons, untimed };
 
   // ---- the hours that every day shows: from the earliest start of a step on any day to the

@@ -597,14 +597,14 @@ class CompleteTransfers(TypedDict):
 
 class TripStart(TypedDict):
     id: Id
-    trip_starts_at: Time
+    trip_starts_at: Time | CountedTime
     by: Id
     at: Time
 
 
 class TripEnd(TypedDict):
     id: Id
-    trip_ends_at: Time
+    trip_ends_at: Time | CountedTime
     by: Id
     at: Time
 
