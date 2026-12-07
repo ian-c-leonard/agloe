@@ -203,6 +203,8 @@ def test_a_want_for_each_day_says_its_stretch_of_each_day() -> None:
         "from": "15:00",
         "until": "06:00",
         "time_zone": "America/Chicago",
+        "first_day": None,
+        "last_day": None,
     }
     # A stretch that ends later on the clock than it starts ends on the same day.
     sent["wants"][0]["each_day"].update({"from": "17:00", "until": "22:00"})
@@ -210,6 +212,26 @@ def test_a_want_for_each_day_says_its_stretch_of_each_day() -> None:
     assert shown["wants"][0]["holds"].startswith(
         "For each day: an OPTION counts on the day whose stretch, from 17:00 until 22:00 by"
     )
+
+
+def test_a_want_for_each_day_says_the_days_that_it_names() -> None:
+    """Jo would like a bed in the city on Friday and Saturday night."""
+    bed = wants_of("a-bed-each-night/the-first-two-nights")["wants"][0]
+    assert bed["holds"].startswith(
+        "For each day from Friday 14 May 2027 up to Saturday 15 May 2027: an OPTION counts on"
+    )
+    sent = drawn(EXAMPLES / "a-bed-each-night" / "the-first-two-nights.json")
+    assert (
+        sent["wants"][0]["each_day"]["first_day"],
+        sent["wants"][0]["each_day"]["last_day"],
+    ) == (
+        "2027-05-14",
+        "2027-05-15",
+    )
+    # A WANT can name its first day alone.
+    sent["wants"][0]["each_day"]["last_day"] = None
+    (shown,) = all_wants([sent])
+    assert shown["wants"][0]["holds"].startswith("For each day from Friday 14 May 2027: an")
 
 
 def test_a_want_says_whether_its_options_are_all_that_satisfy_it() -> None:
@@ -383,4 +405,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 37
+    assert with_wants == 38

@@ -1,0 +1,39 @@
+Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
+
+The question that could change a SCORE the most: whether The night boat to the island SATISFIES a bed each night in the city at 10. The best SCORE could rise by up to 50.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Jo: 50
+  in all: 50
+
+Days on which this plan is not known to deliver a WANT for each day that somebody likes:
+  Jo, a bed each night in the city, by up to 50: Saturday 15 May 2027
+
+The best SCORE of a plan that works, under the middle weights: 50. What nobody has said yet could raise it, in any plan that works:
+  by up to 50, if The night boat to the island SATISFIES a bed each night in the city at 10
+
+Ranked 2nd: another plan can have a higher total, by 50 at most.
+  nobody takes part in any OPTION
+  SCOREs: Jo 0; in all 0
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Friday 14 May 2027 (times in America/Chicago)
+  3:00 pm to 12:00 am on 15 May: Friday night at the inn, Jo
+
+The plan relies on these FACTs and DECISIONs:
+  inn-when: Friday night at the inn starts no earlier than 3:00 pm on Friday 14 May 2027 and no later than 11:00 pm
+  inn-length: Friday night at the inn takes 9 h
+  inn-arrival: nobody has to be at the city before Friday night at the inn starts
+  inn-is-booked-by-phone: nobody needs a right to take part in Friday night at the inn
+  inn-has-a-bed: Friday night at the inn SATISFIES a bed each night in the city, 10 out of 10
+  trip-start: the TRIP starts at 12:00 pm on Friday 14 May 2027
+  trip-end: the TRIP ends at 2:00 pm on Monday 17 May 2027
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a bed each night in the city: Friday night at the inn; perhaps The night boat to the island, which nobody has said about. Nobody has said that these are all.
+
+Ways left to travel straight from one PLACE to another:
+  From the city to the island: The night boat to the island. Nobody has said that these are all.

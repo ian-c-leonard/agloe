@@ -149,6 +149,9 @@ class Holder(TypedDict):
     degree: Literal[10, "like", 0, "dislike", -10]
 
 
+type Date = str
+
+
 type Clock = str
 
 
@@ -646,6 +649,8 @@ EachDay = TypedDict(
         "from": Clock,
         "until": Clock,
         "time_zone": str,
+        "first_day": NotRequired[Date],
+        "last_day": NotRequired[Date],
     },
 )
 

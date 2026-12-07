@@ -262,7 +262,13 @@ _SPENDS: _Shape = {
 _LIMIT: _Shape = {"times": int, "of": str, "time_zone": (str, _NONE)}
 # The stretch of each day of a WANT for each day: from a time on the clock until another, by
 # the clocks of a time zone.
-_EACH_DAY: _Shape = {"from": str, "until": str, "time_zone": str}
+_EACH_DAY: _Shape = {
+    "from": str,
+    "until": str,
+    "time_zone": str,
+    "first_day": (str, _NONE),
+    "last_day": (str, _NONE),
+}
 _CLOCK = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
 _MOST_TIMES = 999_999_999  # the most times that the format takes for a limit
 _DELIVERY: _Shape = {"option": str, "name": str, "degree": int, "record": str}
@@ -783,6 +789,14 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                     "from": _clock(want.each_day.starts),
                     "until": _clock(want.each_day.ends),
                     "time_zone": want.each_day.zone,
+                    # The first and the last of its days, as dates, where the WANT names them.
+                    **{
+                        end: None if day is None else date.fromordinal(day).isoformat()
+                        for end, day in (
+                            ("first_day", want.each_day.first),
+                            ("last_day", want.each_day.last),
+                        )
+                    },
                 },
                 "complete": None if complete is None else complete.id,
                 "options": [
@@ -2357,6 +2371,10 @@ def _are_wants(
                 or not _CLOCK.fullmatch(cast("str", parts["from"]))
                 or not _CLOCK.fullmatch(cast("str", parts["until"]))
                 or not is_a_time_zone(cast("str", parts["time_zone"]))
+                or not all(
+                    parts[end] is None or _is_a_date(parts[end])
+                    for end in ("first_day", "last_day")
+                )
                 or whole
                 or said["musts"]
                 or said["must_nots"]

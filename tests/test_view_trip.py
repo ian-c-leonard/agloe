@@ -2910,7 +2910,13 @@ def test_a_trip_with_a_want_is_a_trip() -> None:
 
 
 # A stretch of each day: from 3:00 pm until 6:00 am the next day, on Chicago's clocks.
-EACH_NIGHT = {"from": "15:00", "until": "06:00", "time_zone": "America/Chicago"}
+EACH_NIGHT = {
+    "from": "15:00",
+    "until": "06:00",
+    "time_zone": "America/Chicago",
+    "first_day": None,
+    "last_day": None,
+}
 
 
 BROKEN: dict[str, Callable[[Trip], None]] = {

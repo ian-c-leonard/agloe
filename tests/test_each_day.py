@@ -103,6 +103,39 @@ def test_the_days_of_a_want_are_those_whose_stretch_lies_within_the_trip() -> No
     assert count(tokyo) == (SATURDAY, 2)
 
 
+def test_a_want_can_name_its_first_and_its_last_day() -> None:
+    """Its days are then only those from the first and up to the last, of those of the TRIP."""
+
+    def count(**named: str) -> tuple[int, int]:
+        want = bed()
+        want["each_day"] |= named
+        found = load(weekend([], [], [want])).days("bed")
+        return found.first, found.count
+
+    assert count(first_day="2027-05-15") == (SATURDAY, 2)
+    assert count(last_day="2027-05-15") == (FRIDAY, 2)
+    assert count(first_day="2027-05-15", last_day="2027-05-15") == (SATURDAY, 1)
+    # A day that the TRIP does not hold is none of its days.
+    assert count(first_day="2027-05-10", last_day="2027-05-20") == (FRIDAY, 3)
+    assert count(first_day="2027-05-20")[1] == 0
+    # An OPTION counts only on a day of the WANT: the cottage counts on Sunday.
+    days = read(NIGHTS / "the-first-two-nights.json").days("bed")
+    assert (days.first, days.count) == (FRIDAY, 2)
+    assert days.on == {"inn-friday": FRIDAY, "night-boat": SATURDAY}
+
+
+def test_named_days_are_real_dates_in_their_order() -> None:
+    want = bed()
+    want["each_day"] |= {"first_day": "2027-02-30"}
+    assert refused(weekend([], [], [want])) == (
+        "/wants/0/each_day/first_day: 2027-02-30 is not a real date",
+    )
+    want["each_day"] |= {"first_day": "2027-05-16", "last_day": "2027-05-15"}
+    assert refused(weekend([], [], [want])) == (
+        "/wants/0/each_day: the last day is before the first day",
+    )
+
+
 def test_a_time_that_the_clocks_skip_is_read_with_the_offset_from_before_the_skip() -> None:
     """In Chicago the clocks skip from 2:00 am to 3:00 am on 14 March 2027, and show 1:00 am
     to 2:00 am twice on 7 November."""
@@ -441,6 +474,26 @@ def random_weekend(rng: Random) -> dict[str, Any]:
         [*times, *decisions],
         wants=wants,
     )
+
+
+def test_the_solver_ranks_wants_that_name_their_days_as_the_reference_does() -> None:
+    """On random weekends whose WANTs for each day name some of their days, the OPTIMIZER with
+    the solver ranks the plans as the OPTIMIZER does by trying every plan."""
+    rng, days = Random(2026120700), Random(2026120701)
+    for _ in range(30):
+        document = random_weekend(rng)
+        for want in document["wants"]:
+            if "each_day" in want:
+                for end in ("first_day", "last_day"):
+                    if days.random() < 0.5:
+                        want["each_day"][end] = (
+                            f"2027-05-{days.choice([14, 15, 16]) + (end == 'last_day')}"
+                        )
+                stretch = want["each_day"]
+                if stretch.get("first_day", "") > stretch.get("last_day", "9"):
+                    del stretch["last_day"]
+        file = load(document)
+        assert compiler.rank(file, 3) == rank(file, 3)
 
 
 def test_the_solver_ranks_wants_for_each_day_as_the_reference_does() -> None:
