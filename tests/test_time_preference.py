@@ -299,6 +299,46 @@ def test_a_time_no_better_for_anybody_is_not_ranked() -> None:
     assert (found.starts, found.sure) == ((("steak", at(19, 30)),), True)
 
 
+def test_coming_along_only_to_move_a_start_is_needless() -> None:
+    # Jazz at 9:00 pm that nobody wants. With Alex at it, dinner has to end by then, and the
+    # plans with Alex there start dinner at 6:00 pm, 6:30 pm and 7:00 pm, not at 6:45 pm and
+    # 7:30 pm. Without Alex at the jazz, dinner at 6:30 pm still works, and nobody's SCORE is
+    # lower: Alex comes along only to move the times in between, so that holds something
+    # needless, though the plans without Alex at the jazz start dinner at other times.
+    def change(file: Document) -> None:
+        stated = "2027-05-06T09:20:00-05:00[America/Chicago]"
+        file["options"].append(
+            {"id": "jazz", "name": "Jazz at the Green Room", "place": "river-north"}
+        )
+        file["facts"] += [
+            {
+                "id": "jazz-time",
+                "option": "jazz",
+                "starts_at": "2027-05-15T21:00:00-05:00[America/Chicago]",
+                "at": stated,
+            },
+            {"id": "jazz-length", "option": "jazz", "duration": "PT1H30M", "at": stated},
+            {"id": "jazz-entry", "option": "jazz", "arrive_before_start": "PT0S", "at": stated},
+            {"id": "jazz-is-walk-up", "option": "jazz", "needs_right": False, "at": stated},
+        ]
+
+    file = changed("they-pull-apart", change)
+    every = optimizer.plans_that_work(file)
+    with_alex = [plan[3] for plan in every if plan[0] == (BOTH, ("alex",))]
+    assert with_alex == [
+        (("steak", at(18)),),
+        (("steak", at(18, 30)),),
+        (("steak", at(19)),),
+    ]
+    assert {plan[0] for plan in optimizer.ranked_plans(file, every)} == {(BOTH, ())}
+    found = ranked_alike(file)
+    assert (found.who, found.starts) == ((BOTH, ()), (("steak", at(18, 45)),))
+    assert [each.starts for each in found.next] == [
+        (("steak", at(18)),),
+        (("steak", at(19, 30)),),
+    ]
+
+
 # Later is better, with no times.
 
 

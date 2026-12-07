@@ -1305,24 +1305,13 @@ def plans_that_work(file: File) -> list[Plan]:
             " its plans one by one"
         )
     known = Routes(file, world)
-
-    def kept_spent(file: File, world: World, who: Who) -> list[tuple[Keeps, Spent]]:
-        def kept(keeps: Keeps) -> bool:
-            return works_with(keeping(file, keeps), world, who, known)
-
-        if not file.spending:
-            return [(keeps, ()) for keeps in most_kept(file, kept)]
-
-        def cheapest(keeps: Keeps, mosts: Mosts) -> Spent | None:
-            return _cheapest_within(keeping(file, keeps), world, who, known, mosts)
-
-        return kept_and_spent(file, kept, cheapest)
-
     found: list[Plan] = []
     for who in product(*groups):
         options = to_set(file, who)
         if not options:
-            found += [(who, keeps, spends, ()) for keeps, spends in kept_spent(file, world, who)]
+            found += [
+                (who, keeps, spends, ()) for keeps, spends in _kept_spent(file, world, who, known)
+            ]
             continue
         if not works_with(file, world, who, known):
             continue
@@ -1333,9 +1322,26 @@ def plans_that_work(file: File) -> list[Plan]:
         for starts in start_plans(file, who, works):
             pinned, there = setting(file, world, starts)
             found += [
-                (who, keeps, spends, starts) for keeps, spends in kept_spent(pinned, there, who)
+                (who, keeps, spends, starts)
+                for keeps, spends in _kept_spent(pinned, there, who, known)
             ]
     return sorted(found, key=lambda plan: plan_order(file, *plan))
+
+
+def _kept_spent(file: File, world: World, who: Who, known: Routes) -> list[tuple[Keeps, Spent]]:
+    """What the plans with these PERSONs in these OPTIONs keep and spend in this world, where
+    they hold nothing needless, as ``kept_and_spent`` gives it: none where they do not work."""
+
+    def kept(keeps: Keeps) -> bool:
+        return works_with(keeping(file, keeps), world, who, known)
+
+    if not file.spending:
+        return [(keeps, ()) for keeps in most_kept(file, kept)]
+
+    def cheapest(keeps: Keeps, mosts: Mosts) -> Spent | None:
+        return _cheapest_within(keeping(file, keeps), world, who, known, mosts)
+
+    return kept_and_spent(file, kept, cheapest)
 
 
 # What a plan spends at most in the scope of a WANT to spend less where it spends only a known
@@ -1656,18 +1662,58 @@ def ranked_plans(file: File, every: Sequence[Plan] | None = None) -> list[Plan]:
     by_who: dict[Who, list[Delivered]] = {}
     for (who, *_), gives in delivers.items():
         by_who.setdefault(who, []).append(gives)
+    at_starts = _AtTheirStarts(file)
     return [
         plan
         for plan in every
         if not needless(
             asked,
             plan[0],
-            by_who,
+            at_starts.smaller(plan) if plan[3] else by_who,
             delivers[plan],
             lambda less, who=plan[0]: counts_fewer(file, less, who),
         )
         and not (plan[3] and _set_needlessly(asked, delivers[plan], by_who[plan[0]]))
     ]
+
+
+class _AtTheirStarts:
+    """What the plans one smaller than a plan that sets starts deliver, at its starts.
+
+    A plan with a PERSON taken out of one of its OPTIONs, or an OPTION taken out of it, keeps
+    the starts it sets, as far as it still sets them: the smaller plan sets the start of each
+    OPTION in which a PERSON still takes part who likes a preference about the time of day
+    that counts it. So a PERSON who comes along to something only so that another OPTION can
+    start at a time in between holds something needless, though without them the plans would
+    set other times.
+    """
+
+    def __init__(self, file: File) -> None:
+        self.file = file
+        self.found: dict[tuple[Who, Starts], list[Delivered]] = {}
+        # The worst case and its routes, once a plan that sets starts asks for them.
+        self.world: World | None = None
+        self.known: Routes | None = None
+
+    def smaller(self, plan: Plan) -> dict[Who, list[Delivered]]:
+        """For each plan one smaller than this one, what each of its plans that work at this
+        plan's starts and hold nothing needless deliver."""
+        who, _, _, starts = plan
+        return {less: self._at(less, starts) for less in smaller(who)}
+
+    def _at(self, who: Who, starts: Starts) -> list[Delivered]:
+        options = set(to_set(self.file, who))
+        kept = tuple((option, moment) for option, moment in starts if option in options)
+        if (who, kept) not in self.found:
+            if self.world is None or self.known is None:
+                self.world = worst_case(self.file)
+                self.known = Routes(self.file, self.world)
+            pinned, there = setting(self.file, self.world, kept)
+            self.found[who, kept] = [
+                delivered(self.file, who, keeps, spends, kept)
+                for keeps, spends in _kept_spent(pinned, there, who, self.known)
+            ]
+        return self.found[who, kept]
 
 
 def _set_needlessly(
