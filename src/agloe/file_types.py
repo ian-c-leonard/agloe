@@ -179,6 +179,26 @@ class Spending(TypedDict):
     spends: Spends
 
 
+class More(TypedDict):
+    of: Id
+    fine: int
+    too_few: int
+
+
+class CountingMore(TypedDict):
+    more: More
+
+
+class Fewer(TypedDict):
+    of: Id
+    fine: int
+    too_many: int
+
+
+class CountingFewer(TypedDict):
+    fewer: Fewer
+
+
 class InWords(TypedDict):
     words: Name
 
@@ -730,7 +750,17 @@ class Want(TypedDict):
     at: Time
     replaces: NotRequired[list[Id]]
     each_day: NotRequired[EachDay]
-    itinerary: NotRequired[Ending | Limiting | Starting | OverBy | Sharing | Spending | InWords]
+    itinerary: NotRequired[
+        Ending
+        | Limiting
+        | Starting
+        | OverBy
+        | Sharing
+        | Spending
+        | CountingMore
+        | CountingFewer
+        | InWords
+    ]
     holders: list[Holder]
 
 

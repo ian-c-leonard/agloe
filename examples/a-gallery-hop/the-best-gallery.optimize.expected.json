@@ -1,0 +1,140 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "shortfall": "0",
+    "keeps": [],
+    "spends": [],
+    "rival": null,
+    "scores": [
+      {
+        "person": "sam",
+        "score": "175/2"
+      }
+    ],
+    "total": "175/2",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "best": "175/2",
+    "unknowns": [],
+    "questions": [],
+    "far_behind": [],
+    "next": [
+      {
+        "plan": [
+          {
+            "option": "walk",
+            "persons": [
+              "sam"
+            ]
+          },
+          {
+            "option": "gallery-c",
+            "persons": [
+              "sam"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "shortfall": "30",
+        "scores": [
+          {
+            "person": "sam",
+            "score": "65"
+          }
+        ],
+        "total": "65",
+        "far_behind": []
+      },
+      {
+        "plan": [
+          {
+            "option": "gallery-a",
+            "persons": [
+              "sam"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "shortfall": "40",
+        "scores": [
+          {
+            "person": "sam",
+            "score": "135/2"
+          }
+        ],
+        "total": "135/2",
+        "far_behind": []
+      }
+    ],
+    "raising_the_lowest": [],
+    "unranked": [],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [],
+    "not_counted": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "gallery-a",
+        "persons": [
+          "sam"
+        ],
+        "start": "2027-05-15T13:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T14:00:00-05:00[America/Chicago]"
+      },
+      {
+        "option": "walk",
+        "persons": [
+          "sam"
+        ],
+        "start": "2027-05-15T14:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T15:30:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "gallery-a-time",
+      "gallery-a-length",
+      "gallery-a-arrival",
+      "gallery-a-is-walk-up",
+      "walk-time",
+      "walk-length",
+      "walk-arrival",
+      "walk-is-walk-up",
+      "gallery-a-shows-art",
+      "walk-shows-buildings",
+      "walk-shows-no-art"
+    ],
+    "robust": true,
+    "ways_left": {
+      "wants": [
+        {
+          "want": "art",
+          "options": [
+            "gallery-a",
+            "gallery-b",
+            "gallery-c"
+          ],
+          "might": [],
+          "complete": "every-art"
+        },
+        {
+          "want": "buildings",
+          "options": [
+            "walk"
+          ],
+          "might": [],
+          "complete": "every-buildings"
+        }
+      ],
+      "travel": [],
+      "rights": []
+    }
+  }
+}

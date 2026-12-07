@@ -1,0 +1,47 @@
+{
+  "persons": [
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "river-north", "name": "River North" }
+  ],
+  "options": [
+    { "id": "gallery-a", "name": "Gallery on Superior Street", "place": "river-north" },
+    { "id": "walk", "name": "Architecture walk", "place": "river-north" },
+    { "id": "gallery-b", "name": "Gallery on Huron Street", "place": "river-north" },
+    { "id": "gallery-c", "name": "Gallery on Erie Street", "place": "river-north" }
+  ],
+  "ways": [],
+  "wants": [
+    { "id": "art", "name": "seeing art", "holders": [{ "person": "sam", "degree": "like", "by": "sam", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }], "by": "sam", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" },
+    { "id": "buildings", "name": "a look at the buildings", "holders": [{ "person": "sam", "degree": "like", "by": "sam", "at": "2027-04-29T09:01:00-05:00[America/Chicago]" }], "by": "sam", "at": "2027-04-29T09:01:00-05:00[America/Chicago]" }
+  ],
+  "facts": [
+    { "id": "gallery-a-time", "option": "gallery-a", "starts_at": "2027-05-15T13:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },
+    { "id": "gallery-a-length", "option": "gallery-a", "duration": "PT1H", "at": "2027-05-07T09:01:00-05:00[America/Chicago]" },
+    { "id": "gallery-a-arrival", "option": "gallery-a", "arrive_before_start": "PT0S", "at": "2027-05-07T09:02:00-05:00[America/Chicago]" },
+    { "id": "gallery-a-is-walk-up", "option": "gallery-a", "needs_right": false, "at": "2027-05-07T09:03:00-05:00[America/Chicago]" },
+    { "id": "walk-time", "option": "walk", "starts_at": "2027-05-15T14:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:04:00-05:00[America/Chicago]" },
+    { "id": "walk-length", "option": "walk", "duration": "PT1H30M", "at": "2027-05-07T09:05:00-05:00[America/Chicago]" },
+    { "id": "walk-arrival", "option": "walk", "arrive_before_start": "PT0S", "at": "2027-05-07T09:06:00-05:00[America/Chicago]" },
+    { "id": "walk-is-walk-up", "option": "walk", "needs_right": false, "at": "2027-05-07T09:07:00-05:00[America/Chicago]" },
+    { "id": "gallery-b-time", "option": "gallery-b", "starts_at": "2027-05-15T14:15:00-05:00[America/Chicago]", "at": "2027-05-07T09:08:00-05:00[America/Chicago]" },
+    { "id": "gallery-b-length", "option": "gallery-b", "duration": "PT1H", "at": "2027-05-07T09:09:00-05:00[America/Chicago]" },
+    { "id": "gallery-b-arrival", "option": "gallery-b", "arrive_before_start": "PT0S", "at": "2027-05-07T09:10:00-05:00[America/Chicago]" },
+    { "id": "gallery-b-is-walk-up", "option": "gallery-b", "needs_right": false, "at": "2027-05-07T09:11:00-05:00[America/Chicago]" },
+    { "id": "gallery-c-time", "option": "gallery-c", "starts_at": "2027-05-15T15:45:00-05:00[America/Chicago]", "at": "2027-05-07T09:12:00-05:00[America/Chicago]" },
+    { "id": "gallery-c-length", "option": "gallery-c", "duration": "PT1H", "at": "2027-05-07T09:13:00-05:00[America/Chicago]" },
+    { "id": "gallery-c-arrival", "option": "gallery-c", "arrive_before_start": "PT0S", "at": "2027-05-07T09:14:00-05:00[America/Chicago]" },
+    { "id": "gallery-c-is-walk-up", "option": "gallery-c", "needs_right": false, "at": "2027-05-07T09:15:00-05:00[America/Chicago]" },
+    { "id": "gallery-a-shows-art", "option": "gallery-a", "satisfies": { "want": "art", "degree": 9 }, "at": "2027-05-07T09:16:00-05:00[America/Chicago]" },
+    { "id": "gallery-b-shows-art", "option": "gallery-b", "satisfies": { "want": "art", "degree": 7 }, "at": "2027-05-07T09:17:00-05:00[America/Chicago]" },
+    { "id": "gallery-c-shows-art", "option": "gallery-c", "satisfies": { "want": "art", "degree": 6 }, "at": "2027-05-07T09:18:00-05:00[America/Chicago]" },
+    { "id": "walk-shows-buildings", "option": "walk", "satisfies": { "want": "buildings", "degree": 8 }, "at": "2027-05-07T09:19:00-05:00[America/Chicago]" },
+    { "id": "walk-shows-no-art", "option": "walk", "satisfies": { "want": "art", "degree": 0 }, "at": "2027-05-07T09:19:30-05:00[America/Chicago]" },
+    { "id": "every-art", "complete": { "satisfies": "art" }, "at": "2027-05-07T09:20:00-05:00[America/Chicago]" },
+    { "id": "every-buildings", "complete": { "satisfies": "buildings" }, "at": "2027-05-07T09:21:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "sam-ranks", "person": "sam", "ranking": [["art"], ["buildings"]], "by": "sam", "at": "2027-05-08T19:05:00-05:00[America/Chicago]" }
+  ]
+}

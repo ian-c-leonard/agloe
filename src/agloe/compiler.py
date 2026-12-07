@@ -40,6 +40,7 @@ from agloe.answers import Answer, Report
 from agloe.file import (
     Booking,
     Complete,
+    Counts,
     File,
     Offer,
     Spends,
@@ -614,6 +615,13 @@ class _Ranking:
             ]
             step = gcd(*amounts)
             self.steps[want.id] = ((spends.too_much - spends.fine) // step, step)
+        # For each WANT that counts, how many steps there are from what is too few or too many
+        # to what is fine: one for each OPTION more or fewer.
+        self.count_steps = {
+            want.id: abs(want.counts.fine - want.counts.too)
+            for want in file.wants
+            if want.counts is not None
+        }
         shares = [
             size / 100 / self._per(want)
             for corners, middle in zip(self.sizes, middles, strict=True)
@@ -656,6 +664,12 @@ class _Ranking:
         # ``optimizer.delivered`` counts it: the same amount whatever the plan, or the
         # DEGREE OF SATISFACTION that each OPTION delivers, by position, where it is not 0.
         self.delivers: dict[tuple[int, str], int | list[tuple[int, int]]] = {}
+        # For each PERSON and each WANT that counts that they like, the OPTIONs that it counts
+        # for them, by position, as ``optimizer.counted`` counts them, where they take part.
+        self.counting: dict[tuple[int, str], list[int]] = {}
+        # Each PERSON and OPTION that a WANT that prefers more counts for them: taking part
+        # raises what it delivers, though the OPTION delivers nothing more of another WANT.
+        self.counted_more: set[tuple[int, int]] = set()
         gaining: set[tuple[int, int]] = set()
         for number, holder in enumerate(self.holders):
             for want in file.wants:
@@ -665,6 +679,21 @@ class _Ranking:
                 if want.spends is not None:
                     # A WANT to spend less delivers what the plan spends: the model says so.
                     self.delivers[number, want.id] = 0
+                    continue
+                if want.counts is not None:
+                    # A WANT that counts delivers by how many OPTIONs it counts: the model says
+                    # so.
+                    self.delivers[number, want.id] = 0
+                    counts = want.counts
+                    counted = [
+                        index
+                        for index, option in enumerate(file.options)
+                        if optimizer.counted(file, counts, (option.id,))
+                    ]
+                    self.counting[number, want.id] = counted
+                    if counts.more:
+                        self.counted_more |= {(number, index) for index in counted}
+                        gaining |= {(number, index) for index in counted}
                     continue
                 if not want.delivered:
                     # A like or a dislike of a WANT about the whole ITINERARY delivers what
@@ -722,9 +751,11 @@ class _Ranking:
     def _per(self, want: str) -> Fraction:
         """How many of the model's counts of a WANT one DEGREE OF SATISFACTION of what a plan
         delivers of it makes: one for each of its days, for a WANT for each day, and a tenth
-        of its steps for a WANT to spend less."""
+        of its steps for a WANT to spend less or that counts."""
         if want in self.steps:
             return Fraction(self.steps[want][0], 10)
+        if want in self.count_steps:
+            return Fraction(self.count_steps[want], 10)
         return Fraction(self.days.get(want, 1))
 
     def _shares(
@@ -1111,9 +1142,16 @@ class _Ranking:
             model.add(each <= steps - steps * unknown)
             saved[want.id] = each
         got: dict[tuple[int, str], cp_model.LinearExprT] = {}
+        counting = {want.id: want.counts for want in self.file.wants if want.counts is not None}
         for (number, want), delivers in self.delivers.items():
             if want in saved:
                 got[number, want] = saved[want]
+                continue
+            counts = counting.get(want)
+            if counts is not None:
+                got[number, want] = self._counted(
+                    search, number, want, counts, at_ten.get(counts.of, ()), at_nothing
+                )
                 continue
             keep = search.keep.get((want, self.holders[number].person))
             if keep is not None:
@@ -1168,6 +1206,59 @@ class _Ranking:
             got[number, want] = sum(summed)
         return got
 
+    def _counted(
+        self,
+        search: _Search,
+        number: int,
+        want: str,
+        counts: Counts,
+        at_ten: Sequence[tuple[int, cp_model.IntVar]],
+        at_nothing: Mapping[tuple[int, str], cp_model.IntVar],
+    ) -> cp_model.LinearExprT:
+        """What a plan of the model delivers of a WANT that counts to the PERSON at ``number``,
+        in steps: one for each OPTION it counts beyond what is too few or too many, up to what
+        is fine.
+
+        ``at_ten`` holds the supposed FACTs at 10 about the WANT that it names, each with
+        whether the plan counts what it delivers with it, and ``at_nothing`` those at 0, as in
+        ``_got``. An OPTION that the WANT counts only might SATISFY that WANT where it prefers
+        fewer, and a FACT at 0 takes it out of the count. Where it prefers more, a FACT at 10
+        puts an OPTION into it.
+        """
+        model, takes = search.model, search.takes
+        steps = self.count_steps[want]
+        terms: list[cp_model.LinearExprT] = []
+        supposing: list[tuple[int, cp_model.IntVar, bool]] = [
+            (index, choice, False)
+            for index in self.counting[number, want]
+            if (choice := at_nothing.get((index, counts.of))) is not None
+        ]
+        if counts.more:
+            supposing += [(index, choice, True) for index, choice in at_ten]
+        supposed = {index for index, _, _ in supposing}
+        for index in self.counting[number, want]:
+            if (number, index) not in search.left_out and index not in supposed:
+                terms.append(takes[number][index])
+        for index, choice, with_it in supposing:
+            if (number, index) in search.left_out:
+                continue
+            there = takes[number][index]
+            holds, fails = (choice, choice.negated())
+            if not with_it:
+                holds, fails = fails, holds
+            both = model.new_bool_var(f"{number} counts {index} for {want} as supposed")
+            _when(model.add_bool_and([there, holds]), both)
+            _when(model.add_bool_or([there.negated(), fails]), both.negated())
+            terms.append(both)
+        count = sum(terms)
+        gone = count - counts.too if counts.more else counts.too - count
+        most = len(self.file.options) + counts.too
+        under = model.new_int_var(-most, steps, f"{number} counts toward {want}")
+        model.add_min_equality(under, [gone, steps])
+        delivered = model.new_int_var(0, steps, f"{number} gets steps of {want}")
+        model.add_max_equality(delivered, [0, under])
+        return delivered
+
     def best(self) -> Fraction | None:
         """The best SCORE: the highest total under the middle weights of a plan that works,
         to the millionth, or None where no plan works.
@@ -1208,12 +1299,18 @@ class _Ranking:
         reached = [best for _ in supposed]
         positions = {option.id: index for index, option in enumerate(self.file.options)}
         gaining = set(self.gaining)
+        # The WANTs that count more of each WANT.
+        more_of: dict[str, list[str]] = {}
+        for each in self.file.wants:
+            if each.counts is not None and each.counts.more:
+                more_of.setdefault(each.counts.of, []).append(each.id)
         for option, want, degree in supposed:
             if degree:
                 gaining |= {
                     (number, positions[option])
                     for number, holder in enumerate(self.holders)
                     if holder.signs.get(want, 0) > 0
+                    or any(holder.signs.get(each, 0) > 0 for each in more_of.get(want, ()))
                 }
         found: list[optimizer.Plan] = []
         while True:
@@ -1332,6 +1429,9 @@ class _Ranking:
         """
         model, takes = search.model, search.takes
         for number, index in search.for_what_it_delivers:
+            if (number, index) in self.counted_more:
+                # It raises how many OPTIONs a WANT that prefers more counts for them.
+                continue
             signs = self.holders[number].signs
             reasons: list[cp_model.LiteralT] = [takes[number][index].negated()]
             for want, sign in signs.items():

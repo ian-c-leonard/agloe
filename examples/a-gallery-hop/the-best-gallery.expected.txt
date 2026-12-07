@@ -1,0 +1,7 @@
+FEASIBLE: this trip works.
+
+Nobody has to do anything.
+
+Ways left to deliver each WANT that somebody must have or likes:
+  seeing art: Gallery on Superior Street, Gallery on Huron Street and Gallery on Erie Street. The FILE says that these are all (every-art).
+  a look at the buildings: Architecture walk. The FILE says that these are all (every-buildings).

@@ -316,6 +316,30 @@ class Spends:
 
 
 @dataclass(frozen=True)
+class Counts:
+    """What a WANT that counts asks: for each holder, that they take part in more OPTIONs that
+    SATISFY the WANT ``of``, where ``more``, or in fewer of them.
+
+    ``fine`` and ``too`` are the PERSON's own counts: what is fine, and what is too few, below
+    it, where it prefers more, or too many, above it, where it prefers fewer. A plan delivers
+    10 where the count is fine or beyond it, nothing where it is at ``too`` or beyond that,
+    and in between the share of the way from ``too`` to fine, times 10. ``of`` is a WANT that
+    an OPTION can deliver. It is a like or at 0 for each holder.
+    """
+
+    of: str
+    more: bool
+    fine: int
+    too: int
+
+    def delivers(self, count: int) -> Degree:
+        """What a plan delivers of the WANT where it counts this many OPTIONs for a holder."""
+        steps = abs(self.fine - self.too)
+        gone = count - self.too if self.more else self.too - count
+        return Fraction(10 * min(max(gone, 0), steps), steps)
+
+
+@dataclass(frozen=True)
 class EachDay:
     """What makes a WANT one for each day: a stretch of each day, by the clocks of ``zone``.
 
@@ -372,14 +396,17 @@ class Want:
     # The words of a WANT in words only, which nothing checks. It is about the whole ITINERARY
     # too, and can be held at any DEGREE OF WANT.
     words: str | None = None
+    # What a WANT that counts counts, and the PERSON's counts. It is about the whole ITINERARY
+    # too, and a like or at 0 for each holder.
+    counts: Counts | None = None
 
     @property
     def delivered(self) -> bool:
         """Whether this is a WANT about something an OPTION can deliver.
 
         The other WANTs are about the whole ITINERARY: where the TRIP ends, a limit, the
-        time of day, with whom a PERSON shares a place, or what the TRIP spends, or are in
-        words only.
+        time of day, with whom a PERSON shares a place, what the TRIP spends or how many
+        OPTIONs that SATISFY another WANT a PERSON takes part in, or are in words only.
         """
         return (
             self.ends_at is None
@@ -388,6 +415,7 @@ class Want:
             and self.spends is None
             and self.time_of_day is None
             and self.words is None
+            and self.counts is None
         )
 
     @property
@@ -3752,6 +3780,22 @@ def load(document: object) -> File:
         shares_with = tuple(asks.get("shares_with", ()))
         for person in shares_with:
             known(where, person, "PERSON", person_ids)
+        counts = None
+        more_of, fewer_of = asks.get("more"), asks.get("fewer")
+        counting = None
+        if more_of is not None:
+            counting = Counts(more_of["of"], True, int(more_of["fine"]), int(more_of["too_few"]))
+        elif fewer_of is not None:
+            counting = Counts(
+                fewer_of["of"], False, int(fewer_of["fine"]), int(fewer_of["too_many"])
+            )
+        if counting is not None:
+            if counting.more and counting.fine <= counting.too:
+                problems.append(f"{where}: the count that is fine is not more than too few")
+            elif not counting.more and counting.fine >= counting.too:
+                problems.append(f"{where}: the count that is fine is not fewer than too many")
+            else:
+                counts = counting
         spending = asks.get("spends")
         spends = None
         if spending is not None:
@@ -3820,11 +3864,16 @@ def load(document: object) -> File:
                 spends,
                 time_of_day,
                 asks.get("words"),
+                counts,
             )
         )
     want_ids = {want.id for want in wants}
     # What a plan delivers of these can be a fraction.
-    in_parts = {want.id for want in wants if want.each_day is not None or want.spends is not None}
+    in_parts = {
+        want.id
+        for want in wants
+        if want.each_day is not None or want.spends is not None or want.counts is not None
+    }
     not_delivered = {want.id for want in wants if not want.delivered}
     unweighed = {want.id for want in wants if not want.weighs}
     # A limit names a WANT of the FILE that an OPTION can deliver.
@@ -3834,6 +3883,13 @@ def load(document: object) -> File:
         where = f"/wants/{index}"
         if known(where, want.at_most.of, "WANT", want_ids) and want.at_most.of in not_delivered:
             problems.append(f"{where}: no OPTION delivers {want.at_most.of}")
+    # A WANT that counts names a WANT of the FILE that an OPTION can deliver.
+    for index, want in enumerate(wants):
+        if want.counts is None:
+            continue
+        where = f"/wants/{index}"
+        if known(where, want.counts.of, "WANT", want_ids) and want.counts.of in not_delivered:
+            problems.append(f"{where}: no OPTION delivers {want.counts.of}")
     # A WANT about the time of day names a WANT of the FILE that an OPTION can deliver.
     for index, want in enumerate(wants):
         if want.time_of_day is None:
@@ -3881,13 +3937,14 @@ def load(document: object) -> File:
     replaced_at = {
         target: min(stated_at.get(each, 0) for each in by) for target, by in replaced_by.items()
     }
-    # The WANTs with a limit, about the time of day or to spend less that name a WANT that
-    # another replaces.
+    # The WANTs with a limit, about the time of day, to spend less or that count that name a
+    # WANT that another replaces.
     naming: dict[str, list[str]] = {}
     for want in wants:
         named = want.at_most.of if want.at_most is not None else None
         named = want.spends.on if want.spends is not None else named
         named = want.time_of_day.of if want.time_of_day is not None else named
+        named = want.counts.of if want.counts is not None else named
         if named in replaced_by and want.id not in replaced_by:
             naming.setdefault(named, []).append(want.id)
     set_aside = {*replaced_by, *(each for ids in naming.values() for each in ids)}
