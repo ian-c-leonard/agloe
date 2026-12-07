@@ -29,6 +29,8 @@ import { whoIsIn } from "./who.js";
  * it is a must-not share none, and who would rather share or would rather not. A WANT to spend
  * less says who would rather spend less, on the whole TRIP or on the OPTIONs that might SATISFY
  * the WANT it names, with what is fine to spend and what is too much where it says. A WANT
+ * that counts says who would rather take part in more OPTIONs that SATISFY the WANT it names,
+ * or in fewer, with how many are fine and how many too few or too many. A WANT
  * about the time of day says which OPTIONs those for whom it is a must take part in none of,
  * as the report does. A WANT in words only gives its words, which nothing checks. Where
  * such a WANT asks nothing of anybody, this says what it is about, and then who does not mind.
@@ -82,6 +84,18 @@ function holdsOf(want, name, place, called) {
     if (!want.likes.length) return `To spend less ${scope}${most}: ${free}`;
     return after(`${listed(want.likes.map(name))} would rather spend less ${scope}${most}.`);
   }
+  if (want.more !== null || want.fewer !== null) {
+    // It counts the OPTIONs that SATISFY another WANT, and prefers more of them or fewer.
+    const more = want.more !== null;
+    const { of, fine } = more ? want.more : want.fewer;
+    const too = more ? want.more.too_few : want.fewer.too_many;
+    const are = (count) => `${count} ${count === 1 ? "is" : "are"}`;
+    const tooSaid = `${are(too)} too ${more ? "few" : "many"}`;
+    const [first, then] = more ? [tooSaid, `${are(fine)} fine`] : [`${are(fine)} fine`, tooSaid];
+    const what = `${more ? "more" : "fewer"} OPTIONs that SATISFY ${called(of)}, where ${first} and ${then}`;
+    if (!want.likes.length) return `To take part in ${what}: ${free}`;
+    return after(`${listed(want.likes.map(name))} would rather take part in ${what}.`);
+  }
   if (want.shares_with.length) {
     // It can name its own holders, and nobody shares with themselves. So two or more holders
     // of one kind whom it names share with each other, and a holder whom it names alone is
@@ -133,7 +147,7 @@ function ofTheClock(written) {
 
 /** Whether a WANT is about the whole ITINERARY, so that no OPTION delivers it. */
 function aboutTheItinerary(want) {
-  return want.ends_at !== null || want.at_most !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.words !== null;
+  return want.ends_at !== null || want.at_most !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.words !== null;
 }
 
 /**

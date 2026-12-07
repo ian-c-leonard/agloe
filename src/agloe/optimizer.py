@@ -21,6 +21,7 @@ from agloe.answers import Answer, Report
 from agloe.file import (
     Booking,
     Choice,
+    Counts,
     Decision,
     Degree,
     File,
@@ -128,8 +129,10 @@ class Gain:
     ``options`` are the OPTIONs of the plan that the PERSON takes part in and that no FACT
     says whether they SATISFY ``want``, in the FILE's order. With ``satisfies``, the PERSON
     holds the WANT as a must or a like, and one of these OPTIONs could SATISFY it at 10.
-    Without, they dislike it, and none of these OPTIONs might SATISFY it. ``rise`` is how much
-    the PERSON's SCORE under the middle weights could then rise by.
+    Without, they dislike it, and none of these OPTIONs might SATISFY it. Of a WANT that
+    counts, ``options`` are about the WANT that it names. With ``satisfies``, it prefers more,
+    and each of them could SATISFY that WANT. Without, it prefers fewer, and none of them
+    might. ``rise`` is how much the PERSON's SCORE under the middle weights could then rise by.
     """
 
     person: str
@@ -426,7 +429,8 @@ def delivered(file: File, who: Who, keeps: Keeps = (), spends: Spent = ()) -> De
     delivers 10 where that like is one of ``keeps``, and nothing where it is not. Of one that
     a PERSON dislikes, it delivers nothing where that dislike is one of ``keeps``, and 10
     where it is not. Of a WANT to spend less, it delivers by what ``spends`` says the plan
-    spends in its scope, as ``by_spending`` gives it.
+    spends in its scope, as ``by_spending`` gives it. Of a WANT that counts, it delivers by
+    how many OPTIONs of theirs it counts, as ``counted`` gives them.
     """
     spending = {want.id: amount for want, amount in zip(file.spending, spends, strict=True)}
     found: dict[str, dict[str, Degree]] = {}
@@ -438,6 +442,14 @@ def delivered(file: File, who: Who, keeps: Keeps = (), spends: Spent = ()) -> De
                 continue
             if want.spends is not None:
                 got[want.id] = by_spending(want.spends, spending[want.id])
+                continue
+            if want.counts is not None:
+                theirs = [
+                    option.id
+                    for option, persons in zip(file.options, who, strict=True)
+                    if person.id in persons
+                ]
+                got[want.id] = want.counts.delivers(counted(file, want.counts, theirs))
                 continue
             if not want.delivered:
                 preferred = person.id in want.likes or person.id in want.dislikes
@@ -461,6 +473,18 @@ def delivered(file: File, who: Who, keeps: Keeps = (), spends: Spent = ()) -> De
             got[want.id] = max(degrees.values(), default=0)
         found[person.id] = got
     return found
+
+
+def counted(file: File, counts: Counts, options: Iterable[str], hoped: bool = False) -> int:
+    """How many of these OPTIONs, those a PERSON takes part in, a WANT that counts counts.
+
+    Each counts once, whatever its DEGREE OF SATISFACTION. The plan counts what it is sure
+    of: of a WANT that prefers more, each OPTION that a FACT says SATISFIES the WANT it names,
+    and of one that prefers fewer, each that might. With ``hoped``, each OPTION that nobody
+    has said about turns out as well as it can for the PERSON instead.
+    """
+    might = file.complete_for(counts.of) is None and counts.more == hoped
+    return sum(1 for option in options if _degree(file, option, counts.of, 10 * might) > 0)
 
 
 def _each_day(file: File, want: str, degrees: Mapping[str, int], sign: int) -> Degree:
@@ -501,6 +525,19 @@ def could_gain(file: File, who: Who, spends: Spent = ()) -> tuple[Gain, ...]:
         ]
         for want in file.wants:
             sign = holder.signs.get(want.id, 0)
+            counts = want.counts
+            if sign and counts is not None and file.complete_for(counts.of) is None:
+                # Of a WANT that counts, where the OPTIONs that nobody has said about turn
+                # out as well as they can: those SATISFY the WANT it names where it prefers
+                # more, and do not where it prefers fewer.
+                unknown = tuple(
+                    option for option in theirs if file.satisfies(option, counts.of) is None
+                )
+                best = counts.delivers(counted(file, counts, theirs, hoped=True))
+                rise = sizes[want.id] * abs(best - gives[holder.person][want.id]) / 10
+                if unknown and rise:
+                    found.append(Gain(holder.person, want.id, unknown, counts.more, rise))
+                continue
             if not sign or not want.delivered or file.complete_for(want.id) is not None:
                 continue
             unknown = tuple(option for option in theirs if file.satisfies(option, want.id) is None)
@@ -599,6 +636,12 @@ def supposable(file: File) -> list[tuple[str, str, int]]:
     works could gain" says: an OPTION, a WANT and a DEGREE OF SATISFACTION. They come in the
     FILE's order of OPTIONs, and of WANTs for one OPTION, a FACT at 10 before one at 0.
     """
+    # A WANT that counts and that somebody likes: a FACT at 10 about the WANT it names can
+    # raise what a plan delivers of it where it prefers more, and one at 0 where it prefers
+    # fewer.
+    counting = {
+        (want.counts.of, want.counts.more) for want in file.wants if want.counts and want.likes
+    }
     found: list[tuple[str, str, int]] = []
     for option in file.options:
         for want in file.wants:
@@ -608,9 +651,9 @@ def supposable(file: File) -> list[tuple[str, str, int]]:
                 continue
             if want.each_day is not None and option.id not in file.days(want.id).on:
                 continue
-            if want.musts or want.likes:
+            if want.musts or want.likes or (want.id, True) in counting:
                 found.append((option.id, want.id, 10))
-            if want.dislikes:
+            if want.dislikes or (want.id, False) in counting:
                 found.append((option.id, want.id, 0))
     return found
 
@@ -763,11 +806,12 @@ def whole_preferences(file: File) -> Keeps:
     """Each like and dislike of a WANT about the whole ITINERARY: the WANT and the PERSON, in
     the FILE's order of WANTs, and for one WANT in the FILE's order of PERSONs. A WANT about
     where the TRIP ends and one with a limit can be a like, and one to share a like or a
-    dislike. A WANT in words only is none of these: nothing says whether a plan keeps it."""
+    dislike. A WANT to spend less, one that counts and one in words only are none of these: a
+    plan delivers part of the first two, and nothing says whether it keeps the last."""
     return tuple(
         (want.id, person.id)
         for want in file.wants
-        if not want.delivered and want.spends is None and want.words is None
+        if not want.delivered and want.spends is None and want.counts is None and want.words is None
         for person in file.persons
         if person.id in want.likes or person.id in want.dislikes
     )

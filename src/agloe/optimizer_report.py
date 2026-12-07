@@ -814,8 +814,19 @@ def _gains(file: File, ranked: Ranked) -> list[str]:
 
 
 def _turns_out(file: File, gain: Gain) -> str:
-    """What the OPTIONs that nobody has said about would have to turn out to be."""
+    """What the OPTIONs that nobody has said about would have to turn out to be. Of a WANT that
+    counts, they are about the WANT it names, and each of them counts."""
     wants = to_show(file.wants)
+    counts = next(want.counts for want in file.wants if want.id == gain.want)
+    if counts is not None:
+        named = wants[counts.of]
+        if len(gain.options) == 1:
+            option = to_show(file.options)[gain.options[0]]
+            verb = "SATISFIES" if gain.satisfies else "does not SATISFY"
+            return f"{option} {verb} {named}"
+        options = to_show(file.options, "and")
+        which = _listed([options[option] for option in gain.options])
+        return f"{'each' if gain.satisfies else 'none'} of {which} SATISFIES {named}"
     if gain.satisfies:
         options = to_show(file.options, "or")
         which = _listed([options[option] for option in gain.options], "or")

@@ -260,6 +260,8 @@ _WANT: _Shape = {
     "ends": (dict, _NONE),
     "shares_with": list,
     "spends": (dict, _NONE),
+    "more": (dict, _NONE),
+    "fewer": (dict, _NONE),
     "words": (str, _NONE),
     "each_day": (dict, _NONE),
     "complete": (str, _NONE),
@@ -273,6 +275,11 @@ _SPENDS: _Shape = {
     "fine": (dict, _NONE),
     "too_much": (dict, _NONE),
 }
+# What a WANT that counts asks, as the FILE writes it: more OPTIONs that SATISFY another WANT,
+# by its id, with how many are fine and how many too few, or fewer of them, with how many are
+# fine and how many too many.
+_MORE: _Shape = {"of": str, "fine": int, "too_few": int}
+_FEWER: _Shape = {"of": str, "fine": int, "too_many": int}
 # The limit that a WANT sets: at most so many OPTIONs that SATISFY another WANT, by its id.
 _LIMIT: _Shape = {"times": int, "of": str, "time_zone": (str, _NONE)}
 # The times of day that a WANT about the time of day states, as the FILE writes them, for the
@@ -810,7 +817,9 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     whom a WANT to share names, in the FILE's order. ``spends`` is what a WANT to spend less
     asks, where it is one: its currency, the WANT whose OPTIONs it counts the purchases of,
     where it names one, and what is fine to spend and what is too much, each as the report
-    writes an amount. ``words`` are the words of a WANT in words only, where it is one.
+    writes an amount. ``more`` and ``fewer`` are what a WANT that counts asks, as the FILE
+    writes it: the WANT whose OPTIONs it counts, how many are fine, and how many are too few,
+    or too many. ``words`` are the words of a WANT in words only, where it is one.
     ``likes`` and ``dislikes`` hold the
     PERSONs for whom the WANT is a like or a dislike, and ``indifferent`` those who said that
     they do not mind it: its holders at 0. ``each_day`` is the stretch of each day of a WANT
@@ -861,6 +870,16 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                     "too_much": None
                     if want.spends.too_much is None
                     else _spent(want.spends.too_much, want.spends),
+                },
+                "more": None
+                if want.counts is None or not want.counts.more
+                else {"of": want.counts.of, "fine": want.counts.fine, "too_few": want.counts.too},
+                "fewer": None
+                if want.counts is None or want.counts.more
+                else {
+                    "of": want.counts.of,
+                    "fine": want.counts.fine,
+                    "too_many": want.counts.too,
                 },
                 "words": want.words,
                 "each_day": None
@@ -2277,6 +2296,37 @@ def _are_terms(terms: object) -> bool:
     return True
 
 
+def _counts(counting: object, said: Mapping[str, object], delivered: set[object]) -> bool:
+    """Whether a WANT that counts asks what such a WANT can: more OPTIONs that SATISFY a WANT
+    that an OPTION can deliver, where too few is fewer than fine, or fewer of them, where too
+    many is more than fine, each a whole number, none of them less than 0. It is a like or at
+    0 for each holder, and about nothing else."""
+    more = counting is said["more"]
+    if not _fits(counting, _MORE if more else _FEWER):
+        return False
+    asked = cast("dict[str, object]", counting)
+    fine = cast("int", asked["fine"])
+    too = cast("int", asked["too_few" if more else "too_many"])
+    least, most = (too, fine) if more else (fine, too)
+    return (
+        0 <= least < most <= _MOST_TIMES
+        and asked["of"] in delivered
+        and not said["musts"]
+        and not said["must_nots"]
+        and not said["dislikes"]
+        and said["ends_at"] is None
+        and said["at_most"] is None
+        and said["starts"] is None
+        and said["ends"] is None
+        and said["spends"] is None
+        and said["words"] is None
+        and (said["more"] is None or said["fewer"] is None)
+        and not said["shares_with"]
+        and said["complete"] is None
+        and not said["options"]
+    )
+
+
 def _spends_less(spends: object, said: Mapping[str, object], delivered: set[object]) -> bool:
     """Whether a WANT to spend less asks what such a WANT can: amounts in its currency, the
     one that is fine less than the one that is too much, or neither, and a WANT that an OPTION
@@ -2457,9 +2507,11 @@ def _are_wants(
     WANT of the TRIP, one that an OPTION can deliver. A WANT to share names PERSONs of the
     TRIP. A WANT to spend less is a like or at 0 for each holder. It names a currency, what is
     fine to spend in it and a larger amount that is too much, and where it names a WANT, one
-    that an OPTION can deliver. A WANT for each day is one that an OPTION can deliver, with a
-    stretch from one time on the clock until another in a time zone, and it is a must and a
-    must-not for nobody.
+    that an OPTION can deliver. A WANT that counts is a like or at 0 for each holder too. It
+    names a WANT that an OPTION can deliver, how many OPTIONs that SATISFY it are fine, and
+    how many are too few, fewer, or too many, more. A WANT for each day is one that an OPTION
+    can deliver, with a stretch from one time on the clock until another in a time zone, and
+    it is a must and a must-not for nobody.
     It names each OPTION once, an OPTION of the TRIP, with a DEGREE OF SATISFACTION from 0 to 10.
     """
     seen: set[str] = set()
@@ -2472,8 +2524,12 @@ def _are_wants(
                 parts.get("ends_at") is None
                 and parts.get("at_most") is None
                 and parts.get("starts") is None
+                and parts.get("ends") is None
                 and not parts.get("shares_with")
                 and parts.get("spends") is None
+                and parts.get("more") is None
+                and parts.get("fewer") is None
+                and parts.get("words") is None
             )
             if delivers and isinstance(parts.get("id"), str):
                 delivered_wants.add(parts.get("id"))
@@ -2510,6 +2566,9 @@ def _are_wants(
         spends = said["spends"]
         if spends is not None and not _spends_less(spends, said, delivered_wants):
             return False
+        counting = said["more"] if said["more"] is not None else said["fewer"]
+        if counting is not None and not _counts(counting, said, delivered_wants):
+            return False
         timing = said["starts"]
         if timing is not None and not _times_of_day(timing, said, delivered_wants):
             return False
@@ -2518,6 +2577,7 @@ def _are_wants(
             return False
         whole = ends_at is not None or limit is not None or bool(said["shares_with"])
         whole = whole or spends is not None or timing is not None or over is not None
+        whole = whole or counting is not None
         if whole and said["dislikes"] and not said["shares_with"]:
             return False
         # A WANT for each day is one that an OPTION can deliver, and a like, a dislike or at

@@ -1,0 +1,214 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": false,
+    "shortfall": "10",
+    "keeps": [],
+    "spends": [],
+    "rival": {
+      "plan": [
+        {
+          "option": "gallery-a",
+          "persons": [
+            "sam"
+          ]
+        },
+        {
+          "option": "walk",
+          "persons": [
+            "sam"
+          ]
+        }
+      ],
+      "keeps": [],
+      "spends": [],
+      "questions": [
+        {
+          "person": "sam",
+          "shown": {
+            "options": [
+              "gallery-a",
+              "gallery-b"
+            ],
+            "delivers": [
+              {
+                "want": "buildings",
+                "degree": 0
+              },
+              {
+                "want": "galleries",
+                "degree": 5
+              }
+            ]
+          },
+          "rival": {
+            "options": [
+              "gallery-a",
+              "walk"
+            ],
+            "delivers": [
+              {
+                "want": "buildings",
+                "degree": 8
+              },
+              {
+                "want": "galleries",
+                "degree": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "scores": [
+      {
+        "person": "sam",
+        "score": "620/9"
+      }
+    ],
+    "total": "620/9",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "best": "68888889/1000000",
+    "unknowns": [
+      {
+        "option": "gallery-c",
+        "want": "art",
+        "degree": 10,
+        "rise": "20"
+      }
+    ],
+    "questions": [
+      {
+        "kind": "satisfies",
+        "change": "20",
+        "option": "gallery-c",
+        "want": "art",
+        "degree": 10
+      },
+      {
+        "kind": "choose",
+        "person": "sam",
+        "change": "10"
+      }
+    ],
+    "far_behind": [],
+    "next": [
+      {
+        "plan": [
+          {
+            "option": "gallery-a",
+            "persons": [
+              "sam"
+            ]
+          },
+          {
+            "option": "walk",
+            "persons": [
+              "sam"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "shortfall": "25",
+        "scores": [
+          {
+            "person": "sam",
+            "score": "575/9"
+          }
+        ],
+        "total": "575/9",
+        "far_behind": []
+      },
+      {
+        "plan": [
+          {
+            "option": "gallery-a",
+            "persons": [
+              "sam"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "shortfall": "26666667/1000000",
+        "scores": [
+          {
+            "person": "sam",
+            "score": "55"
+          }
+        ],
+        "total": "55",
+        "far_behind": []
+      }
+    ],
+    "raising_the_lowest": [],
+    "unranked": [],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [],
+    "not_counted": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "gallery-a",
+        "persons": [
+          "sam"
+        ],
+        "start": "2027-05-15T13:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T14:00:00-05:00[America/Chicago]"
+      },
+      {
+        "option": "gallery-b",
+        "persons": [
+          "sam"
+        ],
+        "start": "2027-05-15T14:15:00-05:00[America/Chicago]",
+        "end": "2027-05-15T15:15:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "gallery-a-time",
+      "gallery-a-length",
+      "gallery-a-arrival",
+      "gallery-a-is-walk-up",
+      "gallery-b-time",
+      "gallery-b-length",
+      "gallery-b-arrival",
+      "gallery-b-is-walk-up",
+      "gallery-a-shows-art",
+      "gallery-b-shows-art"
+    ],
+    "robust": true,
+    "ways_left": {
+      "wants": [
+        {
+          "want": "art",
+          "options": [
+            "gallery-a",
+            "gallery-b"
+          ],
+          "might": [
+            "gallery-c"
+          ],
+          "complete": null
+        },
+        {
+          "want": "buildings",
+          "options": [
+            "walk"
+          ],
+          "might": [],
+          "complete": "every-buildings"
+        }
+      ],
+      "travel": [],
+      "rights": []
+    }
+  }
+}

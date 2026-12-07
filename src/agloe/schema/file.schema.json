@@ -381,7 +381,7 @@
     },
     "want": {
       "title": "Want",
-      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes, the time of day at which it starts or by which it is over, with whom they share a place, or what the TRIP spends, or something stated in words only, which nothing checks. A WANT that an OPTION can deliver can be one for each day, with `each_day`: a bed each night. Each holder is a PERSON with their own DEGREE OF WANT. A WANT can name a PERSON in more than one entry: of a PERSON's entries, the one stated later holds, and of two stated at one instant, the one later in the list. The COMPILER reads the FILE as if the others had never been stated, and its report names them. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder. A WANT about the time of day is a must or at 0. A WANT to spend less, and a WANT for each day, can be a like or at 0, and a WANT for each day a dislike too. A WANT in words only can be held at any DEGREE OF WANT.",
+      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes, the time of day at which it starts or by which it is over, with whom they share a place, what the TRIP spends, or how many OPTIONs that SATISFY another WANT they take part in, or something stated in words only, which nothing checks. A WANT that an OPTION can deliver can be one for each day, with `each_day`: a bed each night. Each holder is a PERSON with their own DEGREE OF WANT. A WANT can name a PERSON in more than one entry: of a PERSON's entries, the one stated later holds, and of two stated at one instant, the one later in the list. The COMPILER reads the FILE as if the others had never been stated, and its report names them. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder. A WANT about the time of day is a must or at 0. A WANT to spend less, a WANT that counts, and a WANT for each day can be a like or at 0, and a WANT for each day a dislike too. A WANT in words only can be held at any DEGREE OF WANT.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name", "holders", "by", "at"],
@@ -403,7 +403,11 @@
         {
           "if": {
             "required": ["itinerary"],
-            "properties": { "itinerary": { "required": ["spends"] } }
+            "properties": {
+              "itinerary": {
+                "anyOf": [{ "required": ["spends"] }, { "required": ["more"] }, { "required": ["fewer"] }]
+              }
+            }
           },
           "then": {
             "properties": {
@@ -453,7 +457,7 @@
         },
         "each_day": { "$ref": "#/$defs/each_day" },
         "itinerary": {
-          "description": "What the WANT asks of the whole ITINERARY: one of the seven. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT. `starts`: each of them takes part in no OPTION that SATISFIES another WANT and starts outside the times of day that it states. `ends`: each of them takes part in no OPTION that SATISFIES another WANT and runs past the time of day that it states. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `spends`: each PERSON who likes it would rather the TRIP spent less. `words`: what a PERSON said, in their words, where nothing that a FILE can say checks it.",
+          "description": "What the WANT asks of the whole ITINERARY: one of the nine. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT. `starts`: each of them takes part in no OPTION that SATISFIES another WANT and starts outside the times of day that it states. `ends`: each of them takes part in no OPTION that SATISFIES another WANT and runs past the time of day that it states. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `spends`: each PERSON who likes it would rather the TRIP spent less. `more`: each PERSON who likes it would rather take part in more OPTIONs that SATISFY another WANT. `fewer`: each of them would rather take part in fewer. `words`: what a PERSON said, in their words, where nothing that a FILE can say checks it.",
           "oneOf": [
             { "$ref": "#/$defs/ending" },
             { "$ref": "#/$defs/limiting" },
@@ -461,6 +465,8 @@
             { "$ref": "#/$defs/over_by" },
             { "$ref": "#/$defs/sharing" },
             { "$ref": "#/$defs/spending" },
+            { "$ref": "#/$defs/counting_more" },
+            { "$ref": "#/$defs/counting_fewer" },
             { "$ref": "#/$defs/in_words" }
           ]
         },
@@ -581,6 +587,46 @@
             "on": { "$ref": "#/$defs/id" },
             "fine": { "$ref": "#/$defs/amount" },
             "too_much": { "$ref": "#/$defs/amount" }
+          }
+        }
+      }
+    },
+    "counting_more": {
+      "title": "CountingMore",
+      "description": "A WANT that counts, for each holder, the OPTIONs they take part in that SATISFY the WANT `of`, and prefers more of them: what is `fine`, and a smaller count that is `too_few`, in the PERSON's own words. A plan delivers 10 where the count is fine or more, nothing where it is too few or fewer, and in between the share of the way from too few up to fine. An OPTION counts once, where a FACT says that it SATISFIES that WANT, at any DEGREE OF SATISFACTION. That WANT is one of the FILE that an OPTION can deliver.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["more"],
+      "properties": {
+        "more": {
+          "title": "More",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["of", "fine", "too_few"],
+          "properties": {
+            "of": { "$ref": "#/$defs/id" },
+            "fine": { "type": "integer", "minimum": 1, "maximum": 999999999 },
+            "too_few": { "type": "integer", "minimum": 0, "maximum": 999999998 }
+          }
+        }
+      }
+    },
+    "counting_fewer": {
+      "title": "CountingFewer",
+      "description": "A WANT that counts, for each holder, the OPTIONs they take part in that SATISFY the WANT `of`, and prefers fewer of them: what is `fine`, and a larger count that is `too_many`, in the PERSON's own words. A plan delivers 10 where the count is fine or fewer, nothing where it is too many or more, and in between the share of the way from too many down to fine. Each OPTION that might SATISFY that WANT counts once, at any DEGREE OF SATISFACTION. That WANT is one of the FILE that an OPTION can deliver.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fewer"],
+      "properties": {
+        "fewer": {
+          "title": "Fewer",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["of", "fine", "too_many"],
+          "properties": {
+            "of": { "$ref": "#/$defs/id" },
+            "fine": { "type": "integer", "minimum": 0, "maximum": 999999998 },
+            "too_many": { "type": "integer", "minimum": 1, "maximum": 999999999 }
           }
         }
       }

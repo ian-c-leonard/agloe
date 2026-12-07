@@ -62,6 +62,7 @@ from agloe.file import (
     CompleteRightsFor,
     CompleteTransfers,
     Counted,
+    Counts,
     Cutoff,
     Duration,
     End,
@@ -668,6 +669,20 @@ def _limit(file: File, limit: AtMost) -> str:
     )
     each_day = "" if limit.zone is None else f" on any one day, by the clocks of {limit.zone}"
     return f"at most {options} {_want(file, limit.of)}{each_day}"
+
+
+def _counting(file: File, counts: Counts) -> str:
+    """What a WANT that counts prefers, in words: more OPTIONs that SATISFY a temple, where 1
+    is too few and 4 are fine."""
+
+    def are(count: int) -> str:
+        return f"{count} {'is' if count == 1 else 'are'}"
+
+    which = "more" if counts.more else "fewer"
+    too = f"{are(counts.too)} too {'few' if counts.more else 'many'}"
+    fine = f"{are(counts.fine)} fine"
+    first, then = (too, fine) if counts.more else (fine, too)
+    return f"{which} OPTIONs that SATISFY {_want(file, counts.of)}, where {first} and {then}"
 
 
 def _times_of_day(file: File, starts: TimeOfDay) -> str:
@@ -3545,6 +3560,9 @@ def _record(file: File, clock: Clock, record: str) -> str:
         elif found.time_of_day is not None:
             each = "each " if len(kinds[0][1]) > 1 else ""
             asked = f"{asked}: {each}to take part in {_times_of_day(file, found.time_of_day)}"
+        elif found.counts is not None:
+            each = "each " if len(kinds[0][1]) > 1 else ""
+            asked = f"{asked}: {each}to take part in {_counting(file, found.counts)}"
         elif found.ends_at is not None:
             asked = f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"
         elif found.shares_with:

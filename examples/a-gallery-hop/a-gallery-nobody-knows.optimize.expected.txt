@@ -1,0 +1,51 @@
+Of the plans that work, this one comes first, though not for sure: under some sets of weights that agree with every PERSON's ranking and choices, another plan has a higher total, by 10 at most. Each other plan can fall at least as far behind.
+
+The question that could change a SCORE the most: whether Gallery on Erie Street SATISFIES seeing art at 10. The best SCORE could rise by up to 20.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Sam: 68.9
+  in all: 68.9
+
+The best SCORE of a plan that works, under the middle weights: 68.9. What nobody has said yet could raise it, in any plan that works:
+  by up to 20, if Gallery on Erie Street SATISFIES seeing art at 10
+
+The plan that can beat it by 10:
+  Gallery on Superior Street: Sam
+  Architecture walk: Sam
+
+One question would settle the two plans for Sam: which would Sam rather have?
+  - this plan: Gallery on Superior Street and Gallery on Huron Street, with a look at the buildings at 0 and many galleries at 5
+  - the other plan: Gallery on Superior Street and Architecture walk, with a look at the buildings at 8 and many galleries at 0
+
+Ranked 2nd: another plan can have a higher total, by 25 at most.
+  Gallery on Superior Street: Sam
+  Architecture walk: Sam
+  SCOREs: Sam 63.9; in all 63.9
+
+Ranked 3rd: another plan can have a higher total, by 26.7 at most.
+  Gallery on Superior Street: Sam
+  SCOREs: Sam 55; in all 55
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  1:00 pm to 2:00 pm: Gallery on Superior Street, Sam
+  2:15 pm to 3:15 pm: Gallery on Huron Street, Sam
+
+The plan relies on these FACTs:
+  gallery-a-time: Gallery on Superior Street starts at 1:00 pm on Saturday 15 May 2027
+  gallery-a-length: Gallery on Superior Street takes 1 h
+  gallery-a-arrival: nobody has to be at River North before Gallery on Superior Street starts
+  gallery-a-is-walk-up: nobody needs a right to take part in Gallery on Superior Street
+  gallery-b-time: Gallery on Huron Street starts at 2:15 pm on Saturday 15 May 2027
+  gallery-b-length: Gallery on Huron Street takes 1 h
+  gallery-b-arrival: nobody has to be at River North before Gallery on Huron Street starts
+  gallery-b-is-walk-up: nobody needs a right to take part in Gallery on Huron Street
+  gallery-a-shows-art: Gallery on Superior Street SATISFIES seeing art, 9 out of 10
+  gallery-b-shows-art: Gallery on Huron Street SATISFIES seeing art, 7 out of 10
+
+Ways left to deliver each WANT that somebody must have or likes:
+  seeing art: Gallery on Superior Street and Gallery on Huron Street; perhaps Gallery on Erie Street, which nobody has said about. Nobody has said that these are all.
+  a look at the buildings: Architecture walk. The FILE says that these are all (every-buildings).

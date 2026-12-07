@@ -189,6 +189,31 @@ def test_a_want_to_spend_less_says_on_what_and_how_much() -> None:
     }
 
 
+def test_a_want_that_counts_says_what_it_counts_and_how_many() -> None:
+    """Sam would rather see more galleries: one is too few, and three are fine."""
+    _, _, many = wants_of("a-gallery-hop/the-more-the-better")["wants"]
+    assert many["holds"] == (
+        "Sam would rather take part in more OPTIONs that SATISFY seeing art, where 1 is too few"
+        " and 3 are fine."
+    )
+    assert many["ends"] == "It is about the whole ITINERARY: no OPTION delivers it."
+    assert (many["whole"], many["options"]) == (None, [])
+    sent = drawn(EXAMPLES / "a-gallery-hop" / "the-more-the-better.json")
+    assert (sent["wants"][2]["more"], sent["wants"][2]["fewer"]) == (
+        {"of": "art", "fine": 3, "too_few": 1},
+        None,
+    )
+    # Fewer of them, and with nobody who would rather have it.
+    sent["wants"][2].update(
+        more=None, fewer={"of": "art", "fine": 1, "too_many": 2}, likes=[], indifferent=["sam"]
+    )
+    (shown,) = all_wants([sent])
+    assert shown["wants"][2]["holds"] == (
+        "To take part in fewer OPTIONs that SATISFY seeing art, where 1 is fine and 2 are too"
+        " many: Sam does not mind."
+    )
+
+
 def test_a_want_for_each_day_says_its_stretch_of_each_day() -> None:
     """Jo would like a bed each night: a stay that starts from 3:00 pm until 6:00 am counts."""
     bed = wants_of("a-bed-each-night/three-nights")["wants"][0]
@@ -451,4 +476,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 46
+    assert with_wants == 49
