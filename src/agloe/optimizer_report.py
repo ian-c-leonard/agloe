@@ -32,6 +32,7 @@ from agloe.optimizer import (
     delivered,
     holders,
     lowest,
+    not_counted,
     questions,
 )
 from agloe.reference import Spent, Who
@@ -202,6 +203,14 @@ def _open(file: File, ranked: Ranked) -> list[str]:
             lines += ["", f"OPEN: {_not_fitting(file, name, aside[person])}"]
     for want, persons in ranked.no_amounts:
         lines += ["", f"OPEN: {_without_amounts([names[each] for each in persons], wants[want])}"]
+    for want, persons in not_counted(file):
+        who = _listed([names[each] for each in persons])
+        judges = "judges" if len(persons) == 1 else "judge"
+        lines += [
+            "",
+            f"OPEN: {wants[want]} is in words only, and the OPTIMIZER does not count it. {who}"
+            f" {judges} each plan by it.",
+        ]
     return lines
 
 
@@ -521,6 +530,9 @@ def as_json(
             ],
             "no_amounts": [
                 {"want": want, "persons": list(persons)} for want, persons in ranked.no_amounts
+            ],
+            "not_counted": [
+                {"want": want, "persons": list(persons)} for want, persons in not_counted(file)
             ],
         },
         **side,

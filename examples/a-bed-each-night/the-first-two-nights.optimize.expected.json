@@ -74,7 +74,8 @@
     "no_wants_yet": [],
     "gone_ahead": [],
     "set_aside": [],
-    "no_amounts": []
+    "no_amounts": [],
+    "not_counted": []
   },
   "report": {
     "answer": "FEASIBLE",

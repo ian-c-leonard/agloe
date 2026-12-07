@@ -261,6 +261,17 @@ export function undoneIn(report) {
 }
 
 /**
+ * The WANTs in words only that a report as JSON lists under `in_words`, in its order: the id
+ * of each WANT. A list that holds anything but records with an id is none. lines.js ties each
+ * line of that list in words to its WANT, one line to an entry.
+ */
+export function inWordsIn(report) {
+  const isRecord = (each) => each !== null && typeof each === "object" && !Array.isArray(each);
+  const listed = isRecord(report) && Array.isArray(report.in_words) ? report.in_words : [];
+  return listed.every((each) => isRecord(each) && typeof each.want === "string") ? listed.map((each) => each.want) : [];
+}
+
+/**
  * The ways left that a report as JSON lists, each list in its order: in `wants`, the id of
  * each WANT; in `travel`, the two PLACEs of each, `origin` and `destination`; in `rights`, the
  * id of each OPTION; in `offers`, the id of each OFFER whose terms for a place once bought the

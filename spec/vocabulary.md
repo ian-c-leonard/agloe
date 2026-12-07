@@ -165,10 +165,11 @@ Describes an OPTION that a FACT says can no longer happen for this TRIP: sold ou
 
 Something PERSONs want, or want to avoid, from the TRIP: a bed each night, seeing Iona, no starts before 7. A WANT has one or more holders, each a PERSON with their own DEGREE OF WANT for it. A holder who has not been asked has no DEGREE OF WANT yet; that is unelicited, never zero. A WANT says who stated it and when, and so does each holder's DEGREE OF WANT. When a holder changes their mind, a new DEGREE OF WANT is stated: the later one outranks the earlier, which stays in the FILE. When what a WANT is about changes, a new WANT names the one it replaces, which stays in the FILE with the FACTs about it.
 
-A WANT is about one of two things:
+A WANT is about one of three things:
 
-- something an OPTION can deliver, such as dinner, a bed or a visit; or
-- a property of the whole ITINERARY, such as "at most two hotel changes", written with a fixed set of operators (always, never, at most n times, at most a total amount per day or per TRIP, after, within). Ending the TRIP at a named PLACE is such a property.
+- something an OPTION can deliver, such as dinner, a bed or a visit;
+- a property of the whole ITINERARY, such as "at most two hotel changes", written with a fixed set of operators (always, never, at most n times, at most a total amount per day or per TRIP, after, within). Ending the TRIP at a named PLACE is such a property; or
+- something that nothing a FILE can say checks, kept in the words of the PERSON who stated it: "I don't want to feel rushed." Nothing checks it, and every report lists it.
 
 Each PERSON ranks the WANTs they hold, most important first, with ties allowed, and can choose between two plans for themselves alone. A ranking is recorded as a full snapshot, and the latest applies. A later choice between the same two plans replaces an earlier one. Where a PERSON's ranking and choices do not fit together, a later one outranks an earlier one: an earlier one that does not fit with those after it is set aside, and stays in the FILE. A dislike or a must-not never adds an OPTION to a TRIP. Every traveling PERSON starts with a published set of starter WANTs for basic needs (a bed each night, getting home, meals, rest, staying together); they are stored like any other WANT and can be re-ranked or dropped.
 

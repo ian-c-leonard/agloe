@@ -353,6 +353,19 @@ def no_amounts(file: File) -> tuple[tuple[str, tuple[str, ...]], ...]:
     return tuple(found)
 
 
+def not_counted(file: File) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """Each WANT in words only, with the PERSONs who hold it not at 0, in the FILE's order of
+    WANTs and of PERSONs: the OPTIMIZER counts none of it, and they judge a plan by it. A WANT
+    that nobody holds but at 0 is left out: it asks nothing."""
+    found: list[tuple[str, tuple[str, ...]]] = []
+    for want in file.in_words:
+        held = {*want.musts, *want.must_nots, *want.likes, *want.dislikes}
+        persons = tuple(person.id for person in file.persons if person.id in held)
+        if persons:
+            found.append((want.id, persons))
+    return tuple(found)
+
+
 def no_wants_yet(file: File) -> tuple[str, ...]:
     """The PERSONs who hold no WANT at all, not even at 0, in the FILE's order: they have not
     said what they want. A PERSON whom a DECISION goes ahead without, as one who held no WANT,
@@ -750,11 +763,11 @@ def whole_preferences(file: File) -> Keeps:
     """Each like and dislike of a WANT about the whole ITINERARY: the WANT and the PERSON, in
     the FILE's order of WANTs, and for one WANT in the FILE's order of PERSONs. A WANT about
     where the TRIP ends and one with a limit can be a like, and one to share a like or a
-    dislike."""
+    dislike. A WANT in words only is none of these: nothing says whether a plan keeps it."""
     return tuple(
         (want.id, person.id)
         for want in file.wants
-        if not want.delivered and want.spends is None
+        if not want.delivered and want.spends is None and want.words is None
         for person in file.persons
         if person.id in want.likes or person.id in want.dislikes
     )

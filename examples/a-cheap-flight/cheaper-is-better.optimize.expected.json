@@ -41,7 +41,8 @@
           "sam"
         ]
       }
-    ]
+    ],
+    "not_counted": []
   },
   "report": {
     "answer": "FEASIBLE",

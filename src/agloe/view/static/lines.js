@@ -31,7 +31,7 @@
 //
 // Nothing here judges a TRIP. It finds what the report already says, line by line.
 
-import { KINDS_OF_TERMS, betsIn, boughtIn, cappedIn, casesIn, chosenIn, listed, listsIn, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans, undoneIn, waysLeftIn, whyOf } from "./named.js";
+import { KINDS_OF_TERMS, betsIn, boughtIn, cappedIn, casesIn, chosenIn, inWordsIn, listed, listsIn, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans, undoneIn, waysLeftIn, whyOf } from "./named.js";
 import { span } from "./times.js";
 
 /**
@@ -170,6 +170,8 @@ const undoneFrom = (texts) => {
 /** The line above the FACTs that a FACT found out later outranks. */
 const OUTRANKED = /^FACTs that a FACT found out later outranks\. This report reads the FILE without them \(times in .+, each with its offset from UTC\):$/;
 
+/** The line above the WANTs in words only, right after what the report says of the answer. */
+const IN_WORDS = "WANTs in words only, which nothing checks. Whoever holds one judges a plan by it:";
 /** The line above the WANTs that another replaces. */
 const REPLACED = /^WANTs that another replaces\. This report reads the FILE without them, and without what is about them alone \(times in .+, each with its offset from UTC\):$/;
 
@@ -345,6 +347,11 @@ function partsIn(found, inLists) {
  * is tied to the OFFER only where the report as JSON names that OFFER for the same step, or
  * for the same case.
  *
+ * The lines of the WANTs in words only come right after what the report says of the answer,
+ * under their heading. Each is tied to its WANT, `want:ID`, only where the words hold one line
+ * for each WANT that the report as JSON lists under `in_words`, in its order, and each line
+ * starts with the id of its WANT.
+ *
  * The lines of the ways left are read by themselves, under their headings. Each list is tied
  * only where it has one line for each entry of its list in the report as JSON: a line of
  * `wants` to its WANT, `want:ID`, a line of `travel` to its two PLACEs, `place:ID`, a line
@@ -370,6 +377,13 @@ export function lines(text, report, trip) {
   const apart = apartFrom(all);
   const ways = waysFrom(all, apart);
   const found = [...before(all.slice(0, ways), report, trip), ...waysLeft(all.slice(ways, apart), report, trip), ...all.slice(apart).map((line) => one(line))];
+  const said = inWordsIn(report);
+  const heading = all.indexOf(IN_WORDS);
+  if (heading >= 0 && heading < ways) {
+    const rows = [];
+    for (let next = heading + 1; next < ways && found[next].text.startsWith("  "); next += 1) rows.push(found[next]);
+    if (rows.length === said.length && rows.every((line, n) => line.text.startsWith(`  ${said[n]}: `))) rows.forEach((line, n) => (line.about = [`want:${said[n]}`]));
+  }
   const listed = undoneIn(report);
   const sent = trip === null ? [] : trip.undone;
   const rows = found.slice(from + 1).filter((line) => line.text.startsWith("  "));

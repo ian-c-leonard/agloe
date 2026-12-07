@@ -260,6 +260,7 @@ _WANT: _Shape = {
     "ends": (dict, _NONE),
     "shares_with": list,
     "spends": (dict, _NONE),
+    "words": (str, _NONE),
     "each_day": (dict, _NONE),
     "complete": (str, _NONE),
     "options": list,
@@ -809,7 +810,8 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     whom a WANT to share names, in the FILE's order. ``spends`` is what a WANT to spend less
     asks, where it is one: its currency, the WANT whose OPTIONs it counts the purchases of,
     where it names one, and what is fine to spend and what is too much, each as the report
-    writes an amount. ``likes`` and ``dislikes`` hold the
+    writes an amount. ``words`` are the words of a WANT in words only, where it is one.
+    ``likes`` and ``dislikes`` hold the
     PERSONs for whom the WANT is a like or a dislike, and ``indifferent`` those who said that
     they do not mind it: its holders at 0. ``each_day`` is the stretch of each day of a WANT
     for each day, as the FILE writes it.
@@ -860,6 +862,7 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                     if want.spends.too_much is None
                     else _spent(want.spends.too_much, want.spends),
                 },
+                "words": want.words,
                 "each_day": None
                 if want.each_day is None
                 else {

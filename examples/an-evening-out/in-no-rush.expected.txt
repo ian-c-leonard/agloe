@@ -1,0 +1,11 @@
+FEASIBLE: this trip works by everything that can be checked.
+
+Nobody has to do anything.
+
+WANTs in words only, which nothing checks. Whoever holds one judges a plan by it:
+  no-rush: no rushing from one thing to the next is a must for Sam, in words only: "I don't want to rush from one thing to the next."
+
+Ways left to deliver each WANT that somebody must have or likes:
+  live blues: Rooftop band and Show at the blues bar. The FILE says that these are all (every-blues).
+  deep-dish pizza: Dinner at the deep-dish place. The FILE says that these are all (every-deep-dish).
+  a view of the skyline: Rooftop band. The FILE says that these are all (every-view).

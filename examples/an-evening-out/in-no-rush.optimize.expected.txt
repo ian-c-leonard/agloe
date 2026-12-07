@@ -1,0 +1,53 @@
+Of the plans that work, this one comes first, though not for sure: under some sets of weights that agree with every PERSON's ranking and choices, another plan has a higher total, by 20 at most. Each other plan can fall at least as far behind.
+
+OPEN: no rushing from one thing to the next is in words only, and the OPTIMIZER does not count it. Sam judges each plan by it.
+
+The question that could change a SCORE the most: which of the two plans below Sam would rather have. Sam's SCORE could be up to 20 higher with the other one.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Sam: 74.4
+  in all: 74.4
+
+The plan that can beat it by 20:
+  Show at the blues bar: Sam
+
+One question would settle the two plans for Sam: which would Sam rather have?
+  - this plan: Dinner at the deep-dish place and Rooftop band, with live blues at 7, deep-dish pizza at 9 and a view of the skyline at 6
+  - the other plan: Show at the blues bar, with live blues at 9, deep-dish pizza at 0 and a view of the skyline at 0
+
+Ranked 2nd: another plan can have a higher total, by 43.3 at most.
+  Show at the blues bar: Sam
+  SCOREs: Sam 55; in all 55
+
+Ranked 3rd: another plan can have a higher total, by 45 at most.
+  Rooftop band: Sam
+  SCOREs: Sam 49.4; in all 49.4
+
+The plan shown first:
+
+FEASIBLE: this trip works by everything that can be checked.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  7:00 pm to 8:30 pm: Dinner at the deep-dish place, Sam
+  9:00 pm to 11:00 pm: Rooftop band, Sam
+
+The plan relies on these FACTs:
+  pizzeria-time: Dinner at the deep-dish place starts at 7:00 pm on Saturday 15 May 2027
+  pizzeria-length: Dinner at the deep-dish place takes 1 h 30 min
+  pizzeria-arrival: nobody has to be at River North before Dinner at the deep-dish place starts
+  pizzeria-is-walk-up: nobody needs a right to take part in Dinner at the deep-dish place
+  rooftop-time: Rooftop band starts at 9:00 pm on Saturday 15 May 2027
+  rooftop-length: Rooftop band takes 2 h
+  rooftop-arrival: nobody has to be at River North before Rooftop band starts
+  rooftop-is-walk-up: nobody needs a right to take part in Rooftop band
+  pizzeria-serves-it: Dinner at the deep-dish place SATISFIES deep-dish pizza, 9 out of 10
+  rooftop-band-plays-blues: Rooftop band SATISFIES live blues, 7 out of 10
+  rooftop-has-a-view: Rooftop band SATISFIES a view of the skyline, 6 out of 10
+
+WANTs in words only, which nothing checks. Whoever holds one judges a plan by it:
+  no-rush: no rushing from one thing to the next is a must for Sam, in words only: "I don't want to rush from one thing to the next."
+
+Ways left to deliver each WANT that somebody must have or likes:
+  live blues: Rooftop band and Show at the blues bar. The FILE says that these are all (every-blues).
+  deep-dish pizza: Dinner at the deep-dish place. The FILE says that these are all (every-deep-dish).
+  a view of the skyline: Rooftop band. The FILE says that these are all (every-view).

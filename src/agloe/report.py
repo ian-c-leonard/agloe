@@ -341,6 +341,12 @@ def as_json(file: File, report: Report) -> dict[str, object]:
             }
             for each in file.budgets
         ]
+    if file.in_words:
+        # The WANTs in words only, which nothing checks, with who holds each and how.
+        out["in_words"] = [
+            {"want": want.id, "words": want.words, "holders": _holders_as_json(file, want)}
+            for want in file.in_words
+        ]
     out.update(_terms_as_json(file))
     out["ways_left"] = _ways_left_as_json(file)
     if _offers_state_terms(file):
@@ -1348,6 +1354,7 @@ def as_text(file: File, report: Report) -> str:
                     " to its end has it, and can still do everything else the trip asks of"
                     " them. Different PERSONs can meet different requirements."
                 )
+    lines += _in_words_only(file, clock)
     lines += _terms_in_words(file, clock)
     lines += _ways_left_in_words(file)
     lines += _offer_terms_in_words(file, clock)
@@ -1359,6 +1366,36 @@ def as_text(file: File, report: Report) -> str:
     lines += _outranked_in_words(file, clock)
     lines += _undone_in_words(file, clock)
     return "\n".join(lines) + "\n"
+
+
+def _in_words_only(file: File, clock: Clock) -> list[str]:
+    """The WANTs in words only, right after what a report says of the answer: each with its id,
+    who holds it and how, and its words. A FILE with no such WANT gets nothing."""
+    if not file.in_words:
+        return []
+    heading = "WANTs in words only, which nothing checks. Whoever holds one judges a plan by it"
+    return [
+        "",
+        f"{heading}:",
+        *(f"  {want.id}: {_record(file, clock, want.id)}" for want in file.in_words),
+    ]
+
+
+def _holders_as_json(file: File, want: Want) -> list[dict[str, object]]:
+    """Each holder of a WANT with their DEGREE OF WANT, in the FILE's order of PERSONs."""
+    degrees: tuple[tuple[tuple[str, ...], int | str], ...] = (
+        (want.musts, 10),
+        (want.likes, "like"),
+        (want.indifferent, 0),
+        (want.dislikes, "dislike"),
+        (want.must_nots, -10),
+    )
+    return [
+        {"person": person.id, "degree": degree}
+        for person in file.persons
+        for holders, degree in degrees
+        if person.id in holders
+    ]
 
 
 def _listed_in_words(listed: _Listed, works: str) -> list[str]:
@@ -2553,12 +2590,18 @@ def _budgets(file: File, first: str = "") -> list[str]:
 
 def _feasible(file: File, clock: Clock, report: Report) -> list[str]:
     to_buy = _to_buy(file, report)
+    # Nothing checks a must or a must-not in words only: the trip works by everything else.
+    checked = " by everything that can be checked" if file.unchecked else ""
     if not report.robust:
-        lines = ["FEASIBLE, with a WARNING: this trip can work, but no plan is sure to hold."]
+        lines = [
+            f"FEASIBLE, with a WARNING: this trip can work{checked}, but no plan is sure to hold."
+        ]
     elif to_buy:
-        lines = ["FEASIBLE, with a WARNING: this trip works, but not everything is booked yet."]
+        lines = [
+            f"FEASIBLE, with a WARNING: this trip works{checked}, but not everything is booked yet."
+        ]
     else:
-        lines = ["FEASIBLE: this trip works."]
+        lines = [f"FEASIBLE: this trip works{checked}."]
     marks = _marks(file, clock, report)
     carried = _carried_in(report)
     day = None
@@ -3506,6 +3549,8 @@ def _record(file: File, clock: Clock, record: str) -> str:
             asked = f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"
         elif found.shares_with:
             asked = f"{asked}: to share a place with {_sharing_with(file, found)}"
+        elif found.words is not None:
+            asked = f"{asked}, in words only: {json.dumps(found.words, ensure_ascii=False)}"
         for persons, verb in ((found.likes, "like"), (found.dislikes, "dislike")):
             # A like and a dislike ask nothing of the COMPILER: they come after what it asks.
             if persons and not preferred:
