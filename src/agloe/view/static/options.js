@@ -16,15 +16,20 @@ import { listed, marksBy, optionsOf, someone, whyOf } from "./named.js";
 import { clock, clocksOf, dateName, lasts, span } from "./times.js";
 import { needsARight, whoIsIn } from "./who.js";
 
+/** How the FILE counts a time from another moment, after the time: " (2 h before Flight home starts)", or nothing where it states the time itself. */
+const countedOf = (counted) => (counted === null ? "" : ` (${counted})`);
+
 /**
  * One window of an OPTION, as the report words it: "starts no earlier than 10:00 am on
  * Saturday 15 May 2027 and no later than 4:00 pm and is over by 5:00 pm". The day comes
- * once, with the first time, and with a later time only where it is on another day.
+ * once, with the first time, and with a later time only where it is on another day. A time
+ * that the FILE counts from another moment gives its day, and how the FILE counts it.
  */
-function windowOf(window) {
-  const times = [["no earlier than", window.earliest], ["no later than", window.latest], ["over by", window.ends_by]].filter(([, at]) => at !== null);
-  const first = times[0][1];
-  const said = times.map(([words, at], place) => `${words} ${place ? clock(at, first) : `${clock(at)} on ${dateName(at.at)}`}`);
+function windowOf(window, counted) {
+  const times = [["no earlier than", window.earliest, counted.earliest], ["no later than", window.latest, counted.latest], ["over by", window.ends_by, counted.ends_by]].filter(([, at]) => at !== null);
+  const plain = times.filter(([, , counts]) => counts === null);
+  const first = plain.length ? plain[0][1] : null;
+  const said = times.map(([words, at, counts]) => `${words} ${counts !== null || at === first ? `${clock(at)} on ${dateName(at.at)}${countedOf(counts)}` : clock(at, first)}`);
   const starts = said.filter((each) => !each.startsWith("over by"));
   const over = said.filter((each) => each.startsWith("over by")).map((each) => `is ${each}`);
   return [...(starts.length ? [`starts ${starts.join(" and ")}`] : []), ...over].join(" and ");
@@ -32,18 +37,25 @@ function windowOf(window) {
 
 /** When an OPTION starts, as far as the FILE says. */
 function whenOf(option) {
-  if (option.start !== null) return `Starts at ${clock(option.start)} on ${dateName(option.start.at)}.`;
-  if (option.windows.length === 1) {
-    const said = windowOf(option.windows[0]);
-    return `${said[0].toUpperCase()}${said.slice(1)}.`;
-  }
-  if (option.windows.length) return `Happens inside one of ${option.windows.length} windows: it ${option.windows.map(windowOf).join("; or it ")}.`;
+  if (option.start !== null) return `Starts at ${clock(option.start)} on ${dateName(option.start.at)}${countedOf(option.start_counted)}.`;
+  const windows = option.windows.map((window, at) => windowOf(window, option.windows_counted[at]));
+  if (windows.length === 1) return `${windows[0][0].toUpperCase()}${windows[0].slice(1)}.`;
+  if (windows.length) return `Happens inside one of ${windows.length} windows: it ${windows.join("; or it ")}.`;
   return option.any_time ? "Can start at any time." : "The FILE does not say when it starts.";
 }
 
 /** The fixed end of an OPTION, where the FILE states one, in the report's words. It follows the start, after a space. */
 function endOf(option) {
-  return option.end === null ? "" : ` Ends at ${clock(option.end)} on ${dateName(option.end.at)}.`;
+  return option.end === null ? "" : ` Ends at ${clock(option.end)} on ${dateName(option.end.at)}${countedOf(option.end_counted)}.`;
+}
+
+/**
+ * Each FACT about when an OPTION starts or ends that counts a time from a moment that nobody
+ * knows yet, as the report words it. The report reads the FILE without it, and so does
+ * everything above. It follows the rest, after a space, and is nothing where there is none.
+ */
+function untimedOf(option) {
+  return option.untimed.map((each) => ` ${each.record} says that ${each.says}, so nobody knows that time yet, and the report reads the FILE without it.`).join("");
 }
 
 /** What a FACT can say is first known at a time, about an OPTION: how a sentence that says so starts. */
@@ -107,7 +119,7 @@ export function options(trip, report = null, stated = null) {
       where: option.from === option.to ? place.get(option.from) : `${place.get(option.from)} to ${place.get(option.to)}`,
       // What the FILE says of when it starts, how long it takes and how early to be there,
       // each with the first time at which it can be known, where a FACT states one.
-      when: whenOf(option) + endOf(option) + knownOf(option, "start"),
+      when: whenOf(option) + endOf(option) + untimedOf(option) + knownOf(option, "start"),
       takes: lasts(option.length) + knownOf(option, "duration"),
       arrive: arriveOf(option) + knownOf(option, "cutoff"),
       right: needs(option.id).says,

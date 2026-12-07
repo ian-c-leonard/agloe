@@ -2033,6 +2033,10 @@ def an_option(id: str, name: str, place: str) -> dict[str, Any]:
         "margin": None,
         "known_from": {"start": None, "duration": None, "cutoff": None},
         "known_counted": {"start": None, "duration": None, "cutoff": None},
+        "start_counted": None,
+        "windows_counted": [],
+        "end_counted": None,
+        "untimed": [],
         "locked": [],
         "records": [],
     }

@@ -1,0 +1,14 @@
+UNDETERMINED: the FILE does not say enough to tell.
+
+The trip works if Museum visit can start at any time and Flight home can start at any time.
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to O'Hare: Blue Line to O'Hare. Nobody has said that these are all.
+  From O'Hare to home: Flight home. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+
+FACTs that count a time from a moment that nobody knows yet. This report reads the FILE without them:
+  visit-time: Museum visit starts 3 h before Flight home starts (not known yet, since no FACT fixes when Flight home starts).

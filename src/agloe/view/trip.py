@@ -88,7 +88,9 @@ from agloe.file import (
     Cap,
     Choice,
     Complete,
+    Counted,
     Duration,
+    End,
     File,
     GoingAhead,
     KnownFrom,
@@ -185,7 +187,10 @@ _TRAVEL: _Shape = {
     "to": (str, _NONE),
     "earliest": dict,
     "latest": dict,
+    "counted": dict,
 }
+# How the FACT counts each end of its span from another moment, in words, or None.
+_SPAN_COUNTED: _Shape = {"earliest": (str, _NONE), "latest": (str, _NONE)}
 _OPTION: _Shape = {
     "id": str,
     "name": str,
@@ -199,12 +204,25 @@ _OPTION: _Shape = {
     "margin": (int, _NONE),
     "known_from": dict,
     "known_counted": dict,
+    "start_counted": (str, _NONE),
+    "windows_counted": list,
+    "end_counted": (str, _NONE),
+    "untimed": list,
     "locked": list,
     "records": list,
 }
 # A window in which an OPTION can happen: its earliest start, its latest start and its latest
 # end. Each is a time, or None where the window sets no such limit.
 _WINDOW: _Shape = {"earliest": (dict, _NONE), "latest": (dict, _NONE), "ends_by": (dict, _NONE)}
+# How a FACT counts each time of a window from another moment, in words, or None.
+_WINDOW_COUNTED: _Shape = {
+    "earliest": (str, _NONE),
+    "latest": (str, _NONE),
+    "ends_by": (str, _NONE),
+}
+# A FACT about when an OPTION starts or ends that counts a time from a moment that nobody
+# knows yet, with what it says in the words of a report.
+_UNTIMED: _Shape = {"record": str, "says": str}
 # What a FACT can say is first known at a time: when an OPTION starts, how long it takes, and
 # how early people must be there.
 _KNOWN_FROM: _Shape = {"start": (dict, _NONE), "duration": (dict, _NONE), "cutoff": (dict, _NONE)}
@@ -582,6 +600,11 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
                     "to": fact.destination,
                     "earliest": time(fact.earliest),
                     "latest": time(fact.latest),
+                    # How the FACT counts each end from another moment, in words, or None.
+                    "counted": {
+                        end: _counted(file, counts, fact.id)
+                        for end, counts in zip(("earliest", "latest"), fact.counted, strict=True)
+                    },
                 }
                 for fact in listed
             ],
@@ -649,12 +672,37 @@ def _said_of(
         # How a FACT counts that time from another moment, in words: "1 day before Skydeck
         # visit starts". Where nobody knows the moment yet, the time above is None.
         "known_counted": {
-            what: None
-            if fact is None or fact.counted is None
-            else reports.counted_in_words(file, fact.counted, fact.id)[0]
+            what: None if fact is None else _counted(file, fact.counted, fact.id)
             for what, fact in known.items()
         },
+        # How the FILE counts the fixed start, each time of each window and the fixed end
+        # from another moment, in words, or None where it states the time itself.
+        "start_counted": None if stated is None else _counted(file, stated.counted, stated.id),
+        "windows_counted": [
+            {
+                limit: _counted(file, counts, option)
+                for limit, counts in zip(
+                    ("earliest", "latest", "ends_by"), each.counted, strict=True
+                )
+            }
+            for each in (() if stated is None else stated.windows)
+        ],
+        "end_counted": None if end is None else _counted(file, end.counted, end.id),
+        # Each FACT about when the OPTION starts or ends that counts a time from a moment that
+        # nobody knows yet, in the FILE's order, with what it says. The page reads the FILE
+        # without it, as the report does.
+        "untimed": [
+            {"record": each.fact.id, "says": reports.untimed_in_words(file, each)}
+            for each in file.untimed
+            if isinstance(each.fact, (Start, End)) and each.fact.option == option
+        ],
     }
+
+
+def _counted(file: File, counts: Counted | None, record: str) -> str | None:
+    """How the FILE counts a time from another moment, in words: "2 h before Flight home
+    starts". None where it states the time itself."""
+    return None if counts is None else reports.counted_in_words(file, counts, record)[0]
 
 
 def _length(stated: Duration | None) -> Trip | None:
@@ -1693,6 +1741,18 @@ def _the_options(
             return None
         if not _fits(said["known_counted"], _KNOWN_COUNTED):
             return None
+        counted = cast("list[object]", said["windows_counted"])
+        if len(counted) != len(windows) or not all(
+            _fits(each, _WINDOW_COUNTED) for each in counted
+        ):
+            return None
+        if said["start_counted"] is not None and start is None:
+            return None
+        if said["end_counted"] is not None and end is None:
+            return None
+        untimed = cast("list[object]", said["untimed"])
+        if not all(_fits(each, _UNTIMED) for each in untimed):
+            return None
         ids.append(said["id"])
     return _all_different(ids)
 
@@ -1836,6 +1896,7 @@ def _is_travel_listed_in_full(travel: object, places: frozenset[str]) -> bool:
             not said["record"]
             or not all(said[end] is None or said[end] in places for end in ("from", "to"))
             or not all(_is_a_time(said[end]) for end in ("earliest", "latest"))
+            or not _fits(said["counted"], _SPAN_COUNTED)
         ):
             return False
         records.append(said["record"])

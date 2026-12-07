@@ -370,6 +370,9 @@ class Window:
     earliest: int | None = None
     latest: int | None = None
     ends_by: int | None = None
+    # How the FILE states each of the three where it counts it from another moment, in the
+    # same order. Its time is worked out where the FILE fixes that moment.
+    counted: tuple[Counted | None, Counted | None, Counted | None] = (None, None, None)
 
 
 @dataclass(frozen=True)
@@ -385,6 +388,8 @@ class Start:
     option: str
     at: int | None  # None: at a time the planners choose
     windows: tuple[Window, ...] = ()
+    # How the FILE states the fixed start where it counts it from another moment.
+    counted: Counted | None = None
 
     def times(self) -> list[int]:
         """Every time that this FACT states, in its order."""
@@ -432,6 +437,19 @@ class End:
     id: str
     option: str
     at: int
+    # How the FILE states the end where it counts it from another moment.
+    counted: Counted | None = None
+
+
+@dataclass(frozen=True)
+class Untimed:
+    """A FACT about when an OPTION starts or ends, or about the span of a COMPLETE set of
+    travel, that counts a time from a moment that the FILE does not fix. ``fact`` has each of
+    its times that the FILE fixes worked out. ``waits`` holds how it counts each time that
+    nobody knows yet."""
+
+    fact: Fact
+    waits: tuple[Counted, ...]
 
 
 @dataclass(frozen=True)
@@ -455,6 +473,8 @@ class Complete:
     destination: str | None
     earliest: int  # the span of starting times the FACT covers, both ends included
     latest: int
+    # How the FILE states each end of the span where it counts it from another moment.
+    counted: tuple[Counted | None, Counted | None] = (None, None)
 
     def covers(self, origin: str, destination: str) -> bool:
         """Whether this FACT is about travel straight from one of these PLACEs to the other."""
@@ -1220,6 +1240,11 @@ class File:
     # Each FACT that a FACT found out later about the same thing outranks, in the FILE's
     # order. A FILE is read as if it had never been stated, so ``facts`` leaves it out.
     outranked: tuple[Outranked, ...] = ()
+    # Each FACT about when an OPTION starts or ends, or about the span of a COMPLETE set of
+    # travel, that counts a time from a moment that the FILE does not fix, in the FILE's
+    # order. Nobody knows that time yet, so ``facts`` leaves it out: the FILE is read as if it
+    # did not state it.
+    untimed: tuple[Untimed, ...] = ()
     # Who stated each WANT, and when, in the FILE's order.
     stated: tuple[Stated, ...] = ()
     # Each entry of the WANTs' holders, those that are outranked among them, in the FILE's
@@ -1252,8 +1277,8 @@ class File:
         """The TRIP as a VARIANT supposes it: each of its PINs is one more LOCK, after the
         DECISIONs that hold, with the id of the PIN.
 
-        It has no VARIANT, and nothing that is undone or outranked: the report on the TRIP lists
-        that once.
+        It has no VARIANT, and nothing that is undone, outranked or set aside: the report on the
+        TRIP lists that once.
         """
         return replace(
             self,
@@ -1261,6 +1286,7 @@ class File:
             variants=(),
             undone=(),
             outranked=(),
+            untimed=(),
             restated=(),
             replaced=(),
         )
@@ -1304,6 +1330,7 @@ class File:
             variants=(),
             undone=(),
             outranked=(),
+            untimed=(),
             restated=(),
             replaced=(),
         )
@@ -2536,16 +2563,20 @@ def _about(fact: object, moment: Callable[[str], int | None]) -> tuple[object, .
     """What a FACT is about, where another FACT can be about the same thing.
 
     Two FACTs that state one thing of the same records are about the same thing, such as when
-    one OPTION starts, or which OPTIONs one COMPLETE set holds. None for an OFFER and a BOOKING,
-    each about itself, and for a COMPLETE set of travel whose span is no real time: that is a
-    problem of its own. ``moment`` gives the moment of a time, or None where it is none.
+    one OPTION starts, or which OPTIONs one COMPLETE set holds, or which travel one COMPLETE set
+    lists, with its span as the FILE states it. None for an OFFER and a BOOKING, each about
+    itself, and for a COMPLETE set of travel whose span is no real time: that is a problem of
+    its own. ``moment`` gives the moment of a time, or None where it is none.
     """
     said = cast("dict[str, Any]", fact)
     if "complete" in said:
         whole = said["complete"]
         if "leaving" in whole:
-            earliest = moment(whole["leaving"]["earliest"])
-            latest = moment(whole["leaving"]["latest"])
+            # A time that counts from another moment is about that moment, as the FILE states it.
+            ends = [whole["leaving"][end] for end in ("earliest", "latest")]
+            earliest, latest = (
+                moment(end) if isinstance(end, str) else tuple(sorted(end.items())) for end in ends
+            )
             if earliest is None or latest is None:
                 return None
             return ("travel", whole.get("from"), whole.get("to"), earliest, latest)
@@ -2725,20 +2756,155 @@ def _in_order(one: Term, other: Term, first: bool) -> bool | None:
     return _comes_before((one.since, one.counted), (other.since, other.counted))
 
 
+def _window_problems(window: Window) -> list[str]:
+    """The problems of the times of a window, where they can be told apart: the latest start
+    and the latest end come no earlier than the earliest start, and the latest end no earlier
+    than the latest start."""
+    earliest = (window.earliest, window.counted[0])
+    latest = (window.latest, window.counted[1])
+    ends_by = (window.ends_by, window.counted[2])
+    found: list[str] = []
+    if _comes_before(latest, earliest):
+        found.append("the latest start is before the earliest start")
+    if _comes_before(ends_by, earliest):
+        found.append("the latest end is before the earliest start")
+    if _comes_before(ends_by, latest):
+        found.append("the latest end is before the latest start")
+    return found
+
+
+def _span_problems(span: Complete) -> list[str]:
+    """The problem of the span of a COMPLETE set of travel, where its ends can be told apart."""
+    if _comes_before((span.latest, span.counted[1]), (span.earliest, span.counted[0])):
+        return ["the span ends before it starts"]
+    return []
+
+
+def _counts_from(fact: Fact) -> list[Counted]:
+    """Each time of a FACT about when an OPTION starts or ends, or about the span of a
+    COMPLETE set of travel, that counts from another moment."""
+    if isinstance(fact, Start):
+        counted = [fact.counted, *(each for window in fact.windows for each in window.counted)]
+    elif isinstance(fact, (End, Complete)):
+        counted = [*fact.counted] if isinstance(fact, Complete) else [fact.counted]
+    else:
+        counted = []
+    return [each for each in counted if each is not None]
+
+
+def _timed(
+    fact: Fact,
+    moment: Callable[[Counted, object], tuple[int, str] | None],
+    clock_of: dict[str, str],
+) -> tuple[Fact, tuple[Counted, ...]]:
+    """A FACT about when an OPTION starts or ends, or about the span of a COMPLETE set of
+    travel, with each time that counts from another moment worked out where the FILE fixes
+    that moment, and the times that count from a moment that it does not fix yet. A fixed
+    start or end is on the clock of the moment it counts from. Raises Unwritable where a time
+    is outside the years 0001 to 9999."""
+    waits: list[Counted] = []
+
+    def worked_out[T: int | None](at: T, counts: Counted | None) -> T | int:
+        if counts is None:
+            return at
+        start = moment(counts, fact)
+        if start is None:
+            waits.append(counts)
+            return at
+        return counts.counted_from(*start)
+
+    if isinstance(fact, (Start, End)) and fact.counted is not None:
+        found = moment(fact.counted, fact)
+        if found is not None:
+            clock_of[fact.id] = found[1]
+
+    if isinstance(fact, Start):
+        windows = tuple(
+            replace(
+                each,
+                earliest=worked_out(each.earliest, each.counted[0]),
+                latest=worked_out(each.latest, each.counted[1]),
+                ends_by=worked_out(each.ends_by, each.counted[2]),
+            )
+            for each in fact.windows
+        )
+        return replace(fact, at=worked_out(fact.at, fact.counted), windows=windows), tuple(waits)
+    if isinstance(fact, End):
+        return replace(fact, at=worked_out(fact.at, fact.counted)), tuple(waits)
+    if isinstance(fact, Complete):
+        earliest = worked_out(fact.earliest, fact.counted[0])
+        latest = worked_out(fact.latest, fact.counted[1])
+        return replace(fact, earliest=earliest, latest=latest), tuple(waits)
+    return fact, ()
+
+
 def _with_counted_times(
     facts: Sequence[Fact],
-    clock_of: Mapping[str, str],
+    clock_of: dict[str, str],
     terms_at: Mapping[tuple[str, str], str],
     records_at: Mapping[str, str],
     problems: list[str],
-) -> list[Fact]:
+) -> tuple[list[Fact], list[Untimed]]:
     """The FACTs that hold, with each time that counts from another moment worked out where
-    the FILE fixes that moment, and the problems of the times noted.
+    the FILE fixes that moment, and the problems of the times noted. Then the FACTs about
+    when an OPTION starts or ends, or about the span of a COMPLETE set of travel, that count
+    a time from a moment that the FILE does not fix: nobody knows that time yet, so the FILE
+    is read without them.
+
+    Those FACTs come first: one OPTION's start can count from another's end, which counts from
+    a third. So they are worked out in turns, each with the moments that the turns before fixed,
+    until a turn fixes nothing more. A moment that a FACT whose time nobody knows would fix is
+    not fixed.
 
     The terms of a list come in the order of time: each starts after every term before it
     whose time can be told apart from its own. An OFFER goes on sale before it expires, where
-    the two can be told apart.
+    the two can be told apart. The times of a window and of a span come in their order too.
     """
+    facts = list(facts)
+    waiting = {fact.id for fact in facts if _counts_from(fact)}
+    untimed: list[Untimed] = []
+    while waiting:
+        moment = _moments([fact for fact in facts if fact.id not in waiting], clock_of)
+        fixed = False
+        last: list[Untimed] = []
+        for place, fact in enumerate(facts):
+            if fact.id not in waiting:
+                continue
+            try:
+                timed, waits = _timed(fact, moment, clock_of)
+            except Unwritable:
+                where = records_at.get(fact.id, "")
+                problems.append(f"{where}: a time of it is outside the years 0001 to 9999")
+                timed, waits = fact, ()
+            if not waits:
+                facts[place] = timed
+                waiting.discard(fact.id)
+                fixed = True
+            else:
+                last.append(Untimed(timed, waits))
+        if not fixed:
+            untimed = last
+            break
+    facts = [fact for fact in facts if fact.id not in waiting]
+    for fact in [*facts, *(each.fact for each in untimed)]:
+        where = records_at.get(fact.id, "")
+        if not _counts_from(fact):
+            continue
+        if isinstance(fact, Start):
+            for place, window in enumerate(fact.windows):
+                at = f"{where}/starts_within/{place}"
+                problems += [f"{at}: {each}" for each in _window_problems(window)]
+        elif isinstance(fact, Complete):
+            problems += [f"{where}: {each}" for each in _span_problems(fact)]
+    # A fixed end comes no earlier than the fixed start that the FILE states with it.
+    starts = {fact.option: fact for fact in facts if isinstance(fact, Start)}
+    for fact in facts:
+        start = starts.get(fact.option) if isinstance(fact, End) else None
+        if not isinstance(fact, End) or start is None or start.at is None:
+            continue
+        if (fact.counted or start.counted) and fact.at < start.at:
+            where = records_at.get(fact.id, "")
+            problems.append(f"{where}: the fixed end is before the fixed start")
     moment = _moments(facts, clock_of)
 
     def worked_out(at: int | None, counts: Counted | None, record: Fact, where: str) -> int | None:
@@ -2797,7 +2963,7 @@ def _with_counted_times(
                 terms.append(term)
             lists[kind] = tuple(terms)
         found.append(replace(fact, cancelling=lists["cancelling"], changing=lists["changing"]))
-    return found
+    return found, untimed
 
 
 def load(document: object) -> File:
@@ -2879,6 +3045,22 @@ def load(document: object) -> File:
         if isinstance(stated, str):
             return when(where, stated), None
         return None, counted_stated(f"{where}/offer/{name}", stated)
+
+    def option_time(
+        where: str, stated: object, name: str, option: str | None = None
+    ) -> tuple[int | None, Counted | None]:
+        """A time of an OPTION or of a COMPLETE set of travel: the moment, or the time as the
+        FILE counts it from another moment, which is worked out once every FACT is read. An
+        OPTION's own time counts from another OPTION, and nothing here from a purchase.
+        ``name`` is where the time is in the record at ``where``: a problem of the way it
+        counts names it."""
+        if isinstance(stated, str):
+            return when(where, stated), None
+        there = f"{where}/{name}"
+        counts = counted_stated(there, stated)
+        if option is not None and counts.option == option:
+            problems.append(f"{there}: a time of {option} counts from another OPTION")
+        return None, counts
 
     def terms_stated(
         where: str,
@@ -3277,13 +3459,19 @@ def load(document: object) -> File:
                     known(where, place, "PLACE", place_ids)
             if origin is not None and origin == destination:
                 problems.append(f"{where}: a COMPLETE FACT needs two different PLACEs")
-            earliest = when(where, whole["leaving"]["earliest"])
-            latest = when(where, whole["leaving"]["latest"])
-            if earliest is None or latest is None:
+            leaving = whole["leaving"]
+            earliest, early = option_time(where, leaving["earliest"], "complete/leaving/earliest")
+            latest, late = option_time(where, leaving["latest"], "complete/leaving/latest")
+            if (earliest is None and early is None) or (latest is None and late is None):
                 continue
-            if earliest > latest:
-                problems.append(f"{where}: the span ends before it starts")
-            facts.append(Complete(fact["id"], origin, destination, earliest, latest))
+            made_span = Complete(
+                fact["id"], origin, destination, earliest or 0, latest or 0, (early, late)
+            )
+            if early is None and late is None:
+                problems += [f"{where}: {each}" for each in _span_problems(made_span)]
+            else:
+                records_at[fact["id"]] = where
+            facts.append(made_span)
             continue
         if "booking" in fact:
             agreed = fact["booking"]
@@ -3490,8 +3678,13 @@ def load(document: object) -> File:
             known_from(where, fact["id"], fact["option"], "cutoff", fact["cutoff_known_from"])
             continue
         if "starts_at" in fact:
-            made = Start(fact["id"], fact["option"], when(where, fact["starts_at"]))
-            clock_of[fact["id"]] = _clock_of(fact["starts_at"])
+            given = fact["starts_at"]
+            at, counts = option_time(where, given, "starts_at", fact["option"])
+            made = Start(fact["id"], fact["option"], at, counted=counts)
+            if isinstance(given, str):
+                clock_of[fact["id"]] = _clock_of(given)
+            else:
+                records_at[fact["id"]] = where
             if counting:
                 fixed_starts.add(fact["option"])
         elif "starts_any_time" in fact:
@@ -3500,23 +3693,32 @@ def load(document: object) -> File:
             windows: list[Window] = []
             for place, window in enumerate(fact["starts_within"]):
                 at = f"{where}/starts_within/{place}"
-                earliest = (
-                    when(at, window["earliest_start"]) if "earliest_start" in window else None
+                limits = cast("dict[str, object]", window)
+                times = [
+                    option_time(at, limits[name], name, fact["option"])
+                    if name in limits
+                    else (None, None)
+                    for name in ("earliest_start", "latest_start", "latest_end")
+                ]
+                made_window = Window(
+                    times[0][0],
+                    times[1][0],
+                    times[2][0],
+                    (times[0][1], times[1][1], times[2][1]),
                 )
-                latest = when(at, window["latest_start"]) if "latest_start" in window else None
-                ends_by = when(at, window["latest_end"]) if "latest_end" in window else None
-                if earliest is not None and latest is not None and latest < earliest:
-                    problems.append(f"{at}: the latest start is before the earliest start")
-                if earliest is not None and ends_by is not None and ends_by < earliest:
-                    problems.append(f"{at}: the latest end is before the earliest start")
-                if latest is not None and ends_by is not None and ends_by < latest:
-                    problems.append(f"{at}: the latest end is before the latest start")
-                windows.append(Window(earliest, latest, ends_by))
+                if made_window.counted == (None, None, None):
+                    problems += [f"{at}: {each}" for each in _window_problems(made_window)]
+                else:
+                    records_at[fact["id"]] = where
+                windows.append(made_window)
             made = Start(fact["id"], fact["option"], None, tuple(windows))
         elif "ends_at" in fact:
-            ended = when(where, fact["ends_at"])
-            clock_of[fact["id"]] = _clock_of(fact["ends_at"])
-            made = End(fact["id"], fact["option"], 0 if ended is None else ended)
+            given = fact["ends_at"]
+            ended, counts = option_time(where, given, "ends_at", fact["option"])
+            made = End(fact["id"], fact["option"], 0 if ended is None else ended, counts)
+            if isinstance(given, str):
+                clock_of[fact["id"]] = _clock_of(given)
+            records_at[fact["id"]] = where
             if counting:
                 fixed_ends.append((where, made, ended is not None))
         elif "duration" in fact:
@@ -3830,7 +4032,7 @@ def load(document: object) -> File:
         )
         for each in going_ahead
     ]
-    facts = _with_counted_times(facts, clock_of, terms_at, records_at, problems)
+    facts, untimed = _with_counted_times(facts, clock_of, terms_at, records_at, problems)
     starts = next((each.at for each in decisions if isinstance(each, TripStart)), None)
     ends = next((each.at for each in decisions if isinstance(each, TripEnd)), None)
     if starts is not None and ends is not None and ends < starts:
@@ -3870,6 +4072,7 @@ def load(document: object) -> File:
         restated=tuple(restated),
         replaced=tuple(replaced_wants),
         outranked=tuple(outranked),
+        untimed=tuple(untimed),
     )
 
 
