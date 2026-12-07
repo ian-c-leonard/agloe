@@ -1,0 +1,47 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "open",
+        "option": "boat",
+        "offer": "boat-seats",
+        "why": "no time now",
+        "at_most": null
+      }
+    ]
+  ],
+  "deadlines": [
+    {
+      "at": null,
+      "stated": {
+        "length": "PT24H",
+        "before": "start",
+        "of": "boat"
+      },
+      "moves": true,
+      "kind": "expiry",
+      "offer": "boat-seats",
+      "options": [
+        "boat"
+      ],
+      "places": 10,
+      "price": {
+        "amount": "25.00",
+        "currency": "USD"
+      }
+    }
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "boat",
+        "places": 10,
+        "booked": [],
+        "complete": "only-these-seats"
+      }
+    ]
+  }
+}

@@ -1,6 +1,10 @@
 UNDETERMINED: the FILE does not say enough to tell.
 
-The trip works if Skydeck visit can start at any time.
+The trip works in any of 2 cases. In each, all of these hold, and one entry of the list below:
+  - Skydeck visit can start at any time.
+List 1, one entry of these 2:
+  1. A right to Skydeck visit is found for Sam, in addition to the places on OFFER.
+  2. skydeck-tickets has not expired (it expires 2 days before Skydeck visit starts, not known yet, since no FACT fixes when Skydeck visit starts).
 
 This report uses 9:00 am on Monday 10 May 2027 as the time now (times in America/Chicago). The FACT today states it.
 

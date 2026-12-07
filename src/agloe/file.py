@@ -1496,12 +1496,19 @@ class File:
     @cached_property
     def anchors(self) -> frozenset[str]:
         """Each OPTION from whose start a time moves with the plan: the start of another OPTION
-        that is tied to it, a time of a window, or when the TRIP starts or ends."""
+        that is tied to it, a time of a window, or when the TRIP starts or ends. So is each
+        OPTION from whose start the expiry of an OFFER for another OPTION moves: in a plan
+        without it, the OFFER might have expired."""
         windows = [
             window for fact in self.facts if isinstance(fact, Start) for window in fact.windows
         ]
         found = {moves[0] for window in windows for moves in window.moves if moves is not None}
         found |= {each.moves[0] for each in self.trip_moves() if each.moves is not None}
+        found |= {
+            moves[0]
+            for offer in self.moving_offers
+            if (moves := offer.expires_moves) is not None and set(offer.options) != {moves[0]}
+        }
         return frozenset({*found, *(each.to for each in self.tied)})
 
     @cached_property
@@ -1584,6 +1591,17 @@ class File:
     def now(self) -> Now | None:
         """The FACT that states the time now, if the FILE holds one."""
         return next((fact for fact in self.facts if isinstance(fact, Now)), None)
+
+    def stated_now(self) -> int | None:
+        """The time now that the FILE states itself.
+
+        None: it states none. So it is too where the FILE is read as it is in a stretch of
+        time between two expiries: the time now is somewhere in that stretch, and nobody
+        knows where. An OFFER whose expiry moves with the plan expires at a time of its own
+        in each plan, so nothing tells from such a stretch whether it has expired.
+        """
+        now = self.now()
+        return None if now is None or now.id == STRETCH else now.at
 
     def known_from(self, option: str, what: str) -> KnownFrom | None:
         """The FACT about when this can first be known about this OPTION, if the FILE has one.
@@ -1778,7 +1796,7 @@ class File:
         names it.
         """
         facts = tuple(fact for fact in self.facts if not isinstance(fact, Now))
-        return replace(self, facts=(*facts, Now("(the time now)", moment)))
+        return replace(self, facts=(*facts, Now(STRETCH, moment)))
 
     def offers_stated(self, option: str) -> tuple[Offer, ...]:
         """Every OFFER that the FILE states for this OPTION, expired or not, in its order."""
@@ -1804,6 +1822,21 @@ class File:
     def moving_offers(self) -> tuple[Offer, ...]:
         """The OFFERs whose expiry moves with the plan, in the FILE's order."""
         return tuple(fact for fact in self.facts if isinstance(fact, Offer) and fact.expires_moves)
+
+    def might_have_expired(self, offer: Offer) -> bool:
+        """Whether the FILE cannot tell, in some plan, whether this OFFER has expired.
+
+        So it is where nobody knows yet when the OFFER expires. Where its expiry moves with
+        the plan, so it is where the FILE states no time now, and in a plan without the
+        OPTION that its expiry counts from. Such a plan has none of its OPTIONs where that
+        OPTION is its only one: nobody can take a place of it there, and nothing turns on it.
+        An OFFER that states when it expires, in a FILE that states no time now, is not one
+        of these: the times of expiry cut time into stretches, and in each the FILE can tell.
+        """
+        if offer.expires is not None or offer.expires_counted is None:
+            return False
+        moves = offer.expires_moves
+        return moves is None or self.stated_now() is None or set(offer.options) != {moves[0]}
 
     def offers(self, option: str) -> tuple[Offer, ...]:
         """The OFFERs for PERSONs to take part in this OPTION that have not expired.
@@ -2282,6 +2315,10 @@ class File:
 
 # The first second that a FILE can state: the start of the year 0001 in UTC.
 FIRST_TIME = -62_135_596_800
+
+# The id of the FACT that gives the time now to a FILE read as it is in a stretch of time
+# between two expiries. No record of a FILE can have it, and no report names it.
+STRETCH = "(the time now)"
 
 
 def instant(text: str) -> int:

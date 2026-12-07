@@ -3,8 +3,8 @@ from the start of an OPTION that the FILE does not fix moves with the plan: "sea
 booked until 24 hours before the boat leaves", where the planners choose which boat to take.
 Where the FILE states the time now, the OFFER has expired in each plan that gives it a time no
 later than that, so a plan that takes one of its places starts the boat late enough. In a plan
-without that OPTION, and in a FILE that states no time now, nothing says that it has
-expired."""
+without that OPTION, and in a FILE that states no time now, nobody knows whether it has
+expired: tests/test_might_have_expired.py has those."""
 
 import copy
 import json
@@ -161,12 +161,6 @@ def test_a_seat_bought_already_lets_sam_take_the_morning_boat() -> None:
     assert "today" not in found.relies_on
 
 
-def test_with_no_time_now_nothing_says_that_the_seats_have_gone() -> None:
-    found = checked(load(the_boat(today=None)))
-    assert found.answer is Answer.FEASIBLE
-    assert shown(found) == [("boat", "14 10:00")]
-
-
 def test_too_late_for_any_boat_is_infeasible_and_the_time_now_is_in_the_conflict() -> None:
     late = {"now": at(16, day=14), "at": at(16, day=14)}
     found = checked(load(the_boat(today=late)))
@@ -175,17 +169,18 @@ def test_too_late_for_any_boat_is_infeasible_and_the_time_now_is_in_the_conflict
     assert "boat-seats" in found.conflict
 
 
-def test_an_expiry_counted_from_an_option_outside_the_plan_says_nothing() -> None:
-    """The seats expire an hour before the picnic, and nobody goes on the picnic: nothing says
-    that they have expired."""
+def test_sam_goes_on_the_picnic_to_keep_the_seats_open() -> None:
+    """The seats expire an hour before the picnic. Without the picnic nobody knows whether they
+    have expired, so Sam goes on it after the boat: an hour before it is after the time now."""
     document = the_boat(
         **{"boat-seats": seats({"length": "PT1H", "before": "start", "of": "picnic"})}
     )
     document["options"].append(stays("picnic", "dock"))
     document = adding(document, any_time("picnic"), needs_no_right("picnic"))
     found = checked(load(document))
-    assert shown(found) == [("boat", "14 10:00")]
-    assert "today" not in found.relies_on
+    assert found.answer is Answer.FEASIBLE
+    assert shown(found) == [("boat", "14 10:00"), ("picnic", "14 11:30")]
+    assert "today" in found.relies_on
 
 
 def test_a_later_boat_where_the_seats_are_shared() -> None:

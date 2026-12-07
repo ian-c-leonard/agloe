@@ -3861,9 +3861,10 @@ class _Search:
     def _while_open(self, offer: str, taken: cp_model.IntVar) -> None:
         """A place of an OFFER whose expiry moves with the plan is taken only while it is open.
 
-        The OFFER is open in a plan without the OPTION that its expiry counts from. In a plan
-        with it, it is open where that OPTION starts late enough that the time now comes
-        before the OFFER expires. One choice says that it is open, for every place of it.
+        In a plan with the OPTION that its expiry counts from, it is open where that OPTION
+        starts late enough that the time now comes before the OFFER expires. In a plan without
+        it, it is open only where the world has it open there. One choice says that it is
+        open, for every place of it.
         """
         held = self.kept_open.get(offer)
         if held is None:
@@ -3874,6 +3875,8 @@ class _Search:
             is_open = self.model.new_bool_var(f"{offer} is open")
             begins = self.start[index] >= earliest - self.zero
             _when(self.model.add(begins), is_open, self.used[index])
+            if offer not in self.world.loose_offers:
+                self.model.add_implication(is_open, self.used[index])
             self.open[offer] = is_open
         self.model.add_implication(taken, self.open[offer])
 

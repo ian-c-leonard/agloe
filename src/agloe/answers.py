@@ -89,6 +89,7 @@ from agloe.reference import (
     said_about,
     shared_way_to_pay,
     taking_a_place,
+    timed_world,
     unknowns,
     whereabouts,
     with_no_offer,
@@ -1203,7 +1204,10 @@ def _covers(file: File, world: World, itinerary: Itinerary) -> tuple[Cover, ...]
     ``taking_a_place`` gives them, each with its OFFER and the BUDGET that pays. Where an
     OBJECT takes places in one set of OPTIONs or in another, as ``taken_together`` says,
     each of its places comes with those sets.
+
+    An OFFER whose expiry moves with the plan is open or not as the plan times it.
     """
+    world = timed_world(file, world, itinerary)
     order = {person.id: number for number, person in enumerate(file.persons)}
     taking_part = {step.option: step.persons for step in itinerary if step.option is not None}
     taking, together = places_taken(file, world, itinerary)

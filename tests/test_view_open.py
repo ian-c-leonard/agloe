@@ -822,7 +822,9 @@ def test_every_example_lists_what_its_report_says() -> None:
         timed = [each for each in found.get("deadlines", []) if each["at"] is not None]
         moves = [each for each in found.get("deadlines", []) if each.get("moves")]
         rest = len(found.get("deadlines", [])) - len(timed) - len(moves)
-        assert len(heads) == bool(timed) + bool(moves) + bool(rest), name
+        # Where the FILE states no time now and no DEADLINE has a time, its line heads nothing.
+        over = [at for at in heads if lines[at + 1 : at + 2] and lines[at + 1].startswith("  ")]
+        assert len(over) == bool(timed) + bool(moves) + bool(rest), name
         assert [item["records"] for item in groups.get("conflict", [])] == [
             [record] for record in found.get("conflict", [])
         ], name
