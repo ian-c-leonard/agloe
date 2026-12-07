@@ -1959,3 +1959,21 @@ def test_the_lines_of_what_a_place_costs_to_take_back_are_tied_to_each_offer() -
     # line is tied to nothing.
     (other,) = lines_of([{**asked, "report": {**asked["report"], "offer_terms": []}}])
     assert [line["about"] for line in other[heading + 1 :] if line["text"].strip()] == [[]]
+
+
+def test_the_lines_of_the_wants_in_words_only_are_tied_to_each_want() -> None:
+    """Sam must not rush from one thing to the next, in Sam's words. The line that lists the
+    WANT, right after what the report says of the answer, is tied to the WANT."""
+    asked = asked_of(EXAMPLES / "an-evening-out" / "in-no-rush.json")
+    (found,) = lines_of([asked])
+    heading = next(
+        at for at, line in enumerate(found) if line["text"].startswith("WANTs in words only")
+    )
+    assert found[heading + 1]["text"].startswith("  no-rush: ")
+    assert found[heading + 1]["about"] == ["want:no-rush"]
+    assert found[heading + 2]["text"] == ""
+    # Where the report as JSON lists another number of WANTs than the words have lines, or
+    # another WANT, the line is tied to nothing.
+    for in_words in ([], [{**asked["report"]["in_words"][0], "want": "blues"}], "no-rush"):
+        (other,) = lines_of([{**asked, "report": {**asked["report"], "in_words": in_words}}])
+        assert other[heading + 1]["about"] == []

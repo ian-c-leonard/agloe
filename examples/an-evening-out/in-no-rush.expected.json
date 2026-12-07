@@ -1,0 +1,49 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [],
+  "relies_on": [],
+  "robust": true,
+  "in_words": [
+    {
+      "want": "no-rush",
+      "words": "I don't want to rush from one thing to the next.",
+      "holders": [
+        {
+          "person": "sam",
+          "degree": 10
+        }
+      ]
+    }
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "blues",
+        "options": [
+          "rooftop-band",
+          "blues-bar"
+        ],
+        "might": [],
+        "complete": "every-blues"
+      },
+      {
+        "want": "deep-dish",
+        "options": [
+          "dinner-pizzeria"
+        ],
+        "might": [],
+        "complete": "every-deep-dish"
+      },
+      {
+        "want": "view",
+        "options": [
+          "rooftop-band"
+        ],
+        "might": [],
+        "complete": "every-view"
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
+}

@@ -369,13 +369,17 @@ class Want:
     # or by when it is over. It is about the whole ITINERARY too, and a must or at 0 for each
     # holder.
     time_of_day: TimeOfDay | None = None
+    # The words of a WANT in words only, which nothing checks. It is about the whole ITINERARY
+    # too, and can be held at any DEGREE OF WANT.
+    words: str | None = None
 
     @property
     def delivered(self) -> bool:
         """Whether this is a WANT about something an OPTION can deliver.
 
         The other WANTs are about the whole ITINERARY: where the TRIP ends, a limit, the
-        time of day, with whom a PERSON shares a place, or what the TRIP spends.
+        time of day, with whom a PERSON shares a place, or what the TRIP spends, or are in
+        words only.
         """
         return (
             self.ends_at is None
@@ -383,13 +387,15 @@ class Want:
             and not self.shares_with
             and self.spends is None
             and self.time_of_day is None
+            and self.words is None
         )
 
     @property
     def weighs(self) -> bool:
         """Whether this WANT can count for a SCORE. Every WANT can, but a WANT to spend less
-        that names no amounts: nothing says how much a dollar is worth to the PERSON."""
-        return self.spends is None or self.spends.fine is not None
+        that names no amounts, where nothing says how much a dollar is worth to the PERSON,
+        and a WANT in words only, where nothing says how a plan does by the words."""
+        return self.words is None and (self.spends is None or self.spends.fine is not None)
 
     def sharing(self) -> tuple[frozenset[frozenset[str]], frozenset[frozenset[str]]]:
         """The pairs of PERSONs that this WANT asks to share a place, and those it asks not to.
@@ -1751,6 +1757,17 @@ class File:
             for each in self.decisions
             if isinstance(each, Cap)
         }
+
+    @cached_property
+    def in_words(self) -> tuple[Want, ...]:
+        """The WANTs in words only, which nothing checks, in the FILE's order."""
+        return tuple(want for want in self.wants if want.words is not None)
+
+    @cached_property
+    def unchecked(self) -> bool:
+        """Whether a WANT in words only is a must or a must-not for somebody: then a plan that
+        works by everything that can be checked might not keep it."""
+        return any(want.musts or want.must_nots for want in self.in_words)
 
     @cached_property
     def spending(self) -> tuple[Want, ...]:
@@ -3802,6 +3819,7 @@ def load(document: object) -> File:
                 each_day,
                 spends,
                 time_of_day,
+                asks.get("words"),
             )
         )
     want_ids = {want.id for want in wants}

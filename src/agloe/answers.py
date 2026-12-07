@@ -1027,7 +1027,10 @@ def _on_the_trip(
             for fact in file.facts_read
             if fact.id in spent or _relied_on(file, chosen, fact, used)
         ]
-        relies_on += [want.id for want in file.wants if want.musts or want.must_nots]
+        # A WANT in words only asks nothing that a check reads.
+        relies_on += [
+            want.id for want in file.wants if (want.musts or want.must_nots) and want.words is None
+        ]
         # Every LOCK and every cap, and the times of the TRIP where the plan has anything.
         relies_on += [each.id for each in file.decisions if isinstance(each, Lock | Cap) or chosen]
         at_worst: tuple[Broken, ...] = ()
@@ -1696,8 +1699,11 @@ def _without(left: Remaining, records: Sequence[str]) -> Remaining:
 
 
 def _records(file: File) -> list[str]:
-    """The FACTs, then the WANTs that ask something of a PERSON, then the DECISIONs."""
-    wants = [want.id for want in file.wants if want.musts or want.must_nots]
+    """The FACTs, then the WANTs that ask something of a PERSON that a check reads, then the
+    DECISIONs."""
+    wants = [
+        want.id for want in file.wants if (want.musts or want.must_nots) and want.words is None
+    ]
     return [*(fact.id for fact in file.facts_read), *wants, *(each.id for each in file.decisions)]
 
 

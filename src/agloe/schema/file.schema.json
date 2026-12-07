@@ -381,7 +381,7 @@
     },
     "want": {
       "title": "Want",
-      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes, the time of day at which it starts or by which it is over, with whom they share a place, or what the TRIP spends. A WANT that an OPTION can deliver can be one for each day, with `each_day`: a bed each night. Each holder is a PERSON with their own DEGREE OF WANT. A WANT can name a PERSON in more than one entry: of a PERSON's entries, the one stated later holds, and of two stated at one instant, the one later in the list. The COMPILER reads the FILE as if the others had never been stated, and its report names them. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder. A WANT about the time of day is a must or at 0. A WANT to spend less, and a WANT for each day, can be a like or at 0, and a WANT for each day a dislike too.",
+      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes, the time of day at which it starts or by which it is over, with whom they share a place, or what the TRIP spends, or something stated in words only, which nothing checks. A WANT that an OPTION can deliver can be one for each day, with `each_day`: a bed each night. Each holder is a PERSON with their own DEGREE OF WANT. A WANT can name a PERSON in more than one entry: of a PERSON's entries, the one stated later holds, and of two stated at one instant, the one later in the list. The COMPILER reads the FILE as if the others had never been stated, and its report names them. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder. A WANT about the time of day is a must or at 0. A WANT to spend less, and a WANT for each day, can be a like or at 0, and a WANT for each day a dislike too. A WANT in words only can be held at any DEGREE OF WANT.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name", "holders", "by", "at"],
@@ -453,14 +453,15 @@
         },
         "each_day": { "$ref": "#/$defs/each_day" },
         "itinerary": {
-          "description": "What the WANT asks of the whole ITINERARY: one of the six. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT. `starts`: each of them takes part in no OPTION that SATISFIES another WANT and starts outside the times of day that it states. `ends`: each of them takes part in no OPTION that SATISFIES another WANT and runs past the time of day that it states. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `spends`: each PERSON who likes it would rather the TRIP spent less.",
+          "description": "What the WANT asks of the whole ITINERARY: one of the seven. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT. `starts`: each of them takes part in no OPTION that SATISFIES another WANT and starts outside the times of day that it states. `ends`: each of them takes part in no OPTION that SATISFIES another WANT and runs past the time of day that it states. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `spends`: each PERSON who likes it would rather the TRIP spent less. `words`: what a PERSON said, in their words, where nothing that a FILE can say checks it.",
           "oneOf": [
             { "$ref": "#/$defs/ending" },
             { "$ref": "#/$defs/limiting" },
             { "$ref": "#/$defs/starting" },
             { "$ref": "#/$defs/over_by" },
             { "$ref": "#/$defs/sharing" },
-            { "$ref": "#/$defs/spending" }
+            { "$ref": "#/$defs/spending" },
+            { "$ref": "#/$defs/in_words" }
           ]
         },
         "holders": {
@@ -582,6 +583,16 @@
             "too_much": { "$ref": "#/$defs/amount" }
           }
         }
+      }
+    },
+    "in_words": {
+      "title": "InWords",
+      "description": "A WANT in words only: `words` holds what the PERSON who stated it said, where nothing that a FILE can say checks it, such as \"I don't want to feel rushed.\" Nothing checks it. No CONSTRAINT reads it, the OPTIMIZER counts none of it, and every report lists it, with who holds it and how. A FEASIBLE report says that the trip works by everything that can be checked, where it is a must or a must-not for somebody.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["words"],
+      "properties": {
+        "words": { "$ref": "#/$defs/name" }
       }
     },
     "starting": {

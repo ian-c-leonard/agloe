@@ -30,7 +30,7 @@ import { whoIsIn } from "./who.js";
  * less says who would rather spend less, on the whole TRIP or on the OPTIONs that might SATISFY
  * the WANT it names, with what is fine to spend and what is too much where it says. A WANT
  * about the time of day says which OPTIONs those for whom it is a must take part in none of,
- * as the report does. Where
+ * as the report does. A WANT in words only gives its words, which nothing checks. Where
  * such a WANT asks nothing of anybody, this says what it is about, and then who does not mind.
  * A WANT for each day first says its stretch of each day.
  */
@@ -105,6 +105,10 @@ function holdsOf(want, name, place, called) {
     return after(asks.join(" "));
   }
   const said = [];
+  if (want.words !== null) {
+    // Nothing checks it: the page shows the words, and who holds it how.
+    said.push(`In words only, which nothing checks: ${JSON.stringify(want.words)}.`);
+  }
   if (want.each_day !== null) {
     // A stretch that ends no later on the clock than it starts ends on the next day.
     const { from, until, time_zone: zone, first_day: first, last_day: last } = want.each_day;
@@ -129,7 +133,7 @@ function ofTheClock(written) {
 
 /** Whether a WANT is about the whole ITINERARY, so that no OPTION delivers it. */
 function aboutTheItinerary(want) {
-  return want.ends_at !== null || want.at_most !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null;
+  return want.ends_at !== null || want.at_most !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.words !== null;
 }
 
 /**

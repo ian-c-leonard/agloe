@@ -1,0 +1,221 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": false,
+    "shortfall": "20",
+    "keeps": [],
+    "spends": [],
+    "rival": {
+      "plan": [
+        {
+          "option": "blues-bar",
+          "persons": [
+            "sam"
+          ]
+        }
+      ],
+      "keeps": [],
+      "spends": [],
+      "questions": [
+        {
+          "person": "sam",
+          "shown": {
+            "options": [
+              "dinner-pizzeria",
+              "rooftop-band"
+            ],
+            "delivers": [
+              {
+                "want": "blues",
+                "degree": 7
+              },
+              {
+                "want": "deep-dish",
+                "degree": 9
+              },
+              {
+                "want": "view",
+                "degree": 6
+              }
+            ]
+          },
+          "rival": {
+            "options": [
+              "blues-bar"
+            ],
+            "delivers": [
+              {
+                "want": "blues",
+                "degree": 9
+              },
+              {
+                "want": "deep-dish",
+                "degree": 0
+              },
+              {
+                "want": "view",
+                "degree": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "scores": [
+      {
+        "person": "sam",
+        "score": "670/9"
+      }
+    ],
+    "total": "670/9",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "best": "18611111/250000",
+    "unknowns": [],
+    "questions": [
+      {
+        "kind": "choose",
+        "person": "sam",
+        "change": "20"
+      }
+    ],
+    "far_behind": [],
+    "next": [
+      {
+        "plan": [
+          {
+            "option": "blues-bar",
+            "persons": [
+              "sam"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "shortfall": "43333333/1000000",
+        "scores": [
+          {
+            "person": "sam",
+            "score": "55"
+          }
+        ],
+        "total": "55",
+        "far_behind": []
+      },
+      {
+        "plan": [
+          {
+            "option": "rooftop-band",
+            "persons": [
+              "sam"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "shortfall": "45",
+        "scores": [
+          {
+            "person": "sam",
+            "score": "445/9"
+          }
+        ],
+        "total": "445/9",
+        "far_behind": []
+      }
+    ],
+    "raising_the_lowest": [],
+    "unranked": [],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [],
+    "not_counted": [
+      {
+        "want": "no-rush",
+        "persons": [
+          "sam"
+        ]
+      }
+    ]
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "dinner-pizzeria",
+        "persons": [
+          "sam"
+        ],
+        "start": "2027-05-15T19:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T20:30:00-05:00[America/Chicago]"
+      },
+      {
+        "option": "rooftop-band",
+        "persons": [
+          "sam"
+        ],
+        "start": "2027-05-15T21:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T23:00:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "pizzeria-time",
+      "pizzeria-length",
+      "pizzeria-arrival",
+      "pizzeria-is-walk-up",
+      "rooftop-time",
+      "rooftop-length",
+      "rooftop-arrival",
+      "rooftop-is-walk-up",
+      "pizzeria-serves-it",
+      "rooftop-band-plays-blues",
+      "rooftop-has-a-view"
+    ],
+    "robust": true,
+    "in_words": [
+      {
+        "want": "no-rush",
+        "words": "I don't want to rush from one thing to the next.",
+        "holders": [
+          {
+            "person": "sam",
+            "degree": 10
+          }
+        ]
+      }
+    ],
+    "ways_left": {
+      "wants": [
+        {
+          "want": "blues",
+          "options": [
+            "rooftop-band",
+            "blues-bar"
+          ],
+          "might": [],
+          "complete": "every-blues"
+        },
+        {
+          "want": "deep-dish",
+          "options": [
+            "dinner-pizzeria"
+          ],
+          "might": [],
+          "complete": "every-deep-dish"
+        },
+        {
+          "want": "view",
+          "options": [
+            "rooftop-band"
+          ],
+          "might": [],
+          "complete": "every-view"
+        }
+      ],
+      "travel": [],
+      "rights": []
+    }
+  }
+}

@@ -179,6 +179,10 @@ class Spending(TypedDict):
     spends: Spends
 
 
+class InWords(TypedDict):
+    words: Name
+
+
 class Starts1(TypedDict):
     of: Id
     time_zone: str
@@ -726,7 +730,7 @@ class Want(TypedDict):
     at: Time
     replaces: NotRequired[list[Id]]
     each_day: NotRequired[EachDay]
-    itinerary: NotRequired[Ending | Limiting | Starting | OverBy | Sharing | Spending]
+    itinerary: NotRequired[Ending | Limiting | Starting | OverBy | Sharing | Spending | InWords]
     holders: list[Holder]
 
 
