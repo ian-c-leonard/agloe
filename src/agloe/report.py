@@ -673,16 +673,19 @@ def _limit(file: File, limit: AtMost) -> str:
 
 def _counting(file: File, counts: Counts) -> str:
     """What a WANT that counts prefers, in words: more OPTIONs that SATISFY a temple, where 1
-    is too few and 4 are fine."""
+    is too few and 4 are fine, or with no counts, more OPTIONs that SATISFY a temple."""
 
     def are(count: int) -> str:
         return f"{count} {'is' if count == 1 else 'are'}"
 
     which = "more" if counts.more else "fewer"
+    what = f"{which} OPTIONs that SATISFY {_want(file, counts.of)}"
+    if counts.fine is None or counts.too is None:
+        return what
     too = f"{are(counts.too)} too {'few' if counts.more else 'many'}"
     fine = f"{are(counts.fine)} fine"
     first, then = (too, fine) if counts.more else (fine, too)
-    return f"{which} OPTIONs that SATISFY {_want(file, counts.of)}, where {first} and {then}"
+    return f"{what}, where {first} and {then}"
 
 
 def _times_of_day(file: File, starts: TimeOfDay) -> str:

@@ -1,0 +1,48 @@
+Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
+
+OPEN: Sam has not said, for many galleries, how many are fine and how many are too few. Until Sam does, it weighs nothing against Sam's other WANTs, and only breaks ties: of two plans that come out the same, the one with more of them comes first.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Sam: 87.5
+  in all: 87.5
+
+Ranked 2nd: no set of weights that agrees with every PERSON's ranking and choices puts another above it.
+  Gallery on Superior Street: Sam
+  Architecture walk: Sam
+  SCOREs: Sam 87.5; in all 87.5
+
+Ranked 3rd: another plan can have a higher total, by 30 at most.
+  Architecture walk: Sam
+  Gallery on Erie Street: Sam
+  SCOREs: Sam 65; in all 65
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  1:00 pm to 2:00 pm: Gallery on Superior Street, Sam
+  2:00 pm to 3:30 pm: Architecture walk, Sam
+  3:45 pm to 4:45 pm: Gallery on Erie Street, Sam
+
+The plan relies on these FACTs:
+  gallery-a-time: Gallery on Superior Street starts at 1:00 pm on Saturday 15 May 2027
+  gallery-a-length: Gallery on Superior Street takes 1 h
+  gallery-a-arrival: nobody has to be at River North before Gallery on Superior Street starts
+  gallery-a-is-walk-up: nobody needs a right to take part in Gallery on Superior Street
+  walk-time: Architecture walk starts at 2:00 pm on Saturday 15 May 2027
+  walk-length: Architecture walk takes 1 h 30 min
+  walk-arrival: nobody has to be at River North before Architecture walk starts
+  walk-is-walk-up: nobody needs a right to take part in Architecture walk
+  gallery-c-time: Gallery on Erie Street starts at 3:45 pm on Saturday 15 May 2027
+  gallery-c-length: Gallery on Erie Street takes 1 h
+  gallery-c-arrival: nobody has to be at River North before Gallery on Erie Street starts
+  gallery-c-is-walk-up: nobody needs a right to take part in Gallery on Erie Street
+  gallery-a-shows-art: Gallery on Superior Street SATISFIES seeing art, 9 out of 10
+  gallery-c-shows-art: Gallery on Erie Street SATISFIES seeing art, 6 out of 10
+  walk-shows-buildings: Architecture walk SATISFIES a look at the buildings, 8 out of 10
+  walk-shows-no-art: Architecture walk does not SATISFY seeing art
+
+Ways left to deliver each WANT that somebody must have or likes:
+  seeing art: Gallery on Superior Street, Gallery on Huron Street and Gallery on Erie Street. The FILE says that these are all (every-art).
+  a look at the buildings: Architecture walk. The FILE says that these are all (every-buildings).

@@ -323,20 +323,41 @@ class Counts:
     ``fine`` and ``too`` are the PERSON's own counts: what is fine, and what is too few, below
     it, where it prefers more, or too many, above it, where it prefers fewer. A plan delivers
     10 where the count is fine or beyond it, nothing where it is at ``too`` or beyond that,
-    and in between the share of the way from ``too`` to fine, times 10. ``of`` is a WANT that
-    an OPTION can deliver. It is a like or at 0 for each holder.
+    and in between the share of the way from ``too`` to fine, times 10. Both are None where
+    the PERSONs who like it have said only that more is better, or fewer: then it weighs
+    nothing, and only breaks ties. ``of`` is a WANT that an OPTION can deliver. It is a like
+    or at 0 for each holder.
     """
 
     of: str
     more: bool
-    fine: int
-    too: int
+    fine: int | None = None
+    too: int | None = None
 
     def delivers(self, count: int) -> Degree:
-        """What a plan delivers of the WANT where it counts this many OPTIONs for a holder."""
+        """What a plan delivers of the WANT where it counts this many OPTIONs for a holder:
+        nothing, where it names no counts."""
+        if self.fine is None or self.too is None:
+            return 0
         steps = abs(self.fine - self.too)
         gone = count - self.too if self.more else self.too - count
         return Fraction(10 * min(max(gone, 0), steps), steps)
+
+
+def _counts(
+    where: str, problems: list[str], of: str, more: bool, fine: float | None, too: float | None
+) -> Counts | None:
+    """What a WANT that counts asks, or None where its counts are the wrong way round, which
+    is noted. The schema holds both counts or neither."""
+    if fine is None or too is None:
+        return Counts(of, more)
+    if more and fine <= too:
+        problems.append(f"{where}: the count that is fine is not more than too few")
+        return None
+    if not more and fine >= too:
+        problems.append(f"{where}: the count that is fine is not fewer than too many")
+        return None
+    return Counts(of, more, int(fine), int(too))
 
 
 @dataclass(frozen=True)
@@ -421,9 +442,14 @@ class Want:
     @property
     def weighs(self) -> bool:
         """Whether this WANT can count for a SCORE. Every WANT can, but a WANT to spend less
-        that names no amounts, where nothing says how much a dollar is worth to the PERSON,
-        and a WANT in words only, where nothing says how a plan does by the words."""
-        return self.words is None and (self.spends is None or self.spends.fine is not None)
+        that names no amounts, where nothing says how much a dollar is worth to the PERSON, a
+        WANT that counts and names no counts, where nothing says what one more OPTION is
+        worth, and a WANT in words only, where nothing says how a plan does by the words."""
+        return (
+            self.words is None
+            and (self.spends is None or self.spends.fine is not None)
+            and (self.counts is None or self.counts.fine is not None)
+        )
 
     def sharing(self) -> tuple[frozenset[frozenset[str]], frozenset[frozenset[str]]]:
         """The pairs of PERSONs that this WANT asks to share a place, and those it asks not to.
@@ -3780,22 +3806,15 @@ def load(document: object) -> File:
         shares_with = tuple(asks.get("shares_with", ()))
         for person in shares_with:
             known(where, person, "PERSON", person_ids)
-        counts = None
         more_of, fewer_of = asks.get("more"), asks.get("fewer")
-        counting = None
+        counts = None
+        # A whole number can come as 3.0 from a document that is no text: it is the number 3.
         if more_of is not None:
-            counting = Counts(more_of["of"], True, int(more_of["fine"]), int(more_of["too_few"]))
+            fine, few = more_of.get("fine"), more_of.get("too_few")
+            counts = _counts(where, problems, more_of["of"], True, fine, few)
         elif fewer_of is not None:
-            counting = Counts(
-                fewer_of["of"], False, int(fewer_of["fine"]), int(fewer_of["too_many"])
-            )
-        if counting is not None:
-            if counting.more and counting.fine <= counting.too:
-                problems.append(f"{where}: the count that is fine is not more than too few")
-            elif not counting.more and counting.fine >= counting.too:
-                problems.append(f"{where}: the count that is fine is not fewer than too many")
-            else:
-                counts = counting
+            fine, many = fewer_of.get("fine"), fewer_of.get("too_many")
+            counts = _counts(where, problems, fewer_of["of"], False, fine, many)
         spending = asks.get("spends")
         spends = None
         if spending is not None:

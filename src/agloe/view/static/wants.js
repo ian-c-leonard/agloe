@@ -92,7 +92,8 @@ function holdsOf(want, name, place, called) {
     const are = (count) => `${count} ${count === 1 ? "is" : "are"}`;
     const tooSaid = `${are(too)} too ${more ? "few" : "many"}`;
     const [first, then] = more ? [tooSaid, `${are(fine)} fine`] : [`${are(fine)} fine`, tooSaid];
-    const what = `${more ? "more" : "fewer"} OPTIONs that SATISFY ${called(of)}, where ${first} and ${then}`;
+    const how = fine === null ? "" : `, where ${first} and ${then}`;
+    const what = `${more ? "more" : "fewer"} OPTIONs that SATISFY ${called(of)}${how}`;
     if (!want.likes.length) return `To take part in ${what}: ${free}`;
     return after(`${listed(want.likes.map(name))} would rather take part in ${what}.`);
   }

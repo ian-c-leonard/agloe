@@ -181,8 +181,8 @@ class Spending(TypedDict):
 
 class More(TypedDict):
     of: Id
-    fine: int
-    too_few: int
+    fine: NotRequired[int]
+    too_few: NotRequired[int]
 
 
 class CountingMore(TypedDict):
@@ -191,8 +191,8 @@ class CountingMore(TypedDict):
 
 class Fewer(TypedDict):
     of: Id
-    fine: int
-    too_many: int
+    fine: NotRequired[int]
+    too_many: NotRequired[int]
 
 
 class CountingFewer(TypedDict):

@@ -212,6 +212,11 @@ def test_a_want_that_counts_says_what_it_counts_and_how_many() -> None:
         "To take part in fewer OPTIONs that SATISFY seeing art, where 1 is fine and 2 are too"
         " many: Sam does not mind."
     )
+    # Sam has said only that more are better.
+    _, _, unsaid = wants_of("a-gallery-hop/no-count-said")["wants"]
+    assert unsaid["holds"] == "Sam would rather take part in more OPTIONs that SATISFY seeing art."
+    sent = drawn(EXAMPLES / "a-gallery-hop" / "no-count-said.json")
+    assert sent["wants"][2]["more"] == {"of": "art", "fine": None, "too_few": None}
 
 
 def test_a_want_for_each_day_says_its_stretch_of_each_day() -> None:
@@ -476,4 +481,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 49
+    assert with_wants == 50
