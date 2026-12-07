@@ -1,0 +1,16 @@
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  5:00 pm to 7:00 pm: Dinner at the steakhouse, Alex and Sam
+
+The plan relies on these FACTs and WANTs:
+  steak-time: Dinner at the steakhouse starts no earlier than 5:00 pm on Saturday 15 May 2027 and no later than 9:00 pm
+  steak-length: Dinner at the steakhouse takes 2 h
+  steak-entry: nobody has to be at River North before Dinner at the steakhouse starts
+  steak-is-dinner: Dinner at the steakhouse SATISFIES a restaurant dinner, 8 out of 10
+  steak-is-walk-up: nobody needs a right to take part in Dinner at the steakhouse
+  dinner: a restaurant dinner is a must for Alex and Sam
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a restaurant dinner: Dinner at the steakhouse. The FILE says that these are all (every-dinner).
+  live jazz: Jazz at the Green Room. The FILE says that these are all (all-the-jazz).

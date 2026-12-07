@@ -13,7 +13,7 @@ from fractions import Fraction
 
 from agloe import report
 from agloe.answers import Report
-from agloe.file import Booking, Counts, Degree, File, Offer, Want, written
+from agloe.file import Booking, Counts, Degree, File, Offer, StartPreferred, Want, written
 from agloe.measures import Unavailable, Weighed
 from agloe.names import to_show
 from agloe.optimizer import (
@@ -25,6 +25,7 @@ from agloe.optimizer import (
     Question,
     Ranked,
     Repair,
+    Starts,
     Supposed,
     Unknown,
     UnknownPrice,
@@ -35,6 +36,7 @@ from agloe.optimizer import (
     lowest,
     not_counted,
     questions,
+    weighs_nothing,
 )
 from agloe.reference import Spent, Who
 
@@ -113,7 +115,15 @@ def as_text(
         lines += ["", _left_behind(file, ranked.far_behind, "This plan")]
     if ranked.rival is not None:
         lines += ["", f"The plan that can beat it by {points(ranked.shortfall)}:"]
-        lines += _plan(file, ranked.rival.who, ranked.rival.keeps, ranked.rival.spent)
+        rival = ranked.rival
+        lines += _plan(file, rival.who, rival.keeps, rival.spent, rival.starts)
+        if not rival.closer:
+            lines += [
+                "",
+                "No question to one PERSON would settle the two plans: each PERSON for whom one"
+                " of them can be better finds it no worse whatever the weights. How much each"
+                " weighs their WANTs against each other settles it.",
+            ]
         for person, shown, other in _questions(file, ranked):
             lines += [
                 "",
@@ -159,6 +169,7 @@ def _open(file: File, ranked: Ranked) -> list[str]:
     clock = report.Clock(file.zone, offsets=True)
     unranked = dict(ranked.unranked)
     aside = dict(ranked.set_aside)
+    nothing = dict(weighs_nothing(file))
     went = {each.person: each for each in ranked.gone_ahead}
 
     def nothing_said(name: str) -> str:
@@ -202,9 +213,18 @@ def _open(file: File, ranked: Ranked) -> list[str]:
             ]
         if person in aside:
             lines += ["", f"OPEN: {_not_fitting(file, name, aside[person])}"]
+        for want in nothing.get(person, ()):
+            lines += ["", f"OPEN: {_weighing_nothing(file, name, want)}"]
     for want, persons in ranked.no_amounts:
         found = next(each for each in file.wants if each.id == want)
-        said = _without_amounts([names[each] for each in persons], wants[want], found.counts)
+        timed = found.starts_preferred
+        said = _without_amounts(
+            [names[each] for each in persons],
+            wants[want],
+            found.counts,
+            timed,
+            None if timed is None else wants[timed.of],
+        )
         lines += ["", f"OPEN: {said}"]
     for want, persons in not_counted(file):
         who = _listed([names[each] for each in persons])
@@ -217,14 +237,25 @@ def _open(file: File, ranked: Ranked) -> list[str]:
     return lines
 
 
-def _without_amounts(who: list[str], want: str, counts: Counts | None = None) -> str:
-    """What the report says of a WANT to spend less or that counts that names no amounts, and
-    the PERSONs who like it."""
+def _without_amounts(
+    who: list[str],
+    want: str,
+    counts: Counts | None = None,
+    timed: StartPreferred | None = None,
+    of: str | None = None,
+) -> str:
+    """What the report says of a WANT to spend less, that counts or that prefers a time of day
+    that names no amounts, and the PERSONs who like it. ``of`` is the name of the WANT whose
+    OPTIONs a preference about the time of day counts."""
     if len(who) == 1:
         has, until, theirs = "has", f"{who[0]} does", f"{who[0]}'s"
     else:
         has, until, theirs = "have", "they do", "their"
-    if counts is None:
+    if timed is not None:
+        too = "too early" if timed.later else "too late"
+        unsaid = f"what time is fine and what is {too}"
+        first = f"the one in which {of} starts {'later' if timed.later else 'earlier'}"
+    elif counts is None:
         unsaid = "what is fine to spend and what is too much"
         first = "the one that spends less"
     elif counts.time:
@@ -238,6 +269,28 @@ def _without_amounts(who: list[str], want: str, counts: Counts | None = None) ->
         f" nothing against {theirs} other WANTs, and only breaks ties: of two plans that come"
         f" out the same, {first} comes first."
     )
+
+
+def _weighing_nothing(file: File, name: str, id: str) -> str:
+    """What the report says of a WANT that a PERSON's choices leave weighing nothing: what to
+    ask them again."""
+    want = next(each for each in file.wants if each.id == id)
+    said = (
+        f"{name}'s choices between two plans leave {to_show(file.wants)[id]} weighing nothing for"
+        f" {name}, though {name} holds it."
+    )
+    if want.starts_preferred is not None:
+        too = "early" if want.starts_preferred.later else "late"
+        ask = f"what time is fine and what is too {too}"
+    elif want.spends is not None:
+        ask = "what is fine to spend and what is too much"
+    elif want.counts is not None and want.counts.time:
+        ask = "how much time is fine and how much is too much"
+    elif want.counts is not None:
+        ask = f"how many are fine and how many are too {'few' if want.counts.more else 'many'}"
+    else:
+        return f"{said} Ask {name} whether it still holds."
+    return f"{said} A choice weighs a WANT and never moves its amounts: ask {name} again {ask}."
 
 
 def _not_fitting(file: File, name: str, ids: Sequence[str]) -> str:
@@ -297,7 +350,14 @@ def _side_by_side(file: File, trip: Who, variants: Sequence[Supposed]) -> list[s
                 said = f"does not take part in {left}"
             lines.append(f"    {names[person]} {said}")
         sure = "for sure." if found.sure else f"though not for sure: {_behind(found.shortfall)}"
-        first = Placed(found.who, found.shortfall, found.scores, found.far_behind, found.keeps)
+        first = Placed(
+            found.who,
+            found.shortfall,
+            found.scores,
+            found.far_behind,
+            found.keeps,
+            starts=found.starts,
+        )
         lines += [f"  It comes first {sure}", *_placed(file, first)]
         money = report.money_by_currency(file, found.report)
         if money:
@@ -359,7 +419,9 @@ def _fixed(file: File, fix: Fix) -> list[str]:
             )
     first = fix.first
     sure = "for sure." if first.sure else f"though not for sure: {_behind(first.shortfall)}"
-    placed = Placed(first.who, first.shortfall, first.scores, first.far_behind, first.keeps)
+    placed = Placed(
+        first.who, first.shortfall, first.scores, first.far_behind, first.keeps, starts=first.starts
+    )
     return [
         f"  {changes} and {persons} affected. {touches}.",
         f"  The DECISIONs that would make it: {_listed(made)}.",
@@ -482,6 +544,7 @@ def as_json(
             "shortfall": str(ranked.shortfall),
             "keeps": _keeps_as_json(ranked.keeps),
             "spends": _spent_as_json(file, ranked.spent),
+            "starts": _starts_as_json(file, ranked.starts),
             "rival": None if ranked.rival is None else _rival_as_json(file, ranked),
             "scores": [{"person": person, "score": str(score)} for person, score in ranked.scores],
             "total": str(ranked.total),
@@ -540,6 +603,9 @@ def as_json(
             "not_counted": [
                 {"want": want, "persons": list(persons)} for want, persons in not_counted(file)
             ],
+            "weighs_nothing": [
+                {"person": person, "wants": list(wants)} for person, wants in weighs_nothing(file)
+            ],
         },
         **side,
         "report": report.as_json(file, ranked.report),
@@ -580,7 +646,14 @@ def _supposed_as_json(file: File, trip: Who, supposed: Supposed) -> dict[str, ob
     first = None
     checked = found if isinstance(found, Report) else found.report
     if not isinstance(found, Report):
-        placed = Placed(found.who, found.shortfall, found.scores, found.far_behind, found.keeps)
+        placed = Placed(
+            found.who,
+            found.shortfall,
+            found.scores,
+            found.far_behind,
+            found.keeps,
+            starts=found.starts,
+        )
         money = report.money_totals(file, found.report)
         differs = [
             {"person": person, "joins": joins, "leaves": leaves}
@@ -607,7 +680,14 @@ def _repair_as_json(file: File, repair: Repair) -> dict[str, object]:
             if left:
                 decisions.append({"lock": option, "persons": list(left)})
         first = fix.first
-        placed = Placed(first.who, first.shortfall, first.scores, first.far_behind, first.keeps)
+        placed = Placed(
+            first.who,
+            first.shortfall,
+            first.scores,
+            first.far_behind,
+            first.keeps,
+            starts=first.starts,
+        )
         fixes.append(
             {
                 "out": [{"lock": lock, "persons": list(persons)} for lock, persons in fix.out],
@@ -629,11 +709,12 @@ def _rival_as_json(file: File, ranked: Ranked) -> dict[str, object]:
     plan = _plan_as_json(file, ranked.rival.who)
     questions: list[dict[str, object]] = []
     shown, rival = (
-        (ranked.who, ranked.keeps, ranked.spent),
-        (ranked.rival.who, ranked.rival.keeps, ranked.rival.spent),
+        (ranked.who, ranked.keeps, ranked.spent, ranked.starts),
+        (ranked.rival.who, ranked.rival.keeps, ranked.rival.spent, ranked.rival.starts),
     )
     for person in ranked.rival.closer:
         differ, sides = _sides(file, shown, rival, person)
+        # Each side is what a choice between the two plans records, as the FILE writes it.
         mine, other = (
             {
                 "options": options,
@@ -648,6 +729,7 @@ def _rival_as_json(file: File, ranked: Ranked) -> dict[str, object]:
         "plan": plan,
         "keeps": _keeps_as_json(ranked.rival.keeps),
         "spends": _spent_as_json(file, ranked.rival.spent),
+        "starts": _starts_as_json(file, ranked.rival.starts),
         "questions": questions,
     }
 
@@ -658,6 +740,7 @@ def _placed_as_json(file: File, plan: Placed) -> dict[str, object]:
         "plan": _plan_as_json(file, plan.who),
         "keeps": _keeps_as_json(plan.keeps),
         "spends": _spent_as_json(file, plan.spent),
+        "starts": _starts_as_json(file, plan.starts),
         "shortfall": str(plan.shortfall),
         "scores": [{"person": person, "score": str(score)} for person, score in plan.scores],
         "total": str(plan.total),
@@ -672,6 +755,12 @@ def _plan_as_json(file: File, who: Who) -> list[dict[str, object]]:
         for option, persons in zip(file.options, who, strict=True)
         if persons
     ]
+
+
+def _starts_as_json(file: File, starts: Starts) -> list[dict[str, str]]:
+    """When a plan has each OPTION start where it sets that, as JSON: the OPTION and the time,
+    as the FILE writes a time, in the report's time zone."""
+    return [{"option": option, "at": written(moment, file.zone)} for option, moment in starts]
 
 
 def _keeps_as_json(keeps: Keeps) -> list[dict[str, str]]:
@@ -734,7 +823,7 @@ def _placed(file: File, plan: Placed) -> list[str]:
     names = to_show(file.persons, "and")
     scores = [f"{names[person]} {points(score)}" for person, score in plan.scores]
     lines = [
-        *_plan(file, plan.who, plan.keeps, plan.spent),
+        *_plan(file, plan.who, plan.keeps, plan.spent, plan.starts),
         f"  SCOREs: {'; '.join([*scores, f'in all {points(plan.total)}'])}",
     ]
     if plan.far_behind:
@@ -759,18 +848,32 @@ def _ordinal(number: int) -> str:
     return f"{number}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th') }"
 
 
-def _plan(file: File, who: Who, keeps: Keeps = (), spent: Spent = ()) -> list[str]:
-    """Who takes part in which OPTION of a plan, one OPTION to a line, and then the likes and
-    dislikes it keeps and what it spends for each WANT to spend less, one WANT to a line."""
+def _plan(
+    file: File, who: Who, keeps: Keeps = (), spent: Spent = (), starts: Starts = ()
+) -> list[str]:
+    """Who takes part in which OPTION of a plan, one OPTION to a line, with when it starts
+    where the plan sets that, and then the likes and dislikes it keeps and what it spends for
+    each WANT to spend less, one WANT to a line."""
     options = to_show(file.options)
     names = to_show(file.persons, "and")
     lines = [
         f"  {options[option.id]}: {_listed([names[person] for person in persons])}"
+        + _starting(file, option.id, starts, ", ")
         for option, persons in zip(file.options, who, strict=True)
         if persons
     ]
     lines = lines or ["  nobody takes part in any OPTION"]
     return lines + _kept(file, keeps) + _spent(file, spent)
+
+
+def _starting(file: File, option: str, starts: Starts, before: str = " ") -> str:
+    """When a plan has an OPTION start, in words, where it sets that: starting at 6:45 pm on
+    Saturday 15 May 2027. Nothing where it does not."""
+    clock = report.Clock(file.zone, offsets=False)
+    for each, moment in starts:
+        if each == option:
+            return f"{before}starting at {clock.moment(moment)}"
+    return ""
 
 
 def _kept(file: File, keeps: Keeps) -> list[str]:
@@ -805,19 +908,20 @@ def _questions(file: File, ranked: Ranked) -> list[tuple[str, str, str]]:
     signs = {holder.person: holder.signs for holder in holders(file)}
     found: list[tuple[str, str, str]] = []
     shown, rival = (
-        (ranked.who, ranked.keeps, ranked.spent),
-        (ranked.rival.who, ranked.rival.keeps, ranked.rival.spent),
+        (ranked.who, ranked.keeps, ranked.spent, ranked.starts),
+        (ranked.rival.who, ranked.rival.keeps, ranked.rival.spent, ranked.rival.starts),
     )
     for person in ranked.rival.closer:
         differ, sides = _sides(file, shown, rival, person)
         said: list[str] = []
-        for taken, gives in sides:
+        for (taken, gives), (*_, starts) in zip(sides, (shown, rival), strict=True):
             parts = [
                 f"{wants[want]}{' (disliked)' if signs[person][want] < 0 else ''} at"
                 f" {_degree(gives.get(want, 0))}"
                 for want in differ
             ]
-            where = _listed([options[option] for option in taken]) or "no OPTION"
+            named = [options[option] + _starting(file, option, starts) for option in taken]
+            where = _listed(named) or "no OPTION"
             said.append(f"{where}, with {_listed(parts)}")
         found.append((person, said[0], said[1]))
     return found
@@ -954,12 +1058,12 @@ def _sides(
         (
             [
                 option.id
-                for option, persons in zip(file.options, who, strict=True)
+                for option, persons in zip(file.options, plan[0], strict=True)
                 if person in persons
             ],
-            delivered(file, who, keeps, spends)[person],
+            delivered(file, *plan)[person],
         )
-        for who, keeps, spends in (shown, rival)
+        for plan in (shown, rival)
     ]
     held = next(holder.signs for holder in holders(file) if holder.person == person)
     (_, mine), (_, theirs) = sides

@@ -244,6 +244,46 @@ def test_a_want_for_less_time_says_what_it_adds_up_and_how_much() -> None:
     assert unsaid["holds"] == "Alex would rather spend less time in OPTIONs that SATISFY driving."
 
 
+def test_a_preference_about_the_time_of_day_says_which_way_and_its_times() -> None:
+    """Alex would rather have dinner later: 7:30 pm is fine and 6:00 pm too early. Sam would
+    rather have it earlier: 6:00 pm is fine and 7:30 pm too late."""
+    _, late, early = wants_of("a-table-for-two/they-pull-apart")["wants"]
+    assert late["holds"] == (
+        "Alex would rather take part in OPTIONs that SATISFY a restaurant dinner starting later,"
+        " where 6:00 pm is too early and 7:30 pm is fine, by the clocks of America/Chicago."
+    )
+    assert early["holds"] == (
+        "Sam would rather take part in OPTIONs that SATISFY a restaurant dinner starting"
+        " earlier, where 6:00 pm is fine and 7:30 pm is too late, by the clocks of"
+        " America/Chicago."
+    )
+    assert late["ends"] == "It is about the whole ITINERARY: no OPTION delivers it."
+    sent = drawn(EXAMPLES / "a-table-for-two" / "they-pull-apart.json")
+    assert (sent["wants"][1]["later"], sent["wants"][1]["earlier"]) == (
+        {"of": "dinner", "time_zone": "America/Chicago", "fine": "19:30", "too_little": "18:00"},
+        None,
+    )
+    assert sent["wants"][2]["earlier"] == {
+        "of": "dinner",
+        "time_zone": "America/Chicago",
+        "fine": "18:00",
+        "too_much": "19:30",
+    }
+    # With nobody who would rather have it.
+    sent["wants"][1].update(likes=[], indifferent=["alex"])
+    (shown,) = all_wants([sent])
+    assert shown["wants"][1]["holds"] == (
+        "To take part in OPTIONs that SATISFY a restaurant dinner starting later, where 6:00 pm"
+        " is too early and 7:30 pm is fine, by the clocks of America/Chicago: Alex does not mind."
+    )
+    # Alex has said only that later is better.
+    unsaid = wants_of("a-table-for-two/later-is-better")["wants"][1]
+    assert unsaid["holds"] == (
+        "Alex would rather take part in OPTIONs that SATISFY a restaurant dinner starting later,"
+        " by the clocks of America/Chicago."
+    )
+
+
 def test_a_want_for_each_day_says_its_stretch_of_each_day() -> None:
     """Jo would like a bed each night: a stay that starts from 3:00 pm until 6:00 am counts."""
     bed = wants_of("a-bed-each-night/three-nights")["wants"][0]
@@ -506,4 +546,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 60
+    assert with_wants == 64

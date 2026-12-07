@@ -414,6 +414,40 @@ class Counts:
         return Fraction(10 * min(max(gone, 0), steps), steps)
 
 
+@dataclass(frozen=True)
+class StartPreferred:
+    """What a preference about the time of day asks: for each holder, that each OPTION that
+    SATISFIES the WANT ``of`` and in which they take part starts later, where ``later``, or
+    earlier, on the clocks of ``zone``.
+
+    ``fine`` and ``too`` are the PERSON's own times of day, as seconds after midnight: what is
+    fine, and what is too early, before it, where it prefers later, or too late, after it,
+    where it prefers earlier. A start delivers 10 at fine or beyond it, nothing at ``too`` or
+    beyond that, and in between the share of the way from ``too`` to fine, times 10, each
+    read on the date on which the OPTION starts, as ``on_its_date`` reads it. Both are None
+    where the PERSONs who like it have said only that later is better, or earlier: then it
+    weighs nothing, and only breaks ties. ``of`` is a WANT that an OPTION can deliver. It is a
+    like or at 0 for each holder.
+    """
+
+    of: str
+    later: bool
+    zone: str
+    fine: int | None = None
+    too: int | None = None
+
+    def delivers(self, start: int | None) -> Degree:
+        """What an OPTION that starts at this moment delivers of the WANT: nothing where it
+        names no times, or where nobody knows when the OPTION starts."""
+        if self.fine is None or self.too is None or start is None:
+            return 0
+        fine = on_its_date(self.zone, start, self.fine)
+        too = on_its_date(self.zone, start, self.too)
+        gone = start - too if self.later else too - start
+        steps = abs(fine - too)
+        return Fraction(10 * min(max(gone, 0), steps), steps)
+
+
 def _counts(
     where: str, problems: list[str], of: str, more: bool, fine: float | None, too: float | None
 ) -> Counts | None:
@@ -490,6 +524,9 @@ class Want:
     # What a WANT that counts counts, and the PERSON's counts. It is about the whole ITINERARY
     # too, and a like or at 0 for each holder.
     counts: Counts | None = None
+    # What a preference about the time of day at which an OPTION starts asks, and the
+    # PERSON's times. It is about the whole ITINERARY too, and a like or at 0 for each holder.
+    starts_preferred: StartPreferred | None = None
 
     @property
     def delivered(self) -> bool:
@@ -507,6 +544,7 @@ class Want:
             and self.time_of_day is None
             and self.words is None
             and self.counts is None
+            and self.starts_preferred is None
         )
 
     @property
@@ -514,11 +552,13 @@ class Want:
         """Whether this WANT can count for a SCORE. Every WANT can, but a WANT to spend less
         that names no amounts, where nothing says how much a dollar is worth to the PERSON, a
         WANT that counts and names no counts, where nothing says what one more OPTION is
-        worth, and a WANT in words only, where nothing says how a plan does by the words."""
+        worth, a preference about the time of day that names no times, and a WANT in words
+        only, where nothing says how a plan does by the words."""
         return (
             self.words is None
             and (self.spends is None or self.spends.fine is not None)
             and (self.counts is None or self.counts.fine is not None)
+            and (self.starts_preferred is None or self.starts_preferred.fine is not None)
         )
 
     def sharing(self) -> tuple[frozenset[frozenset[str]], frozenset[frozenset[str]]]:
@@ -3902,7 +3942,7 @@ def load(document: object) -> File:
         more_of, less_of = asks.get("more"), asks.get("less")
         counts = None
         # A whole number can come as 3.0 from a document that is no text: it is the number 3.
-        if more_of is not None:
+        if more_of is not None and "times" in more_of:
             times = more_of["times"]
             fine, few = times.get("fine"), times.get("too_little")
             counts = _counts(where, problems, more_of["of"], True, fine, few)
@@ -3923,6 +3963,37 @@ def load(document: object) -> File:
                     counts = None
                 else:
                     counts = replace(counts, fine=fine, too=too_much)
+        # A preference about the time of day: the WANT it names, whether it prefers later,
+        # the zone, and what is fine and what is too early or too late, where it names them.
+        # The schema holds both times or neither.
+        timed: tuple[str, bool, str, str | None, str | None] | None = None
+        if more_of is not None and "starts" in more_of:
+            later_start = more_of["starts"]
+            fine_at, too_at = later_start.get("fine"), later_start.get("too_little")
+            timed = (more_of["of"], True, later_start["time_zone"], fine_at, too_at)
+        elif less_of is not None and "starts" in less_of:
+            earlier_start = less_of["starts"]
+            fine_at, too_at = earlier_start.get("fine"), earlier_start.get("too_much")
+            timed = (less_of.get("of", ""), False, earlier_start["time_zone"], fine_at, too_at)
+        starts_preferred = None
+        if timed is not None:
+            of, sooner_or_later, zone, fine_at, too_at = timed
+            starts_preferred = StartPreferred(of, sooner_or_later, zone)
+            if not is_a_time_zone(zone):
+                problems.append(f"{where}: {zone} is not a time zone in the time-zone database")
+                starts_preferred = None
+            elif fine_at is not None and too_at is not None:
+                fine, too = _on_the_clock(fine_at), _on_the_clock(too_at)
+                if fine <= too if sooner_or_later else fine >= too:
+                    which = (
+                        "later than what is too early"
+                        if sooner_or_later
+                        else "earlier than what is too late"
+                    )
+                    problems.append(f"{where}: the time that is fine is not {which}")
+                    starts_preferred = None
+                else:
+                    starts_preferred = replace(starts_preferred, fine=fine, too=too)
         spending = None if less_of is None else less_of.get("money")
         spends = None
         if less_of is not None and spending is not None:
@@ -3992,6 +4063,7 @@ def load(document: object) -> File:
                 time_of_day,
                 asks.get("words"),
                 counts,
+                starts_preferred,
             )
         )
     want_ids = {want.id for want in wants}
@@ -3999,7 +4071,10 @@ def load(document: object) -> File:
     in_parts = {
         want.id
         for want in wants
-        if want.each_day is not None or want.spends is not None or want.counts is not None
+        if want.each_day is not None
+        or want.spends is not None
+        or want.counts is not None
+        or want.starts_preferred is not None
     }
     not_delivered = {want.id for want in wants if not want.delivered}
     unweighed = {want.id for want in wants if not want.weighs}
@@ -4017,12 +4092,14 @@ def load(document: object) -> File:
         where = f"/wants/{index}"
         if known(where, want.counts.of, "WANT", want_ids) and want.counts.of in not_delivered:
             problems.append(f"{where}: no OPTION delivers {want.counts.of}")
-    # A WANT about the time of day names a WANT of the FILE that an OPTION can deliver.
+    # A WANT about the time of day names a WANT of the FILE that an OPTION can deliver, and so
+    # does a preference about it.
     for index, want in enumerate(wants):
-        if want.time_of_day is None:
+        timing = want.time_of_day or want.starts_preferred
+        if timing is None:
             continue
         where = f"/wants/{index}"
-        named = want.time_of_day.of
+        named = timing.of
         if known(where, named, "WANT", want_ids) and named in not_delivered:
             problems.append(f"{where}: no OPTION delivers {named}")
     # A WANT to spend less names a WANT of the FILE that an OPTION can deliver, where it names one.
@@ -4072,6 +4149,7 @@ def load(document: object) -> File:
         named = want.spends.on if want.spends is not None else named
         named = want.time_of_day.of if want.time_of_day is not None else named
         named = want.counts.of if want.counts is not None else named
+        named = want.starts_preferred.of if want.starts_preferred is not None else named
         if named in replaced_by and want.id not in replaced_by:
             naming.setdefault(named, []).append(want.id)
     set_aside = {*replaced_by, *(each for ids in naming.values() for each in ids)}

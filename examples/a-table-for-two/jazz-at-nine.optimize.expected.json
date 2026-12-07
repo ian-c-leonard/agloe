@@ -1,0 +1,257 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": false,
+    "shortfall": "33333333/1000000",
+    "keeps": [],
+    "spends": [],
+    "starts": [
+      {
+        "option": "steak",
+        "at": "2027-05-15T19:00:00-05:00[America/Chicago]"
+      }
+    ],
+    "rival": {
+      "plan": [
+        {
+          "option": "steak",
+          "persons": [
+            "alex",
+            "sam"
+          ]
+        }
+      ],
+      "keeps": [],
+      "spends": [],
+      "starts": [
+        {
+          "option": "steak",
+          "at": "2027-05-15T19:30:00-05:00[America/Chicago]"
+        }
+      ],
+      "questions": [
+        {
+          "person": "alex",
+          "shown": {
+            "options": [
+              "steak",
+              "jazz"
+            ],
+            "delivers": [
+              {
+                "want": "late-dinner",
+                "degree": "20/3"
+              },
+              {
+                "want": "live-jazz",
+                "degree": 10
+              }
+            ]
+          },
+          "rival": {
+            "options": [
+              "steak"
+            ],
+            "delivers": [
+              {
+                "want": "late-dinner",
+                "degree": 10
+              },
+              {
+                "want": "live-jazz",
+                "degree": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "scores": [
+      {
+        "person": "alex",
+        "score": "740/9"
+      },
+      {
+        "person": "sam",
+        "score": "90"
+      }
+    ],
+    "total": "1550/9",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "best": "86111111/500000",
+    "unknowns": [],
+    "questions": [
+      {
+        "kind": "choose",
+        "person": "alex",
+        "change": "100/3"
+      }
+    ],
+    "far_behind": [],
+    "next": [
+      {
+        "plan": [
+          {
+            "option": "steak",
+            "persons": [
+              "alex",
+              "sam"
+            ]
+          },
+          {
+            "option": "jazz",
+            "persons": [
+              "sam"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "starts": [
+          {
+            "option": "steak",
+            "at": "2027-05-15T19:00:00-05:00[America/Chicago]"
+          }
+        ],
+        "shortfall": "100",
+        "scores": [
+          {
+            "person": "alex",
+            "score": "440/9"
+          },
+          {
+            "person": "sam",
+            "score": "90"
+          }
+        ],
+        "total": "1250/9",
+        "far_behind": []
+      },
+      {
+        "plan": [
+          {
+            "option": "steak",
+            "persons": [
+              "alex",
+              "sam"
+            ]
+          },
+          {
+            "option": "jazz",
+            "persons": [
+              "alex"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "starts": [
+          {
+            "option": "steak",
+            "at": "2027-05-15T19:00:00-05:00[America/Chicago]"
+          }
+        ],
+        "shortfall": "100",
+        "scores": [
+          {
+            "person": "alex",
+            "score": "740/9"
+          },
+          {
+            "person": "sam",
+            "score": "40"
+          }
+        ],
+        "total": "1100/9",
+        "far_behind": [
+          "sam"
+        ]
+      }
+    ],
+    "raising_the_lowest": [],
+    "unranked": [
+      {
+        "person": "alex",
+        "wants": [
+          "dinner",
+          "late-dinner",
+          "live-jazz"
+        ]
+      },
+      {
+        "person": "sam",
+        "wants": [
+          "dinner",
+          "live-jazz"
+        ]
+      }
+    ],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [],
+    "not_counted": [],
+    "weighs_nothing": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "steak",
+        "persons": [
+          "alex",
+          "sam"
+        ],
+        "start": "2027-05-15T19:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T21:00:00-05:00[America/Chicago]"
+      },
+      {
+        "option": "jazz",
+        "persons": [
+          "alex",
+          "sam"
+        ],
+        "start": "2027-05-15T21:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T22:30:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "steak-time",
+      "steak-length",
+      "steak-entry",
+      "steak-is-dinner",
+      "steak-is-walk-up",
+      "jazz-time",
+      "jazz-length",
+      "jazz-entry",
+      "jazz-is-jazz",
+      "jazz-is-walk-up",
+      "dinner"
+    ],
+    "robust": true,
+    "ways_left": {
+      "wants": [
+        {
+          "want": "dinner",
+          "options": [
+            "steak"
+          ],
+          "might": [],
+          "complete": "every-dinner"
+        },
+        {
+          "want": "live-jazz",
+          "options": [
+            "jazz"
+          ],
+          "might": [],
+          "complete": "all-the-jazz"
+        }
+      ],
+      "travel": [],
+      "rights": []
+    }
+  }
+}

@@ -1,0 +1,405 @@
+"""A WANT that prefers a time of day: dinner later, or earlier.
+
+Alex and Sam have dinner at a steakhouse that takes a table from 5:00 pm to 9:00 pm, and
+dinner takes two hours. Alex finds dinner at 7:30 pm fine and 6:00 pm too early. Sam finds
+6:00 pm fine and 7:30 pm too late. The plans start dinner at the times they named and at
+times in between, and never at the time that scores best by the numbers.
+"""
+
+import copy
+import json
+from collections.abc import Callable
+from datetime import datetime
+from fractions import Fraction
+from typing import Any, cast
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from agloe import compiler, optimizer, optimizer_report, report
+from agloe.file import File, FileError, StartPreferred, load, read
+from agloe.optimizer import nearest_start, weighs_nothing
+from tests.stories import EXAMPLES, Document
+
+TABLE = EXAMPLES / "a-table-for-two"
+CHICAGO = ZoneInfo("America/Chicago")
+BOTH = ("alex", "sam")
+STATED = "2027-04-28T09:04:00-05:00[America/Chicago]"
+type Change = Callable[[Document], None]
+
+
+def at(hour: int, minute: int = 0) -> int:
+    """A moment on Saturday 15 May 2027 on the clocks of Chicago, in seconds."""
+    return int(datetime(2027, 5, 15, hour, minute, tzinfo=CHICAGO).timestamp())
+
+
+def document(name: str) -> Document:
+    return cast("Document", json.loads((TABLE / f"{name}.json").read_text()))
+
+
+def changed(name: str, change: Change) -> File:
+    """An example FILE, with ``change`` made to it as JSON."""
+    said = copy.deepcopy(document(name))
+    change(said)
+    return load(said)
+
+
+def refused(change: Change) -> tuple[str, ...]:
+    with pytest.raises(FileError) as said:
+        changed("they-pull-apart", change)
+    return said.value.problems
+
+
+def ranked_alike(file: File, plans: int = 3) -> optimizer.Ranked:
+    """The OPTIMIZER's ranking, which both OPTIMIZERs give alike."""
+    found = optimizer.rank(file, plans)
+    assert found is not None
+    assert compiler.rank(file, plans) == found
+    return found
+
+
+def starts_of(plans: list[optimizer.Plan]) -> list[tuple[tuple[str, int], ...]]:
+    return [plan[3] for plan in plans]
+
+
+# The format.
+
+
+def test_a_want_prefers_a_time_of_day() -> None:
+    file = read(TABLE / "they-pull-apart.json")
+    _, late, early = file.wants
+    hour = 3600
+    assert late.starts_preferred == StartPreferred(
+        "dinner", True, "America/Chicago", 19 * hour + 30 * 60, 18 * hour
+    )
+    assert early.starts_preferred == StartPreferred(
+        "dinner", False, "America/Chicago", 18 * hour, 19 * hour + 30 * 60
+    )
+    # It is about the whole ITINERARY, and it weighs against each PERSON's other WANTs.
+    assert (late.delivered, late.weighs, late.likes) == (False, True, ("alex",))
+    # 10 at what is fine or beyond it, nothing at what is too early or too late or beyond
+    # that, and in between the share of the way. Where nobody knows when, nothing.
+    moments = (at(17), at(18), at(18, 45), at(19), at(19, 30), at(21), None)
+    assert late.starts_preferred is not None and early.starts_preferred is not None
+    later = [late.starts_preferred.delivers(each) for each in moments]
+    earlier = [early.starts_preferred.delivers(each) for each in moments]
+    assert later == [0, 0, 5, Fraction(20, 3), 10, 10, 0]
+    assert earlier == [10, 10, 5, Fraction(10, 3), 0, 0, 0]
+
+
+def test_what_a_preference_about_the_time_of_day_can_say() -> None:
+    def more(**said: str) -> Change:
+        def change(file: Document) -> None:
+            file["wants"][1]["itinerary"]["more"]["starts"].update(said)
+
+        return change
+
+    def less(**said: str) -> Change:
+        def change(file: Document) -> None:
+            file["wants"][2]["itinerary"]["less"]["starts"].update(said)
+
+        return change
+
+    assert refused(more(fine="17:00")) == (
+        "/wants/1: the time that is fine is not later than what is too early",
+    )
+    assert refused(less(fine="20:00")) == (
+        "/wants/2: the time that is fine is not earlier than what is too late",
+    )
+    assert refused(more(time_zone="Mars/Base")) == (
+        "/wants/1: Mars/Base is not a time zone in the time-zone database",
+    )
+
+    def of(want: str) -> Change:
+        def change(file: Document) -> None:
+            file["wants"][1]["itinerary"]["more"]["of"] = want
+
+        return change
+
+    assert refused(of("lunch")) == ("/wants/1: lunch is not a WANT in this FILE",)
+    assert refused(of("early-dinner")) == ("/wants/1: no OPTION delivers early-dinner",)
+
+    # It names both times or neither, a time of day of the clock and a time zone, and the
+    # times that fit its direction. It is a like or at 0 for each holder.
+    def without(key: str) -> Change:
+        def change(file: Document) -> None:
+            del file["wants"][1]["itinerary"]["more"]["starts"][key]
+
+        return change
+
+    def must(file: Document) -> None:
+        file["wants"][1]["holders"][0]["degree"] = 10
+
+    for change in (
+        without("too_little"),
+        without("time_zone"),
+        more(too_much="20:00"),
+        more(fine="25:00"),
+        must,
+    ):
+        problems = refused(change)
+        assert problems and all(problem.startswith("/wants/1") for problem in problems)
+
+
+# The times a plan is set at.
+
+
+def test_the_plans_start_dinner_at_the_named_times_and_in_between() -> None:
+    file = read(TABLE / "they-pull-apart.json")
+    plans = optimizer.plans_that_work(file)
+    # Sam's 6:00 pm, Alex's 7:30 pm, and the midpoint, 6:45 pm. Never the time that scores
+    # best by the numbers: each is a plan of its own.
+    assert starts_of(plans) == [
+        (("steak", at(18)),),
+        (("steak", at(18, 45)),),
+        (("steak", at(19, 30)),),
+    ]
+    assert {plan[0] for plan in plans} == {(BOTH,)}
+    gives = [optimizer.delivered(file, *plan) for plan in plans]
+    assert [(each["alex"]["late-dinner"], each["sam"]["early-dinner"]) for each in gives] == [
+        (0, 10),
+        (5, 5),
+        (10, 0),
+    ]
+
+
+def test_where_plans_trade_off_the_people_choose() -> None:
+    file = read(TABLE / "they-pull-apart.json")
+    found = ranked_alike(file)
+    # Dinner at 6:45 pm can fall least far behind, but it is not first for sure.
+    assert (found.who, found.starts, found.sure) == ((BOTH,), (("steak", at(18, 45)),), False)
+    assert found.rival is not None
+    assert found.rival.starts == (("steak", at(18)),)
+    # The later dinner is no worse for Alex whatever the weights, and the earlier one no worse
+    # for Sam: no question to one PERSON settles the two.
+    assert found.rival.closer == ()
+    words = optimizer_report.as_text(file, found)
+    assert (
+        "No question to one PERSON would settle the two plans: each PERSON for whom one of them"
+        " can be better finds it no worse whatever the weights. How much each weighs their WANTs"
+        " against each other settles it."
+    ) in words
+    assert (
+        "The plan that can beat it by 50:\n  Dinner at the steakhouse: Alex and Sam, starting at"
+        " 6:00 pm on Saturday 15 May 2027"
+    ) in words
+    first = cast("dict[str, Any]", optimizer_report.as_json(file, found)["first"])
+    assert first["starts"] == [
+        {"option": "steak", "at": "2027-05-15T18:45:00-05:00[America/Chicago]"}
+    ]
+    assert first["rival"]["starts"] == [
+        {"option": "steak", "at": "2027-05-15T18:00:00-05:00[America/Chicago]"}
+    ]
+    assert first["rival"]["questions"] == []
+
+
+def test_where_both_rank_it_one_plan_is_first_for_sure() -> None:
+    found = ranked_alike(read(TABLE / "both-rank-it.json"))
+    assert (found.starts, found.sure) == ((("steak", at(19, 30)),), True)
+    assert [each.starts for each in found.next] == [
+        (("steak", at(18, 45)),),
+        (("steak", at(18)),),
+    ]
+
+
+def test_a_plan_starts_nearest_to_a_named_time_that_works() -> None:
+    file = read(TABLE / "jazz-at-nine.json")
+    plans = optimizer.plans_that_work(file)
+    # Without the jazz, dinner starts at 7:30 pm. With either of them at the jazz at 9:00 pm,
+    # dinner has to end by then, so it starts at 7:00 pm, which delivers 20/3 to Alex.
+    assert [(plan[0], plan[3]) for plan in plans] == [
+        ((BOTH, ()), (("steak", at(19, 30)),)),
+        ((BOTH, ("alex",)), (("steak", at(19)),)),
+        ((BOTH, ("sam",)), (("steak", at(19)),)),
+        ((BOTH, BOTH), (("steak", at(19)),)),
+    ]
+    found = ranked_alike(file)
+    assert (found.who, found.starts, found.sure) == ((BOTH, BOTH), (("steak", at(19)),), False)
+    assert optimizer.delivered(file, found.who, found.keeps, found.spent, found.starts)["alex"][
+        "late-dinner"
+    ] == Fraction(20, 3)
+    # The late dinner against the jazz: a trade-off for Alex, so one question settles it.
+    assert found.rival is not None
+    assert (found.rival.who, found.rival.closer) == ((BOTH, ()), ("alex",))
+
+
+def test_each_start_is_set_with_those_before_it_set() -> None:
+    # The jazz takes walk-ups from 5:00 pm to 11:00 pm, and Alex would rather hear it late:
+    # 9:00 pm is fine, and 7:00 pm too early. Dinner comes first in the FILE, so it is set
+    # first, at 7:30 pm, and the jazz then at the start nearest to 9:00 pm that works with
+    # dinner until 9:30 pm.
+    def change(file: Document) -> None:
+        for fact in file["facts"]:
+            if fact["id"] == "jazz-time":
+                del fact["starts_at"]
+                fact["starts_within"] = [
+                    {
+                        "earliest_start": "2027-05-15T17:00:00-05:00[America/Chicago]",
+                        "latest_start": "2027-05-15T23:00:00-05:00[America/Chicago]",
+                    }
+                ]
+        file["wants"].append(
+            {
+                "id": "late-jazz",
+                "name": "late jazz",
+                "itinerary": {
+                    "more": {
+                        "of": "live-jazz",
+                        "starts": {
+                            "time_zone": "America/Chicago",
+                            "fine": "21:00",
+                            "too_little": "19:00",
+                        },
+                    }
+                },
+                "holders": [{"person": "alex", "degree": "like", "by": "alex", "at": STATED}],
+                "by": "alex",
+                "at": STATED,
+            }
+        )
+
+    file = changed("jazz-at-nine", change)
+    found = [plan[3] for plan in optimizer.plans_that_work(file) if plan[0] == (BOTH, ("alex",))]
+    assert found == [(("steak", at(19, 30)), ("jazz", at(21, 30)))]
+
+
+def test_the_nearest_start_that_works() -> None:
+    # Of two starts as near, the earlier.
+    def at_40_or_60(earliest: int, latest: int) -> bool:
+        return any(earliest <= each <= latest for each in (40, 60))
+
+    assert nearest_start(at_40_or_60, [(0, 100)], 50) == 40
+    assert nearest_start(at_40_or_60, [(0, 100)], 55) == 60
+    assert nearest_start(lambda _, __: False, [(0, 100)], 50) is None
+    # Only a time within the bounds.
+    assert nearest_start(lambda _, __: True, [(0, 10), (90, 100)], 50) == 10
+    assert nearest_start(lambda _, __: True, [(0, 10), (90, 100)], 120) == 100
+
+
+def test_a_time_no_better_for_anybody_is_not_ranked() -> None:
+    # Sam would rather eat late too: 7:00 pm is fine, and 6:00 pm too early. Dinner at
+    # 7:30 pm is fine for both, so dinner at 7:00 pm and at 7:15 pm hold something needless.
+    def change(file: Document) -> None:
+        file["wants"][2]["itinerary"] = {
+            "more": {
+                "of": "dinner",
+                "starts": {"time_zone": "America/Chicago", "fine": "19:00", "too_little": "18:00"},
+            }
+        }
+
+    file = changed("they-pull-apart", change)
+    every = optimizer.plans_that_work(file)
+    assert starts_of(every) == [
+        (("steak", at(19)),),
+        (("steak", at(19, 15)),),
+        (("steak", at(19, 30)),),
+    ]
+    assert starts_of(optimizer.ranked_plans(file, every)) == [(("steak", at(19, 30)),)]
+    found = ranked_alike(file)
+    assert (found.starts, found.sure) == ((("steak", at(19, 30)),), True)
+
+
+# Later is better, with no times.
+
+
+def test_later_is_better_starts_as_late_as_it_can() -> None:
+    file = read(TABLE / "later-is-better.json")
+    late = file.wants[1]
+    assert late.starts_preferred == StartPreferred("dinner", True, "America/Chicago")
+    assert not late.weighs
+    assert starts_of(optimizer.plans_that_work(file)) == [(("steak", at(21)),)]
+    found = ranked_alike(file)
+    words = optimizer_report.as_text(file, found)
+    assert (
+        "OPEN: Alex has not said, for a late dinner, what time is fine and what is too early."
+        " Until Alex does, it weighs nothing against Alex's other WANTs, and only breaks ties: of"
+        " two plans that come out the same, the one in which a restaurant dinner starts later"
+        " comes first."
+    ) in words
+    first = cast("dict[str, Any]", optimizer_report.as_json(file, found)["first"])
+    assert first["no_amounts"] == [{"want": "late-dinner", "persons": ["alex"]}]
+
+
+def test_later_is_better_breaks_ties() -> None:
+    # A diner seats walk-ups at 9:30 pm only, and its dinner is as good as the steakhouse's.
+    # Dinner at the diner comes out the same as dinner at the steakhouse at 9:00 pm, and the
+    # later dinner comes first, though the steakhouse comes first in the FILE.
+    def change(file: Document) -> None:
+        diner = {"id": "diner", "name": "Dinner at the diner", "place": "river-north"}
+        file["options"].append(diner)
+        found = "2027-05-06T09:20:00-05:00[America/Chicago]"
+        facts = [
+            ("diner-time", {"starts_at": "2027-05-15T21:30:00-05:00[America/Chicago]"}),
+            ("diner-length", {"duration": "PT1H"}),
+            ("diner-entry", {"arrive_before_start": "PT0S"}),
+            ("diner-is-dinner", {"satisfies": {"want": "dinner", "degree": 8}}),
+            ("diner-is-walk-up", {"needs_right": False}),
+        ]
+        file["facts"] += [{"id": id, "option": "diner", **said, "at": found} for id, said in facts]
+
+    file = changed("later-is-better", change)
+    found = ranked_alike(file, 4)
+    plans = [(found.who, found.starts), *((each.who, each.starts) for each in found.next)]
+    assert plans[0] == (((), BOTH), ())
+    steak = ((BOTH, ()), (("steak", at(21)),))
+    assert steak in plans[1:]
+    assert optimizer.tie_starts(file, ((), BOTH)) < optimizer.tie_starts(file, *steak)
+
+
+# A choice never moves the line.
+
+
+def test_a_choice_that_leaves_a_want_weighing_nothing_is_open() -> None:
+    # Alex, who finds 7:30 pm fine, chooses dinner at 6:45 pm over dinner at 7:30 pm with
+    # nothing else different. No set of weights that agrees with Alex lets the late dinner
+    # weigh anything: Alex should be asked again what time is fine.
+    def change(file: Document) -> None:
+        def seen(degree: int) -> Document:
+            return {"options": ["steak"], "delivers": [{"want": "late-dinner", "degree": degree}]}
+
+        file["decisions"].append(
+            {
+                "id": "alex-chose",
+                "person": "alex",
+                "chose": seen(5),
+                "over": seen(10),
+                "by": "alex",
+                "at": "2027-05-08T19:10:00-05:00[America/Chicago]",
+            }
+        )
+
+    file = changed("they-pull-apart", change)
+    assert weighs_nothing(file) == (("alex", ("late-dinner",)),)
+    found = ranked_alike(file)
+    words = optimizer_report.as_text(file, found)
+    assert (
+        "OPEN: Alex's choices between two plans leave a late dinner weighing nothing for Alex,"
+        " though Alex holds it. A choice weighs a WANT and never moves its amounts: ask Alex"
+        " again what time is fine and what is too early."
+    ) in words
+    first = cast("dict[str, Any]", optimizer_report.as_json(file, found)["first"])
+    assert first["weighs_nothing"] == [{"person": "alex", "wants": ["late-dinner"]}]
+    # Without the choice, nothing is open of it.
+    assert weighs_nothing(read(TABLE / "they-pull-apart.json")) == ()
+
+
+# The words.
+
+
+def test_the_report_words_a_preference_about_the_time_of_day() -> None:
+    file = read(TABLE / "they-pull-apart.json")
+    assert report.record_in_words(file, "late-dinner") == (
+        "a late dinner is a like for Alex: to take part in OPTIONs that SATISFY a restaurant"
+        " dinner starting later, where 6:00 pm is too early and 7:30 pm is fine, by the clocks"
+        " of America/Chicago"
+    )
+    assert report.record_in_words(file, "early-dinner") == (
+        "an early dinner is a like for Sam: to take part in OPTIONs that SATISFY a restaurant"
+        " dinner starting earlier, where 6:00 pm is fine and 7:30 pm is too late, by the clocks"
+        " of America/Chicago"
+    )
+    unsaid = read(TABLE / "later-is-better.json")
+    assert report.record_in_words(unsaid, "late-dinner") == (
+        "a late dinner is a like for Alex: to take part in OPTIONs that SATISFY a restaurant"
+        " dinner starting later, by the clocks of America/Chicago"
+    )
