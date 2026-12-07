@@ -593,7 +593,7 @@
     },
     "counting_more": {
       "title": "CountingMore",
-      "description": "A WANT that counts, for each holder, the OPTIONs they take part in that SATISFY the WANT `of`, and prefers more of them: what is `fine`, and a smaller count that is `too_few`, in the PERSON's own words. A plan delivers 10 where the count is fine or more, nothing where it is too few or fewer, and in between the share of the way from too few up to fine. An OPTION counts once, where a FACT says that it SATISFIES that WANT, at any DEGREE OF SATISFACTION. That WANT is one of the FILE that an OPTION can deliver.",
+      "description": "A WANT that counts, for each holder, the OPTIONs they take part in that SATISFY the WANT `of`, and prefers more of them: what is `fine`, and a smaller count that is `too_few`, in the PERSON's own words. A plan delivers 10 where the count is fine or more, nothing where it is too few or fewer, and in between the share of the way from too few up to fine. Where the PERSON has said only that more is better, it names neither count: then it weighs nothing, and only breaks ties. An OPTION counts once, where a FACT says that it SATISFIES that WANT, at any DEGREE OF SATISFACTION. That WANT is one of the FILE that an OPTION can deliver.",
       "type": "object",
       "additionalProperties": false,
       "required": ["more"],
@@ -602,7 +602,8 @@
           "title": "More",
           "type": "object",
           "additionalProperties": false,
-          "required": ["of", "fine", "too_few"],
+          "required": ["of"],
+          "dependentRequired": { "fine": ["too_few"], "too_few": ["fine"] },
           "properties": {
             "of": { "$ref": "#/$defs/id" },
             "fine": { "type": "integer", "minimum": 1, "maximum": 999999999 },
@@ -613,7 +614,7 @@
     },
     "counting_fewer": {
       "title": "CountingFewer",
-      "description": "A WANT that counts, for each holder, the OPTIONs they take part in that SATISFY the WANT `of`, and prefers fewer of them: what is `fine`, and a larger count that is `too_many`, in the PERSON's own words. A plan delivers 10 where the count is fine or fewer, nothing where it is too many or more, and in between the share of the way from too many down to fine. Each OPTION that might SATISFY that WANT counts once, at any DEGREE OF SATISFACTION. That WANT is one of the FILE that an OPTION can deliver.",
+      "description": "A WANT that counts, for each holder, the OPTIONs they take part in that SATISFY the WANT `of`, and prefers fewer of them: what is `fine`, and a larger count that is `too_many`, in the PERSON's own words. A plan delivers 10 where the count is fine or fewer, nothing where it is too many or more, and in between the share of the way from too many down to fine. Where the PERSON has said only that fewer is better, it names neither count: then it weighs nothing, and only breaks ties. Each OPTION that might SATISFY that WANT counts once, at any DEGREE OF SATISFACTION. That WANT is one of the FILE that an OPTION can deliver.",
       "type": "object",
       "additionalProperties": false,
       "required": ["fewer"],
@@ -622,7 +623,8 @@
           "title": "Fewer",
           "type": "object",
           "additionalProperties": false,
-          "required": ["of", "fine", "too_many"],
+          "required": ["of"],
+          "dependentRequired": { "fine": ["too_many"], "too_many": ["fine"] },
           "properties": {
             "of": { "$ref": "#/$defs/id" },
             "fine": { "type": "integer", "minimum": 0, "maximum": 999999998 },

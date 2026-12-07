@@ -13,7 +13,7 @@ from fractions import Fraction
 
 from agloe import report
 from agloe.answers import Report
-from agloe.file import Degree, File, Want, written
+from agloe.file import Counts, Degree, File, Want, written
 from agloe.measures import Unavailable, Weighed
 from agloe.names import to_show
 from agloe.optimizer import (
@@ -202,7 +202,9 @@ def _open(file: File, ranked: Ranked) -> list[str]:
         if person in aside:
             lines += ["", f"OPEN: {_not_fitting(file, name, aside[person])}"]
     for want, persons in ranked.no_amounts:
-        lines += ["", f"OPEN: {_without_amounts([names[each] for each in persons], wants[want])}"]
+        found = next(each for each in file.wants if each.id == want)
+        said = _without_amounts([names[each] for each in persons], wants[want], found.counts)
+        lines += ["", f"OPEN: {said}"]
     for want, persons in not_counted(file):
         who = _listed([names[each] for each in persons])
         judges = "judges" if len(persons) == 1 else "judge"
@@ -214,17 +216,23 @@ def _open(file: File, ranked: Ranked) -> list[str]:
     return lines
 
 
-def _without_amounts(who: list[str], want: str) -> str:
-    """What the report says of a WANT to spend less that names no amounts, and the PERSONs
-    who like it."""
+def _without_amounts(who: list[str], want: str, counts: Counts | None = None) -> str:
+    """What the report says of a WANT to spend less or that counts that names no amounts, and
+    the PERSONs who like it."""
     if len(who) == 1:
         has, until, theirs = "has", f"{who[0]} does", f"{who[0]}'s"
     else:
         has, until, theirs = "have", "they do", "their"
+    if counts is None:
+        unsaid = "what is fine to spend and what is too much"
+        first = "the one that spends less"
+    else:
+        unsaid = f"how many are fine and how many are too {'few' if counts.more else 'many'}"
+        first = f"the one with {'more' if counts.more else 'fewer'} of them"
     return (
-        f"{_listed(who)} {has} not said, for {want}, what is fine to spend and what is too"
-        f" much. Until {until}, it weighs nothing against {theirs} other WANTs, and only breaks"
-        " ties: of two plans that come out the same, the one that spends less comes first."
+        f"{_listed(who)} {has} not said, for {want}, {unsaid}. Until {until}, it weighs"
+        f" nothing against {theirs} other WANTs, and only breaks ties: of two plans that come"
+        f" out the same, {first} comes first."
     )
 
 

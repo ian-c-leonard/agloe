@@ -344,12 +344,14 @@ def unranked(file: File) -> tuple[tuple[str, tuple[str, ...]], ...]:
 
 
 def no_amounts(file: File) -> tuple[tuple[str, tuple[str, ...]], ...]:
-    """Each WANT to spend less that names no amounts, with the PERSONs who like it, in the
-    FILE's order of WANTs and of PERSONs: they have not said what is fine to spend and what is
-    too much, so it weighs nothing and only breaks ties. A WANT that nobody likes is left out:
-    it asks nothing."""
+    """Each WANT to spend less or that counts that names no amounts, with the PERSONs who like
+    it, in the FILE's order of WANTs and of PERSONs: they have not said what is fine to spend
+    and what is too much, or how many are fine and how many too few or too many, so it weighs
+    nothing and only breaks ties. A WANT that nobody likes is left out: it asks nothing."""
     found: list[tuple[str, tuple[str, ...]]] = []
-    for want in file.spending:
+    for want in file.wants:
+        if want.spends is None and want.counts is None:
+            continue
         likes = tuple(person.id for person in file.persons if person.id in want.likes)
         if not want.weighs and likes:
             found.append((want.id, likes))
@@ -636,11 +638,13 @@ def supposable(file: File) -> list[tuple[str, str, int]]:
     works could gain" says: an OPTION, a WANT and a DEGREE OF SATISFACTION. They come in the
     FILE's order of OPTIONs, and of WANTs for one OPTION, a FACT at 10 before one at 0.
     """
-    # A WANT that counts and that somebody likes: a FACT at 10 about the WANT it names can
-    # raise what a plan delivers of it where it prefers more, and one at 0 where it prefers
-    # fewer.
+    # A WANT that counts, names its counts and that somebody likes: a FACT at 10 about the
+    # WANT it names can raise what a plan delivers of it where it prefers more, and one at 0
+    # where it prefers fewer.
     counting = {
-        (want.counts.of, want.counts.more) for want in file.wants if want.counts and want.likes
+        (want.counts.of, want.counts.more)
+        for want in file.wants
+        if want.counts and want.weighs and want.likes
     }
     found: list[tuple[str, str, int]] = []
     for option in file.options:
@@ -1040,24 +1044,70 @@ def _cheapest_within(
 
 def plan_order(
     file: File, who: Who, keeps: Keeps = (), spends: Spent = ()
-) -> tuple[list[tuple[int, int]], int, int, list[int], list[list[int]], list[int]]:
+) -> tuple[list[tuple[int, int]], list[int], int, int, list[int], list[list[int]], list[int]]:
     """The order of plans with the same worst shortfall and total.
 
     The plan that spends less in the scope of the first WANT to spend less where they differ
-    comes first. An amount comes before what nobody knows. Then PERSONs take part fewer times
-    first, then fewer OPTIONs, then the OPTIONs listed first in the FILE, and then, going
-    through those OPTIONs in the FILE's order, the PERSONs in each, as lists in the FILE's
-    order of PERSONs. Python compares lists as the rules do: one PERSON at a time, and a list
-    that is the start of the other comes first. Last, the plan that keeps a like or a dislike
-    of a WANT about the whole ITINERARY that the other does not comes first, the first such
-    WANT and PERSON in the order of ``whole_preferences`` deciding.
+    comes first. An amount comes before what nobody knows. Then the plan with the count that
+    each WANT that counts and names no counts prefers, in the order of ``tie_counts``. Then
+    PERSONs take part fewer times first, then fewer OPTIONs, then the OPTIONs listed first in
+    the FILE, and then, going through those OPTIONs in the FILE's order, the PERSONs in each,
+    as lists in the FILE's order of PERSONs. Python compares lists as the rules do: one PERSON
+    at a time, and a list that is the start of the other comes first. Last, the plan that
+    keeps a like or a dislike of a WANT about the whole ITINERARY that the other does not
+    comes first, the first such WANT and PERSON in the order of ``whole_preferences``
+    deciding.
     """
     people = [person.id for person in file.persons]
     used = [index for index, persons in enumerate(who) if persons]
     taking_part = sum(len(persons) for persons in who)
     persons = [sorted(people.index(person) for person in who[index]) for index in used]
     amounts = [(1, 0) if amount is None else (0, amount) for amount in spends]
-    return (amounts, taking_part, len(used), used, persons, _keeps_order(file, keeps))
+    # How many OPTIONs each WANT that counts and names no counts counts for each PERSON who
+    # likes it, as a number that is lower where the WANT prefers it.
+    counted = [-count if more else count for more, count in tie_counts(file, who)]
+    return (
+        amounts,
+        counted,
+        taking_part,
+        len(used),
+        used,
+        persons,
+        _keeps_order(file, keeps),
+    )
+
+
+def tie_counts(file: File, who: Who) -> list[tuple[bool, int]]:
+    """For each WANT that counts and names no counts, in the FILE's order, and each PERSON who
+    likes it, in the FILE's order of PERSONs: whether it prefers more, and how many OPTIONs it
+    counts for them in a plan with these PERSONs in these OPTIONs. Such a WANT weighs nothing,
+    and these break ties."""
+    found: list[tuple[bool, int]] = []
+    for want in file.wants:
+        counts = want.counts
+        if counts is None or counts.fine is not None:
+            continue
+        for person in file.persons:
+            if person.id in want.likes:
+                theirs = [
+                    option.id
+                    for option, persons in zip(file.options, who, strict=True)
+                    if person.id in persons
+                ]
+                found.append((counts.more, counted(file, counts, theirs)))
+    return found
+
+
+def counts_fewer(file: File, less: Who, who: Who) -> bool:
+    """Whether a WANT that counts, prefers more and names no counts counts fewer OPTIONs for a
+    PERSON who likes it in the plan with the PERSONs of ``less`` than in the plan with those
+    of ``who``. A plan is not needless for a smaller plan that counts fewer so."""
+    return any(
+        more and then < now
+        for (more, now), (_, then) in zip(
+            tie_counts(file, who), tie_counts(file, less), strict=True
+        )
+    )
 
 
 def _keeps_order(file: File, keeps: Keeps) -> list[int]:
@@ -1083,15 +1133,20 @@ def needless(
     who: Who,
     plans: Mapping[Who, Sequence[Delivered]],
     delivers: Delivered,
+    fewer: Callable[[Who], bool] = lambda less: False,
 ) -> bool:
     """Whether a plan holds something needless.
 
     It does where a plan that works has one PERSON out of one of its OPTIONs, or one OPTION
-    out of it, and no PERSON's SCORE is lower in it under any set of weights that agrees with
-    everybody. ``plans`` holds, for each choice of who takes part that works, what each plan
-    with it delivers. ``delivers`` is what the plan delivers.
+    out of it, no PERSON's SCORE is lower in it under any set of weights that agrees with
+    everybody, and no WANT that counts, prefers more and names no counts counts fewer OPTIONs
+    in it for a PERSON who likes it, as ``fewer`` says of each smaller plan. ``plans`` holds,
+    for each choice of who takes part that works, what each plan with it delivers.
+    ``delivers`` is what the plan delivers.
     """
     for less in smaller(who):
+        if fewer(less):
+            continue
         for other in plans.get(less, ()):
             if all(
                 _never_lower(holder, other.get(holder.person, {}), delivers.get(holder.person, {}))
@@ -1119,7 +1174,17 @@ def ranked_plans(file: File, every: Sequence[Plan] | None = None) -> list[Plan]:
     by_who: dict[Who, list[Delivered]] = {}
     for (who, *_), gives in delivers.items():
         by_who.setdefault(who, []).append(gives)
-    return [plan for plan in every if not needless(asked, plan[0], by_who, delivers[plan])]
+    return [
+        plan
+        for plan in every
+        if not needless(
+            asked,
+            plan[0],
+            by_who,
+            delivers[plan],
+            lambda less, who=plan[0]: counts_fewer(file, less, who),
+        )
+    ]
 
 
 def rank(file: File, plans: int = 3) -> Ranked | None:

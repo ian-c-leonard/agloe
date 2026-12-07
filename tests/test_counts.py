@@ -5,13 +5,13 @@ museums: one is too few, and three are fine. A FILE could say before that Sam li
 and then the best one counted, once.
 """
 
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
 from agloe import compiler, optimizer, optimizer_report, report
 from agloe.file import Counts, FileError
-from tests.stories import holding, lock, must, ranks, satisfies, wanted
+from tests.stories import every, holding, lock, must, ranks, satisfies, wanted
 from tests.test_limits import EVERY, a_day, checked
 
 SAM_LIKES = must("museum", likes=["sam"])
@@ -232,4 +232,108 @@ def test_a_want_that_counts_a_want_that_another_replaces_is_set_aside() -> None:
         "  many-museums, stated by sam at 9:00 am (UTC-6) on Friday 1 January 2027: many-museums"
         " is a like for sam: to take part in more OPTIONs that SATISFY museum, where 1 is too"
         " few and 3 are fine."
+    ) in words
+
+
+# A WANT that counts and names no counts.
+
+
+def no_counts(id: str, of: str, *holders: tuple[str, int | str], more: bool = True) -> Any:
+    """A WANT that counts the OPTIONs that SATISFY ``of``, where the PERSON has said only that
+    more are better, or fewer."""
+    return wanted(
+        {
+            "id": id,
+            "name": id,
+            "itinerary": {"more" if more else "fewer": {"of": of}},
+            "holders": [holding(person, degree) for person, degree in holders],
+        }
+    )
+
+
+MORE_UNSAID = no_counts("many-museums", "museum", ("sam", "like"))
+
+
+def test_a_want_can_count_with_no_counts() -> None:
+    file = a_day(*EVERY, wants=(SAM_LIKES, MORE_UNSAID))
+    _, many = file.wants
+    assert many.counts == Counts("museum", True)
+    assert many.counts is not None
+    # It weighs nothing, and delivers nothing.
+    assert (many.weighs, many.likes) == (False, ("sam",))
+    assert [many.counts.delivers(count) for count in range(3)] == [0, 0, 0]
+    assert optimizer.no_amounts(file) == (("many-museums", ("sam",)),)
+    # It names both counts or neither.
+    one = wanted(
+        {
+            "id": "many",
+            "name": "many",
+            "itinerary": {"more": {"of": "museum", "fine": 3}},
+            "holders": [holding("sam", "like")],
+        }
+    )
+    problems = refused(SAM_LIKES, one)
+    assert problems and all(problem.startswith("/wants/1") for problem in problems)
+
+
+def test_more_breaks_ties_and_a_second_museum_is_not_needless() -> None:
+    file = a_day(*EVERY, wants=(SAM_LIKES, MORE_UNSAID), locks=(ranks("sam", "museum"),))
+    found = optimizer.rank(file, 3)
+    assert found is not None
+    assert compiler.rank(file, 3) == found
+    # Every plan with a museum gives Sam 100. Of those, the one with the most museums comes
+    # first, and then those with two.
+    assert found.who == (("sam",), ("sam",), ("sam",), ())
+    assert dict(found.scores) == {"sam": 100}
+    assert [each.who for each in found.next] == [
+        (("sam",), ("sam",), (), ()),
+        (("sam",), (), ("sam",), ()),
+    ]
+    assert [dict(each.scores) for each in found.next] == [{"sam": 100}, {"sam": 100}]
+    words = optimizer_report.as_text(file, found)
+    assert (
+        "OPEN: sam has not said, for many-museums, how many are fine and how many are too few."
+        " Until sam does, it weighs nothing against sam's other WANTs, and only breaks ties:"
+        " of two plans that come out the same, the one with more of them comes first."
+    ) in words
+    first = cast("dict[str, Any]", optimizer_report.as_json(file, found)["first"])
+    assert first["no_amounts"] == [{"want": "many-museums", "persons": ["sam"]}]
+
+
+def test_fewer_breaks_ties() -> None:
+    # Lunch and the science museum both feed Sam. Sam would rather see fewer museums, and has
+    # not said how many are fine.
+    file = a_day(
+        *EVERY,
+        satisfies("science", "food"),
+        satisfies("lunch", "food"),
+        every("food"),
+        wants=(
+            must("museum", indifferent=["sam"]),
+            must("food", likes=["sam"]),
+            no_counts("few", "museum", ("sam", "like"), more=False),
+        ),
+        locks=(ranks("sam", "food"),),
+    )
+    found = optimizer.rank(file, 2)
+    assert found is not None
+    assert compiler.rank(file, 2) == found
+    # Without it, the science museum would come first: it is listed before lunch.
+    assert found.who == ((), (), (), ("sam",))
+    assert [each.who for each in found.next] == [((), ("sam",), (), ())]
+
+
+def test_the_report_words_a_want_with_no_counts() -> None:
+    art = wanted(
+        {
+            "id": "art-museum",
+            "name": "art museum",
+            "replaces": ["museum"],
+            "holders": [holding("sam", "like")],
+        }
+    )
+    file = a_day(*EVERY, satisfies("art", "art-museum"), wants=(SAM_LIKES, MORE_UNSAID, art))
+    words = report.as_text(file, checked(file))
+    assert (
+        "many-museums is a like for sam: to take part in more OPTIONs that SATISFY museum.\n"
     ) in words

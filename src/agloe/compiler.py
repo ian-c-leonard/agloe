@@ -199,6 +199,16 @@ def shown(file: File, world: World, only: reference.Who | None = None) -> Itiner
         learned.append((choice[1], choice[5], search.turned_out, counted, frozenset(), ()))
 
 
+def _counted_options(file: File, counts: Counts) -> list[int]:
+    """The OPTIONs that a WANT that counts counts where a PERSON takes part in them, by
+    position, as ``optimizer.counted`` counts them."""
+    return [
+        index
+        for index, option in enumerate(file.options)
+        if optimizer.counted(file, counts, (option.id,))
+    ]
+
+
 def _counted(file: File, itinerary: Itinerary) -> int:
     """What rules 4 and 5 of "Which ITINERARY is shown" count for a plan, as one number.
 
@@ -615,12 +625,14 @@ class _Ranking:
             ]
             step = gcd(*amounts)
             self.steps[want.id] = ((spends.too_much - spends.fine) // step, step)
-        # For each WANT that counts, how many steps there are from what is too few or too many
-        # to what is fine: one for each OPTION more or fewer.
+        # For each WANT that counts and names its counts, how many steps there are from what
+        # is too few or too many to what is fine: one for each OPTION more or fewer.
         self.count_steps = {
-            want.id: abs(want.counts.fine - want.counts.too)
+            want.id: abs(fine - too)
             for want in file.wants
             if want.counts is not None
+            and (fine := want.counts.fine) is not None
+            and (too := want.counts.too) is not None
         }
         shares = [
             size / 100 / self._per(want)
@@ -685,11 +697,7 @@ class _Ranking:
                     # so.
                     self.delivers[number, want.id] = 0
                     counts = want.counts
-                    counted = [
-                        index
-                        for index, option in enumerate(file.options)
-                        if optimizer.counted(file, counts, (option.id,))
-                    ]
+                    counted = _counted_options(file, counts)
                     self.counting[number, want.id] = counted
                     if counts.more:
                         self.counted_more |= {(number, index) for index in counted}
@@ -717,6 +725,17 @@ class _Ranking:
                         if sign > 0:
                             gaining.add((number, index))
                 self.delivers[number, want.id] = options
+        # A WANT that counts, prefers more and names no counts weighs nothing, but a stay that
+        # it counts for a PERSON who likes it raises how many it counts, and that breaks ties.
+        for want in file.wants:
+            counts = want.counts
+            if counts is None or counts.fine is not None or not counts.more:
+                continue
+            counted = _counted_options(file, counts)
+            for number, person in enumerate(file.persons):
+                if person.id in want.likes:
+                    self.counted_more |= {(number, index) for index in counted}
+                    gaining |= {(number, index) for index in counted}
         self.gaining = frozenset(gaining)
         # For each WANT for each day, the day on which each OPTION counts, by position.
         self.on_day = {
@@ -1006,6 +1025,8 @@ class _Ranking:
         # A plan delivers no less where it keeps more and spends nothing: try that first.
         nothing = tuple(0 for _ in self.file.spending)
         for less in optimizer.smaller(who):
+            if optimizer.counts_fewer(self.file, less, who):
+                continue
             if never_lower((less, self.liked, nothing)) and any(
                 never_lower((less, kept, spent)) for kept, spent in self._frontier(less)
             ):
@@ -1226,7 +1247,9 @@ class _Ranking:
         puts an OPTION into it.
         """
         model, takes = search.model, search.takes
-        steps = self.count_steps[want]
+        steps, too = self.count_steps[want], counts.too
+        if too is None:
+            raise AssertionError("a WANT that counts and names no counts weighs nothing")
         terms: list[cp_model.LinearExprT] = []
         supposing: list[tuple[int, cp_model.IntVar, bool]] = [
             (index, choice, False)
@@ -1251,8 +1274,8 @@ class _Ranking:
             _when(model.add_bool_or([there.negated(), fails]), both.negated())
             terms.append(both)
         count = sum(terms)
-        gone = count - counts.too if counts.more else counts.too - count
-        most = len(self.file.options) + counts.too
+        gone = count - too if counts.more else too - count
+        most = len(self.file.options) + too
         under = model.new_int_var(-most, steps, f"{number} counts toward {want}")
         model.add_min_equality(under, [gone, steps])
         delivered = model.new_int_var(0, steps, f"{number} gets steps of {want}")
@@ -5282,7 +5305,9 @@ class _Search:
         """A choice whose plan "plan order" puts first, or None where the model has no answer.
 
         What is spent in the scope of each WANT to spend less is made least first, in turn,
-        an amount before what nobody knows. Then PERSONs take part fewer times first, then
+        an amount before what nobody knows. Then each WANT that counts and names no counts
+        counts as many as it can where it prefers more, and as few where it prefers fewer, in
+        turn, as ``count_as_preferred`` fixes it. Then PERSONs take part fewer times first, then
         fewer OPTIONs have somebody in them, then the OPTIONs listed first in the FILE, and
         then, going through those OPTIONs in the FILE's order, the PERSONs listed first in it.
         Each is made least in turn, and fixed. That fixes who takes part in which OPTION. Then
@@ -5300,7 +5325,7 @@ class _Search:
         50 s.
         """
         model, file = self.model, self.file
-        if not self.spend_least():
+        if not self.spend_least() or not self.count_as_preferred():
             return None
         columns = [[row[index] for row in self.takes] for index in range(len(file.options))]
         someone: list[cp_model.IntVar] = []
@@ -5350,6 +5375,30 @@ class _Search:
             if least is None:
                 return False
             self.model.add(amount == least)
+        return True
+
+    def count_as_preferred(self) -> bool:
+        """Fix how many OPTIONs each WANT that counts and names no counts counts for each
+        PERSON who likes it, in the order of ``optimizer.tie_counts``: the most where it
+        prefers more, and the fewest where it prefers fewer. False where the model has no
+        answer."""
+        file = self.file
+        for want in file.wants:
+            counts = want.counts
+            if counts is None or counts.fine is not None:
+                continue
+            counted = _counted_options(file, counts)
+            if not counted:
+                continue
+            for number, person in enumerate(file.persons):
+                if person.id not in want.likes:
+                    continue
+                count = sum(self.takes[number][index] for index in counted)
+                preferred = -count if counts.more else count
+                least = self._least(preferred)
+                if least is None:
+                    return False
+                self.model.add(preferred == least)
         return True
 
     def _place_of(self, column: Sequence[cp_model.IntVar]) -> cp_model.LinearExprT:
