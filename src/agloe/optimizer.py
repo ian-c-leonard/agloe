@@ -10,7 +10,7 @@ The weights come from ``weights``: every set that agrees with each PERSON's rank
 and everything is worked out in fractions.
 """
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from fractions import Fraction
@@ -1017,9 +1017,10 @@ def best_score(file: File, every: Sequence[Plan]) -> Fraction:
 
 def best_of(file: File) -> Fraction | None:
     """The best SCORE of the TRIP: the highest total under the middle weights of a plan that
-    works in the worst case, to the millionth, or None where no plan works."""
+    works in the worst case and holds nothing needless, to the millionth, or None where no
+    plan works."""
     every = plans_that_work(file)
-    return best_score(file, every) if every else None
+    return best_score(file, ranked_plans(file, every)) if every else None
 
 
 def taking_part(file: File) -> frozenset[tuple[str, str]]:
@@ -1040,27 +1041,32 @@ def weigh(file: File, options: Sequence[str] | None = None) -> measures.Weighed:
     return measures.weigh(file, best_of, taking_part, options)
 
 
-def unknowns(file: File, every: Sequence[Plan]) -> tuple[Unknown | UnknownPrice, ...]:
+def unknowns(
+    file: File, every: Sequence[Plan], ranked: Sequence[Plan] | None = None
+) -> tuple[Unknown | UnknownPrice, ...]:
     """Each FACT that nobody has stated and each price that nobody knows that could raise the
     best SCORE of ``every``, the plans that work, as "What any plan that works could gain"
-    says.
+    says. ``ranked`` is those of them that hold nothing needless, where they are known.
 
     The one that could raise it most comes first, and then the order of ``supposable``, and
     then of ``supposable_prices``. Each plan counts what it delivers with the FACT, as
-    ``delivered`` does. With a price, the plans are those that work with it and have the
-    same PERSONs in the same OPTIONs as one of ``every``, with what they keep and spend then.
+    ``delivered`` does, and the best SCORE is of those that hold nothing needless with it.
+    With a price, the plans are those that work with it and have the same PERSONs in the
+    same OPTIONs as one of ``every``, with what they keep and spend then.
     """
-    best = best_score(file, every)
+    ranked = ranked_plans(file, every) if ranked is None else ranked
+    best = best_score(file, ranked)
     found: list[Unknown | UnknownPrice] = []
     for option, want, degree in supposable(file):
-        rise = best_score(supposing(file, option, want, degree), every) - best
+        supposed = supposing(file, option, want, degree)
+        rise = best_score(supposed, ranked_plans(file, every, supposed)) - best
         if rise > 0:
             found.append(Unknown(option, want, degree, rise))
     whos = {plan[0] for plan in every}
     for record in supposable_prices(file):
         priced = supposing_price(file, record)
         plans = [plan for plan in plans_that_work(priced) if plan[0] in whos]
-        rise = best_score(priced, plans) - best if plans else Fraction(0)
+        rise = best_score(priced, ranked_plans(priced, plans)) - best if plans else Fraction(0)
         if rise > 0:
             found.append(UnknownPrice(record, rise))
     # The sort is stable, so ties keep the order of ``supposable`` and ``supposable_prices``.
@@ -1649,20 +1655,26 @@ def _never_lower(holder: Holder, then: Mapping[str, Degree], now: Mapping[str, D
     return shortfall([holder], {holder.person: then}, [{holder.person: now}]) <= 0
 
 
-def ranked_plans(file: File, every: Sequence[Plan] | None = None) -> list[Plan]:
+def ranked_plans(
+    file: File, every: Sequence[Plan] | None = None, scored: File | None = None
+) -> list[Plan]:
     """The plans that the OPTIMIZER ranks: those that work, hold nothing needless and keep
     each like and dislike of a WANT about the whole ITINERARY wherever they can.
 
     They come in the order in which "plan order" puts them. ``every`` is the plans that work,
-    as ``plans_that_work`` gives them, where they are known already.
+    as ``plans_that_work`` gives them, where they are known already. ``scored`` is the FILE
+    that says what each plan delivers, where that is not ``file``: ``file`` with a FACT
+    supposed. The plans are then those that work without it, and a smaller plan counts only
+    where it is one of them, as "What any plan that works could gain" says.
     """
     every = plans_that_work(file) if every is None else every
-    asked = holders(file)
-    delivers = {plan: delivered(file, *plan) for plan in every}
+    scoring = file if scored is None else scored
+    asked = holders(scoring)
+    delivers = {plan: delivered(scoring, *plan) for plan in every}
     by_who: dict[Who, list[Delivered]] = {}
     for (who, *_), gives in delivers.items():
         by_who.setdefault(who, []).append(gives)
-    at_starts = _AtTheirStarts(file)
+    at_starts = _AtTheirStarts(file, scoring, set(by_who))
     return [
         plan
         for plan in every
@@ -1671,7 +1683,7 @@ def ranked_plans(file: File, every: Sequence[Plan] | None = None) -> list[Plan]:
             plan[0],
             at_starts.smaller(plan) if plan[3] else by_who,
             delivers[plan],
-            lambda less, who=plan[0]: counts_fewer(file, less, who),
+            lambda less, who=plan[0]: counts_fewer(scoring, less, who),
         )
         and not (plan[3] and _set_needlessly(asked, delivers[plan], by_who[plan[0]]))
     ]
@@ -1688,8 +1700,10 @@ class _AtTheirStarts:
     set other times.
     """
 
-    def __init__(self, file: File) -> None:
-        self.file = file
+    def __init__(self, file: File, scoring: File, among: Set[Who]) -> None:
+        # Whether a smaller plan works, and what it keeps and spends, comes from ``file``, and
+        # what it delivers from ``scoring``. Only the PERSONs in OPTIONs of ``among`` count.
+        self.file, self.scoring, self.among = file, scoring, among
         self.found: dict[tuple[Who, Starts], list[Delivered]] = {}
         # The worst case and its routes, once a plan that sets starts asks for them.
         self.world: World | None = None
@@ -1699,7 +1713,7 @@ class _AtTheirStarts:
         """For each plan one smaller than this one, what each of its plans that work at this
         plan's starts and hold nothing needless deliver."""
         who, _, _, starts = plan
-        return {less: self._at(less, starts) for less in smaller(who)}
+        return {less: self._at(less, starts) for less in smaller(who) if less in self.among}
 
     def _at(self, who: Who, starts: Starts) -> list[Delivered]:
         options = set(to_set(self.file, who))
@@ -1710,7 +1724,7 @@ class _AtTheirStarts:
                 self.known = Routes(self.file, self.world)
             pinned, there = setting(self.file, self.world, kept)
             self.found[who, kept] = [
-                delivered(self.file, who, keeps, spends, kept)
+                delivered(self.scoring, who, keeps, spends, kept)
                 for keeps, spends in _kept_spent(pinned, there, who, self.known)
             ]
         return self.found[who, kept]
@@ -1776,9 +1790,10 @@ def rank(file: File, plans: int = 3) -> Ranked | None:
     raised = raising_the_lowest(
         asked, places[0], [places[at[index]] for index in range(len(ranked))]
     )
-    best = best_score(file, every)
+    best = best_score(file, ranked)
+    found_out = unknowns(file, every, ranked)
     return shown_first(
-        file, report, places[0], rival, tuple(places[1:plans]), raised, best, unknowns(file, every)
+        file, report, places[0], rival, tuple(places[1:plans]), raised, best, found_out
     )
 
 
