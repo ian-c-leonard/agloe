@@ -42,11 +42,12 @@ Option 1. Money spent is the first amount. A preference about an amount is `less
 }
 ```
 
-- **One shape for every amount.** The must and the preference say the amount the same way. A limit, `at_most`, says how many OPTIONs that SATISFY a WANT with `times`, and how long in them with `duration`. A preference, `less` or `more`, names the same amounts with the same keys, and money with `money`, and each holds what is `fine` and what is `too_much`, or, of `more`, `too_little`. So "at most three flights", "the fewer flights the better" and "the cheaper the better" read as one family:
+- **One shape for every amount.** The must and the preference say the amount the same way. A limit, `at_most`, says how many OPTIONs that SATISFY a WANT with `times`, and how long in them with `duration`. A preference, `less` or `more`, names the same amounts with the same keys, and money with `money`, and each holds what is `fine` and what is `too_much`, or, of `more`, `too_little`. So "at most three flights", "the fewer flights the better", "less driving is better" and "the cheaper the better" read as one family:
 
 ```json
 {"at_most": {"of": "flight", "times": 3}}
 {"less": {"of": "flight", "times": {"fine": 1, "too_much": 3}}}
+{"less": {"of": "drive", "duration": {"fine": "PT3H", "too_much": "PT8H"}}}
 {"less": {"money": {"currency": "USD", "fine": "900", "too_much": "1200"}}}
 ```
 
@@ -69,4 +70,4 @@ The first test is Kai's flight: both OPTIMIZERs buy the seat for 860, show it, a
 - A plan of the OPTIMIZER includes what it spends in the scope of each such WANT, and both OPTIMIZERs work out the least that the plans with the same PERSONs in the same OPTIONs can spend there. The ITINERARY shown for a plan buys within those amounts, so it names the OFFERs that the plan buys.
 - A choice between two plans can be between two with the same OPTIONs that deliver differently: they differ in what they spend, or in the likes about the whole ITINERARY that they keep.
 - The report says what each plan spends in the scope of each such WANT, beside the SCOREs.
-- Other amounts, such as the time at a museum, the time on the move or the number of temples visited, take the same shape when they are built, and so does a must about an amount. So does the scope of what one BUDGET pays, such as a PERSON's own.
+- Other amounts, such as the time on the move, take the same shape when they are built. So does the scope of what one BUDGET pays, such as a PERSON's own.

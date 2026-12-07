@@ -385,7 +385,8 @@ class Spends:
 @dataclass(frozen=True)
 class Counts:
     """What a WANT that counts asks: for each holder, that they take part in more OPTIONs that
-    SATISFY the WANT ``of``, where ``more``, or in fewer of them.
+    SATISFY the WANT ``of``, where ``more``, or in fewer of them. With ``time``, it prefers
+    less time in all in those OPTIONs instead, each from its start to its end, in seconds.
 
     ``fine`` and ``too`` are the PERSON's own counts: what is fine, and what is too few, below
     it, where it prefers more, or too many, above it, where it prefers fewer. A plan delivers
@@ -400,11 +401,13 @@ class Counts:
     more: bool
     fine: int | None = None
     too: int | None = None
+    time: bool = False
 
-    def delivers(self, count: int) -> Degree:
-        """What a plan delivers of the WANT where it counts this many OPTIONs for a holder:
-        nothing, where it names no counts."""
-        if self.fine is None or self.too is None:
+    def delivers(self, count: int | None) -> Degree:
+        """What a plan delivers of the WANT where it counts this many OPTIONs for a holder, or
+        this many seconds in them: nothing, where it names no counts, or where nobody knows
+        how long one of them takes."""
+        if self.fine is None or self.too is None or count is None:
             return 0
         steps = abs(self.fine - self.too)
         gone = count - self.too if self.more else self.too - count
@@ -3907,6 +3910,19 @@ def load(document: object) -> File:
             times = less_of["times"]
             fine, many = times.get("fine"), times.get("too_much")
             counts = _counts(where, problems, less_of.get("of", ""), False, fine, many)
+        elif less_of is not None and "duration" in less_of:
+            lengths = less_of["duration"]
+            counts = Counts(less_of.get("of", ""), False, time=True)
+            # The schema holds both lengths or neither.
+            if "fine" in lengths and "too_much" in lengths:
+                fine, too_much = length(lengths["fine"]), length(lengths["too_much"])
+                if fine >= too_much:
+                    problems.append(
+                        f"{where}: the time that is fine is not less than what is too much"
+                    )
+                    counts = None
+                else:
+                    counts = replace(counts, fine=fine, too=too_much)
         spending = None if less_of is None else less_of.get("money")
         spends = None
         if less_of is not None and spending is not None:

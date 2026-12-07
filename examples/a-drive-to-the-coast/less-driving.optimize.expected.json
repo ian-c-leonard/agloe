@@ -1,0 +1,263 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": false,
+    "shortfall": "10",
+    "keeps": [],
+    "spends": [],
+    "rival": {
+      "plan": [
+        {
+          "option": "out-motorway",
+          "persons": [
+            "alex"
+          ]
+        },
+        {
+          "option": "stay",
+          "persons": [
+            "alex"
+          ]
+        },
+        {
+          "option": "back-motorway",
+          "persons": [
+            "alex"
+          ]
+        }
+      ],
+      "keeps": [],
+      "spends": [],
+      "questions": [
+        {
+          "person": "alex",
+          "shown": {
+            "options": [
+              "out-lochs",
+              "stay",
+              "back-motorway"
+            ],
+            "delivers": [
+              {
+                "want": "views",
+                "degree": 8
+              },
+              {
+                "want": "less-driving",
+                "degree": 3
+              }
+            ]
+          },
+          "rival": {
+            "options": [
+              "out-motorway",
+              "stay",
+              "back-motorway"
+            ],
+            "delivers": [
+              {
+                "want": "views",
+                "degree": 0
+              },
+              {
+                "want": "less-driving",
+                "degree": 6
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "scores": [
+      {
+        "person": "alex",
+        "score": "1525/18"
+      }
+    ],
+    "total": "1525/18",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "best": "42361111/500000",
+    "unknowns": [],
+    "questions": [
+      {
+        "kind": "choose",
+        "person": "alex",
+        "change": "10"
+      }
+    ],
+    "far_behind": [],
+    "next": [
+      {
+        "plan": [
+          {
+            "option": "out-motorway",
+            "persons": [
+              "alex"
+            ]
+          },
+          {
+            "option": "stay",
+            "persons": [
+              "alex"
+            ]
+          },
+          {
+            "option": "back-lochs",
+            "persons": [
+              "alex"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "shortfall": "10",
+        "scores": [
+          {
+            "person": "alex",
+            "score": "1525/18"
+          }
+        ],
+        "total": "1525/18",
+        "far_behind": []
+      },
+      {
+        "plan": [
+          {
+            "option": "out-motorway",
+            "persons": [
+              "alex"
+            ]
+          },
+          {
+            "option": "stay",
+            "persons": [
+              "alex"
+            ]
+          },
+          {
+            "option": "back-motorway",
+            "persons": [
+              "alex"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "shortfall": "25/2",
+        "scores": [
+          {
+            "person": "alex",
+            "score": "755/9"
+          }
+        ],
+        "total": "755/9",
+        "far_behind": []
+      }
+    ],
+    "raising_the_lowest": [],
+    "unranked": [],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [],
+    "not_counted": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "out-lochs",
+        "persons": [
+          "alex"
+        ],
+        "start": "2027-05-15T09:00:00+01:00[Europe/London]",
+        "end": "2027-05-15T13:00:00+01:00[Europe/London]"
+      },
+      {
+        "option": "stay",
+        "persons": [
+          "alex"
+        ],
+        "start": "2027-05-15T15:00:00+01:00[Europe/London]",
+        "end": "2027-05-16T11:00:00+01:00[Europe/London]"
+      },
+      {
+        "option": "back-motorway",
+        "persons": [
+          "alex"
+        ],
+        "start": "2027-05-16T12:00:00+01:00[Europe/London]",
+        "end": "2027-05-16T14:30:00+01:00[Europe/London]"
+      }
+    ],
+    "relies_on": [
+      "alex-start",
+      "out-lochs-time",
+      "out-lochs-length",
+      "out-lochs-arrival",
+      "out-lochs-is-open",
+      "stay-time",
+      "stay-length",
+      "stay-arrival",
+      "stay-is-open",
+      "back-motorway-time",
+      "back-motorway-length",
+      "back-motorway-arrival",
+      "back-motorway-is-open",
+      "stay-by-the-sea",
+      "out-lochs-is-driving",
+      "back-motorway-is-driving",
+      "out-lochs-views",
+      "back-motorway-no-views",
+      "night",
+      "home"
+    ],
+    "robust": true,
+    "ways_left": {
+      "wants": [
+        {
+          "want": "night",
+          "options": [
+            "stay"
+          ],
+          "might": [],
+          "complete": "every-night"
+        },
+        {
+          "want": "views",
+          "options": [
+            "out-lochs",
+            "back-lochs"
+          ],
+          "might": [],
+          "complete": "every-views"
+        }
+      ],
+      "travel": [
+        {
+          "origin": "glasgow",
+          "destination": "cottage",
+          "options": [
+            "out-lochs",
+            "out-motorway"
+          ],
+          "ways": [],
+          "complete": []
+        },
+        {
+          "origin": "cottage",
+          "destination": "glasgow",
+          "options": [
+            "back-lochs",
+            "back-motorway"
+          ],
+          "ways": [],
+          "complete": []
+        }
+      ],
+      "rights": []
+    }
+  }
+}

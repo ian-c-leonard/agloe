@@ -219,6 +219,31 @@ def test_a_want_that_counts_says_what_it_counts_and_how_many() -> None:
     assert sent["wants"][2]["more"] == {"of": "art", "fine": None, "too_few": None}
 
 
+def test_a_want_for_less_time_says_what_it_adds_up_and_how_much() -> None:
+    """Alex would rather drive less: three hours of driving is fine, and eight too much."""
+    less = wants_of("a-drive-to-the-coast/less-driving")["wants"][4]
+    assert less["holds"] == (
+        "Alex would rather spend less time in OPTIONs that SATISFY driving, where 3 h is fine"
+        " and 8 h is too much."
+    )
+    assert less["ends"] == "It is about the whole ITINERARY: no OPTION delivers it."
+    sent = drawn(EXAMPLES / "a-drive-to-the-coast" / "less-driving.json")
+    assert (sent["wants"][4]["fewer"], sent["wants"][4]["less_time"]) == (
+        None,
+        {"of": "driving", "fine": 3 * 3600, "too_much": 8 * 3600},
+    )
+    # With nobody who would rather have it.
+    sent["wants"][4].update(likes=[], indifferent=["alex"])
+    (shown,) = all_wants([sent])
+    assert shown["wants"][4]["holds"] == (
+        "To spend less time in OPTIONs that SATISFY driving, where 3 h is fine and 8 h is too"
+        " much: Alex does not mind."
+    )
+    # Alex has said only that less is better.
+    unsaid = wants_of("a-drive-to-the-coast/less-is-better")["wants"][4]
+    assert unsaid["holds"] == "Alex would rather spend less time in OPTIONs that SATISFY driving."
+
+
 def test_a_want_for_each_day_says_its_stretch_of_each_day() -> None:
     """Jo would like a bed each night: a stay that starts from 3:00 pm until 6:00 am counts."""
     bed = wants_of("a-bed-each-night/three-nights")["wants"][0]
@@ -481,4 +506,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 57
+    assert with_wants == 60

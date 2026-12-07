@@ -1,0 +1,96 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "out-lochs",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-15T09:00:00+01:00[Europe/London]",
+      "end": "2027-05-15T13:00:00+01:00[Europe/London]"
+    },
+    {
+      "option": "stay",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-15T15:00:00+01:00[Europe/London]",
+      "end": "2027-05-16T11:00:00+01:00[Europe/London]"
+    },
+    {
+      "option": "back-lochs",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-16T12:00:00+01:00[Europe/London]",
+      "end": "2027-05-16T16:00:00+01:00[Europe/London]"
+    }
+  ],
+  "relies_on": [
+    "alex-start",
+    "out-lochs-time",
+    "out-lochs-length",
+    "out-lochs-arrival",
+    "out-lochs-is-open",
+    "stay-time",
+    "stay-length",
+    "stay-arrival",
+    "stay-is-open",
+    "back-lochs-time",
+    "back-lochs-length",
+    "back-lochs-arrival",
+    "back-lochs-is-open",
+    "stay-by-the-sea",
+    "out-lochs-is-driving",
+    "back-lochs-is-driving",
+    "out-lochs-views",
+    "back-lochs-views",
+    "night",
+    "home"
+  ],
+  "robust": true,
+  "ways_left": {
+    "wants": [
+      {
+        "want": "night",
+        "options": [
+          "stay"
+        ],
+        "might": [],
+        "complete": "every-night"
+      },
+      {
+        "want": "views",
+        "options": [
+          "out-lochs",
+          "back-lochs"
+        ],
+        "might": [],
+        "complete": "every-views"
+      }
+    ],
+    "travel": [
+      {
+        "origin": "glasgow",
+        "destination": "cottage",
+        "options": [
+          "out-lochs",
+          "out-motorway"
+        ],
+        "ways": [],
+        "complete": []
+      },
+      {
+        "origin": "cottage",
+        "destination": "glasgow",
+        "options": [
+          "back-lochs",
+          "back-motorway"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": []
+  }
+}

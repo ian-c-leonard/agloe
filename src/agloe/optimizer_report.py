@@ -227,6 +227,9 @@ def _without_amounts(who: list[str], want: str, counts: Counts | None = None) ->
     if counts is None:
         unsaid = "what is fine to spend and what is too much"
         first = "the one that spends less"
+    elif counts.time:
+        unsaid = "how much time is fine and how much is too much"
+        first = "the one with less time"
     else:
         unsaid = f"how many are fine and how many are too {'few' if counts.more else 'many'}"
         first = f"the one with {'more' if counts.more else 'fewer'} of them"

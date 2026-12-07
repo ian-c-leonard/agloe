@@ -679,11 +679,17 @@ def _limit(file: File, limit: AtMost) -> str:
 
 def _counting(file: File, counts: Counts) -> str:
     """What a WANT that counts prefers, in words: more OPTIONs that SATISFY a temple, where 1
-    is too few and 4 are fine, or with no counts, more OPTIONs that SATISFY a temple."""
+    is too few and 4 are fine, or with no counts, more OPTIONs that SATISFY a temple. Of time:
+    less time in OPTIONs that SATISFY a drive, where 3 h is fine and 6 h is too much."""
 
     def are(count: int) -> str:
         return f"{count} {'is' if count == 1 else 'are'}"
 
+    if counts.time:
+        what = f"less time in OPTIONs that SATISFY {_want(file, counts.of)}"
+        if counts.fine is None or counts.too is None:
+            return what
+        return f"{what}, where {_span(counts.fine)} is fine and {_span(counts.too)} is too much"
     which = "more" if counts.more else "fewer"
     what = f"{which} OPTIONs that SATISFY {_want(file, counts.of)}"
     if counts.fine is None or counts.too is None:
@@ -3578,7 +3584,8 @@ def _record(file: File, clock: Clock, record: str) -> str:
             asked = f"{asked}: {each}to take part in {_times_of_day(file, found.time_of_day)}"
         elif found.counts is not None:
             each = "each " if len(kinds[0][1]) > 1 else ""
-            asked = f"{asked}: {each}to take part in {_counting(file, found.counts)}"
+            verb = "spend" if found.counts.time else "take part in"
+            asked = f"{asked}: {each}to {verb} {_counting(file, found.counts)}"
         elif found.ends_at is not None:
             asked = f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"
         elif found.shares_with:

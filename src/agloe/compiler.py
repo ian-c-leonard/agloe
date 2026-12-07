@@ -201,12 +201,22 @@ def shown(file: File, world: World, only: reference.Who | None = None) -> Itiner
 
 def _counted_options(file: File, counts: Counts) -> list[int]:
     """The OPTIONs that a WANT that counts counts where a PERSON takes part in them, by
-    position, as ``optimizer.counted`` counts them."""
+    position, as ``optimizer.counts_option`` says."""
     return [
         index
         for index, option in enumerate(file.options)
-        if optimizer.counted(file, counts, (option.id,))
+        if optimizer.counts_option(file, counts, option.id)
     ]
+
+
+def _weight(file: File, counts: Counts, index: int, step: int = 1) -> int | None:
+    """What one OPTION, by position, adds to what a WANT that counts counts: one, or of a WANT
+    for less time, how long it takes, in steps of ``step`` seconds. None: nobody knows how
+    long it takes."""
+    if not counts.time:
+        return 1
+    length = optimizer.how_long(file, file.options[index].id)
+    return None if length is None else length // step
 
 
 def _counted(file: File, itinerary: Itinerary) -> int:
@@ -626,14 +636,25 @@ class _Ranking:
             step = gcd(*amounts)
             self.steps[want.id] = ((spends.too_much - spends.fine) // step, step)
         # For each WANT that counts and names its counts, how many steps there are from what
-        # is too few or too many to what is fine: one for each OPTION more or fewer.
-        self.count_steps = {
-            want.id: abs(fine - too)
-            for want in file.wants
-            if want.counts is not None
-            and (fine := want.counts.fine) is not None
-            and (too := want.counts.too) is not None
-        }
+        # is too few or too many to what is fine: one for each OPTION more or fewer. Of a WANT
+        # for less time, a step is the most time that divides both and how long each OPTION
+        # that it counts takes, and ``count_step`` holds it, in seconds.
+        self.count_steps: dict[str, int] = {}
+        self.count_step: dict[str, int] = {}
+        for want in file.wants:
+            counts = want.counts
+            if counts is None or counts.fine is None or counts.too is None:
+                continue
+            step = 1
+            if counts.time:
+                lengths = [
+                    length
+                    for index in _counted_options(file, counts)
+                    if (length := _weight(file, counts, index)) is not None
+                ]
+                step = gcd(counts.fine, counts.too, *lengths)
+            self.count_steps[want.id] = abs(counts.fine - counts.too) // step
+            self.count_step[want.id] = step
         shares = [
             size / 100 / self._per(want)
             for corners, middle in zip(self.sizes, middles, strict=True)
@@ -1247,10 +1268,13 @@ class _Ranking:
         puts an OPTION into it.
         """
         model, takes = search.model, search.takes
-        steps, too = self.count_steps[want], counts.too
+        steps, step, too = self.count_steps[want], self.count_step[want], counts.too
         if too is None:
             raise AssertionError("a WANT that counts and names no counts weighs nothing")
-        terms: list[cp_model.LinearExprT] = []
+        too //= step
+        # Each OPTION that it counts where the PERSON takes part, by what it adds to the count:
+        # one, or how many steps of time it takes, or None where nobody knows how long.
+        terms: list[tuple[int | None, cp_model.IntVar]] = []
         supposing: list[tuple[int, cp_model.IntVar, bool]] = [
             (index, choice, False)
             for index in self.counting[number, want]
@@ -1261,7 +1285,7 @@ class _Ranking:
         supposed = {index for index, _, _ in supposing}
         for index in self.counting[number, want]:
             if (number, index) not in search.left_out and index not in supposed:
-                terms.append(takes[number][index])
+                terms.append((_weight(self.file, counts, index, step), takes[number][index]))
         for index, choice, with_it in supposing:
             if (number, index) in search.left_out:
                 continue
@@ -1272,14 +1296,24 @@ class _Ranking:
             both = model.new_bool_var(f"{number} counts {index} for {want} as supposed")
             _when(model.add_bool_and([there, holds]), both)
             _when(model.add_bool_or([there.negated(), fails]), both.negated())
-            terms.append(both)
-        count = sum(terms)
+            terms.append((_weight(self.file, counts, index, step), both))
+        count = sum(weight * there for weight, there in terms if weight is not None)
         gone = count - too if counts.more else too - count
-        most = len(self.file.options) + too
+        most = sum(weight for weight, _ in terms if weight is not None) + too
         under = model.new_int_var(-most, steps, f"{number} counts toward {want}")
         model.add_min_equality(under, [gone, steps])
         delivered = model.new_int_var(0, steps, f"{number} gets steps of {want}")
-        model.add_max_equality(delivered, [0, under])
+        unknown = [there for weight, there in terms if weight is None]
+        if not unknown:
+            model.add_max_equality(delivered, [0, under])
+            return delivered
+        # Where nobody knows how long an OPTION that it counts takes, it delivers nothing.
+        known = model.new_int_var(0, steps, f"{number} would get steps of {want}")
+        model.add_max_equality(known, [0, under])
+        nobody_knows = model.new_bool_var(f"{number} has a time nobody knows for {want}")
+        model.add_max_equality(nobody_knows, unknown)
+        model.add(delivered == known).only_enforce_if(nobody_knows.negated())
+        model.add(delivered == 0).only_enforce_if(nobody_knows)
         return delivered
 
     def best(self) -> Fraction | None:
@@ -5440,10 +5474,26 @@ class _Search:
             counted = _counted_options(file, counts)
             if not counted:
                 continue
+            weights = {index: _weight(file, counts, index) for index in counted}
             for number, person in enumerate(file.persons):
                 if person.id not in want.likes:
                     continue
-                count = sum(self.takes[number][index] for index in counted)
+                # A time that nobody knows comes after every time, as in plan order.
+                unknown = [self.takes[number][index] for index in counted if weights[index] is None]
+                if unknown:
+                    nobody_knows = self.model.new_bool_var(f"{number} has a time nobody knows")
+                    self.model.add_max_equality(nobody_knows, unknown)
+                    least = self._least(nobody_knows)
+                    if least is None:
+                        return False
+                    self.model.add(nobody_knows == least)
+                    if least:
+                        continue
+                count = sum(
+                    weight * self.takes[number][index]
+                    for index, weight in weights.items()
+                    if weight is not None
+                )
                 preferred = -count if counts.more else count
                 least = self._least(preferred)
                 if least is None:

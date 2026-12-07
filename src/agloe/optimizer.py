@@ -502,16 +502,43 @@ def delivered(file: File, who: Who, keeps: Keeps = (), spends: Spent = ()) -> De
     return found
 
 
-def counted(file: File, counts: Counts, options: Iterable[str], hoped: bool = False) -> int:
-    """How many of these OPTIONs, those a PERSON takes part in, a WANT that counts counts.
+def counted(file: File, counts: Counts, options: Iterable[str], hoped: bool = False) -> int | None:
+    """How many of these OPTIONs, those a PERSON takes part in, a WANT that counts counts, or
+    of a WANT for less time, how long they take in all, in seconds, as ``how_long`` gives it.
+    None: nobody knows how long one of them takes.
 
-    Each counts once, whatever its DEGREE OF SATISFACTION. The plan counts what it is sure
-    of: of a WANT that prefers more, each OPTION that a FACT says SATISFIES the WANT it names,
-    and of one that prefers fewer, each that might. With ``hoped``, each OPTION that nobody
-    has said about turns out as well as it can for the PERSON instead.
+    Each counts once, whatever its DEGREE OF SATISFACTION, where ``counts_option`` says so.
+    """
+    taken = [option for option in options if counts_option(file, counts, option, hoped)]
+    if not counts.time:
+        return len(taken)
+    lengths = [how_long(file, option) for option in taken]
+    known = [length for length in lengths if length is not None]
+    return None if len(known) < len(lengths) else sum(known)
+
+
+def counts_option(file: File, counts: Counts, option: str, hoped: bool = False) -> bool:
+    """Whether a WANT that counts counts this OPTION, where a PERSON who likes it takes part.
+
+    The plan counts what it is sure of: of a WANT that prefers more, each OPTION that a FACT
+    says SATISFIES the WANT it names, and of one that prefers fewer or less time, each that
+    might. With ``hoped``, each OPTION that nobody has said about turns out as well as it can
+    for the PERSON instead.
     """
     might = file.complete_for(counts.of) is None and counts.more == hoped
-    return sum(1 for option in options if _degree(file, option, counts.of, 10 * might) > 0)
+    return _degree(file, option, counts.of, 10 * might) > 0
+
+
+def how_long(file: File, option: str) -> int | None:
+    """How long an OPTION takes, in seconds, as a WANT for less time counts it: what a plan is
+    sure of. A CONTROLLABLE duration takes its shortest value, which the plan chooses, and a
+    CONTINGENT one its longest, which the world may choose. None: nobody knows."""
+    duration = file.duration_given(option)
+    if duration is None:
+        return None
+    if duration.controllable or duration.longest is None:
+        return duration.shortest
+    return duration.longest
 
 
 def _each_day(file: File, want: str, degrees: Mapping[str, int], sign: int) -> Degree:
@@ -1146,7 +1173,9 @@ def _cheapest_within(
 
 def plan_order(
     file: File, who: Who, keeps: Keeps = (), spends: Spent = ()
-) -> tuple[list[tuple[int, int]], list[int], int, int, list[int], list[list[int]], list[int]]:
+) -> tuple[
+    list[tuple[int, int]], list[tuple[int, int]], int, int, list[int], list[list[int]], list[int]
+]:
     """The order of plans with the same worst shortfall and total.
 
     The plan that spends less in the scope of the first WANT to spend less where they differ
@@ -1166,8 +1195,12 @@ def plan_order(
     persons = [sorted(people.index(person) for person in who[index]) for index in used]
     amounts = [(1, 0) if amount is None else (0, amount) for amount in spends]
     # How many OPTIONs each WANT that counts and names no counts counts for each PERSON who
-    # likes it, as a number that is lower where the WANT prefers it.
-    counted = [-count if more else count for more, count in tie_counts(file, who)]
+    # likes it, or how long they take, as a number that is lower where the WANT prefers it. A
+    # time that nobody knows comes after every time.
+    counted = [
+        (1, 0) if count is None else (0, -count if more else count)
+        for more, count in tie_counts(file, who)
+    ]
     return (
         amounts,
         counted,
@@ -1179,12 +1212,12 @@ def plan_order(
     )
 
 
-def tie_counts(file: File, who: Who) -> list[tuple[bool, int]]:
+def tie_counts(file: File, who: Who) -> list[tuple[bool, int | None]]:
     """For each WANT that counts and names no counts, in the FILE's order, and each PERSON who
     likes it, in the FILE's order of PERSONs: whether it prefers more, and how many OPTIONs it
-    counts for them in a plan with these PERSONs in these OPTIONs. Such a WANT weighs nothing,
-    and these break ties."""
-    found: list[tuple[bool, int]] = []
+    counts for them in a plan with these PERSONs in these OPTIONs, or how long they take, as
+    ``counted`` gives it. Such a WANT weighs nothing, and these break ties."""
+    found: list[tuple[bool, int | None]] = []
     for want in file.wants:
         counts = want.counts
         if counts is None or counts.fine is not None:
@@ -1205,7 +1238,7 @@ def counts_fewer(file: File, less: Who, who: Who) -> bool:
     PERSON who likes it in the plan with the PERSONs of ``less`` than in the plan with those
     of ``who``. A plan is not needless for a smaller plan that counts fewer so."""
     return any(
-        more and then < now
+        more and then is not None and now is not None and then < now
         for (more, now), (_, then) in zip(
             tie_counts(file, who), tie_counts(file, less), strict=True
         )

@@ -262,6 +262,7 @@ _WANT: _Shape = {
     "spends": (dict, _NONE),
     "more": (dict, _NONE),
     "fewer": (dict, _NONE),
+    "less_time": (dict, _NONE),
     "words": (str, _NONE),
     "each_day": (dict, _NONE),
     "complete": (str, _NONE),
@@ -280,6 +281,9 @@ _SPENDS: _Shape = {
 # fine and how many too many. It names both counts or neither.
 _MORE: _Shape = {"of": str, "fine": (int, _NONE), "too_few": (int, _NONE)}
 _FEWER: _Shape = {"of": str, "fine": (int, _NONE), "too_many": (int, _NONE)}
+# What a WANT for less time asks: the WANT whose OPTIONs it counts the time in, and how much
+# time is fine and how much is too much, in seconds, or neither.
+_LESS_TIME: _Shape = {"of": str, "fine": (int, _NONE), "too_much": (int, _NONE)}
 # The limit that a WANT sets: at most so many OPTIONs that SATISFY another WANT, by its id.
 _LIMIT: _Shape = {
     "times": (int, _NONE),
@@ -882,12 +886,15 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 if want.counts is None or not want.counts.more
                 else {"of": want.counts.of, "fine": want.counts.fine, "too_few": want.counts.too},
                 "fewer": None
-                if want.counts is None or want.counts.more
+                if want.counts is None or want.counts.more or want.counts.time
                 else {
                     "of": want.counts.of,
                     "fine": want.counts.fine,
                     "too_many": want.counts.too,
                 },
+                "less_time": None
+                if want.counts is None or not want.counts.time
+                else {"of": want.counts.of, "fine": want.counts.fine, "too_much": want.counts.too},
                 "words": want.words,
                 "each_day": None
                 if want.each_day is None
@@ -2310,18 +2317,19 @@ def _counts(counting: object, said: Mapping[str, object], delivered: set[object]
     """Whether a WANT that counts asks what such a WANT can: more OPTIONs that SATISFY a WANT
     that an OPTION can deliver, where too few is fewer than fine, or fewer of them, where too
     many is more than fine, each a whole number, none of them less than 0, or neither count.
-    It is a like or at 0 for each holder, and about nothing else."""
-    more = counting is said["more"]
-    if not _fits(counting, _MORE if more else _FEWER):
+    Of less time in them, what is fine is less than what is too much, each in whole seconds,
+    neither less than 0. It is a like or at 0 for each holder, and about nothing else."""
+    more, time = counting is said["more"], counting is said["less_time"]
+    if not _fits(counting, _LESS_TIME if time else _MORE if more else _FEWER):
         return False
     asked = cast("dict[str, object]", counting)
     fine = cast("int | None", asked["fine"])
-    too = cast("int | None", asked["too_few" if more else "too_many"])
+    too = cast("int | None", asked["too_much" if time else "too_few" if more else "too_many"])
     if (fine is None) != (too is None):
         return False
     if fine is not None and too is not None:
         least, most = (too, fine) if more else (fine, too)
-        if not 0 <= least < most <= _MOST_TIMES:
+        if not 0 <= least < most or (not time and most > _MOST_TIMES):
             return False
     return (
         asked["of"] in delivered
@@ -2335,7 +2343,7 @@ def _counts(counting: object, said: Mapping[str, object], delivered: set[object]
         and said["ends"] is None
         and said["spends"] is None
         and said["words"] is None
-        and (said["more"] is None or said["fewer"] is None)
+        and sum(said[kind] is not None for kind in ("more", "fewer", "less_time")) == 1
         and not said["shares_with"]
         and said["complete"] is None
         and not said["options"]
@@ -2544,6 +2552,7 @@ def _are_wants(
                 and parts.get("spends") is None
                 and parts.get("more") is None
                 and parts.get("fewer") is None
+                and parts.get("less_time") is None
                 and parts.get("words") is None
             )
             if delivers and isinstance(parts.get("id"), str):
@@ -2583,7 +2592,9 @@ def _are_wants(
         spends = said["spends"]
         if spends is not None and not _spends_less(spends, said, delivered_wants):
             return False
-        counting = said["more"] if said["more"] is not None else said["fewer"]
+        counting = next(
+            (said[kind] for kind in ("more", "fewer", "less_time") if said[kind] is not None), None
+        )
         if counting is not None and not _counts(counting, said, delivered_wants):
             return False
         timing = said["starts"]

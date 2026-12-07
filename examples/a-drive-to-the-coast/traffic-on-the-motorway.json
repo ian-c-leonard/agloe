@@ -1,0 +1,62 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" }
+  ],
+  "places": [
+    { "id": "glasgow", "name": "Glasgow" },
+    { "id": "cottage", "name": "the cottage by the sea" }
+  ],
+  "options": [
+    { "id": "out-lochs", "name": "Drive out by the lochs", "from": "glasgow", "to": "cottage" },
+    { "id": "out-motorway", "name": "Drive out by the motorway", "from": "glasgow", "to": "cottage" },
+    { "id": "stay", "name": "Night at the cottage", "place": "cottage" },
+    { "id": "back-lochs", "name": "Drive back by the lochs", "from": "cottage", "to": "glasgow" },
+    { "id": "back-motorway", "name": "Drive back by the motorway", "from": "cottage", "to": "glasgow" }
+  ],
+  "ways": [],
+  "wants": [
+    { "id": "night", "name": "a night by the sea", "holders": [{ "person": "alex", "degree": 10, "by": "alex", "at": "2027-04-29T09:00:00+01:00[Europe/London]" }], "by": "alex", "at": "2027-04-29T09:00:00+01:00[Europe/London]" },
+    { "id": "home", "name": "ending the trip in Glasgow", "itinerary": { "ends_at": "glasgow" }, "holders": [{ "person": "alex", "degree": 10, "by": "alex", "at": "2027-04-29T09:01:00+01:00[Europe/London]" }], "by": "alex", "at": "2027-04-29T09:01:00+01:00[Europe/London]" },
+    { "id": "views", "name": "views of the lochs", "holders": [{ "person": "alex", "degree": "like", "by": "alex", "at": "2027-04-29T09:02:00+01:00[Europe/London]" }], "by": "alex", "at": "2027-04-29T09:02:00+01:00[Europe/London]" },
+    { "id": "driving", "name": "driving", "holders": [{ "person": "alex", "degree": 0, "by": "alex", "at": "2027-04-29T09:03:00+01:00[Europe/London]" }], "by": "alex", "at": "2027-04-29T09:03:00+01:00[Europe/London]" },
+    { "id": "less-driving", "name": "less driving", "itinerary": { "less": { "of": "driving", "duration": { "fine": "PT3H", "too_much": "PT8H" } } }, "holders": [{ "person": "alex", "degree": "like", "by": "alex", "at": "2027-04-29T09:04:00+01:00[Europe/London]" }], "by": "alex", "at": "2027-04-29T09:04:00+01:00[Europe/London]" }
+  ],
+  "facts": [
+    { "id": "alex-start", "person": "alex", "starts_from": "glasgow", "at": "2027-05-07T09:00:00+01:00[Europe/London]" },
+    { "id": "out-lochs-time", "option": "out-lochs", "starts_at": "2027-05-15T09:00:00+01:00[Europe/London]", "at": "2027-05-07T09:01:00+01:00[Europe/London]" },
+    { "id": "out-lochs-length", "option": "out-lochs", "duration": "PT4H", "at": "2027-05-07T09:02:00+01:00[Europe/London]" },
+    { "id": "out-lochs-arrival", "option": "out-lochs", "arrive_before_start": "PT0S", "at": "2027-05-07T09:03:00+01:00[Europe/London]" },
+    { "id": "out-lochs-is-open", "option": "out-lochs", "needs_right": false, "at": "2027-05-07T09:04:00+01:00[Europe/London]" },
+    { "id": "out-motorway-time", "option": "out-motorway", "starts_at": "2027-05-15T09:00:00+01:00[Europe/London]", "at": "2027-05-07T09:05:00+01:00[Europe/London]" },
+    { "id": "out-motorway-length", "option": "out-motorway", "contingent_duration": { "shortest": "PT2H30M", "longest": "PT3H30M" }, "at": "2027-05-07T09:06:00+01:00[Europe/London]" },
+    { "id": "out-motorway-arrival", "option": "out-motorway", "arrive_before_start": "PT0S", "at": "2027-05-07T09:07:00+01:00[Europe/London]" },
+    { "id": "out-motorway-is-open", "option": "out-motorway", "needs_right": false, "at": "2027-05-07T09:08:00+01:00[Europe/London]" },
+    { "id": "stay-time", "option": "stay", "starts_at": "2027-05-15T15:00:00+01:00[Europe/London]", "at": "2027-05-07T09:09:00+01:00[Europe/London]" },
+    { "id": "stay-length", "option": "stay", "duration": "PT20H", "at": "2027-05-07T09:10:00+01:00[Europe/London]" },
+    { "id": "stay-arrival", "option": "stay", "arrive_before_start": "PT0S", "at": "2027-05-07T09:11:00+01:00[Europe/London]" },
+    { "id": "stay-is-open", "option": "stay", "needs_right": false, "at": "2027-05-07T09:12:00+01:00[Europe/London]" },
+    { "id": "back-lochs-time", "option": "back-lochs", "starts_at": "2027-05-16T12:00:00+01:00[Europe/London]", "at": "2027-05-07T09:13:00+01:00[Europe/London]" },
+    { "id": "back-lochs-length", "option": "back-lochs", "duration": "PT4H", "at": "2027-05-07T09:14:00+01:00[Europe/London]" },
+    { "id": "back-lochs-arrival", "option": "back-lochs", "arrive_before_start": "PT0S", "at": "2027-05-07T09:15:00+01:00[Europe/London]" },
+    { "id": "back-lochs-is-open", "option": "back-lochs", "needs_right": false, "at": "2027-05-07T09:16:00+01:00[Europe/London]" },
+    { "id": "back-motorway-time", "option": "back-motorway", "starts_at": "2027-05-16T12:00:00+01:00[Europe/London]", "at": "2027-05-07T09:17:00+01:00[Europe/London]" },
+    { "id": "back-motorway-length", "option": "back-motorway", "contingent_duration": { "shortest": "PT2H30M", "longest": "PT3H30M" }, "at": "2027-05-07T09:18:00+01:00[Europe/London]" },
+    { "id": "back-motorway-arrival", "option": "back-motorway", "arrive_before_start": "PT0S", "at": "2027-05-07T09:19:00+01:00[Europe/London]" },
+    { "id": "back-motorway-is-open", "option": "back-motorway", "needs_right": false, "at": "2027-05-07T09:20:00+01:00[Europe/London]" },
+    { "id": "stay-by-the-sea", "option": "stay", "satisfies": { "want": "night", "degree": 10 }, "at": "2027-05-07T09:21:00+01:00[Europe/London]" },
+    { "id": "out-lochs-is-driving", "option": "out-lochs", "satisfies": { "want": "driving", "degree": 10 }, "at": "2027-05-07T09:22:00+01:00[Europe/London]" },
+    { "id": "out-motorway-is-driving", "option": "out-motorway", "satisfies": { "want": "driving", "degree": 10 }, "at": "2027-05-07T09:23:00+01:00[Europe/London]" },
+    { "id": "back-lochs-is-driving", "option": "back-lochs", "satisfies": { "want": "driving", "degree": 10 }, "at": "2027-05-07T09:24:00+01:00[Europe/London]" },
+    { "id": "back-motorway-is-driving", "option": "back-motorway", "satisfies": { "want": "driving", "degree": 10 }, "at": "2027-05-07T09:25:00+01:00[Europe/London]" },
+    { "id": "out-lochs-views", "option": "out-lochs", "satisfies": { "want": "views", "degree": 8 }, "at": "2027-05-07T09:26:00+01:00[Europe/London]" },
+    { "id": "back-lochs-views", "option": "back-lochs", "satisfies": { "want": "views", "degree": 8 }, "at": "2027-05-07T09:27:00+01:00[Europe/London]" },
+    { "id": "out-motorway-no-views", "option": "out-motorway", "satisfies": { "want": "views", "degree": 0 }, "at": "2027-05-07T09:28:00+01:00[Europe/London]" },
+    { "id": "back-motorway-no-views", "option": "back-motorway", "satisfies": { "want": "views", "degree": 0 }, "at": "2027-05-07T09:29:00+01:00[Europe/London]" },
+    { "id": "every-night", "complete": { "satisfies": "night" }, "at": "2027-05-07T09:30:00+01:00[Europe/London]" },
+    { "id": "every-driving", "complete": { "satisfies": "driving" }, "at": "2027-05-07T09:31:00+01:00[Europe/London]" },
+    { "id": "every-views", "complete": { "satisfies": "views" }, "at": "2027-05-07T09:32:00+01:00[Europe/London]" }
+  ],
+  "decisions": [
+    { "id": "alex-ranks", "person": "alex", "ranking": [["night", "home"], ["less-driving"], ["views"]], "by": "alex", "at": "2027-05-08T19:05:00+01:00[Europe/London]" }
+  ]
+}
