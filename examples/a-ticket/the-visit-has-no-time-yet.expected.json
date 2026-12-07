@@ -1,14 +1,39 @@
 {
   "answer": "UNDETERMINED",
-  "missing": [
-    [
+  "missing_in_lists": {
+    "all_of": [
       {
         "what": "start",
         "option": "skydeck",
         "at_most": null
       }
+    ],
+    "one_from_each": [
+      [
+        {
+          "needs": [
+            {
+              "what": "another right",
+              "option": "skydeck",
+              "person": "sam",
+              "at_most": null
+            }
+          ]
+        },
+        {
+          "needs": [
+            {
+              "what": "open",
+              "option": "skydeck",
+              "offer": "skydeck-tickets",
+              "why": "not known yet",
+              "at_most": null
+            }
+          ]
+        }
+      ]
     ]
-  ],
+  },
   "now": {
     "fact": "today",
     "at": "2027-05-10T09:00:00-05:00[America/Chicago]"

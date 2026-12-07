@@ -304,7 +304,10 @@ class World:
 
     ``moving_now`` is the time now by which an OFFER whose expiry moves with the plan is
     judged. In a plan with the OPTION that the expiry counts from, the OFFER has expired where
-    it expires at that time or before it: ``timed_world`` closes it. None: none of them has.
+    it expires at that time or before it: ``timed_world`` closes it. None: the FILE states no
+    time now, and ``closed`` says which of them have expired. ``loose_offers`` holds those of
+    them that are open in a plan without the OPTION that the expiry counts from. In such a
+    plan the others have expired.
     """
 
     terms: Mapping[str, Terms]
@@ -340,6 +343,7 @@ class World:
     outside: bool = False
     trip_loose: tuple[bool, bool] = (False, False)
     moving_now: int | None = None
+    loose_offers: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -355,7 +359,8 @@ class Unknown:
     that SATISFIES the WANT, and that the PERSON can take part in. That is one condition for one
     WANT and one PERSON, whichever OPTION meets it. It is "price" for an OFFER, with the
     OFFER in ``about``, and "funding" for a PERSON or for an OBJECT: a BUDGET that can pay
-    for them. The OBJECT is in ``about``.
+    for them. The OBJECT is in ``about``. It is "open" for an OFFER, with the OFFER in
+    ``about``: that it has not expired, wherever the FILE cannot tell.
 
     For an OPTION and a CAPABILITY it is "requirement": what the OPTION requires of it. For a
     PERSON and a CAPABILITY it is "has". ``about`` names the CAPABILITY.
@@ -478,6 +483,8 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
             # An OFFER for several OPTIONs is asked about with the first of them.
             if offer.price is None and offer.id in to_pay and file.first_option(offer) == option.id:
                 out.append(Unknown("price", option.id, about=offer.id))
+            if file.might_have_expired(offer) and file.first_option(offer) == option.id:
+                out.append(Unknown("open", option.id, about=offer.id))
         for booking in file.bookings(option.id):
             if file.charge_is_open(booking):
                 out.append(Unknown("charged", option.id, about=booking.id))
@@ -536,6 +543,12 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
 
 # When the TRIP starts and when it ends, where nobody knows them yet.
 _TRIP_BOUND = {TripStart: Unknown("trip start"), TripEnd: Unknown("trip end")}
+
+
+def _open(file: File, offer: Offer) -> Unknown:
+    """That an OFFER has not expired, as an unknown FACT."""
+    return Unknown("open", file.first_option(offer), about=offer.id)
+
 
 # How what an OPTION does with an OBJECT can help.
 _ACTIONS = (
@@ -1102,9 +1115,21 @@ def _world(
     # Which OFFERs are open. Where the FILE states the time now, it says so itself. Where it
     # states none, nobody knows: at best no OFFER has expired, and at worst each one has
     # that states when it expires. Everything about a place of an OFFER follows from this.
-    shut: frozenset[str] = frozenset()
+    closing: set[str] = set()
     if file.now() is None and not well(Unknown("time")):
-        shut = frozenset(offer.id for offer in file.dated_offers())
+        closing = {offer.id for offer in file.dated_offers()}
+    # Wherever else the FILE cannot tell whether an OFFER has expired, it is open at best and
+    # has expired at worst. For an OFFER whose expiry moves with the plan, where the FILE
+    # states the time now, that is so in a plan without the OPTION that its expiry counts
+    # from: in a plan with it, the time now tells.
+    loose_offers: set[str] = set()
+    for offer in (fact for fact in file.facts if isinstance(fact, Offer)):
+        if offer.expires_moves is not None and file.stated_now() is not None:
+            if not file.might_have_expired(offer) or well(_open(file, offer)):
+                loose_offers.add(offer.id)
+        elif file.might_have_expired(offer) and not well(_open(file, offer)):
+            closing.add(offer.id)
+    shut = frozenset(closing)
     payable: set[tuple[str, str]] = set()
     for offer in (fact for fact in file.facts if isinstance(fact, Offer)):
         if offer.id in shut or offer.id in file.expired:
@@ -1304,9 +1329,9 @@ def _world(
         any(not well(_TRIP_BOUND[type(each)]) for each in file.trip_not_known()),
         (well(_TRIP_BOUND[TripStart]), well(_TRIP_BOUND[TripEnd])),
         # An OFFER whose expiry moves with the plan has expired, in a plan, where the time now
-        # has come. Where the FILE states no time now, nobody knows that, as for an OFFER whose
-        # expiry nobody knows yet: nothing says that it has expired.
-        None if (now := file.now()) is None else now.at,
+        # has come. Where the FILE states no time now, nobody knows that, as above.
+        file.stated_now(),
+        frozenset(loose_offers),
     )
 
 
@@ -1316,18 +1341,22 @@ def timed_world(file: File, world: World, itinerary: Itinerary) -> World:
     An OFFER whose expiry moves with the plan expires so long after the start of an OPTION.
     Where the ITINERARY has that OPTION, and the OFFER expires by the time now there, it has
     expired, and the world has it closed. Where the ITINERARY does not have the OPTION,
-    nobody knows when the OFFER expires, and nothing says that it has expired.
+    nobody knows when the OFFER expires: the world has it closed unless it is open there.
     """
     if world.moving_now is None or not file.moving_offers:
         return world
+    now = world.moving_now
     starts = {step.option: step.start for step in itinerary if step.option is not None}
     gone = frozenset(
         offer.id
         for offer in file.moving_offers
         if offer.id not in world.closed
         and (moves := offer.expires_moves) is not None
-        and moves[0] in starts
-        and starts[moves[0]] + moves[1] <= world.moving_now
+        and (
+            starts[moves[0]] + moves[1] <= now
+            if moves[0] in starts
+            else offer.id not in world.loose_offers
+        )
     )
     return with_closed(file, world, gone) if gone else world
 

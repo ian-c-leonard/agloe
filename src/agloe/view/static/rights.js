@@ -21,7 +21,7 @@ import { amountOf, paymentsOf } from "./money.js";
 import { needsARight } from "./who.js";
 
 /** What a case of a report can need that is about the rights to an OPTION, for a PERSON or for an OBJECT. */
-const ABOUT_RIGHTS = new Set(["another right", "needs no right", "price", "funding", "charged", "another right for", "needs no right for"]);
+const ABOUT_RIGHTS = new Set(["another right", "needs no right", "price", "open", "funding", "charged", "another right for", "needs no right for"]);
 
 /**
  * An OFFER, as the report words it: its places, how many PERSONs one place holds, where

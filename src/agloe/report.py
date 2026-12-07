@@ -897,9 +897,14 @@ def _missing_as_json(file: File, needed: Missing) -> dict[str, object]:
             out["settled"] = False
         return out
     if unknown.about is not None:
-        # What a BOOKING charged, the price of an OFFER, or a BUDGET that pays for an OBJECT.
+        # What a BOOKING charged, the price of an OFFER or that it is open, or a BUDGET that
+        # pays for an OBJECT.
         kinds = {"charged": "booking", "funding": "object"}
         out[kinds.get(unknown.what, "offer")] = unknown.about
+    if unknown.what == "open":
+        # Why the FILE cannot tell whether the OFFER has expired.
+        found = next(f for f in file.facts if isinstance(f, Offer) and f.id == unknown.about)
+        out["why"] = _why_open(file, found)
     if needed.buys:
         out["buys"] = [
             {
@@ -3122,7 +3127,8 @@ def _case(
 
     ``timed`` is False for a FILE that states no time now. Then nobody knows how many places
     are on OFFER for an OPTION with an OFFER that states when it expires, so the words give
-    no number of them.
+    no number of them. Nor do they where an OFFER for it expires at a time that counts from a
+    moment that the FILE does not fix.
 
     ``alone`` says whether the FACTs are the whole of their set, where they are only a part
     of it, written on a line of their own. A FACT that is the only one of its set says less:
@@ -3148,8 +3154,9 @@ def _case(
             places = sum(offer.places for offer in file.offers(unknown.option or ""))
             more = "" if not places else f", in addition to the {_places(places)} on OFFER"
             stated = file.offers_stated(unknown.option or "")
-            if not timed and any(each.expires is not None and not each.objects for each in stated):
-                # The number of places on OFFER changes with the time, and nobody knows it.
+            if any(_open_for_a_while(each, timed) and not each.objects for each in stated):
+                # The number of places on OFFER changes with the time or with the plan, and
+                # nobody knows it.
                 more = ", in addition to the places on OFFER"
             more += ", at a cost that fits the caps" if file.caps else ""
             each = "each of " if len(group) > 1 else ""
@@ -3330,6 +3337,8 @@ def _wanted(file: File, needed: Missing, alone: bool) -> str:
             "needs no right for": f"{name} needs no right for {thing}",
             "another right for": _OwnWords(f"a right to {name} is found that covers {thing}"),
         }[unknown.what]
+    if unknown.what == "open":
+        return _still_open(file, unknown.about or "")
     if unknown.what == "price":
         covered = [cover.object for cover in needed.buys if cover.object is not None]
         if covered:
@@ -3399,6 +3408,40 @@ def _wanted(file: File, needed: Missing, alone: bool) -> str:
     if alone:
         return _OwnWords(f"the FILE says how long before {name} starts people must be at {place}")
     return _OwnWords(f"people need not be at {place} long before {name} starts")
+
+
+def _open_for_a_while(offer: Offer, timed: bool) -> bool:
+    """Whether the places of an OFFER might be on offer in one plan and not in another: it
+    states when it expires and the FILE states no time now, or its expiry counts from a
+    moment that the FILE does not fix."""
+    if offer.expires is not None:
+        return not timed
+    return offer.expires_counted is not None
+
+
+def _still_open(file: File, offer: str) -> str:
+    """That an OFFER has not expired, in words, with why the FILE cannot tell."""
+    found = next(fact for fact in file.facts if isinstance(fact, Offer) and fact.id == offer)
+    counted = found.expires_counted
+    if counted is None:
+        raise AssertionError("the FILE can tell whether an OFFER that it dates has expired")
+    said, why = counted_in_words(file, counted, offer)
+    match _why_open(file, found):
+        case "not known yet":
+            return f"{offer} has not expired (it expires {said}, not known yet, since {why})"
+        case "no time now":
+            return f"{offer} has not expired (it expires {said}, and the FILE states no time now)"
+        case _:
+            return f"{offer}, whose expiry counts from an OPTION outside the plan, has not expired"
+
+
+def _why_open(file: File, offer: Offer) -> str:
+    """Why the FILE cannot tell whether an OFFER has expired: nobody knows yet when it
+    expires, or its expiry moves with the plan and the FILE states no time now, or it does
+    and the plan does not have the OPTION that the expiry counts from."""
+    if offer.expires_moves is None:
+        return "not known yet"
+    return "no time now" if file.stated_now() is None else "outside the plan"
 
 
 def _record(file: File, clock: Clock, record: str) -> str:
