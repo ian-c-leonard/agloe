@@ -381,7 +381,7 @@
     },
     "want": {
       "title": "Want",
-      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes, with whom they share a place, or what the TRIP spends. A WANT that an OPTION can deliver can be one for each day, with `each_day`: a bed each night. Each holder is a PERSON with their own DEGREE OF WANT. A WANT can name a PERSON in more than one entry: of a PERSON's entries, the one stated later holds, and of two stated at one instant, the one later in the list. The COMPILER reads the FILE as if the others had never been stated, and its report names them. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder. A WANT to spend less, and a WANT for each day, can be a like or at 0, and a WANT for each day a dislike too.",
+      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes, the time of day at which it starts, with whom they share a place, or what the TRIP spends. A WANT that an OPTION can deliver can be one for each day, with `each_day`: a bed each night. Each holder is a PERSON with their own DEGREE OF WANT. A WANT can name a PERSON in more than one entry: of a PERSON's entries, the one stated later holds, and of two stated at one instant, the one later in the list. The COMPILER reads the FILE as if the others had never been stated, and its report names them. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder. A WANT about the time of day is a must or at 0. A WANT to spend less, and a WANT for each day, can be a like or at 0, and a WANT for each day a dislike too.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name", "holders", "by", "at"],
@@ -412,6 +412,17 @@
           }
         },
         {
+          "if": {
+            "required": ["itinerary"],
+            "properties": { "itinerary": { "required": ["starts"] } }
+          },
+          "then": {
+            "properties": {
+              "holders": { "items": { "properties": { "degree": { "enum": [10, 0] } } } }
+            }
+          }
+        },
+        {
           "if": { "required": ["each_day"] },
           "then": {
             "properties": {
@@ -434,7 +445,7 @@
           "$ref": "#/$defs/time"
         },
         "replaces": {
-          "description": "The WANTs that this one replaces, because what they were about changed: \"a museum\" becomes \"an art museum\". Each stays in the FILE. The COMPILER reads the FILE as if it had never been stated, nor the FACTs about it, nor a WANT with a limit or to spend less that names it, and its report names them. This WANT says who holds it in its own holders.",
+          "description": "The WANTs that this one replaces, because what they were about changed: \"a museum\" becomes \"an art museum\". Each stays in the FILE. The COMPILER reads the FILE as if it had never been stated, nor the FACTs about it, nor a WANT with a limit, about the time of day or to spend less that names it, and its report names them. This WANT says who holds it in its own holders.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
@@ -442,10 +453,11 @@
         },
         "each_day": { "$ref": "#/$defs/each_day" },
         "itinerary": {
-          "description": "What the WANT asks of the whole ITINERARY: one of the four. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `spends`: each PERSON who likes it would rather the TRIP spent less.",
+          "description": "What the WANT asks of the whole ITINERARY: one of the five. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT. `starts`: each of them takes part in no OPTION that SATISFIES another WANT and starts outside the times of day that it states. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `spends`: each PERSON who likes it would rather the TRIP spent less.",
           "oneOf": [
             { "$ref": "#/$defs/ending" },
             { "$ref": "#/$defs/limiting" },
+            { "$ref": "#/$defs/starting" },
             { "$ref": "#/$defs/sharing" },
             { "$ref": "#/$defs/spending" }
           ]
@@ -567,6 +579,32 @@
             "on": { "$ref": "#/$defs/id" },
             "fine": { "$ref": "#/$defs/amount" },
             "too_much": { "$ref": "#/$defs/amount" }
+          }
+        }
+      }
+    },
+    "starting": {
+      "title": "Starting",
+      "description": "What a WANT about the time of day asks: each PERSON for whom it is a must takes part in no OPTION that SATISFIES the WANT `of` and starts outside these times of day, on the date on which it starts, by the clocks of `time_zone`: no earlier than `not_before` and no later than `not_after`. Where `not_after` is earlier on the clock than `not_before`, the times run past midnight: from 22:00 to 02:00 lets an OPTION start at 23:00 or at 01:00. Where the clocks skip such a time on a date, it is read with the offset that they had just before the skip, and where they show it twice, it is the first. That WANT is one of the FILE that an OPTION can deliver. Where the planners choose when such an OPTION starts, they choose a time within these. It is a must or at 0.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["starts"],
+      "properties": {
+        "starts": {
+          "title": "Starts",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["of", "time_zone"],
+          "anyOf": [{ "required": ["not_before"] }, { "required": ["not_after"] }],
+          "properties": {
+            "of": { "$ref": "#/$defs/id" },
+            "time_zone": {
+              "description": "The time zone whose clocks give the time of day and the date on which an OPTION starts: a name from the time-zone database, such as America/Chicago.",
+              "type": "string",
+              "minLength": 1
+            },
+            "not_before": { "$ref": "#/$defs/clock" },
+            "not_after": { "$ref": "#/$defs/clock" }
           }
         }
       }

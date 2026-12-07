@@ -83,6 +83,7 @@ from agloe.file import (
     RequiresObject,
     Satisfies,
     Start,
+    Starts,
     StartsFrom,
     Term,
     TripEnd,
@@ -652,6 +653,35 @@ def _limit(file: File, limit: AtMost) -> str:
     )
     each_day = "" if limit.zone is None else f" on any one day, by the clocks of {limit.zone}"
     return f"at most {options} {_want(file, limit.of)}{each_day}"
+
+
+def _times_of_day(file: File, starts: Starts) -> str:
+    """What a WANT about the time of day rules out, in words: no OPTION that SATISFIES dinner
+    and starts before 7:00 pm, by the clocks of America/Chicago."""
+    earliest, latest = (
+        None if seconds is None else _of_the_clock(seconds)
+        for seconds in (starts.earliest, starts.latest)
+    )
+    if earliest is None:
+        outside = f"after {latest}"
+    elif latest is None:
+        outside = f"before {earliest}"
+    elif (
+        starts.latest is not None
+        and starts.earliest is not None
+        and starts.latest < starts.earliest
+    ):
+        outside = f"after {latest} and before {earliest}"
+    else:
+        outside = f"before {earliest} or after {latest}"
+    want = _want(file, starts.of)
+    return f"no OPTION that SATISFIES {want} and starts {outside}, by the clocks of {starts.zone}"
+
+
+def _of_the_clock(seconds: int) -> str:
+    """A time of day, as seconds after midnight, as the report writes it: 7:00 pm."""
+    hours, minutes = divmod(seconds // 60, 60)
+    return f"{hours % 12 or 12}:{minutes:02d} {'am' if hours < 12 else 'pm'}"
 
 
 def _ends_with_their_other_fact(file: File, records: tuple[str, ...]) -> list[tuple[str, str]]:
@@ -1877,6 +1907,8 @@ def _clash(file: File, bet: Bet) -> str:
         want = next(each for each in file.wants if each.id == bet.record)
         if want.at_most is not None:
             does = f"keep to {_limit(file, want.at_most)}"
+        elif want.starts is not None:
+            does = f"take part in {_times_of_day(file, want.starts)}"
         elif want.shares_with:
             does = f"share a place with {_sharing_with(file, want)}"
         elif want.ends_at is None:
@@ -3294,6 +3326,9 @@ def _record(file: File, clock: Clock, record: str) -> str:
         if found.at_most is not None:
             each = "each " if len(kinds[0][1]) > 1 else ""
             asked = f"{asked}: {each}to take part in {_limit(file, found.at_most)}"
+        elif found.starts is not None:
+            each = "each " if len(kinds[0][1]) > 1 else ""
+            asked = f"{asked}: {each}to take part in {_times_of_day(file, found.starts)}"
         elif found.ends_at is not None:
             asked = f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"
         elif found.shares_with:

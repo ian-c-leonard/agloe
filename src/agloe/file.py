@@ -246,6 +246,31 @@ class AtMost:
 
 
 @dataclass(frozen=True)
+class Starts:
+    """What a WANT about the time of day asks: each OPTION that SATISFIES the WANT ``of``,
+    and in which a PERSON for whom it is a must takes part, starts within these times of day.
+
+    ``earliest`` and ``latest`` are seconds after midnight on the clocks of ``zone``, or None
+    where the WANT states no such time. They are read on the date on which the OPTION
+    starts, as ``on_its_date`` reads them. Where ``latest`` is earlier than ``earliest``, the
+    times run past midnight. It is a must or at 0 for each holder.
+    """
+
+    of: str
+    zone: str
+    earliest: int | None
+    latest: int | None
+
+    def keeps(self, moment: int) -> bool:
+        """Whether an OPTION that starts at this time keeps to these times."""
+        after = self.earliest is None or moment >= on_its_date(self.zone, moment, self.earliest)
+        before = self.latest is None or moment <= on_its_date(self.zone, moment, self.latest)
+        if self.earliest is not None and self.latest is not None and self.latest < self.earliest:
+            return after or before
+        return after and before
+
+
+@dataclass(frozen=True)
 class Spends:
     """What a WANT to spend less asks: that a plan spends what is ``fine``, or less.
 
@@ -320,19 +345,23 @@ class Want:
     # What a WANT to spend less adds up, and the PERSON's amounts. It is about the whole
     # ITINERARY too, and a like or at 0 for each holder.
     spends: Spends | None = None
+    # The times of day that a WANT about the time of day states. It is about the whole
+    # ITINERARY too, and a must or at 0 for each holder.
+    starts: Starts | None = None
 
     @property
     def delivered(self) -> bool:
         """Whether this is a WANT about something an OPTION can deliver.
 
-        The other WANTs are about the whole ITINERARY: where the TRIP ends, a limit, with
-        whom a PERSON shares a place, or what the TRIP spends.
+        The other WANTs are about the whole ITINERARY: where the TRIP ends, a limit, the
+        time of day, with whom a PERSON shares a place, or what the TRIP spends.
         """
         return (
             self.ends_at is None
             and self.at_most is None
             and not self.shares_with
             and self.spends is None
+            and self.starts is None
         )
 
     @property
@@ -1754,6 +1783,21 @@ class File:
         """
         return self._limits_on.get(want, ())
 
+    def times_of(self, want: str) -> tuple[Want, ...]:
+        """The WANTs about the time of day that name this WANT and are a must for somebody,
+        in the FILE's order."""
+        return self._times_of.get(want, ())
+
+    @cached_property
+    def _times_of(self) -> dict[str, tuple[Want, ...]]:
+        """The WANTs about the time of day that are a must for somebody, by the WANT that each
+        names, looked up once."""
+        named: dict[str, tuple[Want, ...]] = {}
+        for want in self.wants:
+            if want.starts is not None and want.musts:
+                named[want.starts.of] = (*named.get(want.starts.of, ()), want)
+        return named
+
     @cached_property
     def _limits_on(self) -> dict[str, tuple[Want, ...]]:
         """The limits that are a must for somebody, by the WANT that each names, looked up once."""
@@ -2362,6 +2406,23 @@ def _zone_problem(text: str) -> str | None:
 @cache
 def _zone_names() -> frozenset[str]:
     return frozenset(resources.files("tzdata").joinpath("zones").read_text().split())
+
+
+def on_its_date(zone: str, moment: int, seconds: int) -> int:
+    """The time at which the clocks of a zone show a time of day on the date on which a
+    moment falls, by those clocks.
+
+    ``seconds`` is the time of day, as seconds after midnight. Where the clocks skip that
+    time, it is read with the offset that they had just before the skip. Where they show it
+    twice, it is the first. Where they show no date at the moment, before the year 1 or after
+    the year 9999, the day is 24 hours from a midnight in UTC.
+    """
+    try:
+        on = date.fromordinal(day_of(moment, zone))
+    except Unwritable:
+        return moment - moment % 86_400 + seconds
+    at = datetime(on.year, on.month, on.day, tzinfo=_zone(zone)) + timedelta(seconds=seconds)
+    return round((at - _EPOCH).total_seconds())
 
 
 def _on_the_clock(text: str) -> int:
@@ -3225,6 +3286,20 @@ def load(document: object) -> File:
                 problems.append(f"{where}: {zone} is not a time zone in the time-zone database")
                 zone = None
             at_most = AtMost(int(limit["times"]), limit["of"], zone)
+        timing = asks.get("starts")
+        starts = None
+        if timing is not None:
+            zone = timing["time_zone"]
+            if is_a_time_zone(zone):
+                earliest, latest = (timing.get(end) for end in ("not_before", "not_after"))
+                starts = Starts(
+                    timing["of"],
+                    zone,
+                    None if earliest is None else _on_the_clock(earliest),
+                    None if latest is None else _on_the_clock(latest),
+                )
+            else:
+                problems.append(f"{where}: {zone} is not a time zone in the time-zone database")
         shares_with = tuple(asks.get("shares_with", ()))
         for person in shares_with:
             known(where, person, "PERSON", person_ids)
@@ -3294,6 +3369,7 @@ def load(document: object) -> File:
                 dislikes,
                 each_day,
                 spends,
+                starts,
             )
         )
     want_ids = {want.id for want in wants}
@@ -3308,6 +3384,13 @@ def load(document: object) -> File:
         where = f"/wants/{index}"
         if known(where, want.at_most.of, "WANT", want_ids) and want.at_most.of in not_delivered:
             problems.append(f"{where}: no OPTION delivers {want.at_most.of}")
+    # A WANT about the time of day names a WANT of the FILE that an OPTION can deliver.
+    for index, want in enumerate(wants):
+        if want.starts is None:
+            continue
+        where = f"/wants/{index}"
+        if known(where, want.starts.of, "WANT", want_ids) and want.starts.of in not_delivered:
+            problems.append(f"{where}: no OPTION delivers {want.starts.of}")
     # A WANT to spend less names a WANT of the FILE that an OPTION can deliver, where it names one.
     for index, want in enumerate(wants):
         if want.spends is None or want.spends.on is None:
@@ -3347,11 +3430,13 @@ def load(document: object) -> File:
     replaced_at = {
         target: min(stated_at.get(each, 0) for each in by) for target, by in replaced_by.items()
     }
-    # The WANTs with a limit or to spend less that name a WANT that another replaces.
+    # The WANTs with a limit, about the time of day or to spend less that name a WANT that
+    # another replaces.
     naming: dict[str, list[str]] = {}
     for want in wants:
         named = want.at_most.of if want.at_most is not None else None
         named = want.spends.on if want.spends is not None else named
+        named = want.starts.of if want.starts is not None else named
         if named in replaced_by and want.id not in replaced_by:
             naming.setdefault(named, []).append(want.id)
     set_aside = {*replaced_by, *(each for ids in naming.values() for each in ids)}

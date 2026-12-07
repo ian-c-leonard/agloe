@@ -1,0 +1,18 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "does not satisfy",
+        "option": "rooftop",
+        "want": "dinner",
+        "at_most": null
+      }
+    ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": []
+  }
+}

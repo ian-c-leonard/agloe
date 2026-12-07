@@ -57,6 +57,7 @@ from agloe.file import (
     WithObject,
     date_changes,
     day_of,
+    on_its_date,
 )
 
 _MOST_PLANS_TO_CHECK = 4096  # ``needless`` checks every plan with something taken out
@@ -456,7 +457,12 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
             if file.says(option.id, want.id) is None:
                 if want.musts:
                     out.append(Unknown("satisfies", option.id, want=want.id))
-                if want.must_nots or file.limits_on(want.id) or want.id in spent_on:
+                if (
+                    want.must_nots
+                    or file.limits_on(want.id)
+                    or file.times_of(want.id)
+                    or want.id in spent_on
+                ):
                     out.append(Unknown("does not satisfy", option.id, want=want.id))
     for way in file.ways:
         if file.duration(way.id) is None:
@@ -675,11 +681,12 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
 
     An OPTION and a WANT that are reopened are different: nobody knows, and no other OPTION can
     stand in. Where the WANT is a must for some PERSON and a must-not for nobody, nobody holds
-    a limit on it that can be passed, and no WANT to spend less with a most names it, the best
-    case is that the OPTION SATISFIES it. Where it is only a must-not, or only counted by a
-    limit or by a most, the best case is that it does not. Where it is both, a must may need
-    what a must-not fears or what a limit or a most counts, so the pair is left open: it can
-    turn out either way. The world returned says that an open
+    a limit on it that can be passed, no WANT about the time of day that is a must names it,
+    and no WANT to spend less with a most names it, the best case is that the OPTION
+    SATISFIES it. Where it is only a must-not, or only counted by a limit, by such a WANT or
+    by a most, the best case is that it does not. Where it is both, a must may need what a
+    must-not fears or what a limit, such a WANT or a most counts, so the pair is left open: it
+    can turn out either way. The world returned says that an open
     pair does not SATISFY, and the pairs come with it, each an OPTION and a WANT.
 
     An OPTION and an OBJECT that are reopened are in the world itself: the OPTION does
@@ -692,21 +699,24 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
     reopened = [pair for pair in unsaid if wants[pair[1]].musts]
 
     def can_be_passed(want: str) -> bool:
-        """Whether a limit on this WANT allows fewer OPTIONs than could SATISFY it.
+        """Whether a limit on this WANT allows fewer OPTIONs than could SATISFY it, or a
+        WANT about the time of day that is a must names it.
 
         Those are the OPTIONs that a FACT says SATISFY it, and the ones that are reopened.
-        A limit that allows them all is in nobody's way, however they turn out.
+        A limit that allows them all is in nobody's way, however they turn out. A WANT about
+        the time of day holds each of them to its times.
         """
         most = sum(file.says(option.id, want) is True for option in file.options)
         most += sum(pair[1] == want for pair in unsaid)
-        return any(
+        return bool(file.times_of(want)) or any(
             limit.at_most is not None and most > limit.at_most.times
             for limit in file.limits_on(want)
         )
 
-    # That an OPTION SATISFIES a WANT helps a must on it. It hurts a must-not, and it counts
-    # toward a limit that can be passed and toward a most: where the WANT has any of them, it
-    # can turn out one way or the other.
+    # That an OPTION SATISFIES a WANT helps a must on it. It hurts a must-not, it counts
+    # toward a limit that can be passed and toward a most, and it holds the OPTION to the
+    # times of a WANT about the time of day: where the WANT has any of them, it can turn out
+    # one way or the other.
     spent_on = {want.spends.on for want in file.spending_limited if want.spends is not None}
     hurts = {
         want.id
@@ -1364,6 +1374,7 @@ def _each_alone(
         *_durations(world, itinerary),
         *_musts(file, world, taking_part),
         *_limits(file, world, taking_part, starts),
+        *_times_of_day(file, world, taking_part, starts),
         *_must_nots(file, world, taking_part),
         *_requirements(file, world, taking_part),
         *_within(file, itinerary),
@@ -3617,6 +3628,35 @@ def _over_the_limit(
     return over
 
 
+def _times_of_day(
+    file: File,
+    world: World,
+    taking_part: Mapping[str, tuple[str, ...]],
+    starts: Mapping[str, int],
+) -> list[Broken]:
+    """Every WANT about the time of day is kept: each OPTION that SATISFIES the WANT it
+    names, and in which a PERSON for whom it is a must takes part, starts within its times.
+
+    Where nobody knows whether an OPTION SATISFIES that WANT, it counts. ``starts`` gives the
+    start of each OPTION that has one, and an OPTION with no start there is kept to nothing
+    yet. One Broken for each such OPTION and WANT, naming every such PERSON who takes part in
+    the FILE's order.
+    """
+    out: list[Broken] = []
+    for want in file.wants:
+        timing = want.starts
+        if timing is None or not want.musts:
+            continue
+        for option, persons in taking_part.items():
+            if (option, timing.of) not in world.might_satisfy or option not in starts:
+                continue
+            who = [person for person in persons if person in want.musts]
+            if who and not timing.keeps(starts[option]):
+                named = _in_file_order_of_persons(file, who)
+                out.append(Broken(Constraint.MUST, option, named, want=want.id))
+    return out
+
+
 def day_in(zone: str | None, moment: int) -> int:
     """The day that a time falls on, on the clocks of a time zone. None: in UTC.
 
@@ -3688,11 +3728,13 @@ _LAST_SECOND = 253_402_300_799
 
 
 def _only_over_a_day(file: File, world: World, itinerary: Itinerary) -> bool:
-    """Whether this ITINERARY puts a PERSON over a limit for each day, and breaks no other
-    CONSTRAINT.
+    """Whether this ITINERARY puts a PERSON over a limit for each day, or starts an OPTION
+    outside the times of a WANT about the time of day, and breaks no other CONSTRAINT.
     """
     each_day = {
-        want.id for want in file.wants if want.at_most is not None and want.at_most.each_day
+        want.id
+        for want in file.wants
+        if (want.at_most is not None and want.at_most.each_day) or want.starts is not None
     }
     found = broken_as_listed(file, world, itinerary)
     return bool(found) and all(
@@ -5592,11 +5634,13 @@ def _that_work(
         happening = {
             option.id: persons for option, persons in zip(file.options, who, strict=True) if persons
         }
-        # A limit for each day counts here only the OPTIONs with a fixed start: the day of
-        # another OPTION is chosen with its start.
+        # A limit for each day, and a WANT about the time of day, count here only the
+        # OPTIONs with a fixed start: the day and the time of another OPTION are chosen with
+        # its start.
         wanted = (
             _musts(file, world, happening)
             or _limits(file, world, happening, fixed_starts)
+            or _times_of_day(file, world, happening, fixed_starts)
             or _must_nots(file, world, happening)
         )
         if wanted or _requirements(file, world, happening) or _rights(file, world, happening):
@@ -6656,9 +6700,10 @@ def _timings(
             for node, spans in ruled_out
         ]
     nodes = [*(index for index in range(listed) if happens[index]), *range(listed, count)]
-    # The OPTIONs of the plan that a limit for each day counts, each with those limits: it
-    # might SATISFY the WANT that the limit names, and somebody for whom the limit is a must
-    # takes part. Where the planners choose the start of such an OPTION, they choose its day.
+    # The OPTIONs of the plan that a limit for each day or a WANT about the time of day
+    # counts, each with those WANTs: it might SATISFY the WANT that such a WANT names, and
+    # somebody for whom it is a must takes part. Where the planners choose the start of such
+    # an OPTION, they choose its day and its time of day.
     daily = {
         index: limits
         for index in range(listed)
@@ -6667,9 +6712,7 @@ def _timings(
             [
                 want
                 for want in file.wants
-                if want.at_most is not None
-                and want.at_most.each_day
-                and (file.options[index].id, want.at_most.of) in world.might_satisfy
+                if _held_to_a_day(want, file.options[index].id, world)
                 and not set(want.musts).isdisjoint(who[index])
             ]
         ]
@@ -6677,8 +6720,9 @@ def _timings(
     }
     movable = [index for index in daily if index not in fixed]
     # A limit can move an OPTION only where it can bite: somebody for whom it is a must takes
-    # part in more OPTIONs that it counts than it allows on the whole TRIP.
-    can_bite = any(
+    # part in more OPTIONs that it counts than it allows on the whole TRIP. A WANT about the
+    # time of day can always bite.
+    can_bite = any(want.starts is not None for limits in daily.values() for want in limits) or any(
         sum(person in who[index] and want in limits for index, limits in daily.items())
         > want.at_most.times
         for limits in daily.values()
@@ -6711,10 +6755,13 @@ def _timings(
 
     def over_on(moments: Mapping[int, int]) -> bool:
         """Whether these OPTIONs, each on the day of its time here, put a PERSON over a limit
-        for each day. Each limit tells the days apart by its own clocks."""
+        for each day, or start outside the times of a WANT about the time of day. Each tells
+        the days apart by its own clocks."""
         each: Counter[tuple[str, str, int]] = Counter()
         for index, moment in moments.items():
             for want in daily[index]:
+                if want.starts is not None and not want.starts.keeps(moment):
+                    return True
                 if want.at_most is None:
                     continue
                 day = known_days.get((want.at_most.zone, moment))
@@ -6755,14 +6802,35 @@ def _timings(
         latest_here = _latest_starts(count, all_gaps, fixed, latest)
         zones = sorted(
             {
-                want.at_most.zone or "UTC"
+                zone
                 for limits in daily.values()
                 for want in limits
-                if want.at_most
+                for zone in [
+                    want.at_most.zone or "UTC"
+                    if want.at_most
+                    else want.starts.zone
+                    if want.starts
+                    else None
+                ]
+                if zone is not None
+            }
+        )
+        # The times of day at which the pieces are cut: each earliest time that such a WANT
+        # states, and the second after each latest time.
+        clocks = sorted(
+            {
+                (want.starts.zone, seconds, after)
+                for limits in daily.values()
+                for want in limits
+                if want.starts is not None
+                for seconds, after in ((want.starts.earliest, 0), (want.starts.latest, 1))
+                if seconds is not None
             }
         )
         held = [*stated_times, *soonest_here.values(), *latest_here.values()] or plain
-        low, high = _reach(held, all_gaps, len(daily))
+        by_day = sum(any(want.at_most for want in limits) for limits in daily.values())
+        by_time = sum(any(want.starts for want in limits) for limits in daily.values())
+        low, high = _reach(held, all_gaps, by_day, by_time)
         reach = high - max(held)
         # Each OPTION is tried within reach of what holds the plan, and of its plain start.
         pieces: list[list[tuple[int, int]]] = []
@@ -6778,7 +6846,7 @@ def _timings(
                 high if last is None else min(last, high),
             )
             stretches = [held_there, near]
-            pieces.append(_days_to_start_on(tuple(zones), stretches, plain[node]))
+            pieces.append(_days_to_start_on(tuple(zones), stretches, plain[node], tuple(clocks)))
         on_fixed = {index: fixed[index] for index in daily if index in fixed}
 
         def within(chosen: Sequence[_Limits]) -> tuple[dict[int, int], dict[int, int]]:
@@ -6925,21 +6993,22 @@ def _timings(
 type _Limits = tuple[int | None, int | None]  # the earliest and the latest start in a window
 
 
-def most_days_on(counted: int) -> int:
+def most_days_on(counted: int, timed: int = 0) -> int:
     """How many days beyond the times that hold a plan its OPTIONs are tried on: three for
-    each OPTION that a limit for each day counts, and three more.
+    each OPTION that a limit for each day counts, two for each that a WANT about the time of
+    day counts, and three more.
 
     ``_reach`` says why more cannot matter.
     """
-    return 3 * counted + 3
+    return 3 * counted + 2 * timed + 3
 
 
 def _reach(
-    held: Sequence[int], gaps: Sequence[tuple[int, int, int]], counted: int
+    held: Sequence[int], gaps: Sequence[tuple[int, int, int]], counted: int, timed: int = 0
 ) -> tuple[int, int]:
-    """The first and the last time at which an OPTION that a limit for each day counts is
-    tried: as far before and after the times in ``held`` as the plan reaches, and
-    ``most_days_on`` days more.
+    """The first and the last time at which an OPTION that a limit for each day or a WANT
+    about the time of day counts is tried: as far before and after the times in ``held`` as
+    the plan reaches, and ``most_days_on`` days more.
 
     ``held`` holds every time that the FILE states for the timing, the earliest and the
     latest start of each step where it has one. Where there are none, it holds the plain
@@ -6953,13 +7022,17 @@ def _reach(
     the last of those, or later: on a day by every clock on which nothing else that such a
     limit counts starts. No clock is ever a whole day ahead of UTC or behind it, so three
     days on is a later day by every clock than every time before. Each such OPTION is
-    then alone on its day, which every limit allows. The steps with no earliest start move
+    then alone on its day, which every limit allows. Each that a WANT about the time of day
+    counts is moved on to the first time after that within its times: the clocks show each
+    time of day on each date, and a time that they skip is read on the date anyway, so that
+    is less than two days on. The steps with no earliest start move
     back before the first time in ``held`` in the same way, first, and the rest stay where
     they are: they start between their own earliest and latest starts, inside ``held``.
     The steps moved on start no more than every gap of the plan after the last time in
-    ``held``, and three days for each OPTION that such a limit counts, and three days more.
+    ``held``, three days for each OPTION that such a limit counts, two for each that such a
+    WANT counts, and three days more.
     """
-    reach = sum(gap for _, _, gap in gaps) + most_days_on(counted) * 86_400
+    reach = sum(gap for _, _, gap in gaps) + most_days_on(counted, timed) * 86_400
     return min(held) - reach, max(held) + reach
 
 
@@ -6979,12 +7052,18 @@ def _cuts_in_weeks(zones: tuple[str, ...], first: int, last: int) -> list[int]:
 
 
 def _days_to_start_on(
-    zones: tuple[str, ...], stretches: Sequence[tuple[int, int]], plain: int
+    zones: tuple[str, ...],
+    stretches: Sequence[tuple[int, int]],
+    plain: int,
+    clocks: tuple[tuple[str, int, int], ...] = (),
 ) -> list[tuple[int, int]]:
-    """The stretches in which an OPTION can start, cut wherever the day changes.
+    """The stretches in which an OPTION can start, cut wherever the day changes, and at the
+    times of day in ``clocks``.
 
     Each piece is the first and the last second of a stretch that lie on one day by the
-    clocks of each of ``zones``. ``stretches`` holds the first and the last second of each
+    clocks of each of ``zones``. Each of ``clocks`` is a time zone, a time of day in seconds,
+    and 1 where the cut is the second after that time, or 0: a piece lies on one side of
+    that time on each date. ``stretches`` holds the first and the last second of each
     stretch. Stretches that come within two days of each other are taken as one. ``plain``
     is the start that the rule for start times gives the OPTION where no day is chosen. The
     piece that holds it comes first, or the nearest piece where none does. Then come the
@@ -7001,6 +7080,8 @@ def _days_to_start_on(
     pieces: list[tuple[int, int]] = []
     for earliest, latest in merged:
         inside = _cuts(zones, earliest, latest)
+        if clocks:
+            inside = sorted({*inside, *clock_cuts(clocks, earliest, latest)})
         opens = [earliest, *inside]
         closes = [*(cut - 1 for cut in inside), latest]
         pieces += zip(opens, closes, strict=True)
@@ -7011,6 +7092,27 @@ def _days_to_start_on(
         key=lambda index: max(pieces[index][0] - plain, plain - pieces[index][1], 0),
     )
     return [*pieces[held:], *pieces[:held][::-1]]
+
+
+def clock_cuts(clocks: tuple[tuple[str, int, int], ...], low: int, high: int) -> list[int]:
+    """Each time after ``low`` and up to ``high`` at which the clocks of a zone show a time
+    of day of ``clocks`` on a date, or the second after it, as ``_days_to_start_on`` says."""
+    found: set[int] = set()
+    for zone, seconds, after in clocks:
+        # Each date that the stretch touches begins at ``low`` or at a change of the day.
+        for since in [low, *day_changes(zone, low + 1, high)]:
+            cut = on_its_date(zone, since, seconds) + after
+            if low < cut <= high:
+                found.add(cut)
+    return sorted(found)
+
+
+def _held_to_a_day(want: Want, option: str, world: World) -> bool:
+    """Whether a limit for each day, or a WANT about the time of day, counts this OPTION
+    where somebody for whom it is a must takes part: it might SATISFY the WANT it names."""
+    if want.at_most is not None and want.at_most.each_day:
+        return (option, want.at_most.of) in world.might_satisfy
+    return want.starts is not None and (option, want.starts.of) in world.might_satisfy
 
 
 def choices_of_windows(

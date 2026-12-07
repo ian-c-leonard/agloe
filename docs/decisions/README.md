@@ -30,3 +30,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0024](0024-every-want-says-who-stated-it-and-when.md) | Every WANT says who stated it and when, and so does each holder | Accepted |
 | [0025](0025-a-changed-want-names-the-one-it-replaces.md) | A changed WANT names the one it replaces | Accepted |
 | [0026](0026-a-time-can-count-from-another.md) | A time can count from another moment | Accepted |
+| [0027](0027-a-want-can-be-about-the-time-of-day.md) | A WANT can be about the time of day | Accepted |

@@ -1,0 +1,14 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "steak-time",
+    "steak-is-dinner",
+    "late-dinner",
+    "lock-steak"
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": []
+  }
+}

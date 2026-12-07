@@ -1,0 +1,208 @@
+{
+  "persons": [
+    {
+      "id": "alex",
+      "name": "Alex"
+    },
+    {
+      "id": "sam",
+      "name": "Sam"
+    }
+  ],
+  "places": [
+    {
+      "id": "river-north",
+      "name": "River North"
+    }
+  ],
+  "options": [
+    {
+      "id": "pizza",
+      "name": "Dinner at the deep-dish place",
+      "place": "river-north"
+    },
+    {
+      "id": "steak",
+      "name": "Dinner at the steakhouse",
+      "place": "river-north"
+    },
+    {
+      "id": "rooftop",
+      "name": "Drinks at the rooftop bar",
+      "place": "river-north"
+    }
+  ],
+  "ways": [],
+  "wants": [
+    {
+      "id": "dinner",
+      "name": "a restaurant dinner",
+      "holders": [
+        {
+          "person": "alex",
+          "degree": 0,
+          "by": "alex",
+          "at": "2027-04-28T09:00:00-05:00[America/Chicago]"
+        },
+        {
+          "person": "sam",
+          "degree": 0,
+          "by": "sam",
+          "at": "2027-04-28T09:00:00-05:00[America/Chicago]"
+        }
+      ],
+      "by": "alex",
+      "at": "2027-04-28T09:00:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "late-dinner",
+      "name": "dinner not before 7 pm",
+      "itinerary": {
+        "starts": {
+          "of": "dinner",
+          "time_zone": "America/Chicago",
+          "not_before": "19:00"
+        }
+      },
+      "holders": [
+        {
+          "person": "alex",
+          "degree": 10,
+          "by": "alex",
+          "at": "2027-04-28T09:01:00-05:00[America/Chicago]"
+        }
+      ],
+      "by": "alex",
+      "at": "2027-04-28T09:01:00-05:00[America/Chicago]"
+    }
+  ],
+  "facts": [
+    {
+      "id": "pizza-time",
+      "option": "pizza",
+      "starts_at": "2027-05-14T19:00:00-05:00[America/Chicago]",
+      "at": "2027-05-06T09:00:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "pizza-length",
+      "option": "pizza",
+      "duration": "PT1H30M",
+      "at": "2027-05-06T09:01:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "pizza-entry",
+      "option": "pizza",
+      "arrive_before_start": "PT0S",
+      "at": "2027-05-06T09:02:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "pizza-is-dinner",
+      "option": "pizza",
+      "satisfies": {
+        "want": "dinner",
+        "degree": 9
+      },
+      "at": "2027-05-06T09:03:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "pizza-is-walk-up",
+      "option": "pizza",
+      "needs_right": false,
+      "at": "2027-05-06T09:04:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "steak-time",
+      "option": "steak",
+      "starts_within": [
+        {
+          "earliest_start": "2027-05-15T17:00:00-05:00[America/Chicago]",
+          "latest_start": "2027-05-15T21:00:00-05:00[America/Chicago]"
+        }
+      ],
+      "at": "2027-05-06T09:05:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "steak-length",
+      "option": "steak",
+      "duration": "PT2H",
+      "at": "2027-05-06T09:06:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "steak-entry",
+      "option": "steak",
+      "arrive_before_start": "PT0S",
+      "at": "2027-05-06T09:07:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "steak-is-dinner",
+      "option": "steak",
+      "satisfies": {
+        "want": "dinner",
+        "degree": 8
+      },
+      "at": "2027-05-06T09:08:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "steak-is-walk-up",
+      "option": "steak",
+      "needs_right": false,
+      "at": "2027-05-06T09:09:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "rooftop-time",
+      "option": "rooftop",
+      "starts_at": "2027-05-15T18:00:00-05:00[America/Chicago]",
+      "at": "2027-05-06T09:10:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "rooftop-length",
+      "option": "rooftop",
+      "duration": "PT1H",
+      "at": "2027-05-06T09:11:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "rooftop-entry",
+      "option": "rooftop",
+      "arrive_before_start": "PT0S",
+      "at": "2027-05-06T09:12:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "rooftop-is-walk-up",
+      "option": "rooftop",
+      "needs_right": false,
+      "at": "2027-05-06T09:13:00-05:00[America/Chicago]"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "lock-pizza",
+      "lock": "pizza",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "by": "alex",
+      "at": "2027-05-07T17:05:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "lock-steak",
+      "lock": "steak",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "by": "alex",
+      "at": "2027-05-07T17:10:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "lock-rooftop",
+      "lock": "rooftop",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "by": "alex",
+      "at": "2027-05-07T17:15:00-05:00[America/Chicago]"
+    }
+  ]
+}
