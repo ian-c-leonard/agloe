@@ -16,7 +16,7 @@ A bed each night ranks highest. The foundation also names rest and staying toget
 
 ## How the command fits them to a TRIP
 
-The holders of a bed each night and of each meal are the PERSONs of the FILE, in its order. Each of these WANTs is one for each day, with its stretch on the clocks of the time zone that the command is given: the clocks by which the PERSONs count their days, where they spend their nights. A WANT for each day needs a DECISION about when the TRIP starts and one about when it ends. Where the FILE lacks either, the command prints none of these WANTs, and says so.
+The holders of a bed each night and of each meal are the PERSONs of the FILE, in its order. Each of these WANTs is one for each day, with its stretch on the clocks of the time zone that the command is given: the clocks by which the PERSONs count their days, where they spend their nights. Where they spend nights far apart in time, the agent keeps one such WANT for each stretch of the trip, with the clocks of that stretch, and names its first and its last day. A WANT for each day needs a DECISION about when the TRIP starts and one about when it ends. Where the FILE lacks either, the command prints none of these WANTs, and says so.
 
 There is one WANT for getting back to each PLACE that a FACT says PERSONs start from, in the FILE's order of PLACEs. It ends the TRIP at that PLACE, and it is a must for each PERSON who starts there, in the FILE's order. Its name is "getting back to" and the PLACE's name. A PERSON who holds a WANT about where the TRIP ends, as a must or a like, already says where they end it, and the command leaves them out. For each PERSON whom it leaves out, and each whom no FACT starts anywhere, the command says so.
 

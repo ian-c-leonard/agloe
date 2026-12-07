@@ -10,6 +10,8 @@ Every traveling PERSON starts with a few WANTs for basic needs ([foundation C8](
 
 Kai flies from Seattle to Tokyo, spends a week in Tokyo, a night in Hakone and five nights in Kyoto, and flies home. The file has a record for each night at each inn, because a PERSON is in one place at a time: one record for a whole week at the inn would leave Kai nowhere else. Until Kyoto has a bed, the COMPILER says the TRIP works, and nothing tells Kai or the agent that five nights have no bed.
 
+A trip across time zones far apart needs more. Kai goes on from Tokyo to Honolulu: a check-in at 3 pm in Honolulu is 10 am the next day in Tokyo, outside a stretch from 3 pm until 6 am on Tokyo's clocks. A bed each night by Tokyo's clocks counts no night in Honolulu.
+
 One WANT for each night does not work. Any OPTION might SATISFY any night's WANT, so the smallest sets of FACTs multiply: seven OPTIONs and three nights with no bed give 343 sets, such as "the tea ceremony SATISFIES a bed on the 7th".
 
 ## Options considered
@@ -36,11 +38,11 @@ What a plan delivers of the WANT:
 
 ## Decision
 
-The stretch is in the WANT (option 1): Ian does not want "night" in the vocabulary, and a WANT says what its holder means. A WANT for each day is a like, a dislike or at 0 for each holder (option 1): Ian sees a bed each night as a very strong want, not a must. An OPTION counts on the day on which it starts (option 1): the agent sets the stretch, so a PERSON can say what they mean, and a stay that the file writes with a check-in window counts. A plan delivers the mean over the days (option 1): each day without counts the same, and the SCORE says how many there are.
+The stretch is in the WANT (option 1): Ian does not want "night" in the vocabulary, and a WANT says what its holder means. A WANT for each day is a like, a dislike or at 0 for each holder (option 1): Ian sees a bed each night as a very strong want, not a must. An OPTION counts on the day on which it starts (option 1): the agent sets the stretch, so a PERSON can say what they mean, and a stay that the file writes with a check-in window counts. A plan delivers the mean over the days (option 1): each day without counts the same, and the SCORE says how many there are. A WANT for each day can name its first and its last day, as dates on its own clocks: Kai's agent writes a bed each night in Japan from 2 to 9 April by Tokyo's clocks, and another from 10 to 13 April by Honolulu's. As in iCalendar, where a repeating event has a first date and a last one, each stretch of the trip is one WANT with its own dates.
 
 ## Consequences
 
-- A WANT that an OPTION can deliver can name a stretch of each day and a time zone. Its days are the dates whose stretch lies wholly within the TRIP, so a FILE with such a WANT says when the TRIP starts and when it ends.
+- A WANT that an OPTION can deliver can name a stretch of each day and a time zone. Its days are the dates whose stretch lies wholly within the TRIP, so a FILE with such a WANT says when the TRIP starts and when it ends. Where it names its first or its last day, its days are only those from the first and up to the last.
 - The COMPILER does not read a WANT for each day. The OPTIMIZER counts it, and so does the solver's ranking.
 - A choice between two plans can record what a plan delivered of such a WANT as a fraction.
 - A must for each day, a stretch that one OPTION covers by its hours, and a bed shared over a whole stay can each come later, by a decision of their own.

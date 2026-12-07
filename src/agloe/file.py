@@ -276,12 +276,16 @@ class EachDay:
 
     ``starts`` and ``ends`` are the times on the clock at which the stretch starts and ends,
     as seconds after midnight. A stretch that ends no later on the clock than it starts ends
-    on the next day.
+    on the next day. The WANT's days are those whose stretch lies wholly within the TRIP, from
+    ``first`` on and up to ``last`` where it names them.
     """
 
     starts: int
     ends: int
     zone: str
+    # The first and the last of its days, as ``day_of`` numbers them, where the WANT names them.
+    first: int | None = None
+    last: int | None = None
 
 
 @dataclass(frozen=True)
@@ -2107,7 +2111,8 @@ def _days_of(file: File, each: EachDay) -> Days:
     date to the next. So the dates whose stretch starts no earlier than the TRIP starts, and
     ends no later than it ends, follow one another. The first of them is within two days of
     the date on which the TRIP starts, and the last within three days of the date on which
-    it ends.
+    it ends. Of those, the WANT's days are the ones from the first day that it names, and up
+    to the last.
     """
     starts, ends = file.trip_start(), file.trip_end()
     if starts is None or ends is None:
@@ -2136,6 +2141,11 @@ def _days_of(file: File, each: EachDay) -> Days:
         ),
         None,
     )
+    # The days that the WANT names, where it names them, of those that the TRIP holds.
+    if first is not None and each.first is not None:
+        first = max(first, each.first)
+    if last is not None and each.last is not None:
+        last = min(last, each.last)
     if first is None or last is None or last < first:
         return Days(0, 0, {})
     on: dict[str, int] = {}
@@ -3247,9 +3257,25 @@ def load(document: object) -> File:
         stretch = want.get("each_day")
         if stretch is not None:
             zone = stretch["time_zone"]
+            bounds: list[int | None] = []
+            for end in ("first_day", "last_day"):
+                written = cast("dict[str, str]", stretch).get(end)
+                try:
+                    bounds.append(
+                        None if written is None else date.fromisoformat(written).toordinal()
+                    )
+                except ValueError:
+                    problems.append(f"{where}/each_day/{end}: {written} is not a real date")
+                    bounds.append(None)
+            if bounds[0] is not None and bounds[1] is not None and bounds[1] < bounds[0]:
+                problems.append(f"{where}/each_day: the last day is before the first day")
             if is_a_time_zone(zone):
                 each_day = EachDay(
-                    _on_the_clock(stretch["from"]), _on_the_clock(stretch["until"]), zone
+                    _on_the_clock(stretch["from"]),
+                    _on_the_clock(stretch["until"]),
+                    zone,
+                    bounds[0],
+                    bounds[1],
                 )
             else:
                 problems.append(f"{where}: {zone} is not a time zone in the time-zone database")

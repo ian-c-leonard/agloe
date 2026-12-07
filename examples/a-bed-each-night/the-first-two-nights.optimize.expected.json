@@ -1,0 +1,128 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "shortfall": "0",
+    "keeps": [],
+    "spends": [],
+    "rival": null,
+    "scores": [
+      {
+        "person": "jo",
+        "score": "50"
+      }
+    ],
+    "total": "50",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [
+      {
+        "person": "jo",
+        "want": "bed",
+        "days": [
+          "2027-05-15"
+        ],
+        "rise": "50"
+      }
+    ],
+    "best": "50",
+    "unknowns": [
+      {
+        "option": "night-boat",
+        "want": "bed",
+        "degree": 10,
+        "rise": "50"
+      }
+    ],
+    "questions": [
+      {
+        "kind": "satisfies",
+        "change": "50",
+        "option": "night-boat",
+        "want": "bed",
+        "degree": 10
+      },
+      {
+        "kind": "days",
+        "person": "jo",
+        "change": "50",
+        "want": "bed",
+        "days": [
+          "2027-05-15"
+        ]
+      }
+    ],
+    "far_behind": [],
+    "next": [
+      {
+        "plan": [],
+        "keeps": [],
+        "spends": [],
+        "shortfall": "50",
+        "scores": [
+          {
+            "person": "jo",
+            "score": "0"
+          }
+        ],
+        "total": "0",
+        "far_behind": []
+      }
+    ],
+    "raising_the_lowest": [],
+    "unranked": [],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "inn-friday",
+        "persons": [
+          "jo"
+        ],
+        "start": "2027-05-14T15:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T00:00:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "inn-when",
+      "inn-length",
+      "inn-arrival",
+      "inn-is-booked-by-phone",
+      "inn-has-a-bed",
+      "trip-start",
+      "trip-end"
+    ],
+    "robust": true,
+    "ways_left": {
+      "wants": [
+        {
+          "want": "bed",
+          "options": [
+            "inn-friday"
+          ],
+          "might": [
+            "night-boat"
+          ],
+          "complete": null
+        }
+      ],
+      "travel": [
+        {
+          "origin": "city",
+          "destination": "island",
+          "options": [
+            "night-boat"
+          ],
+          "ways": [],
+          "complete": []
+        }
+      ],
+      "rights": []
+    }
+  }
+}

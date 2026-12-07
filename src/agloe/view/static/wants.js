@@ -14,6 +14,7 @@
 
 import { amountOf } from "./money.js";
 import { listed, marksBy } from "./named.js";
+import { dateName } from "./times.js";
 import { whoIsIn } from "./who.js";
 
 /**
@@ -85,9 +86,11 @@ function holdsOf(want, name, place, called) {
   const said = [];
   if (want.each_day !== null) {
     // A stretch that ends no later on the clock than it starts ends on the next day.
-    const { from, until, time_zone: zone } = want.each_day;
+    const { from, until, time_zone: zone, first_day: first, last_day: last } = want.each_day;
     const next = until <= from ? " the next day" : "";
-    said.push(`For each day: an OPTION counts on the day whose stretch, from ${from} until ${until}${next} by the clocks of ${zone}, holds every start it can take.`);
+    // The days that the WANT names, where it names them, of those within the TRIP.
+    const days = (first === null ? "" : ` from ${dateName(first)}`) + (last === null ? "" : ` up to ${dateName(last)}`);
+    said.push(`For each day${days}: an OPTION counts on the day whose stretch, from ${from} until ${until}${next} by the clocks of ${zone}, holds every start it can take.`);
   }
   if (want.musts.length) said.push(`A must for ${listed(want.musts.map(name))}.`);
   if (want.must_nots.length) said.push(`A must-not for ${listed(want.must_nots.map(name))}.`);

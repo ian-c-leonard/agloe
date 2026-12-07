@@ -479,7 +479,7 @@
     },
     "each_day": {
       "title": "EachDay",
-      "description": "What makes a WANT one for each day: a stretch of each day, by the clocks of `time_zone`, from `from` until `until`. A stretch that ends no later on the clock than it starts ends on the next day: from 15:00 until 06:00 runs past midnight, and from 12:00 until 12:00 is a whole day. The WANT's days are the dates whose stretch lies wholly within the TRIP, so a FILE with such a WANT has a DECISION about when the TRIP starts and one about when it ends. An OPTION counts on a day where every start that it can take lies within that day's stretch. On each day, a plan delivers to a holder the highest DEGREE OF SATISFACTION of an OPTION they take part in that counts on that day, and what it delivers of the WANT is the mean over its days.",
+      "description": "What makes a WANT one for each day: a stretch of each day, by the clocks of `time_zone`, from `from` until `until`. A stretch that ends no later on the clock than it starts ends on the next day: from 15:00 until 06:00 runs past midnight, and from 12:00 until 12:00 is a whole day. The WANT's days are the dates whose stretch lies wholly within the TRIP, so a FILE with such a WANT has a DECISION about when the TRIP starts and one about when it ends. With `first_day` or `last_day`, they are only those dates from the first day on, or up to the last day: a bed each night in Tokyo, and another WANT for the nights in Honolulu, each by its own clocks. An OPTION counts on a day where every start that it can take lies within that day's stretch. On each day, a plan delivers to a holder the highest DEGREE OF SATISFACTION of an OPTION they take part in that counts on that day, and what it delivers of the WANT is the mean over its days.",
       "type": "object",
       "additionalProperties": false,
       "required": ["from", "until", "time_zone"],
@@ -490,8 +490,22 @@
           "description": "The time zone whose clocks give the days and their stretches: a name from the time-zone database, such as Asia/Tokyo.",
           "type": "string",
           "minLength": 1
+        },
+        "first_day": {
+          "description": "The first of the WANT's days, as a date on those clocks: the date on which its stretch starts.",
+          "$ref": "#/$defs/date"
+        },
+        "last_day": {
+          "description": "The last of the WANT's days, as a date on those clocks: the date on which its stretch starts. It is no earlier than the first day.",
+          "$ref": "#/$defs/date"
         }
       }
+    },
+    "date": {
+      "description": "A date, as year, month and day.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "examples": ["2027-04-02"]
     },
     "clock": {
       "description": "A time of day on a clock, in hours and minutes from 00:00 to 23:59.",
