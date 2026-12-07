@@ -423,7 +423,8 @@ def test_the_combinations_of_windows_come_in_the_order_of_the_rule() -> None:
     assert found == [((3, 4), (5, 6)), ((3, 4), (7, 8))]
     assert tried == [((1, 2),), ((3, 4),), ((3, 4), (5, 6)), ((3, 4), (7, 8))]
     # With no OPTION that has windows there is one choice: nothing.
-    assert list(reference.choices_of_windows([], lambda chosen: False)) == [()]
+    none: list[list[tuple[int, int] | None]] = []
+    assert list(reference.choices_of_windows(none, lambda chosen: False)) == [()]
 
 
 def test_leaving_combinations_out_early_changes_no_report(monkeypatch: pytest.MonkeyPatch) -> None:
