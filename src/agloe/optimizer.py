@@ -1008,6 +1008,70 @@ def _unused_id(file: File) -> str:
     return f"supposed-{number}"
 
 
+class Trying:
+    """How the OPTIMIZER tries the plans of a FILE: each choice of PERSONs for each OPTION that
+    honors the LOCKs, each checked by the rules.
+
+    It raises ``TooLarge`` where there are more than ``MOST_PLANS_TO_TRY`` such choices, or
+    where a PERSON can take part in more than ``MOST_OPTIONS_EACH`` OPTIONs: the rules try each
+    order of a PERSON's OPTIONs. ``compiler`` tries fewer choices, each with the solver.
+    """
+
+    def __init__(self, file: File) -> None:
+        self.file = file
+        self.world = worst_case(file)
+        self._known: Routes | None = None
+
+    @property
+    def known(self) -> Routes:
+        """The routes of the worst case, once a plan asks for them."""
+        if self._known is None:
+            self._known = Routes(self.file, self.world)
+        return self._known
+
+    def groups(self) -> list[list[tuple[str, ...]]]:
+        """For each OPTION, in the FILE's order, each group of PERSONs to try in it."""
+        groups = groups_for_each_option(self.file, self.world)
+        if prod(len(each) for each in groups) > MOST_PLANS_TO_TRY:
+            raise TooLarge("this TRIP has too many plans for the OPTIMIZER to try one by one")
+        most = max(
+            (
+                sum(any(person.id in group for group in each) for each in groups)
+                for person in self.file.persons
+            ),
+            default=0,
+        )
+        if most > MOST_OPTIONS_EACH:
+            raise TooLarge(
+                "a PERSON of this TRIP can take part in too many OPTIONs for the OPTIMIZER to"
+                " try its plans one by one"
+            )
+        return groups
+
+    def works(self, file: File, world: World, who: Who) -> bool:
+        """Whether an ITINERARY with these PERSONs in these OPTIONs, and nobody else, works
+        in this world of this FILE."""
+        return works_with(file, world, who, self.known)
+
+    def cheapest(self, file: File, world: World, who: Who, mosts: Mosts) -> Spent | None:
+        """The least amounts that such an ITINERARY spends within these mosts, as
+        ``_cheapest_within`` finds them."""
+        return _cheapest_within(file, world, who, self.known, mosts)
+
+    def report(self, file: File, who: Who, starts: Starts) -> Report:
+        """The COMPILER's report on the plan with these PERSONs in these OPTIONs, starting
+        the OPTIONs it sets at these starts."""
+        return answers.check(
+            file,
+            shown=lambda file, world: first_shown_with(who)(*setting(file, world, starts)),
+            works=lambda file, world: works_with(*setting(file, world, starts), who),
+        )
+
+
+type Tries = Callable[[File], Trying]
+"""How the plans of each FILE are tried: by the rules, or with the solver."""
+
+
 def best_score(file: File, every: Sequence[Plan]) -> Fraction:
     """The best SCORE of these plans: the highest total under the middle weights, to the
     millionth."""
@@ -1015,12 +1079,12 @@ def best_score(file: File, every: Sequence[Plan]) -> Fraction:
     return to_the_millionth(max(total(asked, delivered(file, *plan)) for plan in every))
 
 
-def best_of(file: File) -> Fraction | None:
+def best_of(file: File, tries: Tries = Trying) -> Fraction | None:
     """The best SCORE of the TRIP: the highest total under the middle weights of a plan that
     works in the worst case and holds nothing needless, to the millionth, or None where no
-    plan works."""
-    every = plans_that_work(file)
-    return best_score(file, ranked_plans(file, every)) if every else None
+    plan works. ``tries`` is how plans are tried, as for ``plans_that_work``."""
+    every = plans_that_work(file, tries)
+    return best_score(file, ranked_plans(file, every, tries=tries)) if every else None
 
 
 def taking_part(file: File) -> frozenset[tuple[str, str]]:
@@ -1042,7 +1106,10 @@ def weigh(file: File, options: Sequence[str] | None = None) -> measures.Weighed:
 
 
 def unknowns(
-    file: File, every: Sequence[Plan], ranked: Sequence[Plan] | None = None
+    file: File,
+    every: Sequence[Plan],
+    ranked: Sequence[Plan] | None = None,
+    tries: Tries = Trying,
 ) -> tuple[Unknown | UnknownPrice, ...]:
     """Each FACT that nobody has stated and each price that nobody knows that could raise the
     best SCORE of ``every``, the plans that work, as "What any plan that works could gain"
@@ -1052,21 +1119,25 @@ def unknowns(
     then of ``supposable_prices``. Each plan counts what it delivers with the FACT, as
     ``delivered`` does, and the best SCORE is of those that hold nothing needless with it.
     With a price, the plans are those that work with it and have the same PERSONs in the
-    same OPTIONs as one of ``every``, with what they keep and spend then.
+    same OPTIONs as one of ``every``, with what they keep and spend then. ``tries`` is how
+    plans are tried, as for ``plans_that_work``.
     """
-    ranked = ranked_plans(file, every) if ranked is None else ranked
+    ranked = ranked_plans(file, every, tries=tries) if ranked is None else ranked
     best = best_score(file, ranked)
     found: list[Unknown | UnknownPrice] = []
     for option, want, degree in supposable(file):
         supposed = supposing(file, option, want, degree)
-        rise = best_score(supposed, ranked_plans(file, every, supposed)) - best
+        rise = best_score(supposed, ranked_plans(file, every, supposed, tries)) - best
         if rise > 0:
             found.append(Unknown(option, want, degree, rise))
     whos = {plan[0] for plan in every}
     for record in supposable_prices(file):
         priced = supposing_price(file, record)
-        plans = [plan for plan in plans_that_work(priced) if plan[0] in whos]
-        rise = best_score(priced, ranked_plans(priced, plans)) - best if plans else Fraction(0)
+        plans = [plan for plan in plans_that_work(priced, tries) if plan[0] in whos]
+        if plans:
+            rise = best_score(priced, ranked_plans(priced, plans, tries=tries)) - best
+        else:
+            rise = Fraction(0)
         if rise > 0:
             found.append(UnknownPrice(record, rise))
     # The sort is stable, so ties keep the order of ``supposable`` and ``supposable_prices``.
@@ -1283,69 +1354,53 @@ def most_kept(file: File, kept: Callable[[Keeps], bool]) -> list[Keeps]:
     return sorted(found, key=lambda keeps: _keeps_order(file, keeps))
 
 
-def plans_that_work(file: File) -> list[Plan]:
+def plans_that_work(file: File, tries: Tries = Trying) -> list[Plan]:
     """Every plan that works in the worst case and keeps each like and dislike of a WANT about
     the whole ITINERARY wherever it can, in the order in which "plan order" puts them.
 
-    It tries every choice of PERSONs for every OPTION that honors the LOCKs. Where such a
-    choice works and has OPTIONs whose start a plan sets, each set of starts that
-    ``start_plans`` gives is a plan of its own, and what it keeps and spends is found with
-    those starts. It raises
-    ``TooLarge`` where there are more than ``MOST_PLANS_TO_TRY`` of them, or where a PERSON
-    can take part in more than ``MOST_OPTIONS_EACH`` OPTIONs.
+    It tries each choice of PERSONs for each OPTION that ``tries`` gives: by default every
+    choice that honors the LOCKs. Where such a choice works and has OPTIONs whose start a plan
+    sets, each set of starts that ``start_plans`` gives is a plan of its own, and what it
+    keeps and spends is found with those starts. It raises ``TooLarge`` where there are too
+    many choices, as ``Trying`` says.
     """
-    world = worst_case(file)
-    groups = groups_for_each_option(file, world)
-    if prod(len(each) for each in groups) > MOST_PLANS_TO_TRY:
-        raise TooLarge("this TRIP has too many plans for the OPTIMIZER to try one by one")
-    most = max(
-        (
-            sum(any(person.id in group for group in each) for each in groups)
-            for person in file.persons
-        ),
-        default=0,
-    )
-    if most > MOST_OPTIONS_EACH:
-        raise TooLarge(
-            "a PERSON of this TRIP can take part in too many OPTIONs for the OPTIMIZER to try"
-            " its plans one by one"
-        )
-    known = Routes(file, world)
+    trying = tries(file)
+    world = trying.world
     found: list[Plan] = []
-    for who in product(*groups):
+    for who in product(*trying.groups()):
         options = to_set(file, who)
         if not options:
             found += [
-                (who, keeps, spends, ()) for keeps, spends in _kept_spent(file, world, who, known)
+                (who, keeps, spends, ()) for keeps, spends in _kept_spent(file, world, who, trying)
             ]
             continue
-        if not works_with(file, world, who, known):
+        if not trying.works(file, world, who):
             continue
 
         def works(each: File, who: Who = who, options: Sequence[str] = options) -> bool:
-            return works_with(each, windows_of(each, world, options), who, known)
+            return trying.works(each, windows_of(each, world, options), who)
 
         for starts in start_plans(file, who, works):
             pinned, there = setting(file, world, starts)
             found += [
                 (who, keeps, spends, starts)
-                for keeps, spends in _kept_spent(pinned, there, who, known)
+                for keeps, spends in _kept_spent(pinned, there, who, trying)
             ]
     return sorted(found, key=lambda plan: plan_order(file, *plan))
 
 
-def _kept_spent(file: File, world: World, who: Who, known: Routes) -> list[tuple[Keeps, Spent]]:
+def _kept_spent(file: File, world: World, who: Who, trying: Trying) -> list[tuple[Keeps, Spent]]:
     """What the plans with these PERSONs in these OPTIONs keep and spend in this world, where
     they hold nothing needless, as ``kept_and_spent`` gives it: none where they do not work."""
 
     def kept(keeps: Keeps) -> bool:
-        return works_with(keeping(file, keeps), world, who, known)
+        return trying.works(keeping(file, keeps), world, who)
 
     if not file.spending:
         return [(keeps, ()) for keeps in most_kept(file, kept)]
 
     def cheapest(keeps: Keeps, mosts: Mosts) -> Spent | None:
-        return _cheapest_within(keeping(file, keeps), world, who, known, mosts)
+        return trying.cheapest(keeping(file, keeps), world, who, mosts)
 
     return kept_and_spent(file, kept, cheapest)
 
@@ -1656,7 +1711,10 @@ def _never_lower(holder: Holder, then: Mapping[str, Degree], now: Mapping[str, D
 
 
 def ranked_plans(
-    file: File, every: Sequence[Plan] | None = None, scored: File | None = None
+    file: File,
+    every: Sequence[Plan] | None = None,
+    scored: File | None = None,
+    tries: Tries = Trying,
 ) -> list[Plan]:
     """The plans that the OPTIMIZER ranks: those that work, hold nothing needless and keep
     each like and dislike of a WANT about the whole ITINERARY wherever they can.
@@ -1665,16 +1723,17 @@ def ranked_plans(
     as ``plans_that_work`` gives them, where they are known already. ``scored`` is the FILE
     that says what each plan delivers, where that is not ``file``: ``file`` with a FACT
     supposed. The plans are then those that work without it, and a smaller plan counts only
-    where it is one of them, as "What any plan that works could gain" says.
+    where it is one of them, as "What any plan that works could gain" says. ``tries`` is
+    how plans are tried, as for ``plans_that_work``.
     """
-    every = plans_that_work(file) if every is None else every
+    every = plans_that_work(file, tries) if every is None else every
     scoring = file if scored is None else scored
     asked = holders(scoring)
     delivers = {plan: delivered(scoring, *plan) for plan in every}
     by_who: dict[Who, list[Delivered]] = {}
     for (who, *_), gives in delivers.items():
         by_who.setdefault(who, []).append(gives)
-    at_starts = _AtTheirStarts(file, scoring, set(by_who))
+    at_starts = _AtTheirStarts(file, scoring, set(by_who), tries)
     return [
         plan
         for plan in every
@@ -1700,14 +1759,13 @@ class _AtTheirStarts:
     set other times.
     """
 
-    def __init__(self, file: File, scoring: File, among: Set[Who]) -> None:
+    def __init__(self, file: File, scoring: File, among: Set[Who], tries: Tries) -> None:
         # Whether a smaller plan works, and what it keeps and spends, comes from ``file``, and
         # what it delivers from ``scoring``. Only the PERSONs in OPTIONs of ``among`` count.
-        self.file, self.scoring, self.among = file, scoring, among
+        self.file, self.scoring, self.among, self.tries = file, scoring, among, tries
         self.found: dict[tuple[Who, Starts], list[Delivered]] = {}
-        # The worst case and its routes, once a plan that sets starts asks for them.
-        self.world: World | None = None
-        self.known: Routes | None = None
+        # How plans of the FILE are tried, once a plan that sets starts asks.
+        self.trying: Trying | None = None
 
     def smaller(self, plan: Plan) -> dict[Who, list[Delivered]]:
         """For each plan one smaller than this one, what each of its plans that work at this
@@ -1719,13 +1777,12 @@ class _AtTheirStarts:
         options = set(to_set(self.file, who))
         kept = tuple((option, moment) for option, moment in starts if option in options)
         if (who, kept) not in self.found:
-            if self.world is None or self.known is None:
-                self.world = worst_case(self.file)
-                self.known = Routes(self.file, self.world)
-            pinned, there = setting(self.file, self.world, kept)
+            if self.trying is None:
+                self.trying = self.tries(self.file)
+            pinned, there = setting(self.file, self.trying.world, kept)
             self.found[who, kept] = [
                 delivered(self.scoring, who, keeps, spends, kept)
-                for keeps, spends in _kept_spent(pinned, there, who, self.known)
+                for keeps, spends in _kept_spent(pinned, there, who, self.trying)
             ]
         return self.found[who, kept]
 
@@ -1750,13 +1807,14 @@ def _set_needlessly(
     )
 
 
-def rank(file: File, plans: int = 3) -> Ranked | None:
+def rank(file: File, plans: int = 3, tries: Tries = Trying) -> Ranked | None:
     """The OPTIMIZER's ranking, or None where no plan works in the worst case.
 
-    It gives the plan shown first and the plans ranked next: ``plans`` in all.
+    It gives the plan shown first and the plans ranked next: ``plans`` in all. ``tries`` is
+    how plans are tried, as for ``plans_that_work``.
     """
-    every = plans_that_work(file)
-    ranked = ranked_plans(file, every)
+    every = plans_that_work(file, tries)
+    ranked = ranked_plans(file, every, tries=tries)
     if not ranked:
         return None
     asked = holders(file)
@@ -1772,10 +1830,8 @@ def rank(file: File, plans: int = 3) -> Ranked | None:
     (who, keeps, spends, starts), behind = ranked[best], shortfalls[best]
     # The plan is one of the TRIP's, so its report is on the TRIP alone. Where it sets a
     # start, the TRIP still states the window: the plan's ITINERARY starts then.
-    report = answers.check(
-        spending(keeping(file, keeps), spends).without_variants(),
-        shown=lambda file, world: first_shown_with(who)(*setting(file, world, starts)),
-        works=lambda file, world: works_with(*setting(file, world, starts), who),
+    report = tries(file).report(
+        spending(keeping(file, keeps), spends).without_variants(), who, starts
     )
     # The rival: of the plans that beat it by its worst shortfall, to the millionth, the one
     # with the highest total under the middle weights, and of those the first in plan order.
@@ -1791,7 +1847,7 @@ def rank(file: File, plans: int = 3) -> Ranked | None:
         asked, places[0], [places[at[index]] for index in range(len(ranked))]
     )
     best = best_score(file, ranked)
-    found_out = unknowns(file, every, ranked)
+    found_out = unknowns(file, every, ranked, tries)
     return shown_first(
         file, report, places[0], rival, tuple(places[1:plans]), raised, best, found_out
     )

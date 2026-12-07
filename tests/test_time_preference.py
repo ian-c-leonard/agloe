@@ -414,6 +414,45 @@ def test_a_plan_that_holds_something_needless_sets_no_best_score() -> None:
     assert (found.who, found.starts) == ((BOTH, ("alex",), ()), (("steak", at(19)),))
 
 
+def test_the_solver_tries_only_the_stays_that_could_gain() -> None:
+    # Nine talks before dinner that nobody wants, each of which Alex or Sam could go to: far too
+    # many plans to try one by one. A stay at a talk gains nobody anything, so a plan with one
+    # holds something needless, and the solver tries only the plans without them.
+    def change(file: Document) -> None:
+        stated = "2027-05-06T09:20:00-05:00[America/Chicago]"
+        for number in range(9):
+            talk = f"talk-{number}"
+            file["options"].append({"id": talk, "name": f"Talk {number}", "place": "river-north"})
+            file["facts"] += [
+                {
+                    "id": f"{talk}-time",
+                    "option": talk,
+                    "starts_at": f"2027-05-15T{8 + number:02d}:00:00-05:00[America/Chicago]",
+                    "at": stated,
+                },
+                {"id": f"{talk}-length", "option": talk, "duration": "PT30M", "at": stated},
+                {
+                    "id": f"{talk}-entry",
+                    "option": talk,
+                    "arrive_before_start": "PT0S",
+                    "at": stated,
+                },
+                {"id": f"{talk}-walk-up", "option": talk, "needs_right": False, "at": stated},
+            ]
+
+    file = changed("they-pull-apart", change)
+    with pytest.raises(optimizer.TooLarge):
+        optimizer.rank(file)
+    found = compiler.rank(file)
+    assert found is not None
+    alone = read(TABLE / "they-pull-apart.json")
+    first = optimizer.rank(alone)
+    assert first is not None
+    assert (found.who[:1], found.starts, found.sure) == (first.who, first.starts, first.sure)
+    assert not any(found.who[1:])
+    assert [each.starts for each in found.next] == [each.starts for each in first.next]
+
+
 # Later is better, with no times.
 
 
