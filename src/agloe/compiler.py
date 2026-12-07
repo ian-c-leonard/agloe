@@ -604,7 +604,7 @@ class _Ranking:
         }
         # For each WANT to spend less, how many steps there are from what is too much down to
         # what is fine, and how much money one step is: the most that divides both, what each
-        # BOOKING paid and the price of each OFFER in its currency.
+        # BOOKING paid and the price of each OFFER, each as it counts in the WANT's scope.
         self.steps: dict[str, tuple[int, int]] = {}
         for want in file.spending:
             spends = want.spends
@@ -617,12 +617,12 @@ class _Ranking:
                 if isinstance(fact, Booking)
             ]
             amounts += [
-                fact.price.units
+                reference.price_of(spends, fact) or 0
                 for fact in file.facts
                 if isinstance(fact, Offer)
-                and fact.price is not None
-                and fact.price.currency == spends.currency
             ]
+            if max(amounts) >= 2**62:
+                raise DoesNotFit("the amounts of this TRIP are too large to add up")
             step = gcd(*amounts)
             self.steps[want.id] = ((spends.too_much - spends.fine) // step, step)
         # For each WANT that counts and names its counts, how many steps there are from what
@@ -3717,7 +3717,8 @@ class _Search:
         where the BOOKINGs pass a cap or a most by themselves.
 
         The amounts are whole ten-thousandths, and the largest a FILE can state takes 54 bits.
-        So a sum of many can pass what the solver counts with, and then the TRIP does not fit.
+        A WANT to spend less counts in a finer unit where a rate needs one. So a sum of many can
+        pass what the solver counts with, and then the TRIP does not fit.
         """
         file, world = self.file, self.world
         for key, cap in file.caps.items():

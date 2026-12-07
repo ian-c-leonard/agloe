@@ -585,6 +585,23 @@ class TimeNow(TypedDict):
     source: NotRequired[Source]
 
 
+Rate1 = TypedDict(
+    "Rate1",
+    {
+        "from": Currency,
+        "to": Currency,
+        "worth": str,
+    },
+)
+
+
+class Rate(TypedDict):
+    id: Id
+    rate: Rate1
+    at: Time
+    source: NotRequired[Source]
+
+
 class NeedingARightForAnObject(TypedDict):
     needs_right_for: Id
 
@@ -818,6 +835,7 @@ class File(TypedDict):
         | CompleteRightsNeededForAnObject
         | CompleteRightsForAnObject
         | TimeNow
+        | Rate
         | StartKnownFrom
         | DurationKnownFrom
         | CutoffKnownFrom

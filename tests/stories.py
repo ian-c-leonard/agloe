@@ -390,6 +390,15 @@ def offer(
     return {"id": id or f"{option}-offer", "offer": offered, "at": FOUND}
 
 
+def rate(source: str, into: str, worth: str, id: str | None = None, at: str = FOUND) -> Document:
+    """A FACT: one of the currency ``source`` is worth ``worth`` of ``into``."""
+    return {
+        "id": id or f"{source.lower()}-in-{into.lower()}",
+        "rate": {"from": source, "to": into, "worth": worth},
+        "at": at,
+    }
+
+
 def now(hour: int, minute: int = 0, day: int = 15) -> Document:
     """A FACT that states the time now, on a day of the stories in Chicago."""
     return {"id": "today", "now": at(hour, minute, day), "at": FOUND}

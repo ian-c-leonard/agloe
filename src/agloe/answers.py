@@ -52,6 +52,7 @@ from agloe.file import (
     ObjectStarts,
     Offer,
     Payment,
+    Rate,
     RefusesObject,
     Requires,
     RequiresObject,
@@ -1187,6 +1188,9 @@ def _relied_on(file: File, itinerary: Itinerary, fact: Fact, used: Set[str]) -> 
     if isinstance(fact, KnownFrom):
         # It asks nothing of a plan: it says when something else can be known.
         return False
+    if isinstance(fact, Rate):
+        # No answer turns on a rate: only a WANT to spend less counts by it.
+        return False
     if isinstance(fact, Has | Requires | CompleteRequires):
         return fact.id in used
     if isinstance(fact, ObjectStarts | RequiresObject | RefusesObject | WithObject):
@@ -1549,20 +1553,38 @@ def _settling_what_is_spent(file: File, worst: World, rights: Sequence[Cover]) -
 
     The plan relies on them as on what settles a cap. They are every BOOKING in the scope, in
     the worst case, and what keeps out of the scope a BOOKING, or a place that the plan buys,
-    that costs something in the WANT's currency, or that nobody knows the price of. That is
+    that counts for something in the WANT's scope, or that nobody knows the price of. That is
     the FACT about each of its OPTIONs that it does not SATISFY the WANT that the scope names,
     and the FACT that that WANT's set is COMPLETE, where one of its OPTIONs has no FACT about
-    the WANT. ``rights`` gives the places that the plan buys, as ``_covers`` gives them.
+    the WANT. They are also the rate from each other currency in which something in the scope
+    costs more than nothing. ``rights`` gives the places that the plan buys, as ``_covers``
+    gives them.
     """
     offers = {fact.id: fact for fact in file.facts if isinstance(fact, Offer)}
     bookings = [fact for fact in file.facts if isinstance(fact, Booking)]
     bought = [offers[cover.by] for cover in rights if cover.to_buy and cover.by in offers]
+    rates = [fact for fact in file.facts if isinstance(fact, Rate)]
     found: set[str] = set()
     for want in file.spending_limited:
         spends = want.spends
         if spends is None:
             continue
-        found.update(each.id for each in bookings if in_scope(worst, spends, each.options))
+        booked = [each for each in bookings if in_scope(worst, spends, each.options)]
+        found.update(each.id for each in booked)
+        amounts = [
+            part.money for each in booked for part in each.paid or () if part.money is not None
+        ]
+        amounts += [
+            offer.price
+            for offer in bought
+            if offer.price is not None and in_scope(worst, spends, offer.options)
+        ]
+        currencies = {money.currency for money in amounts if money.amount}
+        found.update(
+            fact.id
+            for fact in rates
+            if fact.into == spends.currency and fact.currency in currencies
+        )
         if spends.on is None:
             continue
         costs = [(each.options, payments(spends, each)) for each in bookings]

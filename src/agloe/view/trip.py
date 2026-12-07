@@ -1206,9 +1206,12 @@ def _objects(file: File, names: Mapping[str, str]) -> list[Trip]:
 
 
 def _spent(units: int, spends: Spends) -> Trip:
-    """An amount of a WANT to spend less, in ten-thousandths, as the report writes it, with its
+    """An amount of a WANT to spend less, in its own unit, as the report writes it, with its
     currency."""
-    return {"amount": reports.amount(units, spends.places), "currency": spends.currency}
+    return {
+        "amount": reports.amount(units, spends.places, spends.shift),
+        "currency": spends.currency,
+    }
 
 
 def _money(money: Money) -> Trip:

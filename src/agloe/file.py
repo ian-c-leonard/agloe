@@ -325,9 +325,14 @@ class Spends:
 
     It adds up, in ``currency``, what the TRIP buys: everything, or with ``on`` what is bought
     for the OPTIONs that might SATISFY that WANT, one that an OPTION can deliver. ``fine`` and
-    ``too_much`` are the PERSON's own amounts in ten-thousandths, the first below the second.
-    Both are None where the PERSONs who like it have said only that less is better: then it
-    weighs nothing, and only breaks ties. It is a like or at 0 for each holder.
+    ``too_much`` are the PERSON's own amounts, the first below the second. Both are None where
+    the PERSONs who like it have said only that less is better: then it weighs nothing, and
+    only breaks ties. It is a like or at 0 for each holder.
+
+    Every amount in its scope is counted in its own unit: a ten-thousandth of ``currency``, over
+    ten to the power of ``shift``. ``rates`` holds, for each other currency into which a FACT
+    states a rate, what one ten-thousandth of it counts for in that unit. A price in another
+    currency counts at that rate, and where there is none, nobody knows what it counts for.
 
     ``most`` is no part of a FILE as it is read. The OPTIMIZER sets it for a plan: an ITINERARY
     of the plan spends no more than that in the WANT's scope, and the way to pay keeps to it as
@@ -342,6 +347,39 @@ class Spends:
     # The most decimal places that ``fine`` and ``too_much`` are written with: a report writes
     # what a plan spends with as many, and more where it needs them.
     places: int = 0
+    rates: tuple[tuple[str, int], ...] = ()
+    shift: int = 0
+
+    def worth(self, money: Money) -> int | None:
+        """What an amount counts for in the scope, in the WANT's own unit. None: it is in
+        another currency, and no FACT states what that is worth in this one. An amount of
+        nothing is nothing in every currency."""
+        if money.currency == self.currency:
+            return money.units * 10**self.shift
+        if not money.amount:
+            return 0
+        rate = dict(self.rates).get(money.currency)
+        return None if rate is None else money.units * rate
+
+    def at_rates(self, rates: Iterable[tuple[str, Decimal]]) -> Spends:
+        """The same WANT, counting a price in each of these currencies at its rate into its
+        own: how many of its currency one of the other is worth. Its unit is as fine as every
+        rate needs, so that each amount it counts is a whole number of it."""
+        stated = list(rates)
+        shift = max((max(0, -int(worth.as_tuple().exponent)) for _, worth in stated), default=0)
+        scale = 10**shift
+        return replace(
+            self,
+            fine=None if self.fine is None else self.fine * scale,
+            too_much=None if self.too_much is None else self.too_much * scale,
+            rates=tuple((currency, int(worth * scale)) for currency, worth in stated),
+            shift=shift,
+        )
+
+    def supposing(self, currency: str) -> Spends:
+        """The same WANT, where a price in this currency, at a rate that nobody knows, turns
+        out as well as it can: it counts for nothing."""
+        return replace(self, rates=(*self.rates, (currency, 0)))
 
 
 @dataclass(frozen=True)
@@ -1210,6 +1248,18 @@ class KnownFrom:
         return replace(self, moves=None if self.at is not None else _moving(self.counted, lengths))
 
 
+@dataclass(frozen=True)
+class Rate:
+    """A FACT: what one of ``currency`` is worth in ``into``, exactly. A WANT to spend less in
+    ``into`` counts a price in ``currency`` at it. It says nothing of the other way, and
+    nothing else converts: no cap and no answer of the COMPILER turns on it."""
+
+    id: str
+    currency: str
+    into: str
+    worth: Decimal
+
+
 type Fact = (
     Start
     | Duration
@@ -1237,6 +1287,7 @@ type Fact = (
     | CompleteRightsFor
     | Now
     | KnownFrom
+    | Rate
 )
 type Decision = Lock | TripStart | TripEnd | Cap
 
@@ -3017,6 +3068,8 @@ def _about(fact: object, moment: Callable[[str], int | None]) -> tuple[object, .
         return None
     if "now" in said:
         return ("now",)
+    if "rate" in said:
+        return ("rate", said["rate"]["from"], said["rate"]["to"])
     if "has" in said:
         return ("has", said["person"], said["capability"])
     if "object" in said:
@@ -4215,6 +4268,15 @@ def load(document: object) -> File:
         if "now" in fact:
             facts.append(Now(fact["id"], when(where, fact["now"], of_the_trip=False) or 0))
             continue
+        if "rate" in fact:
+            rate = fact["rate"]
+            worth = Decimal(rate["worth"])
+            if rate["from"] == rate["to"]:
+                problems.append(f"{where}: a rate is from one currency into another")
+            if not worth:
+                problems.append(f"{where}: one {rate['from']} is worth more than nothing")
+            facts.append(Rate(fact["id"], rate["from"], rate["to"], worth))
+            continue
         if "offer" in fact:
             sold = tuple(fact["offer"]["options"])
             for option in sold:
@@ -4438,6 +4500,21 @@ def load(document: object) -> File:
     ]
     facts = [fact for fact in facts if fact.id not in about_replaced]
     wants = [want for want in wants if want.id not in set_aside]
+    # A WANT to spend less counts a price in another currency at the rate into its own that a
+    # FACT states.
+    wants = [
+        want
+        if want.spends is None
+        else replace(
+            want,
+            spends=want.spends.at_rates(
+                (fact.currency, fact.worth)
+                for fact in facts
+                if isinstance(fact, Rate) and fact.into == want.spends.currency
+            ),
+        )
+        for want in wants
+    ]
     # An OPTION ends at its start plus its duration. So a fixed end stands in for one of
     # the two: the FILE states a fixed start with it, or an exact duration, and not both.
     for where, end, real in fixed_ends:
