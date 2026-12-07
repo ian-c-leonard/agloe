@@ -16,7 +16,7 @@ Agloe grows in releases, each built on one that already works. Before 1.0, anyth
 
 - The OPTIMIZER: ranking FEASIBLE ITINERARIES by SCORE, with each PERSON's SCORE shown beside the total.
 - Comparing VARIANTs side by side, fairness reporting, and repair when the agreed ITINERARY stops working.
-- WANTs that measure an amount of the whole ITINERARY, in the PERSON's own amounts for what is fine and what is too much, starting with spending less: on the whole TRIP, or on what might SATISFY one WANT, such as the flight home.
+- WANTs that measure an amount of the whole ITINERARY, in the PERSON's own amounts for what is fine and what is too much, starting with spending less: on the whole TRIP, or on what might SATISFY one WANT, such as the flight home. How many OPTIONs SATISFY a WANT, more or fewer, and less time in them, such as less driving, take the same shape.
 - Starter WANTs for basic needs, such as a bed each night, which an agent adds to a FILE where they fit, and the OPTIMIZER counts.
 - Measures that an agent can plan by, each standing alone: in every report, the ways left and whether the FILE says that those are all, and what a place of an OFFER costs to take back; on demand, what a PIN rules out and what hangs on the ways. A first skill turns them into one method of planning, which an agent reads: keep every choice open, and lock only when a date or scarcity forces it.
 
