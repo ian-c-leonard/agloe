@@ -94,6 +94,11 @@ def fit(file: File, zone: str) -> Fitted:
             f"{_listed([each.name for each in DAILY])} count the days of the TRIP: they need a"
             " DECISION about when the TRIP starts and one about when it ends"
         )
+    elif file.trip_not_known():
+        not_yet.append(
+            f"{_listed([each.name for each in DAILY])} count the days of the TRIP: they need to"
+            " know when it starts and when it ends, and nobody knows that yet"
+        )
     elif persons:
         for daily in DAILY:
             if daily.id in had:

@@ -102,6 +102,7 @@ from agloe.file import (
     Spends,
     Start,
     TimeOfDay,
+    TripEnd,
     TripStart,
     Unwritable,
     comes_twice,
@@ -122,6 +123,8 @@ _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _OFFSET = re.compile(r"UTC[+-][0-9]{1,2}(:[0-9]{2}(:[0-9]{2})?)?")
 _NONE = type(None)
 _NAMED: _Shape = {"id": str, "name": str}
+# A DECISION about when the TRIP starts or ends whose time nobody knows yet, in words.
+_NOT_KNOWN: _Shape = {"record": str, "ends": bool, "says": str}
 _TRIP: _Shape = {
     "zone": str,
     "persons": list,
@@ -132,6 +135,7 @@ _TRIP: _Shape = {
     "until": (str, _NONE),
     "starts": (dict, _NONE),
     "ends": (dict, _NONE),
+    "trip_not_known": list,
     "steps": list,
     "wants": list,
     "replaced_wants": list,
@@ -460,7 +464,9 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
     locked: dict[str, set[str]] = {}
     for lock in file.locks:
         locked.setdefault(lock.option, set()).update(lock.persons)
-    starts, ends = file.trip_start(), file.trip_end()
+    # When the TRIP starts and ends, where the FILE says so and the time is known.
+    starts, ends = file.trip_opens(), file.trip_closes()
+    starts_by, ends_by = file.trip_start(), file.trip_end()
     # The FACTs and DECISIONs that name each OPTION or WAY, in the FILE's order.
     about: dict[str, list[str]] = {}
     for record in (*file.facts_read, *file.decisions):
@@ -478,7 +484,7 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
         for moment in (step.start, step.end, step.latest)
         if moment is not None
     ]
-    times += [bound.at for bound in (starts, ends) if bound is not None]
+    times += [bound for bound in (starts, ends) if bound is not None]
     # The time that the FILE gives for an OPTION is sent too, whether or not it is a step:
     # the start that it states or that follows from a fixed end, and that end.
     stated = {option.id: file.start_given(option.id) for option in file.options}
@@ -503,14 +509,14 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
         for start, end, _ in drawn
         for moment in _first_and_last(start, end)
     ]
-    held += [] if starts is None else [starts.at]
+    held += [] if starts is None else [starts]
     # A TRIP that takes any time ends as its last moment does. One that ends as a day starts
     # does not reach that day. Where the FILE says when the TRIP starts, that says whether it
     # takes any time. Where it does not, anything before its end does.
     closes = ends is not None and (
-        any(moment < ends.at for moment in held) if starts is None else ends.at > starts.at
+        any(moment < ends for moment in held) if starts is None else ends > starts
     )
-    held += [] if ends is None else [ends.at - 1 if closes else ends.at]
+    held += [] if ends is None else [ends - 1 if closes else ends]
     try:
         days, until = _days(file, held)
         # Each time gives its offset where the report's do, where these are not at one, and
@@ -549,11 +555,21 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
             ],
             "until": None if until is None else until.isoformat(),
             "starts": None
-            if starts is None
-            else {**_bound(file, starts.at, days, False, offsets), "record": starts.id},
+            if starts is None or starts_by is None
+            else {**_bound(file, starts, days, False, offsets), "record": starts_by.id},
             "ends": None
-            if ends is None
-            else {**_bound(file, ends.at, days, closes, offsets), "record": ends.id},
+            if ends is None or ends_by is None
+            else {**_bound(file, ends, days, closes, offsets), "record": ends_by.id},
+            # Each DECISION about when the TRIP starts or ends that counts it from a moment
+            # that nobody knows yet, with what it says, as the report says it.
+            "trip_not_known": [
+                {
+                    "record": each.id,
+                    "ends": isinstance(each, TripEnd),
+                    "says": reports.record_in_words(file, each.id),
+                }
+                for each in file.trip_not_known()
+            ],
             "steps": [
                 {
                     "option": step.option,
@@ -1545,7 +1561,9 @@ def _undone(file: File) -> list[Trip]:
                 "unranked": list(made.unranked),
             }
         else:
-            said["starts" if isinstance(made, TripStart) else "ends"] = clock.moment(made.at)
+            # A time that nobody knows yet is no time of the TRIP either.
+            moment = None if made.at is None else clock.moment(made.at)
+            said["starts" if isinstance(made, TripStart) else "ends"] = moment
         undone.append({"decision": made.id, "by": each.by.id, "why": each.by.why, **said})
     return undone
 
@@ -1611,6 +1629,7 @@ def holds(trip: object) -> bool:
         and _are_where_persons_start_from(sent["starts_from"], persons, places)
         and _is_travel_listed_in_full(sent["complete_travel"], places)
         and all(_is_a_bound(sent[which], days) for which in ("starts", "ends"))
+        and all(_fits(each, _NOT_KNOWN) for each in cast("list[object]", sent["trip_not_known"]))
         and all(
             _is_a_step(step, persons, places, days, planned, until is not None) for step in steps
         )

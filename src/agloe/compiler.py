@@ -1625,15 +1625,15 @@ def _with_the_ways_that_can_start(file: File, world: World) -> World:
     """
     if world.unlisted is not None and not world.unlisted:
         return world
-    opens, closes = file.trip_start(), file.trip_end()
+    opens, closes = file.trip_opens(), file.trip_closes()
     if opens is None or closes is None:
         return world
     whole = any(
         isinstance(fact, Complete)
         and fact.origin is None
         and fact.destination is None
-        and fact.earliest <= opens.at
-        and closes.at <= fact.latest
+        and fact.earliest <= opens
+        and closes <= fact.latest
         for fact in file.facts
     )
     return replace(world, unlisted=frozenset()) if whole else world
@@ -2296,7 +2296,11 @@ class _Search:
         model, options, terms, world = self.model, self.file.options, self.terms, self.world
         fixed = [each.fixed_start for each in terms if each.fixed_start is not None]
         spans = [moment for fact in self.facts for moment in (fact.earliest - 1, fact.latest + 1)]
-        spans += [bound.at for bound in (self.file.trip_start(), self.file.trip_end()) if bound]
+        spans += [
+            bound
+            for bound in (self.file.trip_opens(), self.file.trip_closes())
+            if bound is not None
+        ]
         # A time of a window counts like a fixed time: a start can be held to it.
         spans += [
             moment
@@ -2855,8 +2859,7 @@ class _Search:
         """
         model, world, options = self.model, self.world, self.file.options
         fixed = [each.fixed_start for each in self.terms]
-        trip_starts = self.file.trip_start()
-        opens = None if trip_starts is None else trip_starts.at
+        opens = self.file.trip_opens()
 
         def there_by(
             before: int, after: int, origin: str, takes_first: int, when: list[cp_model.LiteralT]
@@ -4155,11 +4158,11 @@ class _Search:
             self._days[index] = [(at, self.used[index])]
             return self._days[index]
         first, last = self.zero + self.earliest, self.zero + self.latest
-        starts, ends = file.trip_start(), file.trip_end()
+        starts, ends = file.trip_opens(), file.trip_closes()
         if starts is not None:
-            first = max(first, starts.at)
+            first = max(first, starts)
         if ends is not None:
-            last = min(last, ends.at)
+            last = min(last, ends)
         # No day lasts longer than ``_LONGEST_DAY``, so this stretch is cut too often.
         if (last - first) // _LONGEST_DAY > _MOST_DAYS + 1:
             raise DoesNotFit("the times this TRIP can reach are on too many days")
@@ -4390,11 +4393,11 @@ class _Search:
                 earliest = min(low for low, _ in held if low is not None)
             if held and all(high is not None for _, high in held):
                 latest = max(high for _, high in held if high is not None)
-        opens, closes = self.file.trip_start(), self.file.trip_end()
+        opens, closes = self.file.trip_opens(), self.file.trip_closes()
         if opens is not None:
-            earliest = opens.at if earliest is None else max(earliest, opens.at)
+            earliest = opens if earliest is None else max(earliest, opens)
         if closes is not None and lasts is not None:
-            ends = closes.at - lasts
+            ends = closes - lasts
             latest = ends if latest is None else min(latest, ends)
         return (
             None if earliest is None else earliest - self.zero,
@@ -4630,15 +4633,15 @@ class _Search:
         17 s each with a condition for each WAY, and all 56 calls 267 s instead of 294 s.
         """
         model, file = self.model, self.file
-        opens, closes = file.trip_start(), file.trip_end()
+        opens, closes = file.trip_opens(), file.trip_closes()
         for place, (way, origin, destination) in enumerate(route):
             lasts = self.way_lasts[way]
             earliest, latest = self.earliest, self.latest
             if opens is not None:
-                earliest = max(earliest, opens.at - self.zero)
+                earliest = max(earliest, opens - self.zero)
             if closes is not None and lasts is not None:
-                latest = min(latest, closes.at - self.zero - lasts)
-            if (closes is not None and lasts is None) or earliest > latest:
+                latest = min(latest, closes - self.zero - lasts)
+            if self.world.outside or (closes is not None and lasts is None) or earliest > latest:
                 # It is never over in time, or no time in the TRIP fits it.
                 model.add_bool_or([chosen.negated()])
                 earliest, latest = self.earliest, self.latest
@@ -4769,14 +4772,18 @@ class _Search:
         in time, so it cannot happen where the TRIP has an end.
         """
         model, file = self.model, self.file
-        opens, closes = file.trip_start(), file.trip_end()
+        opens, closes = file.trip_opens(), file.trip_closes()
+        if self.world.outside:
+            # Nothing is within the TRIP: nobody knows when it starts or ends.
+            model.add_bool_or([happens.negated()])
+            return
         if opens is not None:
-            _when(model.add(begins >= opens.at - self.zero), happens)
+            _when(model.add(begins >= opens - self.zero), happens)
         if closes is not None:
             if lasts is None:
                 model.add_bool_or([happens.negated()])
             else:
-                _when(model.add(begins + lasts <= closes.at - self.zero), happens)
+                _when(model.add(begins + lasts <= closes - self.zero), happens)
 
     def _routes(self, here: str, there: str, last: bool = False) -> list[reference.Route]:
         """The routes from one PLACE to another worth choosing between, worked out once.

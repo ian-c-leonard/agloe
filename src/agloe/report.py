@@ -377,6 +377,14 @@ def as_json(file: File, report: Report) -> dict[str, object]:
             {"fact": each.fact.id, "waits": [_counted_as_json(counted) for counted in each.waits]}
             for each in file.untimed
         ]
+    if file.trip_not_known():
+        # The DECISIONs about when the TRIP starts and ends that count it from a moment that
+        # nobody knows yet, each with how it counts it.
+        out["trip_not_known"] = [
+            {"decision": each.id, "waits": _counted_as_json(each.counted)}
+            for each in file.trip_not_known()
+            if each.counted is not None
+        ]
     if file.outranked:
         # The FACTs that the report reads the FILE without, in the FILE's order.
         out["outranked"] = [{"fact": each.fact.id, "by": each.by} for each in file.outranked]
@@ -1062,7 +1070,7 @@ def _times_stated(file: File, records: tuple[str, ...]) -> list[int]:
         if isinstance(found, Start):
             times += found.times()
         elif isinstance(found, (End, TripStart, TripEnd)):
-            times += [found.at]
+            times += [] if found.at is None else [found.at]
         elif isinstance(found, Complete):
             times += [found.earliest, found.latest]
         elif isinstance(found, Offer):
@@ -1338,6 +1346,7 @@ def as_text(file: File, report: Report) -> str:
     lines += _offer_terms_in_words(file, clock)
     lines += _variants_in_words(file, report)
     lines += _untimed_in_words(file, clock)
+    lines += _trip_not_known_in_words(file, clock)
     lines += _replaced_in_words(file, clock)
     lines += _restated_in_words(file, clock)
     lines += _outranked_in_words(file, clock)
@@ -1622,6 +1631,12 @@ def _held(file: File, entry: Held) -> str:
     return f"it is {kinds.get(entry.degree, 'a dislike')}"
 
 
+def record_in_words(file: File, record: str) -> str:
+    """What a FACT, WANT or DECISION says, in the words of a report, with each time on the
+    clocks of the TRIP."""
+    return _record(file, Clock(file.zone, True), record)
+
+
 def untimed_in_words(file: File, untimed: Untimed) -> str:
     """What a FACT says that counts a time from a moment that nobody knows yet, in words: the
     words of a report, with each time that is known on the clocks of the TRIP."""
@@ -1641,6 +1656,23 @@ def _untimed_in_words(file: File, clock: Clock) -> list[str]:
     lines = ["", f"{heading}. This report reads the FILE without them:"]
     for each in file.untimed:
         lines.append(f"  {each.fact.id}: {_record(file, clock, each.fact.id)}.")
+    return lines
+
+
+def _trip_not_known_in_words(file: File, clock: Clock) -> list[str]:
+    """The DECISIONs about when the TRIP starts and ends that count it from a moment that the
+    FILE does not fix, after the FACTs that do. Nobody knows that time yet: in the worst case
+    nothing is within the TRIP, and in the best case nothing limits it.
+
+    Each has a line: what it says, with how it counts the time and what that waits for. A
+    FILE with no such DECISION gets nothing.
+    """
+    if not file.trip_not_known():
+        return []
+    heading = "When the TRIP starts or ends, where nobody knows it yet"
+    lines = ["", f"{heading}. In the worst case, nothing is within the TRIP:"]
+    for each in file.trip_not_known():
+        lines.append(f"  {each.id}: {_record(file, clock, each.id)}.")
     return lines
 
 
@@ -2198,7 +2230,7 @@ def _deadline_at(file: File, clock: Clock, found: Deadline, booking: Booking) ->
     return as_stated(file, clock, found.at, found.counted, booking)
 
 
-type _Timed = Booking | Offer | KnownFrom | Start | End | Complete
+type _Timed = Booking | Offer | KnownFrom | Start | End | Complete | TripStart | TripEnd
 """A record with a time that the FILE can count from another moment."""
 
 
@@ -3204,6 +3236,10 @@ def _wanted(file: File, needed: Missing, alone: bool) -> str:
     a name from the FILE.
     """
     unknown, limit = needed.unknown, needed.at_most
+    if unknown.what == "trip start":
+        return _OwnWords("the TRIP starts early enough")
+    if unknown.what == "trip end":
+        return _OwnWords("the TRIP ends late enough")
     if unknown.what == "start":
         return f"{_name(file, unknown.option)} can start at any time"
     if unknown.what == "satisfies":
@@ -3398,10 +3434,9 @@ def _record(file: File, clock: Clock, record: str) -> str:
         )
         by = _people(file, (found.by,))
         return f"{by} decides at {clock.moment(found.at)} to go ahead without {about}"
-    if isinstance(found, TripStart):
-        return f"the TRIP starts at {clock.moment(found.at)}"
-    if isinstance(found, TripEnd):
-        return f"the TRIP ends at {clock.moment(found.at)}"
+    if isinstance(found, TripStart | TripEnd):
+        does = "starts" if isinstance(found, TripStart) else "ends"
+        return f"the TRIP {does} {_at_stated(file, clock, found.at, found.counted, found)}"
     if isinstance(found, CompleteFor):
         which = [
             _name(file, fact.option, "and")

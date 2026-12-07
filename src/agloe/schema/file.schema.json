@@ -1499,7 +1499,7 @@
       "required": ["id", "trip_starts_at", "by", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "trip_starts_at": { "$ref": "#/$defs/time" },
+        "trip_starts_at": { "description": "A time, or a length of time before or after the start or the end of an OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "by": { "$ref": "#/$defs/id" },
         "at": { "$ref": "#/$defs/time" }
       }
@@ -1512,7 +1512,7 @@
       "required": ["id", "trip_ends_at", "by", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "trip_ends_at": { "$ref": "#/$defs/time" },
+        "trip_ends_at": { "description": "A time, or a length of time before or after the start or the end of an OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "by": { "$ref": "#/$defs/id" },
         "at": { "$ref": "#/$defs/time" }
       }
