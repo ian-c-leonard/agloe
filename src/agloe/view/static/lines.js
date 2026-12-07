@@ -21,8 +21,9 @@
 //
 // Last in a report comes the list of the DECISIONs that are undone, before it the list of the
 // FACTs that a FACT found out later outranks, before that the list of the DEGREEs OF WANT that
-// one stated later outranks, and before that the list of the WANTs that another replaces, each
-// with what is about it alone. The report reads the FILE without them, so everything before the
+// one stated later outranks, before that the list of the WANTs that another replaces, each
+// with what is about it alone, and before that the list of the FACTs that count a time from a
+// moment that nobody knows yet. The report reads the FILE without them, so everything before the
 // lists is as in the report of a FILE that never had them. Each list is read by itself, and
 // nothing else is looked for in the WANTs, the FACTs and the DEGREEs OF WANT of those lists.
 //
@@ -168,6 +169,9 @@ const OUTRANKED = /^FACTs that a FACT found out later outranks\. This report rea
 /** The line above the WANTs that another replaces. */
 const REPLACED = /^WANTs that another replaces\. This report reads the FILE without them, and without what is about them alone \(times in .+, each with its offset from UTC\):$/;
 
+/** The line above the FACTs that count a time from a moment that nobody knows yet. */
+const UNTIMED = /^FACTs that count a time from a moment that nobody knows yet\. This report reads the FILE without them:$/;
+
 /** The line above the DEGREEs OF WANT that one stated later outranks. */
 const RESTATED = /^DEGREEs OF WANT that one stated later outranks\. This report reads the FILE without them \(times in .+, each with its offset from UTC\):$/;
 
@@ -185,12 +189,12 @@ const listFrom = (texts, end, heading) => {
 };
 
 /**
- * Where the lists start that a report reads the FILE without: the WANTs that another replaces,
- * the DEGREEs OF WANT and the FACTs that are outranked, and the DECISIONs that are undone, in
- * that order, each where the report has it. Where it has none of them, how many lines there
- * are.
+ * Where the lists start that a report reads the FILE without: the FACTs that count a time from
+ * a moment that nobody knows yet, the WANTs that another replaces, the DEGREEs OF WANT and the
+ * FACTs that are outranked, and the DECISIONs that are undone, in that order, each where the
+ * report has it. Where it has none of them, how many lines there are.
  */
-const apartFrom = (texts) => [OUTRANKED, RESTATED, REPLACED].reduce((end, heading) => listFrom(texts, end, heading), undoneFrom(texts));
+const apartFrom = (texts) => [OUTRANKED, RESTATED, REPLACED, UNTIMED].reduce((end, heading) => listFrom(texts, end, heading), undoneFrom(texts));
 
 /**
  * How the heading over each list of the ways left reads, in the order in which a report gives
@@ -339,8 +343,9 @@ function partsIn(found, inLists) {
  * of `rights` to its OPTION, as the page names it, and a line of `offer_terms` to its OFFER,
  * `offer:ID`.
  *
- * The lines of the WANTs that another replaces, and of the DEGREEs OF WANT and the FACTs that
- * are outranked, come after the ways left, each list under its heading, and are tied to nothing.
+ * The lines of the FACTs that count a time from a moment that nobody knows yet, of the WANTs
+ * that another replaces, and of the DEGREEs OF WANT and the FACTs that are outranked, come after
+ * the ways left, each list under its heading, and are tied to nothing.
  *
  * The lines of the DECISIONs that are undone are the last of a report, under their heading.
  * Each is tied to what its DECISION was about: a LOCK to its OPTION, as the page names it, and
@@ -760,8 +765,9 @@ function before(all, report, trip) {
  * in. `whole` says that every line which looks like a warning is tied to its step. Where it
  * is false, the warnings here are not all of them.
  *
- * The lists of the WANTs that another replaces, of the DEGREEs OF WANT and the FACTs that are
- * outranked, and of the DECISIONs that are undone, are no part of any of this: the report reads the FILE without them, and says of a
+ * The lists of the FACTs that count a time from a moment that nobody knows yet, of the WANTs
+ * that another replaces, of the DEGREEs OF WANT and the FACTs that are outranked, and of the
+ * DECISIONs that are undone, are no part of any of this: the report reads the FILE without them, and says of a
  * plan, a case or a conflict what it would say without them. Nor are the ways left, which are
  * about no plan, no case and no conflict.
  */

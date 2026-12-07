@@ -537,7 +537,15 @@ def test_every_example_shows_its_options_in_the_words_of_the_report() -> None:
                 lengths += 1
                 assert f": {called} t{option['takes'][1:-1]}" in words, name
             early = option["arrive"]
-            if early != UNSAID and f" before {called} starts" in words:
+            # A line about how early to be there, and no other line that counts a time from
+            # the start of the OPTION.
+            about = (": people must be at ", ": nobody has to be at ")
+            said = [
+                line
+                for line in words.splitlines()
+                if f" before {called} starts" in line and any(each in line for each in about)
+            ]
+            if early != UNSAID and said:
                 margins += 1
                 if early.startswith("People must be there "):
                     span = early[len("People must be there ") : -len(" before it starts.")]

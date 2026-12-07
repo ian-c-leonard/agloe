@@ -606,7 +606,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "starts_at": { "$ref": "#/$defs/time" },
+        "starts_at": { "description": "A time, or a length of time before or after the start or the end of another OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "at": { "$ref": "#/$defs/time" },
         "source": { "$ref": "#/$defs/source" }
       }
@@ -620,7 +620,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "option": { "$ref": "#/$defs/id" },
-        "ends_at": { "$ref": "#/$defs/time" },
+        "ends_at": { "description": "A time, or a length of time before or after the start or the end of another OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "at": { "$ref": "#/$defs/time" },
         "source": { "$ref": "#/$defs/source" }
       }
@@ -664,9 +664,9 @@
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
-        "earliest_start": { "$ref": "#/$defs/time" },
-        "latest_start": { "$ref": "#/$defs/time" },
-        "latest_end": { "$ref": "#/$defs/time" }
+        "earliest_start": { "description": "A time, or a length of time before or after the start or the end of another OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
+        "latest_start": { "description": "A time, or a length of time before or after the start or the end of another OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
+        "latest_end": { "description": "A time, or a length of time before or after the start or the end of another OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] }
       }
     },
     "exact_duration": {
@@ -817,8 +817,8 @@
               "additionalProperties": false,
               "required": ["earliest", "latest"],
               "properties": {
-                "earliest": { "$ref": "#/$defs/time" },
-                "latest": { "$ref": "#/$defs/time" }
+                "earliest": { "description": "A time, or a length of time before or after the start or the end of an OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
+                "latest": { "description": "A time, or a length of time before or after the start or the end of an OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] }
               }
             }
           }

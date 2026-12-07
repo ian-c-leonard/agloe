@@ -195,7 +195,7 @@ class RangeWithAnEnd(TypedDict):
 class FixedStart(TypedDict):
     id: Id
     option: Id
-    starts_at: Time
+    starts_at: Time | CountedTime
     at: Time
     source: NotRequired[Source]
 
@@ -203,7 +203,7 @@ class FixedStart(TypedDict):
 class FixedEnd(TypedDict):
     id: Id
     option: Id
-    ends_at: Time
+    ends_at: Time | CountedTime
     at: Time
     source: NotRequired[Source]
 
@@ -217,9 +217,9 @@ class FreeStart(TypedDict):
 
 
 class Window(TypedDict):
-    earliest_start: NotRequired[Time]
-    latest_start: NotRequired[Time]
-    latest_end: NotRequired[Time]
+    earliest_start: NotRequired[Time | CountedTime]
+    latest_start: NotRequired[Time | CountedTime]
+    latest_end: NotRequired[Time | CountedTime]
 
 
 class ExactDuration(TypedDict):
@@ -295,8 +295,8 @@ class CutoffKnownFrom(TypedDict):
 
 
 class Span(TypedDict):
-    earliest: Time
-    latest: Time
+    earliest: Time | CountedTime
+    latest: Time | CountedTime
 
 
 Ways = TypedDict(

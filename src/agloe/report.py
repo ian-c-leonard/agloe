@@ -87,6 +87,7 @@ from agloe.file import (
     Term,
     TripEnd,
     TripStart,
+    Untimed,
     Want,
     Window,
     WithObject,
@@ -367,6 +368,13 @@ def as_json(file: File, report: Report) -> dict[str, object]:
                 "by": each.by.entry,
             }
             for each in file.restated
+        ]
+    if file.untimed:
+        # The FACTs that count a time from a moment that nobody knows yet, in the FILE's order,
+        # each with how it counts each such time. The report reads the FILE without them.
+        out["untimed"] = [
+            {"fact": each.fact.id, "waits": [_counted_as_json(counted) for counted in each.waits]}
+            for each in file.untimed
         ]
     if file.outranked:
         # The FACTs that the report reads the FILE without, in the FILE's order.
@@ -1295,6 +1303,7 @@ def as_text(file: File, report: Report) -> str:
     lines += _ways_left_in_words(file)
     lines += _offer_terms_in_words(file, clock)
     lines += _variants_in_words(file, report)
+    lines += _untimed_in_words(file, clock)
     lines += _replaced_in_words(file, clock)
     lines += _restated_in_words(file, clock)
     lines += _outranked_in_words(file, clock)
@@ -1577,6 +1586,28 @@ def _held(file: File, entry: Held) -> str:
         return f"{_people(file, (entry.person,))} does not mind it"
     kinds: dict[int | str, str] = {10: "a must", -10: "a must-not", "like": "a like"}
     return f"it is {kinds.get(entry.degree, 'a dislike')}"
+
+
+def untimed_in_words(file: File, untimed: Untimed) -> str:
+    """What a FACT says that counts a time from a moment that nobody knows yet, in words: the
+    words of a report, with each time that is known on the clocks of the TRIP."""
+    return _record(file, Clock(file.zone, True), untimed.fact.id)
+
+
+def _untimed_in_words(file: File, clock: Clock) -> list[str]:
+    """The FACTs that count a time from a moment that the FILE does not fix, after the
+    VARIANTs. Nobody knows such a time yet, so the report reads the FILE without them.
+
+    Each has a line: what it says, with how it counts each time and what that waits for. A
+    FILE with no such FACT gets nothing.
+    """
+    if not file.untimed:
+        return []
+    heading = "FACTs that count a time from a moment that nobody knows yet"
+    lines = ["", f"{heading}. This report reads the FILE without them:"]
+    for each in file.untimed:
+        lines.append(f"  {each.fact.id}: {_record(file, clock, each.fact.id)}.")
+    return lines
 
 
 def _outranked_in_words(file: File, clock: Clock) -> list[str]:
@@ -2131,12 +2162,32 @@ def _deadline_at(file: File, clock: Clock, found: Deadline, booking: Booking) ->
     return as_stated(file, clock, found.at, found.counted, booking)
 
 
+type _Timed = Booking | Offer | KnownFrom | Start | End | Complete
+"""A record with a time that the FILE can count from another moment."""
+
+
+def _at_stated(
+    file: File, clock: Clock, at: int | None, counted: Counted | None, record: _Timed
+) -> str:
+    """A time of a record in words, after a verb: "at 2:30 pm on ...", with how the FILE states
+    it where it counts from another moment, or "30 min after Flight home ends (not known yet,
+    ...)" where nobody knows it yet."""
+    known = counted is None or (at is not None and counted not in _waits(file, record))
+    return f"{'at ' if known else ''}{as_stated(file, clock, at, counted, record)}"
+
+
+def _waits(file: File, record: _Timed) -> tuple[Counted, ...]:
+    """How a FACT that the report reads the FILE without counts each time that nobody knows
+    yet, or nothing for any other record."""
+    return next((each.waits for each in file.untimed if each.fact.id == record.id), ())
+
+
 def as_stated(
     file: File,
     clock: Clock,
     at: int | None,
     counted: Counted | None,
-    record: Booking | Offer | KnownFrom,
+    record: _Timed,
 ) -> str:
     """A time of a record in words: the moment, and how the FILE states it where it counts
     from another moment, or that nobody knows it yet."""
@@ -2155,7 +2206,7 @@ def term_starts(file: File, clock: Clock, term: Term, record: Booking | Offer) -
 
 
 def _counted_time(
-    file: File, clock: Clock, at: int | None, counted: Counted, record: Booking | Offer | KnownFrom
+    file: File, clock: Clock, at: int | None, counted: Counted, record: _Timed
 ) -> str:
     """A time that the FILE states as a length of time before or after another moment.
 
@@ -2168,7 +2219,7 @@ def _counted_time(
             return "when it is bought"
         return f"{_offset_in_words(counted.days, counted.seconds)} after it is bought"
     said, why = counted_in_words(file, counted, record.id)
-    if at is None:
+    if at is None or counted in _waits(file, record):
         return f"{said} (not known yet, since {why})"
     return f"{clock.moment(at)} ({said})"
 
@@ -3225,6 +3276,7 @@ def _record(file: File, clock: Clock, record: str) -> str:
     records = (
         *file.facts,
         *(each.fact for each in file.outranked),
+        *(each.fact for each in file.untimed),
         *file.wants,
         *file.decisions,
         *(each.decision for each in file.undone),
@@ -3258,8 +3310,12 @@ def _record(file: File, clock: Clock, record: str) -> str:
         return asked
     if isinstance(found, Complete):
         places = _names(file.places)
-        first = clock.day(found.earliest)
-        span = f"{clock.moment(found.earliest)} and {clock.time(found.latest, first)}"
+        if found.counted == (None, None):
+            first = clock.day(found.earliest)
+            span = f"{clock.moment(found.earliest)} and {clock.time(found.latest, first)}"
+        else:
+            ends = zip((found.earliest, found.latest), found.counted, strict=True)
+            span = " and ".join(as_stated(file, clock, at, counts, found) for at, counts in ends)
         if found.origin is None and found.destination is None:
             ways = "every way from one PLACE straight to another"
         elif found.origin is None:
@@ -3465,14 +3521,14 @@ def _record(file: File, clock: Clock, record: str) -> str:
         return f"{_people(file, found.persons)} {verb} part in {name}"
     if isinstance(found, Start):
         if found.windows:
-            return _windows(clock, name, found)
-        if found.at is None:
+            return _windows(file, clock, name, found)
+        if found.at is None and found.counted is None:
             return f"{name} can start at any time"
-        return f"{name} starts at {clock.moment(found.at)}"
+        return f"{name} starts {_at_stated(file, clock, found.at, found.counted, found)}"
     if isinstance(found, Duration):
         return f"{name} {_takes(found)}"
     if isinstance(found, End):
-        return f"{name} ends at {clock.moment(found.at)}"
+        return f"{name} ends {_at_stated(file, clock, found.at, found.counted, found)}"
     if isinstance(found, Satisfies):
         if not found.degree:
             return f"{name} does not SATISFY {_want(file, found.want)}"
@@ -3497,21 +3553,29 @@ def _record(file: File, clock: Clock, record: str) -> str:
     return _cutoff(file, name, found)
 
 
-def _windows(clock: Clock, name: str, found: Start) -> str:
-    """A start in a window, in words. Each window gives its day once, with its first time."""
+def _windows(file: File, clock: Clock, name: str, found: Start) -> str:
+    """A start in a window, in words. Each window gives its day once, with its first time. A
+    time that counts from another moment gives its day, and how the FILE states it."""
 
     def window(stated: Window) -> str:
         times = [
-            ("no earlier than", stated.earliest),
-            ("no later than", stated.latest),
-            ("over by", stated.ends_by),
+            ("no earlier than", stated.earliest, stated.counted[0]),
+            ("no later than", stated.latest, stated.counted[1]),
+            ("over by", stated.ends_by, stated.counted[2]),
         ]
-        day = clock.day(next(moment for _, moment in times if moment is not None))
+        plain = [moment for _, moment, counts in times if moment is not None and counts is None]
+        day = clock.day(plain[0]) if plain else None
         said: list[str] = []
-        for words, moment in times:
-            if moment is not None:
-                when = clock.time(moment, day) if said else clock.moment(moment)
+        dated = False  # whether a time that the FILE states itself has given its day
+        for words, moment, counts in times:
+            if counts is not None:
+                said.append(f"{words} {_counted_time(file, clock, moment, counts, found)}")
+            elif moment is not None:
+                when = (
+                    clock.time(moment, day) if dated and day is not None else clock.moment(moment)
+                )
                 said.append(f"{words} {when}")
+                dated = True
         starts = [each for each in said if not each.startswith("over by")]
         parts = [f"starts {' and '.join(starts)}"] if starts else []
         parts += [f"is {each}" for each in said if each.startswith("over by")]

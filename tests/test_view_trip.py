@@ -690,6 +690,7 @@ def test_each_fact_that_the_file_lists_every_way_of_some_travel_is_sent() -> Non
             "to": "denver",
             "earliest": time("2027-05-15T12:00:00"),
             "latest": time("2027-05-15T19:30:00"),
+            "counted": {"earliest": None, "latest": None},
         }
     ]
     # A FACT that leaves both PLACEs out is about travel between any two.
@@ -1400,6 +1401,10 @@ def test_every_option_of_the_file_is_sent_with_what_the_file_says_of_it() -> Non
         # No FACT says when its start, its length or its cutoff can first be known.
         "known_from": {"start": None, "duration": None, "cutoff": None},
         "known_counted": {"start": None, "duration": None, "cutoff": None},
+        "start_counted": None,
+        "windows_counted": [],
+        "end_counted": None,
+        "untimed": [],
         "locked": ["alex", "sam"],
         # The FACTs and DECISIONs of the FILE that are about it, in the FILE's order.
         "records": [
@@ -2285,6 +2290,10 @@ OPTION: dict[str, Any] = {
     "margin": 600,
     "known_from": {"start": None, "duration": None, "cutoff": None},
     "known_counted": {"start": None, "duration": None, "cutoff": None},
+    "start_counted": None,
+    "windows_counted": [],
+    "end_counted": None,
+    "untimed": [],
     "locked": ["alex"],
     "records": ["dinner-time", "lock-dinner"],
 }
@@ -2330,6 +2339,7 @@ TRAVEL: dict[str, Any] = {
     "to": "hotel",
     "earliest": {"at": "2027-05-15T09:00:00", "offset": None},
     "latest": {"at": "2027-05-15T21:00:00", "offset": None},
+    "counted": {"earliest": None, "latest": None},
 }
 
 
