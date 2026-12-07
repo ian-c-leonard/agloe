@@ -161,17 +161,24 @@ class Unknown:
     rise: Fraction
 
 
+type Priced = str | tuple[str, str]
+"""A price that nobody knows: the id of an OFFER that states no price, or of a BOOKING that
+states no payment or a payment with no amount, or a rate that no FACT states, from one
+currency into another."""
+
+
 @dataclass(frozen=True)
 class UnknownPrice:
     """A price that nobody knows, which could raise the best SCORE where it is found out.
 
     ``price_of`` is an OFFER that states no price, or a BOOKING that states no payment or a
-    payment with no amount. ``rise`` is how much the best SCORE could rise where a place of
-    the OFFER costs nothing, or the BOOKING paid nothing, as "What any plan that works could
-    gain" says: the millionth it comes to.
+    payment with no amount, by its id, or a rate from one currency into another that no FACT
+    states. ``rise`` is how much the best SCORE could rise where a place of the OFFER costs
+    nothing, the BOOKING paid nothing, or one of the first currency is worth nothing in the
+    second, as "What any plan that works could gain" says: the millionth it comes to.
     """
 
-    price_of: str
+    price_of: Priced
     rise: Fraction
 
 
@@ -756,14 +763,20 @@ def unknowns(file: File, every: Sequence[Plan]) -> tuple[Unknown | UnknownPrice,
     return tuple(sorted(found, key=lambda each: -each.rise))
 
 
-def supposable_prices(file: File) -> list[str]:
+def supposable_prices(file: File) -> list[Priced]:
     """Each OFFER that states no price and each BOOKING that states no payment or a payment
     with no amount, as "What any plan that works could gain" says, in the FILE's order of
-    FACTs: where somebody likes a WANT to spend less that names its amounts, finding it out
-    could raise the best SCORE."""
-    if not any(want.weighs and want.likes for want in file.spending):
+    FACTs, and then each rate that no FACT states: where somebody likes a WANT to spend less
+    that names its amounts, finding it out could raise the best SCORE.
+
+    A rate is from the currency of a price or a payment of the FILE into the currency of such a
+    WANT, where the price or payment is more than nothing. The rates come in the FILE's order
+    of those WANTs, and for each, of the FACTs that first state an amount in each currency.
+    """
+    weighing = [want.spends for want in file.spending if want.weighs and want.likes]
+    if not weighing:
         return []
-    return [
+    found: list[Priced] = [
         fact.id
         for fact in file.facts
         if (isinstance(fact, Offer) and fact.price is None)
@@ -772,13 +785,38 @@ def supposable_prices(file: File) -> list[str]:
             and (fact.paid is None or any(part.money is None for part in fact.paid))
         )
     ]
+    amounts: list[Money] = []
+    for fact in file.facts:
+        if isinstance(fact, Offer) and fact.price is not None:
+            amounts.append(fact.price)
+        elif isinstance(fact, Booking):
+            amounts += [part.money for part in fact.paid or () if part.money is not None]
+    for spends in weighing:
+        if spends is None:
+            continue
+        for money in amounts:
+            rate = (money.currency, spends.currency)
+            if spends.worth(money) is None and rate not in found:
+                found.append(rate)
+    return found
 
 
-def supposing_price(file: File, record: str) -> File:
-    """The FILE where the price that nobody knows of this OFFER or BOOKING turns out as well as
-    it can, not written in it: a place of the OFFER costs nothing, or each payment of the
-    BOOKING whose amount nobody knows was nothing, and it paid nothing where it states no
-    payment."""
+def supposing_price(file: File, record: Priced) -> File:
+    """The FILE where a price that nobody knows turns out as well as it can, not written in it:
+    a place of the OFFER costs nothing, or each payment of the BOOKING whose amount nobody
+    knows was nothing, and it paid nothing where it states no payment. For a rate, each WANT to
+    spend less in the second currency counts a price in the first for nothing."""
+    if isinstance(record, tuple):
+        source, into = record
+        return replace(
+            file,
+            wants=tuple(
+                replace(want, spends=want.spends.supposing(source))
+                if want.spends is not None and want.spends.currency == into
+                else want
+                for want in file.wants
+            ),
+        )
     currency = next(want.spends.currency for want in file.spending if want.spends is not None)
     facts: list[Fact] = []
     for fact in file.facts:

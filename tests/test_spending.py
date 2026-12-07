@@ -35,6 +35,7 @@ from tests.stories import (
     needs_right,
     offer,
     ranks,
+    rate,
     satisfies,
     starts_at,
     stays,
@@ -157,7 +158,7 @@ def test_a_place_that_several_share_is_bought_once() -> None:
     assert compiler.rank(sharing, 2) == rank(sharing, 2)
 
 
-def test_every_booking_counts_and_a_price_in_another_currency_does_not() -> None:
+def test_every_booking_counts() -> None:
     # Sam has paid 12 dollars for a tour, and can buy a ride for 8 euros or 10 dollars.
     paid = booking("tour", "sam", paid="12.00 USD", budget="money")
     rides = [offer("tour", 1, id="ride-in-euros", price="8.00 EUR"), offer("tour", 1, id="ride")]
@@ -268,7 +269,9 @@ def test_the_plan_shown_relies_on_what_settles_what_it_spends() -> None:
 
 def dollars_or_euros(*decisions: Document) -> File:
     """Sam can pay for the tour in dollars or in euros, and would rather spend little of each:
-    10.00 is fine and 50.00 too much, in either."""
+    10.00 is fine and 50.00 too much, in either. Nobody has said what one currency is worth in
+    the other, so nobody knows what a plan spends in the scope of the currency it does not pay
+    in."""
     fares = [
         offer("tour", 1, id="in-dollars", price="30.00 USD"),
         offer("tour", 1, id="in-euros", price="25.00 EUR"),
@@ -289,32 +292,33 @@ def dollars_or_euros(*decisions: Document) -> File:
 
 def test_a_plan_can_spend_less_in_one_scope_and_more_in_another() -> None:
     file = dollars_or_euros()
-    # Neither plan spends no more than the other in each scope.
+    # Neither plan spends no more than the other in each scope: what nobody knows is more.
     tour = (("sam",),)
-    assert ranked_plans(file) == [(tour, (), (0, 25 * DOLLAR)), (tour, (), (30 * DOLLAR, 0))]
+    assert ranked_plans(file) == [(tour, (), (30 * DOLLAR, None)), (tour, (), (None, 25 * DOLLAR))]
     found = rank(file, 2)
     assert compiler.rank(file, 2) == found
     assert found is not None
-    # Unranked, both WANTs weigh as much: 25 euros deliver 50/8 of 10, and 30 dollars 5.
-    assert found.spent == (0, 25 * DOLLAR)
+    # Unranked, both WANTs weigh as much: 25 euros deliver 50/8 of 10, and 30 dollars 5. Each
+    # plan delivers nothing of the other WANT.
+    assert found.spent == (None, 25 * DOLLAR)
 
 
 def test_a_person_can_choose_between_two_plans_that_differ_only_in_what_they_spend() -> None:
-    # Sam would rather spend few euros than few dollars, and has not said by how much.
-    ranking = ranks("sam", "tour-it", "few-euros", "few-dollars")
+    # Sam would rather spend few dollars than few euros, and has not said by how much.
+    ranking = ranks("sam", "tour-it", "few-dollars", "few-euros")
     file = dollars_or_euros(ranking)
     found = rank(file, 2)
     assert found is not None
     assert compiler.rank(file, 2) == found
     # Both plans have Sam on the tour. Paying in dollars comes first under the middle weights,
-    # and paying in euros is better where few euros weigh much more than few dollars.
-    assert found.spent == (30 * DOLLAR, 0)
+    # and paying in euros is better where few euros weigh nearly as much as few dollars.
+    assert found.spent == (30 * DOLLAR, None)
     assert found.rival is not None
-    assert (found.rival.who, found.rival.spent) == (found.who, (0, 25 * DOLLAR))
+    assert (found.rival.who, found.rival.spent) == (found.who, (None, 25 * DOLLAR))
     first = cast("dict[str, Any]", optimizer_report.as_json(file, found)["first"])
     (question,) = first["rival"]["questions"]
-    dollars = [{"want": "few-dollars", "degree": 5}, {"want": "few-euros", "degree": 10}]
-    euros = [{"want": "few-dollars", "degree": 10}, {"want": "few-euros", "degree": "25/4"}]
+    dollars = [{"want": "few-dollars", "degree": 5}, {"want": "few-euros", "degree": 0}]
+    euros = [{"want": "few-dollars", "degree": 0}, {"want": "few-euros", "degree": "25/4"}]
     assert question == {
         "person": "sam",
         "shown": {"options": ["tour"], "delivers": dollars},
@@ -331,11 +335,11 @@ def test_a_person_can_choose_between_two_plans_that_differ_only_in_what_they_spe
     answered = dollars_or_euros(ranking, answer)
     (choice,) = answered.choices
     assert choice.chose.degree("few-euros") == Fraction(25, 4)
-    assert choice.over.degree("few-euros") == 10
+    assert choice.over.degree("few-euros") == 0
     settled = rank(answered, 2)
     assert settled is not None
     assert compiler.rank(answered, 2) == settled
-    assert (settled.sure, settled.spent, settled.rival) == (True, (0, 25 * DOLLAR), None)
+    assert (settled.sure, settled.spent, settled.rival) == (True, (None, 25 * DOLLAR), None)
 
 
 # -------------------------------- Both OPTIMIZERs agree --------------------------------------
@@ -424,6 +428,11 @@ def a_trip_with_prices(rng: Random) -> File:
         rng.shuffle(held)
         if held and rng.random() < 0.8:
             decisions.append(ranks(person, *held))
+    # What a euro is worth in dollars, and a dollar in euros, where a FACT says.
+    if rng.random() < 0.6:
+        facts.append(rate("EUR", "USD", rng.choice(["1.0842", "1.30", "2"])))
+    if rng.random() < 0.4:
+        facts.append(rate("USD", "EUR", rng.choice(["0.9223", "0.85"])))
     pots = [budget("money", *persons), budget("euros", *persons, holds=["EUR"])]
     options = [stays(id, "dock") for id in ids]
     return trip(
@@ -437,7 +446,7 @@ def test_both_optimizers_rank_plans_by_what_they_spend_alike() -> None:
     What the plan shown first spends is what its ITINERARY spends, with that as the most.
     """
     rng = Random(20261205)
-    ranked = differ = without = priced = 0
+    ranked = differ = without = priced = rated = converted = 0
     for _ in range(120):
         file = a_trip_with_prices(rng)
         try:
@@ -450,6 +459,11 @@ def test_both_optimizers_rank_plans_by_what_they_spend_alike() -> None:
         ranked += 1
         without += bool(found.no_amounts)
         priced += any(isinstance(each, UnknownPrice) for each in found.unknowns)
+        rated += any(
+            isinstance(each, UnknownPrice) and isinstance(each.price_of, tuple)
+            for each in found.unknowns
+        )
+        converted += any(want.spends.rates for want in file.spending if want.spends is not None)
         plans = [(found.who, found.keeps, found.spent), *(each.plan for each in found.next)]
         differ += len({(who, keeps) for who, keeps, _ in plans}) < len(plans)
         limited = spending(keeping(file, found.keeps), found.spent)
@@ -458,8 +472,11 @@ def test_both_optimizers_rank_plans_by_what_they_spend_alike() -> None:
     assert ranked > 50
     assert differ > 0
     assert without > 5
-    # 16 of them could rise where a price that nobody knows is found out.
-    assert priced == 16
+    # Some of them could rise where a price that nobody knows is found out, and some where
+    # a rate that nobody has stated is. Some count a price in another currency at a rate.
+    assert priced > 10
+    assert rated > 5
+    assert converted > 30
 
 
 def test_both_checkers_keep_to_the_most_a_plan_spends_alike() -> None:

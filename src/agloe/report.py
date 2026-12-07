@@ -80,6 +80,7 @@ from agloe.file import (
     Offer,
     Payment,
     Ranking,
+    Rate,
     RefusesObject,
     Requires,
     RequiresObject,
@@ -518,13 +519,14 @@ def _cap_as_json(file: File, row: CapRow) -> dict[str, object]:
     }
 
 
-def amount(units: int, places: int) -> str:
-    """An amount of whole ten-thousandths as text, with at least so many decimal places.
+def amount(units: int, places: int, shift: int = 0) -> str:
+    """An amount of whole ten-thousandths as text, with at least so many decimal places. With
+    ``shift``, the units are ten to the power of it times finer.
 
     It shows more where the amount needs them, so nothing is rounded.
     """
-    whole, rest = divmod(units, 10**4)
-    digits = f"{rest:04d}".rstrip("0")
+    whole, rest = divmod(units, 10 ** (4 + shift))
+    digits = f"{rest:0{4 + shift}d}".rstrip("0")
     return f"{whole}.{digits.ljust(places, '0')}" if digits or places else str(whole)
 
 
@@ -3740,6 +3742,8 @@ def _record(file: File, clock: Clock, record: str) -> str:
         return f"of the OPTIONs in this FILE, only {_listed(which)} {needs} a right for {thing}"
     if isinstance(found, Now):
         return f"the time now is {clock.moment(found.at)}"
+    if isinstance(found, Rate):
+        return f"one {found.currency} is worth {found.worth} {found.into}"
     if isinstance(found, KnownFrom):
         return _known_from(file, clock, found)
     if isinstance(found, Booking):

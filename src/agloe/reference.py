@@ -2186,23 +2186,24 @@ def in_scope(world: World, spends: Spends, options: Iterable[str]) -> bool:
 
 
 def payments(spends: Spends, booking: Booking) -> int | None:
-    """What a BOOKING paid in the currency of a WANT to spend less, in ten-thousandths. None:
-    it states no payment, or a payment with no amount."""
+    """What a BOOKING paid counts for in the scope of a WANT to spend less, in its own unit:
+    each payment in its currency, or in another at the rate that a FACT states. None: it
+    states no payment, a payment with no amount, or one in a currency into which no FACT
+    states a rate."""
     if booking.paid is None:
         return None
     total = 0
     for part in booking.paid:
-        if part.money is None:
+        worth = None if part.money is None else spends.worth(part.money)
+        if worth is None:
             return None
-        if part.money.currency == spends.currency:
-            total += part.money.units
+        total += worth
     return total
 
 
 def booked(file: File, world: World, spends: Spends) -> int | None:
-    """What the BOOKINGs in the scope of a WANT to spend less paid in this world, in
-    ten-thousandths of its currency. Every BOOKING counts, whoever it covers. None: one of
-    them states no payment."""
+    """What the BOOKINGs in the scope of a WANT to spend less paid in this world, in its own
+    unit. Every BOOKING counts, whoever it covers. None: nobody knows what one of them paid."""
     total = 0
     for fact in file.facts:
         if isinstance(fact, Booking) and in_scope(world, spends, fact.options):
@@ -2214,17 +2215,16 @@ def booked(file: File, world: World, spends: Spends) -> int | None:
 
 
 def price_of(spends: Spends, offer: Offer) -> int | None:
-    """The price of a place of this OFFER in the currency of a WANT to spend less, in
-    ten-thousandths: nothing where it is in another currency. None: nobody knows it."""
-    if offer.price is None:
-        return None
-    return offer.price.units if offer.price.currency == spends.currency else 0
+    """What the price of a place of this OFFER counts for in the scope of a WANT to spend
+    less, in its own unit: in another currency, at the rate that a FACT states. None: nobody
+    knows the price, or no FACT states a rate from its currency."""
+    return None if offer.price is None else spends.worth(offer.price)
 
 
 def price_in(world: World, spends: Spends, offer: Offer) -> int | None:
     """What a place of this OFFER adds to what is spent in the scope of a WANT to spend less
-    in this world, in ten-thousandths: nothing where it is not in the scope or its price is
-    in another currency. None: it is in the scope, and nobody knows its price."""
+    in this world, in its own unit: nothing where it is not in the scope. None: it is in the
+    scope, and nobody knows what its price counts for."""
     return price_of(spends, offer) if in_scope(world, spends, offer.options) else 0
 
 
@@ -2263,7 +2263,7 @@ def drawn_to_spend(
 
 type Spent = tuple[int | None, ...]
 """What a plan spends in the scope of each WANT to spend less, in the FILE's order of WANTs,
-in ten-thousandths of its currency. None: nobody knows what it spends there."""
+in the WANT's own unit. None: nobody knows what it spends there."""
 
 
 def spent_paying(

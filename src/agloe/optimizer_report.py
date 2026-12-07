@@ -546,6 +546,9 @@ def as_json(
 def _unknown_as_json(unknown: Unknown | UnknownPrice) -> dict[str, object]:
     """A FACT that nobody has stated or a price that nobody knows, as JSON, by its kind."""
     if isinstance(unknown, UnknownPrice):
+        if isinstance(unknown.price_of, tuple):
+            source, into = unknown.price_of
+            return {"kind": "rate", "from": source, "to": into}
         return {"kind": "price", "price_of": unknown.price_of}
     fact = {"option": unknown.option, "want": unknown.want, "degree": unknown.degree}
     return {"kind": "satisfies", **fact}
@@ -689,10 +692,12 @@ def _spent_as_json(file: File, spent: Spent) -> list[dict[str, object]]:
 
 
 def _spent_amount(want: Want, amount: int) -> str:
-    """An amount that a plan spends in the scope of a WANT to spend less, as text: with as
-    many decimal places as the WANT's own amounts, and more where it needs them."""
-    places = 0 if want.spends is None else want.spends.places
-    return report.amount(amount, places)
+    """An amount that a plan spends in the scope of a WANT to spend less, in its own unit, as
+    text: with as many decimal places as the WANT's own amounts, and more where it needs
+    them."""
+    if want.spends is None:
+        return report.amount(amount, 0)
+    return report.amount(amount, want.spends.places, want.spends.shift)
 
 
 def _spent(file: File, spent: Spent, before: str = "spends ") -> list[str]:
@@ -853,6 +858,9 @@ def _fact(file: File, unknown: Unknown | UnknownPrice) -> str:
     """The FACT that nobody has stated, or the price that nobody knows turned out as well as it
     can, in words."""
     if isinstance(unknown, UnknownPrice):
+        if isinstance(unknown.price_of, tuple):
+            source, into = unknown.price_of
+            return f"one {source} is worth nothing in {into}"
         record = next(fact for fact in file.facts if fact.id == unknown.price_of)
         if isinstance(record, Offer):
             return f"a place of {record.id} costs nothing"
@@ -879,6 +887,9 @@ def _asked(file: File, question: Question) -> str:
     if isinstance(about, Unknown):
         return f"whether {_fact(file, about)}. The best SCORE could rise by up to {by}."
     if isinstance(about, UnknownPrice):
+        if isinstance(about.price_of, tuple):
+            source, into = about.price_of
+            return f"what one {source} is worth in {into}. The best SCORE could rise by up to {by}."
         record = next(fact for fact in file.facts if fact.id == about.price_of)
         what = f"a place of {record.id} costs" if isinstance(record, Offer) else f"{record.id} paid"
         return f"what {what}. The best SCORE could rise by up to {by}."

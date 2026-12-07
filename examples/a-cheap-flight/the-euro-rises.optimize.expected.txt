@@ -1,0 +1,41 @@
+Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Sam: 91.7
+  in all: 91.7
+
+What this plan spends, for each WANT to spend less:
+  a cheap flight home: 320.00 USD
+
+The plan shown first:
+
+FEASIBLE, with a WARNING: this trip works, but not everything is booked yet.
+
+Sunday 16 May 2027 (times in America/Chicago)
+  7:00 pm to 9:30 pm: Flight home, Sam
+    ! Sam still has to buy a right to this, from airline-fare, for 320.00 USD from the trip money.
+
+WARNING: not everything is booked yet. A line marked "!" that names an OFFER says who still has to buy a right. Only a BOOKING secures one.
+
+The plan relies on these FACTs and WANTs:
+  flight-time: Flight home starts at 7:00 pm on Sunday 16 May 2027
+  flight-length: Flight home takes 2 h 30 min
+  flight-needs-a-ticket: people need a right to take part in Flight home
+  flight-gets-sam-home: Flight home SATISFIES to fly home, 10 out of 10
+  airline-fare: an OFFER has 4 places for Flight home that can still be bought, for 320.00 USD each
+  fly-home: to fly home is a must for Sam
+
+The money of this plan, by currency:
+  USD: 320.00 still to buy (airline-fare)
+
+Ways left to deliver each WANT that somebody must have or likes:
+  to fly home: Flight home. The FILE says that these are all (every-flight-home).
+
+Ways left to travel straight from one PLACE to another:
+  From O'Hare to home: Flight home. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Flight home: 6 places on offer. Nobody has said that there is no other right.
+
+FACTs that a FACT found out later outranks. This report reads the FILE without them (times in America/Chicago, each with its offset from UTC):
+  euro-in-dollars, found out at 9:07 am (UTC-5) on Saturday 8 May 2027: one EUR is worth 1.0842 USD. euro-rises, found out at 9:00 am (UTC-5) on Sunday 9 May 2027, outranks it.

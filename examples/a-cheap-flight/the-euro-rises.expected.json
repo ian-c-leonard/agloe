@@ -1,0 +1,89 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "flight",
+      "persons": [
+        "sam"
+      ],
+      "start": "2027-05-16T19:00:00-05:00[America/Chicago]",
+      "end": "2027-05-16T21:30:00-05:00[America/Chicago]",
+      "rights": {
+        "sam": "airline-fare"
+      }
+    }
+  ],
+  "relies_on": [
+    "flight-time",
+    "flight-length",
+    "flight-needs-a-ticket",
+    "flight-gets-sam-home",
+    "airline-fare",
+    "fly-home"
+  ],
+  "robust": true,
+  "to_buy": [
+    {
+      "option": "flight",
+      "offer": "airline-fare",
+      "persons": [
+        "sam"
+      ],
+      "only_if_needed": false,
+      "price": {
+        "amount": "320.00",
+        "currency": "USD"
+      },
+      "budget": "trip-money"
+    }
+  ],
+  "money": {
+    "paid": [],
+    "not_stated": [],
+    "totals": [
+      {
+        "currency": "USD",
+        "paid": "0",
+        "to_buy": "320.00",
+        "to_buy_at_most_if_needed": "0"
+      }
+    ]
+  },
+  "ways_left": {
+    "wants": [
+      {
+        "want": "fly-home",
+        "options": [
+          "flight"
+        ],
+        "might": [],
+        "complete": "every-flight-home"
+      }
+    ],
+    "travel": [
+      {
+        "origin": "ohare",
+        "destination": "home",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "flight",
+        "places": 6,
+        "booked": [],
+        "complete": null
+      }
+    ]
+  },
+  "outranked": [
+    {
+      "fact": "euro-in-dollars",
+      "by": "euro-rises"
+    }
+  ]
+}

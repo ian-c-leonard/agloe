@@ -1,0 +1,129 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "shortfall": "0",
+    "keeps": [],
+    "spends": [
+      {
+        "want": "cheap-flight",
+        "amount": {
+          "amount": "320.00",
+          "currency": "USD"
+        }
+      }
+    ],
+    "rival": null,
+    "scores": [
+      {
+        "person": "sam",
+        "score": "275/3"
+      }
+    ],
+    "total": "275/3",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "best": "91666667/1000000",
+    "unknowns": [],
+    "questions": [],
+    "far_behind": [],
+    "next": [],
+    "raising_the_lowest": [],
+    "unranked": [],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [],
+    "not_counted": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "flight",
+        "persons": [
+          "sam"
+        ],
+        "start": "2027-05-16T19:00:00-05:00[America/Chicago]",
+        "end": "2027-05-16T21:30:00-05:00[America/Chicago]",
+        "rights": {
+          "sam": "airline-fare"
+        }
+      }
+    ],
+    "relies_on": [
+      "flight-time",
+      "flight-length",
+      "flight-needs-a-ticket",
+      "flight-gets-sam-home",
+      "airline-fare",
+      "fly-home"
+    ],
+    "robust": true,
+    "to_buy": [
+      {
+        "option": "flight",
+        "offer": "airline-fare",
+        "persons": [
+          "sam"
+        ],
+        "only_if_needed": false,
+        "price": {
+          "amount": "320.00",
+          "currency": "USD"
+        },
+        "budget": "trip-money"
+      }
+    ],
+    "money": {
+      "paid": [],
+      "not_stated": [],
+      "totals": [
+        {
+          "currency": "USD",
+          "paid": "0",
+          "to_buy": "320.00",
+          "to_buy_at_most_if_needed": "0"
+        }
+      ]
+    },
+    "ways_left": {
+      "wants": [
+        {
+          "want": "fly-home",
+          "options": [
+            "flight"
+          ],
+          "might": [],
+          "complete": "every-flight-home"
+        }
+      ],
+      "travel": [
+        {
+          "origin": "ohare",
+          "destination": "home",
+          "options": [
+            "flight"
+          ],
+          "ways": [],
+          "complete": []
+        }
+      ],
+      "rights": [
+        {
+          "option": "flight",
+          "places": 6,
+          "booked": [],
+          "complete": null
+        }
+      ]
+    },
+    "outranked": [
+      {
+        "fact": "euro-in-dollars",
+        "by": "euro-rises"
+      }
+    ]
+  }
+}

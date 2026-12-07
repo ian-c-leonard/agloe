@@ -99,6 +99,7 @@
           { "$ref": "#/$defs/complete_rights_needed_for_an_object" },
           { "$ref": "#/$defs/complete_rights_for_an_object" },
           { "$ref": "#/$defs/time_now" },
+          { "$ref": "#/$defs/rate" },
           { "$ref": "#/$defs/start_known_from" },
           { "$ref": "#/$defs/duration_known_from" },
           { "$ref": "#/$defs/cutoff_known_from" }
@@ -208,7 +209,7 @@
       ]
     },
     "currency": {
-      "description": "The name of a currency: USD, AA-points. Amounts in different currencies are never added or compared.",
+      "description": "The name of a currency: USD, AA-points. Amounts in different currencies are never added or compared, but where a WANT to spend less counts a price in another currency at a rate that a FACT states.",
       "type": "string",
       "pattern": "^[A-Za-z][A-Za-z0-9-]{0,19}$",
       "examples": ["USD", "AA-points"]
@@ -571,7 +572,7 @@
     },
     "spending": {
       "title": "Spending",
-      "description": "What a WANT to spend less asks: each PERSON who likes it would rather the TRIP spent less, in `currency`. It adds up everything the TRIP buys, or, with `on`, what is bought for the OPTIONs that might SATISFY that WANT, one of the FILE that an OPTION can deliver. Each BOOKING in it counts, paid already or not. A plan delivers it fully where it spends `fine` or less there, not at all where it spends `too_much` or more, or where nobody knows what it spends, and in between by the share of the way from `too_much` down to `fine`. `fine` is less than `too_much`. Without `fine` and `too_much`, the PERSONs who like it have said only that less is better: it weighs nothing against other WANTs, and of two plans that come out the same, the one that spends less comes first. It is a like or at 0: a cap is the way to keep what the TRIP spends under an amount.",
+      "description": "What a WANT to spend less asks: each PERSON who likes it would rather the TRIP spent less, in `currency`. It adds up everything the TRIP buys, or, with `on`, what is bought for the OPTIONs that might SATISFY that WANT, one of the FILE that an OPTION can deliver. Each BOOKING in it counts, paid already or not. A price in another currency counts at the rate from that currency into `currency` that a FACT states, and where none does, nobody knows what it counts for. A plan delivers it fully where it spends `fine` or less there, not at all where it spends `too_much` or more, or where nobody knows what it spends, and in between by the share of the way from `too_much` down to `fine`. `fine` is less than `too_much`. Without `fine` and `too_much`, the PERSONs who like it have said only that less is better: it weighs nothing against other WANTs, and of two plans that come out the same, the one that spends less comes first. It is a like or at 0: a cap is the way to keep what the TRIP spends under an amount.",
       "type": "object",
       "additionalProperties": false,
       "required": ["spends"],
@@ -1468,6 +1469,33 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "now": { "$ref": "#/$defs/time" },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    },
+    "rate": {
+      "title": "Rate",
+      "description": "A FACT: what one of a currency is worth in another. One of `from` is worth `worth` of `to`: one JPY is worth 0.006658 USD. It says nothing of the other way. A WANT to spend less in `to` counts a price in `from` at this rate. Nothing else converts: no cap and no answer of the COMPILER turns on a rate.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "rate", "at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "rate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "to", "worth"],
+          "properties": {
+            "from": { "$ref": "#/$defs/currency" },
+            "to": { "$ref": "#/$defs/currency" },
+            "worth": {
+              "description": "How many of `to` one of `from` is worth: a decimal number written as text, above nothing. Digits, and at most twelve more after a point. It has no sign, no exponent and no separator.",
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,12})?$",
+              "examples": ["0.006658", "150.20"]
+            }
+          }
+        },
         "at": { "$ref": "#/$defs/time" },
         "source": { "$ref": "#/$defs/source" }
       }
