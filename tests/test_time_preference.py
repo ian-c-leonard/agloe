@@ -339,6 +339,81 @@ def test_coming_along_only_to_move_a_start_is_needless() -> None:
     ]
 
 
+def test_a_plan_that_holds_something_needless_sets_no_best_score() -> None:
+    # Dinner can start as late as 11:00 pm, and Alex likes a short show at 9:00 pm. Sam ranks
+    # dinner above an early one. With Alex at the show, dinner ends by 9:00 pm, at 6:00 pm,
+    # 6:30 pm or 7:00 pm. With Sam at a cooking class from 7:00 pm to 9:30 pm too, which
+    # nobody wants, the plans start dinner at 5:00 pm or 9:30 pm, and 9:30 pm has the highest
+    # total of all. Without Sam at the class, dinner at 9:30 pm still works and gives nobody
+    # less, so that plan holds something needless, and it sets no best SCORE.
+    def change(file: Document) -> None:
+        stated = "2027-05-06T09:20:00-05:00[America/Chicago]"
+        file["persons"].append({"id": "jo", "name": "Jo"})
+        file["facts"][0]["starts_within"][0]["latest_start"] = (
+            "2027-05-15T23:00:00-05:00[America/Chicago]"
+        )
+        file["wants"].append(
+            {
+                "id": "live-show",
+                "name": "a live show",
+                "holders": [{"person": "alex", "degree": "like", "by": "alex", "at": STATED}],
+                "by": "alex",
+                "at": STATED,
+            }
+        )
+        for option, name, start, length in (
+            ("show", "A short show", "21:00", "PT30M"),
+            ("class", "A cooking class", "19:00", "PT2H30M"),
+        ):
+            file["options"].append({"id": option, "name": name, "place": "river-north"})
+            file["facts"] += [
+                {
+                    "id": f"{option}-time",
+                    "option": option,
+                    "starts_at": f"2027-05-15T{start}:00-05:00[America/Chicago]",
+                    "at": stated,
+                },
+                {"id": f"{option}-length", "option": option, "duration": length, "at": stated},
+                {
+                    "id": f"{option}-entry",
+                    "option": option,
+                    "arrive_before_start": "PT0S",
+                    "at": stated,
+                },
+                {"id": f"{option}-walk-up", "option": option, "needs_right": False, "at": stated},
+            ]
+        file["facts"] += [
+            {
+                "id": "show-is-a-show",
+                "option": "show",
+                "satisfies": {"want": "live-show", "degree": 10},
+                "at": stated,
+            },
+            {"id": "every-show", "complete": {"satisfies": "live-show"}, "at": stated},
+        ]
+        file["decisions"].append(
+            {
+                "id": "sam-ranks",
+                "person": "sam",
+                "ranking": [["dinner"], ["early-dinner"]],
+                "by": "sam",
+                "at": "2027-05-06T10:00:00-05:00[America/Chicago]",
+            }
+        )
+
+    file = changed("they-pull-apart", change)
+    every = optimizer.plans_that_work(file)
+    ranked = optimizer.ranked_plans(file, every)
+    along = [plan for plan in every if plan[0] == (BOTH, ("alex",), ("sam",))]
+    assert starts_of(along) == [(("steak", at(17)),), (("steak", at(21, 30)),)]
+    assert not set(along) & set(ranked)
+    best = optimizer.best_of(file)
+    assert best == optimizer.best_score(file, ranked)
+    assert best is not None and best < optimizer.best_score(file, along)
+    found = ranked_alike(file)
+    assert (found.who, found.starts) == ((BOTH, ("alex",), ()), (("steak", at(19)),))
+
+
 # Later is better, with no times.
 
 
