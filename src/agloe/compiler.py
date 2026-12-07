@@ -28,7 +28,7 @@ from fractions import Fraction
 from hashlib import sha256
 from heapq import heappop, heappush
 from itertools import combinations, pairwise, permutations, product
-from math import ceil, floor, gcd, inf, lcm
+from math import ceil, floor, gcd, inf, lcm, prod
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import cast
@@ -318,10 +318,13 @@ def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
     keeps as musts, the dislikes it keeps as must-nots and what it spends as the most it
     spends.
 
+    Where plans set starts, ``optimizer.rank`` ranks the plans that ``_GainingPlans`` tries.
     Where the numbers of a FILE do not fit the solver, ``optimizer.rank`` tries every plan.
     It raises ``optimizer.TooLarge`` where there are too many.
     """
     try:
+        if _sets_starts(file):
+            return optimizer.rank(file, plans, _GainingPlans)
         return _ranked(file, plans)
     except DoesNotFit as unfit:
         try:
@@ -329,6 +332,101 @@ def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
         except optimizer.TooLarge as problem:
             why = f"{unfit}, so the solver cannot rank it, and {problem}"
             raise optimizer.TooLarge(why) from problem
+
+
+def _sets_starts(file: File) -> bool:
+    """Whether a plan of this FILE can set when an OPTION starts: where a WANT prefers a time
+    of day."""
+    return any(want.starts_preferred is not None for want in file.wants)
+
+
+class _GainingPlans(optimizer.Trying):
+    """The plans of a FILE whose plans set starts, tried one by one with the solver.
+
+    The solver does not search the starts that a plan sets, so the OPTIMIZER ranks the plans
+    one by one, as it does by the rules, with two changes. It tries only the stays that the
+    model of ``_Ranking`` keeps: each that the plan may need, and each that could gain a
+    PERSON something, with a FACT that ``optimizer.supposable`` supposes or without. A plan
+    with any other stay holds something needless, with each such FACT and without: taken out,
+    at the same starts, the plan still works, and nobody gets less. Such a plan counts in no
+    comparison of SCOREs, and each smaller plan is one that is tried. And the solver checks
+    each plan, as ``works`` and ``_cheapest`` do, where the rules try each order of a PERSON's
+    OPTIONs. On the trip of the test drive with Alex's suitcase collected late, the rules
+    took over six minutes to check one plan, and the solver 0.04 s.
+    """
+
+    def groups(self) -> list[list[tuple[str, ...]]]:
+        ranking = _Ranking(self.file)
+        gaining = ranking.could_gain(optimizer.supposable(self.file))
+        search = _Search(
+            self.file, ranking.world, plain=True, gaining=gaining, keeping=ranking.liked
+        )
+        persons = [person.id for person in self.file.persons]
+        groups = [
+            [
+                group
+                for group in each
+                if not any((persons.index(person), index) in search.left_out for person in group)
+            ]
+            for index, each in enumerate(reference.groups_for_each_option(self.file, self.world))
+        ]
+        if prod(len(each) for each in groups) > optimizer.MOST_PLANS_TO_TRY:
+            raise optimizer.TooLarge(
+                "this TRIP has too many plans that could gain somebody something for the"
+                " OPTIMIZER to try one by one"
+            )
+        return groups
+
+    def works(self, file: File, world: World, who: reference.Who) -> bool:
+        return works(file, world, only=who)
+
+    def cheapest(
+        self, file: File, world: World, who: reference.Who, mosts: optimizer.Mosts
+    ) -> reference.Spent | None:
+        return _cheapest(file, world, who, mosts)
+
+    def report(self, file: File, who: reference.Who, starts: optimizer.Starts) -> Report:
+        def at_its_starts(file: File, world: World) -> tuple[File, World]:
+            return optimizer.setting(file, world, starts)
+
+        try:
+            return answers.check(
+                file,
+                shown=lambda file, world: shown(*at_its_starts(file, world), only=who),
+                works=lambda file, world: works(*at_its_starts(file, world), only=who),
+            )
+        except DoesNotFit:
+            return super().report(file, who, starts)
+
+
+def _cheapest(
+    file: File, world: World, who: reference.Who, mosts: optimizer.Mosts
+) -> reference.Spent | None:
+    """The least amounts that these PERSONs in these OPTIONs spend within these mosts, one
+    scope after another, as ``optimizer._cheapest_within`` finds them. None where nothing
+    works within them.
+
+    The model makes them least in turn, and the rules check the choice with what it spends as
+    the most. Where they refuse it, it is learned, and the model is asked again.
+    """
+    file = optimizer.spending(file, mosts)
+    world = _with_the_ways_that_can_start(file, world)
+    if _passed_before_buying(file, world):
+        return None
+    refused: list[_Learned] = []
+    while True:
+        search = _Search(file, world, plain=True, learned=refused, only=who)
+        if not search.spend_least():
+            return None
+        choice = search.any()
+        if choice is None:
+            raise AssertionError("a model that had an answer has none now")
+        limited = optimizer.spending(file, search.spent)
+        loose = search.counts_less
+        found = _checked(limited, world, choice, any_will_do=True, counts_less=loose)
+        if found is not None:
+            return search.spent
+        refused.append((choice[1], choice[5], search.turned_out, None, frozenset(), search.spent))
 
 
 def side_by_side(file: File) -> tuple[optimizer.Supposed, ...]:
@@ -371,6 +469,8 @@ def _best_of(file: File, worked: dict[optimizer.Plan, _Accepted]) -> Fraction | 
     solver that the rules accepted. Those that the rules accept for this FILE too count as
     found to work before the solver is asked. The plans found to work here are added."""
     try:
+        if _sets_starts(file):
+            return optimizer.best_of(file, _GainingPlans)
         ranking = _Ranking(file)
         if _passed_before_buying(file, ranking.world):
             return None
@@ -586,17 +686,10 @@ class _Ranking:
 
     Each choice that the solver makes is checked by the rules, as for ``works``. A FILE with
     a preference about the time of day does not fit: its plans set when OPTIONs start, and the
-    solver does not search those starts.
+    solver does not search those starts. ``_GainingPlans`` tries its plans one by one.
     """
 
     def __init__(self, file: File) -> None:
-        if any(want.starts_preferred is not None for want in file.wants):
-            # A plan sets the start of an OPTION for such a preference, and the solver does
-            # not search the starts yet: the OPTIMIZER that tries every plan ranks the FILE.
-            raise DoesNotFit(
-                "a plan of this TRIP sets when an OPTION starts, for a preference about the time"
-                " of day"
-            )
         self.file = file
         self.world = _with_the_ways_that_can_start(file, reference.worst_case(file))
         self.holders = optimizer.holders(file)
@@ -1089,25 +1182,7 @@ class _Ranking:
         The model makes them least in turn, and the rules check the choice with what it
         spends as the most. Where they refuse it, it is learned, and the model is asked again.
         """
-        file = optimizer.spending(optimizer.keeping(self.file, keeps), mosts)
-        if _passed_before_buying(file, self.world):
-            return None
-        refused: list[_Learned] = []
-        while True:
-            search = _Search(file, self.world, plain=True, learned=refused, only=who)
-            if not search.spend_least():
-                return None
-            choice = search.any()
-            if choice is None:
-                raise AssertionError("a model that had an answer has none now")
-            limited = optimizer.spending(file, search.spent)
-            loose = search.counts_less
-            found = _checked(limited, self.world, choice, any_will_do=True, counts_less=loose)
-            if found is not None:
-                return search.spent
-            refused.append(
-                (choice[1], choice[5], search.turned_out, None, frozenset(), search.spent)
-            )
+        return _cheapest(optimizer.keeping(self.file, keeps), self.world, who, mosts)
 
     def _most_kept(self, who: reference.Who) -> list[optimizer.Keeps]:
         """The likes and dislikes that these PERSONs in these OPTIONs can keep,
@@ -1399,21 +1474,7 @@ class _Ranking:
             return []
         files = [optimizer.supposing(self.file, *each) for each in supposed]
         reached = [best for _ in supposed]
-        positions = {option.id: index for index, option in enumerate(self.file.options)}
-        gaining = set(self.gaining)
-        # The WANTs that count more of each WANT.
-        more_of: dict[str, list[str]] = {}
-        for each in self.file.wants:
-            if each.counts is not None and each.counts.more:
-                more_of.setdefault(each.counts.of, []).append(each.id)
-        for option, want, degree in supposed:
-            if degree:
-                gaining |= {
-                    (number, positions[option])
-                    for number, holder in enumerate(self.holders)
-                    if holder.signs.get(want, 0) > 0
-                    or any(holder.signs.get(each, 0) > 0 for each in more_of.get(want, ()))
-                }
+        gaining = self.could_gain(supposed)
         found: list[optimizer.Plan] = []
         while True:
             search = _Search(
@@ -1461,6 +1522,27 @@ class _Ranking:
             for (option, want, degree), reach in zip(supposed, reached, strict=True)
             if reach > best
         ]
+
+    def could_gain(self, supposed: Sequence[tuple[str, str, int]]) -> frozenset[tuple[int, int]]:
+        """Each PERSON and OPTION, by position, where the PERSON gains by taking part for what
+        the OPTION delivers to them, or would with one of these FACTs supposed, as
+        ``optimizer.supposable`` gives them."""
+        positions = {option.id: index for index, option in enumerate(self.file.options)}
+        gaining = set(self.gaining)
+        # The WANTs that count more of each WANT.
+        more_of: dict[str, list[str]] = {}
+        for each in self.file.wants:
+            if each.counts is not None and each.counts.more:
+                more_of.setdefault(each.counts.of, []).append(each.id)
+        for option, want, degree in supposed:
+            if degree:
+                gaining |= {
+                    (number, positions[option])
+                    for number, holder in enumerate(self.holders)
+                    if holder.signs.get(want, 0) > 0
+                    or any(holder.signs.get(each, 0) > 0 for each in more_of.get(want, ()))
+                }
+        return frozenset(gaining)
 
     def _leave_out(self, search: _Search, left_out: Sequence[optimizer.Plan]) -> None:
         """Leave these plans out of the model: who takes part in which OPTION, with the likes
