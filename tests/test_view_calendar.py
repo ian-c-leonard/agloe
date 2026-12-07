@@ -2037,6 +2037,7 @@ def an_option(id: str, name: str, place: str) -> dict[str, Any]:
         "windows_counted": [],
         "end_counted": None,
         "untimed": [],
+        "tied": None,
         "locked": [],
         "records": [],
     }

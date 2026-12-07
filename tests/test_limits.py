@@ -366,7 +366,7 @@ def cannot_work(left: Remaining) -> bool:
 def is_one_conflict(file: File, conflict: tuple[str, ...]) -> bool:
     """Whether these records rule out every plan, and no fewer of them do."""
     alone = Remaining(file)
-    for record in (*file.facts, *file.wants, *file.decisions):
+    for record in (*file.facts_read, *file.wants, *file.decisions):
         if record.id not in conflict:
             alone = alone.without(record.id)
     return cannot_work(alone) and not any(cannot_work(alone.without(each)) for each in conflict)

@@ -421,6 +421,22 @@ def test_an_option_says_when_something_about_it_can_first_be_known(tmp_path: Pat
     assert {"talk-timetable", "talk-doors"} <= set(talk["records"])
 
 
+def test_a_start_that_moves_with_another_option_is_worded_as_the_report_words_it() -> None:
+    """The shuttle leaves 30 minutes after the boat tour ends, whenever the plan has the tour
+    start. The card says so, as the report's line on that FACT does, and says what holds in a
+    plan without the tour."""
+    path = EXAMPLES / "the-shuttle-after-the-tour" / "works.json"
+    _, _, words = in_words(path)
+    said = {option["name"]: option for option in options_of(path)["options"]}
+    shuttle = said["Hotel shuttle to O'Hare"]
+    assert shuttle["when"] == (
+        "Starts 30 min after Architecture boat tour ends, in each plan with Architecture"
+        " boat tour. In any other, the FILE does not say when it starts."
+    )
+    assert ": Hotel shuttle to O'Hare starts 30 min after Architecture boat tour ends\n" in words
+    assert "shuttle-time" in shuttle["records"]
+
+
 def test_a_range_with_two_ends_that_are_the_same_is_worded_as_the_report_words_it(
     tmp_path: Path,
 ) -> None:

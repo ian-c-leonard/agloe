@@ -1,7 +1,9 @@
 """A FACT can say when an OPTION starts or ends, or the span of a COMPLETE set of travel, as a
 length of time from another OPTION: "the museum visit starts 3 hours before the flight". Where
-the FILE fixes that moment, the time is read as if the FILE stated it. Where it does not,
-nobody knows the time yet: the FILE is read without the FACT, and the report names it."""
+the FILE fixes that moment, the time is read as if the FILE stated it. Where it does not, a
+fixed start that counts by hours, minutes and seconds moves with the plan: see
+test_tied_starts.py. Otherwise nobody knows the time yet: the FILE is read without the FACT,
+and the report names it."""
 
 from typing import Any, cast
 
@@ -14,6 +16,7 @@ from agloe.file import (
     End,
     FileError,
     Start,
+    Tied,
     Untimed,
     Window,
     counted,
@@ -196,24 +199,31 @@ def test_a_fixed_end_comes_after_a_counted_start() -> None:
 
 # A moment that nobody knows.
 
+A_DAY_BEFORE = {"length": "P1D", "before": "start", "of": "flight"}
+
 
 def test_a_fact_whose_moment_nobody_knows_is_set_aside() -> None:
-    """No FACT says when the flight starts, so nobody knows when the visit starts."""
-    document = the_story(**{"visit-time": {"starts_at": THREE_HOURS_BEFORE}, "flight-time": None})
+    """No FACT says when the flight starts, and a day counts on the clock of the flight's
+    start: nobody knows when the visit starts."""
+    document = the_story(**{"visit-time": {"starts_at": A_DAY_BEFORE}, "flight-time": None})
     file = load(document)
-    waits = counts("PT3H", "before", "start", "flight")
+    waits = counts("P1D", "before", "start", "flight")
     assert file.untimed == (
         Untimed(Start("visit-time", "museum-visit", None, counted=waits), (waits,)),
     )
     assert file.start("museum-visit") is None
+    assert file.tied == ()
 
 
-def test_a_moment_that_the_plan_chooses_is_not_known_yet() -> None:
-    """The planners choose when the train leaves: no FACT fixes it."""
-    document = the_story(
-        **{"visit-time": {"starts_at": {"length": "PT1H", "before": "start", "of": "blue-line"}}}
-    )
-    assert [each.fact.id for each in load(document).untimed] == ["visit-time"]
+def test_a_start_that_counts_from_one_that_nobody_knows_moves_with_it() -> None:
+    """No FACT says when the flight starts: the visit starts three hours before whatever
+    start it has."""
+    document = the_story(**{"visit-time": {"starts_at": THREE_HOURS_BEFORE}, "flight-time": None})
+    file = load(document)
+    waits = counts("PT3H", "before", "start", "flight")
+    stated = Start("visit-time", "museum-visit", None, counted=waits)
+    assert file.tied == (Tied(stated, "museum-visit", "flight", -3 * 3600),)
+    assert (file.untimed, file.start("museum-visit")) == ((), None)
 
 
 def test_a_window_keeps_the_times_that_are_known() -> None:
@@ -257,10 +267,10 @@ def test_the_fact_says_how_the_file_states_the_time() -> None:
 
 
 def test_the_report_as_json_names_what_a_fact_set_aside_waits_for() -> None:
-    document = the_story(**{"visit-time": {"starts_at": THREE_HOURS_BEFORE}, "flight-time": None})
+    document = the_story(**{"visit-time": {"starts_at": A_DAY_BEFORE}, "flight-time": None})
     file = load(document)
     found = report.as_json(file, checked(file))
-    assert found["untimed"] == [{"fact": "visit-time", "waits": [THREE_HOURS_BEFORE]}]
+    assert found["untimed"] == [{"fact": "visit-time", "waits": [A_DAY_BEFORE]}]
 
 
 # The page.
@@ -289,7 +299,7 @@ def test_a_page_is_sent_how_the_file_counts_each_time() -> None:
 
 
 def test_a_page_is_sent_each_fact_set_aside() -> None:
-    document = the_story(**{"visit-time": {"starts_at": THREE_HOURS_BEFORE}, "flight-time": None})
+    document = the_story(**{"visit-time": {"starts_at": A_DAY_BEFORE}, "flight-time": None})
     file = load(document)
     sent = trip.shown(file, checked(file))
     assert sent is not None
@@ -297,7 +307,8 @@ def test_a_page_is_sent_each_fact_set_aside() -> None:
     assert options["museum-visit"]["untimed"] == [
         {
             "record": "visit-time",
-            "says": "Museum visit starts 3 h before Flight home starts (not known yet, since no"
-            " FACT fixes when Flight home starts)",
+            "says": "Museum visit starts 1 day before Flight home starts (not known yet, since"
+            " no FACT fixes when Flight home starts)",
         }
     ]
+    assert options["museum-visit"]["tied"] is None
