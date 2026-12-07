@@ -900,6 +900,12 @@ def test_the_view_listens_on_for_a_moment_after_each_answer(
         assert posted(view, asked_to(view, 1, LOCK), {"Origin": None})[0] == 403
         assert posted(view, b"{", path="/decisions?first")[0] == 400
         assert decided(view, 1, LOCK)[0] == 200
+        # The answer is on its way before the view lets go of the request, so the last one
+        # can come a moment after its answer.
+        deadline = time.monotonic() + 10
+        while len(ended) < 3:
+            assert time.monotonic() < deadline, "the view did not let go of each request"
+            time.sleep(0.01)
         assert ended == ["/decisions", "/decisions?first", "/decisions"]
     # The way it lets go: the other side is told that no more comes, and what it still
     # sends is read, up to the end or for a moment.
