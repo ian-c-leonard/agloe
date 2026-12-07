@@ -37,6 +37,7 @@ from agloe.answers import (
     costs_at_any_time,
     costs_now,
     every_deadline,
+    moving_now,
     not_accepted_at_any_time,
     not_accepted_now,
     one_each,
@@ -967,16 +968,17 @@ def _bet_as_json(file: File, unknown: Unknown, bet: Bet) -> dict[str, object]:
         "if_a_right_is_needed": file.needs_right(bet.option) is None,
         "since": None if bet.since is None else written(bet.since, file.zone),
         **_stake_as_json(file, bet),
-        **_known_from_as_json(file.known_from(unknown.option or "", unknown.what)),
+        **_known_from_as_json(file.known_from(unknown.option or "", unknown.what), bet),
     }
 
 
-def _known_from_as_json(said: KnownFrom | None) -> dict[str, object]:
+def _known_from_as_json(said: KnownFrom | None, bet: Bet) -> dict[str, object]:
     """What a BET says as JSON of a FACT about when its length can first be known, beyond its
-    id: the FACT where nobody knows its time yet, and how it counts that time."""
+    id: the FACT where nobody knows its time yet, and how it counts that time. A time that
+    moves with the plan is known where the plan of the BET gives it."""
     if said is None or said.counted is None:
         return {}
-    unknown = {"known_from_fact": said.id} if said.at is None else {}
+    unknown = {"known_from_fact": said.id} if bet.known is None else {}
     return {**unknown, "known_from_stated": _counted_as_json(said.counted)}
 
 
@@ -1464,6 +1466,10 @@ def _offers_state_terms(file: File) -> bool:
 UNKNOWN_NOW = "not known yet, since a term whose time nobody knows yet may have started"
 """What a BOOKING's term now is, where a term whose time nobody knows might have started."""
 
+MOVING_NOW = "not known yet, since a term whose time moves with the plan may have started"
+"""What a BOOKING's term now is, where only terms whose time moves with the plan might have
+started: each plan gives their times, and the FILE does not choose a plan."""
+
 
 def _offer_terms_in_words(file: File, clock: Clock) -> list[str]:
     """What a place of each OFFER costs to take back once it is bought, as "What a place of an
@@ -1513,6 +1519,7 @@ def _offer_terms_as_json(file: File) -> list[dict[str, object]]:
             "costs": None if term.costs is None else [_money_as_json(each) for each in term.costs],
             **({"accepted": False} if term.refused else {}),
             **({} if term.counted is None else {"stated": _counted_as_json(term.counted)}),
+            **({"moves": True} if term.moves is not None else {}),
         }
 
     return [
@@ -1847,7 +1854,14 @@ def _holds_at(file: File, bet: Bet) -> Holding:
     the two differ, it depends on when the place is bought.
     """
     offer = _offer_of(file, bet.offer)
-    terms = offer.cancelling
+    # A term whose time moves with the plan starts where the plan of the BET puts it.
+    starts = dict(bet.starts)
+    terms = [
+        replace(term, since=starts[moves[0]] + moves[1])
+        if (moves := term.moves) is not None and moves[0] in starts
+        else term
+        for term in offer.cancelling
+    ]
     after = [term.counted.seconds for term in terms if term.counted and _from_purchase(term)]
     if not after:
         return term_at(terms, bet.at)
@@ -1990,7 +2004,9 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
         return f"  {when}: {_opening_in_words(file, offer)}"
 
     def moving(each: Deadline | Expiry | Opening) -> bool:
-        return not isinstance(each, Deadline) and _sale_moves(each, offers[each.offer])
+        if isinstance(each, Deadline):
+            return each.at is None and each.moves
+        return _sale_moves(each, offers[each.offer])
 
     found = every_deadline(file)
     rows = [row(each) for each in found if each.at is not None]
@@ -2040,6 +2056,7 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
             costs = costs_now(file, kind)
             refused = not_accepted_now(file, kind)
             unsure = unknown_now(file, kind)
+            plan_given = moving_now(file, kind)
             if costs:
                 lines += ["", _TERMS[kind].now]
                 for id, cost in costs:
@@ -2047,7 +2064,7 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
                     if id in refused:
                         said = _TERMS[kind].none_accepted
                     if id in unsure:
-                        said = UNKNOWN_NOW
+                        said = MOVING_NOW if id in plan_given else UNKNOWN_NOW
                     lines.append(f"  {held[id]}: {said}")
     # A BOOKING that states neither kind of terms is named once, for both.
     no_terms = [with_no_terms(file, kind) for kind in KINDS_OF_TERMS]
@@ -2311,6 +2328,10 @@ def _counted_time(
         return said
     if at is None and isinstance(record, Complete) and _span_moves(record, counted):
         return said
+    if at is None and isinstance(record, KnownFrom) and record.moves is not None:
+        return said
+    if at is None and isinstance(record, Booking | Offer) and _term_moves(record, counted):
+        return said
     if at is None or counted in _waits(file, record):
         return f"{said} (not known yet, since {why})"
     return f"{clock.moment(at)} ({said})"
@@ -2321,6 +2342,13 @@ def _span_moves(span: Complete, counted: Counted) -> bool:
     with the plan."""
     ends = zip(span.counted, span.moves, strict=True)
     return any(counts is counted and moves is not None for counts, moves in ends)
+
+
+def _term_moves(record: Booking | Offer, counted: Counted) -> bool:
+    """Whether the time of a term of a BOOKING or an OFFER, as the FILE counts it, moves with
+    the plan."""
+    terms = (term for kind in KINDS_OF_TERMS for term in record.terms(kind))
+    return any(term.counted is counted and term.moves is not None for term in terms)
 
 
 def _moves(offer: Offer, counted: Counted) -> bool:
@@ -2406,6 +2434,7 @@ def _terms_as_json(file: File) -> dict[str, object]:
         {
             "at": None if each.at is None else written(each.at, file.zone),
             **({} if each.counted is None else {"stated": _counted_as_json(each.counted)}),
+            **({"moves": True} if each.at is None and each.moves else {}),
             "kind": each.kind,
             "booking": each.booking,
             "options": _in_file_order(file, bookings[each.booking]),
@@ -2434,6 +2463,7 @@ def _terms_as_json(file: File) -> dict[str, object]:
                     "costs": amounts(cost),
                     **({"accepted": False} if id in refused else {}),
                     **({"term_known": False} if id in unsure else {}),
+                    **({"term_moves": True} if id in moving_now(file, kind) else {}),
                 }
                 for id, cost in costs
             ]

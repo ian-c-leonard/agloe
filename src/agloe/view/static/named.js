@@ -212,7 +212,7 @@ export function termsIn(report) {
   // An OFFER has two: when it goes on sale, and when it expires.
   const ofAnOffer = (each) => each.kind === "expiry" || each.kind === "opening";
   const isDeadline = (each) => isRecord(each) && (ofAnOffer(each) ? typeof each.offer === "string" && each.booking === undefined : KINDS_OF_TERMS.includes(each.kind) && typeof each.booking === "string" && each.offer === undefined);
-  const deadlines = Array.isArray(stated.deadlines) && stated.deadlines.every(isDeadline) ? stated.deadlines.map((each) => (ofAnOffer(each) ? { offer: each.offer, known: each.at !== null, moves: each.moves === true } : { booking: each.booking, kind: each.kind, known: each.at !== null })) : [];
+  const deadlines = Array.isArray(stated.deadlines) && stated.deadlines.every(isDeadline) ? stated.deadlines.map((each) => (ofAnOffer(each) ? { offer: each.offer, known: each.at !== null, moves: each.moves === true } : { booking: each.booking, kind: each.kind, known: each.at !== null, moves: each.moves === true })) : [];
   const byKind = (read) => Object.fromEntries(KINDS_OF_TERMS.map((kind) => [kind, read(kind)]));
   return {
     deadlines,

@@ -14,6 +14,7 @@ from collections.abc import (
     Generator,
     Iterable,
     Iterator,
+    Mapping,
     Sequence,
     Set,
 )
@@ -198,6 +199,9 @@ class Bet:
     stretch of time, and it holds from this time on: the start of that stretch, or of the
     earliest stretch before it that has the same case with the same BETs, with no other
     between them. None: it holds at any time before the case ends.
+
+    ``starts`` gives the start that the plan of the case gives each OPTION from which a term
+    for cancelling a place of the OFFER counts, where the term moves with the plan.
     """
 
     person: str
@@ -212,6 +216,7 @@ class Bet:
     whose: str | None = None
     bought: tuple[Cover, ...] = ()
     since: int | None = None
+    starts: tuple[tuple[str, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -434,7 +439,8 @@ class Deadline:
     Such a term states no cost. The two terms never both state it.
 
     ``counted`` is how the FILE states the time of the term where it counts it from another
-    moment. ``at`` is None where the FILE does not fix that moment: nobody knows the time yet.
+    moment. ``at`` is None where the FILE does not fix that moment: nobody knows the time yet,
+    or it moves with the plan, as ``moves`` says.
     """
 
     at: int | None
@@ -446,6 +452,7 @@ class Deadline:
     refused_before: bool = False
     refused_after: bool = False
     counted: Counted | None = None
+    moves: bool = False
 
     @property
     def change(self) -> str:
@@ -569,6 +576,7 @@ def deadlines(file: File) -> tuple[Deadline, ...]:
                             was_refused,
                             term.refused,
                             term.counted,
+                            term.moves is not None,
                         )
                     )
                 held = term
@@ -659,7 +667,7 @@ def every_deadline(file: File) -> tuple[Deadline | Expiry | Opening, ...]:
 
     def moves(found: Deadline | Expiry | Opening) -> bool:
         if isinstance(found, Deadline):
-            return False
+            return found.moves
         offer = offers[found.offer]
         return (offer.expires_moves if isinstance(found, Expiry) else offer.opens_moves) is not None
 
@@ -707,11 +715,13 @@ class Holding:
     """The term of a list that holds at a time: the last one that has started by then.
 
     ``term`` is None where none has. ``known`` is False where nobody can tell yet which term
-    holds: a term whose time nobody knows might have started by then, or might not.
+    holds: a term whose time nobody knows might have started by then, or might not. ``moves``
+    says that each such term has a time that moves with the plan.
     """
 
     known: bool
     term: Term | None = None
+    moves: bool = False
 
 
 def term_at(terms: Sequence[Term], at: int) -> Holding:
@@ -731,8 +741,9 @@ def term_at(terms: Sequence[Term], at: int) -> Holding:
     waiting = next(
         (index for index, since in later if since is not None and since > at), len(terms)
     )
-    if any(term.unknown for term in terms[last + 1 : waiting]):
-        return Holding(False)
+    unsure = [term for term in terms[last + 1 : waiting] if term.unknown]
+    if unsure:
+        return Holding(False, moves=all(term.moves is not None for term in unsure))
     return Holding(True, terms[last] if last >= 0 else None)
 
 
@@ -757,6 +768,12 @@ def unknown_now(file: File, kind: str) -> tuple[str, ...]:
     FILE's order, and among those of ``costs_now``, with no cost. ``kind`` is "cancelling"
     or "changing"."""
     return tuple(id for id, held in _holding_now(file, kind) if not held.known)
+
+
+def moving_now(file: File, kind: str) -> tuple[str, ...]:
+    """The BOOKINGs among those of ``unknown_now`` for which only terms whose time moves with
+    the plan might have started by the time now. In the FILE's order."""
+    return tuple(id for id, held in _holding_now(file, kind) if not held.known and held.moves)
 
 
 def costs_now(file: File, kind: str) -> tuple[tuple[str, tuple[Money, ...] | None], ...]:
@@ -2840,6 +2857,9 @@ def _bets(
     }
     said = file.known_from(unknown.option, unknown.what)
     known = None if said is None or said.at is None else (said.id, said.at)
+    if said is not None and (moves := said.moves) is not None and moves[0] in begins:
+        # The time moves with the plan, and this plan gives it.
+        known = (said.id, begins[moves[0]] + moves[1])
     beyond = _beyond(file)
     bets: list[Bet] = []
     for cover in bought:
@@ -2886,10 +2906,19 @@ def _bets(
                         record,
                         whose,
                         tuple(by_then),
+                        starts=_anchored(file, cover.by, begins),
                     )
                 )
                 break
     return tuple(bets)
+
+
+def _anchored(file: File, offer: str, begins: Mapping[str, int]) -> tuple[tuple[str, int], ...]:
+    """The start that a plan gives each OPTION from which a term for cancelling a place of this
+    OFFER counts, where the term moves with the plan, by the id of the OPTION."""
+    stated = next(fact for fact in file.facts if isinstance(fact, Offer) and fact.id == offer)
+    anchors = {term.moves[0] for term in stated.cancelling if term.moves is not None}
+    return tuple((option, begins[option]) for option in sorted(anchors) if option in begins)
 
 
 def _once_bought(file: File, bought: Sequence[Cover], moment: int) -> File:
