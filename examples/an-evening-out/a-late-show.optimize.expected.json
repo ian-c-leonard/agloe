@@ -74,6 +74,7 @@
     "best": "18611111/250000",
     "unknowns": [
       {
+        "kind": "satisfies",
         "option": "late-show",
         "want": "blues",
         "degree": 10,
