@@ -10,7 +10,7 @@ must agree with the time zone it names.
 import json
 import re
 import unicodedata
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -504,6 +504,21 @@ class Untimed:
 
     fact: Fact
     waits: tuple[Counted, ...]
+
+
+@dataclass(frozen=True)
+class Tied:
+    """A FACT about when an OPTION starts or ends whose time moves with the plan: it counts by
+    hours, minutes and seconds from the start of another OPTION that the FILE does not fix, or
+    from the end of one with an exact duration. A fixed end is of an OPTION with an exact
+    duration. In each plan in which both OPTIONs happen, ``option`` starts ``seconds`` after
+    ``to`` starts, or before it where the number is below zero. In a plan in which ``to`` does
+    not happen, nobody knows when ``option`` starts."""
+
+    fact: Start | End
+    option: str
+    to: str
+    seconds: int
 
 
 @dataclass(frozen=True)
@@ -1299,6 +1314,10 @@ class File:
     # order. Nobody knows that time yet, so ``facts`` leaves it out: the FILE is read as if it
     # did not state it.
     untimed: tuple[Untimed, ...] = ()
+    # Each FACT about when an OPTION starts or ends whose time moves with the plan, in the
+    # FILE's order. It ties the start of its OPTION to another's, and states it nowhere else,
+    # so ``facts`` leaves it out.
+    tied: tuple[Tied, ...] = ()
     # Who stated each WANT, and when, in the FILE's order.
     stated: tuple[Stated, ...] = ()
     # Each entry of the WANTs' holders, those that are outranked among them, in the FILE's
@@ -1405,6 +1424,16 @@ class File:
 
     def start(self, option: str) -> Start | None:
         return self._start_of.get(option)
+
+    @cached_property
+    def facts_read(self) -> tuple[Fact, ...]:
+        """The FACTs that the COMPILER reads, in the FILE's order: those that hold, and those
+        that tie the start of an OPTION to another's."""
+        if not self.tied:
+            return self.facts
+        order = {each.fact: number for number, each in enumerate(self.found)}
+        both = [*self.facts, *(each.fact for each in self.tied)]
+        return tuple(sorted(both, key=lambda fact: order.get(fact.id, len(order))))
 
     def duration(self, option: str) -> Duration | None:
         return self._duration_of.get(option)
@@ -2104,16 +2133,26 @@ class File:
         """The same FILE with one FACT, WANT or DECISION left out.
 
         A WANT that is left out stays in the FILE as a must and a must-not for nobody, so it
-        asks nothing of anyone and the FACTs about it still name a WANT.
+        asks nothing of anyone and the FACTs about it still name a WANT. A start that moves
+        with the plan can stop moving with it, or start to, where the FACT left out is about
+        the length or the fixed end that it counts with.
         """
+        facts = tuple(fact for fact in self.facts if fact.id != record)
+        tied, untimed = self.tied, self.untimed
+        if record in {each.fact.id for each in (*tied, *untimed)} or any(
+            isinstance(fact, Duration | End) for fact in self.facts if fact.id == record
+        ):
+            tied, untimed = _tied_again(facts, tied, untimed, record)
         return replace(
             self,
             wants=tuple(
                 replace(want, musts=(), must_nots=()) if want.id == record else want
                 for want in self.wants
             ),
-            facts=tuple(fact for fact in self.facts if fact.id != record),
+            facts=facts,
             decisions=tuple(each for each in self.decisions if each.id != record),
+            tied=tied,
+            untimed=untimed,
         )
 
 
@@ -2943,12 +2982,13 @@ def _with_counted_times(
     terms_at: Mapping[tuple[str, str], str],
     records_at: Mapping[str, str],
     problems: list[str],
-) -> tuple[list[Fact], list[Untimed]]:
+) -> tuple[list[Fact], list[Untimed], list[Tied]]:
     """The FACTs that hold, with each time that counts from another moment worked out where
     the FILE fixes that moment, and the problems of the times noted. Then the FACTs about
     when an OPTION starts or ends, or about the span of a COMPLETE set of travel, that count
     a time from a moment that the FILE does not fix: nobody knows that time yet, so the FILE
-    is read without them.
+    is read without them. Last, those of them whose time moves with the plan, as ``_tied``
+    gives them: each plan gives that time, so neither list has them.
 
     Those FACTs come first: one OPTION's start can count from another's end, which counts from
     a third. So they are worked out in turns, each with the moments that the turns before fixed,
@@ -2984,6 +3024,17 @@ def _with_counted_times(
         if not fixed:
             untimed = last
             break
+    # Of those that count from a moment that the FILE does not fix, some move with the plan.
+    lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
+    with_ends = {fact.option for fact in facts if isinstance(fact, End)}
+    tied = [
+        found
+        for each in untimed
+        for found in [_tied(each.fact, lengths, with_ends)]
+        if found is not None
+    ]
+    moving = {each.fact.id for each in tied}
+    untimed = [each for each in untimed if each.fact.id not in moving]
     facts = [fact for fact in facts if fact.id not in waiting]
     for fact in [*facts, *(each.fact for each in untimed)]:
         where = records_at.get(fact.id, "")
@@ -3062,7 +3113,71 @@ def _with_counted_times(
                 terms.append(term)
             lists[kind] = tuple(terms)
         found.append(replace(fact, cancelling=lists["cancelling"], changing=lists["changing"]))
-    return found, untimed
+    return found, untimed, tied
+
+
+def _tied_again(
+    facts: Sequence[Fact],
+    tied: Sequence[Tied],
+    untimed: Sequence[Untimed],
+    record: str,
+) -> tuple[tuple[Tied, ...], tuple[Untimed, ...]]:
+    """The FACTs whose time moves with the plan, and those whose time nobody knows yet, once
+    ``record`` is left out of a FILE that has these FACTs left. Each list stays in the FILE's
+    order."""
+    lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
+    counted = [*(each.fact for each in tied), *(each.fact for each in untimed)]
+    with_ends = {
+        fact.option for fact in [*facts, *counted] if isinstance(fact, End) and fact.id != record
+    }
+    waits = {each.fact.id: each for each in untimed}
+    again: list[Tied] = []
+    still: list[Untimed] = []
+    for fact in counted:
+        if fact.id == record:
+            continue
+        found = _tied(fact, lengths, with_ends)
+        if found is not None:
+            again.append(found)
+        else:
+            still.append(waits.get(fact.id) or Untimed(fact, tuple(_counts_from(fact))))
+    order = {fact.id: number for number, fact in enumerate(counted)}
+    return (
+        tuple(sorted(again, key=lambda each: order[each.fact.id])),
+        tuple(sorted(still, key=lambda each: order[each.fact.id])),
+    )
+
+
+def _tied(fact: Fact, lengths: Mapping[str, Duration], with_ends: Set[str]) -> Tied | None:
+    """How a FACT that counts a time from a moment that the FILE does not fix ties the start
+    of its OPTION to another's, or None where the time does not move with the plan.
+
+    It does where the FACT states a fixed start, of an OPTION with no fixed end, or a fixed
+    end, of an OPTION with an exact duration, and counts it by hours, minutes and seconds from
+    the start of another OPTION, or from the end of one with an exact duration.
+    """
+
+    def exact(option: str) -> int | None:
+        taken = lengths.get(option)
+        if taken is None or taken.contingent or taken.controllable:
+            return None
+        return taken.shortest if taken.longest == taken.shortest else None
+
+    if isinstance(fact, Start) and not fact.windows and fact.option not in with_ends:
+        counts, lasts = fact.counted, 0
+    elif isinstance(fact, End):
+        counts, lasts = fact.counted, exact(fact.option)
+    else:
+        return None
+    if counts is None or lasts is None or counts.days or counts.option is None:
+        return None
+    seconds = counts.seconds if counts.after else -counts.seconds
+    if counts.moment == "end":
+        taken = exact(counts.option)
+        if taken is None:
+            return None
+        seconds += taken
+    return Tied(fact, fact.option, counts.option, seconds - lasts)
 
 
 def load(document: object) -> File:
@@ -4173,7 +4288,7 @@ def load(document: object) -> File:
         )
         for each in going_ahead
     ]
-    facts, untimed = _with_counted_times(facts, clock_of, terms_at, records_at, problems)
+    facts, untimed, tied = _with_counted_times(facts, clock_of, terms_at, records_at, problems)
     starts = next((each.at for each in decisions if isinstance(each, TripStart)), None)
     ends = next((each.at for each in decisions if isinstance(each, TripEnd)), None)
     if starts is not None and ends is not None and ends < starts:
@@ -4214,6 +4329,7 @@ def load(document: object) -> File:
         replaced=tuple(replaced_wants),
         outranked=tuple(outranked),
         untimed=tuple(untimed),
+        tied=tuple(tied),
     )
 
 

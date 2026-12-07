@@ -1,0 +1,101 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "boat-tour",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-15T13:15:00-05:00[America/Chicago]",
+      "end": "2027-05-15T14:45:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "tour-tickets",
+        "sam": "tour-tickets"
+      }
+    },
+    {
+      "option": "shuttle",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-15T15:15:00-05:00[America/Chicago]",
+      "end": "2027-05-15T16:15:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "flight",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-15T17:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T19:30:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "flight-tickets",
+        "sam": "flight-tickets"
+      }
+    }
+  ],
+  "relies_on": [
+    "tour-time",
+    "tour-length",
+    "tour-needs-a-ticket",
+    "tour-tickets",
+    "shuttle-time",
+    "shuttle-length",
+    "shuttle-is-free",
+    "flight-time",
+    "flight-length",
+    "bag-drop",
+    "flight-needs-a-ticket",
+    "flight-tickets",
+    "lock-tour",
+    "lock-shuttle",
+    "lock-flight"
+  ],
+  "robust": true,
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "riverwalk",
+        "destination": "ohare",
+        "options": [
+          "shuttle"
+        ],
+        "ways": [],
+        "complete": []
+      },
+      {
+        "origin": "ohare",
+        "destination": "home",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "boat-tour",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      },
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
+}

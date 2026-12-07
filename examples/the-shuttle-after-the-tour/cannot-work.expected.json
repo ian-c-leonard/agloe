@@ -1,0 +1,57 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "tour-time",
+    "tour-length",
+    "shuttle-time",
+    "flight-time",
+    "flight-length",
+    "bag-drop",
+    "lock-tour",
+    "lock-shuttle",
+    "lock-flight"
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "riverwalk",
+        "destination": "ohare",
+        "options": [
+          "shuttle"
+        ],
+        "ways": [],
+        "complete": []
+      },
+      {
+        "origin": "ohare",
+        "destination": "home",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "boat-tour",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      },
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
+}

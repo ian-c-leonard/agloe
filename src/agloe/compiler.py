@@ -2127,6 +2127,7 @@ class _Search:
             lasts = None if self.endless[index] else self.lasts[index]
             self._keep_within_the_trip(self.start[index], lasts, self.used[index])
             self._keep_within_a_window(index, lasts)
+        self._keep_the_ties()
         self.follows: list[dict[tuple[int, int], cp_model.IntVar]] = []
         self.nothing: list[cp_model.IntVar] = []
         # For each PERSON, the routes between two OPTIONs in different PLACEs, each with the
@@ -2227,7 +2228,10 @@ class _Search:
         self.terms = [world.terms[option.id] for option in file.options]
         self.no_time = reference.NoTimeBetween(file, world)
         self.have_to = _have_to_take(file, world, self.does)
-        self.usable = [each.fixed_start is not None or each.free_start for each in self.terms]
+        self.usable = [
+            each.fixed_start is not None or each.free_start or each.tied is not None
+            for each in self.terms
+        ]
         # Where another transfer brings an OBJECT, the model does not follow it. An OPTION
         # that takes it along with no choice, or might, cannot happen where it needs a right
         # for the OBJECT and nothing covers it: the transfer puts the OBJECT at hand, and
@@ -2303,6 +2307,8 @@ class _Search:
         ]
         self.zero = min([*fixed, *spans], default=0)
         room = sum(each.shortest for each in terms) + sum(each.margin or 0 for each in terms) + 1
+        # A start tied to another's is so far from it.
+        room += sum(abs(each.tied[1]) for each in terms if each.tied is not None)
         slowest = max([world.unlisted_takes, *(shortest for shortest, _ in world.takes.values())])
         # Travel after each OPTION, and at each end of a path that the FILE gives an end. A
         # WANT gives a path an end only for a PERSON for whom it is a must, or for whom the
@@ -2349,6 +2355,7 @@ class _Search:
         # can serve a purpose, as ``could_run_alone`` says: any other OPTION happens just
         # where a PERSON takes part.
         alone = set(reference.could_run_alone(file, self.world))
+        anchors = {each.to for each in file.tied}
         for index, option in enumerate(file.options):
             if index in alone:
                 for row in self.takes:
@@ -2368,9 +2375,10 @@ class _Search:
                 # stay could meet a must of theirs, they have a CAPABILITY that the stay
                 # requires of one PERSON, they can have an OBJECT that the stay requires,
                 # hands over, keeps or carries: they can bring it, take it or leave it there,
-                # or they can pay for a place there that others share. Without the stay they
-                # are in the same PLACE at the same times, and every CONSTRAINT is as easy to
-                # meet or easier. So the model leaves such stays out.
+                # or they can pay for a place there that others share, or the start of another
+                # OPTION is tied to the stay's: the stay gives it its start. Without the stay
+                # they are in the same PLACE at the same times, and every CONSTRAINT is as easy
+                # to meet or easier. So the model leaves such stays out.
                 if self.only is not None:
                     # The plan is given. An OPTION that cannot happen leaves it no answer.
                     if person.id not in self.only[index]:
@@ -2382,6 +2390,7 @@ class _Search:
                     continue
                 wanted = index in meets[number] or (number, index) in supplies
                 wanted = wanted or (number, index) in carries or self._could_pay(number, index)
+                wanted = wanted or option.id in anchors
                 left = not self.moves[index] and not asked and not wanted
                 if self.usable[index] and left and (number, index) in self.gaining:
                     self.for_what_it_delivers.add((number, index))
@@ -4735,6 +4744,21 @@ class _Search:
                 _when(model.add(self.start[index] >= earliest - self.zero), chosen)
             if latest is not None:
                 _when(model.add(self.start[index] <= latest - self.zero), chosen)
+
+    def _keep_the_ties(self) -> None:
+        """An OPTION whose start is tied to another's starts so long after that one, where both
+        happen. Where the other does not happen, nobody knows when it starts: it happens only
+        in a world in which such a start is free."""
+        model = self.model
+        place_of = {option.id: index for index, option in enumerate(self.file.options)}
+        for index, terms in enumerate(self.terms):
+            if terms.tied is None or not self.usable[index]:
+                continue
+            other = place_of[terms.tied[0]]
+            tie = model.add(self.start[index] == self.start[other] + terms.tied[1])
+            _when(tie, self.used[index], self.used[other])
+            if not terms.free_start:
+                model.add_implication(self.used[index], self.used[other])
 
     def _keep_within_the_trip(
         self, begins: _Amount, lasts: int | None, happens: cp_model.IntVar

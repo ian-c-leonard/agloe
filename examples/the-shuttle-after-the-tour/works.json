@@ -1,0 +1,37 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "riverwalk", "name": "the Riverwalk" },
+    { "id": "ohare", "name": "O'Hare" },
+    { "id": "home", "name": "home" }
+  ],
+  "options": [
+    { "id": "boat-tour", "name": "Architecture boat tour", "place": "riverwalk" },
+    { "id": "shuttle", "name": "Hotel shuttle to O'Hare", "from": "riverwalk", "to": "ohare" },
+    { "id": "flight", "name": "Flight home", "from": "ohare", "to": "home" }
+  ],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    { "id": "tour-time", "option": "boat-tour", "starts_within": [{ "earliest_start": "2027-05-15T10:00:00-05:00[America/Chicago]", "latest_start": "2027-05-15T14:00:00-05:00[America/Chicago]" }], "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },
+    { "id": "tour-length", "option": "boat-tour", "duration": "PT1H30M", "at": "2027-05-07T09:01:00-05:00[America/Chicago]" },
+    { "id": "tour-needs-a-ticket", "option": "boat-tour", "needs_right": true, "at": "2027-05-07T09:02:00-05:00[America/Chicago]" },
+    { "id": "tour-tickets", "booking": { "options": ["boat-tour"], "covers": ["alex", "sam"] }, "at": "2027-05-07T09:03:00-05:00[America/Chicago]" },
+    { "id": "shuttle-time", "option": "shuttle", "starts_at": { "length": "PT30M", "after": "end", "of": "boat-tour" }, "at": "2027-05-07T09:04:00-05:00[America/Chicago]" },
+    { "id": "shuttle-length", "option": "shuttle", "duration": "PT1H", "at": "2027-05-07T09:05:00-05:00[America/Chicago]" },
+    { "id": "shuttle-is-free", "option": "shuttle", "needs_right": false, "at": "2027-05-07T09:06:00-05:00[America/Chicago]" },
+    { "id": "flight-time", "option": "flight", "starts_at": "2027-05-15T17:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:07:00-05:00[America/Chicago]" },
+    { "id": "flight-length", "option": "flight", "duration": "PT2H30M", "at": "2027-05-07T09:08:00-05:00[America/Chicago]" },
+    { "id": "bag-drop", "option": "flight", "arrive_before_start": "PT45M", "at": "2027-05-07T09:09:00-05:00[America/Chicago]" },
+    { "id": "flight-needs-a-ticket", "option": "flight", "needs_right": true, "at": "2027-05-07T09:10:00-05:00[America/Chicago]" },
+    { "id": "flight-tickets", "booking": { "options": ["flight"], "covers": ["alex", "sam"] }, "at": "2027-05-07T09:11:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-tour", "lock": "boat-tour", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T14:00:00-05:00[America/Chicago]" },
+    { "id": "lock-shuttle", "lock": "shuttle", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T14:05:00-05:00[America/Chicago]" },
+    { "id": "lock-flight", "lock": "flight", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T14:10:00-05:00[America/Chicago]" }
+  ]
+}

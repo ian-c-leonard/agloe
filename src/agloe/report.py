@@ -2247,14 +2247,17 @@ def _counted_time(
     """A time that the FILE states as a length of time before or after another moment.
 
     Where that moment is fixed, the time comes first, and then how the FILE states it. Where
-    it is not, the words say that nobody knows the time yet, and why. A place of an OFFER is
-    bought at a time of its own: the words say how long after.
+    the time moves with the plan, the words say how the FILE states it, and nothing more: each
+    plan gives the time. Otherwise the words say that nobody knows the time yet, and why. A
+    place of an OFFER is bought at a time of its own: the words say how long after.
     """
     if counted.moment == "purchase" and isinstance(record, Offer):
         if not counted.days and not counted.seconds:
             return "when it is bought"
         return f"{_offset_in_words(counted.days, counted.seconds)} after it is bought"
     said, why = counted_in_words(file, counted, record.id)
+    if any(each.fact.id == record.id for each in file.tied):
+        return said
     if at is None or counted in _waits(file, record):
         return f"{said} (not known yet, since {why})"
     return f"{clock.moment(at)} ({said})"
@@ -3313,6 +3316,7 @@ def _record(file: File, clock: Clock, record: str) -> str:
         *file.facts,
         *(each.fact for each in file.outranked),
         *(each.fact for each in file.untimed),
+        *(each.fact for each in file.tied),
         *file.wants,
         *file.decisions,
         *(each.decision for each in file.undone),

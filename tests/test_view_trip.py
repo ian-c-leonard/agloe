@@ -1409,6 +1409,7 @@ def test_every_option_of_the_file_is_sent_with_what_the_file_says_of_it() -> Non
         "windows_counted": [],
         "end_counted": None,
         "untimed": [],
+        "tied": None,
         "locked": ["alex", "sam"],
         # The FACTs and DECISIONs of the FILE that are about it, in the FILE's order.
         "records": [
@@ -2300,6 +2301,7 @@ OPTION: dict[str, Any] = {
     "windows_counted": [],
     "end_counted": None,
     "untimed": [],
+    "tied": None,
     "locked": ["alex"],
     "records": ["dinner-time", "lock-dinner"],
 }

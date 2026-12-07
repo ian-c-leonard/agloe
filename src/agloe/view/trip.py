@@ -209,6 +209,7 @@ _OPTION: _Shape = {
     "windows_counted": list,
     "end_counted": (str, _NONE),
     "untimed": list,
+    "tied": (dict, _NONE),
     "locked": list,
     "records": list,
 }
@@ -224,6 +225,10 @@ _WINDOW_COUNTED: _Shape = {
 # A FACT about when an OPTION starts or ends that counts a time from a moment that nobody
 # knows yet, with what it says in the words of a report.
 _UNTIMED: _Shape = {"record": str, "says": str}
+# A FACT whose time moves with the plan: whether it states when the OPTION ends, rather than
+# when it starts, how it counts that time from the start or the end of another OPTION, and
+# that OPTION.
+_TIED: _Shape = {"record": str, "ends": bool, "counted": str, "of": str}
 # What a FACT can say is first known at a time: when an OPTION starts, how long it takes, and
 # how early people must be there.
 _KNOWN_FROM: _Shape = {"start": (dict, _NONE), "duration": (dict, _NONE), "cutoff": (dict, _NONE)}
@@ -458,7 +463,7 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
     starts, ends = file.trip_start(), file.trip_end()
     # The FACTs and DECISIONs that name each OPTION or WAY, in the FILE's order.
     about: dict[str, list[str]] = {}
-    for record in (*file.facts, *file.decisions):
+    for record in (*file.facts_read, *file.decisions):
         named: object = getattr(record, "option", None)
         if isinstance(named, str):
             about.setdefault(named, []).append(record.id)
@@ -716,6 +721,21 @@ def _said_of(
             for each in file.untimed
             if isinstance(each.fact, (Start, End)) and each.fact.option == option
         ],
+        # The FACT that ties when the OPTION starts to when another starts, where one does:
+        # each plan gives that time.
+        "tied": next(
+            (
+                {
+                    "record": each.fact.id,
+                    "ends": isinstance(each.fact, End),
+                    "counted": _counted(file, each.fact.counted, each.fact.id),
+                    "of": each.to,
+                }
+                for each in file.tied
+                if each.option == option
+            ),
+            None,
+        ),
     }
 
 
@@ -1804,6 +1824,14 @@ def _the_options(
             return None
         untimed = cast("list[object]", said["untimed"])
         if not all(_fits(each, _UNTIMED) for each in untimed):
+            return None
+        # A start that is tied to another's is the only start that the FILE gives.
+        tied = said["tied"]
+        if tied is not None and (
+            not _fits(tied, _TIED) or start is not None or end is not None or windows
+        ):
+            return None
+        if tied is not None and said["any_time"] is not False:
             return None
         ids.append(said["id"])
     return _all_different(ids)

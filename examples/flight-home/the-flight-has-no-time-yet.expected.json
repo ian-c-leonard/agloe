@@ -4,11 +4,6 @@
     [
       {
         "what": "start",
-        "option": "museum-visit",
-        "at_most": null
-      },
-      {
-        "what": "start",
         "option": "flight",
         "at_most": null
       }
@@ -56,17 +51,5 @@
         "complete": null
       }
     ]
-  },
-  "untimed": [
-    {
-      "fact": "visit-time",
-      "waits": [
-        {
-          "length": "PT3H",
-          "before": "start",
-          "of": "flight"
-        }
-      ]
-    }
-  ]
+  }
 }

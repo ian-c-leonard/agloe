@@ -997,7 +997,7 @@ def _on_the_trip(
         spent = _settling_what_is_spent(file, worst, rights)
         relies_on = [
             fact.id
-            for fact in file.facts
+            for fact in file.facts_read
             if fact.id in spent or _relied_on(file, chosen, fact, used)
         ]
         relies_on += [want.id for want in file.wants if want.musts or want.must_nots]
@@ -1661,7 +1661,7 @@ def _without(left: Remaining, records: Sequence[str]) -> Remaining:
 def _records(file: File) -> list[str]:
     """The FACTs, then the WANTs that ask something of a PERSON, then the DECISIONs."""
     wants = [want.id for want in file.wants if want.musts or want.must_nots]
-    return [*(fact.id for fact in file.facts), *wants, *(each.id for each in file.decisions)]
+    return [*(fact.id for fact in file.facts_read), *wants, *(each.id for each in file.decisions)]
 
 
 def _missing(
@@ -2452,10 +2452,10 @@ def _asked_by_a_lock(file: File) -> tuple[frozenset[Unknown], list[tuple[frozens
 
     First, the FACTs that every such set holds. A LOCK puts its PERSONs into its OPTION in
     every ITINERARY. An OPTION with no stated start can be used only if its start turns out
-    free. And where nobody knows whether the OPTION needs a right, the PERSONs whom no BOOKING
-    covers can take part only if it turns out to need none, once they are more than the places
-    on OFFER: no set asks for another right to such an OPTION. Nothing else can stand in for
-    either FACT.
+    free, unless its start is tied to another's: that one can give it its start. And where
+    nobody knows whether the OPTION needs a right, the PERSONs whom no BOOKING covers can take
+    part only if it turns out to need none, once they are more than the places on OFFER: no set
+    asks for another right to such an OPTION. Nothing else can stand in for either FACT.
 
     In a FILE with a cap, every set also holds what each BOOKING with no stated payment
     charged: at its worst that has no upper bound, and no cap can be shown to hold.
@@ -2477,9 +2477,10 @@ def _asked_by_a_lock(file: File) -> tuple[frozenset[Unknown], list[tuple[frozens
     for fact in file.facts:
         if isinstance(fact, Booking) and fact.paid is None and file.caps:
             asked.add(Unknown("charged", file.first_option(fact), about=fact.id))
+    tied = {each.option for each in file.tied}
     for lock in file.locks:
         # A fixed end and an exact duration give the start: then no set has to hold it.
-        if file.start_given(lock.option) is None:
+        if file.start_given(lock.option) is None and lock.option not in tied:
             asked.add(Unknown("start", lock.option))
         locked.setdefault(lock.option, set()).update(lock.persons)
     for option, persons in locked.items():

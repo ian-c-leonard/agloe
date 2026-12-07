@@ -35,9 +35,13 @@ function windowOf(window, counted) {
   return [...(starts.length ? [`starts ${starts.join(" and ")}`] : []), ...over].join(" and ");
 }
 
-/** When an OPTION starts, as far as the FILE says. */
-function whenOf(option) {
+/**
+ * When an OPTION starts, as far as the FILE says. A start that is tied to another's is given
+ * by each plan that has the other: `names` gives the name of each OPTION by its id.
+ */
+function whenOf(option, names) {
   if (option.start !== null) return `Starts at ${clock(option.start)} on ${dateName(option.start.at)}${countedOf(option.start_counted)}.`;
+  if (option.tied !== null) return `${option.tied.ends ? "Ends" : "Starts"} ${option.tied.counted}, in each plan with ${names.get(option.tied.of)}. In any other, the FILE does not say when it starts.`;
   const windows = option.windows.map((window, at) => windowOf(window, option.windows_counted[at]));
   if (windows.length === 1) return `${windows[0][0].toUpperCase()}${windows[0].slice(1)}.`;
   if (windows.length) return `Happens inside one of ${windows.length} windows: it ${windows.join("; or it ")}.`;
@@ -107,6 +111,7 @@ export function options(trip, report = null, stated = null) {
   const needs = needsARight(trip);
   const marked = marksBy(report, stated);
   const person = new Map(trip.persons.map((each) => [each.id, each.name]));
+  const names = new Map(trip.options.map((each) => [each.id, each.name]));
   // The PERSONs that a LOCK names, as a sentence joins them. One who is called nobody is told from nobody.
   const named = (ids) => listed(ids.map((id) => someone(person.get(id))));
   const shown = trip.options.map((option) => {
@@ -119,7 +124,7 @@ export function options(trip, report = null, stated = null) {
       where: option.from === option.to ? place.get(option.from) : `${place.get(option.from)} to ${place.get(option.to)}`,
       // What the FILE says of when it starts, how long it takes and how early to be there,
       // each with the first time at which it can be known, where a FACT states one.
-      when: whenOf(option) + endOf(option) + untimedOf(option) + knownOf(option, "start"),
+      when: whenOf(option, names) + endOf(option) + untimedOf(option) + knownOf(option, "start"),
       takes: lasts(option.length) + knownOf(option, "duration"),
       arrive: arriveOf(option) + knownOf(option, "cutoff"),
       right: needs(option.id).says,
