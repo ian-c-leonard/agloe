@@ -173,6 +173,11 @@ class FewerTimes(TypedDict):
     too_much: NotRequired[int]
 
 
+class LessTime(TypedDict):
+    fine: NotRequired[Length]
+    too_much: NotRequired[Length]
+
+
 class LessMoney(TypedDict):
     currency: Currency
     fine: NotRequired[Amount]
@@ -182,16 +187,25 @@ class LessMoney(TypedDict):
 class Less1(TypedDict):
     of: Id
     times: FewerTimes
+    duration: NotRequired[LessTime]
     money: NotRequired[LessMoney]
 
 
 class Less2(TypedDict):
+    of: Id
+    times: NotRequired[FewerTimes]
+    duration: LessTime
+    money: NotRequired[LessMoney]
+
+
+class Less3(TypedDict):
     of: NotRequired[Id]
     times: NotRequired[FewerTimes]
+    duration: NotRequired[LessTime]
     money: LessMoney
 
 
-type Less = Less1 | Less2
+type Less = Less1 | Less2 | Less3
 
 
 class PreferringLess(TypedDict):

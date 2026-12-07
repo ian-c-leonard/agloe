@@ -30,7 +30,9 @@ import { whoIsIn } from "./who.js";
  * less says who would rather spend less, on the whole TRIP or on the OPTIONs that might SATISFY
  * the WANT it names, with what is fine to spend and what is too much where it says. A WANT
  * that counts says who would rather take part in more OPTIONs that SATISFY the WANT it names,
- * or in fewer, with how many are fine and how many too few or too many. A WANT
+ * or in fewer, with how many are fine and how many too few or too many. A WANT for less
+ * time says who would rather spend less time in the OPTIONs that SATISFY the WANT it names,
+ * with how much is fine and how much too much. A WANT
  * about the time of day says which OPTIONs those for whom it is a must take part in none of,
  * as the report does. A WANT in words only gives its words, which nothing checks. Where
  * such a WANT asks nothing of anybody, this says what it is about, and then who does not mind.
@@ -99,6 +101,14 @@ function holdsOf(want, name, place, called) {
     if (!want.likes.length) return `To take part in ${what}: ${free}`;
     return after(`${listed(want.likes.map(name))} would rather take part in ${what}.`);
   }
+  if (want.less_time !== null) {
+    // It adds up the time in the OPTIONs that SATISFY another WANT, and prefers less of it.
+    const { of, fine, too_much: tooMuch } = want.less_time;
+    const how = fine === null ? "" : `, where ${span(fine)} is fine and ${span(tooMuch)} is too much`;
+    const what = `less time in OPTIONs that SATISFY ${called(of)}${how}`;
+    if (!want.likes.length) return `To spend ${what}: ${free}`;
+    return after(`${listed(want.likes.map(name))} would rather spend ${what}.`);
+  }
   if (want.shares_with.length) {
     // It can name its own holders, and nobody shares with themselves. So two or more holders
     // of one kind whom it names share with each other, and a holder whom it names alone is
@@ -150,7 +160,7 @@ function ofTheClock(written) {
 
 /** Whether a WANT is about the whole ITINERARY, so that no OPTION delivers it. */
 function aboutTheItinerary(want) {
-  return want.ends_at !== null || want.at_most !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.words !== null;
+  return want.ends_at !== null || want.at_most !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.words !== null;
 }
 
 /**

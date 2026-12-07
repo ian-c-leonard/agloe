@@ -458,7 +458,7 @@
         },
         "each_day": { "$ref": "#/$defs/each_day" },
         "itinerary": {
-          "description": "What the WANT asks of the whole ITINERARY: one of the eight. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT, or spends at most so long in them. `starts`: each of them takes part in no OPTION that SATISFIES another WANT and starts outside the times of day that it states. `ends`: each of them takes part in no OPTION that SATISFIES another WANT and runs past the time of day that it states. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `less`: each PERSON who likes it would rather the plan had less of an amount: fewer OPTIONs that SATISFY another WANT, or less money spent. `more`: each of them would rather take part in more OPTIONs that SATISFY another WANT. `words`: what a PERSON said, in their words, where nothing that a FILE can say checks it.",
+          "description": "What the WANT asks of the whole ITINERARY: one of the eight. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT, or spends at most so long in them. `starts`: each of them takes part in no OPTION that SATISFIES another WANT and starts outside the times of day that it states. `ends`: each of them takes part in no OPTION that SATISFIES another WANT and runs past the time of day that it states. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `less`: each PERSON who likes it would rather the plan had less of an amount: fewer OPTIONs that SATISFY another WANT, less time in them, or less money spent. `more`: each of them would rather take part in more OPTIONs that SATISFY another WANT. `words`: what a PERSON said, in their words, where nothing that a FILE can say checks it.",
           "oneOf": [
             { "$ref": "#/$defs/ending" },
             { "$ref": "#/$defs/limiting" },
@@ -571,7 +571,7 @@
     },
     "preferring_less": {
       "title": "PreferringLess",
-      "description": "A preference about an amount: each PERSON who likes it would rather the plan had less of it. It states which amount, each in its own unit, as a limit states the number of OPTIONs or the time in them. `times`: how many OPTIONs that SATISFY the WANT `of` the PERSON takes part in. `money`: what the TRIP spends in `currency`, on everything that it buys, or, with `of`, on what is bought for the OPTIONs that might SATISFY that WANT. Each states, in the PERSON's own words, what is `fine` and what is `too_much`, more than fine. A plan delivers it fully where it has what is fine or less, not at all where it has what is too much or more, or where nobody knows how much it has, and in between by the share of the way from too much down to fine. Where the PERSON has said only that less is better, it states neither: then it weighs nothing against other WANTs, and of two plans that come out the same, the one with less comes first. `of` names a WANT of the FILE that an OPTION can deliver. It is a like or at 0: a limit is the must about how many OPTIONs, and a cap the way to keep what the TRIP spends under an amount.",
+      "description": "A preference about an amount: each PERSON who likes it would rather the plan had less of it. It states which amount, each in its own unit, as a limit states the number of OPTIONs or the time in them. `times`: how many OPTIONs that SATISFY the WANT `of` the PERSON takes part in. `duration`: how long the PERSON spends in all in those OPTIONs. `money`: what the TRIP spends in `currency`, on everything that it buys, or, with `of`, on what is bought for the OPTIONs that might SATISFY that WANT. Each states, in the PERSON's own words, what is `fine` and what is `too_much`, more than fine. A plan delivers it fully where it has what is fine or less, not at all where it has what is too much or more, or where nobody knows how much it has, and in between by the share of the way from too much down to fine. Where the PERSON has said only that less is better, it states neither: then it weighs nothing against other WANTs, and of two plans that come out the same, the one with less comes first. `of` names a WANT of the FILE that an OPTION can deliver. It is a like or at 0: a limit is the must about how many OPTIONs or how long in them, and a cap the way to keep what the TRIP spends under an amount.",
       "type": "object",
       "additionalProperties": false,
       "required": ["less"],
@@ -580,7 +580,11 @@
           "title": "Less",
           "type": "object",
           "additionalProperties": false,
-          "oneOf": [{ "required": ["times", "of"] }, { "required": ["money"] }],
+          "oneOf": [
+            { "required": ["times", "of"] },
+            { "required": ["duration", "of"] },
+            { "required": ["money"] }
+          ],
           "properties": {
             "of": { "$ref": "#/$defs/id" },
             "times": {
@@ -592,6 +596,17 @@
               "properties": {
                 "fine": { "type": "integer", "minimum": 0, "maximum": 999999998 },
                 "too_much": { "type": "integer", "minimum": 1, "maximum": 999999999 }
+              }
+            },
+            "duration": {
+              "title": "LessTime",
+              "description": "How long each PERSON who likes it spends in all in the OPTIONs that SATISFY the WANT `of` and that they take part in, each from its start to its end. Each OPTION that might SATISFY that WANT counts once. A plan counts what it is sure of: a CONTROLLABLE duration takes its shortest value, and a CONTINGENT one its longest. Where nobody knows how long one of them takes, nobody knows the time. No time on a WAY counts.",
+              "type": "object",
+              "additionalProperties": false,
+              "dependentRequired": { "fine": ["too_much"], "too_much": ["fine"] },
+              "properties": {
+                "fine": { "$ref": "#/$defs/length" },
+                "too_much": { "$ref": "#/$defs/length" }
               }
             },
             "money": {

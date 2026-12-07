@@ -1,0 +1,69 @@
+Of the plans that work, this one comes first, though not for sure: under some sets of weights that agree with every PERSON's ranking and choices, another plan has a higher total, by 10 at most. Each other plan can fall at least as far behind.
+
+The question that could change a SCORE the most: which of the two plans below Alex would rather have. Alex's SCORE could be up to 10 higher with the other one.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Alex: 84.7
+  in all: 84.7
+
+The plan that can beat it by 10:
+  Drive out by the motorway: Alex
+  Night at the cottage: Alex
+  Drive back by the motorway: Alex
+
+One question would settle the two plans for Alex: which would Alex rather have?
+  - this plan: Drive out by the lochs, Night at the cottage and Drive back by the motorway, with views of the lochs at 8 and less driving at 3
+  - the other plan: Drive out by the motorway, Night at the cottage and Drive back by the motorway, with views of the lochs at 0 and less driving at 6
+
+Ranked 2nd: another plan can have a higher total, by 10 at most.
+  Drive out by the motorway: Alex
+  Night at the cottage: Alex
+  Drive back by the lochs: Alex
+  SCOREs: Alex 84.7; in all 84.7
+
+Ranked 3rd: another plan can have a higher total, by 12.5 at most.
+  Drive out by the motorway: Alex
+  Night at the cottage: Alex
+  Drive back by the motorway: Alex
+  SCOREs: Alex 83.9; in all 83.9
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in Europe/London)
+  9:00 am to 1:00 pm: Drive out by the lochs, Alex
+  3:00 pm to 11:00 am on 16 May: Night at the cottage, Alex
+
+Sunday 16 May 2027 (times in Europe/London)
+  12:00 pm to 2:30 pm: Drive back by the motorway, Alex
+
+The plan relies on these FACTs and WANTs:
+  alex-start: Alex starts from Glasgow
+  out-lochs-time: Drive out by the lochs starts at 9:00 am on Saturday 15 May 2027
+  out-lochs-length: Drive out by the lochs takes 4 h
+  out-lochs-arrival: nobody has to be at Glasgow before Drive out by the lochs starts
+  out-lochs-is-open: nobody needs a right to take part in Drive out by the lochs
+  stay-time: Night at the cottage starts at 3:00 pm on Saturday 15 May 2027
+  stay-length: Night at the cottage takes 20 h
+  stay-arrival: nobody has to be at the cottage by the sea before Night at the cottage starts
+  stay-is-open: nobody needs a right to take part in Night at the cottage
+  back-motorway-time: Drive back by the motorway starts at 12:00 pm on Sunday 16 May 2027
+  back-motorway-length: Drive back by the motorway takes 2 h 30 min
+  back-motorway-arrival: nobody has to be at the cottage by the sea before Drive back by the motorway starts
+  back-motorway-is-open: nobody needs a right to take part in Drive back by the motorway
+  stay-by-the-sea: Night at the cottage SATISFIES a night by the sea, 10 out of 10
+  out-lochs-is-driving: Drive out by the lochs SATISFIES driving, 10 out of 10
+  back-motorway-is-driving: Drive back by the motorway SATISFIES driving, 10 out of 10
+  out-lochs-views: Drive out by the lochs SATISFIES views of the lochs, 8 out of 10
+  back-motorway-no-views: Drive back by the motorway does not SATISFY views of the lochs
+  night: a night by the sea is a must for Alex
+  home: ending the trip in Glasgow is a must for Alex: to end the TRIP at Glasgow
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a night by the sea: Night at the cottage. The FILE says that these are all (every-night).
+  views of the lochs: Drive out by the lochs and Drive back by the lochs. The FILE says that these are all (every-views).
+
+Ways left to travel straight from one PLACE to another:
+  From Glasgow to the cottage by the sea: Drive out by the lochs and Drive out by the motorway. Nobody has said that these are all.
+  From the cottage by the sea to Glasgow: Drive back by the lochs and Drive back by the motorway. Nobody has said that these are all.

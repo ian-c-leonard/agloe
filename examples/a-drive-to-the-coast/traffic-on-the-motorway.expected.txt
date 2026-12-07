@@ -1,0 +1,38 @@
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in Europe/London)
+  9:00 am to 1:00 pm: Drive out by the lochs, Alex
+  3:00 pm to 11:00 am on 16 May: Night at the cottage, Alex
+
+Sunday 16 May 2027 (times in Europe/London)
+  12:00 pm to 4:00 pm: Drive back by the lochs, Alex
+
+The plan relies on these FACTs and WANTs:
+  alex-start: Alex starts from Glasgow
+  out-lochs-time: Drive out by the lochs starts at 9:00 am on Saturday 15 May 2027
+  out-lochs-length: Drive out by the lochs takes 4 h
+  out-lochs-arrival: nobody has to be at Glasgow before Drive out by the lochs starts
+  out-lochs-is-open: nobody needs a right to take part in Drive out by the lochs
+  stay-time: Night at the cottage starts at 3:00 pm on Saturday 15 May 2027
+  stay-length: Night at the cottage takes 20 h
+  stay-arrival: nobody has to be at the cottage by the sea before Night at the cottage starts
+  stay-is-open: nobody needs a right to take part in Night at the cottage
+  back-lochs-time: Drive back by the lochs starts at 12:00 pm on Sunday 16 May 2027
+  back-lochs-length: Drive back by the lochs takes 4 h
+  back-lochs-arrival: nobody has to be at the cottage by the sea before Drive back by the lochs starts
+  back-lochs-is-open: nobody needs a right to take part in Drive back by the lochs
+  stay-by-the-sea: Night at the cottage SATISFIES a night by the sea, 10 out of 10
+  out-lochs-is-driving: Drive out by the lochs SATISFIES driving, 10 out of 10
+  back-lochs-is-driving: Drive back by the lochs SATISFIES driving, 10 out of 10
+  out-lochs-views: Drive out by the lochs SATISFIES views of the lochs, 8 out of 10
+  back-lochs-views: Drive back by the lochs SATISFIES views of the lochs, 8 out of 10
+  night: a night by the sea is a must for Alex
+  home: ending the trip in Glasgow is a must for Alex: to end the TRIP at Glasgow
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a night by the sea: Night at the cottage. The FILE says that these are all (every-night).
+  views of the lochs: Drive out by the lochs and Drive back by the lochs. The FILE says that these are all (every-views).
+
+Ways left to travel straight from one PLACE to another:
+  From Glasgow to the cottage by the sea: Drive out by the lochs and Drive out by the motorway. Nobody has said that these are all.
+  From the cottage by the sea to Glasgow: Drive back by the lochs and Drive back by the motorway. Nobody has said that these are all.
