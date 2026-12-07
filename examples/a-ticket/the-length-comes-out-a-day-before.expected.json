@@ -1,0 +1,124 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "duration",
+        "option": "skydeck",
+        "at_most": "PT1H55M",
+        "bets": [
+          {
+            "person": "sam",
+            "option": "skydeck",
+            "offer": "skydeck-tickets",
+            "expires": "2027-05-13T17:00:00-05:00[America/Chicago]",
+            "known_from": "skydeck-programme",
+            "at": "2027-05-14T10:00:00-05:00[America/Chicago]",
+            "before": "2027-05-13T17:00:00-05:00[America/Chicago]",
+            "longer_than": "PT1H55M",
+            "clashes_with": {
+              "lock": "lock-lunch",
+              "person": "sam"
+            },
+            "bought_by_then": [
+              {
+                "person": "sam",
+                "offer": "skydeck-tickets",
+                "price": {
+                  "amount": "32.00",
+                  "currency": "USD"
+                },
+                "budget": "trip-money"
+              }
+            ],
+            "if_a_right_is_needed": false,
+            "since": null,
+            "stake": null,
+            "known_from_stated": {
+              "length": "P1D",
+              "before": "start",
+              "of": "skydeck"
+            }
+          }
+        ]
+      }
+    ]
+  ],
+  "other_bets_may_exist": true,
+  "now": {
+    "fact": "today",
+    "at": "2027-05-10T09:00:00-05:00[America/Chicago]"
+  },
+  "deadlines": [
+    {
+      "at": "2027-05-13T17:00:00-05:00[America/Chicago]",
+      "kind": "expiry",
+      "offer": "skydeck-tickets",
+      "options": [
+        "skydeck"
+      ],
+      "places": 2,
+      "price": {
+        "amount": "32.00",
+        "currency": "USD"
+      }
+    }
+  ],
+  "no_terms_for_cancelling": [
+    "alex-skydeck-ticket"
+  ],
+  "no_terms_for_changing": [
+    "alex-skydeck-ticket"
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "willis-tower",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-from-tower"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "art-institute",
+        "destination": "park",
+        "options": [],
+        "ways": [
+          "walk-from-museum"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "park",
+        "destination": "willis-tower",
+        "options": [],
+        "ways": [
+          "walk-from-tower"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "park",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "walk-from-museum"
+        ],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "skydeck",
+        "places": 2,
+        "booked": [
+          "alex"
+        ],
+        "complete": null
+      }
+    ]
+  }
+}

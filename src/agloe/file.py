@@ -930,13 +930,16 @@ class KnownFrom:
     """A FACT: the first time at which anybody can know something about an OPTION.
 
     ``what`` is "start", "duration" or "cutoff", as an unknown FACT about an OPTION is named.
-    Nobody can find the answer out before ``at``.
+    Nobody can find the answer out before ``at``. ``counted`` is how the FILE states that time
+    where it counts from another moment. Where the FILE does not fix that moment, ``at`` is
+    None: nobody knows the time yet.
     """
 
     id: str
     option: str
     what: str
-    at: int
+    at: int | None
+    counted: Counted | None = None
 
 
 type Fact = (
@@ -2726,7 +2729,7 @@ def _with_counted_times(
     facts: Sequence[Fact],
     clock_of: Mapping[str, str],
     terms_at: Mapping[tuple[str, str], str],
-    offers_at: Mapping[str, str],
+    records_at: Mapping[str, str],
     problems: list[str],
 ) -> list[Fact]:
     """The FACTs that hold, with each time that counts from another moment worked out where
@@ -2750,8 +2753,13 @@ def _with_counted_times(
 
     found: list[Fact] = []
     for fact in facts:
+        if isinstance(fact, KnownFrom) and fact.counted is not None:
+            where = records_at.get(fact.id, "")
+            fact = replace(
+                fact, at=worked_out(None, fact.counted, fact, f"{where}/{fact.what}_known_from")
+            )
         if isinstance(fact, Offer):
-            where = offers_at.get(fact.id, "")
+            where = records_at.get(fact.id, "")
             fact = replace(
                 fact,
                 expires=worked_out(
@@ -2846,17 +2854,20 @@ def load(document: object) -> File:
     # Where each list of terms is, by the id of its BOOKING or OFFER and its kind: whether
     # they come in the order of time is known only once every time of the FILE is.
     terms_at: dict[tuple[str, str], str] = {}
-    offers_at: dict[str, str] = {}  # where each OFFER is in the FILE
+    records_at: dict[str, str] = {}  # where each record with a time to work out is in the FILE
 
-    def counted_stated(where: str, stated: object) -> Counted:
+    def counted_stated(where: str, stated: object, of_a_term: bool = False) -> Counted:
         """A time that the FILE states as a length of time from another moment, with the
-        OPTION it names checked."""
+        OPTION it names checked. Only a term counts from the purchase: nothing else is
+        about a purchase."""
         said = cast("dict[str, str]", stated)
         days, seconds = counted(said["length"])
         option = said.get("of")
         if option is not None:
             known(where, option, "OPTION", option_ids)
         moment = said.get("before", said.get("after", ""))
+        if moment == "purchase" and not of_a_term:
+            problems.append(f"{where}: only a term counts from the purchase")
         return Counted(said["length"], days, seconds, "after" in said, moment, option)
 
     def offer_time(where: str, stated: object, name: str) -> tuple[int | None, Counted | None]:
@@ -2867,10 +2878,7 @@ def load(document: object) -> File:
             return None, None
         if isinstance(stated, str):
             return when(where, stated), None
-        counts = counted_stated(f"{where}/offer/{name}", stated)
-        if counts.moment == "purchase":
-            problems.append(f"{where}/offer/{name}: only a term counts from the purchase")
-        return None, counts
+        return None, counted_stated(f"{where}/offer/{name}", stated)
 
     def terms_stated(
         where: str,
@@ -2891,7 +2899,7 @@ def load(document: object) -> File:
             if "from" in term and isinstance(term["from"], str):
                 since = when(there, term["from"])
             elif "from" in term:
-                counts = counted_stated(f"{there}/from", term["from"])
+                counts = counted_stated(f"{there}/from", term["from"], of_a_term=True)
             if terms and "from" not in term:
                 problems.append(f"{there}: only the first term can leave out when it starts")
             lost = None
@@ -3195,9 +3203,16 @@ def load(document: object) -> File:
     # made, by its id: a time that counts days from that moment counts them on its clock.
     clock_of: dict[str, str] = {}
 
-    def known_from(where: str, id: str, option: str, what: str, text: str) -> None:
-        """Notes a FACT about the first time at which something about an OPTION can be known."""
-        facts.append(KnownFrom(id, option, what, when(where, text) or 0))
+    def known_from(where: str, id: str, option: str, what: str, stated: object) -> None:
+        """Notes a FACT about the first time at which something about an OPTION can be known:
+        a time, or one counted from another moment, worked out once every FACT is read."""
+        if isinstance(stated, str):
+            facts.append(KnownFrom(id, option, what, when(where, stated) or 0))
+            return
+        records_at[id] = where
+        facts.append(
+            KnownFrom(id, option, what, None, counted_stated(f"{where}/{what}_known_from", stated))
+        )
 
     # Where each fixed end is, and whether its time is a real one. The first FACT about the
     # start of each OPTION and the first about its duration: a second one is a problem of
@@ -3391,7 +3406,7 @@ def load(document: object) -> File:
                     opens_counted,
                 )
             )
-            offers_at[fact["id"]] = where
+            records_at[fact["id"]] = where
             continue
         if "has" in fact:
             known(where, fact["person"], "PERSON", person_ids)
@@ -3815,7 +3830,7 @@ def load(document: object) -> File:
         )
         for each in going_ahead
     ]
-    facts = _with_counted_times(facts, clock_of, terms_at, offers_at, problems)
+    facts = _with_counted_times(facts, clock_of, terms_at, records_at, problems)
     starts = next((each.at for each in decisions if isinstance(each, TripStart)), None)
     ends = next((each.at for each in decisions if isinstance(each, TripEnd)), None)
     if starts is not None and ends is not None and ends < starts:

@@ -273,7 +273,7 @@ class AccessCutoff(TypedDict):
 class StartKnownFrom(TypedDict):
     id: Id
     option: Id
-    start_known_from: Time
+    start_known_from: Time | CountedTime
     at: Time
     source: NotRequired[Source]
 
@@ -281,7 +281,7 @@ class StartKnownFrom(TypedDict):
 class DurationKnownFrom(TypedDict):
     id: Id
     option: Id
-    duration_known_from: Time
+    duration_known_from: Time | CountedTime
     at: Time
     source: NotRequired[Source]
 
@@ -289,7 +289,7 @@ class DurationKnownFrom(TypedDict):
 class CutoffKnownFrom(TypedDict):
     id: Id
     option: Id
-    cutoff_known_from: Time
+    cutoff_known_from: Time | CountedTime
     at: Time
     source: NotRequired[Source]
 

@@ -198,6 +198,7 @@ _OPTION: _Shape = {
     "end": (dict, _NONE),
     "margin": (int, _NONE),
     "known_from": dict,
+    "known_counted": dict,
     "locked": list,
     "records": list,
 }
@@ -207,6 +208,8 @@ _WINDOW: _Shape = {"earliest": (dict, _NONE), "latest": (dict, _NONE), "ends_by"
 # What a FACT can say is first known at a time: when an OPTION starts, how long it takes, and
 # how early people must be there.
 _KNOWN_FROM: _Shape = {"start": (dict, _NONE), "duration": (dict, _NONE), "cutoff": (dict, _NONE)}
+# How a FACT counts each of those times from another moment, in words, or None.
+_KNOWN_COUNTED: _Shape = {"start": (str, _NONE), "duration": (str, _NONE), "cutoff": (str, _NONE)}
 _LENGTH: _Shape = {
     "shortest": int,
     "longest": (int, _NONE),
@@ -442,7 +445,7 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
     listed = [fact for fact in file.facts if isinstance(fact, Complete)]
     times += [moment for fact in listed for moment in (fact.earliest, fact.latest)]
     # And each time at which something about an OPTION can first be known.
-    times += [fact.at for fact in file.facts if isinstance(fact, KnownFrom)]
+    times += [fact.at for fact in file.facts if isinstance(fact, KnownFrom) and fact.at is not None]
     held = [
         moment
         for step in steps
@@ -642,6 +645,14 @@ def _said_of(
         "margin": None if margin is None else margin.margin,
         "known_from": {
             what: time(None if fact is None else fact.at) for what, fact in known.items()
+        },
+        # How a FACT counts that time from another moment, in words: "1 day before Skydeck
+        # visit starts". Where nobody knows the moment yet, the time above is None.
+        "known_counted": {
+            what: None
+            if fact is None or fact.counted is None
+            else reports.counted_in_words(file, fact.counted, fact.id)[0]
+            for what, fact in known.items()
         },
     }
 
@@ -1679,6 +1690,8 @@ def _the_options(
         if not _fits(known, _KNOWN_FROM) or not all(
             at is None or _is_a_time(at) for at in cast("dict[str, object]", known).values()
         ):
+            return None
+        if not _fits(said["known_counted"], _KNOWN_COUNTED):
             return None
         ids.append(said["id"])
     return _all_different(ids)
