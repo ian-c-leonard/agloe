@@ -707,8 +707,11 @@ class Offer:
     part. An OFFER for one OPTION that names ``objects`` is for them: each place is a right
     that covers any one of those OBJECTs, and no PERSON takes it. ``expires`` is when it
     expires: its places can be bought before that time, and no longer at it. None: nobody has
-    said when it expires. ``opens`` is when it goes on sale: its places can be bought from that
-    time, and not before it. None: they can be bought already. It changes no answer.
+    said when it expires, or nobody knows yet. ``opens`` is when it goes on sale: its places
+    can be bought from that time, and not before it. None: they can be bought already, or
+    nobody knows yet. It changes no answer. ``expires_counted`` and ``opens_counted`` hold
+    either time where the FILE states it as a length of time from another moment: where the
+    FILE does not fix that moment, the time is None, and nobody knows it yet.
 
     ``holds`` is how many PERSONs one place of an OFFER for PERSONs holds: a room for two.
     Each PERSON who shares a place has a right from it, and ``price`` is for the place. The
@@ -729,6 +732,8 @@ class Offer:
     cancelling: tuple[Term, ...] = ()
     changing: tuple[Term, ...] = ()
     opens: int | None = None
+    expires_counted: Counted | None = None
+    opens_counted: Counted | None = None
 
     def terms(self, kind: str) -> tuple[Term, ...]:
         """Its terms of one kind, "cancelling" or "changing", in the order of time."""
@@ -2679,45 +2684,88 @@ def _moments(
     return moment
 
 
-def _in_order(one: Term, other: Term, first: bool) -> bool | None:
-    """Whether a term starts before a later one of its list, or None where nobody can tell
-    yet. ``first`` says that the one is the first term of the list.
+def _comes_before(
+    one: tuple[int | None, Counted | None], other: tuple[int | None, Counted | None]
+) -> bool | None:
+    """Whether one time comes before another, each a moment or a time counted from another
+    moment, or None where nobody can tell yet.
 
-    That is told where both times are known, or where both count from one moment by hours,
-    minutes and seconds alone. A first term that leaves out its time starts at the purchase.
+    That is told where both moments are known, or where both count from one moment by hours,
+    minutes and seconds alone.
     """
-    if one.since is not None and other.since is not None:
-        return one.since < other.since
+    if one[0] is not None and other[0] is not None:
+        return one[0] < other[0]
 
-    def by_the_clock(term: Term, first: bool) -> tuple[str, str | None, int] | None:
-        if term.from_purchase:
-            return ("purchase", None, 0) if first else None
-        counts = term.counted
-        if term.since is not None or counts is None or counts.days:
+    def by_the_clock(at: int | None, counts: Counted | None) -> tuple[str, str | None, int] | None:
+        if at is not None or counts is None or counts.days:
             return None
         return (counts.moment, counts.option, counts.seconds if counts.after else -counts.seconds)
 
-    earlier, later = by_the_clock(one, first), by_the_clock(other, False)
+    earlier, later = by_the_clock(*one), by_the_clock(*other)
     if earlier is None or later is None or earlier[:2] != later[:2]:
         return None
     return earlier[2] < later[2]
+
+
+_THE_PURCHASE = Counted("PT0S", 0, 0, True, "purchase")
+"""The purchase itself, as a time counted from it."""
+
+
+def _in_order(one: Term, other: Term, first: bool) -> bool | None:
+    """Whether a term starts before a later one of its list, or None where nobody can tell
+    yet. ``first`` says that the one is the first term of the list: where it leaves out its
+    time, it starts at the purchase."""
+    if other.from_purchase:
+        return None
+    if one.from_purchase:
+        return _comes_before((None, _THE_PURCHASE), (other.since, other.counted)) if first else None
+    return _comes_before((one.since, one.counted), (other.since, other.counted))
 
 
 def _with_counted_times(
     facts: Sequence[Fact],
     clock_of: Mapping[str, str],
     terms_at: Mapping[tuple[str, str], str],
+    offers_at: Mapping[str, str],
     problems: list[str],
 ) -> list[Fact]:
-    """The FACTs that hold, with the time of each term that counts from another moment worked
-    out where the FILE fixes that moment, and the problems of each list of terms noted.
+    """The FACTs that hold, with each time that counts from another moment worked out where
+    the FILE fixes that moment, and the problems of the times noted.
 
     The terms of a list come in the order of time: each starts after every term before it
-    whose time can be told apart from its own.
+    whose time can be told apart from its own. An OFFER goes on sale before it expires, where
+    the two can be told apart.
     """
     moment = _moments(facts, clock_of)
+
+    def worked_out(at: int | None, counts: Counted | None, record: Fact, where: str) -> int | None:
+        start = None if counts is None else moment(counts, record)
+        if counts is None or start is None:
+            return at
+        try:
+            return counts.counted_from(*start)
+        except Unwritable:
+            problems.append(f"{where}: it is outside the years 0001 to 9999")
+            return None
+
     found: list[Fact] = []
     for fact in facts:
+        if isinstance(fact, Offer):
+            where = offers_at.get(fact.id, "")
+            fact = replace(
+                fact,
+                expires=worked_out(
+                    fact.expires, fact.expires_counted, fact, f"{where}/offer/expires"
+                ),
+                opens=worked_out(fact.opens, fact.opens_counted, fact, f"{where}/offer/opens"),
+            )
+            if (
+                _comes_before(
+                    (fact.opens, fact.opens_counted), (fact.expires, fact.expires_counted)
+                )
+                is False
+            ):
+                problems.append(f"{where}: the OFFER goes on sale only once it has expired")
         if not isinstance(fact, (Booking, Offer)):
             found.append(fact)
             continue
@@ -2798,6 +2846,31 @@ def load(document: object) -> File:
     # Where each list of terms is, by the id of its BOOKING or OFFER and its kind: whether
     # they come in the order of time is known only once every time of the FILE is.
     terms_at: dict[tuple[str, str], str] = {}
+    offers_at: dict[str, str] = {}  # where each OFFER is in the FILE
+
+    def counted_stated(where: str, stated: object) -> Counted:
+        """A time that the FILE states as a length of time from another moment, with the
+        OPTION it names checked."""
+        said = cast("dict[str, str]", stated)
+        days, seconds = counted(said["length"])
+        option = said.get("of")
+        if option is not None:
+            known(where, option, "OPTION", option_ids)
+        moment = said.get("before", said.get("after", ""))
+        return Counted(said["length"], days, seconds, "after" in said, moment, option)
+
+    def offer_time(where: str, stated: object, name: str) -> tuple[int | None, Counted | None]:
+        """When an OFFER expires or goes on sale: the moment, or the time as the FILE counts
+        it from another moment, which is worked out once every FACT is read. Nothing is
+        bought before an OFFER goes on sale or expires, so neither counts from a purchase."""
+        if stated is None:
+            return None, None
+        if isinstance(stated, str):
+            return when(where, stated), None
+        counts = counted_stated(f"{where}/offer/{name}", stated)
+        if counts.moment == "purchase":
+            problems.append(f"{where}/offer/{name}: only a term counts from the purchase")
+        return None, counts
 
     def terms_stated(
         where: str,
@@ -2818,13 +2891,7 @@ def load(document: object) -> File:
             if "from" in term and isinstance(term["from"], str):
                 since = when(there, term["from"])
             elif "from" in term:
-                said = cast("dict[str, str]", term["from"])
-                days, seconds = counted(said["length"])
-                option = said.get("of")
-                if option is not None:
-                    known(f"{there}/from", option, "OPTION", option_ids)
-                moment = said.get("before", said.get("after", ""))
-                counts = Counted(said["length"], days, seconds, "after" in said, moment, option)
+                counts = counted_stated(f"{there}/from", term["from"])
             if terms and "from" not in term:
                 problems.append(f"{there}: only the first term can leave out when it starts")
             lost = None
@@ -3286,12 +3353,8 @@ def load(document: object) -> File:
             ]
             on_offer = int(fact["offer"]["places"])
             price = next(iter(quoted), None)
-            until = fact["offer"].get("expires")
-            expires = None if until is None else when(where, until)
-            since = fact["offer"].get("opens")
-            opens = None if since is None else when(where, since)
-            if opens is not None and expires is not None and opens >= expires:
-                problems.append(f"{where}: the OFFER goes on sale only once it has expired")
+            expires, expires_counted = offer_time(where, fact["offer"].get("expires"), "expires")
+            opens, opens_counted = offer_time(where, fact["offer"].get("opens"), "opens")
             holds = int(fact["offer"].get("holds", 1))
             if named and "holds" in fact["offer"]:
                 problems.append(
@@ -3314,8 +3377,21 @@ def load(document: object) -> File:
                 ),
             )
             facts.append(
-                Offer(fact["id"], sold, on_offer, price, named, expires, holds, *terms, opens)
+                Offer(
+                    fact["id"],
+                    sold,
+                    on_offer,
+                    price,
+                    named,
+                    expires,
+                    holds,
+                    *terms,
+                    opens,
+                    expires_counted,
+                    opens_counted,
+                )
             )
+            offers_at[fact["id"]] = where
             continue
         if "has" in fact:
             known(where, fact["person"], "PERSON", person_ids)
@@ -3739,7 +3815,7 @@ def load(document: object) -> File:
         )
         for each in going_ahead
     ]
-    facts = _with_counted_times(facts, clock_of, terms_at, problems)
+    facts = _with_counted_times(facts, clock_of, terms_at, offers_at, problems)
     starts = next((each.at for each in decisions if isinstance(each, TripStart)), None)
     ends = next((each.at for each in decisions if isinstance(each, TripEnd)), None)
     if starts is not None and ends is not None and ends < starts:

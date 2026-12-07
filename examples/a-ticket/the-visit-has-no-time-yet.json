@@ -1,0 +1,46 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" },
+    { "id": "jo", "name": "Jo" }
+  ],
+  "places": [
+    { "id": "willis-tower", "name": "Willis Tower" },
+    { "id": "art-institute", "name": "the Art Institute" },
+    { "id": "park", "name": "Millennium Park" }
+  ],
+  "budgets": [
+    { "id": "trip-money", "name": "the trip money", "persons": ["alex", "sam"], "currencies": ["USD"] }
+  ],
+  "options": [
+    { "id": "skydeck", "name": "Skydeck visit", "place": "willis-tower" },
+    { "id": "gallery-talk", "name": "Gallery talk", "place": "art-institute" },
+    { "id": "lunch", "name": "Lunch in the park", "place": "park" }
+  ],
+  "ways": [
+    { "id": "walk-from-tower", "name": "the walk between Willis Tower and Millennium Park", "between": ["willis-tower", "park"] },
+    { "id": "walk-from-museum", "name": "the walk between the Art Institute and Millennium Park", "between": ["art-institute", "park"] }
+  ],
+  "wants": [],
+  "facts": [
+    { "id": "skydeck-length", "option": "skydeck", "duration": "PT1H30M", "at": "2027-05-02T09:15:00-05:00[America/Chicago]" },
+    { "id": "skydeck-needs-a-ticket", "option": "skydeck", "needs_right": true, "at": "2027-05-02T09:02:00-05:00[America/Chicago]" },
+    { "id": "alex-skydeck-ticket", "booking": { "options": ["skydeck"], "covers": ["alex"], "paid": [{ "amount": "32.00", "currency": "USD", "budget": "trip-money", "by": "alex" }] }, "at": "2027-05-02T09:03:00-05:00[America/Chicago]" },
+    { "id": "skydeck-tickets", "offer": { "options": ["skydeck"], "places": 2, "prices": [{ "amount": "32.00", "currency": "USD" }], "opens": { "length": "P4D", "before": "start", "of": "skydeck" }, "expires": { "length": "P2D", "before": "start", "of": "skydeck" } }, "at": "2027-05-02T09:04:00-05:00[America/Chicago]" },
+    { "id": "talk-time", "option": "gallery-talk", "starts_at": "2027-05-15T10:30:00-05:00[America/Chicago]", "at": "2027-05-02T09:06:00-05:00[America/Chicago]" },
+    { "id": "talk-length", "option": "gallery-talk", "duration": "PT1H", "at": "2027-05-02T09:07:00-05:00[America/Chicago]" },
+    { "id": "talk-is-walk-up", "option": "gallery-talk", "needs_right": false, "at": "2027-05-02T09:08:00-05:00[America/Chicago]" },
+    { "id": "lunch-time", "option": "lunch", "starts_at": "2027-05-15T12:15:00-05:00[America/Chicago]", "at": "2027-05-02T09:09:00-05:00[America/Chicago]" },
+    { "id": "lunch-length", "option": "lunch", "duration": "PT1H", "at": "2027-05-02T09:10:00-05:00[America/Chicago]" },
+    { "id": "lunch-table", "option": "lunch", "arrive_before_start": "PT0S", "at": "2027-05-02T09:11:00-05:00[America/Chicago]" },
+    { "id": "lunch-is-walk-up", "option": "lunch", "needs_right": false, "at": "2027-05-02T09:12:00-05:00[America/Chicago]" },
+    { "id": "walk-from-tower-length", "way": "walk-from-tower", "duration": "PT20M", "at": "2027-05-02T09:13:00-05:00[America/Chicago]" },
+    { "id": "walk-from-museum-length", "way": "walk-from-museum", "duration": "PT5M", "at": "2027-05-02T09:14:00-05:00[America/Chicago]" },
+    { "id": "today", "now": "2027-05-10T09:00:00-05:00[America/Chicago]", "at": "2027-05-10T09:00:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-skydeck", "lock": "skydeck", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-03T09:05:00-05:00[America/Chicago]" },
+    { "id": "lock-gallery-talk", "lock": "gallery-talk", "persons": ["jo"], "by": "jo", "at": "2027-05-03T09:10:00-05:00[America/Chicago]" },
+    { "id": "lock-lunch", "lock": "lunch", "persons": ["alex", "sam", "jo"], "by": "alex", "at": "2027-05-03T09:15:00-05:00[America/Chicago]" }
+  ]
+}
