@@ -115,6 +115,7 @@ from agloe.reference import (
     Step,
     Unknown,
     Where,
+    asks_long_enough,
     starts_inside,
 )
 
@@ -842,14 +843,26 @@ def _times_of_day(file: File, starts: TimeOfDay) -> str:
     and starts before 7:00 pm, by the clocks of America/Chicago. With dates, it names them:
     no OPTION that SATISFIES Nara and starts on another date than Monday 5 April 2027. For a
     WANT about when an OPTION is over: no OPTION that SATISFIES a show and runs past 10:30 pm,
-    and with its date: past 11:00 pm on Friday 9 April 2027, or past the end of that date."""
+    and with its date: past 11:00 pm on Friday 9 April 2027, or past the end of that date. Or
+    no OPTION that SATISFIES sleep and is over before 7:00 am, and with its date: before 7:00
+    am on Friday 9 April 2027, or before that date begins."""
     want = _want(file, starts.of)
     if starts.ends:
-        by = "" if starts.latest is None else of_the_clock(starts.latest)
-        if starts.last is not None:
-            day = date_name(date.fromordinal(starts.last))
-            by = f"the end of {day}" if starts.latest is None else f"{by} on {day}"
-        return f"no OPTION that SATISFIES {want} and runs past {by}, by the clocks of {starts.zone}"
+        breaks: list[str] = []
+        if starts.has_an_end_by():
+            by = "" if starts.latest is None else of_the_clock(starts.latest)
+            if starts.last is not None:
+                day = date_name(date.fromordinal(starts.last))
+                by = f"the end of {day}" if starts.latest is None else f"{by} on {day}"
+            breaks.append(f"runs past {by}")
+        if starts.has_an_end_from():
+            since = "" if starts.earliest is None else of_the_clock(starts.earliest)
+            if starts.first is not None:
+                day = date_name(date.fromordinal(starts.first))
+                since = f"{day} begins" if starts.earliest is None else f"{since} on {day}"
+            breaks.append(f"is over before {since}")
+        ruled_out = " or ".join(breaks)
+        return f"no OPTION that SATISFIES {want} and {ruled_out}, by the clocks of {starts.zone}"
     earliest, latest = (
         None if seconds is None else of_the_clock(seconds)
         for seconds in (starts.earliest, starts.latest)
@@ -929,7 +942,7 @@ def _to_choose(file: File, report: Report, set_starts: Collection[str] = ()) -> 
 def _chosen(file: File, report: Report) -> list[tuple[str, int]]:
     """The OPTIONs of the plan shown with a CONTROLLABLE duration, in the FILE's order.
 
-    Each comes with how long it takes in the plan: the shortest that the FILE allows.
+    Each comes with how long it takes in the plan: the shortest with which the plan works.
     """
     took = {
         step.option: step.end - step.start
@@ -3116,14 +3129,25 @@ def _feasible(
         these, each = ("these lengths", " for each") if len(chosen) > 1 else ("this length", "")
         lines += [
             "",
-            f"The planners choose {these}. The plan shows the shortest that the FILE allows{each}:",
+            f"The planners choose {these}. The plan shows the shortest with which it works{each}:",
             *(f"  {_span(least)} for {_name(file, option)}" for option, least in chosen),
         ]
     relied_on = [fact for fact in file.facts if fact.id in report.relies_on]
     if not report.robust:
+        # A part that a WANT asks is not over before a time is at its worst when it is short.
+        early = any(
+            (found := file.duration(step.option)) is not None
+            and found.contingent
+            and asks_long_enough(file, step.option)
+            for step in report.itinerary
+            if step.option is not None
+        )
+        worst = "their longest"
+        if early:
+            worst += ", or their shortest where a WANT asks that one is not over before a time"
         lines += [
             "",
-            "WARNING: no plan is sure to hold if the uncertain parts take their longest."
+            f"WARNING: no plan is sure to hold if the uncertain parts take {worst}."
             f' Each line marked "!"{" that names no OFFER" if to_buy else ""} says what would'
             " go wrong at the step above it.",
         ]
@@ -3970,6 +3994,11 @@ def _wanted(file: File, needed: Missing, alone: bool) -> str:
     if unknown.what == "duration":
         if limit is not None:
             return f"{name} takes {_at_most(limit)}"
+        if unknown.option is not None and asks_long_enough(file, unknown.option):
+            # A longer length can work where a shorter one does not, so no most is said.
+            if alone:
+                return _OwnWords(f"the FILE says how long {name} takes, and the plan works with it")
+            return f"{name} takes a length the plan works with"
         if alone:
             return _OwnWords(f"the FILE says how long {name} takes")
         return f"{name} is quick enough"

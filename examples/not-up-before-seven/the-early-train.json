@@ -1,0 +1,38 @@
+{
+  "persons": [
+    { "id": "jo", "name": "Jo" }
+  ],
+  "places": [
+    { "id": "inn", "name": "the inn" },
+    { "id": "station", "name": "Union Station" }
+  ],
+  "options": [
+    { "id": "night", "name": "The night at the inn", "place": "inn" },
+    { "id": "train", "name": "The train to Milwaukee", "place": "station" }
+  ],
+  "ways": [
+    { "id": "walk", "name": "the walk between the inn and Union Station", "between": ["inn", "station"] }
+  ],
+  "wants": [
+    { "id": "sleep", "name": "a night's sleep", "holders": [{ "person": "jo", "degree": 10, "by": "jo", "at": "2027-05-01T09:00:00-05:00[America/Chicago]" }], "by": "jo", "at": "2027-05-01T09:00:00-05:00[America/Chicago]" },
+    { "id": "not-up-before-seven", "name": "not up before 7 am", "itinerary": { "ends": { "of": "sleep", "time_zone": "America/Chicago", "not_before": "07:00" } }, "holders": [{ "person": "jo", "degree": 10, "by": "jo", "at": "2027-05-01T09:01:00-05:00[America/Chicago]" }], "by": "jo", "at": "2027-05-01T09:01:00-05:00[America/Chicago]" }
+  ],
+  "facts": [
+    { "id": "night-time", "option": "night", "starts_at": "2027-05-14T22:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "night-length", "option": "night", "controllable_duration": { "shortest": "PT6H", "longest": "PT12H" }, "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "night-is-sleep", "option": "night", "satisfies": { "want": "sleep", "degree": 9 }, "at": "2027-05-06T09:02:00-05:00[America/Chicago]" },
+    { "id": "night-entry", "option": "night", "arrive_before_start": "PT0S", "at": "2027-05-06T09:03:00-05:00[America/Chicago]" },
+    { "id": "night-needs-no-booking", "option": "night", "needs_right": false, "at": "2027-05-06T09:04:00-05:00[America/Chicago]" },
+    { "id": "train-time", "option": "train", "starts_at": "2027-05-15T07:15:00-05:00[America/Chicago]", "at": "2027-05-06T09:05:00-05:00[America/Chicago]" },
+    { "id": "train-length", "option": "train", "duration": "PT2H", "at": "2027-05-06T09:06:00-05:00[America/Chicago]" },
+    { "id": "train-boarding", "option": "train", "arrive_before_start": "PT0S", "at": "2027-05-06T09:07:00-05:00[America/Chicago]" },
+    { "id": "train-is-walk-up", "option": "train", "needs_right": false, "at": "2027-05-06T09:08:00-05:00[America/Chicago]" },
+    { "id": "no-sleep-on-the-train", "option": "train", "satisfies": { "want": "sleep", "degree": 0 }, "at": "2027-05-06T09:09:00-05:00[America/Chicago]" },
+    { "id": "walk-length", "way": "walk", "duration": "PT30M", "at": "2027-05-06T09:10:00-05:00[America/Chicago]" },
+    { "id": "every-way", "complete": { "leaving": { "earliest": "2027-05-14T00:00:00-05:00[America/Chicago]", "latest": "2027-05-15T23:59:00-05:00[America/Chicago]" } }, "at": "2027-05-06T09:11:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-night", "lock": "night", "persons": ["jo"], "by": "jo", "at": "2027-05-07T00:05:00-05:00[America/Chicago]" },
+    { "id": "lock-train", "lock": "train", "persons": ["jo"], "by": "jo", "at": "2027-05-07T00:10:00-05:00[America/Chicago]" }
+  ]
+}

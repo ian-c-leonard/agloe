@@ -342,7 +342,8 @@ _LIMIT: _Shape = {
 _LIMIT_FROM_BELOW: _Shape = {"times": int, "of": str}
 # The times of day that a WANT about the time of day states, as the FILE writes them, for the
 # OPTIONs that SATISFY another WANT, by its id, and the first and the last date on which they
-# can start. It states one of them or more.
+# can start. It states one of them or more. A WANT about when an OPTION is over states the same
+# of when such OPTIONs are over: not before a time and by a time, from a date and by a date.
 _STARTS: _Shape = {
     "of": str,
     "time_zone": str,
@@ -351,9 +352,6 @@ _STARTS: _Shape = {
     "first_day": (str, _NONE),
     "last_day": (str, _NONE),
 }
-# The time of day by which a WANT about when an OPTION is over asks the OPTIONs that SATISFY
-# another WANT, by its id, to be over.
-_ENDS: _Shape = {"of": str, "time_zone": str, "not_after": (str, _NONE), "last_day": (str, _NONE)}
 # The stretch of each day of a WANT for each day: from a time on the clock until another, by
 # the clocks of a time zone.
 _EACH_DAY: _Shape = {
@@ -977,17 +975,7 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 if want.at_least is None
                 else {"times": want.at_least.times, "of": want.at_least.of},
                 "starts": None if timing is None or timing.ends else _starts(timing),
-                "ends": None
-                if timing is None or not timing.ends
-                else {
-                    "of": timing.of,
-                    "time_zone": timing.zone,
-                    "not_after": None if timing.latest is None else _clock(timing.latest),
-                    # The last date by which such an OPTION is over, where it names one.
-                    "last_day": None
-                    if timing.last is None
-                    else date.fromordinal(timing.last).isoformat(),
-                },
+                "ends": None if timing is None or not timing.ends else _starts(timing),
                 "shares_with": [each.id for each in file.persons if each.id in want.shares_with],
                 "spends": None
                 if want.spends is None
@@ -1098,7 +1086,8 @@ def _near(preferred: StartPreferred) -> Trip:
 
 
 def _starts(timing: TimeOfDay) -> Trip:
-    """What a WANT about when an OPTION starts asks, as the page is sent it."""
+    """What a WANT about when an OPTION starts asks, as the page is sent it, or about when it
+    is over."""
     earliest, latest = timing.earliest, timing.latest
     return {
         "of": timing.of,
@@ -2688,10 +2677,10 @@ def _times_of_day(
     starts, or with ``ends`` by when it is over.
 
     It names a WANT that an OPTION can deliver and a time zone, and one time of day or two as
-    the FILE writes them: one, the latest, where it is about when an OPTION is over. It is a
-    must or at 0 for each holder, and nothing else of the WANT says what it is about.
+    the FILE writes them, or a date or two. It is a must or at 0 for each holder, and nothing
+    else of the WANT says what it is about.
     """
-    if not _fits(timing, _ENDS if ends else _STARTS):
+    if not _fits(timing, _STARTS):
         return False
     asked = cast("dict[str, object]", timing)
     times = [asked.get(end) for end in ("not_before", "not_after")]

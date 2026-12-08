@@ -73,6 +73,7 @@ from agloe.reference import (
     any_works,
     arrived,
     as_well_as,
+    asks_long_enough,
     at_each_length,
     broken_as_listed,
     brought_in,
@@ -2946,10 +2947,13 @@ def _limit(file: File, unknown: Unknown, works: Works, again: Works | None = Non
     """The most seconds this one unknown can be for the TRIP to work.
 
     None for an unknown that is not a length of time, and None when any length would do.
-    ``again`` is as ``check`` says.
+    None too for the length of an OPTION that a WANT asks is not over before a time: a longer
+    length can work where a shorter one does not. ``again`` is as ``check`` says.
     """
     if unknown.what not in ("duration", "cutoff", "other ways"):
         return None
+    if unknown.what == "duration" and unknown.option and asks_long_enough(file, unknown.option):
+        return None  # a longer length can work where a shorter one does not
     at = at_each_length(file, unknown)
 
     def enough(seconds: int) -> bool:

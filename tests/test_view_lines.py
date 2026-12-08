@@ -1753,9 +1753,9 @@ def test_a_report_that_names_nothing_the_page_can_read_ties_no_record() -> None:
 
 
 CHOSEN = EXAMPLES / "opening-hours" / "one-to-three-hours.json"
-ONE_LENGTH = "The planners choose this length. The plan shows the shortest that the FILE allows:"
+ONE_LENGTH = "The planners choose this length. The plan shows the shortest with which it works:"
 LENGTHS = (
-    "The planners choose these lengths. The plan shows the shortest that the FILE allows for each:"
+    "The planners choose these lengths. The plan shows the shortest with which it works for each:"
 )
 
 
@@ -1858,8 +1858,8 @@ def test_the_lines_of_chosen_lengths_are_tied_only_where_the_words_and_the_json_
         options = [{**each, **changed} if each["id"] == id else each for each in sent["options"]]
         return {"trip": {**sent, "options": options}}
 
-    # The view sent the visit with a length that nobody chooses, with another shortest length,
-    # with no length, or under another name.
+    # The view sent the visit with a length that nobody chooses, with no length, or under
+    # another name.
     (visit,) = [each for each in sent["options"] if each["id"] == "museum"]
     assert visit["length"] == {
         "shortest": 3600,
@@ -1868,10 +1868,19 @@ def test_the_lines_of_chosen_lengths_are_tied_only_where_the_words_and_the_json_
         "controllable": True,
     }
     assert tied(with_option("museum", length={**visit["length"], "controllable": False})) == untied
-    assert tied(with_option("museum", length={**visit["length"], "shortest": 5400})) == untied
     assert tied(with_option("museum", length=None)) == untied
     assert tied(with_option("museum", name="Museum")) == untied
     assert tied({"trip": None}) == untied
+    # The report as JSON gives the visit's step another length, or no end.
+    itinerary: list[dict[str, Any]] = found["itinerary"]
+    for end in ("start", None):
+        steps = [
+            {**step, "end": None if end is None else step[end]}
+            if step.get("option") == "museum"
+            else step
+            for step in itinerary
+        ]
+        assert tied({"report": {**found, "itinerary": steps}}) == untied
     # The words hold the heading twice, the heading for one length, or a line too few.
     part = f"{LENGTHS}\n  1 h for Museum visit\n  1 h for Lunch in the park\n"
     assert words.count(part) == 1

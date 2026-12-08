@@ -97,12 +97,24 @@ function holdsOf(want, name, place, called) {
     return after(`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${none}.`);
   }
   if (want.ends !== null) {
-    const { of, time_zone: zone, not_after: latest, last_day: lastDay } = want.ends;
-    // With the last date, the time is on that date, or the WANT asks for the end of it.
-    const day = lastDay === null || lastDay === undefined ? null : dateName(lastDay);
-    const time = latest === null ? null : ofTheClock(latest);
-    const by = day === null ? time : time === null ? `the end of ${day}` : `${time} on ${day}`;
-    const none = `take part in no OPTION that SATISFIES ${called(of)} and runs past ${by}, by the clocks of ${zone}`;
+    const { of, time_zone: zone, not_before: earliest, not_after: latest, first_day: firstDay, last_day: lastDay } = want.ends;
+    // With a date, the time is on that date, or the WANT asks for the end of it, or for the
+    // date to begin.
+    const given = (written) => (written === null || written === undefined ? null : written);
+    const breaks = [];
+    if (given(latest) !== null || given(lastDay) !== null) {
+      const day = given(lastDay) === null ? null : dateName(lastDay);
+      const time = given(latest) === null ? null : ofTheClock(latest);
+      const by = day === null ? time : time === null ? `the end of ${day}` : `${time} on ${day}`;
+      breaks.push(`runs past ${by}`);
+    }
+    if (given(earliest) !== null || given(firstDay) !== null) {
+      const day = given(firstDay) === null ? null : dateName(firstDay);
+      const time = given(earliest) === null ? null : ofTheClock(earliest);
+      const since = day === null ? time : time === null ? `${day} begins` : `${time} on ${day}`;
+      breaks.push(`is over before ${since}`);
+    }
+    const none = `take part in no OPTION that SATISFIES ${called(of)} and ${breaks.join(" or ")}, by the clocks of ${zone}`;
     if (!want.musts.length) return `To ${none}: ${free}`;
     return after(`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${none}.`);
   }

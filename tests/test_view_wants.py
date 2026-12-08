@@ -445,16 +445,28 @@ def test_a_want_about_when_an_option_is_over_says_what_it_rules_out() -> None:
     assert sent["wants"][1]["ends"] == {
         "of": "show",
         "time_zone": "America/Chicago",
+        "not_before": None,
         "not_after": "22:30",
+        "first_day": None,
         "last_day": None,
     }
-    # With a last date, the time is on that date, or the WANT asks for the end of it.
+    # With a date, the time is on that date, or the WANT asks for the end of it, or for the
+    # date to begin.
     cases = [
-        ("22:30", "2027-05-16", "runs past 10:30 pm on Sunday 16 May 2027"),
-        (None, "2027-05-16", "runs past the end of Sunday 16 May 2027"),
+        ((None, "22:30", None, "2027-05-16"), "runs past 10:30 pm on Sunday 16 May 2027"),
+        ((None, None, None, "2027-05-16"), "runs past the end of Sunday 16 May 2027"),
+        (("07:00", None, None, None), "is over before 7:00 am"),
+        ((None, None, "2027-05-16", None), "is over before Sunday 16 May 2027 begins"),
+        (
+            ("07:00", "09:00", None, None),
+            "runs past 9:00 am or is over before 7:00 am",
+        ),
+        (("07:00", None, "2027-05-16", None), "is over before 7:00 am on Sunday 16 May 2027"),
     ]
-    for latest, last, words in cases:
-        sent["wants"][1]["ends"].update({"not_after": latest, "last_day": last})
+    for (earliest, latest, first, last), words in cases:
+        sent["wants"][1]["ends"].update(
+            {"not_before": earliest, "not_after": latest, "first_day": first, "last_day": last}
+        )
         (shown,) = all_wants([sent])
         assert f"an improv show and {words}, by the clocks" in shown["wants"][1]["holds"]
 
@@ -630,4 +642,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 76
+    assert with_wants == 80

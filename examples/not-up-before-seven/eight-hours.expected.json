@@ -1,0 +1,47 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "night-time",
+    "night-length",
+    "night-is-sleep",
+    "not-up-before-seven",
+    "lock-night"
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "sleep",
+        "options": [
+          "night"
+        ],
+        "might": [],
+        "complete": null
+      }
+    ],
+    "travel": [
+      {
+        "origin": "inn",
+        "destination": "station",
+        "options": [],
+        "ways": [
+          "walk"
+        ],
+        "complete": [
+          "every-way"
+        ]
+      },
+      {
+        "origin": "station",
+        "destination": "inn",
+        "options": [],
+        "ways": [
+          "walk"
+        ],
+        "complete": [
+          "every-way"
+        ]
+      }
+    ],
+    "rights": []
+  }
+}

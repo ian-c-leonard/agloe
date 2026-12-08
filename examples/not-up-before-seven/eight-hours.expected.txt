@@ -1,0 +1,15 @@
+INFEASIBLE: this trip cannot work.
+
+These FACTs, WANTs and DECISIONs rule out every plan by themselves. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
+  night-time: The night at the inn starts at 10:00 pm on Friday 14 May 2027
+  night-length: The night at the inn takes 8 h
+  night-is-sleep: The night at the inn SATISFIES a night's sleep, 9 out of 10
+  not-up-before-seven: not up before 7 am is a must for Jo: to take part in no OPTION that SATISFIES a night's sleep and is over before 7:00 am, by the clocks of America/Chicago
+  lock-night: Jo takes part in The night at the inn
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a night's sleep: The night at the inn. Nobody has said that these are all.
+
+Ways left to travel straight from one PLACE to another:
+  From the inn to Union Station: the WAY "the walk between the inn and Union Station". The FILE says that these are all, for the starting times that every-way covers.
+  From Union Station to the inn: the WAY "the walk between the inn and Union Station". The FILE says that these are all, for the starting times that every-way covers.

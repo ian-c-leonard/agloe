@@ -149,7 +149,7 @@ const COSTS_AT_ANY_TIME = { cancelling: "What cancelling costs at any time:", ch
 const toChooseOver = (many) => `The planners choose when ${many > 1 ? "these start" : "this starts"}, and nobody has chosen yet. The plan shows ${many > 1 ? "each" : "it"} at the time that a fixed rule gives:`;
 
 /** The line over the lengths that the planners choose, for this many of them. */
-const chosenOver = (many) => `The planners choose ${many > 1 ? "these lengths" : "this length"}. The plan shows the shortest that the FILE allows${many > 1 ? " for each" : ""}:`;
+const chosenOver = (many) => `The planners choose ${many > 1 ? "these lengths" : "this length"}. The plan shows the shortest with which it works${many > 1 ? " for each" : ""}:`;
 
 /**
  * The line above the DECISIONs that are undone. It names the time zone where one of them is a
@@ -724,20 +724,29 @@ function before(all, report, trip) {
   }
   // The lengths that the planners choose. Under their heading, one line for each OPTION of
   // the plan whose length the planners choose, in the order of the report as JSON, says
-  // how long the plan has it take: the shortest length that the FILE allows. Each is about
+  // how long the plan has it take: the shortest with which it works. Each is about
   // the step that its OPTION is. They are tied only where the heading speaks of as many
   // lengths as the report as JSON holds, the words hold one line for each, the view sent
-  // each OPTION with a length that the planners choose, and each line is the shortest
-  // length of its OPTION and its name. The report and the view name an OPTION alike.
+  // each OPTION with a length that the planners choose, and each line is the length of its
+  // OPTION's step in the report as JSON, from its start to its end, and its name. The report
+  // and the view name an OPTION alike.
   const chosen = chosenIn(report);
   const overLengths = found.flatMap((line, at) => (line.text === chosenOver(chosen.length) ? [at] : []));
   if (trip !== null && chosen.length && overLengths.length === 1) {
     const rows = [];
     for (let at = overLengths[0] + 1; at < found.length && found[at].text.startsWith("  "); at += 1) rows.push(found[at]);
     const options = chosen.map((id) => trip.options.find((each) => each.id === id) ?? null);
-    const shows = (line, option) =>
-      free(line) && !line.about.length && option !== null && option.length !== null && option.length.controllable === true && line.text === `  ${span(option.length.shortest)} for ${option.name}`;
-    if (rows.length === chosen.length && rows.every((line, n) => shows(line, options[n]))) rows.forEach((line, n) => (line.about = [thingOf(chosen[n])]));
+    // A time of the report as JSON, such as 2027-05-15T07:00:00-05:00[America/Chicago], in
+    // seconds: its offset says the instant, and the zone in brackets adds nothing to it.
+    const seconds = (moment) => (typeof moment === "string" ? Date.parse(moment.replace(/\[.*\]$/, "")) / 1000 : NaN);
+    const steps = report !== null && Array.isArray(report.itinerary) ? report.itinerary : [];
+    const takes = (id) => {
+      const step = steps.find((each) => each !== null && typeof each === "object" && each.option === id);
+      return step === undefined ? NaN : seconds(step.end) - seconds(step.start);
+    };
+    const shows = (line, option, id) =>
+      free(line) && !line.about.length && option !== null && option.length !== null && option.length.controllable === true && Number.isInteger(takes(id)) && line.text === `  ${span(takes(id))} for ${option.name}`;
+    if (rows.length === chosen.length && rows.every((line, n) => shows(line, options[n], chosen[n]))) rows.forEach((line, n) => (line.about = [thingOf(chosen[n])]));
   }
   // The last part of a report. Under the heading of the DEADLINEs, a line for each one
   // names its BOOKING or its OFFER right after its time, in the order of the report as

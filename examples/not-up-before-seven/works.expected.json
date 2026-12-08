@@ -1,0 +1,89 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "night",
+      "persons": [
+        "jo"
+      ],
+      "start": "2027-05-14T22:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T07:00:00-05:00[America/Chicago]"
+    },
+    {
+      "way": "walk",
+      "from": "inn",
+      "to": "station",
+      "persons": [
+        "jo"
+      ],
+      "start": "2027-05-15T07:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T07:30:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "train",
+      "persons": [
+        "jo"
+      ],
+      "start": "2027-05-15T09:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T11:00:00-05:00[America/Chicago]"
+    }
+  ],
+  "relies_on": [
+    "night-time",
+    "night-length",
+    "night-is-sleep",
+    "night-entry",
+    "night-needs-no-booking",
+    "train-time",
+    "train-length",
+    "train-boarding",
+    "train-is-walk-up",
+    "no-sleep-on-the-train",
+    "walk-length",
+    "sleep",
+    "not-up-before-seven",
+    "lock-night",
+    "lock-train"
+  ],
+  "robust": true,
+  "controllable": [
+    "night"
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "sleep",
+        "options": [
+          "night"
+        ],
+        "might": [],
+        "complete": null
+      }
+    ],
+    "travel": [
+      {
+        "origin": "inn",
+        "destination": "station",
+        "options": [],
+        "ways": [
+          "walk"
+        ],
+        "complete": [
+          "every-way"
+        ]
+      },
+      {
+        "origin": "station",
+        "destination": "inn",
+        "options": [],
+        "ways": [
+          "walk"
+        ],
+        "complete": [
+          "every-way"
+        ]
+      }
+    ],
+    "rights": []
+  }
+}

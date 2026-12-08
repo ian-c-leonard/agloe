@@ -312,8 +312,8 @@ export function startsToChooseIn(report) {
 
 /**
  * The OPTIONs of the plan that a report shows whose length the planners choose, by their
- * ids, in the report's order. The plan has each take the shortest length that the FILE
- * allows. What the list holds is not checked here: lines.js looks each one up among the
+ * ids, in the report's order. The plan has each take the shortest length with which it
+ * works. What the list holds is not checked here: lines.js looks each one up among the
  * OPTIONs that the view sent.
  */
 export function chosenIn(report) {
