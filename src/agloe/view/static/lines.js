@@ -31,7 +31,7 @@
 //
 // Nothing here judges a TRIP. It finds what the report already says, line by line.
 
-import { KINDS_OF_TERMS, betsIn, boughtIn, cappedIn, casesIn, chosenIn, inWordsIn, listed, listsIn, notAtHandIn, objectsIn, requirementsIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans, undoneIn, waysLeftIn, whyOf } from "./named.js";
+import { KINDS_OF_TERMS, betsIn, boughtIn, cappedIn, casesIn, chosenIn, inWordsIn, listed, listsIn, notAtHandIn, objectsIn, requirementsIn, startsToChooseIn, takenIn, termsIn, toBuyIn, togetherIn, togetherInPlans, undoneIn, waysLeftIn, whyOf } from "./named.js";
 import { span } from "./times.js";
 
 /**
@@ -144,6 +144,9 @@ const STARTS = { cancelling: "a term for cancelling ", changing: "a term for cha
 /** The line above what each BOOKING costs at the time now, and at any time: to cancel, and the fee for a change. */
 const COSTS_NOW = { cancelling: "What cancelling costs now:", changing: "The fee for a change now, apart from any difference in price:" };
 const COSTS_AT_ANY_TIME = { cancelling: "What cancelling costs at any time:", changing: "The fee for a change at any time, apart from any difference in price:" };
+
+/** The line over the starts that the planners choose and nobody has chosen yet, for this many of them. */
+const toChooseOver = (many) => `The planners choose when ${many > 1 ? "these start" : "this starts"}, and nobody has chosen yet. The plan shows ${many > 1 ? "each" : "it"} at the time that a fixed rule gives:`;
 
 /** The line over the lengths that the planners choose, for this many of them. */
 const chosenOver = (many) => `The planners choose ${many > 1 ? "these lengths" : "this length"}. The plan shows the shortest that the FILE allows${many > 1 ? " for each" : ""}:`;
@@ -698,6 +701,23 @@ function before(all, report, trip) {
     if (under.length === met.length && steps.every((step) => step >= 0) && under.every((at) => free(found[at]))) {
       under.forEach((at, n) => Object.assign(found[at], { step: steps[n], meets: n }));
     }
+  }
+  // The starts that the planners choose and nobody has chosen yet. Under their heading, one
+  // line for each OPTION of the plan whose start the planners choose and the plan does not
+  // set, in the order of the report as JSON, names the OPTION. Each is about the step that
+  // its OPTION is. They are tied only where the heading speaks of as many OPTIONs as the
+  // report as JSON holds, the words hold one line for each, the view sent each OPTION with
+  // a start that the planners choose, at any time or in a window, and each line is the name
+  // of its OPTION. The report and the view name an OPTION alike.
+  const toChoose = startsToChooseIn(report);
+  const overStarts = found.flatMap((line, at) => (line.text === toChooseOver(toChoose.length) ? [at] : []));
+  if (trip !== null && toChoose.length && overStarts.length === 1) {
+    const rows = [];
+    for (let at = overStarts[0] + 1; at < found.length && found[at].text.startsWith("  "); at += 1) rows.push(found[at]);
+    const options = toChoose.map((id) => trip.options.find((each) => each.id === id) ?? null);
+    const chooses = (option) => option !== null && option.start === null && (option.any_time === true || (Array.isArray(option.windows) && option.windows.length > 0));
+    const names = (line, option) => free(line) && !line.about.length && chooses(option) && line.text === `  ${option.name}`;
+    if (rows.length === toChoose.length && rows.every((line, n) => names(line, options[n]))) rows.forEach((line, n) => (line.about = [thingOf(toChoose[n])]));
   }
   // The lengths that the planners choose. Under their heading, one line for each OPTION of
   // the plan whose length the planners choose, in the order of the report as JSON, says

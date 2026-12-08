@@ -6,6 +6,9 @@ Saturday 15 May 2027 (times in America/Chicago)
   3:00 pm to 4:00 pm: Blue Line to O'Hare, Alex and Sam
   5:00 pm to 6:30 pm (America/Denver): Flight home, Alex and Sam
 
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  Blue Line to O'Hare
+
 The plan relies on these FACTs, WANTs and DECISIONs:
   alex-start: Alex starts from the hotel
   sam-start: Sam starts from the hotel

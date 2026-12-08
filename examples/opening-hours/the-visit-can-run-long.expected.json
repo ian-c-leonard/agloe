@@ -75,6 +75,9 @@
     "lock-lunch"
   ],
   "robust": false,
+  "starts_to_choose": [
+    "museum"
+  ],
   "at_worst": [
     {
       "constraint": "Each OPTION starts when it can",

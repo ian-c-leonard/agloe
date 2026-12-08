@@ -90,6 +90,11 @@
     "lock-unpacking"
   ],
   "robust": true,
+  "starts_to_choose": [
+    "bag-drop",
+    "baggage-claim",
+    "unpacking"
+  ],
   "objects": [
     {
       "object": "bags",

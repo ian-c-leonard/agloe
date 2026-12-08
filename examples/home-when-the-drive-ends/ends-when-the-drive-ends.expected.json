@@ -33,6 +33,9 @@
     "lock-drive"
   ],
   "robust": true,
+  "starts_to_choose": [
+    "drive-home"
+  ],
   "ways_left": {
     "wants": [],
     "travel": [

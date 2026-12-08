@@ -77,7 +77,10 @@
             "trip-start",
             "trip-end"
           ],
-          "robust": true
+          "robust": true,
+          "starts_to_choose": [
+            "cottage-sunday"
+          ]
         }
       }
     ],
@@ -187,6 +190,9 @@
       "trip-end"
     ],
     "robust": true,
+    "starts_to_choose": [
+      "inn-friday"
+    ],
     "ways_left": {
       "wants": [
         {

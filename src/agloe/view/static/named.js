@@ -301,6 +301,16 @@ export function whyOf(undone) {
 }
 
 /**
+ * The OPTIONs of the plan that a report shows whose start the planners choose and nobody has
+ * chosen yet, by their ids, in the report's order. The plan shows each at the time that a
+ * fixed rule gives. What the list holds is not checked here: lines.js looks each one up
+ * among the OPTIONs that the view sent.
+ */
+export function startsToChooseIn(report) {
+  return report !== null && typeof report === "object" && Array.isArray(report.starts_to_choose) ? report.starts_to_choose : [];
+}
+
+/**
  * The OPTIONs of the plan that a report shows whose length the planners choose, by their
  * ids, in the report's order. The plan has each take the shortest length that the FILE
  * allows. What the list holds is not checked here: lines.js looks each one up among the

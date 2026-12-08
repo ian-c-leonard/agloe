@@ -231,6 +231,10 @@
       "trip-end"
     ],
     "robust": true,
+    "starts_to_choose": [
+      "inn-friday",
+      "cottage-sunday"
+    ],
     "ways_left": {
       "wants": [
         {

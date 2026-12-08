@@ -36,6 +36,9 @@
     "lock-steak"
   ],
   "robust": true,
+  "starts_to_choose": [
+    "steak"
+  ],
   "ways_left": {
     "wants": [],
     "travel": [],

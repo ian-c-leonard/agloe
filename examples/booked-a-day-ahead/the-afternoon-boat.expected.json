@@ -22,6 +22,9 @@
     "lock-boat"
   ],
   "robust": true,
+  "starts_to_choose": [
+    "boat"
+  ],
   "to_buy": [
     {
       "option": "boat",

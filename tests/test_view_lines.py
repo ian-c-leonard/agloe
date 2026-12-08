@@ -122,6 +122,18 @@ def up_to_the_ways(found: list[Line]) -> list[Line]:
     return found[:at]
 
 
+def but_the_starts(found: list[Line]) -> list[Line]:
+    """The lines of a report but those under the starts that nobody has chosen yet, which are
+    tied by themselves."""
+    at = next((n for n, line in enumerate(found) if line["text"] in (ONE_START, STARTS)), None)
+    if at is None:
+        return found
+    end = at + 1
+    while end < len(found) and found[end]["text"].startswith("  "):
+        end += 1
+    return found[: at + 1] + found[end:]
+
+
 def lines_of(asked: list[dict[str, Any]]) -> list[list[Line]]:
     """The lines of each report, by the page's own code."""
     done = subprocess.run(
@@ -329,7 +341,7 @@ def test_a_line_that_says_who_buys_a_place_is_tied_to_the_offer() -> None:
     # A warning about something else names no OFFER.
     (late,) = lines_of([asked_of(EXAMPLES / "flight-home" / "works-but-risky.json")])
     assert any(line["warns"] for line in late)
-    assert all(line["about"] == [] for line in up_to_the_ways(late))
+    assert all(line["about"] == [] for line in but_the_starts(up_to_the_ways(late)))
 
 
 def bet_lines(found: list[Line]) -> list[Line]:
@@ -1433,6 +1445,8 @@ def test_the_lines_about_an_object_are_tied_to_it_and_to_the_step_they_are_about
             steps["flight"],
             "object:bags",
         ],
+        # Under the starts that nobody has chosen yet.
+        "Collect the bags": [steps["collect-bags"]],
     }
     # None of them is a line of the plan, a record or a case.
     for line in found:
@@ -1548,8 +1562,11 @@ def test_a_line_about_an_object_is_tied_whatever_the_names_in_it_start_with(tmp_
     (found,) = lines_of([asked])
     steps = {step["option"]: str(at) for at, step in enumerate(asked["trip"]["steps"])}
     about = [line["about"] for line in up_to_the_ways(found) if line["about"]]
+    # The line that names the bags' collection among the starts that nobody has chosen is
+    # about its step alone.
     assert about == [
         [steps["collect-bags"], "object:bags"],
+        [steps["collect-bags"]],
         ["object:bags"],
         [steps["flight"], "object:bags"],
     ]
@@ -1744,7 +1761,12 @@ LENGTHS = (
 
 def chosen_lines(found: list[Line]) -> tuple[Line, list[Line]]:
     """The line over the lengths that the planners choose, and the lines under it."""
-    at = next(n for n, line in enumerate(found) if line["text"].startswith("The planners choose "))
+    return lines_under(found, (ONE_LENGTH, LENGTHS))
+
+
+def lines_under(found: list[Line], headings: tuple[str, ...]) -> tuple[Line, list[Line]]:
+    """The first line that is one of these headings, and the lines set in under it."""
+    at = next(n for n, line in enumerate(found) if line["text"] in headings)
     rows: list[Line] = []
     for line in found[at + 1 :]:
         if not line["text"].startswith("  "):
@@ -1880,6 +1902,123 @@ def test_every_example_ties_the_lines_of_the_lengths_that_the_planners_choose() 
     assert met >= 2
 
 
+ONE_START = (
+    "The planners choose when this starts, and nobody has chosen yet. The plan shows it at the"
+    " time that a fixed rule gives:"
+)
+STARTS = (
+    "The planners choose when these start, and nobody has chosen yet. The plan shows each at"
+    " the time that a fixed rule gives:"
+)
+
+
+def starts_lines(found: list[Line]) -> tuple[Line, list[Line]]:
+    """The line over the starts that the planners choose and nobody has chosen yet, and the
+    lines under it."""
+    return lines_under(found, (ONE_START, STARTS))
+
+
+def test_the_line_of_a_start_that_nobody_has_chosen_is_tied_to_its_step() -> None:
+    """The museum opens from 11 am to 1 pm, and nobody has said when Alex goes. The report
+    names the visit on a line of its own, and that line is about the step of the visit."""
+    asked = asked_of(CHOSEN)
+    assert asked["report"]["starts_to_choose"] == ["museum"]
+    (found,) = lines_of([asked])
+    heading, (line,) = starts_lines(found)
+    assert heading["text"] == ONE_START
+    assert line["text"] == "  Museum visit"
+    assert (line["about"], line["step"], line["record"], line["case"]) == (
+        [step_of(asked, "museum")],
+        None,
+        None,
+        None,
+    )
+    assert (heading["about"], heading["step"], heading["record"]) == ([], None, None)
+
+
+def two_to_choose() -> dict[str, Any]:
+    """The same day, where lunch in the park can start at any time too."""
+    content = json.loads(CHOSEN.read_text())
+    content["facts"] = [
+        {"id": "lunch-time", "option": "lunch", "starts_any_time": True, "at": fact["at"]}
+        if fact["id"] == "lunch-time"
+        else fact
+        for fact in content["facts"]
+    ]
+    return asked_about(parse(json.dumps(content)))
+
+
+def test_the_lines_of_starts_to_choose_are_tied_only_where_the_words_and_the_json_agree() -> None:
+    """The page ties these lines by what the report as JSON lists and by what the view sent.
+    Where the three do not say the same, it ties none of them."""
+    asked = two_to_choose()
+    found, sent, words = asked["report"], asked["trip"], asked["text"]
+    assert found["starts_to_choose"] == ["museum", "lunch"]
+
+    def tied(other: dict[str, Any]) -> list[list[str]]:
+        (lines,) = lines_of([{**asked, **other}])
+        return [line["about"] for line in starts_lines(lines)[1]]
+
+    assert tied({}) == [[step_of(asked, "museum")], [step_of(asked, "lunch")]]
+    untied: list[list[str]] = [[], []]
+    odd: list[Any] = [
+        ["museum"],
+        ["museum", "lunch", "breakfast"],
+        ["lunch", "museum"],
+        [],
+        None,
+        "museum",
+        ["museum", 3],
+        ["museum", "nothing"],
+    ]
+    for listed in odd:
+        assert tied({"report": {**found, "starts_to_choose": listed}}) == untied, listed
+    assert tied({"report": None}) == untied
+
+    def with_option(id: str, **changed: Any) -> dict[str, Any]:
+        options = [{**each, **changed} if each["id"] == id else each for each in sent["options"]]
+        return {"trip": {**sent, "options": options}}
+
+    # The view sent lunch with a fixed start, with no window and not at any time, or under
+    # another name.
+    (lunch,) = [each for each in sent["options"] if each["id"] == "lunch"]
+    assert (lunch["start"], lunch["any_time"], lunch["windows"]) == (None, True, [])
+    (museum,) = [each for each in sent["options"] if each["id"] == "museum"]
+    assert museum["start"] is None and museum["windows"]
+    assert tied(with_option("lunch", start=museum["windows"][0]["earliest"])) == untied
+    assert tied(with_option("lunch", any_time=False)) == untied
+    assert tied(with_option("museum", windows=[])) == untied
+    assert tied(with_option("lunch", name="Lunch")) == untied
+    assert tied({"trip": None}) == untied
+    # The words hold the heading twice, the heading for one start, or a line too few.
+    part = f"{STARTS}\n  Museum visit\n  Lunch in the park\n"
+    assert words.count(part) == 1
+    (twice,) = lines_of([{**asked, "text": words.replace(part, f"{part}\n{part}")}])
+    named = ("  Museum visit", "  Lunch in the park")
+    assert [line["about"] for line in twice if line["text"] in named] == [[]] * 4
+    assert tied({"text": words.replace(part, part.replace(STARTS, ONE_START))}) == untied
+    assert tied({"text": words.replace(part, f"{STARTS}\n  Museum visit\n")}) == [[]]
+
+
+def test_every_example_ties_the_lines_of_the_starts_to_choose() -> None:
+    """Each example whose plan has a start that the planners choose and nobody has chosen:
+    one line for each, about the step of its OPTION."""
+    met = 0
+    for path in FILES:
+        asked = asked_of(path)
+        listed = asked["report"].get("starts_to_choose")
+        if listed is None:
+            assert "nobody has chosen yet" not in asked["text"], path.name
+            continue
+        met += 1
+        (found,) = lines_of([asked])
+        _, rows = starts_lines(found)
+        assert [line["about"] for line in rows] == [[step_of(asked, id)] for id in listed], (
+            path.name
+        )
+    assert met >= 2
+
+
 def test_the_lines_about_a_place_of_the_weekend_are_tied_to_its_offer() -> None:
     """Alex still has to buy the weekend, at the step of Friday night, and has a right to
     Saturday night with that place. Both lines are tied to the OFFER."""
@@ -1921,7 +2060,9 @@ def test_the_lines_of_the_ways_left_are_tied_to_what_each_is_about() -> None:
         [steps["flight"]],
     ]
     # Nothing else in the report is about them: they are read by themselves.
-    assert all(not line["about"] for line in up_to_the_ways(found) if line["text"].strip())
+    assert all(
+        not line["about"] for line in but_the_starts(up_to_the_ways(found)) if line["text"].strip()
+    )
     # Where a list of the report as JSON has another number of entries than the words have
     # lines, its lines are tied to nothing. The other lists are tied as before.
     left = asked["report"]["ways_left"]

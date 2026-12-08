@@ -56,6 +56,9 @@
     "lock-flight"
   ],
   "robust": false,
+  "starts_to_choose": [
+    "blue-line"
+  ],
   "at_worst": [
     {
       "constraint": "Everything happens within the TRIP",

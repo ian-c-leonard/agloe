@@ -109,6 +109,9 @@
     "lock-flight"
   ],
   "robust": true,
+  "starts_to_choose": [
+    "collect-bags"
+  ],
   "objects": [
     {
       "object": "bags",

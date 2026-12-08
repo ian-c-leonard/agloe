@@ -81,6 +81,9 @@
     "lock-visit"
   ],
   "robust": true,
+  "starts_to_choose": [
+    "blue-line"
+  ],
   "ways_left": {
     "wants": [],
     "travel": [

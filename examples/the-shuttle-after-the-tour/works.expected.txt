@@ -5,6 +5,9 @@ Saturday 15 May 2027 (times in America/Chicago)
   3:15 pm to 4:15 pm: Hotel shuttle to O'Hare, Alex and Sam
   5:00 pm to 7:30 pm: Flight home, Alex and Sam
 
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  Architecture boat tour
+
 The plan relies on these FACTs and DECISIONs:
   tour-time: Architecture boat tour starts no earlier than 10:00 am on Saturday 15 May 2027 and no later than 2:00 pm
   tour-length: Architecture boat tour takes 1 h 30 min

@@ -31,6 +31,9 @@ Friday 14 May 2027 (times in America/Chicago)
 Saturday 15 May 2027 (times in America/Chicago)
   9:00 pm to 5:00 am on 16 May: Jazz until dawn, Jo
 
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  Friday night at the inn
+
 The plan relies on these FACTs and DECISIONs:
   inn-when: Friday night at the inn starts no earlier than 3:00 pm on Friday 14 May 2027 and no later than 11:00 pm
   inn-length: Friday night at the inn takes 9 h

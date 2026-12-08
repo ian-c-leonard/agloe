@@ -285,6 +285,9 @@ Saturday 15 May 2027 (times in America/Chicago)
   3:00 pm to 4:00 pm: Blue Line to O'Hare, Alex and Sam
   5:00 pm to 7:30 pm: Flight home, Alex and Sam
 
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  Blue Line to O'Hare
+
 The plan relies on these FACTs and DECISIONs:
   visit-time: Museum visit starts at 2:00 pm on Saturday 15 May 2027
   visit-length: Museum visit takes 1 h
@@ -356,6 +359,9 @@ Saturday 15 May 2027 (times in America/Chicago)
   3:00 pm to 4:00 pm: Blue Line to O'Hare, Alex and Sam
   5:00 pm to 7:30 pm: Flight home, Alex and Sam
     ! Alex and Sam would be 5 min too late for this.
+
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  Blue Line to O'Hare
 
 WARNING: no plan is sure to hold if the uncertain parts take their longest. Each line marked "!" says what would go wrong at the step above it.
 
@@ -441,6 +447,9 @@ Rights left to each OPTION that needs one:
     "lock-flight"
   ],
   "robust": true,
+  "starts_to_choose": [
+    "blue-line"
+  ],
   "ways_left": {
     "wants": [],
     "travel": [
@@ -669,6 +678,9 @@ Rights left to each OPTION that needs one:
     "lock-flight"
   ],
   "robust": false,
+  "starts_to_choose": [
+    "blue-line"
+  ],
   "at_worst": [
     {
       "constraint": "Each PERSON arrives in time",

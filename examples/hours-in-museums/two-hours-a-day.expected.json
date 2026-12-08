@@ -58,6 +58,9 @@
     "lock-field"
   ],
   "robust": true,
+  "starts_to_choose": [
+    "field"
+  ],
   "ways_left": {
     "wants": [
       {

@@ -11,7 +11,7 @@ about. So the words never have to describe which step they mean.
 """
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -172,9 +172,13 @@ def answer_as_json(answer: Answer) -> dict[str, object]:
     return {"answer": answer.value, "unfinished": True}
 
 
-def as_json(file: File, report: Report) -> dict[str, object]:
-    """The Report in the shape of the expected results beside the examples."""
-    out = said_of_the_answer(file, report)
+def as_json(file: File, report: Report, set_starts: Collection[str] = ()) -> dict[str, object]:
+    """The Report in the shape of the expected results beside the examples.
+
+    ``set_starts`` names the OPTIONs whose start the plan shown sets, where the OPTIMIZER
+    shows a plan that sets starts.
+    """
+    out = said_of_the_answer(file, report, set_starts)
     if file.in_words:
         # The WANTs in words only, which nothing checks, with who holds each and how.
         out["in_words"] = [
@@ -258,10 +262,12 @@ def as_json(file: File, report: Report) -> dict[str, object]:
     return out
 
 
-def said_of_the_answer(file: File, report: Report) -> dict[str, object]:
+def said_of_the_answer(
+    file: File, report: Report, set_starts: Collection[str] = ()
+) -> dict[str, object]:
     """What a Report says of its answer, as JSON, without what it says of the FILE as a whole
     after that: the WANTs in words only, the terms, the ways left and what the FILE is read
-    without."""
+    without. ``set_starts`` names the OPTIONs whose start the plan shown sets."""
     out: dict[str, object] = {"answer": report.answer.value}
     if report.answer is Answer.FEASIBLE:
         # What gives each PERSON their right. A place that covers an OBJECT is under
@@ -286,6 +292,8 @@ def said_of_the_answer(file: File, report: Report) -> dict[str, object]:
         ]
         out["relies_on"] = list(report.relies_on)
         out["robust"] = report.robust
+        if to_choose := _to_choose(file, report, set_starts):
+            out["starts_to_choose"] = to_choose
         if chosen := _chosen(file, report):
             out["controllable"] = [option for option, _ in chosen]
         if report.supplies:
@@ -826,6 +834,24 @@ def _ends_with_their_other_fact(file: File, records: tuple[str, ...]) -> list[tu
     return pairs
 
 
+def _to_choose(file: File, report: Report, set_starts: Collection[str] = ()) -> list[str]:
+    """The OPTIONs of the plan shown whose start the planners choose, in the FILE's order,
+    but those in ``set_starts``, whose start the plan sets.
+
+    No record says when they start: the plan shows each at the time that the fixed rule for
+    timing gives.
+    """
+    taken = {step.option for step in report.itinerary if step.option is not None}
+    return [
+        option.id
+        for option in file.options
+        if option.id in taken
+        and option.id not in set_starts
+        and (found := file.start(option.id)) is not None
+        and found.at is None
+    ]
+
+
 def _chosen(file: File, report: Report) -> list[tuple[str, int]]:
     """The OPTIONs of the plan shown with a CONTROLLABLE duration, in the FILE's order.
 
@@ -1348,10 +1374,14 @@ def only_listed(beyond: Sequence[str], below: bool = True) -> str:
     return f"{said} The ways left below name what is still open." if below else said
 
 
-def as_text(file: File, report: Report) -> str:
-    """The Report in plain words, ending with a line break."""
+def as_text(file: File, report: Report, set_starts: Collection[str] = ()) -> str:
+    """The Report in plain words, ending with a line break.
+
+    ``set_starts`` names the OPTIONs whose start the plan shown sets, where the OPTIMIZER
+    shows a plan that sets starts.
+    """
     clock = clock_for(file, report)
-    lines = _answer_lines(file, clock, report)
+    lines = _answer_lines(file, clock, report, set_starts=set_starts)
     lines += _in_words_only(file, clock)
     lines += _terms_in_words(file, clock)
     lines += _ways_left_in_words(file)
@@ -1374,11 +1404,18 @@ def answer_in_words(file: File, report: Report) -> list[str]:
     return _answer_lines(file, clock_for(file, report), report, below=False)
 
 
-def _answer_lines(file: File, clock: Clock, report: Report, below: bool = True) -> list[str]:
+def _answer_lines(
+    file: File,
+    clock: Clock,
+    report: Report,
+    below: bool = True,
+    set_starts: Collection[str] = (),
+) -> list[str]:
     """What a Report says of its answer in plain words, line by line. ``below`` says whether
-    the ways left come below it."""
+    the ways left come below it. ``set_starts`` names the OPTIONs whose start the plan shown
+    sets."""
     if report.answer is Answer.FEASIBLE:
-        lines = _feasible(file, clock, report)
+        lines = _feasible(file, clock, report, set_starts)
     elif report.answer is Answer.INFEASIBLE:
         how = ", given the BUDGETs of this FILE" if report.given_budgets else " by themselves"
         lines = [
@@ -2917,7 +2954,9 @@ def _budgets(file: File, first: str = "") -> list[str]:
     return lines
 
 
-def _feasible(file: File, clock: Clock, report: Report) -> list[str]:
+def _feasible(
+    file: File, clock: Clock, report: Report, set_starts: Collection[str] = ()
+) -> list[str]:
     to_buy = _to_buy(file, report)
     # Nothing checks a must or a must-not in words only: the trip works by everything else.
     checked = " by everything that can be checked" if file.unchecked else ""
@@ -2956,6 +2995,14 @@ def _feasible(file: File, clock: Clock, report: Report) -> list[str]:
             lines.append(f"    This carries {_names(file.objects)[thing]}.")
     if not report.itinerary:
         lines += ["", "Nobody has to do anything."]
+    if to_choose := _to_choose(file, report, set_starts):
+        these, shows = ("these start", "each") if len(to_choose) > 1 else ("this starts", "it")
+        lines += [
+            "",
+            f"The planners choose when {these}, and nobody has chosen yet. The plan shows"
+            f" {shows} at the time that a fixed rule gives:",
+            *(f"  {_name(file, option)}" for option in to_choose),
+        ]
     if chosen := _chosen(file, report):
         these, each = ("these lengths", " for each") if len(chosen) > 1 else ("this length", "")
         lines += [

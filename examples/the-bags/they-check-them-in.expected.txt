@@ -9,6 +9,11 @@ Saturday 15 May 2027 (times in America/Chicago)
   7:40 pm to 8:20 pm: the cab home, from Denver to home, Alex
   8:20 pm to 8:50 pm: Unpacking, Alex
 
+The planners choose when these start, and nobody has chosen yet. The plan shows each at the time that a fixed rule gives:
+  Bag drop
+  Baggage claim
+  Unpacking
+
 The plan relies on these FACTs and DECISIONs:
   alex-start: Alex starts from O'Hare
   sam-start: Sam starts from O'Hare

@@ -6,6 +6,9 @@ Saturday 15 May 2027 (times in America/Chicago)
   5:00 pm to 7:30 pm: Flight home, Alex and Sam
     ! This would end 30 min after the trip ends.
 
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  Blue Line to O'Hare
+
 WARNING: no plan is sure to hold if the uncertain parts take their longest. Each line marked "!" says what would go wrong at the step above it.
 
 The plan relies on these FACTs and DECISIONs:
