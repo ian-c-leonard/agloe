@@ -220,6 +220,7 @@ _OPTION: _Shape = {
     "known_counted": dict,
     "start_counted": (str, _NONE),
     "windows_counted": list,
+    "windows_again": list,
     "end_counted": (str, _NONE),
     "untimed": list,
     "tied": (dict, _NONE),
@@ -229,6 +230,9 @@ _OPTION: _Shape = {
 # A window in which an OPTION can happen: its earliest start, its latest start and its latest
 # end. Each is a time, or None where the window sets no such limit.
 _WINDOW: _Shape = {"earliest": (dict, _NONE), "latest": (dict, _NONE), "ends_by": (dict, _NONE)}
+# Which copy a window is of one that the FILE writes once and that repeats, from 0, how many
+# copies there are, and how often it comes, in words.
+_AGAIN: _Shape = {"copy": int, "copies": int, "every": str}
 # How a FACT counts each time of a window from another moment, in words, or None.
 _WINDOW_COUNTED: _Shape = {
     "earliest": (str, _NONE),
@@ -845,6 +849,18 @@ def _said_of(
                 for limit, counts in zip(
                     ("earliest", "latest", "ends_by"), each.counted, strict=True
                 )
+            }
+            for each in (() if stated is None else stated.windows)
+        ],
+        # Where the FILE writes a window once and it repeats, each copy says which it is,
+        # and how often the window comes again, in the report's words. None for the others.
+        "windows_again": [
+            None
+            if each.run is None
+            else {
+                "copy": each.run.copy,
+                "copies": each.run.copies,
+                "every": reports.every_in_words(each.run.every),
             }
             for each in (() if stated is None else stated.windows)
         ],
@@ -1507,6 +1523,29 @@ def _named_by_a_lock(file: File) -> list[_Step]:
     return sorted(steps, key=lambda step: (step.start is None, step.start or 0))
 
 
+def _runs_fit(again: list[object]) -> bool:
+    """Whether the copies of the windows that repeat come in runs: each run in its order from
+    copy 0, with the number of copies that each says, and the same length of time."""
+    at = 0
+    while at < len(again):
+        first = again[at]
+        if first is None:
+            at += 1
+            continue
+        if not _fits(first, _AGAIN):
+            return False
+        run = cast("dict[str, object]", first)
+        copies = cast("int", run["copies"])
+        if copies < 1 or at + copies > len(again):
+            return False
+        for copy in range(copies):
+            each = again[at + copy]
+            if each != {**run, "copy": copy}:
+                return False
+        at += copies
+    return True
+
+
 def _windows(file: File, step: _Step) -> list[tuple[int, int, bool]]:
     """The windows of a step to draw: each from its earliest start to where it closes.
 
@@ -2039,6 +2078,9 @@ def _the_options(
         if len(counted) != len(windows) or not all(
             _fits(each, _WINDOW_COUNTED) for each in counted
         ):
+            return None
+        again = cast("list[object]", said["windows_again"])
+        if len(again) != len(windows) or not _runs_fit(again):
             return None
         # A window states at least one time. A time that moves with the plan has no time
         # here, and the words say how the FILE counts it.

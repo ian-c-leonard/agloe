@@ -3,7 +3,7 @@ INFEASIBLE: this trip cannot work.
 These FACTs and DECISIONs rule out every plan by themselves. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
   visit-time: Museum visit starts at 10:00 am on Saturday 15 May 2027
   visit-length: Museum visit takes 3 h
-  flight-times: Flight home starts no earlier than 2:00 pm on Saturday 15 May 2027 and no later than 2:00 pm
+  flight-times: Flight home starts at 2:00 pm on Saturday 15 May 2027
   every-ride-before-the-flight: every way straight from the museum to the airport that leaves between 3 h before Flight home starts and when Flight home starts is listed
   lock-visit: Alex takes part in Museum visit
   lock-flight: Alex takes part in Flight home
