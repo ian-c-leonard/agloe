@@ -28,7 +28,9 @@ INSTRUCTIONS = (
     "which of the plans that work comes first, by what each PERSON wants and how they rank it. "
     "weigh says what each PIN would rule out and what hangs on each OPTION, WANT and route. "
     "starters gives the WANTs for basic needs that fit the TRIP, such as a bed each night, for "
-    "the agent to add to the FILE where they fit."
+    "the agent to add to the FILE where they fit. Agloe knows nothing about the world but what "
+    "the FILE says: the agent writes what it knows, such as when hotels usually let guests in, "
+    "as FACTs with where each came from, and a FACT found out later outranks it."
 )
 
 server: MCPServer[Any] = MCPServer(name="agloe", instructions=INSTRUCTIONS)
