@@ -10,7 +10,7 @@ The planners choose when this starts, and nobody has chosen yet. The plan shows 
 WARNING: not everything is booked yet. A line marked "!" that names an OFFER says who still has to buy a right. Only a BOOKING secures one.
 
 The plan relies on these FACTs and DECISIONs:
-  boat-times: River boat tour happens inside one of 3 windows: it starts no earlier than 10:00 am on Friday 14 May 2027 and no later than 10:00 am; or it starts no earlier than 3:00 pm on Friday 14 May 2027 and no later than 3:00 pm; or it starts no earlier than 10:00 am on Saturday 15 May 2027 and no later than 10:00 am
+  boat-times: River boat tour happens inside one of 3 windows: it starts at 10:00 am on Friday 14 May 2027; or it starts at 3:00 pm on Friday 14 May 2027; or it starts at 10:00 am on Saturday 15 May 2027
   boat-length: River boat tour takes 1 h 30 min
   boat-needs-a-seat: people need a right to take part in River boat tour
   boat-seats: an OFFER has 10 places for River boat tour that can still be bought until 24 h before River boat tour starts, for 25.00 USD each

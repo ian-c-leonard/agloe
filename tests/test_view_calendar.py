@@ -2060,6 +2060,7 @@ def an_option(id: str, name: str, place: str) -> dict[str, Any]:
         "known_counted": {"start": None, "duration": None, "cutoff": None},
         "start_counted": None,
         "windows_counted": [],
+        "windows_again": [],
         "end_counted": None,
         "untimed": [],
         "tied": None,

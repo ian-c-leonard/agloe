@@ -1,7 +1,7 @@
 INFEASIBLE: this trip cannot work.
 
 These FACTs and DECISIONs rule out every plan by themselves. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
-  boat-times: River boat tour happens inside one of 3 windows: it starts no earlier than 10:00 am on Friday 14 May 2027 and no later than 10:00 am; or it starts no earlier than 3:00 pm on Friday 14 May 2027 and no later than 3:00 pm; or it starts no earlier than 10:00 am on Saturday 15 May 2027 and no later than 10:00 am
+  boat-times: River boat tour happens inside one of 3 windows: it starts at 10:00 am on Friday 14 May 2027; or it starts at 3:00 pm on Friday 14 May 2027; or it starts at 10:00 am on Saturday 15 May 2027
   boat-needs-a-seat: people need a right to take part in River boat tour
   boat-seats: an OFFER has 10 places for River boat tour that can still be bought until 24 h before River boat tour starts, for 25.00 USD each
   only-these-seats: the FILE lists every right for a PERSON to take part in River boat tour: nobody on the trip holds another or can get one, except from boat-seats

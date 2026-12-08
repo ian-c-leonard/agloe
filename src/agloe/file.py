@@ -745,11 +745,28 @@ seconds after that start it comes, below zero for before."""
 
 
 @dataclass(frozen=True)
+class Run:
+    """How a FILE writes a window that repeats: every ``every``, a length of time that counts
+    days as a time stated from another moment does, until a time. The window stands for its
+    ``copies`` copies, and this one is copy ``copy``, from 0: each of its times moved by that
+    length so many times."""
+
+    every: str
+    copy: int
+    copies: int
+
+
+# The most copies that one window that repeats stands for.
+MOST_COPIES = 10_000
+
+
+@dataclass(frozen=True)
 class Window:
     """A stretch of time in which an OPTION can happen.
 
     The OPTION starts no earlier than ``earliest`` and no later than ``latest``, and it is
     over by ``ends_by``. None: the window sets no such limit. It states at least one of them.
+    ``run`` says which copy it is of a window that the FILE writes once and that repeats.
     """
 
     earliest: int | None = None
@@ -762,6 +779,7 @@ class Window:
     # start each plan counts it, and how many seconds after that start it comes, below zero
     # for before. Its time above is then None.
     moves: tuple[Moving | None, Moving | None, Moving | None] = (None, None, None)
+    run: Run | None = None
 
     def moving(self) -> bool:
         """Whether a time of this window moves with the plan."""
@@ -3556,6 +3574,49 @@ def _in_order(one: Term, other: Term, first: bool) -> bool | None:
     return _comes_before((one.since, one.counted), (other.since, other.counted))
 
 
+def _copies(
+    window: Window, zones: Sequence[str], repeats: Mapping[str, str], until: int | None
+) -> list[Window] | str:
+    """The copies of a window that repeats, in the order of time, or the problem that rules
+    them out. ``zones`` holds the time zone of each of its three times, as the FILE writes
+    it, and ``until`` is the latest earliest start that a copy can have.
+
+    Copy k has each time moved by k times the length: the days go by on the clock of that
+    time, and the time of day stays, as for a time that counts from another moment; then the
+    hours, minutes and seconds are exact.
+    """
+    if window.counted != (None, None, None):
+        return "a window that repeats states each of its times itself"
+    if window.earliest is None:
+        return "a window that repeats states its earliest start"
+    if until is None:
+        return "the time until which it repeats is no time"
+    every = repeats["every"]
+    days, seconds = counted(every)
+    if not days and not seconds:
+        return "a window repeats every so long, above no time"
+    if until < window.earliest:
+        return "it repeats until a time before its earliest start"
+    times = (window.earliest, window.latest, window.ends_by)
+    copies: list[Window] = []
+    while True:
+        k = len(copies)
+        moved = Counted(every, k * days, k * seconds, True, "start")
+        try:
+            earliest, latest, ends_by = (
+                None if moment is None else moved.counted_from(moment, zone)
+                for moment, zone in zip(times, zones, strict=True)
+            )
+        except Unwritable:
+            return "a copy of the window would be outside the years 0001 to 9999"
+        if earliest is None or earliest > until:
+            break
+        if k == MOST_COPIES:
+            return f"it repeats more than {MOST_COPIES} times"
+        copies.append(Window(earliest, latest, ends_by, run=Run(every, k, 0)))
+    return [replace(copy, run=Run(every, at, len(copies))) for at, copy in enumerate(copies)]
+
+
 def _window_problems(window: Window) -> list[str]:
     """The problems of the times of a window, where they can be told apart: the latest start
     and the latest end come no earlier than the earliest start, and the latest end no earlier
@@ -4934,7 +4995,26 @@ def load(document: object) -> File:
                     problems += [f"{at}: {each}" for each in _window_problems(made_window)]
                 else:
                     records_at[fact["id"]] = where
-                windows.append(made_window)
+                repeats = cast("dict[str, str] | None", limits.get("repeats"))
+                if repeats is None:
+                    windows.append(made_window)
+                    continue
+                clocks = [
+                    _clock_of(cast("str", limits[name]))
+                    if isinstance(limits.get(name), str)
+                    else ""
+                    for name in ("earliest_start", "latest_start", "latest_end")
+                ]
+                copies = _copies(
+                    made_window, clocks, repeats, when(f"{at}/repeats/until", repeats["until"])
+                )
+                if isinstance(copies, str):
+                    problems.append(f"{at}/repeats: {copies}")
+                    windows.append(made_window)
+                    continue
+                for copy in copies:
+                    problems += [f"{at}: {each}" for each in _window_problems(copy)]
+                windows += copies
             made = Start(fact["id"], fact["option"], None, tuple(windows))
         elif "ends_at" in fact:
             given = fact["ends_at"]

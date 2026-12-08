@@ -99,6 +99,7 @@ from agloe.file import (
     Window,
     WithObject,
     comes_twice,
+    counted,
     length_written,
     local,
     written,
@@ -4232,9 +4233,21 @@ def _record(file: File, clock: Clock, record: str) -> str:
 
 def _windows(file: File, clock: Clock, name: str, found: Start) -> str:
     """A start in a window, in words. Each window gives its day once, with its first time. A
-    time that counts from another moment gives its day, and how the FILE states it."""
+    time that counts from another moment gives its day, and how the FILE states it. A window
+    whose earliest and latest start are one time starts at it. A window that the FILE writes
+    once and that repeats is said once, with how often it comes again and its last copy."""
 
     def window(stated: Window) -> str:
+        exact = stated.counted[:2] == (None, None) and stated.earliest == stated.latest
+        if exact and stated.earliest is not None:
+            when = clock.moment(stated.earliest)
+            if stated.counted[2] is not None:
+                over = _counted_time(file, clock, stated.ends_by, stated.counted[2], found)
+                return f"starts at {when} and is over by {over}"
+            if stated.ends_by is not None:
+                over = clock.time(stated.ends_by, clock.day(stated.earliest))
+                return f"starts at {when} and is over by {over}"
+            return f"starts at {when}"
         times = [
             ("no earlier than", stated.earliest, stated.counted[0]),
             ("no later than", stated.latest, stated.counted[1]),
@@ -4258,10 +4271,32 @@ def _windows(file: File, clock: Clock, name: str, found: Start) -> str:
         parts += [f"is {each}" for each in said if each.startswith("over by")]
         return " and ".join(parts)
 
+    said: list[str] = []
+    at = 0
+    while at < len(found.windows):
+        stated = found.windows[at]
+        words = window(stated)
+        run = stated.run
+        at += 1 if run is None else run.copies
+        if run is not None and run.copies > 1 and stated.earliest is not None:
+            last = found.windows[at - 1]
+            if last.earliest is not None:
+                exact = "at" if last.earliest == last.latest else "no earlier than"
+                when = clock.moment(last.earliest)
+                words += (
+                    f", and again every {every_in_words(run.every)}, the last time {exact} {when}"
+                )
+        said.append(words)
     if len(found.windows) == 1:
-        return f"{name} {window(found.windows[0])}"
-    each = "; or it ".join(window(stated) for stated in found.windows)
+        return f"{name} {said[0]}"
+    each = "; or it ".join(said)
     return f"{name} happens inside one of {len(found.windows)} windows: it {each}"
+
+
+def every_in_words(length: str) -> str:
+    """How often a window that repeats comes again, after "every": day, 2 days, 30 min."""
+    days, seconds = counted(length)
+    return "day" if (days, seconds) == (1, 0) else _offset_in_words(days, seconds)
 
 
 def _cap_in_words(file: File, row: CapRow, rights: Sequence[Cover] = ()) -> str:

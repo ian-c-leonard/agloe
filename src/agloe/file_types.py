@@ -458,10 +458,9 @@ class FreeStart(TypedDict):
     replaces: NotRequired[ReplacedFacts]
 
 
-class Window(TypedDict):
-    earliest_start: NotRequired[Time | CountedTime]
-    latest_start: NotRequired[Time | CountedTime]
-    latest_end: NotRequired[Time | CountedTime]
+class Repeats(TypedDict):
+    every: Offset
+    until: Time
 
 
 class ExactDuration(TypedDict):
@@ -954,13 +953,11 @@ EachDay = TypedDict(
 )
 
 
-class StartInAWindow(TypedDict):
-    id: Id
-    option: Id
-    starts_within: list[Window]
-    at: Time
-    source: NotRequired[Source]
-    replaces: NotRequired[ReplacedFacts]
+class Window(TypedDict):
+    earliest_start: NotRequired[Time | CountedTime]
+    latest_start: NotRequired[Time | CountedTime]
+    latest_end: NotRequired[Time | CountedTime]
+    repeats: NotRequired[Repeats]
 
 
 class Booking(TypedDict):
@@ -1011,6 +1008,15 @@ class Want(TypedDict):
         | InWords
     ]
     holders: list[Holder]
+
+
+class StartInAWindow(TypedDict):
+    id: Id
+    option: Id
+    starts_within: list[Window]
+    at: Time
+    source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class File(TypedDict):

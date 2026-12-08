@@ -18,6 +18,8 @@ import { needsARight, whoIsIn } from "./who.js";
 
 /** How the FILE counts a time from another moment, after the time: " (2 h before Flight home starts)", or nothing where it states the time itself. */
 const countedOf = (counted) => (counted === null ? "" : ` (${counted})`);
+/** Whether two times that the view sends are one time: the same on the clock, with the same offset and zone. */
+const sameTime = (one, other) => one !== null && other !== null && one.at === other.at && one.offset === other.offset && one.zone === other.zone;
 
 /**
  * One window of an OPTION, as the report words it: "starts no earlier than 10:00 am on
@@ -27,6 +29,12 @@ const countedOf = (counted) => (counted === null ? "" : ` (${counted})`);
  * that moves with the plan has no time here, and is said as the FILE counts it.
  */
 function windowOf(window, counted) {
+  // A window whose earliest and latest start are one time starts at it.
+  if (window.earliest !== null && counted.earliest === null && counted.latest === null && sameTime(window.earliest, window.latest)) {
+    const when = `starts at ${clock(window.earliest)} on ${dateName(window.earliest.at)}`;
+    if (counted.ends_by !== null) return `${when} and is over by ${window.ends_by === null ? counted.ends_by : `${clock(window.ends_by)} on ${dateName(window.ends_by.at)}${countedOf(counted.ends_by)}`}`;
+    return window.ends_by === null ? when : `${when} and is over by ${clock(window.ends_by, window.earliest)}`;
+  }
   const times = [["no earlier than", window.earliest, counted.earliest], ["no later than", window.latest, counted.latest], ["over by", window.ends_by, counted.ends_by]].filter(([, at, counts]) => at !== null || counts !== null);
   const plain = times.filter(([, , counts]) => counts === null);
   const first = plain.length ? plain[0][1] : null;
@@ -44,9 +52,21 @@ function windowOf(window, counted) {
 function whenOf(option, names) {
   if (option.start !== null) return `Starts at ${clock(option.start)} on ${dateName(option.start.at)}${countedOf(option.start_counted)}.`;
   if (option.tied !== null) return `${option.tied.ends ? "Ends" : "Starts"} ${option.tied.counted}, in each plan with ${names.get(option.tied.of)}. In any other, the FILE does not say when it starts.`;
-  const windows = option.windows.map((window, at) => windowOf(window, option.windows_counted[at]));
-  if (windows.length === 1) return `${windows[0][0].toUpperCase()}${windows[0].slice(1)}.`;
-  if (windows.length) return `Happens inside one of ${windows.length} windows: it ${windows.join("; or it ")}.`;
+  // A window that the FILE writes once and that repeats is said once, with how often it
+  // comes again and its last copy.
+  const windows = [];
+  option.windows.forEach((window, at) => {
+    const again = option.windows_again[at];
+    if (again !== null && again.copy > 0) return;
+    let words = windowOf(window, option.windows_counted[at]);
+    if (again !== null && again.copies > 1) {
+      const last = option.windows[at + again.copies - 1];
+      words += `, and again every ${again.every}, the last time ${sameTime(last.earliest, last.latest) ? "at" : "no earlier than"} ${clock(last.earliest)} on ${dateName(last.earliest.at)}`;
+    }
+    windows.push(words);
+  });
+  if (windows.length === 1 && option.windows.length === 1) return `${windows[0][0].toUpperCase()}${windows[0].slice(1)}.`;
+  if (windows.length) return `Happens inside one of ${option.windows.length} windows: it ${windows.join("; or it ")}.`;
   return option.any_time ? "Can start at any time." : "The FILE does not say when it starts.";
 }
 

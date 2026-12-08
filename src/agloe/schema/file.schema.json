@@ -1000,15 +1000,29 @@
     },
     "window": {
       "title": "Window",
-      "description": "A stretch of time in which an OPTION can happen. It states at least one of three times. The OPTION starts no earlier than `earliest_start` and no later than `latest_start`, and it is over by `latest_end`. A time that is left out sets no limit.",
+      "description": "A stretch of time in which an OPTION can happen. It states at least one of three times. The OPTION starts no earlier than `earliest_start` and no later than `latest_start`, and it is over by `latest_end`. A time that is left out sets no limit. With `repeats`, the window is written once and stands for itself and its copies.",
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
+      "dependentRequired": { "repeats": ["earliest_start"] },
       "properties": {
         "earliest_start": { "description": "A time, or a length of time before or after the start or the end of another OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "latest_start": { "description": "A time, or a length of time before or after the start or the end of another OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
-        "latest_end": { "description": "A time, or a length of time before or after the start or the end of another OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] }
+        "latest_end": { "description": "A time, or a length of time before or after the start or the end of another OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
+        "repeats": { "$ref": "#/$defs/repeats" }
       }
+    },
+    "repeats": {
+      "title": "Repeats",
+      "description": "A window that repeats, as a timetable says it: \"every 20 minutes from 6:00 am until 10:00 pm\" is a window from 6:00 am to 6:00 am that repeats every 20 minutes until 10:00 pm. It stands for exactly the windows written out: itself, and copies of it with each of its times moved by `every`, by twice `every`, and so on, for as long as the copy's earliest start is no later than `until`. A length that counts days moves a time by days on its own clock, and its time of day stays, as for a time stated from another moment. Each time of a window that repeats is a time, not a length of time from another moment, and it makes at most 10000 windows.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["every", "until"],
+      "properties": {
+        "every": { "description": "How often: a length of time above nothing, such as PT20M or P1D.", "$ref": "#/$defs/offset" },
+        "until": { "description": "The latest earliest start that a copy can have.", "$ref": "#/$defs/time" }
+      },
+      "examples": [{ "every": "PT20M", "until": "2027-04-02T22:00:00+09:00[Asia/Tokyo]" }]
     },
     "exact_duration": {
       "title": "ExactDuration",
