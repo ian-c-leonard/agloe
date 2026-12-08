@@ -6,6 +6,10 @@ SCOREs under the middle weights of each PERSON's ranking and choices:
   Sam: 82.8
   in all: 82.8
 
+What this plan leaves out of what each PERSON likes and dislikes, and why: the COMPILER's answer for the TRIP with each as a must for that PERSON alone, or a must-not for a dislike. A WANT for each day is asked of each day that the plan leaves out.
+
+  Sam likes a look at the buildings: FEASIBLE. Some plan that works has it for Sam, and the OPTIMIZER puts this plan ahead of each such plan.
+
 The plan that can beat it by 10:
   Gallery on Superior Street: Sam
   Architecture walk: Sam

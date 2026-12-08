@@ -173,6 +173,74 @@ def answer_as_json(answer: Answer) -> dict[str, object]:
 
 def as_json(file: File, report: Report) -> dict[str, object]:
     """The Report in the shape of the expected results beside the examples."""
+    out = said_of_the_answer(file, report)
+    if file.in_words:
+        # The WANTs in words only, which nothing checks, with who holds each and how.
+        out["in_words"] = [
+            {"want": want.id, "words": want.words, "holders": _holders_as_json(file, want)}
+            for want in file.in_words
+        ]
+    out.update(_terms_as_json(file))
+    out["ways_left"] = _ways_left_as_json(file)
+    if _offers_state_terms(file):
+        out["offer_terms"] = _offer_terms_as_json(file)
+    if report.variants:
+        # The report on each VARIANT, in the order asked, after everything about the TRIP.
+        out["variants"] = [_variant_as_json(file, each) for each in report.variants]
+    if file.replaced:
+        # The WANTs that the report reads the FILE without, in the FILE's order, each with the
+        # WANTs that replace it and the FACTs and WANTs about it alone.
+        out["replaced"] = [
+            {
+                "want": each.want.id,
+                "by": list(each.by),
+                "with": [*(fact.id for fact in each.facts), *(want.id for want in each.wants)],
+            }
+            for each in file.replaced
+        ]
+    if file.restated:
+        # The entries of holders that the report reads the FILE without, in the FILE's order:
+        # each by its place among the WANT's holders, with the place of the entry that holds.
+        out["outranked_holders"] = [
+            {
+                "want": each.entry.want,
+                "person": each.entry.person,
+                "entry": each.entry.entry,
+                "by": each.by.entry,
+            }
+            for each in file.restated
+        ]
+    if file.untimed:
+        # The FACTs that count a time from a moment that nobody knows yet, in the FILE's order,
+        # each with how it counts each such time. The report reads the FILE without them.
+        out["untimed"] = [
+            {"fact": each.fact.id, "waits": [_counted_as_json(counted) for counted in each.waits]}
+            for each in file.untimed
+        ]
+    if file.trip_not_known():
+        # The DECISIONs about when the TRIP starts and ends that count it from a moment that
+        # nobody knows yet, each with how it counts it.
+        out["trip_not_known"] = [
+            {"decision": each.id, "waits": _counted_as_json(each.counted)}
+            for each in file.trip_not_known()
+            if each.counted is not None
+        ]
+    if file.outranked:
+        # The FACTs that the report reads the FILE without, in the FILE's order.
+        out["outranked"] = [{"fact": each.fact.id, "by": each.by} for each in file.outranked]
+    if file.undone:
+        # The DECISIONs that the report reads the FILE without, in the order of those that undo.
+        out["undone"] = [
+            {"decision": each.decision.id, "by": each.by.id, "why": each.by.why}
+            for each in file.undone
+        ]
+    return out
+
+
+def said_of_the_answer(file: File, report: Report) -> dict[str, object]:
+    """What a Report says of its answer, as JSON, without what it says of the FILE as a whole
+    after that: the WANTs in words only, the terms, the ways left and what the FILE is read
+    without."""
     out: dict[str, object] = {"answer": report.answer.value}
     if report.answer is Answer.FEASIBLE:
         # What gives each PERSON their right. A place that covers an OBJECT is under
@@ -347,66 +415,6 @@ def as_json(file: File, report: Report) -> dict[str, object]:
                 "currencies": list(each.currencies),
             }
             for each in file.budgets
-        ]
-    if file.in_words:
-        # The WANTs in words only, which nothing checks, with who holds each and how.
-        out["in_words"] = [
-            {"want": want.id, "words": want.words, "holders": _holders_as_json(file, want)}
-            for want in file.in_words
-        ]
-    out.update(_terms_as_json(file))
-    out["ways_left"] = _ways_left_as_json(file)
-    if _offers_state_terms(file):
-        out["offer_terms"] = _offer_terms_as_json(file)
-    if report.variants:
-        # The report on each VARIANT, in the order asked, after everything about the TRIP.
-        out["variants"] = [_variant_as_json(file, each) for each in report.variants]
-    if file.replaced:
-        # The WANTs that the report reads the FILE without, in the FILE's order, each with the
-        # WANTs that replace it and the FACTs and WANTs about it alone.
-        out["replaced"] = [
-            {
-                "want": each.want.id,
-                "by": list(each.by),
-                "with": [*(fact.id for fact in each.facts), *(want.id for want in each.wants)],
-            }
-            for each in file.replaced
-        ]
-    if file.restated:
-        # The entries of holders that the report reads the FILE without, in the FILE's order:
-        # each by its place among the WANT's holders, with the place of the entry that holds.
-        out["outranked_holders"] = [
-            {
-                "want": each.entry.want,
-                "person": each.entry.person,
-                "entry": each.entry.entry,
-                "by": each.by.entry,
-            }
-            for each in file.restated
-        ]
-    if file.untimed:
-        # The FACTs that count a time from a moment that nobody knows yet, in the FILE's order,
-        # each with how it counts each such time. The report reads the FILE without them.
-        out["untimed"] = [
-            {"fact": each.fact.id, "waits": [_counted_as_json(counted) for counted in each.waits]}
-            for each in file.untimed
-        ]
-    if file.trip_not_known():
-        # The DECISIONs about when the TRIP starts and ends that count it from a moment that
-        # nobody knows yet, each with how it counts it.
-        out["trip_not_known"] = [
-            {"decision": each.id, "waits": _counted_as_json(each.counted)}
-            for each in file.trip_not_known()
-            if each.counted is not None
-        ]
-    if file.outranked:
-        # The FACTs that the report reads the FILE without, in the FILE's order.
-        out["outranked"] = [{"fact": each.fact.id, "by": each.by} for each in file.outranked]
-    if file.undone:
-        # The DECISIONs that the report reads the FILE without, in the order of those that undo.
-        out["undone"] = [
-            {"decision": each.decision.id, "by": each.by.id, "why": each.by.why}
-            for each in file.undone
         ]
     return out
 
@@ -1188,20 +1196,46 @@ BEYOND = {
 }
 
 
-def only_listed(beyond: Sequence[str]) -> str:
+def only_listed(beyond: Sequence[str], below: bool = True) -> str:
     """What a report says where its cases ask only about what the FILE lists, and the FILE
-    leaves these open beyond it."""
+    leaves these open beyond it. ``below`` says whether the ways left come below it."""
     named = [BEYOND[what] for what in beyond]
     things = named[0] if len(named) == 1 else f"{', '.join(named[:-1])} or {named[-1]}"
-    return (
+    said = (
         "Each case asks only about what the FILE lists. Something that nobody has said about"
-        f" may make the trip work too: {things}. The ways left below name what is still open."
+        f" may make the trip work too: {things}."
     )
+    return f"{said} The ways left below name what is still open." if below else said
 
 
 def as_text(file: File, report: Report) -> str:
     """The Report in plain words, ending with a line break."""
     clock = clock_for(file, report)
+    lines = _answer_lines(file, clock, report)
+    lines += _in_words_only(file, clock)
+    lines += _terms_in_words(file, clock)
+    lines += _ways_left_in_words(file)
+    lines += _offer_terms_in_words(file, clock)
+    lines += _variants_in_words(file, report)
+    lines += _untimed_in_words(file, clock)
+    lines += _trip_not_known_in_words(file, clock)
+    lines += _replaced_in_words(file, clock)
+    lines += _restated_in_words(file, clock)
+    lines += _outranked_in_words(file, clock)
+    lines += _undone_in_words(file, clock)
+    return "\n".join(lines) + "\n"
+
+
+def answer_in_words(file: File, report: Report) -> list[str]:
+    """What a Report says of its answer in plain words, line by line, without what it says of
+    the FILE as a whole after that: the ways left, the terms and what is in words only. So it
+    names no ways left below it."""
+    return _answer_lines(file, clock_for(file, report), report, below=False)
+
+
+def _answer_lines(file: File, clock: Clock, report: Report, below: bool = True) -> list[str]:
+    """What a Report says of its answer in plain words, line by line. ``below`` says whether
+    the ways left come below it."""
     if report.answer is Answer.FEASIBLE:
         lines = _feasible(file, clock, report)
     elif report.answer is Answer.INFEASIBLE:
@@ -1438,19 +1472,8 @@ def as_text(file: File, report: Report) -> str:
                     " them. Different PERSONs can meet different requirements."
                 )
         if beyond := beyond_the_file(file, report):
-            lines += ["", only_listed(beyond)]
-    lines += _in_words_only(file, clock)
-    lines += _terms_in_words(file, clock)
-    lines += _ways_left_in_words(file)
-    lines += _offer_terms_in_words(file, clock)
-    lines += _variants_in_words(file, report)
-    lines += _untimed_in_words(file, clock)
-    lines += _trip_not_known_in_words(file, clock)
-    lines += _replaced_in_words(file, clock)
-    lines += _restated_in_words(file, clock)
-    lines += _outranked_in_words(file, clock)
-    lines += _undone_in_words(file, clock)
-    return "\n".join(lines) + "\n"
+            lines += ["", only_listed(beyond, below)]
+    return lines
 
 
 def _in_words_only(file: File, clock: Clock) -> list[str]:

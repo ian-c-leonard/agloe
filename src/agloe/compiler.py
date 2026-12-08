@@ -435,6 +435,12 @@ def side_by_side(file: File) -> tuple[optimizer.Supposed, ...]:
     return optimizer.side_by_side(file, rank, check)
 
 
+def left_out(file: File, ranked: optimizer.Ranked) -> tuple[optimizer.LeftOut, ...]:
+    """What the plan shown first leaves out, with why, as ``optimizer.left_out`` finds it by
+    the rules, with each answer found with the solver instead."""
+    return optimizer.left_out(file, ranked, check)
+
+
 def repair(file: File, fixes: int = 3) -> optimizer.Repair:
     """The fixes of an INFEASIBLE TRIP that come first, as ``optimizer.repair`` finds them by
     trying every plan, found with the solver instead: it checks each set of PERSONs taken out
@@ -590,8 +596,10 @@ def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
     if best is None:
         raise AssertionError("the plan shown first is gone")
     found = ranking.unknowns(best)
+    # The only plan that works and holds nothing needless, where no other one is found.
+    alone = len(listed) == 1 and (plans > 1 or ranking.next_plan([first[0]]) is None)
     return optimizer.shown_first(
-        file, report, places[0], rival, tuple(places[1:]), raised, best, found
+        file, report, places[0], rival, tuple(places[1:]), raised, best, found, alone
     )
 
 

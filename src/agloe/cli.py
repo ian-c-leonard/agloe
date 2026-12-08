@@ -361,6 +361,7 @@ def _optimize(file: File, name: str, as_json: bool, plans: int) -> int:
         ranked = compiler.rank(the_trip, plans)
         # A PIN only adds a LOCK: where no plan of the TRIP works, none of a VARIANT does.
         beside = () if ranked is None else compiler.side_by_side(file)
+        left = () if ranked is None else compiler.left_out(the_trip, ranked)
         found = ranked if ranked is not None else compiler.check(the_trip)
         # An INFEASIBLE TRIP gets the fixes that take PERSONs out of LOCKs.
         infeasible = isinstance(found, Report) and found.answer is Answer.INFEASIBLE
@@ -373,10 +374,10 @@ def _optimize(file: File, name: str, as_json: bool, plans: int) -> int:
         return 2
     try:
         if as_json:
-            shape = optimizer_report.as_json(file, found, mended, beside)
+            shape = optimizer_report.as_json(file, found, mended, beside, left)
             printed = json.dumps(shape, indent=2, ensure_ascii=False) + "\n"
         else:
-            printed = optimizer_report.as_text(file, found, mended, beside)
+            printed = optimizer_report.as_text(file, found, mended, beside, left)
     except Unwritable:
         print(
             f"{name}: the report holds a time outside the years 0001 to 9999, "

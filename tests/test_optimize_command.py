@@ -175,6 +175,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
     }
     assert shape["first"] == {
         "sure": False,
+        "alone": False,
         "shortfall": "20",
         "keeps": [],
         "spends": [],
@@ -191,6 +192,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "could_gain": [],
         "could_reach": [],
         "days_without": [],
+        "left_out": [],
         # 74 4/9, to the millionth. Nothing more could raise it.
         "best": "18611111/250000",
         "unknowns": [],
@@ -309,12 +311,20 @@ def test_the_command_gives_the_plans_that_raise_the_lowest_score(
     path = written(tmp_path, lake_document())
     assert main(["optimize", str(path), "--plans", "1"]) == 0
     said = capsys.readouterr().out.split("\n")
-    assert said[2:17] == [
+    assert said[2:21] == [
         "SCOREs under the middle weights of each PERSON's ranking and choices:",
         "  alex: 90",
         "  sam: 90",
         "  jo: 0",
         "  in all: 180",
+        "",
+        "What this plan leaves out of what each PERSON likes and dislikes, and why: the"
+        " COMPILER's answer for the TRIP with each as a must for that PERSON alone, or a"
+        " must-not for a dislike. A WANT for each day is asked of each day that the plan leaves"
+        " out.",
+        "",
+        "  jo likes swim: FEASIBLE. Some plan that works has it for jo, and the OPTIMIZER puts"
+        " this plan ahead of each such plan.",
         "",
         "This plan leaves jo far behind: jo's SCORE is less than half the average of the"
         " others' SCOREs.",

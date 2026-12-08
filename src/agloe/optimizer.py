@@ -12,6 +12,7 @@ and everything is worked out in fractions.
 
 from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
+from datetime import date
 from decimal import Decimal
 from fractions import Fraction
 from itertools import combinations, pairwise, product
@@ -22,6 +23,7 @@ from agloe.answers import Answer, Report
 from agloe.file import (
     Booking,
     Choice,
+    CompleteFor,
     Counts,
     Decision,
     Degree,
@@ -53,6 +55,7 @@ from agloe.reference import (
     works_with,
     worst_case,
 )
+from agloe.report import date_name
 from agloe.weights import (
     Delivered,
     Holder,
@@ -241,7 +244,8 @@ class Ranked:
     PERSON and WANT in the FILE's order. ``best`` is the best SCORE:
     the highest total under the middle weights of a plan that works, to the millionth. Each of
     ``unknowns`` is a FACT that nobody has stated or a price that nobody knows, and that
-    could raise it, as ``unknowns`` lists them.
+    could raise it, as ``unknowns`` lists them. ``alone`` says whether it is the only plan that
+    works and holds nothing needless.
     """
 
     who: Who
@@ -264,6 +268,7 @@ class Ranked:
     unknowns: tuple[Unknown | UnknownPrice, ...]
     spent: Spent = ()
     starts: Starts = ()
+    alone: bool = False
 
     @property
     def total(self) -> Fraction:
@@ -1852,7 +1857,15 @@ def rank(file: File, plans: int = 3, tries: Tries = Trying) -> Ranked | None:
     best = best_score(file, ranked)
     found_out = unknowns(file, every, ranked, tries)
     return shown_first(
-        file, report, places[0], rival, tuple(places[1:plans]), raised, best, found_out
+        file,
+        report,
+        places[0],
+        rival,
+        tuple(places[1:plans]),
+        raised,
+        best,
+        found_out,
+        len(ranked) == 1,
     )
 
 
@@ -1885,6 +1898,128 @@ def side_by_side(
         first = ranked(supposing, 1)
         found.append(Supposed(variant.id, check(supposing) if first is None else first))
     return tuple(found)
+
+
+@dataclass(frozen=True)
+class LeftOut:
+    """A like or a dislike that the plan shown first leaves out, and why.
+
+    ``person`` likes the WANT ``want``, or dislikes it where ``dislike``. ``days`` are the days
+    of a WANT for each day that the plan leaves out, as ``day_of`` numbers them, and empty for
+    any other WANT. ``asked`` is the TRIP with it as a must for the PERSON, or a must-not, as
+    ``asking`` gives it, and ``why`` the COMPILER's report on that.
+    """
+
+    person: str
+    want: str
+    dislike: bool
+    days: tuple[int, ...]
+    asked: File
+    why: Report
+
+
+def left_out(
+    file: File, ranked: Ranked, check: Callable[[File], Report] = answers.check
+) -> tuple[LeftOut, ...]:
+    """What the plan shown first leaves out, of what each PERSON likes and dislikes, with why,
+    in the FILE's order of PERSONs and of WANTs.
+
+    A like is left out where the plan delivers nothing of it to the PERSON, and a dislike where
+    the plan does not keep them clear of it, as the plan counts what it is sure of: for a WANT
+    for each day, on each day in turn, and for a WANT about the whole ITINERARY, where the plan
+    does not keep it. A WANT to spend less, that counts, that prefers a time of day or in words
+    only is about an amount or checks nothing, and is never left out. ``check`` is how the
+    COMPILER answers for the TRIP with each asked of it: by the rules, or with the solver.
+    """
+    trip = file.without_variants()
+    gives = delivered(trip, ranked.who, ranked.keeps, ranked.spent, ranked.starts)
+    found: list[LeftOut] = []
+    for person in trip.persons:
+        for want in trip.wants:
+            liked = person.id in want.likes
+            if not liked and person.id not in want.dislikes:
+                continue
+            if any((want.spends, want.counts, want.starts_preferred, want.words)):
+                continue
+            days: tuple[int, ...] = ()
+            if want.each_day is not None:
+                days = _days_left_out(trip, ranked.who, person.id, want.id, liked)
+                if not days:
+                    continue
+            elif (gives[person.id][want.id] > 0) == liked:
+                continue
+            asked = asking(trip, person.id, want.id, days)
+            found.append(LeftOut(person.id, want.id, not liked, days, asked, check(asked)))
+    return tuple(found)
+
+
+def _days_left_out(file: File, who: Who, person: str, want: str, liked: bool) -> tuple[int, ...]:
+    """The days of a WANT for each day on which a plan delivers nothing of it to a PERSON who
+    likes it, or does not keep a PERSON who dislikes it clear of it, as ``delivered`` counts
+    what it is sure of, in their order."""
+    days = file.days(want)
+    unknown = 0 if liked or file.complete_for(want) is not None else 10
+    theirs = [
+        option.id for option, persons in zip(file.options, who, strict=True) if person in persons
+    ]
+    delivers = {
+        days.on[option]
+        for option in theirs
+        if option in days.on and _degree(file, option, want, unknown) > 0
+    }
+    return tuple(
+        day for day in range(days.first, days.first + days.count) if (day in delivers) != liked
+    )
+
+
+def asking(file: File, person: str, want: str, days: Sequence[int] = ()) -> File:
+    """The TRIP with a like of this PERSON's as a must for them, or a dislike as a must-not,
+    and nothing else changed.
+
+    For a WANT for each day, each of ``days`` is asked as a WANT of its own, with the WANT's
+    name and that day, and its id with the date after an @. It is a must for the PERSON, or a
+    must-not, and an OPTION SATISFIES it as the WANT, where the OPTION counts on that day. Each
+    FACT about such an OPTION and the WANT, and a FACT that its set is COMPLETE, says the same
+    of it as the same record, so that taking the record out takes out both. An OPTION that
+    counts on another day, or on none, does not SATISFY it. A FACT says so, which the rules
+    settle: it is no record, and no conflict names it.
+    """
+    if not days:
+        return keeping(file, [(want, person)])
+    found = next(each for each in file.wants if each.id == want)
+    on = file.days(want).on
+    dislike = person in found.dislikes
+    complete = file.complete_for(want)
+    wants: list[Want] = []
+    facts: list[Fact] = []
+    settled: set[str] = set()
+    for day in days:
+        named = date.fromordinal(day)
+        asked = f"{want}@{named.isoformat()}"
+        wants.append(
+            Want(
+                asked,
+                f"{found.name} on {date_name(named)}",
+                musts=() if dislike else (person,),
+                must_nots=(person,) if dislike else (),
+            )
+        )
+        for option in file.options:
+            stated = file.satisfies(option.id, want)
+            if on.get(option.id) == day:
+                if stated is not None:
+                    facts.append(replace(stated, want=asked))
+                continue
+            settled.add(f"{option.id}@{asked}")
+            facts.append(Satisfies(f"{option.id}@{asked}", option.id, asked, 0))
+        if complete is not None:
+            facts.append(CompleteFor(complete.id, asked))
+    return replace(
+        file,
+        wants=(*file.wants, *wants),
+        facts=(*file.facts, *facts),
+        settled=file.settled | settled,
+    )
 
 
 @dataclass(frozen=True)
@@ -2161,10 +2296,12 @@ def shown_first(
     raised: tuple[Placed, ...],
     best: Fraction,
     found: tuple[Unknown | UnknownPrice, ...],
+    alone: bool,
 ) -> Ranked:
     """What the OPTIMIZER says of the plan it shows first, given what the ranking says of it,
     its report, its rival where it is not first for sure, the plans ranked next, the plans
-    that raise the lowest SCORE, the best SCORE and the FACTs that could raise it.
+    that raise the lowest SCORE, the best SCORE, the FACTs that could raise it and whether it
+    is the only plan that works and holds nothing needless.
     """
     beaten_by = None
     if rival is not None:
@@ -2198,4 +2335,5 @@ def shown_first(
         found,
         first.spent,
         first.starts,
+        alone,
     )

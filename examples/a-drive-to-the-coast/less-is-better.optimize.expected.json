@@ -2,6 +2,7 @@
   "answer": "FEASIBLE",
   "first": {
     "sure": true,
+    "alone": false,
     "shortfall": "0",
     "keeps": [],
     "spends": [],
@@ -17,6 +18,7 @@
     "could_gain": [],
     "could_reach": [],
     "days_without": [],
+    "left_out": [],
     "best": "96666667/1000000",
     "unknowns": [],
     "questions": [],
