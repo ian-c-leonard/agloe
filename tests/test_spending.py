@@ -1,5 +1,6 @@
 """WANTs to spend less: what a plan spends, what that delivers, and how plans are ranked by it."""
 
+import json
 from collections.abc import Sequence
 from fractions import Fraction
 from random import Random
@@ -8,7 +9,7 @@ from typing import Any, cast
 import pytest
 
 from agloe import answers, compiler, optimizer_report
-from agloe.file import File, FileError, Spends, load
+from agloe.file import File, FileError, Spends, asking, load
 from agloe.optimizer import (
     TooLarge,
     UnknownPrice,
@@ -24,6 +25,7 @@ from agloe.reference import spent, worst_case
 from tests.stories import (
     OUTSIDE,
     Document,
+    at_most,
     booking,
     budget,
     every,
@@ -674,3 +676,32 @@ def test_what_a_booking_paid_could_raise_the_best_score() -> None:
     found = rank(without)
     assert found is not None
     assert found.unknowns == ()
+
+
+def test_a_variant_and_a_fix_say_what_their_plans_spend() -> None:
+    """The plan that comes first for a VARIANT, and for a fix of an INFEASIBLE TRIP, says what
+    it spends for each WANT to spend less, as the plan of the TRIP does."""
+    cheap = spends_less("cheap", "20", "40", "sam")
+    pin = {"id": "pin-early", "lock": "early", "persons": ["sam"]}
+    early = {"id": "early-tour", "name": "the early tour", "pins": [pin]}
+    file = asking(two_tours(cheap), [json.dumps(early)])
+    ranked = compiler.rank(file.without_variants())
+    assert ranked is not None
+    beside = compiler.side_by_side(file)
+    shape = optimizer_report.as_json(file, ranked, None, beside)
+    (supposed,) = cast("list[dict[str, Any]]", shape["variants"])
+    thirty = [{"want": "cheap", "amount": {"amount": "30", "currency": "USD"}}]
+    assert supposed["first"]["spends"] == thirty
+    text = optimizer_report.as_text(file, ranked, None, beside)
+    assert "VARIANT early-tour: the early tour" in text
+    assert text.count("  cheap: spends 30 USD") == 2  # the plan ranked 2nd, and the VARIANT's
+    both = two_tours(
+        cheap, at_most(1, "tour-it", "sam"), decisions=[lock("early", "sam"), lock("late", "sam")]
+    )
+    found = compiler.check(both)
+    assert found.answer is answers.Answer.INFEASIBLE
+    mended = compiler.repair(both)
+    fixes = cast("dict[str, Any]", optimizer_report.as_json(both, found, mended, ())["repair"])
+    twenty = [{"want": "cheap", "amount": {"amount": "20", "currency": "USD"}}]
+    assert [fix["first"]["spends"] for fix in fixes["fixes"]] == [twenty, thirty]
+    assert "  cheap: spends 20 USD" in optimizer_report.as_text(both, found, mended, ())
