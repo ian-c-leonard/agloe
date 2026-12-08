@@ -740,7 +740,8 @@ def nearest_start(
 
     ``works`` says whether the plan works with the start kept from one time to another, as
     ``keeping_start`` keeps it, of a stretch that holds a time of ``bounds``. A wider stretch
-    never stops a plan working, so the distance to the nearest is found by halving.
+    never stops a plan working, so the distance to the nearest is found by halving. Where the
+    plan works at the time itself, that is the nearest, and nothing is halved.
     """
     first = min(earliest for earliest, _ in bounds)
     last = max(latest for _, latest in bounds)
@@ -751,6 +752,8 @@ def nearest_start(
             return False
         return works(earliest, latest)
 
+    if within(time, time):
+        return time
     beyond = max(time - first, last - time, 0)
     if not within(time - beyond, time + beyond):
         return None
@@ -1808,7 +1811,7 @@ def ranked_plans(
             delivers[plan],
             lambda less, who=plan[0]: counts_worse(scoring, less, who),
         )
-        and not (plan[3] and _set_needlessly(asked, delivers[plan], by_who[plan[0]]))
+        and not (plan[3] and set_needlessly(asked, delivers[plan], by_who[plan[0]]))
     ]
 
 
@@ -1851,7 +1854,7 @@ class _AtTheirStarts:
         return self.found[who, kept]
 
 
-def _set_needlessly(
+def set_needlessly(
     asked: Sequence[Holder], delivers: Delivered, others: Sequence[Delivered]
 ) -> bool:
     """Whether a plan that sets starts holds something needless: another plan with the same
