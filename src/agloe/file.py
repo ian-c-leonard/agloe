@@ -477,6 +477,12 @@ class StartPreferred:
     PERSONs who like it have named only the best time: then it weighs nothing, and only
     breaks ties. ``of`` is a WANT that an OPTION can deliver. It is a like or at 0 for each
     holder.
+
+    With ``ends``, it is about when such an OPTION is over, and prefers earlier: ``later`` is
+    False. An OPTION is over by a time as for a WANT about when it is over: the time that is
+    too late is the first time at or after its start at which the clocks show ``too``, and the
+    time that is fine is ``fine`` on that date. An OPTION that takes a day or more, or that
+    nobody knows the length of, delivers nothing.
     """
 
     of: str
@@ -485,6 +491,7 @@ class StartPreferred:
     fine: int | None = None
     too: int | None = None
     spread: int | None = None
+    ends: bool = False
 
     @property
     def named(self) -> bool:
@@ -494,11 +501,20 @@ class StartPreferred:
             return False
         return (self.too if self.later is not None else self.spread) is not None
 
-    def delivers(self, start: int | None) -> Degree:
+    def delivers(self, start: int | None, length: int | None = None) -> Degree:
         """What an OPTION that starts at this moment delivers of the WANT: nothing where it
-        names no times, or where nobody knows when the OPTION starts."""
+        names no times, or where nobody knows when the OPTION starts. With ``ends``, the
+        OPTION takes ``length`` seconds, and delivers nothing where nobody knows that, None,
+        or where it takes a day or more."""
         if self.fine is None or start is None or not self.named:
             return 0
+        if self.ends:
+            if length is None or length >= 86_400 or self.too is None:
+                return 0
+            too = at_or_after(self.zone, start, self.too)
+            fine = on_its_date(self.zone, too, self.fine)
+            steps = too - fine
+            return Fraction(10 * min(max(too - (start + length), 0), steps), steps)
         if self.later is None and self.spread is not None:
             early = self._toward(start, True, self.fine, self.fine - self.spread)
             late = self._toward(start, False, self.fine, self.fine + self.spread)
@@ -521,6 +537,17 @@ class StartPreferred:
         if self.fine is None:
             raise ValueError("a preference for a time of day names its best time")
         return abs(start - on_its_date(self.zone, start, self.fine))
+
+    def clock(self, start: int, length: int | None = None) -> int | None:
+        """The time of day of the moment that it reads of an OPTION that starts at this
+        moment, as seconds after midnight on the date on which it starts, by its clocks: how a
+        plan breaks a tie by a preference that names no times. With ``ends``, the time at
+        which the OPTION is over, where it takes ``length`` seconds: an end on a later date
+        counts past midnight, as later than every time on the date of the start. None where
+        nobody knows that length."""
+        if self.ends:
+            return None if length is None else start + length - on_its_date(self.zone, start, 0)
+        return start - on_its_date(self.zone, start, 0)
 
 
 @dataclass(frozen=True)
@@ -4226,21 +4253,23 @@ def load(document: object) -> File:
                 else:
                     counts = replace(counts, fine=fine, too=too_much)
         # A preference about the time of day: the WANT it names, whether it prefers later,
-        # the zone, and what is fine and what is too early or too late, where it names them.
-        # The schema holds both times or neither.
-        timed: tuple[str, bool, str, str | None, str | None] | None = None
+        # the zone, what is fine and what is too early or too late, where it names them, and
+        # whether it is about when an OPTION is over. The schema holds both times or neither.
+        timed: tuple[str, bool, str, str | None, str | None, bool] | None = None
         if more_of is not None and "starts" in more_of:
             later_start = more_of["starts"]
             fine_at, too_at = later_start.get("fine"), later_start.get("too_little")
-            timed = (more_of["of"], True, later_start["time_zone"], fine_at, too_at)
-        elif less_of is not None and "starts" in less_of:
-            earlier_start = less_of["starts"]
-            fine_at, too_at = earlier_start.get("fine"), earlier_start.get("too_much")
-            timed = (less_of.get("of", ""), False, earlier_start["time_zone"], fine_at, too_at)
+            timed = (more_of["of"], True, later_start["time_zone"], fine_at, too_at, False)
+        elif less_of is not None and ("starts" in less_of or "ends" in less_of):
+            ending = "ends" in less_of
+            earlier = less_of["ends"] if "ends" in less_of else less_of["starts"]
+            fine_at, too_at = earlier.get("fine"), earlier.get("too_much")
+            of = less_of.get("of", "")
+            timed = (of, False, earlier["time_zone"], fine_at, too_at, ending)
         starts_preferred = None
         if timed is not None:
-            of, sooner_or_later, zone, fine_at, too_at = timed
-            starts_preferred = StartPreferred(of, sooner_or_later, zone)
+            of, sooner_or_later, zone, fine_at, too_at, ending = timed
+            starts_preferred = StartPreferred(of, sooner_or_later, zone, ends=ending)
             if not is_a_time_zone(zone):
                 problems.append(f"{where}: {zone} is not a time zone in the time-zone database")
                 starts_preferred = None

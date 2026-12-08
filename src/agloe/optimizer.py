@@ -41,7 +41,6 @@ from agloe.file import (
     date_changes,
     day_of,
     moment_on,
-    on_its_date,
 )
 from agloe.reference import (
     Routes,
@@ -627,15 +626,27 @@ def start_of(file: File, option: str, starts: Starts = ()) -> int | None:
     return None if start is None else start.at
 
 
+def length_read(file: File, preferred: StartPreferred, option: str) -> int | None:
+    """How long an OPTION takes, as a preference about when an OPTION is over reads it, which
+    ``how_long`` gives: what the plan is sure of. None for one about when it starts, which
+    reads no length, and where nobody knows."""
+    return how_long(file, option) if preferred.ends else None
+
+
 def by_start(
     file: File, preferred: StartPreferred, options: Iterable[str], starts: Starts = ()
 ) -> Degree:
     """What a plan delivers of a preference about the time of day to a PERSON who takes part in
     these OPTIONs: the worst of what each of them that it counts delivers, by when it starts,
-    as ``start_of`` gives it. 10 where it counts none of them: it asks nothing."""
+    as ``start_of`` gives it, or by when it is over, for a preference about that. 10 where it
+    counts none of them: it asks nothing."""
     counted = [option for option in options if counts_start(file, preferred, option)]
     return min(
-        (preferred.delivers(start_of(file, option, starts)) for option in counted), default=10
+        (
+            preferred.delivers(start_of(file, option, starts), length_read(file, preferred, option))
+            for option in counted
+        ),
+        default=10,
     )
 
 
@@ -781,16 +792,53 @@ def on_date(bounds: Sequence[tuple[int, int]], day: int, zone: str) -> list[tupl
     return found
 
 
+def named_times(
+    file: File, preferred: StartPreferred, option: str, bounds: Sequence[tuple[int, int]]
+) -> list[tuple[int, Sequence[tuple[int, int]]]]:
+    """The times that a preference about the time of day names for the start of an OPTION that
+    it counts, whose start can lie within ``bounds``, each with the stretches of the starts
+    nearest to which it sets one, earliest first, as "The times a plan is set at" says.
+
+    For a preference about when an OPTION starts, the time that it states as fine, or as best,
+    on each date on which the OPTION can start, by its clocks, with the starts on that date.
+    For one about when an OPTION is over, the start from which it is over at the time that it
+    states as fine, on each date on which it can be over, with the starts from which it is
+    over on that date: an OPTION that takes two hours, and is fine over by 8:30 pm, has 6:30
+    pm. For one that names no times, the latest start of ``bounds`` where it prefers later,
+    and the earliest where it prefers earlier, as also where nobody knows how long the OPTION
+    takes, for one about when it is over.
+    """
+    first = min(earliest for earliest, _ in bounds)
+    last = max(latest for _, latest in bounds)
+    length = length_read(file, preferred, option) if preferred.ends else 0
+    if preferred.fine is None or length is None:
+        return [(last if preferred.later else first, bounds)]
+    fine, zone = preferred.fine, preferred.zone
+    # The stretches of the moments that it reads: the starts, or the ends.
+    read = [(earliest + length, latest + length) for earliest, latest in bounds]
+    days = {
+        day
+        for earliest, latest in read
+        for day in range(day_of(earliest, zone), day_of(latest, zone) + 1)
+    }
+    found: list[tuple[int, Sequence[tuple[int, int]]]] = []
+    for day in sorted(days):
+        there = [
+            (earliest - length, latest - length) for earliest, latest in on_date(read, day, zone)
+        ]
+        if there:
+            found.append((moment_on(day, fine, zone) - length, there))
+    return found
+
+
 def starts_for(file: File, who: Who, option: str, works: Callable[[File], bool]) -> list[int]:
     """The starts of one OPTION that the plans with these PERSONs in these OPTIONs set, earliest
     first, as "The times a plan is set at" says.
 
-    First each start that works nearest to a time that somebody named: the time that each
+    First each start that works nearest to a time that somebody named: the times that each
     preference about the time of day that counts the OPTION, and that a PERSON in it likes,
-    states as fine, on each date on which the OPTION can start, by the clocks of the
-    preference, of the starts on that date. For a preference that names no times, the latest
-    start that ``start_bounds`` allows where it prefers later, and the earliest where it
-    prefers earlier. Then each start that works nearest to the midpoint of two starts found
+    names, as ``named_times`` gives them, each of the starts that it gives with it. Then each
+    start that works nearest to the midpoint of two starts found
     next to each other on one date, by the clocks of the first such preference, to the minute
     below. ``works`` says whether those PERSONs in those OPTIONs work in a FILE.
     """
@@ -799,8 +847,6 @@ def starts_for(file: File, who: Who, option: str, works: Callable[[File], bool])
     bounds = start_bounds(file, option)
     if bounds is None or not preferred:
         return []
-    first = min(earliest for earliest, _ in bounds)
-    last = max(latest for _, latest in bounds)
 
     def nearest(time: int, within: Sequence[tuple[int, int]] = bounds) -> int | None:
         return nearest_start(
@@ -809,22 +855,7 @@ def starts_for(file: File, who: Who, option: str, works: Callable[[File], bool])
             time,
         )
 
-    # Each time that somebody named, with the stretches of the starts nearest to which it sets
-    # one: those on its own date.
-    times: list[tuple[int, Sequence[tuple[int, int]]]] = []
-    for each in preferred:
-        if each.fine is None:
-            times.append((last if each.later else first, bounds))
-            continue
-        days = {
-            day
-            for earliest, latest in bounds
-            for day in range(day_of(earliest, each.zone), day_of(latest, each.zone) + 1)
-        }
-        for day in sorted(days):
-            there = on_date(bounds, day, each.zone)
-            if there:
-                times.append((moment_on(day, each.fine, each.zone), there))
+    times = [time for each in preferred for time in named_times(file, each, option, bounds)]
     found = sorted({start for time, there in times if (start := nearest(time, there)) is not None})
     zone = preferred[0].zone
     middles: list[int] = []
@@ -1670,10 +1701,13 @@ def tie_starts(file: File, who: Who, starts: Starts = ()) -> list[tuple[int, int
 
     The plan whose worst start that it counts for them is later comes first where it prefers
     later, and the one whose worst is earlier where it prefers earlier, each by the time of day
-    on the clocks of the preference. Where it prefers a time of day and names only that time,
-    the one whose worst start is nearer to that time comes first, on the date on which each
-    starts. A plan in which they take part in no OPTION that it counts asks nothing of it, and
-    comes before each start. A start that nobody knows comes after each.
+    on the clocks of the preference. For one about when an OPTION is over, the one whose worst
+    end is earlier comes first, by the time of day of its end, counted from midnight on the
+    date of its start, as ``StartPreferred.clock`` gives it. Where it prefers a time of day and
+    names only that time, the one whose worst start is nearer to that time comes first, on the
+    date on which each starts. A plan in which they take part in no OPTION that it counts asks
+    nothing of it, and comes before each start. A start or an end that nobody knows comes
+    after each.
     """
     found: list[tuple[int, int]] = []
     for want in file.wants:
@@ -1683,21 +1717,30 @@ def tie_starts(file: File, who: Who, starts: Starts = ()) -> list[tuple[int, int
         for person in file.persons:
             if person.id not in want.likes:
                 continue
-            moments = [
-                start_of(file, option.id, starts)
+            counted = [
+                option.id
                 for option, persons in zip(file.options, who, strict=True)
                 if person.id in persons and counts_start(file, preferred, option.id)
             ]
-            known = [moment for moment in moments if moment is not None]
-            if not moments:
+            # What it reads of each: its time of day, or how far from the best time it lies.
+            read: list[int | None] = []
+            for option in counted:
+                moment = start_of(file, option, starts)
+                if moment is None:
+                    read.append(None)
+                elif preferred.later is None:
+                    read.append(preferred.off(moment))
+                else:
+                    read.append(preferred.clock(moment, length_read(file, preferred, option)))
+            known = [each for each in read if each is not None]
+            if not read:
                 found.append((0, 0))
-            elif len(known) < len(moments):
+            elif len(known) < len(read):
                 found.append((2, 0))
-            elif preferred.later is None:
-                found.append((1, max(preferred.off(moment) for moment in known)))
+            elif preferred.later:
+                found.append((1, -min(known)))
             else:
-                clocks = [moment - on_its_date(preferred.zone, moment, 0) for moment in known]
-                found.append((1, -min(clocks)) if preferred.later else (1, max(clocks)))
+                found.append((1, max(known)))
     return found
 
 

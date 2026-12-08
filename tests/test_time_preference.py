@@ -702,6 +702,169 @@ def test_a_choice_that_leaves_a_want_weighing_nothing_is_open() -> None:
     assert weighs_nothing(read(TABLE / "they-pull-apart.json")) == ()
 
 
+# When an OPTION is over.
+
+
+def test_a_preference_about_when_an_option_is_over() -> None:
+    file = read(TABLE / "over-by-half-past-eight.json")
+    over = file.wants[2].starts_preferred
+    hour = 3600
+    assert over == StartPreferred(
+        "dinner", False, "America/Chicago", 20 * hour + 30 * 60, 21 * hour + 30 * 60, ends=True
+    )
+    assert over is not None and file.wants[2].weighs
+    # 10 where it is over by what is fine, nothing where it runs past what is too late, and in
+    # between the share of the way: two hours from 7:00 pm, over at 9:00 pm, deliver 5.
+    two = 2 * hour
+    assert [over.delivers(at(h, m), two) for h, m in ((18, 0), (18, 30), (19, 0), (19, 30))] == [
+        10,
+        10,
+        5,
+        0,
+    ]
+    # What is fine can lie before the start: from 8:40 pm, 40 minutes are over at 9:20 pm.
+    assert over.delivers(at(20, 40), 40 * 60) == Fraction(5, 3)
+    # Read as a WANT about when an OPTION is over reads its time: an OPTION that starts after
+    # 9:30 pm is over long before 9:30 pm comes again.
+    assert over.delivers(at(20, 50), hour) == 0
+    assert over.delivers(at(21, 40), 30 * 60) == 10
+    # Nobody knows the length, or it takes a day or more, or nobody knows the start: nothing.
+    assert [over.delivers(at(18), None), over.delivers(at(18), 24 * hour)] == [0, 0]
+    assert over.delivers(None, two) == 0
+    # A preference about the start reads no length.
+    early = read(TABLE / "they-pull-apart.json").wants[2].starts_preferred
+    assert early is not None and early.delivers(at(18), two) == early.delivers(at(18)) == 10
+
+
+def test_what_a_preference_about_when_an_option_is_over_can_say() -> None:
+    def ends(**said: str) -> Change:
+        def change(file: Document) -> None:
+            file["wants"][2]["itinerary"]["less"]["ends"].update(said)
+
+        return change
+
+    def refused_here(change: Change) -> tuple[str, ...]:
+        with pytest.raises(FileError) as said:
+            changed("over-by-half-past-eight", change)
+        return said.value.problems
+
+    assert refused_here(ends(fine="22:00")) == (
+        "/wants/2: the time that is fine is not earlier than what is too late",
+    )
+    assert refused_here(ends(time_zone="Mars/Base")) == (
+        "/wants/2: Mars/Base is not a time zone in the time-zone database",
+    )
+
+    def without(key: str) -> Change:
+        def change(file: Document) -> None:
+            del file["wants"][2]["itinerary"]["less"]["ends"][key]
+
+        return change
+
+    def more(file: Document) -> None:
+        itinerary = file["wants"][2]["itinerary"]
+        itinerary["more"] = itinerary.pop("less")
+
+    # It names both times or neither, it prefers earlier only, and it is a like or at 0.
+    for change in (without("too_much"), without("time_zone"), ends(too_little="20:00"), more):
+        problems = refused_here(change)
+        assert problems and all(problem.startswith("/wants/2") for problem in problems)
+
+
+def test_the_plans_set_dinner_over_at_the_named_time() -> None:
+    file = read(TABLE / "over-by-half-past-eight.json")
+    plans = optimizer.plans_that_work(file)
+    # Sam's 8:30 pm less the two hours of dinner, Alex's 7:30 pm, and the midpoint.
+    assert starts_of(plans) == [
+        (("steak", at(18, 30)),),
+        (("steak", at(19)),),
+        (("steak", at(19, 30)),),
+    ]
+    gives = [optimizer.delivered(file, *plan) for plan in plans]
+    assert [(each["alex"]["late-dinner"], each["sam"]["done-early"]) for each in gives] == [
+        (Fraction(10, 3), 10),
+        (Fraction(20, 3), 5),
+        (10, 0),
+    ]
+    found = ranked_alike(file)
+    assert found.starts == (("steak", at(19)),)
+
+
+def test_the_length_that_an_end_counts_is_what_the_plan_is_sure_of() -> None:
+    def lasting(kind: str, shortest: str, longest: str) -> Change:
+        def change(file: Document) -> None:
+            length = next(fact for fact in file["facts"] if fact["id"] == "steak-length")
+            del length["duration"]
+            length[kind] = {"shortest": shortest, "longest": longest}
+
+        return change
+
+    # The world decides: the longest, two hours. The planners decide: the shortest, which the
+    # plan chooses, an hour and a half.
+    for kind, shortest, longest, start in (
+        ("contingent_duration", "PT1H30M", "PT2H", at(18, 30)),
+        ("controllable_duration", "PT1H30M", "PT2H", at(19)),
+    ):
+        file = changed("over-by-half-past-eight", lasting(kind, shortest, longest))
+        plans = optimizer.plans_that_work(file)
+        assert (("steak", start),) in starts_of(plans), kind
+        gives = [optimizer.delivered(file, *plan)["sam"]["done-early"] for plan in plans]
+        assert gives[starts_of(plans).index((("steak", start),))] == 10, kind
+        ranked_alike(file)
+
+
+def test_over_earlier_is_better_starts_as_early_as_it_can() -> None:
+    file = read(TABLE / "over-earlier.json")
+    over = file.wants[1]
+    assert over.starts_preferred == StartPreferred("dinner", False, "America/Chicago", ends=True)
+    assert not over.weighs
+    assert starts_of(optimizer.plans_that_work(file)) == [(("steak", at(17)),)]
+    found = ranked_alike(file)
+    words = optimizer_report.as_text(file, found)
+    assert (
+        "OPEN: Sam has not said, for dinner over early, what time is fine and what is too late."
+        " Until Sam does, it weighs nothing against Sam's other WANTs, and only breaks ties: of"
+        " two plans that come out the same, the one in which a restaurant dinner is over earlier"
+        " comes first."
+    ) in words
+
+
+def test_over_earlier_is_better_breaks_ties_by_the_end() -> None:
+    # A diner seats walk-ups at 5:30 pm only, for half an hour, and its dinner is as good as
+    # the steakhouse's. Dinner at the diner starts later than dinner at the steakhouse at 5:00
+    # pm, but is over earlier, so it comes first, though the steakhouse comes first in the FILE.
+    def change(file: Document) -> None:
+        diner = {"id": "diner", "name": "Dinner at the diner", "place": "river-north"}
+        file["options"].append(diner)
+        found = "2027-05-06T09:20:00-05:00[America/Chicago]"
+        facts = [
+            ("diner-time", {"starts_at": "2027-05-15T17:30:00-05:00[America/Chicago]"}),
+            ("diner-length", {"duration": "PT30M"}),
+            ("diner-entry", {"arrive_before_start": "PT0S"}),
+            ("diner-is-dinner", {"satisfies": {"want": "dinner", "degree": 8}}),
+            ("diner-is-walk-up", {"needs_right": False}),
+        ]
+        file["facts"] += [{"id": id, "option": "diner", **said, "at": found} for id, said in facts]
+
+    file = changed("over-earlier", change)
+    found = ranked_alike(file, 4)
+    plans = [(found.who, found.starts), *((each.who, each.starts) for each in found.next)]
+    assert plans[0] == (((), BOTH), ())
+    steak = ((BOTH, ()), (("steak", at(17)),))
+    assert steak in plans[1:]
+    assert optimizer.tie_starts(file, ((), BOTH)) < optimizer.tie_starts(file, *steak)
+
+
+def test_an_end_after_midnight_is_later_than_any_on_the_date_of_the_start() -> None:
+    over = StartPreferred("dinner", False, "America/Chicago", ends=True)
+    hour = 3600
+    assert over.clock(at(22), 2 * hour + 30 * 60) == 24 * hour + 30 * 60
+    assert over.clock(at(22), 30 * 60) == 22 * hour + 30 * 60
+    assert over.clock(at(22), None) is None
+    # A preference about the start reads the start.
+    assert StartPreferred("dinner", False, "America/Chicago").clock(at(22), hour) == 22 * hour
+
+
 # The words.
 
 
@@ -732,4 +895,10 @@ def test_the_report_words_a_preference_about_the_time_of_day() -> None:
     assert report.record_in_words(about, "dinner-near-seven") == (
         "dinner at about 7 is a like for Alex: to take part in OPTIONs that SATISFY a restaurant"
         " dinner starting near 7:00 pm, by the clocks of America/Chicago"
+    )
+    over = read(TABLE / "over-by-half-past-eight.json")
+    assert report.record_in_words(over, "done-early") == (
+        "dinner over early is a like for Sam: to take part in OPTIONs that SATISFY a restaurant"
+        " dinner over earlier, where 8:30 pm is fine and 9:30 pm is too late, by the clocks of"
+        " America/Chicago"
     )

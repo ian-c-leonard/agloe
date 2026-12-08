@@ -1,0 +1,30 @@
+This is the only plan that works and holds nothing needless, so it comes first for sure.
+
+OPEN: Alex has not ranked a restaurant dinner. Until Alex does, the OPTIMIZER assumes nothing about how much it weighs for Alex beyond what Alex's choices between two plans say.
+
+OPEN: Sam has not ranked a restaurant dinner. Until Sam does, the OPTIMIZER assumes nothing about how much it weighs for Sam beyond what Sam's choices between two plans say.
+
+OPEN: Sam has not said, for dinner over early, what time is fine and what is too late. Until Sam does, it weighs nothing against Sam's other WANTs, and only breaks ties: of two plans that come out the same, the one in which a restaurant dinner is over earlier comes first.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Alex: 80
+  Sam: 80
+  in all: 160
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  5:00 pm to 7:00 pm: Dinner at the steakhouse, Alex and Sam
+
+The plan relies on these FACTs and WANTs:
+  steak-time: Dinner at the steakhouse starts no earlier than 5:00 pm on Saturday 15 May 2027 and no later than 9:00 pm
+  steak-length: Dinner at the steakhouse takes 2 h
+  steak-entry: nobody has to be at River North before Dinner at the steakhouse starts
+  steak-is-dinner: Dinner at the steakhouse SATISFIES a restaurant dinner, 8 out of 10
+  steak-is-walk-up: nobody needs a right to take part in Dinner at the steakhouse
+  dinner: a restaurant dinner is a must for Alex and Sam
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a restaurant dinner: Dinner at the steakhouse. The FILE says that these are all (every-dinner).

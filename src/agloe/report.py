@@ -752,7 +752,9 @@ def _starting(file: File, preferred: StartPreferred) -> str:
     starting later, where 6:00 pm is too early and 7:30 pm is fine, by the clocks of
     America/Chicago. With no times: OPTIONs that SATISFY dinner starting later, by the clocks
     of America/Chicago. Near a time: OPTIONs that SATISFY dinner starting near 7:30 pm, give or
-    take 1 h, by the clocks of America/Chicago."""
+    take 1 h, by the clocks of America/Chicago. About when an OPTION is over: OPTIONs that
+    SATISFY dinner over earlier, where 8:30 pm is fine and 9:30 pm is too late, by the clocks
+    of America/Chicago."""
     clocks = f"by the clocks of {preferred.zone}"
     if preferred.later is None and preferred.fine is not None:
         what = f"OPTIONs that SATISFY {_want(file, preferred.of)} starting near"
@@ -762,6 +764,8 @@ def _starting(file: File, preferred: StartPreferred) -> str:
         return f"{what}, give or take {_span(preferred.spread)}, {clocks}"
     which = "later" if preferred.later else "earlier"
     what = f"OPTIONs that SATISFY {_want(file, preferred.of)} starting {which}"
+    if preferred.ends:
+        what = f"OPTIONs that SATISFY {_want(file, preferred.of)} over earlier"
     if preferred.fine is None or preferred.too is None:
         return f"{what}, {clocks}"
     fine = f"{of_the_clock(preferred.fine)} is fine"

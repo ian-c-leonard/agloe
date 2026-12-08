@@ -273,6 +273,7 @@ _WANT: _Shape = {
     "less_time": (dict, _NONE),
     "later": (dict, _NONE),
     "earlier": (dict, _NONE),
+    "over_earlier": (dict, _NONE),
     "near": (dict, _NONE),
     "near_count": (dict, _NONE),
     "words": (str, _NONE),
@@ -301,8 +302,8 @@ _NEAR_COUNT: _Shape = {"of": str, "best": int, "give_or_take": (int, _NONE)}
 _LESS_TIME: _Shape = {"of": str, "fine": (int, _NONE), "too_much": (int, _NONE)}
 # What a preference about the time of day asks, as the FILE writes it: that the OPTIONs that
 # SATISFY another WANT, by its id, start later, with the time that is fine and the one that is
-# too early, or earlier, with the time that is fine and the one that is too late, each a time
-# of day on the clocks of a time zone. It names both times or neither.
+# too early, or earlier, or are over earlier, with the time that is fine and the one that is
+# too late, each a time of day on the clocks of a time zone. It names both times or neither.
 _LATER: _Shape = {
     "of": str,
     "time_zone": str,
@@ -356,9 +357,9 @@ _EACH_DAY: _Shape = {
 _CLOCK = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
 _LAST_MINUTE = 23 * 3600 + 59 * 60  # the last minute of a day on a clock, 23:59, in seconds
 # The kinds of preference about an amount that a WANT can be, each with its own key: more or
-# fewer OPTIONs that SATISFY another WANT, less time in them, or their start later, earlier or
-# near a time of day, or a number of them near a count.
-_AMOUNTS = ("more", "fewer", "less_time", "later", "earlier", "near", "near_count")
+# fewer OPTIONs that SATISFY another WANT, less time in them, their start later, earlier or
+# near a time of day, their end earlier, or a number of them near a count.
+_AMOUNTS = ("more", "fewer", "less_time", "later", "earlier", "over_earlier", "near", "near_count")
 _MOST_TIMES = 999_999_999  # the most times that the format takes for a limit
 _DELIVERY: _Shape = {"option": str, "name": str, "degree": int, "record": str}
 _RIGHTS: _Shape = {
@@ -987,7 +988,10 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 if preferred is None or preferred.later is not True
                 else _prefers(preferred),
                 "earlier": None
-                if preferred is None or preferred.later is not False
+                if preferred is None or preferred.later is not False or preferred.ends
+                else _prefers(preferred),
+                "over_earlier": None
+                if preferred is None or not preferred.ends
                 else _prefers(preferred),
                 "near": None
                 if preferred is None or preferred.later is not None
@@ -2553,11 +2557,11 @@ def _spends_less(spends: object, said: Mapping[str, object], delivered: set[obje
 def _prefers_a_time(timing: object, said: Mapping[str, object], delivered: set[object]) -> bool:
     """Whether a preference about the time of day asks what such a WANT can: that the
     OPTIONs that SATISFY a WANT that an OPTION can deliver start later, where what is too
-    early comes before what is fine, or earlier, where what is fine comes before what is too
-    late, each a time of day as the FILE writes it on the clocks of a time zone, or neither
-    time. Near a time of day, it names the best time, and how far either side of it is too
-    far, in whole seconds above nothing, with both edges on one day, or only the best time. It
-    is a like or at 0 for each holder, and about nothing else."""
+    early comes before what is fine, or earlier, or are over earlier, where what is fine comes
+    before what is too late, each a time of day as the FILE writes it on the clocks of a time
+    zone, or neither time. Near a time of day, it names the best time, and how far either side
+    of it is too far, in whole seconds above nothing, with both edges on one day, or only the
+    best time. It is a like or at 0 for each holder, and about nothing else."""
     if timing is said["near"]:
         if not _fits(timing, _NEAR):
             return False
@@ -2838,7 +2842,12 @@ def _are_wants(
         if counting is not None and not _counts(counting, said, delivered_wants):
             return False
         preferring = next(
-            (said[kind] for kind in ("later", "earlier", "near") if said[kind] is not None), None
+            (
+                said[kind]
+                for kind in ("later", "earlier", "over_earlier", "near")
+                if said[kind] is not None
+            ),
+            None,
         )
         if preferring is not None and not _prefers_a_time(preferring, said, delivered_wants):
             return False
