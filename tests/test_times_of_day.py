@@ -2,7 +2,6 @@
 SATISFIES another WANT and starts outside the times it states. "Dinner not before 7 pm." Where
 the planners choose when such an OPTION starts, they choose a time within them."""
 
-from datetime import date
 from random import Random
 from typing import Any
 
@@ -40,12 +39,9 @@ def late(
     of: str = "dinner",
     zone: str = "America/Chicago",
     id: str = "late",
-    first: str | None = None,
-    last: str | None = None,
 ) -> Any:
-    """A WANT about the time of day, a must for these PERSONs: Sam by default. ``first`` and
-    ``last`` are the first and the last date on which such a dinner can start."""
-    times = {"not_before": earliest, "not_after": latest, "first_day": first, "last_day": last}
+    """A WANT about the time of day, a must for these PERSONs: Sam by default."""
+    times = {"not_before": earliest, "not_after": latest}
     starts = {"of": of, "time_zone": zone, **{k: v for k, v in times.items() if v is not None}}
     holders = [holding(person, 10) for person in persons or ("sam",)]
     return wanted({"id": id, "name": id, "itinerary": {"starts": starts}, "holders": holders})
@@ -289,158 +285,6 @@ def test_the_report_says_what_the_want_rules_out() -> None:
         "  late: late is a must for sam: to take part in no OPTION that SATISFIES dinner and"
         " starts before 7:00 pm or after 9:00 pm, by the clocks of America/Chicago"
     ) in report.as_text(file, checked(file)).splitlines()
-
-
-# The dates.
-
-
-MAY_16 = "2027-05-16"
-
-
-def test_a_want_about_when_an_option_starts_can_name_its_dates() -> None:
-    file = dinners(on("tavern", 16, 19), wants=(NOBODY_MUST, late(first="2027-05-15", last=MAY_16)))
-    starts = file.wants[1].time_of_day
-    assert starts is not None
-    assert (starts.earliest, starts.latest) == (None, None)
-    assert (starts.first, starts.last) == (
-        date(2027, 5, 15).toordinal(),
-        date(2027, 5, 16).toordinal(),
-    )
-
-
-@pytest.mark.parametrize(
-    ("first", "last", "problem"),
-    [
-        ("2027-05-17", MAY_16, "the last day is before the first day"),
-        ("2027-02-30", None, "2027-02-30 is not a real date"),
-        ("16 May", None, "/wants/1/itinerary"),
-    ],
-)
-def test_dates_that_cannot_hold_are_refused(first: str, last: str | None, problem: str) -> None:
-    with pytest.raises(FileError) as refused:
-        dinners(on("tavern", 16, 19), wants=(NOBODY_MUST, late(first=first, last=last)))
-    assert problem in str(refused.value)
-
-
-@pytest.mark.parametrize(
-    ("first", "last", "keeps", "breaks"),
-    [
-        (16, 16, [(16, 0, 0), (16, 23, 59)], [(15, 23, 59), (17, 0, 0)]),
-        (16, None, [(16, 0, 0), (20, 12, 0)], [(15, 23, 59)]),
-        (None, 16, [(1, 12, 0), (16, 23, 59)], [(17, 0, 0)]),
-    ],
-)
-def test_an_option_keeps_to_the_dates_by_the_date_on_which_it_starts(
-    first: int | None,
-    last: int | None,
-    keeps: list[tuple[int, int, int]],
-    breaks: list[tuple[int, int, int]],
-) -> None:
-    starts = TimeOfDay(
-        "dinner",
-        "America/Chicago",
-        None,
-        None,
-        first=None if first is None else date(2027, 5, first).toordinal(),
-        last=None if last is None else date(2027, 5, last).toordinal(),
-    )
-    assert all(starts.keeps(moment(hour, minute, day)) for day, hour, minute in keeps)
-    assert not any(starts.keeps(moment(hour, minute, day)) for day, hour, minute in breaks)
-
-
-def test_the_planners_choose_a_date_within_the_dates() -> None:
-    """The diner takes a table on the 15th or on the 16th: dinner is on the 16th, at 7 pm."""
-    file = dinners(
-        within("diner", window(at(17), at(21)), window(at(17, day=16), at(21, day=16))),
-        wants=(NOBODY_MUST, late("19:00", first=MAY_16, last=MAY_16)),
-    )
-    found = checked(file)
-    assert found.answer is Answer.FEASIBLE
-    assert shown(found) == [("diner", "16 19:00")]
-
-
-def test_a_date_far_from_every_other_time_is_reached() -> None:
-    """Nothing else in the FILE is near 30 June: the tavern is open at any time, and the cafe,
-    on 15 May, serves no dinner."""
-    late_on = (NOBODY_MUST, late(first="2027-06-30", last="2027-06-30"))
-    found = checked(
-        dinners(on("cafe", 15, 12), any_time("tavern"), said=("tavern",), wants=late_on)
-    )
-    assert found.answer is Answer.FEASIBLE
-    tavern = next(step.start for step in found.itinerary if step.option == "tavern")
-    assert instant("2027-06-30T00:00:00-05:00[America/Chicago]") <= tavern
-    assert tavern < instant("2027-07-01T00:00:00-05:00[America/Chicago]")
-
-
-def test_a_fixed_start_on_another_date_rules_out_every_plan() -> None:
-    file = dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, late(first=MAY_16, last=MAY_16)))
-    assert checked(file).answer is Answer.INFEASIBLE
-    assert is_one_conflict(file, ("tavern-time", "tavern-gives-dinner", "late", "lock-tavern"))
-
-
-def test_the_report_names_the_dates() -> None:
-    file = dinners(
-        on("tavern", 15, 19), wants=(NOBODY_MUST, late("19:00", first=MAY_16, last=MAY_16))
-    )
-    assert (
-        "  late: late is a must for sam: to take part in no OPTION that SATISFIES dinner and"
-        " starts before 7:00 pm, or on another date than Sunday 16 May 2027, by the clocks of"
-        " America/Chicago"
-    ) in report.as_text(file, checked(file)).splitlines()
-
-
-@pytest.mark.parametrize(
-    ("first", "last", "words"),
-    [
-        ("2027-05-15", MAY_16, "on a date before Saturday 15 May 2027 or after Sunday 16 May 2027"),
-        ("2027-05-15", None, "on a date before Saturday 15 May 2027"),
-        (None, MAY_16, "on a date after Sunday 16 May 2027"),
-    ],
-)
-def test_the_report_names_a_first_or_a_last_date(
-    first: str | None, last: str | None, words: str
-) -> None:
-    file = dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, late(first=first, last=last)))
-    text = report.as_text(file, checked(file))
-    assert f"SATISFIES dinner and starts {words}, by the clocks of America/Chicago" in text
-
-
-def test_both_checkers_agree_on_dated_times_of_day_at_random() -> None:
-    """Dinners on the 15th, the 16th or any day, and WANTs that name dates, with times or not."""
-    rng = Random(40)
-    days = [None, "2027-05-14", "2027-05-15", MAY_16, "2027-05-17", "2027-05-20"]
-    clock = [None, "12:00", "19:00", "21:00"]
-    for _ in range(40):
-        starts: list[Any] = []
-        for number in range(rng.randint(1, 3)):
-            name = f"dinner{number}"
-            day = rng.choice([15, 16])
-            kind = rng.random()
-            if kind < 0.4:
-                starts.append(on(name, day, rng.randrange(24), rng.choice([0, 30])))
-            elif kind < 0.8:
-                first, last = rng.randrange(24), rng.randint(0, 30)
-                last += first
-                closes = at(last % 24, day=day + last // 24)
-                starts.append(within(name, window(at(first, day=day), closes)))
-            else:
-                starts.append(any_time(name))
-        first_day, last_day = rng.choice(days), rng.choice(days)
-        if first_day is None and last_day is None:
-            first_day = rng.choice(days[1:])
-        if first_day is not None and last_day is not None and last_day < first_day:
-            first_day, last_day = last_day, first_day
-        wants: list[Any] = [
-            NOBODY_MUST,
-            late(rng.choice(clock), rng.choice(clock), first=first_day, last=last_day),
-        ]
-        if rng.random() < 0.3:
-            wants.append(ONE_A_DAY)
-        try:
-            file = dinners(*starts, wants=tuple(wants))
-        except FileError:
-            continue
-        checked(file)
 
 
 def test_both_checkers_agree_on_times_of_day_at_random() -> None:

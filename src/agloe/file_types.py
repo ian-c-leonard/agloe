@@ -335,8 +335,6 @@ class Starts1(TypedDict):
     time_zone: str
     not_before: Clock
     not_after: NotRequired[Clock]
-    first_day: NotRequired[Date]
-    last_day: NotRequired[Date]
 
 
 class Starts2(TypedDict):
@@ -344,29 +342,9 @@ class Starts2(TypedDict):
     time_zone: str
     not_before: NotRequired[Clock]
     not_after: Clock
-    first_day: NotRequired[Date]
-    last_day: NotRequired[Date]
 
 
-class Starts3(TypedDict):
-    of: Id
-    time_zone: str
-    not_before: NotRequired[Clock]
-    not_after: NotRequired[Clock]
-    first_day: Date
-    last_day: NotRequired[Date]
-
-
-class Starts4(TypedDict):
-    of: Id
-    time_zone: str
-    not_before: NotRequired[Clock]
-    not_after: NotRequired[Clock]
-    first_day: NotRequired[Date]
-    last_day: Date
-
-
-type Starts = Starts1 | Starts2 | Starts3 | Starts4
+type Starts = Starts1 | Starts2
 
 
 class Starting(TypedDict):

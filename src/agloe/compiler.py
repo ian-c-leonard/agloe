@@ -3148,13 +3148,6 @@ class _Search:
             if moment is not None
         ]
         spans += [earliest for _, earliest in self.kept_open.values()]
-        # The dates of a WANT about when an OPTION starts hold it like a window.
-        spans += [
-            moment
-            for want in self.file.wants
-            if want.time_of_day is not None and want.musts
-            for moment in want.time_of_day.dated()
-        ]
         self.zero = min([*fixed, *spans], default=0)
         room = sum(each.shortest for each in terms) + sum(each.margin or 0 for each in terms) + 1
         # A start tied to another's is so far from it, and so is one that a window holds to

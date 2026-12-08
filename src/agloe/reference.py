@@ -7190,13 +7190,6 @@ def _timings(
         ),
         *(bound for bound in (counted_from, trip_ends) if bound is not None),
         *(floor for _, floor in floors),
-        # The dates of a WANT about when an OPTION starts hold it like a window.
-        *(
-            moment
-            for want in file.wants
-            if want.time_of_day is not None and want.musts
-            for moment in want.time_of_day.dated()
-        ),
     ]
 
     known_days: dict[tuple[str | None, int], int] = {}
@@ -7539,11 +7532,6 @@ def _reach(
     days for each OPTION that such a limit counts, two for each that a WANT about when it
     starts counts, three for each that a WANT about when it is over counts, and three days
     more.
-
-    A WANT about when an OPTION starts that names a first or a last date holds that OPTION
-    within the times in ``held``, as a window does: ``held`` has the midnight a day before
-    its first date and the midnight two days after its last. So an OPTION that it counts
-    starts there in every timing that works, and is moved no more than a step held there.
 
     Only one thing can work further away and not within reach: an OPTION that several WANTs
     about the time of day count, where together they leave it a start only on dates on which
