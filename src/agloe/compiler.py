@@ -236,10 +236,11 @@ def _start_steps(file: File, preferred: StartPreferred) -> int:
     of them, as ``_start_degree`` counts it.
 
     What a start delivers is a share of the time from too early or too late to fine, on the
-    date on which it starts, by the clocks of the preference. That time is the same on most
-    dates, and is one step a second. Where the clocks move between those times on a date on
-    which an OPTION that it counts can start, the number of steps is the least number that
-    each such time divides.
+    date on which it starts, by the clocks of the preference, or, for one about when an OPTION
+    is over, on that date or the next. That time is the same on most dates, and is one step a
+    second. Where the clocks move between those times on a date on which an OPTION that it
+    counts can start, or the next for one about when it is over, the number of steps is the
+    least number that each such time divides.
     """
     if preferred.fine is None:
         raise AssertionError("a preference that names no times has no steps")
@@ -261,6 +262,8 @@ def _start_steps(file: File, preferred: StartPreferred) -> int:
             days.add(day_of(given.at, zone))
         for earliest, latest in optimizer.start_bounds(file, option.id) or ():
             days.update(range(day_of(earliest, zone), day_of(latest, zone) + 1))
+    if preferred.ends:
+        days |= {day + 1 for day in days}
     lengths = {
         abs(on_its_date(zone, moment, fine) - on_its_date(zone, moment, too))
         for day in days
@@ -270,23 +273,30 @@ def _start_steps(file: File, preferred: StartPreferred) -> int:
     return lcm(*lengths) if lengths else max(abs(fine - too) for too in sides)
 
 
-def _start_degree(preferred: StartPreferred, steps: int, moment: int) -> int:
+def _start_degree(
+    preferred: StartPreferred, steps: int, moment: int, length: int | None = None
+) -> int:
     """What an OPTION that starts at this moment delivers of a preference about the time of
-    day that names its times, in its steps, as ``_start_steps`` counts them."""
-    counted = Fraction(preferred.delivers(moment)) * steps / 10
+    day that names its times, in its steps, as ``_start_steps`` counts them. For one about
+    when it is over, the OPTION takes ``length`` seconds, where somebody knows that."""
+    counted = Fraction(preferred.delivers(moment, length)) * steps / 10
     if counted.denominator != 1:
         raise AssertionError("a start delivers part of a step")
     return int(counted)
 
 
-def _tie_start(preferred: StartPreferred, moment: int) -> int:
+def _tie_start(preferred: StartPreferred, moment: int, length: int | None = None) -> int | None:
     """How a start comes by a preference about the time of day that names no times, as
     ``optimizer.tie_starts`` counts it for one OPTION, lower first: how far from the best time
-    where it names that only, and otherwise the time of day, the later the lower where it
-    prefers later, and the earlier where it prefers earlier."""
+    where it names that only, and otherwise the time of day that it reads, as
+    ``StartPreferred.clock`` gives it, the later the lower where it prefers later, and the
+    earlier where it prefers earlier. For one about when an OPTION is over, the OPTION takes
+    ``length`` seconds, and None where nobody knows that."""
     if preferred.later is None:
         return preferred.off(moment)
-    clock = moment - on_its_date(preferred.zone, moment, 0)
+    clock = preferred.clock(moment, length)
+    if clock is None:
+        return None
     return -clock if preferred.later else clock
 
 
@@ -1492,14 +1502,15 @@ class _Ranking:
             option = self.file.options[index].id
             given = self.file.start_given(option)
             value: cp_model.LinearExprT = 0
+            length = optimizer.length_read(self.file, preferred, option)
             if optimizer.start_bounds(self.file, option) is not None:
                 model = search.model
                 value = model.new_int_var(0, steps, f"{option} delivers {want}")
                 for chosen, moment in search.pins.get(index, ()):
-                    degree = _start_degree(preferred, steps, moment)
+                    degree = _start_degree(preferred, steps, moment, length)
                     _when(model.add(value == degree), chosen)
             elif given is not None and given.at is not None:
-                value = _start_degree(preferred, steps, given.at)
+                value = _start_degree(preferred, steps, given.at, length)
             search.start_values[key] = value
         return search.start_values[key]
 
@@ -1900,18 +1911,14 @@ class _Ranking:
     def _named_times(self, search: _Search, index: int) -> list[tuple[int, list[cp_model.IntVar]]]:
         """The times that somebody named for the start of an OPTION, by position, that a plan
         can set it at, each with the choices that a PERSON who named it takes part, as
-        ``optimizer.starts_for`` names them: the time that each preference about the time of
-        day that counts it states as fine, or as best, on each date on which it can start, by
-        the clocks of the preference, and for one that names no times, the latest start that
-        its windows allow where it prefers later, and the earliest where it prefers earlier.
-        Each lies within the times that bound the start."""
+        ``optimizer.starts_for`` names them: the times that each preference about the time of
+        day that counts it names, as ``optimizer.named_times`` gives them. Each lies within the
+        times that bound the start."""
         file, takes = self.file, search.takes
         option = file.options[index].id
         bounds = optimizer.start_bounds(file, option)
         if bounds is None:
             return []
-        first = min(earliest for earliest, _ in bounds)
-        last = max(latest for _, latest in bounds)
         found: dict[int, list[cp_model.IntVar]] = {}
         for want in file.wants:
             preferred = want.starts_preferred
@@ -1924,18 +1931,7 @@ class _Ranking:
             ]
             if not naming:
                 continue
-            if preferred.fine is None:
-                times = [last if preferred.later else first]
-            else:
-                days = {
-                    day
-                    for earliest, latest in bounds
-                    for day in range(
-                        day_of(earliest, preferred.zone), day_of(latest, preferred.zone) + 1
-                    )
-                }
-                times = [moment_on(day, preferred.fine, preferred.zone) for day in sorted(days)]
-            for time in times:
+            for time, _ in optimizer.named_times(file, preferred, option, bounds):
                 if any(earliest <= time <= latest for earliest, latest in bounds):
                     found.setdefault(time, []).extend(naming)
         return sorted(found.items())
@@ -1967,14 +1963,18 @@ class _Ranking:
                 continue
             there = takes[number][index]
             given = file.start_given(option.id)
-            if (place, index) not in ties:
+            length = optimizer.length_read(file, preferred, option.id)
+            if (place, index) not in ties and (length is not None or not preferred.ends):
                 value: cp_model.LinearExprT | None = None
                 if optimizer.start_bounds(file, option.id) is not None:
                     value = model.new_int_var(low, -low, f"{option.id} ties {place}")
                     for chosen, moment in search.pins.get(index, ()):
-                        _when(model.add(value == _tie_start(preferred, moment)), chosen)
+                        tie = _tie_start(preferred, moment, length)
+                        if tie is None:
+                            raise AssertionError("a known length gives a known end")
+                        _when(model.add(value == tie), chosen)
                 elif given is not None and given.at is not None:
-                    value = _tie_start(preferred, given.at)
+                    value = _tie_start(preferred, given.at, length)
                 if value is not None:
                     ties[place, index] = value
             value = ties.get((place, index))

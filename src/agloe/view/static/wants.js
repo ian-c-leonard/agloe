@@ -34,9 +34,9 @@ import { whoIsIn } from "./who.js";
  * many, give or take as many as it says. A WANT for less
  * time says who would rather spend less time in the OPTIONs that SATISFY the WANT it names,
  * with how much is fine and how much too much. A preference about the time of day says who
- * would rather the OPTIONs that SATISFY the WANT it names started later, or earlier, with
- * the time that is fine and the one that is too early or too late, or near a time of day,
- * give or take as long as it says. A WANT
+ * would rather the OPTIONs that SATISFY the WANT it names started later, or earlier, or were
+ * over earlier, with the time that is fine and the one that is too early or too late, or
+ * started near a time of day, give or take as long as it says. A WANT
  * about the time of day says which OPTIONs those for whom it is a must take part in none of,
  * as the report does. A WANT in words only gives its words, which nothing checks. Where
  * such a WANT asks nothing of anybody, this says what it is about, and then who does not mind.
@@ -131,16 +131,20 @@ function holdsOf(want, name, place, called) {
     if (!want.likes.length) return `To spend ${what}: ${free}`;
     return after(`${listed(want.likes.map(name))} would rather spend ${what}.`);
   }
-  if (want.later !== null || want.earlier !== null) {
-    // It reads when the OPTIONs that SATISFY another WANT start, and prefers later or earlier.
+  if (want.later !== null || want.earlier !== null || want.over_earlier !== null) {
+    // It reads when the OPTIONs that SATISFY another WANT start, and prefers later or earlier,
+    // or when they are over, and prefers earlier.
     const later = want.later !== null;
-    const { of, time_zone: zone, fine } = later ? want.later : want.earlier;
-    const too = later ? want.later.too_little : want.earlier.too_much;
+    const over = want.over_earlier !== null;
+    const asked = later ? want.later : over ? want.over_earlier : want.earlier;
+    const { of, time_zone: zone, fine } = asked;
+    const too = later ? asked.too_little : asked.too_much;
     const tooSaid = `${too === null ? "" : ofTheClock(too)} is too ${later ? "early" : "late"}`;
     const fineSaid = `${fine === null ? "" : ofTheClock(fine)} is fine`;
     const [first, then] = later ? [tooSaid, fineSaid] : [fineSaid, tooSaid];
     const how = fine === null ? "" : `, where ${first} and ${then}`;
-    const what = `OPTIONs that SATISFY ${called(of)} starting ${later ? "later" : "earlier"}${how}, by the clocks of ${zone}`;
+    const which = over ? "over earlier" : `starting ${later ? "later" : "earlier"}`;
+    const what = `OPTIONs that SATISFY ${called(of)} ${which}${how}, by the clocks of ${zone}`;
     if (!want.likes.length) return `To take part in ${what}: ${free}`;
     return after(`${listed(want.likes.map(name))} would rather take part in ${what}.`);
   }
@@ -203,7 +207,7 @@ function ofTheClock(written) {
 
 /** Whether a WANT is about the whole ITINERARY, so that no OPTION delivers it. */
 function aboutTheItinerary(want) {
-  return want.ends_at !== null || want.at_most !== null || want.at_least !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.later !== null || want.earlier !== null || want.near !== null || want.near_count !== null || want.words !== null;
+  return want.ends_at !== null || want.at_most !== null || want.at_least !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.later !== null || want.earlier !== null || want.over_earlier !== null || want.near !== null || want.near_count !== null || want.words !== null;
 }
 
 /**

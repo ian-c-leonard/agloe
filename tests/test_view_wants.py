@@ -284,6 +284,26 @@ def test_a_preference_about_the_time_of_day_says_which_way_and_its_times() -> No
     )
 
 
+def test_a_preference_about_when_an_option_is_over_says_its_times() -> None:
+    """Sam would rather dinner were over early: by 8:30 pm is fine, and 9:30 pm too late."""
+    over = wants_of("a-table-for-two/over-by-half-past-eight")["wants"][2]
+    assert over["holds"] == (
+        "Sam would rather take part in OPTIONs that SATISFY a restaurant dinner over earlier,"
+        " where 8:30 pm is fine and 9:30 pm is too late, by the clocks of America/Chicago."
+    )
+    sent = drawn(EXAMPLES / "a-table-for-two" / "over-by-half-past-eight.json")
+    assert (sent["wants"][2]["earlier"], sent["wants"][2]["over_earlier"]) == (
+        None,
+        {"of": "dinner", "time_zone": "America/Chicago", "fine": "20:30", "too_much": "21:30"},
+    )
+    # Sam has said only that over earlier is better.
+    unsaid = wants_of("a-table-for-two/over-earlier")["wants"][1]
+    assert unsaid["holds"] == (
+        "Sam would rather take part in OPTIONs that SATISFY a restaurant dinner over earlier,"
+        " by the clocks of America/Chicago."
+    )
+
+
 def test_a_preference_for_a_time_give_or_take_says_its_time_and_leeway() -> None:
     """Alex would rather have dinner at 7:30 pm, give or take an hour."""
     near = wants_of("a-table-for-two/give-or-take")["wants"][1]
@@ -584,4 +604,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 74
+    assert with_wants == 76

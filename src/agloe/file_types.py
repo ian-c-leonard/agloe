@@ -208,12 +208,19 @@ class EarlierStart(TypedDict):
     too_much: NotRequired[Clock]
 
 
+class EarlierEnd(TypedDict):
+    time_zone: str
+    fine: NotRequired[Clock]
+    too_much: NotRequired[Clock]
+
+
 class Less1(TypedDict):
     of: Id
     times: FewerTimes
     duration: NotRequired[LessTime]
     money: NotRequired[LessMoney]
     starts: NotRequired[EarlierStart]
+    ends: NotRequired[EarlierEnd]
 
 
 class Less2(TypedDict):
@@ -222,6 +229,7 @@ class Less2(TypedDict):
     duration: LessTime
     money: NotRequired[LessMoney]
     starts: NotRequired[EarlierStart]
+    ends: NotRequired[EarlierEnd]
 
 
 class Less3(TypedDict):
@@ -230,17 +238,28 @@ class Less3(TypedDict):
     duration: NotRequired[LessTime]
     money: NotRequired[LessMoney]
     starts: EarlierStart
+    ends: NotRequired[EarlierEnd]
 
 
 class Less4(TypedDict):
+    of: Id
+    times: NotRequired[FewerTimes]
+    duration: NotRequired[LessTime]
+    money: NotRequired[LessMoney]
+    starts: NotRequired[EarlierStart]
+    ends: EarlierEnd
+
+
+class Less5(TypedDict):
     of: NotRequired[Id]
     times: NotRequired[FewerTimes]
     duration: NotRequired[LessTime]
     money: LessMoney
     starts: NotRequired[EarlierStart]
+    ends: NotRequired[EarlierEnd]
 
 
-type Less = Less1 | Less2 | Less3 | Less4
+type Less = Less1 | Less2 | Less3 | Less4 | Less5
 
 
 class PreferringLess(TypedDict):
