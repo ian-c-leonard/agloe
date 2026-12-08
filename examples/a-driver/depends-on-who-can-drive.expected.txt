@@ -4,6 +4,8 @@ The trip works in any of these cases:
   1. Alex has the CAPABILITY driving a manual car.
   2. Sam has the CAPABILITY driving a manual car.
 
+Each case asks only about what the FILE lists. Something that nobody has said about may make the trip work too: a WAY that the FILE does not list. The ways left below name what is still open.
+
 Ways left to travel straight from one PLACE to another:
   From the hotel to the Indiana Dunes: Drive to the dunes. Nobody has said that these are all.
   From the Indiana Dunes to the hotel: Drive back to the hotel. Nobody has said that these are all.

@@ -7,6 +7,8 @@ The trip works in any of these cases:
 Who buys which place is from one plan that works in that case. A place with a price above nothing is paid from a BUDGET that lists the PERSON who takes it and holds the currency of the price. The BUDGETs of this FILE:
   the trip money: for Alex and Sam; it holds USD
 
+Each case asks only about what the FILE lists. Something that nobody has said about may make the trip work too: a WAY that the FILE does not list. The ways left below name what is still open.
+
 Ways left to travel straight from one PLACE to another:
   From Willis Tower to Millennium Park: the WAY "the walk between Willis Tower and Millennium Park". Nobody has said that these are all.
   From the Art Institute to Millennium Park: the WAY "the walk between the Art Institute and Millennium Park". Nobody has said that these are all.

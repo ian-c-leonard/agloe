@@ -22,7 +22,7 @@ from agloe.reference import (
     works_as_listed,
     worst_case,
 )
-from agloe.report import together
+from agloe.report import as_json, as_text, only_listed, together
 from tests.stories import (
     FOUND,
     any_time,
@@ -64,30 +64,34 @@ MORNING_LOCKS = [lock("breakfast", "alex"), lock("meeting", "alex")]
 def test_an_unrecorded_duration_is_not_a_choice() -> None:
     """Nobody recorded how long the walk takes, so the COMPILER does not pick a length.
 
-    Either of two unknown FACTs would be enough: a short walk, or another way to the office.
+    A short walk would be enough, and so would another way to the office. The report asks
+    first about what the FILE lists: the walk. It says that something it does not list may
+    work too, and the ways left name the walk as all that it lists.
     """
     facts = [*MORNING_FACTS, cutoff("meeting", "PT0S")]
-    report = check(trip(["alex"], ["hotel", "office"], MORNING, facts, MORNING_LOCKS))
+    file = trip(["alex"], ["hotel", "office"], MORNING, facts, MORNING_LOCKS)
+    report = check(file)
     assert report.answer is Answer.UNDETERMINED
+    assert report.missing == ((Missing(Unknown("duration", "walk"), at_most=3600),),)
+    assert only_listed(("other ways",)) in as_text(file, report)
+    assert as_json(file, report)["beyond_the_file"] == ["other ways"]
+    # Where the FILE lists no way to the office, the report asks for another.
+    unwalked = [MORNING[0], MORNING[2]]
+    no_walk = trip(["alex"], ["hotel", "office"], unwalked, facts[:2] + facts[3:], MORNING_LOCKS)
     another = Unknown("other ways", origin="hotel", destination="office")
-    assert report.missing == (
-        (Missing(Unknown("duration", "walk"), at_most=3600),),
-        (Missing(another, at_most=3600),),
-    )
+    assert check(no_walk).missing == ((Missing(another, at_most=3600),),)
 
 
 def test_two_unknown_facts_can_both_matter() -> None:
+    """The walk's length and the meeting's cutoff are both needed. Another way to the office
+    with the cutoff would be enough too, but the FILE lists the walk, so the report asks
+    about the walk."""
     report = check(trip(["alex"], ["hotel", "office"], MORNING, MORNING_FACTS, MORNING_LOCKS))
     assert report.answer is Answer.UNDETERMINED
-    another = Unknown("other ways", origin="hotel", destination="office")
     assert report.missing == (
         (
             Missing(Unknown("duration", "walk"), at_most=None),
             Missing(Unknown("cutoff", "meeting"), at_most=None),
-        ),
-        (
-            Missing(Unknown("cutoff", "meeting"), at_most=None),
-            Missing(another, at_most=None),
         ),
     )
 
@@ -135,7 +139,8 @@ def test_a_limit_is_left_out_when_any_length_of_time_would_do() -> None:
     """The event can start at any time, so it can wait out any access cutoff.
 
     Nobody recorded the cutoff, though, so no start time can be fixed now. A way back to a would
-    be enough too: Alex could then go to the event first.
+    be enough too: Alex could then go to the event first. The FILE lists no such way, and the
+    report asks first about what it lists: the cutoff.
     """
     file = trip(
         ["alex"],
@@ -152,10 +157,8 @@ def test_a_limit_is_left_out_when_any_length_of_time_would_do() -> None:
     )
     report = check(file)
     assert report.answer is Answer.UNDETERMINED
-    assert report.missing == (
-        (Missing(Unknown("cutoff", "event"), at_most=None),),
-        (Missing(Unknown("other ways", origin="b", destination="a"), at_most=None),),
-    )
+    assert report.missing == ((Missing(Unknown("cutoff", "event"), at_most=None),),)
+    assert as_json(file, report)["beyond_the_file"] == ["other ways"]
 
 
 def test_other_ways_are_as_many_as_the_persons_need() -> None:
@@ -1009,15 +1012,17 @@ def test_a_way_nobody_timed_cannot_be_counted_on() -> None:
     """Nobody recorded how long the walk to the gallery takes. An hour or less would do.
 
     So would another WAY to the gallery, or one to the cafe that leaves ten minutes for the walk
-    from the cafe to the gallery.
+    from the cafe to the gallery. The report asks first about the walk that the FILE lists, and
+    about those other WAYs where the FILE lists no walk to the gallery.
     """
     file = a_morning(*WALKS, more=[takes("walk-to-cafe", "PT10M")])
     report = check(file)
     assert report.answer is Answer.UNDETERMINED
+    assert report.missing == ((Missing(Unknown("duration", way="walk-to-gallery"), at_most=3600),),)
+    unwalked = a_morning(WALKS[1], more=[takes("walk-to-cafe", "PT10M")])
     to_gallery = Unknown("other ways", origin="hotel", destination="gallery")
     to_cafe = Unknown("other ways", origin="hotel", destination="cafe")
-    assert report.missing == (
-        (Missing(Unknown("duration", way="walk-to-gallery"), at_most=3600),),
+    assert check(unwalked).missing == (
         (Missing(to_gallery, at_most=3600),),
         (Missing(to_cafe, at_most=3000),),
     )

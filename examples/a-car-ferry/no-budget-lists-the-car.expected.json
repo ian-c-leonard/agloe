@@ -28,6 +28,9 @@
       }
     ]
   ],
+  "beyond_the_file": [
+    "other ways"
+  ],
   "budgets": [
     {
       "id": "trip-money",

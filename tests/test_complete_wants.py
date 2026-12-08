@@ -582,9 +582,10 @@ def test_a_slow_search_of_every_set_finds_the_sets_the_report_names() -> None:
             if one_way_each(some) and itineraries(file, with_these_at_best(file, some))
         ]
 
-        def cost(some: tuple[Unknown, ...]) -> tuple[int, int]:
+        def cost(some: tuple[Unknown, ...]) -> tuple[bool, int, int]:
+            beyond = any(each.what in answers.BEYOND_THE_FILE for each in some)
             to_find = sum(each.what == "another option" for each in some)
-            return (to_find, len(some) - to_find)
+            return (beyond, to_find, len(some) - to_find)
 
         least = min(cost(some) for some in enough)
         expected = [some for some in enough if cost(some) == least]

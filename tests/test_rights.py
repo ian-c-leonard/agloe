@@ -467,7 +467,7 @@ def test_the_rights_a_report_asks_for_work_together_in_one_plan() -> None:
         [right("river", "alex"), right("river", "jo"), right("tower", "sam")],
         [right("river", "alex"), right("tower", "sam"), right("tower", "jo")],
     ]
-    assert in_words(file)[-6:] == [
+    assert in_words(file)[-8:] == [
         "The trip works in any of 2 cases. In each, all of these hold, and one entry of the list"
         " below:",
         "  - A right to river is found for alex.",
@@ -475,6 +475,8 @@ def test_the_rights_a_report_asks_for_work_together_in_one_plan() -> None:
         "List 1, one entry of these 2:",
         "  1. A right to river is found for jo.",
         "  2. A right to tower is found for jo.",
+        "",
+        report.only_listed(("other ways",)),
     ]
     too_few = [right("river", "alex"), right("tower", "sam")]
     assert not itineraries(file, with_these_at_best(file, too_few))
@@ -611,7 +613,8 @@ def test_the_compiler_and_the_reference_checker_agree_on_trips_with_rights() -> 
 
 
 def test_the_search_for_missing_facts_skips_no_set() -> None:
-    """The sets a report names are those a slow search of all sets finds, in the same order."""
+    """The sets a report names are those a slow search of all sets finds, in the same order:
+    those that ask only about what the FILE lists, where some are enough."""
     rng = Random(4040)
     compared = several = held = 0
     for _ in range(260):
@@ -630,9 +633,10 @@ def test_the_search_for_missing_facts_skips_no_set() -> None:
             if one_way_each(some) and itineraries(file, with_these_at_best(file, some))
         ]
 
-        def cost(some: tuple[Unknown, ...]) -> tuple[int, int]:
+        def cost(some: tuple[Unknown, ...]) -> tuple[bool, int, int]:
+            beyond = any(each.what in answers.BEYOND_THE_FILE for each in some)
             to_find = sum(each.what == "another option" for each in some)
-            return (to_find, len(some) - to_find)
+            return (beyond, to_find, len(some) - to_find)
 
         least = min(cost(some) for some in enough)
         assert asked(found) == [list(some) for some in enough if cost(some) == least]

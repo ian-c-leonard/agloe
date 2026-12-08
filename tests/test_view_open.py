@@ -32,6 +32,10 @@ from tests.stories import (
 )
 from tests.test_view_calendar import in_words, parts, sent_for
 
+# What a report says after cases that ask only about what the FILE lists, where it lists only
+# some of the WAYs.
+ONLY_LISTED_WAYS = reports.only_listed(("other ways",))
+
 FILES = sorted(
     path for path in EXAMPLES.rglob("*.json") if not path.name.endswith(".expected.json")
 )
@@ -347,14 +351,15 @@ def test_a_trip_that_depends_on_something_lists_each_case() -> None:
         [
             (f"Who buys which place is from one plan that works in that case. {BUDGETS}", []),
             ("the trip money: for Alex and Sam; it holds USD", ["budget:trip-money"]),
-        ]
+        ],
+        [(ONLY_LISTED_WAYS, [])],
     ]
     # A line is set in where the report sets it in.
     assert [line["inset"] for line in group["also"][0]] == [False, True]
     # One case has no heading over it in the report, and none here.
     listed = open_of("flight-home/depends-on-the-cab")
     assert said(listed) == [("", [("", "The trip works if Cab to O'Hare takes 45 min or less.")])]
-    assert listed["groups"][0]["also"] == []
+    assert [further(lines) for lines in listed["groups"][0]["also"]] == [[(ONLY_LISTED_WAYS, [])]]
 
 
 def test_a_case_keeps_what_the_report_says_under_it_and_after_it() -> None:
@@ -393,6 +398,7 @@ def test_a_case_keeps_what_the_report_says_under_it_and_after_it() -> None:
             (f"Who buys which place is from one plan that works in that case. {BUDGETS}", []),
             ("the trip money: for Alex and Sam; it holds USD", ["budget:trip-money"]),
         ],
+        [(ONLY_LISTED_WAYS, [])],
     ]
     # Another way to make the trip work, which the report states after the case.
     listed = open_of("a-ticket/depends-on-the-talk")
@@ -407,7 +413,8 @@ def test_a_case_keeps_what_the_report_says_under_it_and_after_it() -> None:
                 " it is enough instead.",
                 [],
             )
-        ]
+        ],
+        [(ONLY_LISTED_WAYS, [])],
     ]
 
 
@@ -434,8 +441,9 @@ def test_a_bet_is_under_its_case_and_each_of_its_lines_is_of_what_it_names() -> 
     # The case is one thing to decide. What the report says of the BETs that it looks for
     # is after the cases.
     assert listed["count"] == 1
-    (after,) = cases["also"]
+    after, only = cases["also"]
     assert after[0]["says"].startswith("The report looks for one kind of BET: ")
+    assert further(only) == [(ONLY_LISTED_WAYS, [])]
 
 
 def test_a_trip_that_cannot_work_lists_what_rules_out_every_plan() -> None:
@@ -598,7 +606,7 @@ def test_the_deadlines_of_a_report_are_no_part_of_a_case(tmp_path: Path) -> None
     assert "At STAKE: 189.00 USD." in text
     group, deadlines = listed["groups"]
     assert group["kind"] == "cases"
-    assert group["also"] == []
+    assert [further(lines) for lines in group["also"]] == [[(ONLY_LISTED_WAYS, [])]]
     assert listed["count"] == 1
     # The DEADLINE is in a group of its own, after the case.
     assert deadlines["kind"] == "deadlines"

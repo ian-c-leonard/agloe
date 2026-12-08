@@ -2,6 +2,8 @@ UNDETERMINED: the FILE does not say enough to tell.
 
 The trip works if Cab to O'Hare takes 45 min or less.
 
+Each case asks only about what the FILE lists. Something that nobody has said about may make the trip work too: a WAY that the FILE does not list. The ways left below name what is still open.
+
 Ways left to travel straight from one PLACE to another:
   From the Art Institute to O'Hare: Blue Line to O'Hare and Cab to O'Hare. The FILE says that these are all, for the starting times that ways-to-ohare covers.
   From O'Hare to home: Flight home. Nobody has said that these are all.

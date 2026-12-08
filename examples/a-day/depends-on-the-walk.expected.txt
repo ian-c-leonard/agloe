@@ -2,6 +2,8 @@ UNDETERMINED: the FILE does not say enough to tell.
 
 The trip works if the walk between Millennium Park and the Riverwalk dock takes 15 min or less.
 
+Each case asks only about what the FILE lists. Something that nobody has said about may make the trip work too: a WAY that the FILE does not list. The ways left below name what is still open.
+
 Ways left to travel straight from one PLACE to another:
   From the hotel to the Art Institute: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that all-ways covers.
   From the Art Institute to the hotel: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that all-ways covers.

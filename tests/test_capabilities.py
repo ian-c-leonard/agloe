@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from agloe import answers, compiler, reference, report
-from agloe.answers import Answer, Missing, Report, Supply
+from agloe.answers import BEYOND_THE_FILE, Answer, Missing, Report, Supply
 from agloe.file import Capability, CompleteRequires, File, FileError, Has, Requires, load
 from agloe.reference import (
     Broken,
@@ -1003,12 +1003,23 @@ def test_the_plan_for_a_requirement_of_one_person_works_at_that_requirement() ->
 def smallest_sets(file: File) -> list[tuple[Unknown, ...]]:
     """The sets of unknown FACTs that a report names, found by trying each set.
 
-    They ask for the fewest OPTIONs that the FILE does not list, and among those they have
-    the fewest FACTs. They come in the fixed order, comparing their first FACTs first.
+    Where some set that asks nothing beyond what the FILE lists is enough, they are those
+    with the fewest FACTs. Otherwise they ask for the fewest OPTIONs that the FILE does not
+    list, and among those they have the fewest FACTs. They come in the fixed order,
+    comparing their first FACTs first.
     """
     every = unknowns(file)
     facts = [unknown for unknown in every if unknown.what != "another option"]
     found = [unknown for unknown in every if unknown.what == "another option"]
+    listed = [unknown for unknown in facts if unknown.what not in BEYOND_THE_FILE]
+    for size in range(1, len(listed) + 1):
+        enough = [
+            some
+            for some in combinations(listed, size)
+            if one_way_each(some) and itineraries(file, with_these_at_best(file, some))
+        ]
+        if enough:
+            return enough
     for count in range(len(found) + 1):
         for size in range(len(facts) + 1):
             enough = [

@@ -6,6 +6,8 @@ The trip works in any of these cases:
   3. The TRIP starts with the bags at the hotel.
   4. The TRIP starts with the bags at O'Hare.
 
+Each case asks only about what the FILE lists. Something that nobody has said about may make the trip work too: a WAY that the FILE does not list. The ways left below name what is still open.
+
 Ways left to travel straight from one PLACE to another:
   From the hotel to the Art Institute: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that every-way covers.
   From the Art Institute to the hotel: the WAY "the walk between the hotel and the Art Institute". The FILE says that these are all, for the starting times that every-way covers.

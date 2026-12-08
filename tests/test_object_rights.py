@@ -1211,7 +1211,6 @@ def test_two_cases_that_turn_on_one_right_say_once_that_a_booking_is_enough() ->
     assert cases_of(file, found) == [
         "A right to express is found that covers bike.",
         "local needs no right for bike.",
-        "There are other WAYs from stop-1 to stop-2 that are quick enough.",
     ]
     instead = "a BOOKING for it that covers bike is enough instead."
     assert words.count(f"If train-0 does need a right for bike, {instead}") == 1

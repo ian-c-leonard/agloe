@@ -2,6 +2,8 @@ UNDETERMINED: the FILE does not say enough to tell.
 
 The trip works if Architecture boat tour does not SATISFY a museum visit.
 
+Each case asks only about what the FILE lists. Something that nobody has said about may make the trip work too: an OPTION that no FACT says SATISFIES a WANT, a WAY that the FILE does not list or an OPTION that the FILE does not list yet. The ways left below name what is still open.
+
 Ways left to deliver each WANT that somebody must have or likes:
   a museum visit: Art Institute visit, Field Museum visit and Adler Planetarium visit; perhaps Architecture boat tour, which nobody has said about. Nobody has said that these are all.
 
