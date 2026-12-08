@@ -376,6 +376,12 @@ def test_the_lines_under_the_day_leave_nothing_out() -> None:
     would go wrong at it.
     """
     trips = reported_trips()
+    # No change of the page's trip leaves several cases that ask only about what the FILE
+    # lists, so the page is also given the report on a FILE of another story that does.
+    file = read(Path("examples/a-ticket/depends-on-the-price.json"))
+    found = answers.check(file)
+    report = {"text": reports_in.as_text(file, found), "json": reports_in.as_json(file, found)}
+    trips = [*trips, {"name": "a ticket: depends on the price", "report": report}]
     shown = page_code("said", [{"name": trip["name"], "report": trip["report"]} for trip in trips])
     several = 0
     for trip, under in zip(trips, shown, strict=True):
