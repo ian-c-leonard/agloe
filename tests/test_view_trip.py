@@ -396,6 +396,7 @@ def test_a_lock_that_names_one_of_the_persons_marks_that_person_only() -> None:
             "start": time("2027-05-15T14:00:00"),
             "end": time("2027-05-15T15:00:00"),
             "latest": None,
+            "own": None,
             # The visit is on the first day, from 14 hours into it to 15.
             "parts": [part(0, 14 * HOUR, 15 * HOUR)],
             "windows": [],
@@ -438,6 +439,7 @@ def test_persons_who_take_a_way_together_are_one_step() -> None:
             "start": time("2027-05-15T15:00:00"),
             "end": time("2027-05-15T15:20:00"),
             "latest": None,
+            "own": None,
             "parts": [part(0, 15 * HOUR, 15 * HOUR + 1200)],
             "windows": [],
             # The FILE says nothing of the walk but that it is there.
@@ -1490,6 +1492,7 @@ def test_a_trip_with_no_itinerary_is_sent_with_the_options_that_a_lock_names() -
             "start": time("2027-05-15T14:30:00"),
             "end": time("2027-05-15T15:30:00"),
             "latest": None,
+            "own": None,
             "parts": [part(0, 14 * HOUR + 1800, 15 * HOUR + 1800)],
             "windows": [],
             "records": [
@@ -1511,6 +1514,7 @@ def test_a_trip_with_no_itinerary_is_sent_with_the_options_that_a_lock_names() -
             "start": time("2027-05-15T17:00:00"),
             "end": time("2027-05-15T19:30:00"),
             "latest": None,
+            "own": None,
             "parts": [part(0, 17 * HOUR, 19 * HOUR + 1800)],
             "windows": [],
             "records": [

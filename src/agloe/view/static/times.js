@@ -2,8 +2,9 @@
 // no page in here, so the tests run this as it is.
 //
 // The view sends each time as the clocks of the FILE's time zone show it, such as
-// 2027-05-15T14:00:00, with its offset from UTC where the report gives offsets. Nothing here
-// works out a time: it puts in words what it is sent.
+// 2027-05-15T14:00:00, with its offset from UTC where the report gives offsets. Where the report
+// names the zone of each time, a time can be on the clocks of another zone, which it names.
+// Nothing here works out a time: it puts in words what it is sent.
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -30,15 +31,17 @@ export function dateName(written) {
 }
 
 /**
- * A time of day as the report writes it: 2:00 pm. Its offset from UTC follows where the view
- * sends one. The date is added when it is not on the day of `from`.
+ * A time of day as the report writes it: 2:00 pm. Its zone and its offset from UTC follow
+ * where the view sends them: 6:30 pm (America/Denver, UTC-6). The date is added when it is not
+ * on the day of `from`.
  */
 export function clock(time, from = null) {
   const at = read(time.at);
   const hour = Math.floor(at.seconds / 3600);
   const minute = Math.floor(at.seconds / 60) % 60;
   const second = at.seconds % 60;
-  const shown = `${hour % 12 || 12}:${String(minute).padStart(2, "0")}${second ? `:${String(second).padStart(2, "0")}` : ""} ${hour < 12 ? "am" : "pm"}${time.offset === null ? "" : ` (${time.offset})`}`;
+  const named = [time.zone, time.offset].filter((each) => typeof each === "string");
+  const shown = `${hour % 12 || 12}:${String(minute).padStart(2, "0")}${second ? `:${String(second).padStart(2, "0")}` : ""} ${hour < 12 ? "am" : "pm"}${named.length ? ` (${named.join(", ")})` : ""}`;
   if (from === null) return shown;
   const day = read(from.at);
   if (at.year === day.year && at.month === day.month && at.day === day.day) return shown;
@@ -57,9 +60,28 @@ export function fromTo(start, end, from = null, until = from) {
   return `${clock(once ? { ...start, offset: null } : start, from)} to ${clock(end, until ?? start)}`;
 }
 
-/** Whose clocks the times on the page are on. A part that shows a time says so. */
-export function clocksOf(zone) {
-  return ` Times are on the clocks of ${zone}.`;
+/**
+ * When a step happens on its own clocks, as the view sends it where the report names the zone
+ * of each time: on the clocks on which it starts, and the end on those on which it ends. The
+ * start names its zone where that is not `zone`, the zone of the clocks the page says it is on,
+ * and the end names its zone where that is not the start's: 5:00 pm to 6:30 pm
+ * (America/Denver). Otherwise it is as `fromTo` writes it.
+ */
+export function onItsClocks(own, zone, from = null, until = from) {
+  const { start, end } = own;
+  const first = start.zone === zone ? { ...start, zone: null } : start;
+  if (end === null) return `${clock(first, from)} to an unknown time`;
+  if (end.zone !== start.zone) return `${clock(first, from)} to ${clock(end, until ?? start)}`;
+  const once = start.offset !== null && start.offset === end.offset;
+  return `${clock(once ? { ...first, offset: null } : first, from)} to ${clock({ ...end, zone: null }, until ?? start)}`;
+}
+
+/**
+ * Whose clocks the times on the page are on. A part that shows a time says so. Where the report
+ * names the zone of each time, `named` is true, and a time on other clocks names them.
+ */
+export function clocksOf(zone, named = false) {
+  return named ? ` Times that name no zone are on the clocks of ${zone}.` : ` Times are on the clocks of ${zone}.`;
 }
 
 /**

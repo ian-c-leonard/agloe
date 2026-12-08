@@ -113,11 +113,16 @@ def drawn(path: Path) -> Trip:
     return sent_for(file, compiler.check(file))
 
 
-def on_one_clock(path: Path) -> bool:
-    """Whether the report on this FILE shows every time on the clocks of one zone. The view
-    draws every time on the clocks of the TRIP, so only then are its words the report's."""
-    file = read(path)
-    return not report.clock_for(file, compiler.check(file)).labels
+def on_the_calendar(line: str, heading: str, zone: str) -> str:
+    """A line of the report's plan as the calendar words it. The calendar is on the clocks of
+    ``zone``, and the report's line on those that its day's heading names. Where they differ,
+    the step names the zone after its start: 12:45 pm (America/Denver) to 1:00 pm."""
+    if heading == zone:
+        return line
+    found = re.fullmatch(r"(  \S+ [ap]m)(?: \((UTC[^)]*)\))?( to .*)", line)
+    assert found is not None, line
+    named = heading if found[2] is None else f"{heading}, {found[2]}"
+    return f"{found[1]} ({named}){found[3]}"
 
 
 def calendars(
@@ -215,7 +220,6 @@ def test_the_calendar_says_what_the_report_says() -> None:
         path
         for path in FILES
         if json.loads(beside(path, ".expected.json").read_text())["answer"] == "FEASIBLE"
-        and on_one_clock(path)
     ]
     assert len(feasible) > 10
     with_nobody = ending_late = 0
@@ -226,14 +230,15 @@ def test_the_calendar_says_what_the_report_says() -> None:
         in_report: list[tuple[str, str]] = []
         sent = sent_of[path]
         nobody = {n for n, step in enumerate(sent["steps"]) if not step["persons"]}
-        day = ""
+        day = heading = ""
+        # The calendar is on the clocks of the TRIP. A step on other clocks names them.
+        assert calendar_of["zone"] == sent["zone"], name
         for line in of_the_plan(beside(path, ".expected.txt").read_text()):
             header = DAY.match(line)
             if header:
-                day = header[1]
-                assert calendar_of["zone"] == header[2], name
+                day, heading = header[1], header[2]
             elif LINE.match(line):
-                in_report.append((day, line))
+                in_report.append((day, on_the_calendar(line, heading, sent["zone"])))
         in_calendar: list[tuple[str, str]] = []
         # A step with nobody of the TRIP in it is in the column after those of the PERSONs,
         # and the calendar has that column only where the plan has such a step.
@@ -272,8 +277,13 @@ def test_the_calendar_says_what_the_report_says() -> None:
                 [*sent["trip_not_known"], *sent["trip_moves"]], key=lambda each: each["ends"]
             )
             told = "".join(f" {each['record']} says that {each['says']}." for each in loose)
-            # The calendar is on the clocks that the report's days name.
-            zone = f" Times are on the clocks of {calendar_of['zone']}."
+            # The calendar is on the clocks of the TRIP. Where the report names the zone of
+            # each time, a time on other clocks names them.
+            zone = (
+                f" Times that name no zone are on the clocks of {calendar_of['zone']}."
+                if sent["zones_named"]
+                else f" Times are on the clocks of {calendar_of['zone']}."
+            )
             assert calendar_of["says"] == f"The ITINERARY of the report.{zone}{now}{told}", name
             with_nobody += bool(nobody)
             # The report shows when a step ends at the earliest. The calendar adds how late
@@ -2095,6 +2105,7 @@ def made(times: list[tuple[str, str | None]]) -> Trip:
     days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
     sent: Trip = {
         "zone": "UTC",
+        "zones_named": False,
         "persons": [{"id": "p0", "name": "P0"}],
         "places": [{"id": "pier", "name": "the pier"}],
         "itinerary": True,
@@ -2129,6 +2140,7 @@ def made(times: list[tuple[str, str | None]]) -> Trip:
                 "start": written(start),
                 "end": written(end),
                 "latest": None,
+                "own": None,
                 "parts": parts_of(start, end, days),
                 "windows": [],
                 "records": [],
@@ -2213,6 +2225,7 @@ def some_trip(chosen: random.Random) -> Trip:
                 "start": written(start),
                 "end": written(end),
                 "latest": written(latest),
+                "own": None,
                 "parts": [] if start is None else parts_of(start, end, days),
                 "windows": [],
                 "records": chosen.sample(RECORDS, chosen.randrange(0, len(RECORDS) + 1)),
@@ -2229,6 +2242,7 @@ def some_trip(chosen: random.Random) -> Trip:
 
     return {
         "zone": "UTC",
+        "zones_named": False,
         "persons": [{"id": id, "name": id.upper()} for id in persons],
         "places": [{"id": id, "name": id.upper()} for id in places],
         "itinerary": planned,

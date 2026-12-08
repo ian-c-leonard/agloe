@@ -21,7 +21,7 @@
 // starts, how tall it is, whose columns it spans, and what its words are.
 
 import { casesAbout, casesIn, findsOf, listed, optionsOf, ruledOut, saidOf, someone, whyOf } from "./named.js";
-import { clock, clocksOf, dateName, fromTo, takes } from "./times.js";
+import { clock, clocksOf, dateName, fromTo, onItsClocks, takes } from "./times.js";
 
 const DAY = 24 * 60 * 60; // seconds
 const ROOM = 20 * 60; // seconds of room above the first step of a day and below the last
@@ -90,7 +90,7 @@ function rulesOut(named, marked) {
 
 /** What the calendar holds, in words. */
 function saysOf(trip, timed, ranged) {
-  const clocks = clocksOf(trip.zone);
+  const clocks = clocksOf(trip.zone, trip.zones_named);
   const changes = trip.days.some((day) => day.offset !== null) ? " A column that names its offset from UTC starts or ends with a change of those clocks." : "";
   const cut = trip.until === null ? "" : ` The calendar shows the first ${trip.days.length} columns. It leaves out what comes after them, up to ${dateName(trip.until)}.`;
   const more = clocks + changes + cut;
@@ -196,13 +196,14 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
       name: step.name ?? "another WAY",
       who: names(columns),
       where: step.from === step.to ? place.get(step.from) : `${place.get(step.from)} to ${place.get(step.to)}`,
-      when: step.start === null ? null : fromTo(step.start, step.end),
+      // A step on clocks of its own says so, where the report names the zone of each time.
+      when: step.start === null ? null : step.own ? onItsClocks(step.own, trip.zone) : fromTo(step.start, step.end),
       late: later(step, step.start),
       // The same times as the column of one date reads them: a time has its date where that
       // is not the date of the column. On the day a step starts, these are the words above,
       // which are the report's. On a later day, the mark says when the step started.
       on: (date) => ({
-        when: fromTo(step.start, step.end, { at: date }),
+        when: step.own ? onItsClocks(step.own, trip.zone, { at: date }) : fromTo(step.start, step.end, { at: date }),
         late: later(step, { at: date }),
       }),
       stateOf: (at) => (step.option === null ? "way" : locked.has(at) ? "locked" : "planned"),

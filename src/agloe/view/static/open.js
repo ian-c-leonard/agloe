@@ -15,10 +15,14 @@
 // is in the FILE, and the view sends it with each step.
 
 import { casesIn, listed, listsIn, ruledOut, someone, termsIn, toBuyIn } from "./named.js";
-import { clocksOf, dateName, fromTo } from "./times.js";
+import { clocksOf, dateName, fromTo, onItsClocks } from "./times.js";
 
-/** When a step of a plan happens: Saturday 15 May 2027, 3:00 pm to 4:00 pm. */
-function whenOf(step) {
+/**
+ * When a step of a plan happens: Saturday 15 May 2027, 3:00 pm to 4:00 pm. A step on clocks of
+ * its own is on them, where the report names the zone of each time.
+ */
+function whenOf(step, zone) {
+  if (step.own) return `${dateName(step.own.start.at)}, ${onItsClocks(step.own, zone)}`;
   return `${dateName(step.start.at)}, ${fromTo(step.start, step.end)}`;
 }
 
@@ -119,10 +123,10 @@ export function open(trip, report = null, stated = null) {
     return { says, count: items.length, clash: false, asked: true, groups: [...made, ...due] };
   }
   if (report.answer !== "FEASIBLE" || trip.itinerary !== true || !stated.whole) return none;
-  const clocks = typeof trip.zone === "string" ? clocksOf(trip.zone) : "";
+  const clocks = typeof trip.zone === "string" ? clocksOf(trip.zone, trip.zones_named) : "";
   const person = new Map(trip.persons.map((each) => [each.id, someone(each.name)]));
   const steps = trip.steps.map((step, n) => ({ ...step, n, name: step.name ?? "another WAY" }));
-  const warnings = steps.flatMap((step) => (stated.warnings[step.n] ?? []).map((warned) => item(step.name, warned.says, { when: whenOf(step), of: [String(step.n), ...warned.about], mark: "warned" })));
+  const warnings = steps.flatMap((step) => (stated.warnings[step.n] ?? []).map((warned) => item(step.name, warned.says, { when: whenOf(step, trip.zone), of: [String(step.n), ...warned.about], mark: "warned" })));
   // The report as JSON says whether it warns of something: no plan is sure to hold, or
   // somebody still has to buy a right. The report in words has a line under a step for each
   // such thing, and says what those lines mean. Where the three do not agree, the page
@@ -132,7 +136,7 @@ export function open(trip, report = null, stated = null) {
   const choices = steps.flatMap((step) => {
     const free = step.option === null ? [] : step.persons.filter((id) => !step.locked.includes(id));
     // The LOCK that would decide it, as a page sends one: this OPTION, with those PERSONs.
-    return free.length ? [item(step.name, listed(free.map((id) => person.get(id))), { when: whenOf(step), of: [String(step.n)], decide: { lock: step.option, persons: free } })] : [];
+    return free.length ? [item(step.name, listed(free.map((id) => person.get(id))), { when: whenOf(step, trip.zone), of: [String(step.n)], decide: { lock: step.option, persons: free } })] : [];
   });
   const groups = [...(warnings.length ? [group("warnings", stated.explains.join("\n"), warnings)] : []), ...(choices.length ? [group("choices", "No LOCK names these PERSONs for these OPTIONs of the plan:", choices)] : []), ...due];
   const count = warnings.length + choices.length;
