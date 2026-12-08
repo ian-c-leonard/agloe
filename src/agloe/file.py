@@ -480,6 +480,19 @@ class StartPreferred:
         return abs(start - on_its_date(self.zone, start, self.fine))
 
 
+@dataclass(frozen=True)
+class AtLeast:
+    """What a WANT with a limit from below asks: at least ``times`` OPTIONs that SATISFY the
+    WANT ``of``, on the whole TRIP.
+
+    Each PERSON for whom the WANT is a must takes part in no fewer of them. ``of`` is a WANT
+    that an OPTION can deliver. At least one is what a must on that WANT asks.
+    """
+
+    times: int
+    of: str
+
+
 def _counts(
     where: str, problems: list[str], of: str, more: bool, fine: float | None, too: float | None
 ) -> Counts | None:
@@ -559,14 +572,19 @@ class Want:
     # What a preference about the time of day at which an OPTION starts asks, and the
     # PERSON's times. It is about the whole ITINERARY too, and a like or at 0 for each holder.
     starts_preferred: StartPreferred | None = None
+    # The limit from below that a WANT sets, for one that sets one: at least so many OPTIONs
+    # that SATISFY another WANT. It is about the whole ITINERARY too, and a must, a like or at
+    # 0 for each holder.
+    at_least: AtLeast | None = None
 
     @property
     def delivered(self) -> bool:
         """Whether this is a WANT about something an OPTION can deliver.
 
-        The other WANTs are about the whole ITINERARY: where the TRIP ends, a limit, the
-        time of day, with whom a PERSON shares a place, what the TRIP spends or how many
-        OPTIONs that SATISFY another WANT a PERSON takes part in, or are in words only.
+        The other WANTs are about the whole ITINERARY: where the TRIP ends, a limit from above
+        or from below, the time of day, with whom a PERSON shares a place, what the TRIP spends
+        or how many OPTIONs that SATISFY another WANT a PERSON takes part in, or are in words
+        only.
         """
         return (
             self.ends_at is None
@@ -577,6 +595,7 @@ class Want:
             and self.words is None
             and self.counts is None
             and self.starts_preferred is None
+            and self.at_least is None
         )
 
     @property
@@ -2243,6 +2262,41 @@ class File:
         for want in self.wants:
             if want.time_of_day is not None and want.musts:
                 named[want.time_of_day.of] = (*named.get(want.time_of_day.of, ()), want)
+        return named
+
+    def at_least_on(self, want: str) -> tuple[Want, ...]:
+        """The WANTs with a limit from below that names this WANT and is a must for somebody,
+        in the FILE's order."""
+        return self._at_least_on.get(want, ())
+
+    def needed_by(self, want: str) -> tuple[str, ...]:
+        """The PERSONs who need an OPTION that SATISFIES this WANT, in the FILE's order of
+        PERSONs: those for whom it is a must, and those for whom a limit from below that
+        names it is."""
+        return self._needed_by.get(want, ())
+
+    @cached_property
+    def _needed_by(self) -> dict[str, tuple[str, ...]]:
+        """The PERSONs who need an OPTION that SATISFIES each WANT, looked up once."""
+        needing: dict[str, set[str]] = {}
+        for want in self.wants:
+            needing.setdefault(want.id, set()).update(want.musts)
+            if want.at_least is not None:
+                needing.setdefault(want.at_least.of, set()).update(want.musts)
+        return {
+            want: tuple(person.id for person in self.persons if person.id in persons)
+            for want, persons in needing.items()
+            if persons
+        }
+
+    @cached_property
+    def _at_least_on(self) -> dict[str, tuple[Want, ...]]:
+        """The limits from below that are a must for somebody, by the WANT that each names,
+        looked up once."""
+        named: dict[str, tuple[Want, ...]] = {}
+        for want in self.wants:
+            if want.at_least is not None and want.musts:
+                named[want.at_least.of] = (*named.get(want.at_least.of, ()), want)
         return named
 
     @cached_property
@@ -3984,6 +4038,8 @@ def load(document: object) -> File:
                     " nothing"
                 )
             at_most = AtMost(None if times is None else int(times), limit["of"], zone, seconds)
+        least = asks.get("at_least")
+        at_least = None if least is None else AtLeast(int(least["times"]), least["of"])
         timing = asks.get("starts") or asks.get("ends")
         time_of_day = None
         if timing is not None:
@@ -4014,11 +4070,11 @@ def load(document: object) -> File:
             fine, many = times.get("fine"), times.get("too_much")
             counts = _counts(where, problems, less_of.get("of", ""), False, fine, many)
         elif less_of is not None and "duration" in less_of:
-            lengths = less_of["duration"]
+            spans = less_of["duration"]
             counts = Counts(less_of.get("of", ""), False, time=True)
             # The schema holds both lengths or neither.
-            if "fine" in lengths and "too_much" in lengths:
-                fine, too_much = length(lengths["fine"]), length(lengths["too_much"])
+            if "fine" in spans and "too_much" in spans:
+                fine, too_much = length(spans["fine"]), length(spans["too_much"])
                 if fine >= too_much:
                     problems.append(
                         f"{where}: the time that is fine is not less than what is too much"
@@ -4130,6 +4186,7 @@ def load(document: object) -> File:
                 asks.get("words"),
                 counts,
                 starts_preferred,
+                at_least,
             )
         )
     want_ids = {want.id for want in wants}
@@ -4146,11 +4203,12 @@ def load(document: object) -> File:
     unweighed = {want.id for want in wants if not want.weighs}
     # A limit names a WANT of the FILE that an OPTION can deliver.
     for index, want in enumerate(wants):
-        if want.at_most is None:
+        limit = want.at_most or want.at_least
+        if limit is None:
             continue
         where = f"/wants/{index}"
-        if known(where, want.at_most.of, "WANT", want_ids) and want.at_most.of in not_delivered:
-            problems.append(f"{where}: no OPTION delivers {want.at_most.of}")
+        if known(where, limit.of, "WANT", want_ids) and limit.of in not_delivered:
+            problems.append(f"{where}: no OPTION delivers {limit.of}")
     # A WANT that counts names a WANT of the FILE that an OPTION can deliver.
     for index, want in enumerate(wants):
         if want.counts is None:
@@ -4212,6 +4270,7 @@ def load(document: object) -> File:
     naming: dict[str, list[str]] = {}
     for want in wants:
         named = want.at_most.of if want.at_most is not None else None
+        named = want.at_least.of if want.at_least is not None else named
         named = want.spends.on if want.spends is not None else named
         named = want.time_of_day.of if want.time_of_day is not None else named
         named = want.counts.of if want.counts is not None else named

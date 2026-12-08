@@ -1,0 +1,29 @@
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  10:00 am to 12:00 pm: Art Institute visit, Sam
+  12:00 pm to 12:20 pm: the bus between the Art Institute and the Field Museum, from the Art Institute to the Field Museum, Sam
+  1:00 pm to 3:00 pm: Field Museum visit, Sam
+
+The plan relies on these FACTs and WANTs:
+  art-time: Art Institute visit starts at 10:00 am on Saturday 15 May 2027
+  art-length: Art Institute visit takes 2 h
+  art-entry: nobody has to be at the Art Institute before Art Institute visit starts
+  art-is-a-museum: Art Institute visit SATISFIES a museum visit, 8 out of 10
+  field-time: Field Museum visit starts at 1:00 pm on Saturday 15 May 2027
+  field-length: Field Museum visit takes 2 h
+  field-entry: nobody has to be at the Field Museum before Field Museum visit starts
+  field-is-a-museum: Field Museum visit SATISFIES a museum visit, 8 out of 10
+  bus-length: the bus between the Art Institute and the Field Museum takes 20 min
+  art-is-free: nobody needs a right to take part in Art Institute visit
+  field-is-free: nobody needs a right to take part in Field Museum visit
+  two-museums: at least two museum visits is a must for Sam: to take part in at least 2 OPTIONs that SATISFY a museum visit
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a museum visit: Art Institute visit, Field Museum visit and Adler Planetarium visit. Nobody has said that these are all.
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to the Field Museum: the WAY "the bus between the Art Institute and the Field Museum". Nobody has said that these are all.
+  From the Field Museum to the Art Institute: the WAY "the bus between the Art Institute and the Field Museum". Nobody has said that these are all.
+  From the Field Museum to the Adler Planetarium: the WAY "the walk between the Field Museum and the Adler Planetarium". Nobody has said that these are all.
+  From the Adler Planetarium to the Field Museum: the WAY "the walk between the Field Museum and the Adler Planetarium". Nobody has said that these are all.

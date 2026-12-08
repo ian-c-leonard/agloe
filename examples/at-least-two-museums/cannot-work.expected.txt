@@ -1,0 +1,18 @@
+INFEASIBLE: this trip cannot work.
+
+These FACTs and WANTs rule out every plan by themselves. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
+  art-time: Art Institute visit starts at 10:00 am on Saturday 15 May 2027
+  art-length: Art Institute visit takes 2 h
+  field-time: Field Museum visit starts at 11:00 am on Saturday 15 May 2027
+  field-length: Field Museum visit takes 2 h
+  every-museum: the FILE states every OPTION that SATISFIES a museum visit: Art Institute visit, Field Museum visit and Adler Planetarium visit
+  two-museums: at least two museum visits is a must for Sam: to take part in at least 2 OPTIONs that SATISFY a museum visit
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a museum visit: Art Institute visit, Field Museum visit and Adler Planetarium visit. The FILE says that these are all (every-museum).
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to the Field Museum: the WAY "the bus between the Art Institute and the Field Museum". Nobody has said that these are all.
+  From the Field Museum to the Art Institute: the WAY "the bus between the Art Institute and the Field Museum". Nobody has said that these are all.
+  From the Field Museum to the Adler Planetarium: the WAY "the walk between the Field Museum and the Adler Planetarium". Nobody has said that these are all.
+  From the Adler Planetarium to the Field Museum: the WAY "the walk between the Field Museum and the Adler Planetarium". Nobody has said that these are all.

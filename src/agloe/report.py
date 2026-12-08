@@ -50,6 +50,7 @@ from agloe.answers import (
     with_no_terms,
 )
 from agloe.file import (
+    AtLeast,
     AtMost,
     Booking,
     Cap,
@@ -688,6 +689,14 @@ def _limit(file: File, limit: AtMost) -> str:
         options = f"{limit.times} OPTIONs that SATISFY"
     each_day = "" if limit.zone is None else f" on any one day, by the clocks of {limit.zone}"
     return f"at most {options} {_want(file, limit.of)}{each_day}"
+
+
+def _at_least(file: File, limit: AtLeast) -> str:
+    """What a limit from below asks, in words: at least 2 OPTIONs that SATISFY a museum
+    visit."""
+    if limit.times == 1:
+        return f"at least 1 OPTION that SATISFIES {_want(file, limit.of)}"
+    return f"at least {limit.times} OPTIONs that SATISFY {_want(file, limit.of)}"
 
 
 def _counting(file: File, counts: Counts) -> str:
@@ -1457,6 +1466,11 @@ def _answer_lines(file: File, clock: Clock, report: Report, below: bool = True) 
             ]
             if _limits_somebody(file):
                 lines[-1] += " It counts toward each limit of theirs on what it SATISFIES."
+            if any(want.at_least is not None and want.musts for want in file.wants):
+                lines[-1] += (
+                    " For a PERSON who has to take part in at least so many OPTIONs that"
+                    " SATISFY a WANT, as many are found as they lack."
+                )
             most = max(
                 sum(needed.unknown.what == "another option" for needed in enough)
                 for enough in report.missing
@@ -2107,6 +2121,8 @@ def _clash(file: File, bet: Bet) -> str:
         want = next(each for each in file.wants if each.id == bet.record)
         if want.at_most is not None:
             does = f"keep to {_limit(file, want.at_most)}"
+        elif want.at_least is not None:
+            does = f"take part in {_at_least(file, want.at_least)}"
         elif want.time_of_day is not None:
             does = f"take part in {_times_of_day(file, want.time_of_day)}"
         elif want.shares_with:
@@ -3655,6 +3671,9 @@ def _record(file: File, clock: Clock, record: str) -> str:
         if found.at_most is not None:
             each = "each " if len(kinds[0][1]) > 1 else ""
             asked = f"{asked}: {each}to take part in {_limit(file, found.at_most)}"
+        elif found.at_least is not None:
+            each = "each " if len(kinds[0][1]) > 1 else ""
+            asked = f"{asked}: {each}to take part in {_at_least(file, found.at_least)}"
         elif found.time_of_day is not None:
             each = "each " if len(kinds[0][1]) > 1 else ""
             asked = f"{asked}: {each}to take part in {_times_of_day(file, found.time_of_day)}"

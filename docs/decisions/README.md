@@ -40,3 +40,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0034](0034-a-preference-can-name-an-amount-give-or-take.md) | A preference can name an amount, give or take | Accepted |
 | [0035](0035-a-report-asks-first-about-what-the-file-lists.md) | A report asks first about what the FILE lists | Accepted |
 | [0036](0036-the-report-says-what-the-plan-leaves-out-and-why.md) | The report says what the plan leaves out, and why | Accepted |
+| [0037](0037-a-limit-can-be-from-below.md) | A limit can be from below | Accepted |
