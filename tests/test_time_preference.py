@@ -202,6 +202,36 @@ def test_a_start_that_no_fact_writes_is_shown_on_the_clocks_that_set_it() -> Non
     assert "starting at 7:00 pm" not in words
 
 
+def test_a_time_named_for_a_date_sets_a_start_on_that_date_only() -> None:
+    """A time that somebody named sets the start nearest to it on its own date. Where the plan
+    cannot start the OPTION on that date, the time sets none: Alex's dinner at 7:30 pm on the
+    evening of a show that runs until 11 pm does not set dinner at 5 pm the next day."""
+
+    def show_first(file: Document) -> None:
+        file["facts"][0]["starts_within"] = [
+            {
+                "earliest_start": f"2027-05-{day}T17:00:00-05:00[America/Chicago]",
+                "latest_start": f"2027-05-{day}T21:00:00-05:00[America/Chicago]",
+            }
+            for day in (15, 16)
+        ]
+        jazz = next(each for each in file["facts"] if each["id"] == "jazz-time")
+        jazz["starts_at"] = "2027-05-15T17:00:00-05:00[America/Chicago]"
+        length = next(each for each in file["facts"] if each["id"] == "jazz-length")
+        length["duration"] = "PT6H"
+        file["decisions"].append(
+            {"id": "to-the-show", "lock": "jazz", "persons": list(BOTH), "by": "alex", "at": STATED}
+        )
+
+    file = changed("jazz-at-nine", show_first)
+
+    def next_day(hour: int, minute: int = 0) -> int:
+        return int(datetime(2027, 5, 16, hour, minute, tzinfo=CHICAGO).timestamp())
+
+    assert starts_of(optimizer.plans_that_work(file)) == [(("steak", next_day(19, 30)),)]
+    assert ranked_alike(file).starts == (("steak", next_day(19, 30)),)
+
+
 def test_where_plans_trade_off_the_people_choose() -> None:
     file = read(TABLE / "they-pull-apart.json")
     found = ranked_alike(file)

@@ -38,6 +38,7 @@ from agloe.file import (
     StartPreferred,
     Want,
     Window,
+    date_changes,
     day_of,
     moment_on,
     on_its_date,
@@ -768,6 +769,18 @@ def nearest_start(
     return time - beyond if within(time - beyond, time - beyond) else time + beyond
 
 
+def on_date(bounds: Sequence[tuple[int, int]], day: int, zone: str) -> list[tuple[int, int]]:
+    """The parts of these stretches of time that lie on a date, on the clocks of a zone, in
+    their order. Where the clocks show the date twice, both parts are there."""
+    found: list[tuple[int, int]] = []
+    for earliest, latest in bounds:
+        marks = sorted({earliest, *date_changes(zone, earliest, latest)})
+        for start, after in pairwise([*marks, latest + 1]):
+            if day_of(start, zone) == day:
+                found.append((start, after - 1))
+    return found
+
+
 def starts_for(file: File, who: Who, option: str, works: Callable[[File], bool]) -> list[int]:
     """The starts of one OPTION that the plans with these PERSONs in these OPTIONs set, earliest
     first, as "The times a plan is set at" says.
@@ -775,11 +788,11 @@ def starts_for(file: File, who: Who, option: str, works: Callable[[File], bool])
     First each start that works nearest to a time that somebody named: the time that each
     preference about the time of day that counts the OPTION, and that a PERSON in it likes,
     states as fine, on each date on which the OPTION can start, by the clocks of the
-    preference. For a preference that names no times, the latest start that ``start_bounds``
-    allows where it prefers later, and the earliest where it prefers earlier. Then each start
-    that works nearest to the midpoint of two starts found next to each other on one date, by
-    the clocks of the first such preference, to the minute below. ``works`` says whether those
-    PERSONs in those OPTIONs work in a FILE.
+    preference, of the starts on that date. For a preference that names no times, the latest
+    start that ``start_bounds`` allows where it prefers later, and the earliest where it
+    prefers earlier. Then each start that works nearest to the midpoint of two starts found
+    next to each other on one date, by the clocks of the first such preference, to the minute
+    below. ``works`` says whether those PERSONs in those OPTIONs work in a FILE.
     """
     persons = dict(zip((each.id for each in file.options), who, strict=True))[option]
     preferred = _preferred_in(file, option, persons)
@@ -789,25 +802,30 @@ def starts_for(file: File, who: Who, option: str, works: Callable[[File], bool])
     first = min(earliest for earliest, _ in bounds)
     last = max(latest for _, latest in bounds)
 
-    def nearest(time: int) -> int | None:
+    def nearest(time: int, within: Sequence[tuple[int, int]] = bounds) -> int | None:
         return nearest_start(
             lambda earliest, latest: works(keeping_start(file, option, earliest, latest)),
-            bounds,
+            within,
             time,
         )
 
-    times: list[int] = []
+    # Each time that somebody named, with the stretches of the starts nearest to which it sets
+    # one: those on its own date.
+    times: list[tuple[int, Sequence[tuple[int, int]]]] = []
     for each in preferred:
         if each.fine is None:
-            times.append(last if each.later else first)
+            times.append((last if each.later else first, bounds))
             continue
         days = {
             day
             for earliest, latest in bounds
             for day in range(day_of(earliest, each.zone), day_of(latest, each.zone) + 1)
         }
-        times += [moment_on(day, each.fine, each.zone) for day in sorted(days)]
-    found = sorted({start for time in times if (start := nearest(time)) is not None})
+        for day in sorted(days):
+            there = on_date(bounds, day, each.zone)
+            if there:
+                times.append((moment_on(day, each.fine, each.zone), there))
+    found = sorted({start for time, there in times if (start := nearest(time, there)) is not None})
     zone = preferred[0].zone
     middles: list[int] = []
     for one, other in pairwise(found):
