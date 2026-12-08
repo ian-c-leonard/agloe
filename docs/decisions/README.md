@@ -42,3 +42,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0036](0036-the-report-says-what-the-plan-leaves-out-and-why.md) | The report says what the plan leaves out, and why | Accepted |
 | [0037](0037-a-limit-can-be-from-below.md) | A limit can be from below | Accepted |
 | [0038](0038-each-time-is-shown-on-its-own-clocks.md) | Each time is shown on its own clocks | Accepted |
+| [0039](0039-a-record-can-name-the-records-it-replaces.md) | A record can name the records it replaces | Accepted |

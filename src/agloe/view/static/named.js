@@ -250,14 +250,15 @@ function eachPlan(report, read) {
 
 /**
  * The DECISIONs that a report as JSON lists as undone, in its order: the `decision` that is
- * undone, the one that it is undone `by`, and `why`, the reason, which is null where none is
- * stated. A list that holds anything but records is none. What a record holds is not
- * checked here: lines.js compares it with the words of the report and with what the view sent.
+ * undone, the one that it is undone `by`, whether that one `replaces` it, and `why`, the
+ * reason, which is null where none is stated. A list that holds anything but records is none.
+ * What a record holds is not checked here: lines.js compares it with the words of the report
+ * and with what the view sent.
  */
 export function undoneIn(report) {
   const isRecord = (each) => each !== null && typeof each === "object" && !Array.isArray(each);
   const listed = isRecord(report) && Array.isArray(report.undone) ? report.undone : [];
-  return listed.every(isRecord) ? listed.map(({ decision, by, why }) => ({ decision, by, why })) : [];
+  return listed.every(isRecord) ? listed.map(({ decision, by, replaces, why }) => ({ decision, by, replaces, why })) : [];
 }
 
 /**

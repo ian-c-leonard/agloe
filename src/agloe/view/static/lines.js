@@ -369,7 +369,8 @@ function partsIn(found, inLists) {
  * a cap to itself, `cap:ID`. A time of the TRIP, a ranking, a choice and a DECISION to go ahead
  * without a PERSON's input that are undone are on no drawing, so their lines are tied to nothing. They are tied only where the words hold one line for each DECISION that
  * the report as JSON lists as undone, the view sent the same ones in the same order, and each
- * line starts with the id of its DECISION and ends with the one that undoes it and the reason.
+ * line starts with the id of its DECISION and ends with the one that undoes or replaces it and
+ * the reason.
  * No other line is looked for from the heading of that list on.
  */
 export function lines(text, report, trip) {
@@ -389,7 +390,7 @@ export function lines(text, report, trip) {
   const sent = trip === null ? [] : trip.undone;
   const rows = found.slice(from + 1).filter((line) => line.text.startsWith("  "));
   const names = (line, each, told) =>
-    told.decision === each.decision && told.by === each.by && told.why === each.why && line.text.startsWith(`  ${each.decision}: `) && line.text.endsWith(`. ${each.by} undoes it.${whyOf(each)}`);
+    told.decision === each.decision && told.by === each.by && told.replaces === each.replaces && told.why === each.why && line.text.startsWith(`  ${each.decision}: `) && line.text.endsWith(`. ${each.by} ${each.replaces === true ? "replaces" : "undoes"} it.${whyOf(each)}`);
   if (rows.length === listed.length && sent.length === listed.length && rows.every((line, n) => names(line, listed[n], sent[n]))) {
     rows.forEach((line, n) => {
       if (sent[n].lock !== null) line.about = [drawnAs(trip, sent[n].lock.option)];

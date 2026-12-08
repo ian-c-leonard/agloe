@@ -1404,10 +1404,12 @@ class Found:
 @dataclass(frozen=True)
 class Outranked:
     """A FACT that a FACT found out later about the same thing outranks, with the id of the
-    FACT about that thing that holds. Both stay in the FILE."""
+    FACT about that thing that holds, or a FACT that others replace, with the id of the first
+    of them and the ids of all of them, in the FILE's order. Both stay in the FILE."""
 
     fact: Fact
     by: str
+    replaced_by: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1571,19 +1573,23 @@ class Variant:
 
 @dataclass(frozen=True)
 class Undoing:
-    """A DECISION: it undoes another DECISION of the FILE, by its id.
+    """A DECISION: it undoes another DECISION of the FILE, by its id. With ``replaces``, it is
+    a DECISION of the same kind that replaces the other, and holds itself.
 
-    ``why`` is the reason, in words. None: it states none. One that undoes a LOCK states it.
+    ``why`` is the reason, in words. None: it states none. One that undoes or replaces a LOCK
+    states it.
     """
 
     id: str
     undoes: str
     why: str | None = None
+    replaces: bool = False
 
 
 @dataclass(frozen=True)
 class Undone:
-    """A DECISION that is undone, with the DECISION that undoes it. Both stay in the FILE."""
+    """A DECISION that is undone, with the DECISION that undoes or replaces it. Both stay in
+    the FILE."""
 
     decision: Decision | Ranking | Choice | GoingAhead
     by: Undoing
@@ -4306,6 +4312,32 @@ def load(document: object) -> File:
     found: list[Found] = []
     standing: dict[tuple[object, ...], tuple[tuple[int, int], str]] = {}  # by what it is about
     alike: dict[tuple[object, ...], list[str]] = {}  # the FACTs about each thing
+    # A FACT can name the FACTs that it replaces, whatever they are about: the lodge's email
+    # restates the offer on its page. It outranks each of them, and the FILE is read as if they
+    # had never been stated, so none of them outranks another FACT.
+    fact_ids = {fact["id"] for fact in raw["facts"]}
+    facts_replaced: dict[str, list[str]] = {}  # the ids of the FACTs that replace each
+    replacing_facts: dict[str, list[str]] = {}  # the ids of the FACTs that each one replaces
+    for index, fact in enumerate(raw["facts"]):
+        where = f"/facts/{index}"
+        for target in fact.get("replaces", ()):
+            if target == fact["id"]:
+                problems.append(f"{where}: a FACT does not replace itself")
+            elif known(where, target, "FACT", fact_ids):
+                facts_replaced.setdefault(target, []).append(fact["id"])
+                replacing_facts.setdefault(fact["id"], []).append(target)
+    # A FACT that replaces one that replaces it, in the end, leaves none of them standing.
+    for index, fact in enumerate(raw["facts"]):
+        seen_facts: set[str] = set()
+        ahead = list(replacing_facts.get(fact["id"], ()))
+        while ahead:
+            each = ahead.pop()
+            if each == fact["id"]:
+                problems.append(f"/facts/{index}: {each} replaces a FACT that replaces it")
+                break
+            if each not in seen_facts:
+                seen_facts.add(each)
+                ahead += replacing_facts.get(each, ())
 
     def quietly(text: str) -> int | None:
         """The moment a time states, or None where it is none: that is noted where it is read."""
@@ -4330,8 +4362,16 @@ def load(document: object) -> File:
         if about is None:
             continue
         alike.setdefault(about, []).append(fact["id"])
+        if fact["id"] in facts_replaced:
+            continue
         if about not in standing or standing[about][0] < (moment or 0, index):
             standing[about] = ((moment or 0, index), fact["id"])
+    # A FACT replaces only FACTs found out no later than it.
+    found_at = {each.fact: each.at for each in found}
+    for index, fact in enumerate(raw["facts"]):
+        for target in replacing_facts.get(fact["id"], ()):
+            if found_at.get(target, 0) > found_at.get(fact["id"], 0):
+                problems.append(f"/facts/{index}: {target} was found out after this FACT")
     # The FACTs about a WANT that another replaces: how much an OPTION SATISFIES it, and that
     # its set is COMPLETE. The FILE is read without them, as without the WANT.
     about_replaced: dict[str, str] = {}
@@ -4344,7 +4384,10 @@ def load(document: object) -> File:
         each: standing[about][1]
         for about, ids in alike.items()
         for each in ids
-        if each != standing[about][1] and each not in about_replaced
+        if about in standing and each != standing[about][1] and each not in about_replaced
+    }
+    outranked_by |= {
+        each: by[0] for each, by in facts_replaced.items() if each not in about_replaced
     }
 
     facts: list[Fact] = []
@@ -4523,7 +4566,8 @@ def load(document: object) -> File:
             named = tuple(fact["offer"].get("for_objects", ()))
             for thing in named:
                 known(where, thing, "OBJECT", object_ids)
-            offered.append((where, fact["id"], sold, named))
+            if counting:
+                offered.append((where, fact["id"], sold, named))
             quoted = [
                 Money(Decimal(each["amount"]), each["currency"])
                 for each in fact["offer"].get("prices", ())
@@ -4724,7 +4768,9 @@ def load(document: object) -> File:
         facts.append(made)
     counting = True
     outranked = [
-        Outranked(fact, outranked_by[fact.id]) for fact in facts if fact.id in outranked_by
+        Outranked(fact, outranked_by[fact.id], tuple(facts_replaced.get(fact.id, ())))
+        for fact in facts
+        if fact.id in outranked_by
     ]
     facts = [fact for fact in facts if fact.id not in outranked_by]
     replaced_wants = [
@@ -4776,7 +4822,9 @@ def load(document: object) -> File:
     named_by = {id: (about, things) for _, id, about, things in offered}
     for where, option, thing, open_offers in closures:
         for offer in open_offers:
-            if offer not in named_by or option not in named_by[offer][0]:
+            if offer in facts_replaced:
+                problems.append(f"{where}: {facts_replaced[offer][0]} replaces {offer}")
+            elif offer not in named_by or option not in named_by[offer][0]:
                 problems.append(f"{where}: {offer} is not an OFFER for {option}")
             elif thing is None and named_by[offer][1]:
                 problems.append(f"{where}: {offer} is an OFFER for OBJECTs")
@@ -4794,7 +4842,8 @@ def load(document: object) -> File:
     decision_ids = {decision["id"] for decision in raw["decisions"]}
     undoing_ids = {decision["id"] for decision in raw["decisions"] if "undoes" in decision}
     undoings: dict[str, Undoing] = {}  # by the id of the DECISION that each one undoes
-    reasons_owed: dict[str, str] = {}  # where the one that undoes a DECISION states no reason
+    # Where the one that undoes or replaces a DECISION states no reason, and which it does.
+    reasons_owed: dict[str, tuple[str, str]] = {}
     # Each DECISION says who made it and when. Of two, the later is the one made at the later
     # time, and of two made at one instant, the one later in the FILE.
     made_by: list[Made] = []
@@ -4822,10 +4871,54 @@ def load(document: object) -> File:
             continue
         undoings[target] = Undoing(decision["id"], target, decision.get("why"))
         if "why" not in decision:
-            reasons_owed[target] = where
+            reasons_owed[target] = (where, "undoes")
         elif not seen_as(decision["why"]):
             # A reason is for a person to read: a text of characters that show nothing is none.
             problems.append(f"{where}: the reason shows nothing")
+    # A DECISION can name DECISIONs of its own kind that it replaces, each made no later than
+    # it: a LOCK for Alex and Sam in place of a LOCK for Alex alone. Each is undone, and the
+    # DECISION that replaces it holds.
+    kinds = ("lock", "trip_starts_at", "trip_ends_at", "spend_at_most", "ranking", "chose")
+    kind_of = {
+        decision["id"]: next((kind for kind in kinds if kind in decision), "going_ahead_without")
+        for decision in raw["decisions"]
+        if "undoes" not in decision
+    }
+    for index, decision in enumerate(raw["decisions"]):
+        where = f"/decisions/{index}"
+        if "why" in decision and "undoes" not in decision and "replaces" not in decision:
+            problems.append(f"{where}: only a DECISION that undoes or replaces another states why")
+        for target in decision.get("replaces", ()):
+            if target == decision["id"]:
+                problems.append(f"{where}: a DECISION does not replace itself")
+                continue
+            if not known(where, target, "DECISION", decision_ids):
+                continue
+            if kind_of.get(target) != kind_of[decision["id"]]:
+                problems.append(f"{where}: {target} is not a DECISION of the same kind")
+                continue
+            if later[target][0] > later[decision["id"]][0]:
+                problems.append(f"{where}: {target} was made after this DECISION")
+                continue
+            if target in undoings:
+                problems.append(f"{where}: another DECISION already undoes or replaces {target}")
+                continue
+            undoings[target] = Undoing(decision["id"], target, decision.get("why"), True)
+            if "why" not in decision:
+                reasons_owed[target] = (where, "replaces")
+        if "replaces" in decision and "why" in decision and not seen_as(decision["why"]):
+            problems.append(f"{where}: the reason shows nothing")
+    # A DECISION that replaces one that replaces it, in the end, leaves none of them standing.
+    placed = {
+        decision["id"]: f"/decisions/{index}" for index, decision in enumerate(raw["decisions"])
+    }
+    for target, by in undoings.items():
+        each, passed = by, {target}
+        while each.replaces and each.id not in passed and each.id in undoings:
+            passed.add(each.id)
+            each = undoings[each.id]
+        if each.replaces and each.id == target:
+            problems.append(f"{placed[target]}: {target} replaces a DECISION that replaces it")
 
     decisions: list[Decision] = []
     weighing: list[Ranking | Choice] = []  # the rankings and the choices that hold
@@ -4834,7 +4927,7 @@ def load(document: object) -> File:
     gone_ahead: set[str] = set()  # the PERSONs whom a DECISION that holds goes ahead without
     # Each PERSON and the two sets of OPTIONs between which a choice that holds chose.
     chosen_between: set[tuple[str, frozenset[object]]] = set()
-    undone: dict[str, Undone] = {}  # by the id of the DECISION that undoes
+    undone: dict[str, Undone] = {}  # by the id of the DECISION that is undone
     capped: set[tuple[str, str]] = set()
     stated: set[tuple[str, type]] = set()  # what a DECISION that holds states of the TRIP
 
@@ -4842,7 +4935,7 @@ def load(document: object) -> File:
         """Keep a DECISION with those that hold, or with those that are undone."""
         by = undoings.get(record.id)
         if by is not None:
-            undone[by.id] = Undone(record, by)
+            undone[record.id] = Undone(record, by)
         elif isinstance(record, (Ranking, Choice)):
             weighing.append(record)
         elif isinstance(record, GoingAhead):
@@ -4888,8 +4981,8 @@ def load(document: object) -> File:
             for person in decision["persons"]:
                 known(where, person, "PERSON", person_ids)
             if decision["id"] in reasons_owed:
-                owed = reasons_owed[decision["id"]]
-                problems.append(f"{owed}: a DECISION that undoes a LOCK states why")
+                owed, does = reasons_owed[decision["id"]]
+                problems.append(f"{owed}: a DECISION that {does} a LOCK states why")
             decided(Lock(decision["id"], decision["lock"], tuple(decision["persons"])))
             continue
         if "spend_at_most" in decision:
@@ -5030,11 +5123,11 @@ def load(document: object) -> File:
     facts, untimed, tied = _with_counted_times(facts, clock_of, terms_at, records_at, problems)
     # When the TRIP starts and ends, where a DECISION counts it from a moment that the FILE fixes,
     # or where that time moves with the plan.
-    moment = _moments(facts, clock_of)
+    fixed_at = _moments(facts, clock_of)
     lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
 
     def bound[T: TripStart | TripEnd](made: T) -> T:
-        found = None if made.counted is None else moment(made.counted, made)
+        found = None if made.counted is None else fixed_at(made.counted, made)
         if made.counted is None:
             return made
         if found is None:
@@ -5099,8 +5192,14 @@ def load(document: object) -> File:
         tuple(budgets),
         capabilities,
         objects,
-        # In the order of the DECISIONs that undo, as the FILE lists them.
-        tuple(undone[each["id"]] for each in raw["decisions"] if each["id"] in undone),
+        # In the order of the DECISIONs that undo or replace, as the FILE lists them, and of
+        # those they replace.
+        tuple(
+            sorted(
+                undone.values(),
+                key=lambda each: (later[each.by.id][1], later[each.decision.id][1]),
+            )
+        ),
         tuple(weighing),
         frozenset(seen),
         going_ahead=tuple(going_ahead),

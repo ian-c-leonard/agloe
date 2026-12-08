@@ -30,4 +30,4 @@ Option 1.
 
 - An agent records a change in what a WANT is about by adding a WANT, never by editing one, and states again what is known of the OPTIONs that SATISFY it.
 - A limit or a WANT to spend less that names a replaced WANT no longer counts. The report names it, and the agent asks its holders what it is about now.
-- An OFFER or a BOOKING that changes, such as a new price or a changed booking, is a decision of its own.
+- A FACT can name the FACTs it replaces in the same way: [decision 0039](0039-a-record-can-name-the-records-it-replaces.md).

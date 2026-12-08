@@ -810,6 +810,7 @@ def test_the_page_is_sent_each_choice_that_is_undone() -> None:
     assert gone == {
         "decision": "sam-chose",
         "by": "no-sam-chose",
+        "replaces": False,
         "why": "Sam thought again.",
         "lock": None,
         "cap": None,

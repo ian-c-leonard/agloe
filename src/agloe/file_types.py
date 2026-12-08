@@ -20,6 +20,12 @@ class Source(TypedDict):
     text: NotRequired[Name]
 
 
+type ReplacedDecisions = list[Id]
+
+
+type ReplacedFacts = list[Id]
+
+
 type Length = str
 
 
@@ -352,6 +358,7 @@ class FixedStart(TypedDict):
     starts_at: Time | CountedTime
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class FixedEnd(TypedDict):
@@ -360,6 +367,7 @@ class FixedEnd(TypedDict):
     ends_at: Time | CountedTime
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class FreeStart(TypedDict):
@@ -368,6 +376,7 @@ class FreeStart(TypedDict):
     starts_any_time: Literal[True]
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class Window(TypedDict):
@@ -382,6 +391,7 @@ class ExactDuration(TypedDict):
     duration: Length
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class ControllableDuration(TypedDict):
@@ -390,6 +400,7 @@ class ControllableDuration(TypedDict):
     controllable_duration: RangeWithAnEnd
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class ContingentDuration(TypedDict):
@@ -398,6 +409,7 @@ class ContingentDuration(TypedDict):
     contingent_duration: Range
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class WayDuration(TypedDict):
@@ -406,6 +418,7 @@ class WayDuration(TypedDict):
     duration: Length
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class WayContingentDuration(TypedDict):
@@ -414,6 +427,7 @@ class WayContingentDuration(TypedDict):
     contingent_duration: Range
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class AccessCutoff(TypedDict):
@@ -422,6 +436,7 @@ class AccessCutoff(TypedDict):
     arrive_before_start: Length
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class StartKnownFrom(TypedDict):
@@ -430,6 +445,7 @@ class StartKnownFrom(TypedDict):
     start_known_from: Time | CountedTime
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class DurationKnownFrom(TypedDict):
@@ -438,6 +454,7 @@ class DurationKnownFrom(TypedDict):
     duration_known_from: Time | CountedTime
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class CutoffKnownFrom(TypedDict):
@@ -446,6 +463,7 @@ class CutoffKnownFrom(TypedDict):
     cutoff_known_from: Time | CountedTime
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class Span(TypedDict):
@@ -468,6 +486,7 @@ class CompleteSet(TypedDict):
     complete: Ways
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class Satisfaction(TypedDict):
@@ -481,6 +500,7 @@ class Satisfies(TypedDict):
     satisfies: Satisfaction
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class Satisfying(TypedDict):
@@ -492,6 +512,7 @@ class CompleteForAWant(TypedDict):
     complete: Satisfying
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class NeedsRight(TypedDict):
@@ -500,6 +521,7 @@ class NeedsRight(TypedDict):
     needs_right: bool
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 TermForCancelling = TypedDict(
@@ -539,6 +561,7 @@ class OfferFact(TypedDict):
     offer: Offer
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class Rights(TypedDict):
@@ -551,6 +574,7 @@ class CompleteRights(TypedDict):
     complete: Rights
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class StartsFrom(TypedDict):
@@ -559,6 +583,7 @@ class StartsFrom(TypedDict):
     starts_from: Id
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class HasCapability(TypedDict):
@@ -568,6 +593,7 @@ class HasCapability(TypedDict):
     has: bool
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class Requirement(TypedDict):
@@ -581,6 +607,7 @@ class RequiresCapability(TypedDict):
     requires: Requirement
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class Requiring(TypedDict):
@@ -592,6 +619,7 @@ class CompleteForACapability(TypedDict):
     complete: Requiring
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class ObjectStartsWith(TypedDict):
@@ -600,6 +628,7 @@ class ObjectStartsWith(TypedDict):
     starts_with: Id
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class ObjectStartsAt(TypedDict):
@@ -608,6 +637,7 @@ class ObjectStartsAt(TypedDict):
     starts_at: Id
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class ObjectRequirement(TypedDict):
@@ -621,6 +651,7 @@ class RequiresObject(TypedDict):
     requires: ObjectRequirement
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class ObjectRefusal(TypedDict):
@@ -634,6 +665,7 @@ class RefusesObject(TypedDict):
     refuses: ObjectRefusal
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class ObjectRight(TypedDict):
@@ -647,6 +679,7 @@ class NeedsRightForObject(TypedDict):
     needs_right_for: ObjectRight
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class RightsForAnObject(TypedDict):
@@ -660,6 +693,7 @@ class CompleteRightsForAnObject(TypedDict):
     complete: RightsForAnObject
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class TimeNow(TypedDict):
@@ -667,6 +701,7 @@ class TimeNow(TypedDict):
     now: Time
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 Rate1 = TypedDict(
@@ -684,6 +719,7 @@ class Rate(TypedDict):
     rate: Rate1
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class NeedingARightForAnObject(TypedDict):
@@ -695,6 +731,7 @@ class CompleteRightsNeededForAnObject(TypedDict):
     complete: NeedingARightForAnObject
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class Action(TypedDict):
@@ -708,6 +745,7 @@ class WithObject(TypedDict):
     with_object: Action
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class RequiringAnObject(TypedDict):
@@ -719,6 +757,7 @@ class CompleteForAnObject(TypedDict):
     complete: RequiringAnObject
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class Transferring(TypedDict):
@@ -730,6 +769,7 @@ class CompleteTransfers(TypedDict):
     complete: Transferring
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class TripStart(TypedDict):
@@ -737,6 +777,8 @@ class TripStart(TypedDict):
     trip_starts_at: Time | CountedTime
     by: Id
     at: Time
+    replaces: NotRequired[ReplacedDecisions]
+    why: NotRequired[Name]
 
 
 class TripEnd(TypedDict):
@@ -744,6 +786,8 @@ class TripEnd(TypedDict):
     trip_ends_at: Time | CountedTime
     by: Id
     at: Time
+    replaces: NotRequired[ReplacedDecisions]
+    why: NotRequired[Name]
 
 
 class Cap(TypedDict):
@@ -752,6 +796,8 @@ class Cap(TypedDict):
     spend_at_most: Money
     by: Id
     at: Time
+    replaces: NotRequired[ReplacedDecisions]
+    why: NotRequired[Name]
 
 
 class Undoing(TypedDict):
@@ -771,6 +817,8 @@ class Ranking(TypedDict):
     ranking: list[Rank]
     by: Id
     at: Time
+    replaces: NotRequired[ReplacedDecisions]
+    why: NotRequired[Name]
 
 
 class GoingAhead(TypedDict):
@@ -778,6 +826,8 @@ class GoingAhead(TypedDict):
     going_ahead_without: Id
     by: Id
     at: Time
+    replaces: NotRequired[ReplacedDecisions]
+    why: NotRequired[Name]
     unranked: NotRequired[list[Id]]
 
 
@@ -809,6 +859,8 @@ class Lock(TypedDict):
     persons: list[Id]
     by: Id
     at: Time
+    replaces: NotRequired[ReplacedDecisions]
+    why: NotRequired[Name]
 
 
 EachDay = TypedDict(
@@ -829,6 +881,7 @@ class StartInAWindow(TypedDict):
     starts_within: list[Window]
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class Booking(TypedDict):
@@ -845,6 +898,7 @@ class BookingFact(TypedDict):
     booking: Booking
     at: Time
     source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
 
 
 class Choice(TypedDict):
@@ -854,6 +908,8 @@ class Choice(TypedDict):
     over: PlanSeen
     by: Id
     at: Time
+    replaces: NotRequired[ReplacedDecisions]
+    why: NotRequired[Name]
 
 
 class Want(TypedDict):
