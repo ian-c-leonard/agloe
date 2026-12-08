@@ -34,7 +34,8 @@ import { whoIsIn } from "./who.js";
  * time says who would rather spend less time in the OPTIONs that SATISFY the WANT it names,
  * with how much is fine and how much too much. A preference about the time of day says who
  * would rather the OPTIONs that SATISFY the WANT it names started later, or earlier, with
- * the time that is fine and the one that is too early or too late. A WANT
+ * the time that is fine and the one that is too early or too late, or near a time of day,
+ * give or take as long as it says. A WANT
  * about the time of day says which OPTIONs those for whom it is a must take part in none of,
  * as the report does. A WANT in words only gives its words, which nothing checks. Where
  * such a WANT asks nothing of anybody, this says what it is about, and then who does not mind.
@@ -124,6 +125,14 @@ function holdsOf(want, name, place, called) {
     if (!want.likes.length) return `To take part in ${what}: ${free}`;
     return after(`${listed(want.likes.map(name))} would rather take part in ${what}.`);
   }
+  if (want.near !== null) {
+    // It reads when the OPTIONs that SATISFY another WANT start, and prefers them near a time.
+    const { of, time_zone: zone, best, give_or_take: leeway } = want.near;
+    const how = leeway === null ? "" : `, give or take ${span(leeway)}`;
+    const what = `OPTIONs that SATISFY ${called(of)} starting near ${ofTheClock(best)}${how}, by the clocks of ${zone}`;
+    if (!want.likes.length) return `To take part in ${what}: ${free}`;
+    return after(`${listed(want.likes.map(name))} would rather take part in ${what}.`);
+  }
   if (want.shares_with.length) {
     // It can name its own holders, and nobody shares with themselves. So two or more holders
     // of one kind whom it names share with each other, and a holder whom it names alone is
@@ -175,7 +184,7 @@ function ofTheClock(written) {
 
 /** Whether a WANT is about the whole ITINERARY, so that no OPTION delivers it. */
 function aboutTheItinerary(want) {
-  return want.ends_at !== null || want.at_most !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.later !== null || want.earlier !== null || want.words !== null;
+  return want.ends_at !== null || want.at_most !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.later !== null || want.earlier !== null || want.near !== null || want.words !== null;
 }
 
 /**

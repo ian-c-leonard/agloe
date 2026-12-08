@@ -251,7 +251,11 @@ def _without_amounts(
         has, until, theirs = "has", f"{who[0]} does", f"{who[0]}'s"
     else:
         has, until, theirs = "have", "they do", "their"
-    if timed is not None:
+    if timed is not None and timed.later is None and timed.fine is not None:
+        best = report.of_the_clock(timed.fine)
+        unsaid = f"how far from {best} is too early and too late"
+        first = f"the one in which {of} starts nearer {best}"
+    elif timed is not None:
         too = "too early" if timed.later else "too late"
         unsaid = f"what time is fine and what is {too}"
         first = f"the one in which {of} starts {'later' if timed.later else 'earlier'}"
@@ -279,7 +283,9 @@ def _weighing_nothing(file: File, name: str, id: str) -> str:
         f"{name}'s choices between two plans leave {to_show(file.wants)[id]} weighing nothing for"
         f" {name}, though {name} holds it."
     )
-    if want.starts_preferred is not None:
+    if want.starts_preferred is not None and want.starts_preferred.later is None:
+        ask = "what time is best and how far from it is too early and too late"
+    elif want.starts_preferred is not None:
         too = "early" if want.starts_preferred.later else "late"
         ask = f"what time is fine and what is too {too}"
     elif want.spends is not None:

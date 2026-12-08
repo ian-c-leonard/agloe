@@ -259,6 +259,21 @@ class PreferringMore(TypedDict):
     more: More
 
 
+class StartNear(TypedDict):
+    time_zone: str
+    best: Clock
+    give_or_take: NotRequired[Length]
+
+
+class About(TypedDict):
+    of: Id
+    starts: StartNear
+
+
+class PreferringAbout(TypedDict):
+    about: About
+
+
 class InWords(TypedDict):
     words: Name
 
@@ -840,7 +855,15 @@ class Want(TypedDict):
     replaces: NotRequired[list[Id]]
     each_day: NotRequired[EachDay]
     itinerary: NotRequired[
-        Ending | Limiting | Starting | OverBy | Sharing | PreferringLess | PreferringMore | InWords
+        Ending
+        | Limiting
+        | Starting
+        | OverBy
+        | Sharing
+        | PreferringLess
+        | PreferringMore
+        | PreferringAbout
+        | InWords
     ]
     holders: list[Holder]
 

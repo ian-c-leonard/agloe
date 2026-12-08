@@ -406,7 +406,7 @@
             "required": ["itinerary"],
             "properties": {
               "itinerary": {
-                "anyOf": [{ "required": ["less"] }, { "required": ["more"] }]
+                "anyOf": [{ "required": ["less"] }, { "required": ["more"] }, { "required": ["about"] }]
               }
             }
           },
@@ -458,7 +458,7 @@
         },
         "each_day": { "$ref": "#/$defs/each_day" },
         "itinerary": {
-          "description": "What the WANT asks of the whole ITINERARY: one of the eight. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT, or spends at most so long in them. `starts`: each of them takes part in no OPTION that SATISFIES another WANT and starts outside the times of day that it states. `ends`: each of them takes part in no OPTION that SATISFIES another WANT and runs past the time of day that it states. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `less`: each PERSON who likes it would rather the plan had less of an amount: fewer OPTIONs that SATISFY another WANT, less time in them, or less money spent. `more`: each of them would rather take part in more OPTIONs that SATISFY another WANT. `words`: what a PERSON said, in their words, where nothing that a FILE can say checks it.",
+          "description": "What the WANT asks of the whole ITINERARY: one of the nine. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT, or spends at most so long in them. `starts`: each of them takes part in no OPTION that SATISFIES another WANT and starts outside the times of day that it states. `ends`: each of them takes part in no OPTION that SATISFIES another WANT and runs past the time of day that it states. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `less`: each PERSON who likes it would rather the plan had less of an amount: fewer OPTIONs that SATISFY another WANT, less time in them, or less money spent. `more`: each of them would rather take part in more OPTIONs that SATISFY another WANT, or that such an OPTION started later. `about`: each of them would rather such an OPTION started near a time of day, give or take a length of time. `words`: what a PERSON said, in their words, where nothing that a FILE can say checks it.",
           "oneOf": [
             { "$ref": "#/$defs/ending" },
             { "$ref": "#/$defs/limiting" },
@@ -467,6 +467,7 @@
             { "$ref": "#/$defs/sharing" },
             { "$ref": "#/$defs/preferring_less" },
             { "$ref": "#/$defs/preferring_more" },
+            { "$ref": "#/$defs/preferring_about" },
             { "$ref": "#/$defs/in_words" }
           ]
         },
@@ -685,6 +686,40 @@
                 },
                 "fine": { "$ref": "#/$defs/clock" },
                 "too_little": { "$ref": "#/$defs/clock" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "preferring_about": {
+      "title": "PreferringAbout",
+      "description": "A preference about an amount, stated once: each PERSON who likes it would rather the plan had an amount near the `best`, give or take as much either side. The amount is `starts`: when such an OPTION starts, on the clock. A plan delivers it fully where it has the best amount, not at all where it is `give_or_take` from it or further, or where nobody knows how much it has, and in between by the share of the way from the edge to the best. Where the PERSON has named only the best, it states no `give_or_take`: then it weighs nothing against other WANTs, and only breaks ties. `of` names a WANT of the FILE that an OPTION can deliver. It is a like or at 0.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["about"],
+      "properties": {
+        "about": {
+          "title": "About",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["of", "starts"],
+          "properties": {
+            "of": { "$ref": "#/$defs/id" },
+            "starts": {
+              "title": "StartNear",
+              "description": "The time of day at which each OPTION that SATISFIES the WANT `of`, and in which the PERSON takes part, starts, on the date on which it starts, by the clocks of `time_zone`: nearer `best` is better. `best` is a time of day, and `give_or_take` a length of time above nothing: both `best` less it and `best` plus it lie on one day. Each OPTION that might SATISFY that WANT counts, and the plan delivers the worst of them, and 10 where the PERSON takes part in none. Where nobody knows when one of them starts, it delivers nothing. Where the planners choose when such an OPTION starts, each plan sets it: at a time that works closest to a time that somebody named, or to the midpoint of two neighbouring such times.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["time_zone", "best"],
+              "properties": {
+                "time_zone": {
+                  "description": "The time zone whose clocks give the time of day and the date on which an OPTION starts: a name from the time-zone database, such as America/Chicago.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "best": { "$ref": "#/$defs/clock" },
+                "give_or_take": { "$ref": "#/$defs/length" }
               }
             }
           }

@@ -284,6 +284,26 @@ def test_a_preference_about_the_time_of_day_says_which_way_and_its_times() -> No
     )
 
 
+def test_a_preference_for_a_time_give_or_take_says_its_time_and_leeway() -> None:
+    """Alex would rather have dinner at 7:30 pm, give or take an hour."""
+    near = wants_of("a-table-for-two/give-or-take")["wants"][1]
+    assert near["holds"] == (
+        "Alex would rather take part in OPTIONs that SATISFY a restaurant dinner starting near"
+        " 7:30 pm, give or take 1 h, by the clocks of America/Chicago."
+    )
+    sent = drawn(EXAMPLES / "a-table-for-two" / "give-or-take.json")
+    assert (sent["wants"][1]["near"], sent["wants"][1]["later"]) == (
+        {"of": "dinner", "time_zone": "America/Chicago", "best": "19:30", "give_or_take": 3600},
+        None,
+    )
+    # Alex has named only the best time.
+    about = wants_of("a-table-for-two/about-seven")["wants"][1]
+    assert about["holds"] == (
+        "Alex would rather take part in OPTIONs that SATISFY a restaurant dinner starting near"
+        " 7:00 pm, by the clocks of America/Chicago."
+    )
+
+
 def test_a_want_for_each_day_says_its_stretch_of_each_day() -> None:
     """Jo would like a bed each night: a stay that starts from 3:00 pm until 6:00 am counts."""
     bed = wants_of("a-bed-each-night/three-nights")["wants"][0]
@@ -546,4 +566,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 64
+    assert with_wants == 66
