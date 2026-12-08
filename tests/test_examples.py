@@ -1,6 +1,7 @@
 """Every example FILE gives the result written beside it."""
 
 import json
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 
@@ -113,20 +114,23 @@ def test_example_gives_the_optimizers_expected_result(
 
 @pytest.mark.parametrize("path", FILES, ids=lambda path: f"{path.parent.name}/{path.stem}")
 def test_the_clock_of_a_report_is_the_one_its_text_uses(path: Path) -> None:
-    """Times are on the clocks of the FILE's time zone, with offsets only where they change.
+    """Each time is on the clocks where it happens, with offsets only where they change.
 
-    Each step of the plan is shown with its start as the clock writes it. That start has
-    its offset where the times shown have more than one, and where the clocks show it twice.
+    Each step of the plan is shown with its start on the clocks on which it starts, which the
+    heading of its day names. That start has its offset where the times shown on the clocks of
+    one zone have more than one, and where the clocks show it twice.
     """
     file = read(path)
     found = check(file)
     clock = report.clock_for(file, found)
     assert clock.zone == file.zone
     lines = path.with_name(path.stem + ".expected.txt").read_text().split("\n")
-    for step in found.itinerary:
-        start = clock.time(step.start)
+    zones = report.step_zones(file, found.itinerary)
+    for step, (starts, _) in zip(found.itinerary, zones, strict=True):
+        start = replace(clock.on(starts), labels=False).time(step.start)
         assert any(line.startswith(f"  {start} to ") for line in lines), start
-        assert ("(UTC" in start) == (clock.offsets or comes_twice(step.start, file.zone))
+        assert ("(UTC" in start) == (clock.offsets or comes_twice(step.start, starts))
+        assert any(line.endswith(f" (times in {starts})") for line in lines), starts
 
 
 def test_an_offset_from_utc_is_written_to_the_second_where_it_has_seconds() -> None:

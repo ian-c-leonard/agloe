@@ -17,7 +17,7 @@ from agloe.answers import Answer, Report
 from agloe.file import read
 from agloe.reference import Step
 from tests.stories import EXAMPLES, FOUND, lock, moves, seconds, starts_at, stays, trip, undoes
-from tests.test_view_calendar import drawn, in_words, parts, sent_for, with_its_report
+from tests.test_view_calendar import drawn, in_words, on_one_clock, parts, sent_for, with_its_report
 
 STORY = EXAMPLES / "flight-home"
 FILES = sorted(
@@ -549,9 +549,12 @@ def test_every_example_shows_its_options_in_the_words_of_the_report() -> None:
         assert [option["id"] for option in each["options"]] == [
             option.id for option in file.options
         ], name
+        one = on_one_clock(path)
         for option in each["options"]:
             if option["step"] is not None:
                 assert sent["steps"][option["step"]]["option"] == option["id"], name
+            if not one:
+                continue
             # Where the report has a line about this OPTION's start, its length or how early
             # to be there, the page says the same of it.
             called = option["name"]

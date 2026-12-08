@@ -1,0 +1,47 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "hotel", "name": "the hotel" },
+    { "id": "art-institute", "name": "the Art Institute" },
+    { "id": "ohare", "name": "O'Hare" },
+    { "id": "denver", "name": "Denver" }
+  ],
+  "options": [
+    { "id": "museum-visit", "name": "Museum visit", "place": "art-institute" },
+    { "id": "blue-line", "name": "Blue Line to O'Hare", "from": "art-institute", "to": "ohare" },
+    { "id": "flight", "name": "Flight home", "from": "ohare", "to": "denver" }
+  ],
+  "ways": [
+    { "id": "walk", "name": "the walk between the hotel and the Art Institute", "between": ["hotel", "art-institute"] }
+  ],
+  "wants": [
+    { "id": "ending-in-denver", "name": "ending the trip in Denver", "itinerary": { "ends_at": "denver" }, "holders": [{ "person": "alex", "degree": 10, "by": "alex", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }, { "person": "sam", "degree": 10, "by": "sam", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }
+  ],
+  "facts": [
+    { "id": "alex-start", "person": "alex", "starts_from": "hotel", "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },
+    { "id": "sam-start", "person": "sam", "starts_from": "hotel", "at": "2027-05-07T09:01:00-05:00[America/Chicago]" },
+    { "id": "visit-time", "option": "museum-visit", "starts_at": "2027-05-15T14:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:02:00-05:00[America/Chicago]" },
+    { "id": "visit-length", "option": "museum-visit", "duration": "PT1H", "at": "2027-05-07T09:03:00-05:00[America/Chicago]" },
+    { "id": "visit-arrival", "option": "museum-visit", "arrive_before_start": "PT0S", "at": "2027-05-07T09:04:00-05:00[America/Chicago]" },
+    { "id": "visit-needs-a-ticket", "option": "museum-visit", "needs_right": true, "at": "2027-05-07T09:05:00-05:00[America/Chicago]" },
+    { "id": "museum-tickets", "booking": { "options": ["museum-visit"], "covers": ["alex", "sam"] }, "at": "2027-05-07T09:06:00-05:00[America/Chicago]" },
+    { "id": "train-time", "option": "blue-line", "starts_any_time": true, "at": "2027-05-07T09:07:00-05:00[America/Chicago]" },
+    { "id": "train-length", "option": "blue-line", "duration": "PT1H", "at": "2027-05-07T09:08:00-05:00[America/Chicago]" },
+    { "id": "train-boarding", "option": "blue-line", "arrive_before_start": "PT0S", "at": "2027-05-07T09:09:00-05:00[America/Chicago]" },
+    { "id": "train-is-walk-up", "option": "blue-line", "needs_right": false, "at": "2027-05-07T09:10:00-05:00[America/Chicago]" },
+    { "id": "flight-time", "option": "flight", "starts_at": "2027-05-15T17:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:11:00-05:00[America/Chicago]" },
+    { "id": "flight-lands", "option": "flight", "ends_at": "2027-05-15T18:30:00-06:00[America/Denver]", "at": "2027-05-07T09:12:00-05:00[America/Chicago]" },
+    { "id": "bag-drop", "option": "flight", "arrive_before_start": "PT45M", "at": "2027-05-07T09:13:00-05:00[America/Chicago]" },
+    { "id": "flight-needs-a-ticket", "option": "flight", "needs_right": true, "at": "2027-05-07T09:14:00-05:00[America/Chicago]" },
+    { "id": "flight-tickets", "booking": { "options": ["flight"], "covers": ["alex", "sam"] }, "at": "2027-05-07T09:15:00-05:00[America/Chicago]" },
+    { "id": "walk-length", "way": "walk", "duration": "PT15M", "at": "2027-05-07T09:16:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "trip-start", "trip_starts_at": "2027-05-15T12:00:00-05:00[America/Chicago]", "by": "alex", "at": "2027-05-08T12:05:00-05:00[America/Chicago]" },
+    { "id": "trip-end", "trip_ends_at": "2027-05-15T18:30:00-06:00[America/Denver]", "by": "alex", "at": "2027-05-08T12:10:00-05:00[America/Chicago]" },
+    { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T12:15:00-05:00[America/Chicago]" }
+  ]
+}

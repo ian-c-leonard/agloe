@@ -131,7 +131,7 @@ const EXPLAINS = "WARNING: ";
  * a line that starts with a time, as a step does, and it can name an OPTION with " to " in
  * its name.
  */
-const TERMS = /^(?:This report uses .+ as the time now \(times in .+\)\.|This FILE does not state the time now\.)/;
+const TERMS = /^(?:This report uses .+ as the time now(?: \(times in .+\))?\.|This FILE does not state the time now\.)/;
 
 /** How the line above the DEADLINEs reads: one where the FILE states the time now, one where it does not. */
 const DEADLINES = /^(?:DEADLINEs after that time, earliest first:|This FILE does not state the time now\. So nobody knows which of its DEADLINEs have passed\. )/;
@@ -150,9 +150,10 @@ const chosenOver = (many) => `The planners choose ${many > 1 ? "these lengths" :
 
 /**
  * The line above the DECISIONs that are undone. It names the time zone where one of them is a
- * time of the TRIP.
+ * time of the TRIP, or says that each time names its own where the report shows times on the
+ * clocks of more than one zone.
  */
-const UNDONE = /^DECISIONs that are undone\. This report reads the FILE without them(?: \(times in .+, each with its offset from UTC\))?:$/;
+const UNDONE = /^DECISIONs that are undone\. This report reads the FILE without them(?: \((?:times in .+, each with its offset from UTC|each time with its time zone and its offset from UTC)\))?:$/;
 
 /**
  * Where the list of the DECISIONs that are undone starts among the lines of a report: at its
@@ -168,12 +169,12 @@ const undoneFrom = (texts) => {
 };
 
 /** The line above the FACTs that a FACT found out later outranks. */
-const OUTRANKED = /^FACTs that a FACT found out later outranks\. This report reads the FILE without them \(times in .+, each with its offset from UTC\):$/;
+const OUTRANKED = /^FACTs that a FACT found out later outranks\. This report reads the FILE without them \((?:times in .+, each with its offset from UTC|each time with its time zone and its offset from UTC)\):$/;
 
 /** The line above the WANTs in words only, right after what the report says of the answer. */
 const IN_WORDS = "WANTs in words only, which nothing checks. Whoever holds one judges a plan by it:";
 /** The line above the WANTs that another replaces. */
-const REPLACED = /^WANTs that another replaces\. This report reads the FILE without them, and without what is about them alone \(times in .+, each with its offset from UTC\):$/;
+const REPLACED = /^WANTs that another replaces\. This report reads the FILE without them, and without what is about them alone \((?:times in .+, each with its offset from UTC|each time with its time zone and its offset from UTC)\):$/;
 
 /** The line above the FACTs that count a time from a moment that nobody knows yet. */
 const UNTIMED = /^FACTs that count a time from a moment that nobody knows yet\. This report reads the FILE without them:$/;
@@ -182,7 +183,7 @@ const UNTIMED = /^FACTs that count a time from a moment that nobody knows yet\. 
 const TRIP_NOT_KNOWN = /^When the TRIP starts or ends, where nobody knows it yet\. In the worst case, nothing is within the TRIP:$/;
 
 /** The line above the DEGREEs OF WANT that one stated later outranks. */
-const RESTATED = /^DEGREEs OF WANT that one stated later outranks\. This report reads the FILE without them \(times in .+, each with its offset from UTC\):$/;
+const RESTATED = /^DEGREEs OF WANT that one stated later outranks\. This report reads the FILE without them \((?:times in .+, each with its offset from UTC|each time with its time zone and its offset from UTC)\):$/;
 
 /**
  * Where a list with this heading starts among the lines of a report that come before `end`: at
