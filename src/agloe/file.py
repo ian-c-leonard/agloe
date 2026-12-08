@@ -622,14 +622,17 @@ class StartPreferred:
 @dataclass(frozen=True)
 class AtLeast:
     """What a WANT with a limit from below asks: at least ``times`` OPTIONs that SATISFY the
-    WANT ``of``, on the whole TRIP.
+    WANT ``of``, or at least ``seconds`` in all in them, on the whole TRIP.
 
-    Each PERSON for whom the WANT is a must takes part in no fewer of them. ``of`` is a WANT
-    that an OPTION can deliver. At least one is what a must on that WANT asks.
+    Each PERSON for whom the WANT is a must takes part in no fewer of them, or spends no less
+    time in them, each from its start to its end. ``of`` is a WANT that an OPTION can deliver.
+    At least one is what a must on that WANT asks. A limit on the time spent has ``times``
+    None, and it is a must or at 0 for each holder.
     """
 
-    times: int
+    times: int | None
     of: str
+    seconds: int | None = None
 
 
 def _counts(
@@ -4372,7 +4375,17 @@ def load(document: object) -> File:
                 )
             at_most = AtMost(None if times is None else int(times), limit["of"], zone, seconds)
         least = asks.get("at_least")
-        at_least = None if least is None else AtLeast(int(least["times"]), least["of"])
+        at_least = None
+        if least is not None:
+            times = least.get("times")
+            spent = least.get("duration")
+            seconds = None if spent is None else length(spent)
+            if seconds == 0:
+                problems.append(
+                    f"{where}: at least no time at all asks nothing, so its duration is above"
+                    " nothing"
+                )
+            at_least = AtLeast(None if times is None else int(times), least["of"], seconds)
         timing = asks.get("starts") or asks.get("ends")
         time_of_day = None
         if timing is not None:

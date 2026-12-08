@@ -3183,6 +3183,13 @@ class _Search:
         ]
         self.zero = min([*fixed, *spans], default=0)
         room = sum(each.shortest for each in terms) + sum(each.margin or 0 for each in terms) + 1
+        # OPTIONs that a PERSON is to spend at least so long in take no more than that much
+        # longer than their shortest in the plan with the shortest lengths that works.
+        room += sum(
+            want.at_least.seconds
+            for want in self.file.wants
+            if want.musts and want.at_least is not None and want.at_least.seconds is not None
+        )
         # A start tied to another's is so far from it, and so is one that a window holds to
         # another's.
         room += sum(abs(each.tied[1]) for each in terms if each.tied is not None)
@@ -3230,6 +3237,9 @@ class _Search:
         # says outright what the rest already holds counts with the shortest, ``lasts``.
         self.length: list[_Amount] = []
         self.most_length: dict[int, int] = {}  # the most each such length can be
+        # The time each OPTION whose length the solver chooses spends where a literal holds,
+        # one variable for each pair, so that every limit on the time counts the same one.
+        self.time_spent: dict[tuple[int, int], cp_model.IntVar] = {}
         for index, (option, each) in enumerate(zip(options, terms, strict=True)):
             if each.stretch is None:
                 self.length.append(each.shortest)
@@ -4963,7 +4973,13 @@ class _Search:
             ]
             for number, person in enumerate(file.persons):
                 kept = self._kept_when(want, person.id)
-                if kept is None or reference.found_elsewhere(file, world, at_least, person.id):
+                if kept is None:
+                    continue
+                if at_least.seconds is not None:
+                    self._keep_to_a_time_from_below(want, number, would, open_here, kept)
+                    meets[number].update([*would, *(index for index, _ in open_here)])
+                    continue
+                if reference.found_elsewhere(file, world, at_least, person.id):
                     continue
                 meets[number].update([*would, *(index for index, _ in open_here)])
                 takes = self.takes[number]
@@ -4973,7 +4989,77 @@ class _Search:
                     model.add_implication(here, takes[index])
                     model.add_implication(here, does)
                     met.append(here)
-                _when(model.add(sum(met) >= at_least.times), *kept)
+                _when(model.add(sum(met) >= (at_least.times or 0)), *kept)
+
+    def _keep_to_a_time_from_below(
+        self,
+        want: Want,
+        number: int,
+        would: list[int],
+        open_here: list[tuple[int, cp_model.IntVar]],
+        kept: list[cp_model.IntVar],
+    ) -> None:
+        """A limit from below on the time spent is kept for one PERSON: the time from the start
+        to the end of each OPTION that counts toward it adds up to at least the limit.
+
+        Each counts the length the solver chooses where it chooses one, the soonest it can end
+        where the world chooses, and nothing where nobody knows its end. Where OPTIONs outside
+        the FILE make up what the PERSON lacks, as ``reference.found_elsewhere`` says, the
+        limit asks nothing of the plan: that depends on how many OPTIONs that a limit on the
+        times of the WANT counts the PERSON takes part in.
+        """
+        model, file, world = self.model, self.file, self.world
+        at_least = want.at_least
+        assert at_least is not None and at_least.seconds is not None
+        person = file.persons[number].id
+        takes = self.takes[number]
+        spent: list[cp_model.LinearExprT] = []
+        counted = [(index, takes[index]) for index in would]
+        for index, does in open_here:
+            both = model.new_bool_var(f"{person} spends {index} for {want.id}")
+            model.add_bool_or([takes[index].negated(), does.negated(), both])
+            model.add_implication(both, takes[index])
+            model.add_implication(both, does)
+            counted.append((index, both))
+        for index, counts in counted:
+            terms, length = self.terms[index], self.length[index]
+            if terms.ends_soonest is not None:
+                spent.append(counts * terms.ends_soonest)
+            elif self.endless[index]:
+                continue
+            elif isinstance(length, int):
+                spent.append(counts * length)
+            else:
+                spent.append(self._spends(index, counts))
+        enough = model.add(sum(spent) >= at_least.seconds)
+        if not reference.found_elsewhere(file, world, at_least, person):
+            _when(enough, *kept)  # nothing outside the FILE helps, whatever the plan
+            return
+        # Outside the FILE, one more OPTION makes up what they lack, where they do not already
+        # take part in as many as a limit on the times of the WANT allows.
+        room: list[cp_model.IntVar] = []
+        for limit in file.limits_on(at_least.of):
+            most = limit.at_most
+            if most is None or person not in limit.musts or most.each_day or most.seconds:
+                continue
+            listed: list[cp_model.LinearExprT] = []
+            for index, option in enumerate(file.options):
+                pair = (option.id, at_least.of)
+                if pair in world.might_satisfy:
+                    listed.append(takes[index])
+                elif pair in self.does:
+                    both = model.new_bool_var(f"{person} lists {index} for {limit.id}")
+                    model.add_bool_or([takes[index].negated(), self.does[pair].negated(), both])
+                    model.add_implication(both, takes[index])
+                    model.add_implication(both, self.does[pair])
+                    listed.append(both)
+            fits = model.new_bool_var(f"{person} has room for one more {limit.id}")
+            _when(model.add(sum(listed) + 1 <= most.most), fits)
+            _when(model.add(sum(listed) + 1 > most.most), fits.negated())
+            room.append(fits)
+        elsewhere = model.new_bool_var(f"{person} finds time for {want.id} elsewhere")
+        model.add_bool_and(room).only_enforce_if(elsewhere)  # pyright: ignore[reportUnknownMemberType]
+        _when(enough, *kept, elsewhere.negated())
 
     def _keep_to_the_limits(self) -> None:
         """Every limit is kept: nobody for whom it is a must takes part in more OPTIONs that
@@ -5035,10 +5121,19 @@ class _Search:
         if at_most.seconds is None or isinstance(length, int):
             option = self.file.options[index].id
             return counts * at_most.counts(reference.lasts_in(self.world, option))
-        spent = self.model.new_int_var(0, self.most_length[index], f"{counts} spends")
-        _when(self.model.add(spent == length), counts)
-        _when(self.model.add(spent == 0), counts.negated())
-        return spent
+        return self._spends(index, counts)
+
+    def _spends(self, index: int, counts: cp_model.IntVar) -> cp_model.IntVar:
+        """The time an OPTION whose length the solver chooses spends: that length where
+        ``counts`` holds, and 0 where it does not. Each pair has one variable, which every
+        limit on the time shares."""
+        key = (index, counts.Index())
+        if key not in self.time_spent:
+            spent = self.model.new_int_var(0, self.most_length[index], f"{counts} spends")
+            _when(self.model.add(spent == self.length[index]), counts)
+            _when(self.model.add(spent == 0), counts.negated())
+            self.time_spent[key] = spent
+        return self.time_spent[key]
 
     def _asks(self, want: Want) -> bool:
         """Whether this WANT about the whole ITINERARY is a must for somebody, or the model

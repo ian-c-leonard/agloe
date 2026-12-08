@@ -1,0 +1,27 @@
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  9:00 am to 10:00 am: The morning at the beach, Sam
+  3:00 pm to 6:00 pm: The afternoon at the beach, Sam
+
+The planners choose these lengths. The plan shows the shortest with which it works for each, given the lengths of the OPTIONs before it in the FILE:
+  1 h for The morning at the beach
+  3 h for The afternoon at the beach
+
+The plan relies on these FACTs, WANTs and DECISIONs:
+  morning-time: The morning at the beach starts at 9:00 am on Saturday 15 May 2027
+  morning-length: The morning at the beach takes between 1 h and 3 h, as the planners choose
+  morning-is-the-beach: The morning at the beach SATISFIES time at the beach, 9 out of 10
+  morning-entry: nobody has to be at the beach before The morning at the beach starts
+  morning-is-free: nobody needs a right to take part in The morning at the beach
+  afternoon-time: The afternoon at the beach starts at 3:00 pm on Saturday 15 May 2027
+  afternoon-length: The afternoon at the beach takes between 1 h and 3 h, as the planners choose
+  afternoon-is-the-beach: The afternoon at the beach SATISFIES time at the beach, 9 out of 10
+  afternoon-entry: nobody has to be at the beach before The afternoon at the beach starts
+  afternoon-is-free: nobody needs a right to take part in The afternoon at the beach
+  four-hours: four hours at the beach is a must for Sam: to take part in at least 4 h of OPTIONs that SATISFY time at the beach
+  lock-morning: Sam takes part in The morning at the beach
+  lock-afternoon: Sam takes part in The afternoon at the beach
+
+Ways left to deliver each WANT that somebody must have or likes:
+  time at the beach: The morning at the beach and The afternoon at the beach. The FILE says that these are all (every-beach-time).

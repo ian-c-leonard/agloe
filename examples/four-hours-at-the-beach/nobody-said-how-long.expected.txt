@@ -1,0 +1,6 @@
+UNDETERMINED: the FILE does not say enough to tell.
+
+The trip works if the FILE says how long The morning at the beach takes, and the plan works with it.
+
+Ways left to deliver each WANT that somebody must have or likes:
+  time at the beach: The morning at the beach and The afternoon at the beach. The FILE says that these are all (every-beach-time).

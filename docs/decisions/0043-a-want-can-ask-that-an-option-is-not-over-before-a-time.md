@@ -45,4 +45,4 @@ Option 1.
 - The format gains `not_before` and `first_day` in `ends`.
 - Both checkers choose the lengths that the planners choose by the same rule, and the tests check that no shorter length works.
 - A preference about when an OPTION is over still prefers earlier only, and a preference for less time still counts the shortest length. Both wait on the slice that lets a preference choose a length.
-- A limit on the time spent from below, "at least eight hours in bed", is not built here.
+- A limit from below on the time spent, "at least four hours at the beach", can add lengths up, and then no lengths are the shortest each by itself: [decision 0044](0044-a-limit-from-below-can-be-on-the-time-spent.md) says how they are chosen.

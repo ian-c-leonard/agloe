@@ -1,0 +1,27 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "duration",
+        "option": "morning",
+        "at_most": null
+      }
+    ]
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "beach",
+        "options": [
+          "morning",
+          "afternoon"
+        ],
+        "might": [],
+        "complete": "every-beach-time"
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
+}

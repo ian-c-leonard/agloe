@@ -463,6 +463,22 @@
           }
         },
         {
+          "if": {
+            "required": ["itinerary"],
+            "properties": {
+              "itinerary": {
+                "required": ["at_least"],
+                "properties": { "at_least": { "required": ["duration"] } }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "holders": { "items": { "properties": { "degree": { "enum": [10, 0] } } } }
+            }
+          }
+        },
+        {
           "if": { "required": ["each_day"] },
           "then": {
             "properties": {
@@ -916,7 +932,7 @@
     },
     "limiting_from_below": {
       "title": "LimitingFromBelow",
-      "description": "What a WANT with a limit from below asks: each PERSON for whom it is a must takes part in at least `times` OPTIONs that SATISFY the WANT `of`, on the whole TRIP. A PERSON for whom it is a like would rather do so, and the OPTIMIZER counts it. That WANT is one of the FILE that an OPTION can deliver. At least one time is what a must on that WANT asks, so `times` can be one too.",
+      "description": "What a WANT with a limit from below asks: each PERSON for whom it is a must takes part in at least `times` OPTIONs that SATISFY the WANT `of`, or spends at least `duration` in all in such OPTIONs, each from its start to its end, on the whole TRIP. A PERSON for whom a limit on the times is a like would rather do so, and the OPTIMIZER counts it. A limit on the time spent is a must or at 0 for each holder: where the planners choose how long such an OPTION takes, the plan chooses lengths that keep it. That WANT is one of the FILE that an OPTION can deliver. A limit states `times` or `duration`, not both. At least one time is what a must on that WANT asks, so `times` can be one too, and `duration` is above nothing.",
       "type": "object",
       "additionalProperties": false,
       "required": ["at_least"],
@@ -925,9 +941,14 @@
           "title": "LimitFromBelow",
           "type": "object",
           "additionalProperties": false,
-          "required": ["times", "of"],
+          "required": ["of"],
+          "oneOf": [{ "required": ["times"] }, { "required": ["duration"] }],
           "properties": {
             "times": { "type": "integer", "minimum": 1, "maximum": 999999999 },
+            "duration": {
+              "description": "The least time in all that each such PERSON spends in the OPTIONs that SATISFY the WANT `of` and that they take part in, each from its start to its end. An OPTION whose end nobody knows adds nothing to it in the worst case.",
+              "$ref": "#/$defs/length"
+            },
             "of": { "$ref": "#/$defs/id" }
           }
         }

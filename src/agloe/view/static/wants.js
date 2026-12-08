@@ -67,7 +67,9 @@ function holdsOf(want, name, place, called) {
     return after(asks.join(" "));
   }
   if (want.at_least !== null) {
-    const options = want.at_least.times === 1 ? "1 OPTION that SATISFIES" : `${want.at_least.times} OPTIONs that SATISFY`;
+    let options = want.at_least.times === 1 ? "1 OPTION that SATISFIES" : `${want.at_least.times} OPTIONs that SATISFY`;
+    // A limit on the time spent says how long in all, as the report writes a length of time.
+    if (want.at_least.duration !== null) options = `${span(want.at_least.duration)} of OPTIONs that SATISFY`;
     const least = `take part in at least ${options} ${called(want.at_least.of)}`;
     const asks = [
       ...(want.musts.length ? [`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${least}.`] : []),

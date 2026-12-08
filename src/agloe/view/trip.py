@@ -337,9 +337,9 @@ _LIMIT: _Shape = {
     "of": str,
     "time_zone": (str, _NONE),
 }
-# What a limit from below asks: how many times at least, and the id of the WANT that it
-# counts.
-_LIMIT_FROM_BELOW: _Shape = {"times": int, "of": str}
+# What a limit from below asks: how many times at least, or how long in all, in seconds, with
+# None for the other, and the id of the WANT that it counts.
+_LIMIT_FROM_BELOW: _Shape = {"times": (int, _NONE), "duration": (int, _NONE), "of": str}
 # The times of day that a WANT about the time of day states, as the FILE writes them, for the
 # OPTIONs that SATISFY another WANT, by its id, and the first and the last date on which they
 # can start. It states one of them or more. A WANT about when an OPTION is over states the same
@@ -930,7 +930,8 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     most, or how long in all, in seconds, with None for the other, the id of the WANT that it
     counts, and for a limit for each day the time zone whose clocks tell the days apart.
     ``at_least`` is the limit from below that the WANT sets, where it sets one: how many times at
-    least, and the id of the WANT that it counts. ``starts`` is what a WANT about when an OPTION
+    least, or how long in all, in seconds, with None for the other, and the id of the WANT that it
+    counts. ``starts`` is what a WANT about when an OPTION
     starts asks, where it is one: the id of the WANT whose OPTIONs it counts, its time zone, and its
     earliest and latest times of day as the FILE writes them, where it states them. ``ends`` is what
     a WANT about when an OPTION is over asks: the same, with the one time of day that it states.
@@ -973,7 +974,11 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 },
                 "at_least": None
                 if want.at_least is None
-                else {"times": want.at_least.times, "of": want.at_least.of},
+                else {
+                    "times": want.at_least.times,
+                    "duration": want.at_least.seconds,
+                    "of": want.at_least.of,
+                },
                 "starts": None if timing is None or timing.ends else _starts(timing),
                 "ends": None if timing is None or not timing.ends else _starts(timing),
                 "shares_with": [each.id for each in file.persons if each.id in want.shares_with],
@@ -2874,7 +2879,9 @@ def _are_wants(
             counts = cast("dict[str, object]", least)
             if (
                 not _fits(least, _LIMIT_FROM_BELOW)
-                or not 1 <= cast("int", counts["times"]) <= _MOST_TIMES
+                or (counts["times"] is None) == (counts["duration"] is None)
+                or not (counts["times"] is None or 1 <= cast("int", counts["times"]) <= _MOST_TIMES)
+                or not (counts["duration"] is None or cast("int", counts["duration"]) > 0)
                 or counts["of"] not in delivered_wants
                 or limit is not None
                 or said["ends_at"] is not None

@@ -775,7 +775,9 @@ def _limit(file: File, limit: AtMost) -> str:
 
 def _at_least(file: File, limit: AtLeast) -> str:
     """What a limit from below asks, in words: at least 2 OPTIONs that SATISFY a museum
-    visit."""
+    visit, or, on the time spent, at least 4 h of OPTIONs that SATISFY a museum visit."""
+    if limit.seconds is not None:
+        return f"at least {_span(limit.seconds)} of OPTIONs that SATISFY {_want(file, limit.of)}"
     if limit.times == 1:
         return f"at least 1 OPTION that SATISFIES {_want(file, limit.of)}"
     return f"at least {limit.times} OPTIONs that SATISFY {_want(file, limit.of)}"
@@ -956,6 +958,23 @@ def _chosen(file: File, report: Report) -> list[tuple[str, int]]:
         and (found := file.duration(option.id)) is not None
         and found.controllable
     ]
+
+
+def _added_up(file: File, report: Report) -> bool:
+    """Whether the lengths of the plan shown might be added up toward the least time that a
+    PERSON spends in OPTIONs that SATISFY a WANT: where a limit from below on the time spent
+    that is a must might count two or more OPTIONs of the plan.
+
+    Then one length can be shorter where one before it is longer, and each is the shortest
+    with which the plan works given those before it in the FILE. Elsewhere each is the
+    shortest by itself.
+    """
+    options = {step.option for step in report.itinerary if step.option is not None}
+    return any(
+        sum(file.says(option, want.at_least.of) is not False for option in options) > 1
+        for want in file.wants
+        if want.musts and want.at_least is not None and want.at_least.seconds is not None
+    )
 
 
 def _carried_in(report: Report) -> dict[str | None, list[str]]:
@@ -3127,6 +3146,8 @@ def _feasible(
         ]
     if chosen := _chosen(file, report):
         these, each = ("these lengths", " for each") if len(chosen) > 1 else ("this length", "")
+        if _added_up(file, report):
+            each = f"{each}, given the lengths of the OPTIONs before it in the FILE"
         lines += [
             "",
             f"The planners choose {these}. The plan shows the shortest with which it works{each}:",
