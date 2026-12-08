@@ -304,6 +304,24 @@ def test_a_preference_for_a_time_give_or_take_says_its_time_and_leeway() -> None
     )
 
 
+def test_a_count_give_or_take_says_its_count_and_leeway() -> None:
+    """Sam would rather see two galleries, give or take one."""
+    near = wants_of("a-gallery-hop/two-give-or-take-one")["wants"][2]
+    assert near["holds"] == (
+        "Sam would rather take part in about 2 OPTIONs that SATISFY seeing art, give or take 1."
+    )
+    sent = drawn(EXAMPLES / "a-gallery-hop" / "two-give-or-take-one.json")
+    assert (sent["wants"][2]["near_count"], sent["wants"][2]["more"]) == (
+        {"of": "art", "best": 2, "give_or_take": 1},
+        None,
+    )
+    # Sam has named only the best count.
+    about = wants_of("a-gallery-hop/about-two")["wants"][2]
+    assert (
+        about["holds"] == "Sam would rather take part in about 2 OPTIONs that SATISFY seeing art."
+    )
+
+
 def test_a_want_for_each_day_says_its_stretch_of_each_day() -> None:
     """Jo would like a bed each night: a stay that starts from 3:00 pm until 6:00 am counts."""
     bed = wants_of("a-bed-each-night/three-nights")["wants"][0]
@@ -566,4 +584,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 71
+    assert with_wants == 74

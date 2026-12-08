@@ -722,11 +722,16 @@ def _at_least(file: File, limit: AtLeast) -> str:
 def _counting(file: File, counts: Counts) -> str:
     """What a WANT that counts prefers, in words: more OPTIONs that SATISFY a temple, where 1
     is too few and 4 are fine, or with no counts, more OPTIONs that SATISFY a temple. Of time:
-    less time in OPTIONs that SATISFY a drive, where 3 h is fine and 6 h is too much."""
+    less time in OPTIONs that SATISFY a drive, where 3 h is fine and 6 h is too much. Near a
+    count: about 3 OPTIONs that SATISFY a temple, give or take 2."""
 
     def are(count: int) -> str:
         return f"{count} {'is' if count == 1 else 'are'}"
 
+    if counts.more is None and counts.fine is not None:
+        named = "OPTION that SATISFIES" if counts.fine == 1 else "OPTIONs that SATISFY"
+        what = f"about {counts.fine} {named} {_want(file, counts.of)}"
+        return what if counts.spread is None else f"{what}, give or take {counts.spread}"
     if counts.time:
         what = f"less time in OPTIONs that SATISFY {_want(file, counts.of)}"
         if counts.fine is None or counts.too is None:

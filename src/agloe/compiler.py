@@ -751,19 +751,24 @@ class _Ranking:
         # that it counts takes, and ``count_step`` holds it, in seconds.
         self.count_steps: dict[str, int] = {}
         self.count_step: dict[str, int] = {}
+        # Near a count, each of its two sides has as many steps as it is from the best count
+        # to too few or too many.
         for want in file.wants:
             counts = want.counts
-            if counts is None or counts.fine is None or counts.too is None:
+            if counts is None or not counts.named:
                 continue
             step = 1
+            side = counts.sides[0]
+            if side.fine is None or side.too is None:
+                raise AssertionError("a WANT that names its counts names them on each side")
             if counts.time:
                 lengths = [
                     length
                     for index in _counted_options(file, counts)
                     if (length := _weight(file, counts, index)) is not None
                 ]
-                step = gcd(counts.fine, counts.too, *lengths)
-            self.count_steps[want.id] = abs(counts.fine - counts.too) // step
+                step = gcd(side.fine, side.too, *lengths)
+            self.count_steps[want.id] = abs(side.fine - side.too) // step
             self.count_step[want.id] = step
         shares = [
             size / 100 / self._per(want)
@@ -807,9 +812,10 @@ class _Ranking:
         # ``optimizer.delivered`` counts it: the same amount whatever the plan, or the
         # DEGREE OF SATISFACTION that each OPTION delivers, by position, where it is not 0.
         self.delivers: dict[tuple[int, str], int | list[tuple[int, int]]] = {}
-        # For each PERSON and each WANT that counts that they like, the OPTIONs that it counts
-        # for them, by position, as ``optimizer.counted`` counts them, where they take part.
-        self.counting: dict[tuple[int, str], list[int]] = {}
+        # For each PERSON, each WANT that counts that they like and each of its sides, whether
+        # it prefers more, the OPTIONs that it counts for them, by position, as
+        # ``optimizer.counted`` counts them, where they take part.
+        self.counting: dict[tuple[int, str, bool], list[int]] = {}
         # Each PERSON and OPTION that a WANT that prefers more counts for them: taking part
         # raises what it delivers, though the OPTION delivers nothing more of another WANT.
         self.counted_more: set[tuple[int, int]] = set()
@@ -825,14 +831,15 @@ class _Ranking:
                     continue
                 if want.counts is not None:
                     # A WANT that counts delivers by how many OPTIONs it counts: the model says
-                    # so.
+                    # so. Taking part in what its side that prefers more counts raises it.
                     self.delivers[number, want.id] = 0
-                    counts = want.counts
-                    counted = _counted_options(file, counts)
-                    self.counting[number, want.id] = counted
-                    if counts.more:
-                        self.counted_more |= {(number, index) for index in counted}
-                        gaining |= {(number, index) for index in counted}
+                    for side in want.counts.sides:
+                        more = bool(side.more)
+                        counted = _counted_options(file, side)
+                        self.counting[number, want.id, more] = counted
+                        if more:
+                            self.counted_more |= {(number, index) for index in counted}
+                            gaining |= {(number, index) for index in counted}
                     continue
                 if not want.delivered:
                     # A like or a dislike of a WANT about the whole ITINERARY delivers what
@@ -856,13 +863,14 @@ class _Ranking:
                         if sign > 0:
                             gaining.add((number, index))
                 self.delivers[number, want.id] = options
-        # A WANT that counts, prefers more and names no counts weighs nothing, but a stay that
-        # it counts for a PERSON who likes it raises how many it counts, and that breaks ties.
+        # A WANT that counts, prefers more or a count near its best, and names no counts weighs
+        # nothing, but a stay that it counts for a PERSON who likes it raises how many it
+        # counts, and that breaks ties.
         for want in file.wants:
             counts = want.counts
-            if counts is None or counts.fine is not None or not counts.more:
+            if counts is None or counts.named or counts.more is False:
                 continue
-            counted = _counted_options(file, counts)
+            counted = _counted_options(file, counts.sides[0])
             for number, person in enumerate(file.persons):
                 if person.id in want.likes:
                     self.counted_more |= {(number, index) for index in counted}
@@ -1158,7 +1166,7 @@ class _Ranking:
         # A plan delivers no less where it keeps more and spends nothing: try that first.
         nothing = tuple(0 for _ in self.file.spending)
         for less in optimizer.smaller(who):
-            if optimizer.counts_fewer(self.file, less, who):
+            if optimizer.counts_worse(self.file, less, who):
                 continue
             if never_lower((less, self.liked, nothing, ())) and any(
                 never_lower((less, kept, spent, ())) for kept, spent in self._frontier(less)
@@ -1352,8 +1360,30 @@ class _Ranking:
         at_nothing: Mapping[tuple[int, str], cp_model.IntVar],
     ) -> cp_model.LinearExprT:
         """What a plan of the model delivers of a WANT that counts to the PERSON at ``number``,
-        in steps: one for each OPTION it counts beyond what is too few or too many, up to what
-        is fine.
+        in steps, as ``_counted_side`` gives it: of one near a count, the fewer of its two
+        sides."""
+        parts = [
+            self._counted_side(search, number, want, side, at_ten, at_nothing)
+            for side in counts.sides
+        ]
+        if len(parts) == 1:
+            return parts[0]
+        worse = search.model.new_int_var(0, self.count_steps[want], f"{number} gets {want}")
+        search.model.add_min_equality(worse, parts)
+        return worse
+
+    def _counted_side(
+        self,
+        search: _Search,
+        number: int,
+        want: str,
+        counts: Counts,
+        at_ten: Sequence[tuple[int, cp_model.IntVar]],
+        at_nothing: Mapping[tuple[int, str], cp_model.IntVar],
+    ) -> cp_model.IntVar:
+        """What a plan of the model delivers of a WANT that counts in one direction, or of one
+        side of a WANT that counts near a count, to the PERSON at ``number``, in steps: one for
+        each OPTION it counts beyond what is too few or too many, up to what is fine.
 
         ``at_ten`` holds the supposed FACTs at 10 about the WANT that it names, each with
         whether the plan counts what it delivers with it, and ``at_nothing`` those at 0, as in
@@ -1366,18 +1396,19 @@ class _Ranking:
         if too is None:
             raise AssertionError("a WANT that counts and names no counts weighs nothing")
         too //= step
+        counting = self.counting[number, want, bool(counts.more)]
         # Each OPTION that it counts where the PERSON takes part, by what it adds to the count:
         # one, or how many steps of time it takes, or None where nobody knows how long.
         terms: list[tuple[int | None, cp_model.IntVar]] = []
         supposing: list[tuple[int, cp_model.IntVar, bool]] = [
             (index, choice, False)
-            for index in self.counting[number, want]
+            for index in counting
             if (choice := at_nothing.get((index, counts.of))) is not None
         ]
         if counts.more:
             supposing += [(index, choice, True) for index, choice in at_ten]
         supposed = {index for index, _, _ in supposing}
-        for index in self.counting[number, want]:
+        for index in counting:
             if (number, index) not in search.left_out and index not in supposed:
                 terms.append((_weight(self.file, counts, index, step), takes[number][index]))
         for index, choice, with_it in supposing:
@@ -1540,7 +1571,7 @@ class _Ranking:
         # The WANTs that count more of each WANT.
         more_of: dict[str, list[str]] = {}
         for each in self.file.wants:
-            if each.counts is not None and each.counts.more:
+            if each.counts is not None and each.counts.more is not False:
                 more_of.setdefault(each.counts.of, []).append(each.id)
         for option, want, degree in supposed:
             if degree:
@@ -5605,12 +5636,16 @@ class _Search:
     def count_as_preferred(self) -> bool:
         """Fix how many OPTIONs each WANT that counts and names no counts counts for each
         PERSON who likes it, in the order of ``optimizer.tie_counts``: the most where it
-        prefers more, and the fewest where it prefers fewer. False where the model has no
-        answer."""
+        prefers more, the fewest where it prefers fewer, and the nearest to the best count,
+        on its further side, where it names one. False where the model has no answer."""
         file = self.file
         for want in file.wants:
             counts = want.counts
-            if counts is None or counts.fine is not None:
+            if counts is None or counts.named:
+                continue
+            if counts.more is None:
+                if not self._count_near(want, counts):
+                    return False
                 continue
             counted = _counted_options(file, counts)
             if not counted:
@@ -5640,6 +5675,29 @@ class _Search:
                 if least is None:
                     return False
                 self.model.add(preferred == least)
+        return True
+
+    def _count_near(self, want: Want, counts: Counts) -> bool:
+        """Fix, for each PERSON who likes a WANT that counts near a count and names only the
+        best count, how far from it the count of each of its sides lies, the further, at the
+        least. False where the model has no answer."""
+        file, best = self.file, counts.fine
+        if best is None:
+            raise AssertionError("a WANT that counts near a count names its best count")
+        sides = [_counted_options(file, side) for side in counts.sides]
+        most = max(best, len(file.options))
+        for number, person in enumerate(file.persons):
+            if person.id not in want.likes:
+                continue
+            off = self.model.new_int_var(0, most, f"{number} is off the best count of {want.id}")
+            for counted in sides:
+                count = sum(self.takes[number][index] for index in counted)
+                self.model.add(off >= count - best)
+                self.model.add(off >= best - count)
+            least = self._least(off)
+            if least is None:
+                return False
+            self.model.add(off == least)
         return True
 
     def _place_of(self, column: Sequence[cp_model.IntVar]) -> cp_model.LinearExprT:

@@ -274,6 +274,7 @@ _WANT: _Shape = {
     "later": (dict, _NONE),
     "earlier": (dict, _NONE),
     "near": (dict, _NONE),
+    "near_count": (dict, _NONE),
     "words": (str, _NONE),
     "each_day": (dict, _NONE),
     "complete": (str, _NONE),
@@ -292,6 +293,9 @@ _SPENDS: _Shape = {
 # fine and how many too many. It names both counts or neither.
 _MORE: _Shape = {"of": str, "fine": (int, _NONE), "too_few": (int, _NONE)}
 _FEWER: _Shape = {"of": str, "fine": (int, _NONE), "too_many": (int, _NONE)}
+# Or a number of them near a count: the best count, and how far either side of it is too far,
+# where it names that.
+_NEAR_COUNT: _Shape = {"of": str, "best": int, "give_or_take": (int, _NONE)}
 # What a WANT for less time asks: the WANT whose OPTIONs it counts the time in, and how much
 # time is fine and how much is too much, in seconds, or neither.
 _LESS_TIME: _Shape = {"of": str, "fine": (int, _NONE), "too_much": (int, _NONE)}
@@ -353,8 +357,8 @@ _CLOCK = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
 _LAST_MINUTE = 23 * 3600 + 59 * 60  # the last minute of a day on a clock, 23:59, in seconds
 # The kinds of preference about an amount that a WANT can be, each with its own key: more or
 # fewer OPTIONs that SATISFY another WANT, less time in them, or their start later, earlier or
-# near a time of day.
-_AMOUNTS = ("more", "fewer", "less_time", "later", "earlier", "near")
+# near a time of day, or a number of them near a count.
+_AMOUNTS = ("more", "fewer", "less_time", "later", "earlier", "near", "near_count")
 _MOST_TIMES = 999_999_999  # the most times that the format takes for a limit
 _DELIVERY: _Shape = {"option": str, "name": str, "degree": int, "record": str}
 _RIGHTS: _Shape = {
@@ -967,10 +971,10 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                     else _spent(want.spends.too_much, want.spends),
                 },
                 "more": None
-                if want.counts is None or not want.counts.more
+                if want.counts is None or want.counts.more is not True
                 else {"of": want.counts.of, "fine": want.counts.fine, "too_few": want.counts.too},
                 "fewer": None
-                if want.counts is None or want.counts.more or want.counts.time
+                if want.counts is None or want.counts.more is not False or want.counts.time
                 else {
                     "of": want.counts.of,
                     "fine": want.counts.fine,
@@ -988,6 +992,13 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 "near": None
                 if preferred is None or preferred.later is not None
                 else _near(preferred),
+                "near_count": None
+                if want.counts is None or want.counts.more is not None
+                else {
+                    "of": want.counts.of,
+                    "best": want.counts.fine,
+                    "give_or_take": want.counts.spread,
+                },
                 "words": want.words,
                 "each_day": None
                 if want.each_day is None
@@ -2464,19 +2475,29 @@ def _counts(counting: object, said: Mapping[str, object], delivered: set[object]
     that an OPTION can deliver, where too few is fewer than fine, or fewer of them, where too
     many is more than fine, each a whole number, none of them less than 0, or neither count.
     Of less time in them, what is fine is less than what is too much, each in whole seconds,
-    neither less than 0. It is a like or at 0 for each holder, and about nothing else."""
+    neither less than 0. Near a count, the best count and how far either side of it is too
+    far, each a whole number above 0, or only the best count. It is a like or at 0 for each
+    holder, and about nothing else."""
     more, time = counting is said["more"], counting is said["less_time"]
-    if not _fits(counting, _LESS_TIME if time else _MORE if more else _FEWER):
-        return False
-    asked = cast("dict[str, object]", counting)
-    fine = cast("int | None", asked["fine"])
-    too = cast("int | None", asked["too_much" if time else "too_few" if more else "too_many"])
-    if (fine is None) != (too is None):
-        return False
-    if fine is not None and too is not None:
-        least, most = (too, fine) if more else (fine, too)
-        if not 0 <= least < most or (not time and most > _MOST_TIMES):
+    if counting is said["near_count"]:
+        if not _fits(counting, _NEAR_COUNT):
             return False
+        asked = cast("dict[str, object]", counting)
+        best, spread = cast("int", asked["best"]), cast("int | None", asked["give_or_take"])
+        if not 0 < best <= _MOST_TIMES or not (spread is None or 0 < spread <= _MOST_TIMES):
+            return False
+    else:
+        if not _fits(counting, _LESS_TIME if time else _MORE if more else _FEWER):
+            return False
+        asked = cast("dict[str, object]", counting)
+        fine = cast("int | None", asked["fine"])
+        too = cast("int | None", asked["too_much" if time else "too_few" if more else "too_many"])
+        if (fine is None) != (too is None):
+            return False
+        if fine is not None and too is not None:
+            least, most = (too, fine) if more else (fine, too)
+            if not 0 <= least < most or (not time and most > _MOST_TIMES):
+                return False
     return (
         asked["of"] in delivered
         and asked["of"] in delivered
@@ -2807,7 +2828,12 @@ def _are_wants(
         if spends is not None and not _spends_less(spends, said, delivered_wants):
             return False
         counting = next(
-            (said[kind] for kind in ("more", "fewer", "less_time") if said[kind] is not None), None
+            (
+                said[kind]
+                for kind in ("more", "fewer", "less_time", "near_count")
+                if said[kind] is not None
+            ),
+            None,
         )
         if counting is not None and not _counts(counting, said, delivered_wants):
             return False

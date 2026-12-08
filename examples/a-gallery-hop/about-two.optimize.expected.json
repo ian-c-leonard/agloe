@@ -1,0 +1,172 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "alone": false,
+    "shortfall": "0",
+    "keeps": [],
+    "spends": [],
+    "starts": [],
+    "rival": null,
+    "scores": [
+      {
+        "person": "sam",
+        "score": "175/2"
+      }
+    ],
+    "total": "175/2",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "left_out": [],
+    "best": "175/2",
+    "unknowns": [],
+    "questions": [],
+    "far_behind": [],
+    "next": [
+      {
+        "plan": [
+          {
+            "option": "gallery-a",
+            "persons": [
+              "sam"
+            ]
+          },
+          {
+            "option": "walk",
+            "persons": [
+              "sam"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "starts": [],
+        "shortfall": "0",
+        "scores": [
+          {
+            "person": "sam",
+            "score": "175/2"
+          }
+        ],
+        "total": "175/2",
+        "far_behind": []
+      },
+      {
+        "plan": [
+          {
+            "option": "walk",
+            "persons": [
+              "sam"
+            ]
+          },
+          {
+            "option": "gallery-c",
+            "persons": [
+              "sam"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "starts": [],
+        "shortfall": "30",
+        "scores": [
+          {
+            "person": "sam",
+            "score": "65"
+          }
+        ],
+        "total": "65",
+        "far_behind": []
+      }
+    ],
+    "raising_the_lowest": [],
+    "unranked": [],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [
+      {
+        "want": "galleries",
+        "persons": [
+          "sam"
+        ]
+      }
+    ],
+    "not_counted": [],
+    "weighs_nothing": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "gallery-a",
+        "persons": [
+          "sam"
+        ],
+        "start": "2027-05-15T13:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T14:00:00-05:00[America/Chicago]"
+      },
+      {
+        "option": "walk",
+        "persons": [
+          "sam"
+        ],
+        "start": "2027-05-15T14:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T15:30:00-05:00[America/Chicago]"
+      },
+      {
+        "option": "gallery-c",
+        "persons": [
+          "sam"
+        ],
+        "start": "2027-05-15T15:45:00-05:00[America/Chicago]",
+        "end": "2027-05-15T16:45:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "gallery-a-time",
+      "gallery-a-length",
+      "gallery-a-arrival",
+      "gallery-a-is-walk-up",
+      "walk-time",
+      "walk-length",
+      "walk-arrival",
+      "walk-is-walk-up",
+      "gallery-c-time",
+      "gallery-c-length",
+      "gallery-c-arrival",
+      "gallery-c-is-walk-up",
+      "gallery-a-shows-art",
+      "gallery-c-shows-art",
+      "walk-shows-buildings",
+      "walk-shows-no-art"
+    ],
+    "robust": true,
+    "ways_left": {
+      "wants": [
+        {
+          "want": "art",
+          "options": [
+            "gallery-a",
+            "gallery-b",
+            "gallery-c"
+          ],
+          "might": [],
+          "complete": "every-art"
+        },
+        {
+          "want": "buildings",
+          "options": [
+            "walk"
+          ],
+          "might": [],
+          "complete": "every-buildings"
+        }
+      ],
+      "travel": [],
+      "rights": []
+    }
+  }
+}

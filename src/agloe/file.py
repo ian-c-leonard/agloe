@@ -385,33 +385,76 @@ class Spends:
 @dataclass(frozen=True)
 class Counts:
     """What a WANT that counts asks: for each holder, that they take part in more OPTIONs that
-    SATISFY the WANT ``of``, where ``more``, or in fewer of them. With ``time``, it prefers
-    less time in all in those OPTIONs instead, each from its start to its end, in seconds.
+    SATISFY the WANT ``of``, where ``more``, or in fewer of them, where not, or in a number of
+    them near a count, where it is None. With ``time``, it prefers less time in all in those
+    OPTIONs instead, each from its start to its end, in seconds.
 
     ``fine`` and ``too`` are the PERSON's own counts: what is fine, and what is too few, below
     it, where it prefers more, or too many, above it, where it prefers fewer. A plan delivers
     10 where the count is fine or beyond it, nothing where it is at ``too`` or beyond that,
     and in between the share of the way from ``too`` to fine, times 10. Both are None where
     the PERSONs who like it have said only that more is better, or fewer: then it weighs
-    nothing, and only breaks ties. ``of`` is a WANT that an OPTION can deliver. It is a like
-    or at 0 for each holder.
+    nothing, and only breaks ties.
+
+    Near a count, ``fine`` is the best count and ``spread`` how far either side of it is too
+    few and too many, and ``too`` is None. A plan delivers what the two WANTs that count with
+    those counts deliver, the worse of them: ``sides`` gives them. ``spread`` is None where
+    the PERSONs who like it have named only the best count: then it weighs nothing, and only
+    breaks ties. ``of`` is a WANT that an OPTION can deliver. It is a like or at 0 for each
+    holder.
     """
 
     of: str
-    more: bool
+    more: bool | None
     fine: int | None = None
     too: int | None = None
     time: bool = False
+    spread: int | None = None
+
+    @property
+    def named(self) -> bool:
+        """Whether it names its counts: what is fine and what is too few or too many, or how
+        far from the best count is too far. One that does not weighs nothing."""
+        if self.fine is None:
+            return False
+        return (self.too if self.more is not None else self.spread) is not None
+
+    @property
+    def sides(self) -> tuple[Counts, ...]:
+        """The WANTs that count in one direction whose worse this one delivers: itself, or near
+        a count, one that prefers more, of which the best count is fine and the best less
+        ``spread`` too few, and one that prefers fewer, of which the best plus ``spread`` is
+        too many. Each counts the OPTIONs that it counts. Without ``spread``, the two name no
+        counts."""
+        if self.more is not None:
+            return (self,)
+        spread = self.spread
+        if self.fine is None or spread is None:
+            return (Counts(self.of, True), Counts(self.of, False))
+        return (
+            Counts(self.of, True, self.fine, self.fine - spread),
+            Counts(self.of, False, self.fine, self.fine + spread),
+        )
 
     def delivers(self, count: int | None) -> Degree:
-        """What a plan delivers of the WANT where it counts this many OPTIONs for a holder, or
-        this many seconds in them: nothing, where it names no counts, or where nobody knows
-        how long one of them takes."""
+        """What a plan delivers of a WANT that counts in one direction where it counts this many
+        OPTIONs for a holder, or this many seconds in them: nothing, where it names no counts,
+        or where nobody knows how long one of them takes. Near a count, a plan delivers the
+        worse of what its ``sides`` deliver, each of its own count."""
+        if self.more is None:
+            raise ValueError("a WANT that counts near a count delivers what its sides deliver")
         if self.fine is None or self.too is None or count is None:
             return 0
         steps = abs(self.fine - self.too)
         gone = count - self.too if self.more else self.too - count
         return Fraction(10 * min(max(gone, 0), steps), steps)
+
+    def off(self, count: int) -> int:
+        """How far a count lies from the best count of a WANT that counts near a count: how a
+        plan breaks a tie by it."""
+        if self.fine is None:
+            raise ValueError("a WANT that counts near a count names its best count")
+        return abs(count - self.fine)
 
 
 @dataclass(frozen=True)
@@ -608,7 +651,7 @@ class Want:
         return (
             self.words is None
             and (self.spends is None or self.spends.fine is not None)
-            and (self.counts is None or self.counts.fine is not None)
+            and (self.counts is None or self.counts.named)
             and (self.starts_preferred is None or self.starts_preferred.named)
         )
 
@@ -3019,11 +3062,12 @@ def at_or_after(zone: str, moment: int, seconds: int) -> int:
     return found if found >= moment else on_its_date(zone, moment, seconds, later=1)
 
 
-def _near_a_time(where: str, problems: list[str], about: shape.About) -> StartPreferred | None:
-    """A preference for a time of day, give or take a length of time: the best time, and how
-    far from it is too far, where it names that. Both edges lie on one day. None where it is
-    refused, which is noted."""
-    near = about["starts"]
+def _near_a_time(
+    where: str, problems: list[str], of: str, near: shape.StartNear
+) -> StartPreferred | None:
+    """A preference for a time of day, give or take a length of time, about the WANT ``of``:
+    the best time, and how far from it is too far, where it names that. Both edges lie on one
+    day. None where it is refused, which is noted."""
     zone, best = near["time_zone"], _on_the_clock(near["best"])
     leeway = near.get("give_or_take")
     spread = None if leeway is None else length(leeway)
@@ -3039,7 +3083,7 @@ def _near_a_time(where: str, problems: list[str], about: shape.About) -> StartPr
             " on one day"
         )
         return None
-    return StartPreferred(about["of"], None, zone, best, spread=spread)
+    return StartPreferred(of, None, zone, best, spread=spread)
 
 
 # The last minute of a day on a clock, 23:59, as seconds after midnight.
@@ -4213,8 +4257,16 @@ def load(document: object) -> File:
                 else:
                     starts_preferred = replace(starts_preferred, fine=fine, too=too)
         about = asks.get("about")
-        if about is not None:
-            starts_preferred = _near_a_time(where, problems, about)
+        near = None if about is None else about.get("starts")
+        near_times = None if about is None else about.get("times")
+        if about is not None and near is not None:
+            starts_preferred = _near_a_time(where, problems, about["of"], near)
+        elif about is not None and near_times is not None:
+            # A best count, and how far from it is too far where it names that.
+            best, spread = near_times["best"], near_times.get("give_or_take")
+            counts = Counts(
+                about["of"], None, int(best), spread=None if spread is None else int(spread)
+            )
         spending = None if less_of is None else less_of.get("money")
         spends = None
         if less_of is not None and spending is not None:

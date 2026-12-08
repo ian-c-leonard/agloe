@@ -30,7 +30,8 @@ import { whoIsIn } from "./who.js";
  * less says who would rather spend less, on the whole TRIP or on the OPTIONs that might SATISFY
  * the WANT it names, with what is fine to spend and what is too much where it says. A WANT
  * that counts says who would rather take part in more OPTIONs that SATISFY the WANT it names,
- * or in fewer, with how many are fine and how many too few or too many. A WANT for less
+ * or in fewer, with how many are fine and how many too few or too many, or in about so
+ * many, give or take as many as it says. A WANT for less
  * time says who would rather spend less time in the OPTIONs that SATISFY the WANT it names,
  * with how much is fine and how much too much. A preference about the time of day says who
  * would rather the OPTIONs that SATISFY the WANT it names started later, or earlier, with
@@ -114,6 +115,14 @@ function holdsOf(want, name, place, called) {
     if (!want.likes.length) return `To take part in ${what}: ${free}`;
     return after(`${listed(want.likes.map(name))} would rather take part in ${what}.`);
   }
+  if (want.near_count !== null) {
+    // It counts the OPTIONs that SATISFY another WANT, and prefers a number of them near a count.
+    const { of, best, give_or_take: leeway } = want.near_count;
+    const how = leeway === null ? "" : `, give or take ${leeway}`;
+    const what = `about ${best} ${best === 1 ? "OPTION that SATISFIES" : "OPTIONs that SATISFY"} ${called(of)}${how}`;
+    if (!want.likes.length) return `To take part in ${what}: ${free}`;
+    return after(`${listed(want.likes.map(name))} would rather take part in ${what}.`);
+  }
   if (want.less_time !== null) {
     // It adds up the time in the OPTIONs that SATISFY another WANT, and prefers less of it.
     const { of, fine, too_much: tooMuch } = want.less_time;
@@ -194,7 +203,7 @@ function ofTheClock(written) {
 
 /** Whether a WANT is about the whole ITINERARY, so that no OPTION delivers it. */
 function aboutTheItinerary(want) {
-  return want.ends_at !== null || want.at_most !== null || want.at_least !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.later !== null || want.earlier !== null || want.near !== null || want.words !== null;
+  return want.ends_at !== null || want.at_most !== null || want.at_least !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.later !== null || want.earlier !== null || want.near !== null || want.near_count !== null || want.words !== null;
 }
 
 /**

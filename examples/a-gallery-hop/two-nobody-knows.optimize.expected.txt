@@ -1,0 +1,62 @@
+Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
+
+The question that could change a SCORE the most: whether Gallery on Huron Street SATISFIES seeing art at 10. The best SCORE could rise by up to 6.1.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Sam: 55
+  in all: 55
+
+What nobody has said yet could raise these SCOREs:
+  Sam, by up to 6.1, if Gallery on Huron Street or Gallery on Erie Street SATISFIES seeing art at 10
+  Sam, by up to 27.8, if exactly 1 of Gallery on Huron Street and Gallery on Erie Street SATISFIES seeing art
+  If each turns out so: Sam 88.9
+
+What this plan leaves out of what each PERSON likes and dislikes, and why: the COMPILER's answer for the TRIP with each as a must for that PERSON alone, or a must-not for a dislike. A WANT for each day is asked of each day that the plan leaves out.
+
+  Sam likes a look at the buildings: INFEASIBLE.
+    These FACTs, WANTs and DECISIONs rule out every plan by themselves. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
+      walk-time: Architecture walk starts at 2:00 pm on Saturday 15 May 2027
+      walk-length: Architecture walk takes 1 h 30 min
+      gallery-b-time: Gallery on Huron Street starts at 2:15 pm on Saturday 15 May 2027
+      every-buildings: the FILE states every OPTION that SATISFIES a look at the buildings: Architecture walk
+      buildings: a look at the buildings is a must for Sam
+      lock-huron: Sam takes part in Gallery on Huron Street
+
+The best SCORE of a plan that works, under the middle weights: 55. What nobody has said yet could raise it, in any plan that works:
+  by up to 6.1, if Gallery on Huron Street SATISFIES seeing art at 10
+  by up to 6.1, if Gallery on Erie Street SATISFIES seeing art at 10
+
+Ranked 2nd: another plan can have a higher total, by 90 at most.
+  Gallery on Huron Street: Sam
+  Gallery on Erie Street: Sam
+  SCOREs: Sam 0; in all 0
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  1:00 pm to 2:00 pm: Gallery on Superior Street, Sam
+  2:15 pm to 3:15 pm: Gallery on Huron Street, Sam
+  3:45 pm to 4:45 pm: Gallery on Erie Street, Sam
+
+The plan relies on these FACTs and DECISIONs:
+  gallery-a-time: Gallery on Superior Street starts at 1:00 pm on Saturday 15 May 2027
+  gallery-a-length: Gallery on Superior Street takes 1 h
+  gallery-a-arrival: nobody has to be at River North before Gallery on Superior Street starts
+  gallery-a-is-walk-up: nobody needs a right to take part in Gallery on Superior Street
+  gallery-b-time: Gallery on Huron Street starts at 2:15 pm on Saturday 15 May 2027
+  gallery-b-length: Gallery on Huron Street takes 1 h
+  gallery-b-arrival: nobody has to be at River North before Gallery on Huron Street starts
+  gallery-b-is-walk-up: nobody needs a right to take part in Gallery on Huron Street
+  gallery-c-time: Gallery on Erie Street starts at 3:45 pm on Saturday 15 May 2027
+  gallery-c-length: Gallery on Erie Street takes 1 h
+  gallery-c-arrival: nobody has to be at River North before Gallery on Erie Street starts
+  gallery-c-is-walk-up: nobody needs a right to take part in Gallery on Erie Street
+  gallery-a-shows-art: Gallery on Superior Street SATISFIES seeing art, 9 out of 10
+  lock-huron: Sam takes part in Gallery on Huron Street
+  lock-erie: Sam takes part in Gallery on Erie Street
+
+Ways left to deliver each WANT that somebody must have or likes:
+  seeing art: Gallery on Superior Street; perhaps Gallery on Huron Street or Gallery on Erie Street, which nobody has said about. Nobody has said that these are all.
+  a look at the buildings: Architecture walk. The FILE says that these are all (every-buildings).

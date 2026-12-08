@@ -290,6 +290,7 @@ def test_the_command_says_what_nobody_has_said_could_raise_a_score(
             "want": "cocktail",
             "options": ["rooftop"],
             "satisfies": True,
+            "exactly": None,
             "rise": "9",
         },
         {
@@ -297,6 +298,7 @@ def test_the_command_says_what_nobody_has_said_could_raise_a_score(
             "want": "noise",
             "options": ["pizzeria", "rooftop"],
             "satisfies": False,
+            "exactly": None,
             "rise": "4",
         },
     ]

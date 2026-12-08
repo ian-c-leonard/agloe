@@ -277,15 +277,30 @@ class PreferringMore(TypedDict):
     more: More
 
 
+class TimesNear(TypedDict):
+    best: int
+    give_or_take: NotRequired[int]
+
+
 class StartNear(TypedDict):
     time_zone: str
     best: Clock
     give_or_take: NotRequired[Length]
 
 
-class About(TypedDict):
+class About1(TypedDict):
     of: Id
+    times: NotRequired[TimesNear]
     starts: StartNear
+
+
+class About2(TypedDict):
+    of: Id
+    times: TimesNear
+    starts: NotRequired[StartNear]
+
+
+type About = About1 | About2
 
 
 class PreferringAbout(TypedDict):
