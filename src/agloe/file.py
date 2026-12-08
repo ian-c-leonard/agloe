@@ -278,15 +278,17 @@ class AtMost:
 class TimeOfDay:
     """What a WANT about the time of day asks: each OPTION that SATISFIES the WANT ``of``,
     and in which a PERSON for whom it is a must takes part, starts within these times of day,
-    or, with ``ends``, does not run past ``latest``.
+    and on a date from ``first`` to ``last``, or, with ``ends``, does not run past ``latest``.
 
     ``earliest`` and ``latest`` are seconds after midnight on the clocks of ``zone``, or None
     where the WANT states no such time. For a start, they are read on the date on which the
     OPTION starts, as ``on_its_date`` reads them. Where ``latest`` is earlier than
-    ``earliest``, the times run past midnight. With ``ends``, ``earliest`` is None, and an
-    OPTION keeps to ``latest`` where it is over by the first time at or after its start at
-    which the clocks show it, as ``at_or_after`` finds it, and takes less than a day. It is a
-    must or at 0 for each holder.
+    ``earliest``, the times run past midnight. ``first`` and ``last`` are the first and the
+    last date on which such an OPTION can start, on those clocks, as ``day_of`` numbers them,
+    or None where the WANT names no such date. With ``ends``, ``earliest``, ``first`` and
+    ``last`` are None, and an OPTION keeps to ``latest`` where it is over by the first time at
+    or after its start at which the clocks show it, as ``at_or_after`` finds it, and takes less
+    than a day. It is a must or at 0 for each holder.
     """
 
     of: str
@@ -294,17 +296,35 @@ class TimeOfDay:
     earliest: int | None
     latest: int | None
     ends: bool = False
+    first: int | None = None
+    last: int | None = None
 
     def keeps(self, moment: int, end: int | None = None) -> bool:
         """Whether an OPTION that starts at this time, and ends at ``end``, keeps to these
         times. With ``ends``, one that nobody knows the end of, None, does not."""
         if self.ends:
             return self.over_by(moment, end)
+        if self.first is not None or self.last is not None:
+            day = day_of(moment, self.zone)
+            if (self.first is not None and day < self.first) or (
+                self.last is not None and day > self.last
+            ):
+                return False
         after = self.earliest is None or moment >= on_its_date(self.zone, moment, self.earliest)
         before = self.latest is None or moment <= on_its_date(self.zone, moment, self.latest)
         if self.earliest is not None and self.latest is not None and self.latest < self.earliest:
             return after or before
         return after and before
+
+    def dated(self) -> tuple[int, ...]:
+        """The times that hold the dates on which an OPTION can start, where the WANT names a
+        first or a last date: the midnight a day before the first date, and the midnight two
+        days after the last, by its clocks. Each start that it allows lies after the first
+        and before the second."""
+        return (
+            *(() if self.first is None else (moment_on(self.first - 1, 0, self.zone),)),
+            *(() if self.last is None else (moment_on(self.last + 2, 0, self.zone),)),
+        )
 
     def by(self, moment: int) -> int:
         """The time by which an OPTION that starts at this time is over, for a WANT about
@@ -4214,6 +4234,18 @@ def load(document: object) -> File:
         time_of_day = None
         if timing is not None:
             zone = timing["time_zone"]
+            dates: list[int | None] = []
+            for end in ("first_day", "last_day"):
+                written = cast("dict[str, str]", timing).get(end)
+                try:
+                    dates.append(
+                        None if written is None else date.fromisoformat(written).toordinal()
+                    )
+                except ValueError:
+                    problems.append(f"{where}/itinerary/starts/{end}: {written} is not a real date")
+                    dates.append(None)
+            if dates[0] is not None and dates[1] is not None and dates[1] < dates[0]:
+                problems.append(f"{where}/itinerary/starts: the last day is before the first day")
             if is_a_time_zone(zone):
                 earliest, latest = (timing.get(end) for end in ("not_before", "not_after"))
                 time_of_day = TimeOfDay(
@@ -4222,6 +4254,8 @@ def load(document: object) -> File:
                     None if earliest is None else _on_the_clock(earliest),
                     None if latest is None else _on_the_clock(latest),
                     ends="ends" in asks,
+                    first=dates[0],
+                    last=dates[1],
                 )
             else:
                 problems.append(f"{where}: {zone} is not a time zone in the time-zone database")

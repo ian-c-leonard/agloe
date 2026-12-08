@@ -804,7 +804,7 @@
     },
     "starting": {
       "title": "Starting",
-      "description": "What a WANT about the time of day asks: each PERSON for whom it is a must takes part in no OPTION that SATISFIES the WANT `of` and starts outside these times of day, on the date on which it starts, by the clocks of `time_zone`: no earlier than `not_before` and no later than `not_after`. Where `not_after` is earlier on the clock than `not_before`, the times run past midnight: from 22:00 to 02:00 lets an OPTION start at 23:00 or at 01:00. Where the clocks skip such a time on a date, it is read with the offset that they had just before the skip, and where they show it twice, it is the first. That WANT is one of the FILE that an OPTION can deliver. Where the planners choose when such an OPTION starts, they choose a time within these. It is a must or at 0.",
+      "description": "What a WANT about the time of day asks: each PERSON for whom it is a must takes part in no OPTION that SATISFIES the WANT `of` and starts outside these times of day, on the date on which it starts, by the clocks of `time_zone`: no earlier than `not_before` and no later than `not_after`, or that starts on a date before `first_day` or after `last_day`, on those clocks. Where `not_after` is earlier on the clock than `not_before`, the times run past midnight: from 22:00 to 02:00 lets an OPTION start at 23:00 or at 01:00. \"Nara on Monday 5 April\" names that date as both the first and the last day. Where the clocks skip such a time on a date, it is read with the offset that they had just before the skip, and where they show it twice, it is the first. That WANT is one of the FILE that an OPTION can deliver. Where the planners choose when such an OPTION starts, they choose a time within these. It is a must or at 0.",
       "type": "object",
       "additionalProperties": false,
       "required": ["starts"],
@@ -814,7 +814,12 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["of", "time_zone"],
-          "anyOf": [{ "required": ["not_before"] }, { "required": ["not_after"] }],
+          "anyOf": [
+            { "required": ["not_before"] },
+            { "required": ["not_after"] },
+            { "required": ["first_day"] },
+            { "required": ["last_day"] }
+          ],
           "properties": {
             "of": { "$ref": "#/$defs/id" },
             "time_zone": {
@@ -823,7 +828,15 @@
               "minLength": 1
             },
             "not_before": { "$ref": "#/$defs/clock" },
-            "not_after": { "$ref": "#/$defs/clock" }
+            "not_after": { "$ref": "#/$defs/clock" },
+            "first_day": {
+              "description": "The first date on which such an OPTION can start, on the clocks of `time_zone`.",
+              "$ref": "#/$defs/date"
+            },
+            "last_day": {
+              "description": "The last date on which such an OPTION can start, on the clocks of `time_zone`. It is no earlier than the first day.",
+              "$ref": "#/$defs/date"
+            }
           }
         }
       }
