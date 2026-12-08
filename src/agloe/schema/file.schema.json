@@ -165,6 +165,14 @@
       "uniqueItems": true,
       "items": { "$ref": "#/$defs/id" }
     },
+    "replaced_records": {
+      "title": "ReplacedRecords",
+      "description": "The records of the same kind that this one replaces, because the thing itself changed: the tour company cancels the harbor tour and runs another, from another pier. Each stays in the FILE, and the COMPILER reads the FILE as if it had never been stated, nor any record that names it, or names a record read without it, other than among the records that it replaces. Its report names them. Where only something that a FACT states changed, such as a time or a price, a new FACT states it instead.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/id" }
+    },
     "replaced_facts": {
       "title": "ReplacedFacts",
       "description": "The FACTs that this one replaces, whatever they are about, each found out no later than it: the lodge's email restates the offer on its page. Each stays in the FILE. This FACT outranks it, and the COMPILER reads the FILE as if it had never been stated. A COMPLETE set of rights that holds names no OFFER that another replaces.",
@@ -275,6 +283,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "name": { "$ref": "#/$defs/name" },
+        "replaces": { "$ref": "#/$defs/replaced_records" },
         "persons": {
           "description": "The PERSONs who may draw on the BUDGET for what the TRIP still has to buy.",
           "type": "array",
@@ -304,7 +313,8 @@
       "required": ["id", "name"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "name": { "$ref": "#/$defs/name" }
+        "name": { "$ref": "#/$defs/name" },
+        "replaces": { "$ref": "#/$defs/replaced_records" }
       }
     },
     "capability": {
@@ -315,7 +325,8 @@
       "required": ["id", "name"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "name": { "$ref": "#/$defs/name" }
+        "name": { "$ref": "#/$defs/name" },
+        "replaces": { "$ref": "#/$defs/replaced_records" }
       }
     },
     "object": {
@@ -326,7 +337,8 @@
       "required": ["id", "name"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "name": { "$ref": "#/$defs/name" }
+        "name": { "$ref": "#/$defs/name" },
+        "replaces": { "$ref": "#/$defs/replaced_records" }
       }
     },
     "place": {
@@ -337,7 +349,8 @@
       "required": ["id", "name"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "name": { "$ref": "#/$defs/name" }
+        "name": { "$ref": "#/$defs/name" },
+        "replaces": { "$ref": "#/$defs/replaced_records" }
       }
     },
     "option_at_a_place": {
@@ -349,6 +362,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "name": { "$ref": "#/$defs/name" },
+        "replaces": { "$ref": "#/$defs/replaced_records" },
         "place": { "$ref": "#/$defs/id" }
       }
     },
@@ -361,6 +375,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "name": { "$ref": "#/$defs/name" },
+        "replaces": { "$ref": "#/$defs/replaced_records" },
         "from": { "$ref": "#/$defs/id" },
         "to": { "$ref": "#/$defs/id" }
       }
@@ -374,6 +389,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "name": { "$ref": "#/$defs/name" },
+        "replaces": { "$ref": "#/$defs/replaced_records" },
         "from": { "$ref": "#/$defs/id" },
         "to": { "$ref": "#/$defs/id" }
       }
@@ -387,6 +403,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "name": { "$ref": "#/$defs/name" },
+        "replaces": { "$ref": "#/$defs/replaced_records" },
         "between": {
           "type": "array",
           "minItems": 2,

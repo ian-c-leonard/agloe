@@ -2,13 +2,15 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-08
-- **Decided by:** Ian Leonard, that any record of a FILE can name the earlier records it replaces: the newer one stands, and the older stays in the FILE and is shown as set aside. One rule for every kind of record. What it means for a FACT and for a DECISION was settled by Claude, under his rule that such a detail is settled by what a person needs to be able to say in a FILE. He can still overrule it.
+- **Decided by:** Ian Leonard, that any record of a FILE can name the earlier records it replaces: the newer one stands, and the older stays in the FILE and is shown as set aside. One rule for every kind of record. What it means for a FACT and for a DECISION was settled by Claude, under his rule that such a detail is settled by what a person needs to be able to say in a FILE, and what it means for the other records, that nothing carries over from the one replaced, was settled for him in the same way. He can still overrule either.
 
 ## Context
 
 A WANT can name the WANTs it replaces ([decision 0025](0025-a-changed-want-names-the-one-it-replaces.md)). A FACT found out later outranks one about the same thing, such as a new time for the ferry. But an OFFER and a BOOKING are each about themselves: two OFFERs for one OPTION are two OFFERs. So when the lodge's email restates the offer on its page at a new price, a FILE that adds the email keeps both, and a plan can still buy at the old price.
 
 A DECISION can be undone. A traveler who changes a LOCK or a cap needs two records for it, one that undoes the old DECISION and a new one, and nothing in the FILE says that the new one took the old one's place.
+
+A PERSON, a PLACE, an OPTION, a WAY, a BUDGET, a CAPABILITY or an OBJECT is stated once, with no time. When the tour company cancels the harbor tour and runs another from another pier, a FILE can add the new OPTION, but the old one stays an OPTION that a plan can choose, with its LOCK and its BOOKING.
 
 ## Options considered
 
@@ -20,7 +22,7 @@ What similar formats do: Dublin Core relates a resource to the one it replaces w
 
 ## Decision
 
-Option 1, with the same `replaces` as a WANT, for FACTs and for DECISIONs.
+Option 1, with the same `replaces` as a WANT, for FACTs, for DECISIONs and for every other record.
 
 ```json
 {
@@ -50,8 +52,17 @@ Option 1, with the same `replaces` as a WANT, for FACTs and for DECISIONs.
 }
 ```
 
+- **A PERSON, PLACE, OPTION, WAY, BUDGET, CAPABILITY or OBJECT** names records of its own kind that it replaces, because the thing itself changed. Nothing carries over: the FILE is read as if the old one had never been stated, nor any record that names it, or names a record read without it. The FACTs about the old tour, its LOCK and an OPTION at the old pier are read without it, and the report lists each under the record replaced. The other way, carrying each record over to the new one, would say on the travelers' behalf that the old tour's time, ticket and LOCK hold for the new tour. A record that names one read without only among those it replaces is read as if it did not name it.
+
+```json
+{"id": "history-tour", "name": "River history tour", "place": "dock", "replaces": ["boat-tour"]}
+```
+
+Where only something that a FACT states changed, such as a time or a price, a new FACT states it, and the record it is about stays.
+
 ## Consequences
 
 - An agent records a restated OFFER or BOOKING by adding a FACT that names the one it replaces, and a changed DECISION by adding one that names the one it replaces. An undoing is for a DECISION that nothing takes the place of.
 - The report lists a replaced DECISION with the DECISIONs that are undone, and says "replaces it". As JSON, each entry of `undone` says whether the DECISION that undoes it `replaces` it.
 - The report as JSON lists a replaced FACT under `outranked`, with the FACT that replaces it under `by`. In words, its line says "replaces it".
+- The report lists each other record that another replaces, with the records read without it. As JSON, the list is `replaced_records`.

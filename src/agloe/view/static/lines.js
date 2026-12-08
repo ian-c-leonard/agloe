@@ -176,6 +176,9 @@ const IN_WORDS = "WANTs in words only, which nothing checks. Whoever holds one j
 /** The line above the WANTs that another replaces. */
 const REPLACED = /^WANTs that another replaces\. This report reads the FILE without them, and without what is about them alone \((?:times in .+, each with its offset from UTC|each time with its time zone and its offset from UTC)\):$/;
 
+/** The line above the PERSONs, PLACEs, OPTIONs and other records that another replaces. */
+const REPLACED_RECORDS = /^PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another replaces\. This report reads the FILE without them, and without what names them \((?:times in .+, each with its offset from UTC|each time with its time zone and its offset from UTC)\):$/;
+
 /** The line above the FACTs that count a time from a moment that nobody knows yet. */
 const UNTIMED = /^FACTs that count a time from a moment that nobody knows yet\. This report reads the FILE without them:$/;
 
@@ -201,11 +204,12 @@ const listFrom = (texts, end, heading) => {
 /**
  * Where the lists start that come after everything about plans: the FACTs that count a time
  * from a moment that nobody knows yet, the DECISIONs about when the TRIP starts or ends whose
- * time nobody knows yet, the WANTs that another replaces, the DEGREEs OF WANT and the FACTs that
- * are outranked, and the DECISIONs that are undone, in that order, each where the report has
- * it. Where it has none of them, how many lines there are.
+ * time nobody knows yet, the PERSONs, PLACEs, OPTIONs and other records that another replaces,
+ * the WANTs that another replaces, the DEGREEs OF WANT and the FACTs that are outranked, and the
+ * DECISIONs that are undone, in that order, each where the report has it. Where it has none of
+ * them, how many lines there are.
  */
-const apartFrom = (texts) => [OUTRANKED, RESTATED, REPLACED, TRIP_NOT_KNOWN, UNTIMED].reduce((end, heading) => listFrom(texts, end, heading), undoneFrom(texts));
+const apartFrom = (texts) => [OUTRANKED, RESTATED, REPLACED, REPLACED_RECORDS, TRIP_NOT_KNOWN, UNTIMED].reduce((end, heading) => listFrom(texts, end, heading), undoneFrom(texts));
 
 /**
  * How the heading over each list of the ways left reads, in the order in which a report gives
