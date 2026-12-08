@@ -1,0 +1,67 @@
+FEASIBLE: this trip works.
+
+Friday 14 May 2027 (times in America/Chicago)
+  8:00 am to 8:45 am: Breakfast, Alex
+  8:45 am to 8:55 am: the walk between the hotel and the Art Institute, from the hotel to the Art Institute, Alex
+  10:00 am to 12:00 pm: Museum visit, Alex
+  12:00 pm to 12:05 pm: the walk between the Art Institute and Millennium Park, from the Art Institute to Millennium Park, Alex
+  12:30 pm to 1:30 pm: Lunch in the park, Alex
+  1:30 pm to 1:50 pm: the walk between Millennium Park and the Riverwalk dock, from Millennium Park to the Riverwalk dock, Alex
+  3:00 pm to 4:30 pm: River history tour, Alex
+  4:30 pm to 4:45 pm: the walk between the Riverwalk dock and River North, from the Riverwalk dock to River North, Alex
+  7:00 pm to 8:30 pm: Dinner, Alex
+
+The plan relies on these FACTs and DECISIONs:
+  breakfast-time: Breakfast starts at 8:00 am on Friday 14 May 2027
+  breakfast-length: Breakfast takes 45 min
+  breakfast-is-walk-up: nobody needs a right to take part in Breakfast
+  museum-time: Museum visit starts at 10:00 am on Friday 14 May 2027
+  museum-length: Museum visit takes 2 h
+  museum-entry: nobody has to be at the Art Institute before Museum visit starts
+  museum-needs-a-ticket: people need a right to take part in Museum visit
+  museum-ticket: a BOOKING for Museum visit covers Alex
+  lunch-time: Lunch in the park starts at 12:30 pm on Friday 14 May 2027
+  lunch-length: Lunch in the park takes 1 h
+  lunch-table: nobody has to be at Millennium Park before Lunch in the park starts
+  lunch-is-walk-up: nobody needs a right to take part in Lunch in the park
+  dinner-time: Dinner starts at 7:00 pm on Friday 14 May 2027
+  dinner-length: Dinner takes 1 h 30 min
+  dinner-table: nobody has to be at River North before Dinner starts
+  dinner-is-walk-up: nobody needs a right to take part in Dinner
+  walk-to-museum-length: the walk between the hotel and the Art Institute takes 10 min
+  walk-to-park-length: the walk between the Art Institute and Millennium Park takes 5 min
+  walk-to-dock-length: the walk between Millennium Park and the Riverwalk dock takes 20 min
+  walk-to-dinner-length: the walk between the Riverwalk dock and River North takes 15 min
+  history-time: River history tour starts at 3:00 pm on Friday 14 May 2027
+  history-length: River history tour takes 1 h 30 min
+  history-boarding: people must be at the Riverwalk dock 15 min before River history tour starts
+  history-needs-a-ticket: people need a right to take part in River history tour
+  history-ticket: a BOOKING for River history tour covers Alex
+  lock-breakfast: Alex takes part in Breakfast
+  lock-museum: Alex takes part in Museum visit
+  lock-lunch: Alex takes part in Lunch in the park
+  lock-dinner: Alex takes part in Dinner
+  lock-history-tour: Alex takes part in River history tour
+
+Ways left to travel straight from one PLACE to another:
+  From the hotel to the Art Institute: the WAY "the walk between the hotel and the Art Institute". Nobody has said that these are all.
+  From the Art Institute to the hotel: the WAY "the walk between the hotel and the Art Institute". Nobody has said that these are all.
+  From the Art Institute to Millennium Park: the WAY "the walk between the Art Institute and Millennium Park". Nobody has said that these are all.
+  From Millennium Park to the Art Institute: the WAY "the walk between the Art Institute and Millennium Park". Nobody has said that these are all.
+  From Millennium Park to the Riverwalk dock: the WAY "the walk between Millennium Park and the Riverwalk dock". Nobody has said that these are all.
+  From the Riverwalk dock to Millennium Park: the WAY "the walk between Millennium Park and the Riverwalk dock". Nobody has said that these are all.
+  From the Riverwalk dock to River North: the WAY "the walk between the Riverwalk dock and River North". Nobody has said that these are all.
+  From River North to the Riverwalk dock: the WAY "the walk between the Riverwalk dock and River North". Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.
+  River history tour: 0 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.
+
+PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another replaces. This report reads the FILE without them, and without what names them (times in America/Chicago, each with its offset from UTC):
+  boat-tour, the OPTION Architecture boat tour: history-tour, River history tour, replaces it.
+    boat-time, found out at 9:12 am (UTC-5) on Thursday 6 May 2027: Architecture boat tour starts at 3:00 pm (UTC-5) on Friday 14 May 2027.
+    boat-length, found out at 9:13 am (UTC-5) on Thursday 6 May 2027: Architecture boat tour takes 1 h 30 min.
+    boat-boarding, found out at 9:14 am (UTC-5) on Thursday 6 May 2027: people must be at the Riverwalk dock 15 min before Architecture boat tour starts.
+    tour-needs-a-ticket, found out at 9:15 am (UTC-5) on Thursday 6 May 2027: people need a right to take part in Architecture boat tour.
+    tour-ticket, found out at 9:16 am (UTC-5) on Thursday 6 May 2027: a BOOKING for Architecture boat tour covers Alex.
+    lock-boat-tour, made by Alex at 8:20 am (UTC-5) on Friday 7 May 2027: Alex takes part in Architecture boat tour.

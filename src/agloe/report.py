@@ -188,6 +188,18 @@ def as_json(file: File, report: Report) -> dict[str, object]:
     if report.variants:
         # The report on each VARIANT, in the order asked, after everything about the TRIP.
         out["variants"] = [_variant_as_json(file, each) for each in report.variants]
+    if file.replaced_records:
+        # The PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another
+        # replaces, in the order of the FILE's lists, each with the records read without it.
+        out["replaced_records"] = [
+            {
+                "record": each.record,
+                "kind": each.kind,
+                "by": list(each.by),
+                "with": list(each.records),
+            }
+            for each in file.replaced_records
+        ]
     if file.replaced:
         # The WANTs that the report reads the FILE without, in the FILE's order, each with the
         # WANTs that replace it and the FACTs and WANTs about it alone.
@@ -1338,6 +1350,7 @@ def as_text(file: File, report: Report) -> str:
     lines += _variants_in_words(file, report)
     lines += _untimed_in_words(file, clock)
     lines += _trip_not_known_in_words(file, clock)
+    lines += _replaced_records_in_words(file, clock)
     lines += _replaced_in_words(file, clock)
     lines += _restated_in_words(file, clock)
     lines += _outranked_in_words(file, clock)
@@ -1822,6 +1835,71 @@ def _variants_in_words(file: File, report: Report) -> list[str]:
             "",
             *as_text(supposing, supposed.report).removesuffix("\n").split("\n"),
         ]
+    return lines
+
+
+def _replaced_records_in_words(file: File, clock: Clock) -> list[str]:
+    """The PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another
+    replaces, each with the records read without it, after the DECISIONs about when the TRIP
+    starts or ends whose time nobody knows yet and before the WANTs that another replaces.
+
+    Each has a line: its id, its kind and its name, then each record that replaces it, with its
+    name. Under it, set in further, comes a line for each record read without it: a record of
+    those kinds with its kind and its name, a WANT with who stated it and when, a FACT with when
+    it was found out and a DECISION with who made it and when, each with what it said. A FILE
+    with no such record gets nothing.
+
+    The times of these records are no times of the report. So these lines have a clock of their
+    own, which gives each time with its offset from UTC, and the heading names the time zone.
+    """
+    whole = file.as_written
+    if not file.replaced_records or whole is None:
+        return []
+    heading = (
+        "PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another replaces."
+        " This report reads the FILE without them, and without what names them"
+    )
+    lines = ["", f"{heading}{_own_times(clock)}:"]
+    own = replace(clock, offsets=True)
+    kinds = {
+        "PERSON": whole.persons,
+        "PLACE": whole.places,
+        "BUDGET": whole.budgets,
+        "CAPABILITY": whole.capabilities,
+        "OBJECT": whole.objects,
+        "OPTION": whole.options,
+        "WAY": whole.ways,
+    }
+    named = {each.id: (kind, each.name) for kind, records in kinds.items() for each in records}
+    stated = {each.want: each for each in whole.stated}
+    found = {each.fact: each.at for each in whole.found}
+    made = {each.decision: each for each in whole.made}
+
+    def said(record: str) -> str:
+        """A record read without, with who said it and when, and what it said."""
+        if record in named:
+            kind, name = named[record]
+            return f"{record}, the {kind} {name}."
+        words = _record(whole, own, record)
+        if record in stated:
+            by = stated[record]
+            return (
+                f"{record}, stated by {_people(whole, (by.by,))} at {own.moment(by.at)}: {words}."
+            )
+        if record in found:
+            return f"{record}, found out at {own.moment(found[record])}: {words}."
+        by = made[record]
+        return f"{record}, made by {_people(whole, (by.by,))} at {own.moment(by.at)}: {words}."
+
+    for each in file.replaced_records:
+        kind, name = named[each.record]
+        replacing = [f"{id}, {named[id][1]}" for id in each.by]
+        if len(replacing) == 1:
+            replacers = f"{replacing[0]}, replaces it"
+        else:
+            replacers = f"{', '.join(replacing[:-1])}, and {replacing[-1]}, replace it"
+        lines.append(f"  {each.record}, the {kind} {name}: {replacers}.")
+        lines += [f"    {said(record)}" for record in each.records]
     return lines
 
 

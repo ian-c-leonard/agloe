@@ -23,6 +23,9 @@ class Source(TypedDict):
 type ReplacedDecisions = list[Id]
 
 
+type ReplacedRecords = list[Id]
+
+
 type ReplacedFacts = list[Id]
 
 
@@ -89,6 +92,7 @@ type Payment = Payment1 | Payment2
 class Budget(TypedDict):
     id: Id
     name: Name
+    replaces: NotRequired[ReplacedRecords]
     persons: list[Id]
     objects: NotRequired[list[Id]]
     currencies: list[Currency]
@@ -97,26 +101,31 @@ class Budget(TypedDict):
 class Person(TypedDict):
     id: Id
     name: Name
+    replaces: NotRequired[ReplacedRecords]
 
 
 class Capability(TypedDict):
     id: Id
     name: Name
+    replaces: NotRequired[ReplacedRecords]
 
 
 class Object(TypedDict):
     id: Id
     name: Name
+    replaces: NotRequired[ReplacedRecords]
 
 
 class Place(TypedDict):
     id: Id
     name: Name
+    replaces: NotRequired[ReplacedRecords]
 
 
 class OptionAtAPlace(TypedDict):
     id: Id
     name: Name
+    replaces: NotRequired[ReplacedRecords]
     place: Id
 
 
@@ -125,6 +134,7 @@ OptionBetweenPlaces = TypedDict(
     {
         "id": Id,
         "name": Name,
+        "replaces": NotRequired[ReplacedRecords],
         "from": Id,
         "to": Id,
     },
@@ -136,6 +146,7 @@ WayOneWay = TypedDict(
     {
         "id": Id,
         "name": Name,
+        "replaces": NotRequired[ReplacedRecords],
         "from": Id,
         "to": Id,
     },
@@ -145,6 +156,7 @@ WayOneWay = TypedDict(
 class WayBothWays(TypedDict):
     id: Id
     name: Name
+    replaces: NotRequired[ReplacedRecords]
     between: list[Id]
 
 

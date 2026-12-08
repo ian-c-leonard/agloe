@@ -1448,6 +1448,19 @@ class Replaced:
 
 
 @dataclass(frozen=True)
+class ReplacedRecord:
+    """A PERSON, PLACE, OPTION, WAY, BUDGET, CAPABILITY or OBJECT that another of its kind
+    replaces: its id, its kind as the FILE names its list of them in the singular, the ids of
+    the records that replace it, and the ids of the records read without it that come under it,
+    in the order of the report. All of them stay in the FILE."""
+
+    record: str
+    kind: str
+    by: tuple[str, ...]
+    records: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Restated:
     """An entry of a WANT's holders that an entry stated later for the same PERSON outranks,
     with the entry that holds. Both stay in the FILE."""
@@ -1668,6 +1681,14 @@ class File:
     # the clocks on which its times are shown. A time at which a record was made, found out or
     # stated is none of these.
     stated_in: Mapping[str, str] = field(default_factory=dict[str, str])
+    # Each PERSON, PLACE, OPTION, WAY, BUDGET, CAPABILITY and OBJECT that another of its kind
+    # replaces, with the records read without it: those that name it, or name a record read
+    # without it. A FILE is read as if none of them had been stated, so every other field
+    # leaves them out but ``ids``.
+    replaced_records: tuple[ReplacedRecord, ...] = ()
+    # The FILE read with every record, where some are read without: the words of those come
+    # from it. None where it is read with every record.
+    as_written: File | None = None
 
     def zones_of(self, option: str) -> tuple[str | None, str | None]:
         """The clocks on which this OPTION starts and ends: the time zone of the FACT about its
@@ -2645,6 +2666,18 @@ FIRST_TIME = -62_135_596_800
 # The id of the FACT that gives the time now to a FILE read as it is in a stretch of time
 # between two expiries. No record of a FILE can have it, and no report names it.
 STRETCH = "(the time now)"
+
+
+# What the format calls a record of each list of a FILE whose records can replace their own kind.
+_KINDS = {
+    "persons": "PERSON",
+    "places": "PLACE",
+    "budgets": "BUDGET",
+    "capabilities": "CAPABILITY",
+    "objects": "OBJECT",
+    "options": "OPTION",
+    "ways": "WAY",
+}
 
 
 def instant(text: str) -> int:
@@ -3996,6 +4029,48 @@ def load(document: object) -> File:
             problems.append(f"{where}: a WAY needs two different PLACEs")
         ways.append(Way(way["id"], way["name"], origin, destination, "between" in way))
     way_ids = {way.id for way in ways}
+    # A PERSON, a PLACE, an OPTION, a WAY, a BUDGET, a CAPABILITY or an OBJECT can name the
+    # records of its own kind that it replaces: the thing itself changed. What the FILE is read
+    # without is worked out once every record is checked.
+    entity_lists: tuple[tuple[str, Sequence[Mapping[str, Any]], set[str]], ...] = (
+        ("persons", raw["persons"], person_ids),
+        ("places", raw["places"], place_ids),
+        ("budgets", raw.get("budgets", []), budget_ids),
+        ("capabilities", raw.get("capabilities", []), capability_ids),
+        ("objects", raw.get("objects", []), object_ids),
+        ("options", raw["options"], option_ids),
+        ("ways", raw["ways"], way_ids),
+    )
+    records_replaced: dict[str, list[str]] = {}  # the ids of the records that replace each
+    replacing_records: dict[str, list[str]] = {}  # the ids of the records that each replaces
+    for kind, records, ids in entity_lists:
+        named = _KINDS[kind]
+        article = "an" if named[0] in "AEIOU" else "a"
+        for index, record in enumerate(records):
+            where = f"/{kind}/{index}"
+            for target in record.get("replaces", ()):
+                if target == record["id"]:
+                    problems.append(f"{where}: {article} {named} does not replace itself")
+                elif known(where, target, named, ids):
+                    records_replaced.setdefault(target, []).append(record["id"])
+                    replacing_records.setdefault(record["id"], []).append(target)
+    # A record that replaces one that replaces it, in the end, leaves none of them standing.
+    for kind, records, _ in entity_lists:
+        for index, record in enumerate(records):
+            seen_records: set[str] = set()
+            ahead = list(replacing_records.get(record["id"], ()))
+            while ahead:
+                each = ahead.pop()
+                if each == record["id"]:
+                    named = _KINDS[kind]
+                    article = "an" if named[0] in "AEIOU" else "a"
+                    problems.append(
+                        f"/{kind}/{index}: {each} replaces {article} {named} that replaces it"
+                    )
+                    break
+                if each not in seen_records:
+                    seen_records.add(each)
+                    ahead += replacing_records.get(each, ())
 
     wants: list[Want] = []
     # Where each WANT for each day is, and whether it names its first day and its last day.
@@ -5180,7 +5255,7 @@ def load(document: object) -> File:
     if problems:
         raise FileError(problems)
     zone = next(iter([*zones, *clocks]), "UTC")
-    return File(
+    whole = File(
         persons,
         places,
         tuple(options),
@@ -5219,6 +5294,112 @@ def load(document: object) -> File:
             if f"/{kind}/{index}" in stated_in
         },
     )
+    if not records_replaced:
+        return whole
+    return _read_without(raw, records_replaced, whole, validator, schema)
+
+
+def _read_without(
+    raw: shape.File,
+    replaced_by: Mapping[str, Sequence[str]],
+    whole: File,
+    validator: _Validator,
+    schema: Mapping[str, Any],
+) -> File:
+    """The FILE read without the records that another of their kind replaces, nor any record
+    that names one of them, or names a record read without them, other than among the records
+    it replaces. ``replaced_by`` gives the ids of the records that replace each, and ``whole``
+    is the FILE read with every record."""
+    shapes = cast("Mapping[str, object]", schema["$defs"])
+    lists = cast("Mapping[str, Mapping[str, object]]", schema["properties"])
+    document = cast("Mapping[str, Sequence[Mapping[str, Any]]]", raw)
+    order = [(kind, record) for kind in lists for record in document.get(kind, ())]
+    names = {
+        record["id"]: set(_ids_named(record, lists[kind]["items"], shapes, validator))
+        - {record["id"]}
+        for kind, record in order
+    }
+    # The records that each record read without comes back to, through what it names.
+    back: dict[str, set[str]] = {each: {each} for each in replaced_by}
+    grew = True
+    while grew:
+        grew = False
+        for _, record in order:
+            found = set[str]().union(*(back[each] for each in names[record["id"]] if each in back))
+            if found - back.get(record["id"], set()):
+                back[record["id"]] = back.get(record["id"], set()) | found
+                grew = True
+    place = {record["id"]: number for number, (_, record) in enumerate(order)}
+    kept: dict[str, object] = {}
+    for kind in lists:
+        if kind not in document:
+            continue
+        records: list[Mapping[str, Any]] = []
+        for record in document[kind]:
+            if record["id"] in back:
+                continue
+            said = dict(record)
+            if "replaces" in said:
+                said["replaces"] = [each for each in said["replaces"] if each not in back]
+                if not said["replaces"]:
+                    del said["replaces"]
+                    # A DECISION that replaces only records read without it replaces nothing.
+                    if kind == "decisions" and "undoes" not in said:
+                        said.pop("why", None)
+            records.append(said)
+        kept[kind] = records
+    read = load(kept)
+    replaced = [
+        ReplacedRecord(
+            record["id"],
+            kind.removesuffix("s") if kind != "capabilities" else "capability",
+            tuple(replaced_by[record["id"]]),
+            tuple(
+                each["id"]
+                for _, each in order
+                if each["id"] not in replaced_by
+                and each["id"] in back
+                and min(back[each["id"]], key=place.__getitem__) == record["id"]
+            ),
+        )
+        for kind, record in order
+        if record["id"] in replaced_by
+    ]
+    return replace(read, ids=whole.ids, replaced_records=tuple(replaced), as_written=whole)
+
+
+def _ids_named(
+    value: object, shape: object, shapes: Mapping[str, object], validator: _Validator
+) -> Iterator[str]:
+    """Each id that a value of the FILE names where its shape asks for one, other than the ids
+    of the records that it replaces. ``shapes`` are the shapes that the schema names."""
+    if not isinstance(shape, dict):
+        return
+    said = cast("dict[str, object]", shape)
+    named = said.get("$ref")
+    if isinstance(named, str):
+        if named == "#/$defs/id":
+            if isinstance(value, str):
+                yield value
+        else:
+            yield from _ids_named(value, shapes[named.removeprefix("#/$defs/")], shapes, validator)
+    for key in ("oneOf", "anyOf"):
+        for each in cast("list[object]", said.get(key, [])):
+            if next(iter(validator.descend(value, each)), None) is None:
+                yield from _ids_named(value, each, shapes, validator)
+                break
+    for each in cast("list[object]", said.get("allOf", [])):
+        yield from _ids_named(value, each, shapes, validator)
+    if "if" in said and next(iter(validator.descend(value, said["if"])), None) is None:
+        yield from _ids_named(value, said.get("then"), shapes, validator)
+    if isinstance(value, dict):
+        fields = cast("dict[str, object]", said.get("properties", {}))
+        for key, each in cast("dict[str, object]", value).items():
+            if key not in {"id", "replaces"} and key in fields:
+                yield from _ids_named(each, fields[key], shapes, validator)
+    if isinstance(value, list) and "items" in said:
+        for each in cast("list[object]", value):
+            yield from _ids_named(each, said["items"], shapes, validator)
 
 
 def _unwritable_characters(value: object, where: str) -> list[str]:
