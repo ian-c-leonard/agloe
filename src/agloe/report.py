@@ -705,17 +705,24 @@ def _starting(file: File, preferred: StartPreferred) -> str:
     """What a preference about the time of day prefers, in words: OPTIONs that SATISFY dinner
     starting later, where 6:00 pm is too early and 7:30 pm is fine, by the clocks of
     America/Chicago. With no times: OPTIONs that SATISFY dinner starting later, by the clocks
-    of America/Chicago."""
+    of America/Chicago. Near a time: OPTIONs that SATISFY dinner starting near 7:30 pm, give or
+    take 1 h, by the clocks of America/Chicago."""
+    clocks = f"by the clocks of {preferred.zone}"
+    if preferred.later is None and preferred.fine is not None:
+        what = f"OPTIONs that SATISFY {_want(file, preferred.of)} starting near"
+        what = f"{what} {of_the_clock(preferred.fine)}"
+        if preferred.spread is None:
+            return f"{what}, {clocks}"
+        return f"{what}, give or take {_span(preferred.spread)}, {clocks}"
     which = "later" if preferred.later else "earlier"
     what = f"OPTIONs that SATISFY {_want(file, preferred.of)} starting {which}"
-    clocks = f"by the clocks of {preferred.zone}"
     if preferred.fine is None or preferred.too is None:
         return f"{what}, {clocks}"
-    fine = f"{_of_the_clock(preferred.fine)} is fine"
+    fine = f"{of_the_clock(preferred.fine)} is fine"
     if preferred.later:
-        first, then = f"{_of_the_clock(preferred.too)} is too early", fine
+        first, then = f"{of_the_clock(preferred.too)} is too early", fine
     else:
-        first, then = fine, f"{_of_the_clock(preferred.too)} is too late"
+        first, then = fine, f"{of_the_clock(preferred.too)} is too late"
     return f"{what}, where {first} and {then}, {clocks}"
 
 
@@ -725,10 +732,10 @@ def _times_of_day(file: File, starts: TimeOfDay) -> str:
     OPTION is over: no OPTION that SATISFIES a show and runs past 10:30 pm."""
     want = _want(file, starts.of)
     if starts.ends and starts.latest is not None:
-        by = _of_the_clock(starts.latest)
+        by = of_the_clock(starts.latest)
         return f"no OPTION that SATISFIES {want} and runs past {by}, by the clocks of {starts.zone}"
     earliest, latest = (
-        None if seconds is None else _of_the_clock(seconds)
+        None if seconds is None else of_the_clock(seconds)
         for seconds in (starts.earliest, starts.latest)
     )
     if earliest is None:
@@ -746,7 +753,7 @@ def _times_of_day(file: File, starts: TimeOfDay) -> str:
     return f"no OPTION that SATISFIES {want} and starts {outside}, by the clocks of {starts.zone}"
 
 
-def _of_the_clock(seconds: int) -> str:
+def of_the_clock(seconds: int) -> str:
     """A time of day, as seconds after midnight, as the report writes it: 7:00 pm."""
     hours, minutes = divmod(seconds // 60, 60)
     return f"{hours % 12 or 12}:{minutes:02d} {'am' if hours < 12 else 'pm'}"

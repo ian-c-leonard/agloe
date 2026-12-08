@@ -37,3 +37,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0031](0031-a-rate-between-two-currencies-is-a-fact.md) | A rate between two currencies is a FACT | Accepted |
 | [0032](0032-a-want-can-prefer-less-time.md) | A WANT can prefer less time | Accepted |
 | [0033](0033-a-want-can-prefer-a-time-of-day.md) | A WANT can prefer a time of day | Accepted |
+| [0034](0034-a-preference-can-name-an-amount-give-or-take.md) | A preference can name an amount, give or take | Accepted |

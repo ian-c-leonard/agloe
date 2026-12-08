@@ -418,7 +418,7 @@ class Counts:
 class StartPreferred:
     """What a preference about the time of day asks: for each holder, that each OPTION that
     SATISFIES the WANT ``of`` and in which they take part starts later, where ``later``, or
-    earlier, on the clocks of ``zone``.
+    earlier, where not, or near a time of day, where it is None, on the clocks of ``zone``.
 
     ``fine`` and ``too`` are the PERSON's own times of day, as seconds after midnight: what is
     fine, and what is too early, before it, where it prefers later, or too late, after it,
@@ -426,26 +426,58 @@ class StartPreferred:
     beyond that, and in between the share of the way from ``too`` to fine, times 10, each
     read on the date on which the OPTION starts, as ``on_its_date`` reads it. Both are None
     where the PERSONs who like it have said only that later is better, or earlier: then it
-    weighs nothing, and only breaks ties. ``of`` is a WANT that an OPTION can deliver. It is a
-    like or at 0 for each holder.
+    weighs nothing, and only breaks ties.
+
+    Near a time of day, ``fine`` is the best time and ``spread`` how far either side of it, in
+    seconds, is too early and too late, and ``too`` is None. A start delivers what the two
+    preferences with those times deliver, the worse of them. ``spread`` is None where the
+    PERSONs who like it have named only the best time: then it weighs nothing, and only
+    breaks ties. ``of`` is a WANT that an OPTION can deliver. It is a like or at 0 for each
+    holder.
     """
 
     of: str
-    later: bool
+    later: bool | None
     zone: str
     fine: int | None = None
     too: int | None = None
+    spread: int | None = None
+
+    @property
+    def named(self) -> bool:
+        """Whether it names its times: what is fine and what is too early or too late, or how
+        far from the best time is too far. One that does not weighs nothing."""
+        if self.fine is None:
+            return False
+        return (self.too if self.later is not None else self.spread) is not None
 
     def delivers(self, start: int | None) -> Degree:
         """What an OPTION that starts at this moment delivers of the WANT: nothing where it
         names no times, or where nobody knows when the OPTION starts."""
-        if self.fine is None or self.too is None or start is None:
+        if self.fine is None or start is None or not self.named:
             return 0
-        fine = on_its_date(self.zone, start, self.fine)
-        too = on_its_date(self.zone, start, self.too)
-        gone = start - too if self.later else too - start
+        if self.later is None and self.spread is not None:
+            early = self._toward(start, True, self.fine, self.fine - self.spread)
+            late = self._toward(start, False, self.fine, self.fine + self.spread)
+            return min(early, late)
+        if self.too is None or self.later is None:
+            return 0
+        return self._toward(start, self.later, self.fine, self.too)
+
+    def _toward(self, start: int, later: bool, fine: int, too: int) -> Degree:
+        """What a start delivers of a preference for later, or earlier, with these times."""
+        fine = on_its_date(self.zone, start, fine)
+        too = on_its_date(self.zone, start, too)
+        gone = start - too if later else too - start
         steps = abs(fine - too)
         return Fraction(10 * min(max(gone, 0), steps), steps)
+
+    def off(self, start: int) -> int:
+        """How far a start lies from the best time of a preference for a time of day, on the
+        date on which it starts, in seconds: how a plan breaks a tie by it."""
+        if self.fine is None:
+            raise ValueError("a preference for a time of day names its best time")
+        return abs(start - on_its_date(self.zone, start, self.fine))
 
 
 def _counts(
@@ -558,7 +590,7 @@ class Want:
             self.words is None
             and (self.spends is None or self.spends.fine is not None)
             and (self.counts is None or self.counts.fine is not None)
-            and (self.starts_preferred is None or self.starts_preferred.fine is not None)
+            and (self.starts_preferred is None or self.starts_preferred.named)
         )
 
     def sharing(self) -> tuple[frozenset[frozenset[str]], frozenset[frozenset[str]]]:
@@ -2877,6 +2909,33 @@ def at_or_after(zone: str, moment: int, seconds: int) -> int:
     return found if found >= moment else on_its_date(zone, moment, seconds, later=1)
 
 
+def _near_a_time(where: str, problems: list[str], about: shape.About) -> StartPreferred | None:
+    """A preference for a time of day, give or take a length of time: the best time, and how
+    far from it is too far, where it names that. Both edges lie on one day. None where it is
+    refused, which is noted."""
+    near = about["starts"]
+    zone, best = near["time_zone"], _on_the_clock(near["best"])
+    leeway = near.get("give_or_take")
+    spread = None if leeway is None else length(leeway)
+    if not is_a_time_zone(zone):
+        problems.append(f"{where}: {zone} is not a time zone in the time-zone database")
+        return None
+    if spread is not None and spread <= 0:
+        problems.append(f"{where}: the time give or take is no time at all")
+        return None
+    if spread is not None and not 0 <= best - spread <= best + spread <= _LAST_MINUTE:
+        problems.append(
+            f"{where}: {near['best']} give or take {leeway} runs past midnight: both edges lie"
+            " on one day"
+        )
+        return None
+    return StartPreferred(about["of"], None, zone, best, spread=spread)
+
+
+# The last minute of a day on a clock, 23:59, as seconds after midnight.
+_LAST_MINUTE = 23 * 3600 + 59 * 60
+
+
 def _on_the_clock(text: str) -> int:
     """A time of day on a clock, such as 15:00, as seconds after midnight."""
     hours, minutes = text.split(":")
@@ -3994,6 +4053,9 @@ def load(document: object) -> File:
                     starts_preferred = None
                 else:
                     starts_preferred = replace(starts_preferred, fine=fine, too=too)
+        about = asks.get("about")
+        if about is not None:
+            starts_preferred = _near_a_time(where, problems, about)
         spending = None if less_of is None else less_of.get("money")
         spends = None
         if less_of is not None and spending is not None:

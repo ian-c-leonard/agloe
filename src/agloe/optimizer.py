@@ -1598,14 +1598,15 @@ def tie_starts(file: File, who: Who, starts: Starts = ()) -> list[tuple[int, int
 
     The plan whose worst start that it counts for them is later comes first where it prefers
     later, and the one whose worst is earlier where it prefers earlier, each by the time of day
-    on the clocks of the preference. A plan in which they take part in no OPTION that it
-    counts asks nothing of it, and comes before each start. A start that nobody knows comes
-    after each.
+    on the clocks of the preference. Where it prefers a time of day and names only that time,
+    the one whose worst start is nearer to that time comes first, on the date on which each
+    starts. A plan in which they take part in no OPTION that it counts asks nothing of it, and
+    comes before each start. A start that nobody knows comes after each.
     """
     found: list[tuple[int, int]] = []
     for want in file.wants:
         preferred = want.starts_preferred
-        if preferred is None or preferred.fine is not None:
+        if preferred is None or preferred.named:
             continue
         for person in file.persons:
             if person.id not in want.likes:
@@ -1620,6 +1621,8 @@ def tie_starts(file: File, who: Who, starts: Starts = ()) -> list[tuple[int, int
                 found.append((0, 0))
             elif len(known) < len(moments):
                 found.append((2, 0))
+            elif preferred.later is None:
+                found.append((1, max(preferred.off(moment) for moment in known)))
             else:
                 clocks = [moment - on_its_date(preferred.zone, moment, 0) for moment in known]
                 found.append((1, -min(clocks)) if preferred.later else (1, max(clocks)))
