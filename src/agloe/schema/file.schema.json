@@ -730,7 +730,7 @@
     },
     "preferring_about": {
       "title": "PreferringAbout",
-      "description": "A preference about an amount, stated once: each PERSON who likes it would rather the plan had an amount near the `best`, give or take as much either side. The amount is `starts`: when such an OPTION starts, on the clock. A plan delivers it fully where it has the best amount, not at all where it is `give_or_take` from it or further, or where nobody knows how much it has, and in between by the share of the way from the edge to the best. Where the PERSON has named only the best, it states no `give_or_take`: then it weighs nothing against other WANTs, and only breaks ties. `of` names a WANT of the FILE that an OPTION can deliver. It is a like or at 0.",
+      "description": "A preference about an amount, stated once: each PERSON who likes it would rather the plan had an amount near the `best`, give or take as much either side. The amount is `starts`: when such an OPTION starts, on the clock, or `times`: how many OPTIONs that SATISFY the WANT `of` the PERSON takes part in. A plan delivers it fully where it has the best amount, not at all where it is `give_or_take` from it or further, or where nobody knows how much it has, and in between by the share of the way from the edge to the best. Where the PERSON has named only the best, it states no `give_or_take`: then it weighs nothing against other WANTs, and only breaks ties. `of` names a WANT of the FILE that an OPTION can deliver. It is a like or at 0.",
       "type": "object",
       "additionalProperties": false,
       "required": ["about"],
@@ -739,9 +739,21 @@
           "title": "About",
           "type": "object",
           "additionalProperties": false,
-          "required": ["of", "starts"],
+          "required": ["of"],
+          "oneOf": [{ "required": ["starts"] }, { "required": ["times"] }],
           "properties": {
             "of": { "$ref": "#/$defs/id" },
+            "times": {
+              "title": "TimesNear",
+              "description": "How many OPTIONs that SATISFY the WANT `of` each PERSON who likes it takes part in: nearer `best` is better. `best` is a count, and `give_or_take` a count above nothing. A plan delivers what a WANT that prefers more, of which `best` is fine and `best` less `give_or_take` too little, and one that prefers fewer, of which `best` plus `give_or_take` is too much, deliver: the worse of them. Each counts the OPTIONs that it counts: the first those that a FACT says SATISFY that WANT, and the second each that might.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["best"],
+              "properties": {
+                "best": { "type": "integer", "minimum": 1, "maximum": 999999999 },
+                "give_or_take": { "type": "integer", "minimum": 1, "maximum": 999999999 }
+              }
+            },
             "starts": {
               "title": "StartNear",
               "description": "The time of day at which each OPTION that SATISFIES the WANT `of`, and in which the PERSON takes part, starts, on the date on which it starts, by the clocks of `time_zone`: nearer `best` is better. `best` is a time of day, and `give_or_take` a length of time above nothing: both `best` less it and `best` plus it lie on one day. Each OPTION that might SATISFY that WANT counts, and the plan delivers the worst of them, and 10 where the PERSON takes part in none. Where nobody knows when one of them starts, it delivers nothing. Where the planners choose when such an OPTION starts, each plan sets it: at a time that works closest to a time that somebody named, or to the midpoint of two neighbouring such times.",

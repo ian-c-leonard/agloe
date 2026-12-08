@@ -152,7 +152,10 @@ class Gain:
     Without, they dislike it, and none of these OPTIONs might SATISFY it. Of a WANT that
     counts, ``options`` are about the WANT that it names. With ``satisfies``, it prefers more,
     and each of them could SATISFY that WANT. Without, it prefers fewer, and none of them
-    might. ``rise`` is how much the PERSON's SCORE under the middle weights could then rise by.
+    might. Of a WANT that counts near a count, with ``exactly``, that many of them could
+    SATISFY it and the others not, and otherwise each could, or none might, as brings the count
+    nearest to the best. ``rise`` is how much the PERSON's SCORE under the middle weights could
+    then rise by.
     """
 
     person: str
@@ -160,6 +163,7 @@ class Gain:
     options: tuple[str, ...]
     satisfies: bool
     rise: Fraction
+    exactly: int | None = None
 
 
 @dataclass(frozen=True)
@@ -520,7 +524,7 @@ def delivered(
                     for option, persons in zip(file.options, who, strict=True)
                     if person.id in persons
                 ]
-                got[want.id] = want.counts.delivers(counted(file, want.counts, theirs))
+                got[want.id] = by_count(file, want.counts, theirs)
                 continue
             if want.starts_preferred is not None:
                 theirs = [
@@ -554,6 +558,15 @@ def delivered(
     return found
 
 
+def by_count(file: File, counts: Counts, options: Iterable[str], hoped: bool = False) -> Degree:
+    """What a plan delivers of a WANT that counts to a PERSON who takes part in these OPTIONs:
+    of one near a count, the worse of what its two sides deliver, each of what it counts.
+    With ``hoped``, each OPTION that nobody has said about turns out as well as it can for
+    each side, which is as well as it can for the WANT."""
+    taken = list(options)
+    return min(side.delivers(counted(file, side, taken, hoped)) for side in counts.sides)
+
+
 def counted(file: File, counts: Counts, options: Iterable[str], hoped: bool = False) -> int | None:
     """How many of these OPTIONs, those a PERSON takes part in, a WANT that counts counts, or
     of a WANT for less time, how long they take in all, in seconds, as ``how_long`` gives it.
@@ -575,8 +588,10 @@ def counts_option(file: File, counts: Counts, option: str, hoped: bool = False) 
     The plan counts what it is sure of: of a WANT that prefers more, each OPTION that a FACT
     says SATISFIES the WANT it names, and of one that prefers fewer or less time, each that
     might. With ``hoped``, each OPTION that nobody has said about turns out as well as it can
-    for the PERSON instead.
+    for the PERSON instead. Of a WANT that counts near a count, each of its sides counts.
     """
+    if counts.more is None:
+        raise ValueError("a WANT that counts near a count counts on each of its sides")
     might = file.complete_for(counts.of) is None and counts.more == hoped
     return _degree(file, option, counts.of, 10 * might) > 0
 
@@ -864,14 +879,17 @@ def could_gain(file: File, who: Who, spends: Spent = ()) -> tuple[Gain, ...]:
             if sign and counts is not None and file.complete_for(counts.of) is None:
                 # Of a WANT that counts, where the OPTIONs that nobody has said about turn
                 # out as well as they can: those SATISFY the WANT it names where it prefers
-                # more, and do not where it prefers fewer.
+                # more, and do not where it prefers fewer. Near a count, as many of them as
+                # bring the count nearest to the best count do.
                 unknown = tuple(
                     option for option in theirs if file.satisfies(option, counts.of) is None
                 )
-                best = counts.delivers(counted(file, counts, theirs, hoped=True))
+                best = by_count(file, counts, theirs, hoped=True)
                 rise = sizes[want.id] * abs(best - gives[holder.person][want.id]) / 10
                 if unknown and rise:
-                    found.append(Gain(holder.person, want.id, unknown, counts.more, rise))
+                    found.append(
+                        _gain_of_a_count(file, (holder.person, want.id), theirs, unknown, rise)
+                    )
                 continue
             if not sign or not want.delivered or file.complete_for(want.id) is not None:
                 continue
@@ -968,6 +986,33 @@ def questions(file: File, ranked: Ranked) -> tuple[Question, ...]:
     return tuple(question for _, _, question in found)
 
 
+def _gain_of_a_count(
+    file: File,
+    gain: tuple[str, str],
+    theirs: Sequence[str],
+    unknown: tuple[str, ...],
+    rise: Fraction,
+) -> Gain:
+    """What a plan could gain of a WANT that counts, for a PERSON who takes part in ``theirs``,
+    where ``unknown`` turn out as well as they can: each of them SATISFIES the WANT that it
+    names where it prefers more, and none does where it prefers fewer. Near a count, as many
+    as bring the count nearest to the best count do: each, none or exactly so many.
+    ``gain`` is the PERSON and the WANT."""
+    person, want = gain
+    counts = next(each.counts for each in file.wants if each.id == want)
+    if counts is None:
+        raise ValueError(f"{want} is no WANT that counts")
+    if counts.more is not None:
+        return Gain(person, want, unknown, counts.more, rise)
+    if counts.fine is None:
+        raise ValueError(f"{want} names no best count")
+    sure = counted(file, Counts(counts.of, True), theirs) or 0
+    needed = min(max(counts.fine - sure, 0), len(unknown))
+    if needed in (0, len(unknown)):
+        return Gain(person, want, unknown, needed > 0, rise)
+    return Gain(person, want, unknown, True, rise, needed)
+
+
 def supposable(file: File) -> list[tuple[str, str, int]]:
     """Each FACT that nobody has stated and that the OPTIMIZER supposes, as "What any plan that
     works could gain" says: an OPTION, a WANT and a DEGREE OF SATISFACTION. They come in the
@@ -977,9 +1022,10 @@ def supposable(file: File) -> list[tuple[str, str, int]]:
     # WANT it names can raise what a plan delivers of it where it prefers more, and one at 0
     # where it prefers fewer.
     counting = {
-        (want.counts.of, want.counts.more)
+        (want.counts.of, side.more)
         for want in file.wants
         if want.counts and want.weighs and want.likes
+        for side in want.counts.sides
     }
     found: list[tuple[str, str, int]] = []
     for option in file.options:
@@ -1576,8 +1622,8 @@ def plan_order(
     persons = [sorted(people.index(person) for person in who[index]) for index in used]
     amounts = [(1, 0) if amount is None else (0, amount) for amount in spends]
     # How many OPTIONs each WANT that counts and names no counts counts for each PERSON who
-    # likes it, or how long they take, as a number that is lower where the WANT prefers it. A
-    # time that nobody knows comes after every time.
+    # likes it, or how long they take, or how far from its best count, as a number that is
+    # lower where the WANT prefers it. A time that nobody knows comes after every time.
     counted = [
         (1, 0) if count is None else (0, -count if more else count)
         for more, count in tie_counts(file, who)
@@ -1634,15 +1680,17 @@ def tie_starts(file: File, who: Who, starts: Starts = ()) -> list[tuple[int, int
     return found
 
 
-def tie_counts(file: File, who: Who) -> list[tuple[bool, int | None]]:
+def tie_counts(file: File, who: Who) -> list[tuple[bool | None, int | None]]:
     """For each WANT that counts and names no counts, in the FILE's order, and each PERSON who
     likes it, in the FILE's order of PERSONs: whether it prefers more, and how many OPTIONs it
     counts for them in a plan with these PERSONs in these OPTIONs, or how long they take, as
-    ``counted`` gives it. Such a WANT weighs nothing, and these break ties."""
-    found: list[tuple[bool, int | None]] = []
+    ``counted`` gives it. Of one near a count that names only the best count, None, and how
+    far from it the count of each side lies, the further. Such a WANT weighs nothing, and
+    these break ties."""
+    found: list[tuple[bool | None, int | None]] = []
     for want in file.wants:
         counts = want.counts
-        if counts is None or counts.fine is not None:
+        if counts is None or counts.named:
             continue
         for person in file.persons:
             if person.id in want.likes:
@@ -1651,19 +1699,26 @@ def tie_counts(file: File, who: Who) -> list[tuple[bool, int | None]]:
                     for option, persons in zip(file.options, who, strict=True)
                     if person.id in persons
                 ]
-                found.append((counts.more, counted(file, counts, theirs)))
+                if counts.more is not None:
+                    found.append((counts.more, counted(file, counts, theirs)))
+                    continue
+                each = [counted(file, side, theirs) or 0 for side in counts.sides]
+                found.append((None, max(counts.off(count) for count in each)))
     return found
 
 
-def counts_fewer(file: File, less: Who, who: Who) -> bool:
-    """Whether a WANT that counts, prefers more and names no counts counts fewer OPTIONs for a
-    PERSON who likes it in the plan with the PERSONs of ``less`` than in the plan with those
-    of ``who``. A plan is not needless for a smaller plan that counts fewer so."""
+def counts_worse(file: File, less: Who, who: Who) -> bool:
+    """Whether a WANT that counts and names no counts counts worse for a PERSON who likes it
+    in the plan with the PERSONs of ``less`` than in the plan with those of ``who``: fewer
+    OPTIONs where it prefers more, or further from the best count where it names one. A plan
+    is not needless for a smaller plan that counts worse so. A smaller plan never counts more
+    OPTIONs, so it never counts worse for a WANT that prefers fewer."""
     return any(
-        more and then is not None and now is not None and then < now
+        then is not None and now is not None and (then < now if more else then > now)
         for (more, now), (_, then) in zip(
             tie_counts(file, who), tie_counts(file, less), strict=True
         )
+        if more is not False
     )
 
 
@@ -1690,19 +1745,20 @@ def needless(
     who: Who,
     plans: Mapping[Who, Sequence[Delivered]],
     delivers: Delivered,
-    fewer: Callable[[Who], bool] = lambda less: False,
+    worse: Callable[[Who], bool] = lambda less: False,
 ) -> bool:
     """Whether a plan holds something needless.
 
     It does where a plan that works has one PERSON out of one of its OPTIONs, or one OPTION
     out of it, no PERSON's SCORE is lower in it under any set of weights that agrees with
-    everybody, and no WANT that counts, prefers more and names no counts counts fewer OPTIONs
-    in it for a PERSON who likes it, as ``fewer`` says of each smaller plan. ``plans`` holds,
-    for each choice of who takes part that works, what each plan with it delivers.
-    ``delivers`` is what the plan delivers.
+    everybody, and no WANT that counts and names no counts counts worse in it for a PERSON who
+    likes it, as ``worse`` says of each smaller plan: fewer OPTIONs where it prefers more, or
+    further from the best count where it names one. ``plans`` holds, for each choice of who
+    takes part that works, what each plan with it delivers. ``delivers`` is what the plan
+    delivers.
     """
     for less in smaller(who):
-        if fewer(less):
+        if worse(less):
             continue
         for other in plans.get(less, ()):
             if all(
@@ -1750,7 +1806,7 @@ def ranked_plans(
             plan[0],
             at_starts.smaller(plan) if plan[3] else by_who,
             delivers[plan],
-            lambda less, who=plan[0]: counts_fewer(scoring, less, who),
+            lambda less, who=plan[0]: counts_worse(scoring, less, who),
         )
         and not (plan[3] and _set_needlessly(asked, delivers[plan], by_who[plan[0]]))
     ]

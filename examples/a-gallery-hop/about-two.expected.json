@@ -1,0 +1,30 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [],
+  "relies_on": [],
+  "robust": true,
+  "ways_left": {
+    "wants": [
+      {
+        "want": "art",
+        "options": [
+          "gallery-a",
+          "gallery-b",
+          "gallery-c"
+        ],
+        "might": [],
+        "complete": "every-art"
+      },
+      {
+        "want": "buildings",
+        "options": [
+          "walk"
+        ],
+        "might": [],
+        "complete": "every-buildings"
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
+}

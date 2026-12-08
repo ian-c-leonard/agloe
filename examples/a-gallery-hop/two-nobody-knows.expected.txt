@@ -1,0 +1,21 @@
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  2:15 pm to 3:15 pm: Gallery on Huron Street, Sam
+  3:45 pm to 4:45 pm: Gallery on Erie Street, Sam
+
+The plan relies on these FACTs and DECISIONs:
+  gallery-b-time: Gallery on Huron Street starts at 2:15 pm on Saturday 15 May 2027
+  gallery-b-length: Gallery on Huron Street takes 1 h
+  gallery-b-arrival: nobody has to be at River North before Gallery on Huron Street starts
+  gallery-b-is-walk-up: nobody needs a right to take part in Gallery on Huron Street
+  gallery-c-time: Gallery on Erie Street starts at 3:45 pm on Saturday 15 May 2027
+  gallery-c-length: Gallery on Erie Street takes 1 h
+  gallery-c-arrival: nobody has to be at River North before Gallery on Erie Street starts
+  gallery-c-is-walk-up: nobody needs a right to take part in Gallery on Erie Street
+  lock-huron: Sam takes part in Gallery on Huron Street
+  lock-erie: Sam takes part in Gallery on Erie Street
+
+Ways left to deliver each WANT that somebody must have or likes:
+  seeing art: Gallery on Superior Street; perhaps Gallery on Huron Street or Gallery on Erie Street, which nobody has said about. Nobody has said that these are all.
+  a look at the buildings: Architecture walk. The FILE says that these are all (every-buildings).

@@ -278,6 +278,9 @@ def _without_amounts(
     elif counts.time:
         unsaid = "how much time is fine and how much is too much"
         first = "the one with less time"
+    elif counts.more is None and counts.fine is not None:
+        unsaid = f"how far from {counts.fine} is too few and too many"
+        first = f"the one with a number of them nearer {counts.fine}"
     else:
         unsaid = f"how many are fine and how many are too {'few' if counts.more else 'many'}"
         first = f"the one with {'more' if counts.more else 'fewer'} of them"
@@ -305,6 +308,8 @@ def _weighing_nothing(file: File, name: str, id: str) -> str:
         ask = "what is fine to spend and what is too much"
     elif want.counts is not None and want.counts.time:
         ask = "how much time is fine and how much is too much"
+    elif want.counts is not None and want.counts.more is None:
+        ask = "how many are best and how far from that is too few and too many"
     elif want.counts is not None:
         ask = f"how many are fine and how many are too {'few' if want.counts.more else 'many'}"
     else:
@@ -615,6 +620,7 @@ def as_json(
                     "want": gain.want,
                     "options": list(gain.options),
                     "satisfies": gain.satisfies,
+                    "exactly": gain.exactly,
                     "rise": str(gain.rise),
                 }
                 for gain in ranked.gains
@@ -1020,6 +1026,9 @@ def _turns_out(file: File, gain: Gain) -> str:
             return f"{option} {verb} {named}"
         options = to_show(file.options, "and")
         which = _listed([options[option] for option in gain.options])
+        if gain.exactly is not None:
+            verb = "SATISFIES" if gain.exactly == 1 else "SATISFY"
+            return f"exactly {gain.exactly} of {which} {verb} {named}"
         return f"{'each' if gain.satisfies else 'none'} of {which} SATISFIES {named}"
     if gain.satisfies:
         options = to_show(file.options, "or")

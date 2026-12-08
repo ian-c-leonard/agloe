@@ -31,15 +31,16 @@ Option 1.
 }
 ```
 
-- **The format.** `about` stands beside `more` and `less`, with `of` and the amount. Of the time of day at which an OPTION starts, `starts` names `time_zone`, `best`, a time of day on its clocks, and `give_or_take`, a length of time above nothing. Both edges lie on one day, as the times of 0033 do: `best` less `give_or_take` is no earlier than 00:00, and `best` plus `give_or_take` no later than 23:59.
-- **Which amounts.** It is for an amount that a FILE can prefer both more and less of. Of those, the time of day at which an OPTION starts is built. How many OPTIONs that SATISFY a WANT a PERSON takes part in is the other, and comes next in the same shape.
+- **The format.** `about` stands beside `more` and `less`, with `of` and the amount. Of the time of day at which an OPTION starts, `starts` names `time_zone`, `best`, a time of day on its clocks, and `give_or_take`, a length of time above nothing. Both edges lie on one day, as the times of 0033 do: `best` less `give_or_take` is no earlier than 00:00, and `best` plus `give_or_take` no later than 23:59. Of how many OPTIONs that SATISFY the WANT `of` a PERSON takes part in, `times` names `best` and `give_or_take`, each a whole number above nothing: `{"about": {"of": "temple", "times": {"best": 3, "give_or_take": 2}}}` is "three temples, give or take two".
+- **Which amounts.** It is for an amount that a FILE can prefer both more and less of: the time of day at which an OPTION starts, and how many OPTIONs that SATISFY a WANT a PERSON takes part in.
 - **What it delivers.** 10 at `best`, nothing at `give_or_take` from it or further, and in between the share of the way, times 10: dinner at 7:00 or at 8:00 delivers 5 to Alex. The edges are what Alex would call too early and too late. It counts the same OPTIONs as 0033, each read on the date on which it starts, and the plan delivers the worst of them: 10 where Alex takes part in none, and nothing where nobody knows when one of them starts.
+- **What a count delivers.** The two WANTs that count of [decision 0029](0029-a-want-can-count-the-options-that-satisfy-another.md) that it is made of each count as 0029 says: the side that prefers more counts each OPTION that a FACT says SATISFIES `of`, and the side that prefers fewer each that might. So the plan delivers what it is sure of, the worse of the two. Where nobody has said whether some OPTIONs of the plan SATISFY `of`, the most it could deliver is where as many of them as bring the count nearest to `best` do: each, none or exactly so many. The OPTIMIZER's report says which, with `exactly` for the last.
 - **The times a plan is set at.** `best` is a time that somebody named, as a time that is fine is in 0033: plans set such a start nearest to it on each date, and at the midpoints between neighbouring times found.
-- **Without the leeway.** "Dinner at about 7:30" names `best` and no `give_or_take`. Like any preference about an amount without its amounts, it weighs nothing, the report says that it is open, and it breaks ties: of two plans that come out the same, the one whose worst start that it counts is nearer to `best` comes first.
+- **Without the leeway.** "Dinner at about 7:30" names `best` and no `give_or_take`. Like any preference about an amount without its amounts, it weighs nothing, the report says that it is open, and it breaks ties: of two plans that come out the same, the one whose worst start that it counts is nearer to `best` comes first. Of a count, the one whose count is nearer to `best`, of the two that its sides count the further, comes first, and a stay that brings the count nearer is not needless.
 
 ## Consequences
 
-- The format gains `about`, with `starts` and its `time_zone`, `best` and `give_or_take`.
+- The format gains `about`, with `starts` and its `time_zone`, `best` and `give_or_take`, and `times` and its `best` and `give_or_take`.
 - A PERSON ranks one WANT where they said one thing.
-- How many OPTIONs a PERSON takes part in gets the same form: "three temples, give or take two".
+- Each gain of the OPTIMIZER's report says, as `exactly`, how many of its OPTIONs would have to SATISFY a WANT, where neither all nor none would.
 - A preference that runs past midnight, of either form, comes later.

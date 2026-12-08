@@ -1,0 +1,59 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "gallery-b",
+      "persons": [
+        "sam"
+      ],
+      "start": "2027-05-15T14:15:00-05:00[America/Chicago]",
+      "end": "2027-05-15T15:15:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "gallery-c",
+      "persons": [
+        "sam"
+      ],
+      "start": "2027-05-15T15:45:00-05:00[America/Chicago]",
+      "end": "2027-05-15T16:45:00-05:00[America/Chicago]"
+    }
+  ],
+  "relies_on": [
+    "gallery-b-time",
+    "gallery-b-length",
+    "gallery-b-arrival",
+    "gallery-b-is-walk-up",
+    "gallery-c-time",
+    "gallery-c-length",
+    "gallery-c-arrival",
+    "gallery-c-is-walk-up",
+    "lock-huron",
+    "lock-erie"
+  ],
+  "robust": true,
+  "ways_left": {
+    "wants": [
+      {
+        "want": "art",
+        "options": [
+          "gallery-a"
+        ],
+        "might": [
+          "gallery-b",
+          "gallery-c"
+        ],
+        "complete": null
+      },
+      {
+        "want": "buildings",
+        "options": [
+          "walk"
+        ],
+        "might": [],
+        "complete": "every-buildings"
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
+}
