@@ -717,7 +717,7 @@
     },
     "preferring_more": {
       "title": "PreferringMore",
-      "description": "A preference about an amount: each PERSON who likes it would rather the plan had more of it. The amount is `times`: how many OPTIONs that SATISFY the WANT `of` the PERSON takes part in, or `starts`: how late such an OPTION starts. It states, in the PERSON's own words, what is `fine` and what is `too_little`, less than fine. A plan delivers it fully where it has what is fine or more, not at all where it has what is too little or less, and in between by the share of the way from too little up to fine. Where the PERSON has said only that more is better, it states neither: then it weighs nothing against other WANTs, and only breaks ties. `of` names a WANT of the FILE that an OPTION can deliver. It is a like or at 0.",
+      "description": "A preference about an amount: each PERSON who likes it would rather the plan had more of it. The amount is `times`: how many OPTIONs that SATISFY the WANT `of` the PERSON takes part in, `duration`: how long the PERSON spends in all in those OPTIONs, or `starts`: how late such an OPTION starts. It states, in the PERSON's own words, what is `fine` and what is `too_little`, less than fine. A plan delivers it fully where it has what is fine or more, not at all where it has what is too little or less, and in between by the share of the way from too little up to fine. Where the PERSON has said only that more is better, it states neither: then it weighs nothing against other WANTs, and only breaks ties. `of` names a WANT of the FILE that an OPTION can deliver. It is a like or at 0.",
       "type": "object",
       "additionalProperties": false,
       "required": ["more"],
@@ -727,7 +727,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["of"],
-          "oneOf": [{ "required": ["times"] }, { "required": ["starts"] }],
+          "oneOf": [{ "required": ["times"] }, { "required": ["duration"] }, { "required": ["starts"] }],
           "properties": {
             "of": { "$ref": "#/$defs/id" },
             "times": {
@@ -739,6 +739,17 @@
               "properties": {
                 "fine": { "type": "integer", "minimum": 1, "maximum": 999999999 },
                 "too_little": { "type": "integer", "minimum": 0, "maximum": 999999998 }
+              }
+            },
+            "duration": {
+              "title": "MoreTime",
+              "description": "How long each PERSON who likes it spends in all in the OPTIONs that SATISFY the WANT `of` and that they take part in, each from its start to its end. An OPTION counts once, where a FACT says that it SATISFIES that WANT. A plan counts what it is sure of: a CONTROLLABLE duration takes the length that the plan chooses, a CONTINGENT one its shortest, and one that nobody knows nothing. Where the planners choose how long such an OPTION takes, each plan sets the total: at the least lengths that work, at the total that works closest to what is fine, or the most that works where it names no lengths, and at the midpoint of the two. No time on a WAY counts.",
+              "type": "object",
+              "additionalProperties": false,
+              "dependentRequired": { "fine": ["too_little"], "too_little": ["fine"] },
+              "properties": {
+                "fine": { "$ref": "#/$defs/length" },
+                "too_little": { "$ref": "#/$defs/length" }
               }
             },
             "starts": {

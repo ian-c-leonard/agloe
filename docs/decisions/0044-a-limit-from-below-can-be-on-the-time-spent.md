@@ -46,4 +46,4 @@ Option 1.
 - The tests check that both checkers agree on random FILEs, and that no length can be shorter without one before it in the FILE being longer.
 - "At least eight hours in bed each night", a limit from below for each day, waits on which days it counts.
 - A TRIP in which a preference counts an OPTION that such a WANT can lengthen is ranked only where it is small enough to try every plan.
-- A preference for more time waits on the slice that lets a preference choose a length. That slice can use the same exact method.
+- A plan set at an amount of a preference for more time asks for that amount as such a must, so it takes its lengths in the same way: [decision 0045](0045-a-want-can-prefer-more-time.md).

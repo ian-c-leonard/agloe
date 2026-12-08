@@ -1,0 +1,15 @@
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  5:00 pm to 6:00 pm: The soak in the onsen, Kai
+
+The planners choose this length. The plan shows the shortest with which it works:
+  1 h for The soak in the onsen
+
+The plan relies on these FACTs and DECISIONs:
+  soak-time: The soak in the onsen starts at 5:00 pm on Saturday 15 May 2027
+  soak-length: The soak in the onsen takes between 1 h and 4 h, as the planners choose
+  soak-is-the-onsen: The soak in the onsen SATISFIES time in the onsen, 10 out of 10
+  soak-entry: nobody has to be at the ryokan before The soak in the onsen starts
+  soak-is-free: nobody needs a right to take part in The soak in the onsen
+  lock-soak: Kai takes part in The soak in the onsen

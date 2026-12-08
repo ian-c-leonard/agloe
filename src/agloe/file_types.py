@@ -271,6 +271,11 @@ class MoreTimes(TypedDict):
     too_little: NotRequired[int]
 
 
+class MoreTime(TypedDict):
+    fine: NotRequired[Length]
+    too_little: NotRequired[Length]
+
+
 class LaterStart(TypedDict):
     time_zone: str
     fine: NotRequired[Clock]
@@ -280,16 +285,25 @@ class LaterStart(TypedDict):
 class More1(TypedDict):
     of: Id
     times: MoreTimes
+    duration: NotRequired[MoreTime]
     starts: NotRequired[LaterStart]
 
 
 class More2(TypedDict):
     of: Id
     times: NotRequired[MoreTimes]
+    duration: MoreTime
+    starts: NotRequired[LaterStart]
+
+
+class More3(TypedDict):
+    of: Id
+    times: NotRequired[MoreTimes]
+    duration: NotRequired[MoreTime]
     starts: LaterStart
 
 
-type More = More1 | More2
+type More = More1 | More2 | More3
 
 
 class PreferringMore(TypedDict):

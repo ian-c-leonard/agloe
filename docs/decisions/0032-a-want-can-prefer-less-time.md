@@ -40,7 +40,7 @@ Option 1.
 - **Without amounts.** "Less driving is better", with neither amount, is written `"duration": {}`. As any preference about an amount without amounts, it weighs nothing, a ranking may name it, the report lists it as open, and it breaks ties: of two plans that come out the same, the one with less time comes first, a known time before one that nobody knows.
 - **For the whole TRIP.** A preference for each day, such as "no more than three hours of driving a day is fine", comes later, as it does for counts.
 - **Only what it names.** It counts the OPTIONs that might SATISFY the WANT `of`, and nothing else: no WAY, since a plan does not fix its WAYs. So "less time getting around", walks and cab rides included, cannot be said yet. That is one case of a general question, an amount added up over what a plan does not fix, which is to be put to Ian in its general form, beside the question of a time of day that a plan would choose.
-- **Less, and not more.** "More time at the onsen is better" is the same amount the other way. It is not built: where the planners choose how long an OPTION takes, it would have a plan choose a length for the sake of a WANT, and nothing does that yet. Less time needs no such choice, since a plan takes the shortest value of a CONTROLLABLE duration already.
+- **More time is the same amount the other way.** "More time at the onsen is better" has a plan choose a length for the sake of a WANT, which [decision 0045](0045-a-want-can-prefer-more-time.md) settles. Less time needs no such choice, since a plan takes the shortest value of a CONTROLLABLE duration that works already.
 
 ## Consequences
 

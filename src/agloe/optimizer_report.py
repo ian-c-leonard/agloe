@@ -23,6 +23,7 @@ from agloe.file import (
     Offer,
     StartPreferred,
     Want,
+    length_written,
     written,
 )
 from agloe.measures import Unavailable, Weighed
@@ -32,6 +33,7 @@ from agloe.optimizer import (
     Gain,
     Keeps,
     LeftOut,
+    Lengths,
     Placed,
     Plan,
     Question,
@@ -46,6 +48,7 @@ from agloe.optimizer import (
     days_without,
     delivered,
     holders,
+    lengths_set,
     lowest,
     not_counted,
     questions,
@@ -141,7 +144,7 @@ def as_text(
     if ranked.rival is not None:
         lines += ["", f"The plan that can beat it by {points(ranked.shortfall)}:"]
         rival = ranked.rival
-        lines += _plan(file, rival.who, rival.keeps, rival.spent, rival.starts)
+        lines += _plan(file, rival.who, rival.keeps, rival.spent, rival.starts, rival.lengths)
         if not rival.closer:
             lines += [
                 "",
@@ -183,7 +186,8 @@ def as_text(
     lines += _side_by_side(file, ranked.who, variants)
     lines += ["", "The plan shown first:", ""]
     setting = [option for option, _ in ranked.starts]
-    return "\n".join(lines) + "\n" + report.as_text(file, ranked.report, setting)
+    lengthened = lengths_set(file, ranked.who, ranked.lengths)
+    return "\n".join(lines) + "\n" + report.as_text(file, ranked.report, setting, lengthened)
 
 
 def _open(file: File, ranked: Ranked) -> list[str]:
@@ -290,6 +294,9 @@ def _without_amounts(
     elif counts is None:
         unsaid = "what is fine to spend and what is too much"
         first = "the one that spends less"
+    elif counts.time and counts.more:
+        unsaid = "how much time is fine and how much is too little"
+        first = "the one with more time"
     elif counts.time:
         unsaid = "how much time is fine and how much is too much"
         first = "the one with less time"
@@ -321,6 +328,8 @@ def _weighing_nothing(file: File, name: str, id: str) -> str:
         ask = f"what time is fine and what is too {too}"
     elif want.spends is not None:
         ask = "what is fine to spend and what is too much"
+    elif want.counts is not None and want.counts.time and want.counts.more:
+        ask = "how much time is fine and how much is too little"
     elif want.counts is not None and want.counts.time:
         ask = "how much time is fine and how much is too much"
     elif want.counts is not None and want.counts.more is None:
@@ -647,6 +656,7 @@ def as_json(
             "keeps": _keeps_as_json(ranked.keeps),
             "spends": _spent_as_json(file, ranked.spent),
             "starts": _starts_as_json(file, ranked.starts),
+            **_lengths_as_json(ranked.lengths),
             "rival": None if ranked.rival is None else _rival_as_json(file, ranked),
             "scores": [{"person": person, "score": str(score)} for person, score in ranked.scores],
             "total": str(ranked.total),
@@ -721,7 +731,12 @@ def as_json(
             ],
         },
         **side,
-        "report": report.as_json(file, ranked.report, [option for option, _ in ranked.starts]),
+        "report": report.as_json(
+            file,
+            ranked.report,
+            [option for option, _ in ranked.starts],
+            lengths_set(file, ranked.who, ranked.lengths),
+        ),
     }
 
 
@@ -759,6 +774,7 @@ def _supposed_as_json(file: File, trip: Who, supposed: Supposed) -> dict[str, ob
     first = None
     checked = found if isinstance(found, Report) else found.report
     setting = [] if isinstance(found, Report) else [option for option, _ in found.starts]
+    lengthened = [] if isinstance(found, Report) else lengths_set(file, found.who, found.lengths)
     if not isinstance(found, Report):
         placed = Placed(
             found.who,
@@ -782,7 +798,7 @@ def _supposed_as_json(file: File, trip: Who, supposed: Supposed) -> dict[str, ob
         "name": variant.name,
         "answer": checked.answer.value,
         "first": first,
-        "report": report.as_json(file.supposing(variant), checked, setting),
+        "report": report.as_json(file.supposing(variant), checked, setting, lengthened),
     }
 
 
@@ -845,6 +861,7 @@ def _rival_as_json(file: File, ranked: Ranked) -> dict[str, object]:
         "keeps": _keeps_as_json(ranked.rival.keeps),
         "spends": _spent_as_json(file, ranked.rival.spent),
         "starts": _starts_as_json(file, ranked.rival.starts),
+        **_lengths_as_json(ranked.rival.lengths),
         "questions": questions,
     }
 
@@ -856,6 +873,7 @@ def _placed_as_json(file: File, plan: Placed) -> dict[str, object]:
         "keeps": _keeps_as_json(plan.keeps),
         "spends": _spent_as_json(file, plan.spent),
         "starts": _starts_as_json(file, plan.starts),
+        **_lengths_as_json(plan.lengths),
         "shortfall": str(plan.shortfall),
         "scores": [{"person": person, "score": str(score)} for person, score in plan.scores],
         "total": str(plan.total),
@@ -870,6 +888,16 @@ def _plan_as_json(file: File, who: Who) -> list[dict[str, object]]:
         for option, persons in zip(file.options, who, strict=True)
         if persons
     ]
+
+
+def _lengths_as_json(lengths: Lengths) -> dict[str, object]:
+    """How long a plan has each OPTION take whose length it counts, as JSON, where there is
+    one: the OPTION and the length, as the FILE writes a length."""
+    if not lengths:
+        return {}
+    return {
+        "lengths": [{"option": option, "takes": length_written(took)} for option, took in lengths]
+    }
 
 
 def _starts_as_json(file: File, starts: Starts) -> list[dict[str, str]]:
@@ -938,7 +966,7 @@ def _placed(file: File, plan: Placed) -> list[str]:
     names = to_show(file.persons, "and")
     scores = [f"{names[person]} {points(score)}" for person, score in plan.scores]
     lines = [
-        *_plan(file, plan.who, plan.keeps, plan.spent, plan.starts),
+        *_plan(file, plan.who, plan.keeps, plan.spent, plan.starts, plan.lengths),
         f"  SCOREs: {'; '.join([*scores, f'in all {points(plan.total)}'])}",
     ]
     if plan.far_behind:
@@ -964,21 +992,37 @@ def _ordinal(number: int) -> str:
 
 
 def _plan(
-    file: File, who: Who, keeps: Keeps = (), spent: Spent = (), starts: Starts = ()
+    file: File,
+    who: Who,
+    keeps: Keeps = (),
+    spent: Spent = (),
+    starts: Starts = (),
+    lengths: Lengths = (),
 ) -> list[str]:
     """Who takes part in which OPTION of a plan, one OPTION to a line, with when it starts
-    where the plan sets that, and then the likes and dislikes it keeps and what it spends for
-    each WANT to spend less, one WANT to a line."""
+    where the plan sets that and how long it takes where the plan counts that, and then the
+    likes and dislikes it keeps and what it spends for each WANT to spend less, one WANT to a
+    line."""
     options = to_show(file.options)
     names = to_show(file.persons, "and")
     lines = [
         f"  {options[option.id]}: {_listed([names[person] for person in persons])}"
         + _starting(file, option.id, starts, ", ")
+        + _taking(option.id, lengths)
         for option, persons in zip(file.options, who, strict=True)
         if persons
     ]
     lines = lines or ["  nobody takes part in any OPTION"]
     return lines + _kept(file, keeps) + _spent(file, spent)
+
+
+def _taking(option: str, lengths: Lengths) -> str:
+    """How long a plan has an OPTION take, in words, where it counts that: taking 3 h. Nothing
+    where it does not."""
+    for each, length in lengths:
+        if each == option:
+            return f", taking {report.length_in_words(length)}"
+    return ""
 
 
 def _starting(file: File, option: str, starts: Starts, before: str = " ") -> str:
@@ -1039,13 +1083,16 @@ def _questions(file: File, ranked: Ranked) -> list[tuple[str, str, str]]:
     for person in ranked.rival.closer:
         differ, sides = _sides(file, shown, rival, person)
         said: list[str] = []
-        for (taken, gives), (_, _, _, starts, _) in zip(sides, (shown, rival), strict=True):
+        for (taken, gives), (_, _, _, starts, lengths) in zip(sides, (shown, rival), strict=True):
             parts = [
                 f"{wants[want]}{' (disliked)' if signs[person][want] < 0 else ''} at"
                 f" {_degree(gives.get(want, 0))}"
                 for want in differ
             ]
-            named = [options[option] + _starting(file, option, starts) for option in taken]
+            named = [
+                options[option] + _starting(file, option, starts) + _taking(option, lengths)
+                for option in taken
+            ]
             where = _listed(named) or "no OPTION"
             said.append(f"{where}, with {_listed(parts)}")
         found.append((person, said[0], said[1]))

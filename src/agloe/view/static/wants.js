@@ -32,8 +32,9 @@ import { whoIsIn } from "./who.js";
  * that counts says who would rather take part in more OPTIONs that SATISFY the WANT it names,
  * or in fewer, with how many are fine and how many too few or too many, or in about so
  * many, give or take as many as it says. A WANT for less
- * time says who would rather spend less time in the OPTIONs that SATISFY the WANT it names,
- * with how much is fine and how much too much. A preference about the time of day says who
+ * time or more says who would rather spend less time in the OPTIONs that SATISFY the WANT it names,
+ * with how much is fine and how much too much, or more time, with how much is too little and
+ * how much fine. A preference about the time of day says who
  * would rather the OPTIONs that SATISFY the WANT it names started later, or earlier, or were
  * over earlier, with the time that is fine and the one that is too early or too late, or
  * started near a time of day, give or take as long as it says. A WANT
@@ -156,6 +157,14 @@ function holdsOf(want, name, place, called) {
     if (!want.likes.length) return `To spend ${what}: ${free}`;
     return after(`${listed(want.likes.map(name))} would rather spend ${what}.`);
   }
+  if (want.more_time !== null) {
+    // It adds up the time in the OPTIONs that SATISFY another WANT, and prefers more of it.
+    const { of, fine, too_little: tooLittle } = want.more_time;
+    const how = fine === null ? "" : `, where ${span(tooLittle)} is too little and ${span(fine)} is fine`;
+    const what = `more time in OPTIONs that SATISFY ${called(of)}${how}`;
+    if (!want.likes.length) return `To spend ${what}: ${free}`;
+    return after(`${listed(want.likes.map(name))} would rather spend ${what}.`);
+  }
   if (want.later !== null || want.earlier !== null || want.over_earlier !== null) {
     // It reads when the OPTIONs that SATISFY another WANT start, and prefers later or earlier,
     // or when they are over, and prefers earlier.
@@ -232,7 +241,7 @@ function ofTheClock(written) {
 
 /** Whether a WANT is about the whole ITINERARY, so that no OPTION delivers it. */
 function aboutTheItinerary(want) {
-  return want.ends_at !== null || want.at_most !== null || want.at_least !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.later !== null || want.earlier !== null || want.over_earlier !== null || want.near !== null || want.near_count !== null || want.words !== null;
+  return want.ends_at !== null || want.at_most !== null || want.at_least !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.more_time !== null || want.later !== null || want.earlier !== null || want.over_earlier !== null || want.near !== null || want.near_count !== null || want.words !== null;
 }
 
 /**

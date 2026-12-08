@@ -48,3 +48,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0042](0042-a-lock-can-list-options-in-order.md) | A LOCK can list OPTIONs in order | Accepted |
 | [0043](0043-a-want-can-ask-that-an-option-is-not-over-before-a-time.md) | A WANT can ask that an OPTION is not over before a time | Accepted |
 | [0044](0044-a-limit-from-below-can-be-on-the-time-spent.md) | A limit from below can be on the time spent | Accepted |
+| [0045](0045-a-want-can-prefer-more-time.md) | A WANT can prefer more time | Accepted |

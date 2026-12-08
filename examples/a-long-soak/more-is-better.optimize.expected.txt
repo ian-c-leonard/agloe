@@ -1,0 +1,32 @@
+Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
+
+OPEN: Kai has not said, for a long soak, how much time is fine and how much is too little. Until Kai does, it weighs nothing against Kai's other WANTs, and only breaks ties: of two plans that come out the same, the one with more time comes first.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  in all: 0
+
+Ranked 2nd: no set of weights that agrees with every PERSON's ranking and choices puts another above it.
+  The soak in the onsen: Kai, taking 2 h 30 min
+  SCOREs: in all 0
+
+Ranked 3rd: no set of weights that agrees with every PERSON's ranking and choices puts another above it.
+  The soak in the onsen: Kai, taking 1 h
+  SCOREs: in all 0
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  5:00 pm to 9:00 pm: The soak in the onsen, Kai
+
+The planners choose this length, and the plan sets it for a WANT for more time:
+  4 h for The soak in the onsen
+
+The plan relies on these FACTs and DECISIONs:
+  soak-time: The soak in the onsen starts at 5:00 pm on Saturday 15 May 2027
+  soak-length: The soak in the onsen takes between 1 h and 4 h, as the planners choose
+  soak-is-the-onsen: The soak in the onsen SATISFIES time in the onsen, 10 out of 10
+  soak-entry: nobody has to be at the ryokan before The soak in the onsen starts
+  soak-is-free: nobody needs a right to take part in The soak in the onsen
+  lock-soak: Kai takes part in The soak in the onsen
