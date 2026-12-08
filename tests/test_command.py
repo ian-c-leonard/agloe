@@ -102,19 +102,28 @@ def with_a_cab(*facts: dict[str, object], only_listed_ways: bool = False) -> str
 
 
 def test_several_ways_to_make_a_trip_work_are_numbered() -> None:
-    assert with_a_cab(any_time("cab")).splitlines()[2:] == [
+    """A cab and a car service, nobody knows how long either takes. Each is a case of its own,
+    and other WAYs that the FILE does not list may make the trip work too."""
+    document = json.loads((EXAMPLES / "flight-home" / "depends-on-another-way.json").read_text())
+    for id, name in (("cab", "Cab to O'Hare"), ("car", "Car service to O'Hare")):
+        document["options"].append(moves(id, "art-institute", "ohare"))
+        document["options"][-1]["name"] = name
+        document["facts"] += [any_time(id), needs_no_right(id)]
+    file = load(document)
+    assert before_ways_left(report.as_text(file, compiler.check(file))).splitlines()[2:] == [
         "The trip works in any of these cases:",
         "  1. Cab to O'Hare takes 45 min or less.",
-        "  2. There are other WAYs from the Art Institute to O'Hare that take 45 min or less.",
+        "  2. Car service to O'Hare takes 45 min or less.",
         "",
-        "Other WAYs help only if they can be taken when the plan needs them, with a right where"
-        " they need one.",
+        report.only_listed(("other ways",)),
     ]
 
 
 def test_two_unknown_facts_that_are_both_needed_are_joined() -> None:
     assert with_a_cab(only_listed_ways=True).splitlines()[2:] == [
-        "The trip works if Cab to O'Hare can start at any time and Cab to O'Hare is quick enough."
+        "The trip works if Cab to O'Hare can start at any time and Cab to O'Hare is quick enough.",
+        "",
+        report.only_listed(("other ways",)),
     ]
 
 
@@ -213,19 +222,17 @@ def test_a_plan_shows_the_ways_people_take() -> None:
 
 
 def test_a_way_nobody_timed_is_named_in_what_is_missing() -> None:
+    """Nobody timed the walk to dinner. The case asks how long it takes, and the line after it
+    says that a WAY that the FILE does not list may make the trip work too."""
     file = a_walk_to_dinner()
     found = compiler.check(file)
     assert before_ways_left(report.as_text(file, found)).splitlines()[2:] == [
-        "The trip works in any of these cases:",
-        "  1. walk takes 30 min or less.",
-        "  2. There are other WAYs from hotel to restaurant that take 30 min or less.",
+        "The trip works if walk takes 30 min or less.",
         "",
-        "Other WAYs help only if they can be taken when the plan needs them, with a right where"
-        " they need one.",
+        report.only_listed(("other ways",)),
     ]
     assert report.as_json(file, found)["missing"] == [
         [{"what": "duration", "way": "walk", "at_most": "PT30M"}],
-        [{"what": "other ways", "from": "hotel", "to": "restaurant", "at_most": "PT30M"}],
     ]
 
 
