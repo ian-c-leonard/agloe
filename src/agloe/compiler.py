@@ -28,10 +28,10 @@ from fractions import Fraction
 from hashlib import sha256
 from heapq import heappop, heappush
 from itertools import combinations, pairwise, permutations, product
-from math import ceil, floor, gcd, inf, lcm, prod
+from math import ceil, floor, gcd, inf, lcm
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from ortools.sat.python import cp_model
 
@@ -44,13 +44,22 @@ from agloe.file import (
     File,
     Offer,
     Spends,
+    StartPreferred,
     StartsFrom,
     TripStart,
     Want,
     Way,
+    day_of,
+    moment_on,
+    on_its_date,
 )
 from agloe.reference import Itinerary, Remaining, Where, World
 from agloe.weights import to_the_millionth
+
+if TYPE_CHECKING:
+    # A choice of the model or its negation. Only the type checker imports it: the web page's
+    # checker runs without the solver, and stands in only for the modules imported above.
+    from ortools.sat.python.cp_model_helper import Literal
 
 # The most yes-or-no choices ranked in one solve. Their weights must fit in 64 bits, and the
 # solver's linear relaxation copes badly with weights far apart: on a fortnight's trip with 59
@@ -95,8 +104,9 @@ type _Choice = tuple[_Who, _Orders, _By | None, _Falls | None, _InOrder | None, 
 # ITINERARY that the rules make of it, where that is more than the model thought.
 # What the rules said of one choice: its orders, the OPTIONs that happen with nobody in them,
 # the open pairs that held, what rules 4 and 5 count for it or None where they refuse it, and
-# the likes and dislikes of WANTs about the whole ITINERARY that it kept, and the most it
-# spent in the scope of each WANT to spend less, where that limited it.
+# the likes and dislikes of WANTs about the whole ITINERARY that it kept, the most it spent
+# in the scope of each WANT to spend less, where that limited it, and the starts that its
+# plan set.
 # The pairs of PERSONs that WANTs ask to share a place in an OPTION, or not to, each with the
 # condition under which it is asked: none, or one choice of the solver.
 type _Pairs = dict[frozenset[str], list[cp_model.IntVar]]
@@ -107,6 +117,7 @@ type _Learned = tuple[
     int | None,
     frozenset[tuple[str, str]],
     reference.Spent,
+    optimizer.Starts,
 ]
 type _Amount = cp_model.LinearExpr | int  # seconds: a plain number, or one the solver works out
 type _Taken = list[tuple[cp_model.IntVar, reference.Route]]  # routes, each with its choice
@@ -196,7 +207,7 @@ def shown(file: File, world: World, only: reference.Who | None = None) -> Itiner
             raise AssertionError("the rules made a plan that the model says takes more")
         # The rules refuse the choice, or their plan for it takes part more often than the
         # model thought. The next model knows that, and the choice comes where it belongs.
-        learned.append((choice[1], choice[5], search.turned_out, counted, frozenset(), ()))
+        learned.append((choice[1], choice[5], search.turned_out, counted, frozenset(), (), ()))
 
 
 def _counted_options(file: File, counts: Counts) -> list[int]:
@@ -217,6 +228,66 @@ def _weight(file: File, counts: Counts, index: int, step: int = 1) -> int | None
         return 1
     length = optimizer.how_long(file, file.options[index].id)
     return None if length is None else length // step
+
+
+def _start_steps(file: File, preferred: StartPreferred) -> int:
+    """How many steps a preference about the time of day that names its times has, from what
+    is too early or too late to what is fine: what each start delivers of it is a whole number
+    of them, as ``_start_degree`` counts it.
+
+    What a start delivers is a share of the time from too early or too late to fine, on the
+    date on which it starts, by the clocks of the preference. That time is the same on most
+    dates, and is one step a second. Where the clocks move between those times on a date on
+    which an OPTION that it counts can start, the number of steps is the least number that
+    each such time divides.
+    """
+    if preferred.fine is None:
+        raise AssertionError("a preference that names no times has no steps")
+    fine, zone = preferred.fine, preferred.zone
+    if preferred.later is None:
+        if preferred.spread is None:
+            raise AssertionError("a preference near a time that names no spread has no steps")
+        sides = [fine - preferred.spread, fine + preferred.spread]
+    else:
+        if preferred.too is None:
+            raise AssertionError("a preference that names its times names what is too far")
+        sides = [preferred.too]
+    days: set[int] = set()
+    for option in file.options:
+        if not optimizer.counts_start(file, preferred, option.id):
+            continue
+        given = file.start_given(option.id)
+        if given is not None and given.at is not None:
+            days.add(day_of(given.at, zone))
+        for earliest, latest in optimizer.start_bounds(file, option.id) or ():
+            days.update(range(day_of(earliest, zone), day_of(latest, zone) + 1))
+    lengths = {
+        abs(on_its_date(zone, moment, fine) - on_its_date(zone, moment, too))
+        for day in days
+        for moment in (moment_on(day, 0, zone),)
+        for too in sides
+    }
+    return lcm(*lengths) if lengths else max(abs(fine - too) for too in sides)
+
+
+def _start_degree(preferred: StartPreferred, steps: int, moment: int) -> int:
+    """What an OPTION that starts at this moment delivers of a preference about the time of
+    day that names its times, in its steps, as ``_start_steps`` counts them."""
+    counted = Fraction(preferred.delivers(moment)) * steps / 10
+    if counted.denominator != 1:
+        raise AssertionError("a start delivers part of a step")
+    return int(counted)
+
+
+def _tie_start(preferred: StartPreferred, moment: int) -> int:
+    """How a start comes by a preference about the time of day that names no times, as
+    ``optimizer.tie_starts`` counts it for one OPTION, lower first: how far from the best time
+    where it names that only, and otherwise the time of day, the later the lower where it
+    prefers later, and the earlier where it prefers earlier."""
+    if preferred.later is None:
+        return preferred.off(moment)
+    clock = moment - on_its_date(preferred.zone, moment, 0)
+    return -clock if preferred.later else clock
 
 
 def _counted(file: File, itinerary: Itinerary) -> int:
@@ -254,7 +325,7 @@ def works(
             if asked is not None and only is None:
                 asked.keep(file, world, choice)
             return True
-        refused.append((choice[1], choice[5], search.turned_out, None, frozenset(), ()))
+        refused.append((choice[1], choice[5], search.turned_out, None, frozenset(), (), ()))
 
 
 def _works_again(file: File, world: World, asked: _Asked) -> bool:
@@ -305,7 +376,7 @@ def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
         loose = search.counts_less
         if _checked(file, chosen, choice, any_will_do=True, counts_less=loose) is not None:
             return True
-        refused.append((choice[1], choice[5], search.turned_out, None, frozenset(), ()))
+        refused.append((choice[1], choice[5], search.turned_out, None, frozenset(), (), ()))
 
 
 def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
@@ -316,15 +387,12 @@ def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
     plan shown first is the COMPILER's, for the ITINERARY with those PERSONs in those OPTIONs
     and nobody else that "Which ITINERARY is shown" puts first, with the likes that the plan
     keeps as musts, the dislikes it keeps as must-nots and what it spends as the most it
-    spends.
+    spends, with the starts that it sets.
 
-    Where plans set starts, ``optimizer.rank`` ranks the plans that ``_GainingPlans`` tries.
     Where the numbers of a FILE do not fit the solver, ``optimizer.rank`` tries every plan.
     It raises ``optimizer.TooLarge`` where there are too many.
     """
     try:
-        if _sets_starts(file):
-            return optimizer.rank(file, plans, _GainingPlans)
         return _ranked(file, plans)
     except DoesNotFit as unfit:
         try:
@@ -332,71 +400,6 @@ def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
         except optimizer.TooLarge as problem:
             why = f"{unfit}, so the solver cannot rank it, and {problem}"
             raise optimizer.TooLarge(why) from problem
-
-
-def _sets_starts(file: File) -> bool:
-    """Whether a plan of this FILE can set when an OPTION starts: where a WANT prefers a time
-    of day."""
-    return any(want.starts_preferred is not None for want in file.wants)
-
-
-class _GainingPlans(optimizer.Trying):
-    """The plans of a FILE whose plans set starts, tried one by one with the solver.
-
-    The solver does not search the starts that a plan sets, so the OPTIMIZER ranks the plans
-    one by one, as it does by the rules, with two changes. It tries only the stays that the
-    model of ``_Ranking`` keeps: each that the plan may need, and each that could gain a
-    PERSON something, with a FACT that ``optimizer.supposable`` supposes or without. A plan
-    with any other stay holds something needless, with each such FACT and without: taken out,
-    at the same starts, the plan still works, and nobody gets less. Such a plan counts in no
-    comparison of SCOREs, and each smaller plan is one that is tried. And the solver checks
-    each plan, as ``works`` and ``_cheapest`` do, where the rules try each order of a PERSON's
-    OPTIONs. On the trip of the test drive with Alex's suitcase collected late, the rules
-    took over six minutes to check one plan, and the solver 0.04 s.
-    """
-
-    def groups(self) -> list[list[tuple[str, ...]]]:
-        ranking = _Ranking(self.file)
-        gaining = ranking.could_gain(optimizer.supposable(self.file))
-        search = _Search(
-            self.file, ranking.world, plain=True, gaining=gaining, keeping=ranking.liked
-        )
-        persons = [person.id for person in self.file.persons]
-        groups = [
-            [
-                group
-                for group in each
-                if not any((persons.index(person), index) in search.left_out for person in group)
-            ]
-            for index, each in enumerate(reference.groups_for_each_option(self.file, self.world))
-        ]
-        if prod(len(each) for each in groups) > optimizer.MOST_PLANS_TO_TRY:
-            raise optimizer.TooLarge(
-                "this TRIP has too many plans that could gain somebody something for the"
-                " OPTIMIZER to try one by one"
-            )
-        return groups
-
-    def works(self, file: File, world: World, who: reference.Who) -> bool:
-        return works(file, world, only=who)
-
-    def cheapest(
-        self, file: File, world: World, who: reference.Who, mosts: optimizer.Mosts
-    ) -> reference.Spent | None:
-        return _cheapest(file, world, who, mosts)
-
-    def report(self, file: File, who: reference.Who, starts: optimizer.Starts) -> Report:
-        def at_its_starts(file: File, world: World) -> tuple[File, World]:
-            return optimizer.setting(file, world, starts)
-
-        try:
-            return answers.check(
-                file,
-                shown=lambda file, world: shown(*at_its_starts(file, world), only=who),
-                works=lambda file, world: works(*at_its_starts(file, world), only=who),
-            )
-        except DoesNotFit:
-            return super().report(file, who, starts)
 
 
 def _cheapest(
@@ -426,7 +429,9 @@ def _cheapest(
         found = _checked(limited, world, choice, any_will_do=True, counts_less=loose)
         if found is not None:
             return search.spent
-        refused.append((choice[1], choice[5], search.turned_out, None, frozenset(), search.spent))
+        refused.append(
+            (choice[1], choice[5], search.turned_out, None, frozenset(), search.spent, ())
+        )
 
 
 def side_by_side(file: File) -> tuple[optimizer.Supposed, ...]:
@@ -475,8 +480,6 @@ def _best_of(file: File, worked: dict[optimizer.Plan, _Accepted]) -> Fraction | 
     solver that the rules accepted. Those that the rules accept for this FILE too count as
     found to work before the solver is asked. The plans found to work here are added."""
     try:
-        if _sets_starts(file):
-            return optimizer.best_of(file, _GainingPlans)
         ranking = _Ranking(file)
         if _passed_before_buying(file, ranking.world):
             return None
@@ -535,7 +538,7 @@ def taking_part(file: File) -> frozenset[tuple[str, str]]:
                     for person in persons
                 }
             else:
-                refused.append((choice[1], choice[5], search.turned_out, None, frozenset(), ()))
+                refused.append((choice[1], choice[5], search.turned_out, None, frozenset(), (), ()))
                 search = _Search(file, world, plain=True, learned=refused, gaining=every)
     except DoesNotFit:
         return optimizer.taking_part(file)
@@ -576,21 +579,26 @@ def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
         optimizer.placed(file, *plan, behind=behind)
         for plan, behind in ranking.raising_the_lowest(first[0])
     )
-    (who, keeps, spends, _), behind = first
+    (who, keeps, spends, starts), behind = first
     rival = ranking.first_rival(first[0], behind) if behind > 0 else None
-    # The plan is one of the TRIP's, so its report is on the TRIP alone.
+    # The plan is one of the TRIP's, so its report is on the TRIP alone. Where it sets a
+    # start, the TRIP still states the window: the plan's ITINERARY starts then.
     kept = optimizer.spending(optimizer.keeping(file, keeps), spends).without_variants()
+
+    def at_its_starts(file: File, world: World) -> tuple[File, World]:
+        return optimizer.setting(file, world, starts)
+
     try:
         report = answers.check(
             kept,
-            shown=lambda file, world: shown(file, world, only=who),
-            works=lambda file, world: works(file, world, only=who),
+            shown=lambda file, world: shown(*at_its_starts(file, world), only=who),
+            works=lambda file, world: works(*at_its_starts(file, world), only=who),
         )
     except DoesNotFit:
         report = answers.check(
             kept,
-            shown=reference.first_shown_with(who),
-            works=lambda file, world: reference.works_with(file, world, who),
+            shown=lambda file, world: reference.first_shown_with(who)(*at_its_starts(file, world)),
+            works=lambda file, world: reference.works_with(*at_its_starts(file, world), who),
         )
     best = ranking.best()
     if best is None:
@@ -692,9 +700,9 @@ class _Ranking:
     comes to that millionth. Where one does not, the plan is checked in fractions, and the
     model is asked whether another plan comes beyond that millionth.
 
-    Each choice that the solver makes is checked by the rules, as for ``works``. A FILE with
-    a preference about the time of day does not fit: its plans set when OPTIONs start, and the
-    solver does not search those starts. ``_GainingPlans`` tries its plans one by one.
+    Each choice that the solver makes is checked by the rules, as for ``works``. Where a plan
+    sets when OPTIONs start, the model learns the starts of each choice of who takes part as
+    it meets them: see ``_set_starts``.
     """
 
     def __init__(self, file: File) -> None:
@@ -770,6 +778,14 @@ class _Ranking:
                 step = gcd(side.fine, side.too, *lengths)
             self.count_steps[want.id] = abs(side.fine - side.too) // step
             self.count_step[want.id] = step
+        # For each preference about the time of day that names its times, how many steps there
+        # are from what is too early or too late to what is fine: a step is a second, or less
+        # where the clocks move between those times on some date, as ``_start_steps`` says.
+        self.start_steps = {
+            want.id: _start_steps(file, want.starts_preferred)
+            for want in file.wants
+            if want.starts_preferred is not None and want.starts_preferred.named
+        }
         shares = [
             size / 100 / self._per(want)
             for corners, middle in zip(self.sizes, middles, strict=True)
@@ -841,6 +857,11 @@ class _Ranking:
                             self.counted_more |= {(number, index) for index in counted}
                             gaining |= {(number, index) for index in counted}
                     continue
+                if want.starts_preferred is not None:
+                    # A preference about the time of day delivers by when the OPTIONs it
+                    # counts start: the model says so.
+                    self.delivers[number, want.id] = 0
+                    continue
                 if not want.delivered:
                     # A like or a dislike of a WANT about the whole ITINERARY delivers what
                     # the plan keeps of it: the model says so.
@@ -889,13 +910,20 @@ class _Ranking:
         # The rivals found so far: each PERSON's SCOREs in the model for each plan that beat
         # some plan.
         self.rivals: list[_Scores] = []
-        # For each choice of who takes part that works, what it can keep at most, as
-        # ``optimizer.most_kept`` gives it, once that is worked out.
-        self.maximal: dict[reference.Who, list[optimizer.Keeps]] = {}
-        # For each choice of who takes part that works, what its plans that hold nothing
-        # needless keep and spend, as ``optimizer.kept_and_spent`` gives them, once that
-        # is worked out.
-        self.frontiers: dict[reference.Who, list[tuple[optimizer.Keeps, reference.Spent]]] = {}
+        # For each choice of who takes part that works, with the starts that a plan with it
+        # sets, what it can keep at most, as ``optimizer.most_kept`` gives it, once that is
+        # worked out.
+        self.maximal: dict[tuple[reference.Who, optimizer.Starts], list[optimizer.Keeps]] = {}
+        # For each choice of who takes part that works, with the starts that a plan with it
+        # sets, what its plans that hold nothing needless keep and spend, as
+        # ``optimizer.kept_and_spent`` gives them, once that is worked out.
+        self.frontiers: dict[
+            tuple[reference.Who, optimizer.Starts], list[tuple[optimizer.Keeps, reference.Spent]]
+        ] = {}
+        # For each choice of who takes part whose plans set starts, once a choice of the
+        # solver has it: the starts that its plans set, as ``optimizer.start_plans`` gives
+        # them, none where it does not work. See ``_set_starts``.
+        self.start_sets: dict[reference.Who, list[optimizer.Starts]] = {}
         # For each plan asked about, its SCOREs in the model and in fractions, and for each
         # plan that works, its worst shortfall to the millionth and a plan that beats it by
         # that much.
@@ -909,11 +937,13 @@ class _Ranking:
     def _per(self, want: str) -> Fraction:
         """How many of the model's counts of a WANT one DEGREE OF SATISFACTION of what a plan
         delivers of it makes: one for each of its days, for a WANT for each day, and a tenth
-        of its steps for a WANT to spend less or that counts."""
+        of its steps for a WANT to spend less, that counts or that prefers a time of day."""
         if want in self.steps:
             return Fraction(self.steps[want][0], 10)
         if want in self.count_steps:
             return Fraction(self.count_steps[want], 10)
+        if want in self.start_steps:
+            return Fraction(self.start_steps[want], 10)
         return Fraction(self.days.get(want, 1))
 
     def _shares(
@@ -1024,11 +1054,10 @@ class _Ranking:
 
     def _plan(self, search: _Search, choice: _Choice) -> optimizer.Plan:
         """The plan of a choice of the solver that the rules accepted: who takes part, the
-        WANTs it keeps, and what it spends in the scope of each WANT to spend less. It sets no
-        start: the solver ranks no FILE with a preference about the time of day. It is kept
-        among the plans that work."""
+        WANTs it keeps, what it spends in the scope of each WANT to spend less, and the starts
+        it sets. It is kept among the plans that work."""
         kept = tuple(pair for pair in self.liked if pair in search.kept)
-        plan: optimizer.Plan = choice[0], kept, search.spent, ()
+        plan: optimizer.Plan = choice[0], kept, search.spent, search.started
         self.working[plan] = None
         self.accepted.setdefault(plan, (choice, self.file.ways, _ways(self.world)))
         return plan
@@ -1043,16 +1072,22 @@ class _Ranking:
         for plan, (choice, listed, taken) in worked.items():
             if plan in self.working:
                 continue
+            starts = plan[3]
+            # A plan of another FILE sets starts of its own: it is one of this FILE's plans
+            # only where it sets the starts that a plan with its PERSONs sets here.
+            if starts and starts not in self._start_plans(plan[0]):
+                continue
             file = optimizer.spending(optimizer.keeping(self.file, plan[1]), plan[2])
+            file, world = optimizer.setting(file, self.world, starts)
             who, orders, by, falls, in_order, empty = choice
             found = None
             if by is not None and (listed, taken) == (ways, theirs):
                 found = reference.scheduled(
-                    file, self.world, who, orders, by, None, falls, True, in_order, empty
+                    file, world, who, orders, by, None, falls, True, in_order, empty
                 )
             if found is None:
                 found = reference.scheduled(
-                    file, self.world, who, orders, None, None, None, True, None, empty
+                    file, world, who, orders, None, None, None, True, None, empty
                 )
             if found is not None:
                 self.working[plan] = None
@@ -1148,9 +1183,10 @@ class _Ranking:
         """Whether a plan that works holds something needless, as ``optimizer.needless`` says,
         or could keep one more like or dislike of a WANT about the whole ITINERARY, or spend
         less in the scope of a WANT to spend less."""
-        who, keeps, spends, _ = plan
+        who, keeps, spends, starts = plan
         if not any(
-            set(keeps) == set(kept) and spends == spent for kept, spent in self._frontier(who)
+            set(keeps) == set(kept) and spends == spent
+            for kept, spent in self._frontier(who, starts)
         ):
             return True
         mine = self._scored(plan)[1]
@@ -1163,54 +1199,92 @@ class _Ranking:
                 for now, then in zip(corners, others, strict=True)
             )
 
-        # A plan delivers no less where it keeps more and spends nothing: try that first.
+        # A plan delivers no less where it keeps more and spends nothing: try that first. A
+        # smaller plan keeps the starts that it still sets, as ``optimizer._AtTheirStarts``
+        # says.
         nothing = tuple(0 for _ in self.file.spending)
         for less in optimizer.smaller(who):
             if optimizer.counts_worse(self.file, less, who):
                 continue
-            if never_lower((less, self.liked, nothing, ())) and any(
-                never_lower((less, kept, spent, ())) for kept, spent in self._frontier(less)
+            options = set(optimizer.to_set(self.file, less))
+            kept_starts = tuple((option, moment) for option, moment in starts if option in options)
+            if never_lower((less, self.liked, nothing, kept_starts)) and any(
+                never_lower((less, kept, spent, kept_starts))
+                for kept, spent in self._frontier(less, kept_starts)
             ):
                 return True
+        # A plan that sets starts holds something needless where a plan with the same PERSONs
+        # in the same OPTIONs gives nobody less under any weights, and somebody more under
+        # some, as ``optimizer.set_needlessly`` says.
+        if starts:
+            for other_starts in self._start_plans(who):
+                for kept, spent in self._frontier(who, other_starts):
+                    other = (who, kept, spent, other_starts)
+                    if never_lower(other) and not self._never_lower(other, plan):
+                        return True
         return False
 
-    def _frontier(self, who: reference.Who) -> list[tuple[optimizer.Keeps, reference.Spent]]:
-        """What the plans with these PERSONs in these OPTIONs that hold nothing needless keep
-        and spend, as ``optimizer.kept_and_spent`` gives them."""
-        if who not in self.frontiers:
+    def _never_lower(self, plan: optimizer.Plan, other: optimizer.Plan) -> bool:
+        """Whether another plan gives no PERSON a lower SCORE than a plan, at any corner of
+        their weights."""
+        mine, theirs = self._scored(plan)[1], self._scored(other)[1]
+        return all(
+            then >= now
+            for corners, others in zip(mine, theirs, strict=True)
+            for now, then in zip(corners, others, strict=True)
+        )
+
+    def _frontier(
+        self, who: reference.Who, starts: optimizer.Starts = ()
+    ) -> list[tuple[optimizer.Keeps, reference.Spent]]:
+        """What the plans with these PERSONs in these OPTIONs, with these starts set, that
+        hold nothing needless keep and spend, as ``optimizer.kept_and_spent`` gives them."""
+        if (who, starts) not in self.frontiers:
             if self.file.spending:
-                self.frontiers[who] = optimizer.kept_and_spent(
+                self.frontiers[who, starts] = optimizer.kept_and_spent(
                     self.file,
-                    lambda keeps: self._keeps(who, keeps),
-                    lambda keeps, mosts: self._cheapest(who, keeps, mosts),
+                    lambda keeps: self._keeps(who, keeps, starts),
+                    lambda keeps, mosts: self._cheapest(who, keeps, mosts, starts),
                 )
             else:
-                self.frontiers[who] = [(kept, ()) for kept in self._most_kept(who)]
-        return self.frontiers[who]
+                kept = self._most_kept(who, starts)
+                self.frontiers[who, starts] = [(each, ()) for each in kept]
+        return self.frontiers[who, starts]
 
     def _cheapest(
-        self, who: reference.Who, keeps: optimizer.Keeps, mosts: optimizer.Mosts
+        self,
+        who: reference.Who,
+        keeps: optimizer.Keeps,
+        mosts: optimizer.Mosts,
+        starts: optimizer.Starts = (),
     ) -> reference.Spent | None:
         """The least amounts that these PERSONs in these OPTIONs spend within these mosts,
-        with these WANTs as musts, one scope after another, as ``optimizer._cheapest_within``
-        finds them. None where nothing works within them.
+        with these WANTs as musts and these starts set, one scope after another, as
+        ``optimizer._cheapest_within`` finds them. None where nothing works within them.
 
         The model makes them least in turn, and the rules check the choice with what it
         spends as the most. Where they refuse it, it is learned, and the model is asked again.
         """
-        return _cheapest(optimizer.keeping(self.file, keeps), self.world, who, mosts)
+        file, world = optimizer.setting(optimizer.keeping(self.file, keeps), self.world, starts)
+        return _cheapest(file, world, who, mosts)
 
-    def _most_kept(self, who: reference.Who) -> list[optimizer.Keeps]:
-        """The likes and dislikes that these PERSONs in these OPTIONs can keep,
-        as ``optimizer.most_kept`` gives them."""
-        if who not in self.maximal:
-            kept = optimizer.most_kept(self.file, lambda keeps: self._keeps(who, keeps))
-            self.maximal[who] = kept
-        return self.maximal[who]
+    def _most_kept(
+        self, who: reference.Who, starts: optimizer.Starts = ()
+    ) -> list[optimizer.Keeps]:
+        """The likes and dislikes that these PERSONs in these OPTIONs, with these starts set,
+        can keep, as ``optimizer.most_kept`` gives them."""
+        if (who, starts) not in self.maximal:
+            kept = optimizer.most_kept(self.file, lambda keeps: self._keeps(who, keeps, starts))
+            self.maximal[who, starts] = kept
+        return self.maximal[who, starts]
 
-    def _keeps(self, who: reference.Who, keeps: optimizer.Keeps) -> bool:
-        """Whether these PERSONs in these OPTIONs work, with these WANTs as musts."""
-        return works(optimizer.keeping(self.file, keeps), self.world, only=who)
+    def _keeps(
+        self, who: reference.Who, keeps: optimizer.Keeps, starts: optimizer.Starts = ()
+    ) -> bool:
+        """Whether these PERSONs in these OPTIONs work, with these WANTs as musts and these
+        starts set."""
+        file, world = optimizer.setting(optimizer.keeping(self.file, keeps), self.world, starts)
+        return works(file, world, only=who)
 
     def _model(
         self, left_out: Sequence[optimizer.Plan] = ()
@@ -1228,6 +1302,7 @@ class _Ranking:
             gaining=self.gaining,
             keeping=self.liked,
         )
+        self._set_starts(search)
         got = self._got(search)
         sums = [
             [
@@ -1287,9 +1362,18 @@ class _Ranking:
             saved[want.id] = each
         got: dict[tuple[int, str], cp_model.LinearExprT] = {}
         counting = {want.id: want.counts for want in self.file.wants if want.counts is not None}
+        preferring = {
+            want.id: want.starts_preferred
+            for want in self.file.wants
+            if want.starts_preferred is not None and want.id in self.start_steps
+        }
         for (number, want), delivers in self.delivers.items():
             if want in saved:
                 got[number, want] = saved[want]
+                continue
+            preferred = preferring.get(want)
+            if preferred is not None:
+                got[number, want] = self._started(search, number, want, preferred, at_nothing)
                 continue
             counts = counting.get(want)
             if counts is not None:
@@ -1349,6 +1433,75 @@ class _Ranking:
                 summed.append(degree)
             got[number, want] = sum(summed)
         return got
+
+    def _started(
+        self,
+        search: _Search,
+        number: int,
+        want: str,
+        preferred: StartPreferred,
+        at_nothing: Mapping[tuple[int, str], cp_model.IntVar],
+    ) -> cp_model.IntVar:
+        """What a plan of the model delivers of a preference about the time of day that names
+        its times to the PERSON at ``number``, in its steps, as ``optimizer.by_start`` gives it:
+        the least that an OPTION that it counts and in which they take part delivers by when it
+        starts, as ``_start_value`` has it, and all of them where there is none.
+
+        ``at_nothing`` holds supposed FACTs at 0, as in ``_got``. Such a FACT about the WANT
+        that the preference names takes its OPTION out of what it counts.
+        """
+        model, takes = search.model, search.takes
+        steps = self.start_steps[want]
+        terms: list[cp_model.LinearExprT] = [steps]
+        for index, option in enumerate(self.file.options):
+            if (number, index) in search.left_out:
+                continue
+            if not optimizer.counts_start(self.file, preferred, option.id):
+                continue
+            there = takes[number][index]
+            cleared = at_nothing.get((index, preferred.of))
+            if cleared is not None:
+                counted = model.new_bool_var(f"{number} counts {index} for {want} as supposed")
+                _when(model.add_bool_and([there, cleared.negated()]), counted)
+                _when(model.add_bool_or([there.negated(), cleared]), counted.negated())
+                there = counted
+            term = model.new_int_var(0, steps, f"{number} gets {want} from {index}")
+            _when(model.add(term == self._start_value(search, want, preferred, index)), there)
+            _when(model.add(term == steps), there.negated())
+            terms.append(term)
+        delivered = model.new_int_var(0, steps, f"{number} gets steps of {want}")
+        model.add_min_equality(delivered, terms)
+        return delivered
+
+    def _start_value(
+        self, search: _Search, want: str, preferred: StartPreferred, index: int
+    ) -> cp_model.LinearExprT:
+        """What an OPTION, by position, delivers of a preference about the time of day that
+        names its times, in its steps, where a PERSON who likes it takes part.
+
+        An OPTION whose start is fixed delivers what that start does. One whose start the
+        planners choose within times that bound it starts when the plan sets it to: a choice
+        of who takes part whose starts are known sets one of them, as ``_set_starts`` says,
+        and delivers what it does. Where they are not known yet, the start can be any, and it
+        delivers as much as the model makes it. Any other OPTION starts at a time that nobody
+        knows, and delivers nothing.
+        """
+        key = (want, index)
+        if key not in search.start_values:
+            steps = self.start_steps[want]
+            option = self.file.options[index].id
+            given = self.file.start_given(option)
+            value: cp_model.LinearExprT = 0
+            if optimizer.start_bounds(self.file, option) is not None:
+                model = search.model
+                value = model.new_int_var(0, steps, f"{option} delivers {want}")
+                for chosen, moment in search.pins.get(index, ()):
+                    degree = _start_degree(preferred, steps, moment)
+                    _when(model.add(value == degree), chosen)
+            elif given is not None and given.at is not None:
+                value = _start_degree(preferred, steps, given.at)
+            search.start_values[key] = value
+        return search.start_values[key]
 
     def _counted(
         self,
@@ -1485,10 +1638,16 @@ class _Ranking:
         found: list[optimizer.UnknownPrice] = []
         for record in optimizer.supposable_prices(self.file):
             priced = _Ranking(optimizer.supposing_price(self.file, record))
-            reach = priced.best_where(lambda plan: bool(self._frontier(plan[0])))
+            reach = priced.best_where(lambda plan: self._has_plans(plan[0]))
             if reach is not None and reach > best:
                 found.append(optimizer.UnknownPrice(record, reach - best))
         return found
+
+    def _has_plans(self, who: reference.Who) -> bool:
+        """Whether some plan with these PERSONs in these OPTIONs works in this FILE."""
+        if optimizer.to_set(self.file, who):
+            return bool(self._start_plans(who))
+        return bool(self._frontier(who))
 
     def _facts_that_could_raise(self, best: Fraction) -> list[optimizer.Unknown]:
         """Each FACT that nobody has stated and that could raise the best SCORE, ``best``, in
@@ -1506,7 +1665,11 @@ class _Ranking:
         over every plan that works, and the model finds the plans that could raise it.
 
         The model leaves out no stay for holding something needless: with a FACT, a stay can
-        deliver what it did not.
+        deliver what it did not. A plan that holds something needless with the FACT delivers
+        no more than one that holds nothing needless, and so need not count, but for a plan
+        that sets starts: the plan it is set against can be one with somebody taken out at
+        its starts, which is no plan of the TRIP. So such a plan counts for a FACT only where
+        it holds nothing needless with it, as ``_needless_with`` says.
         """
         supposed = optimizer.supposable(self.file)
         if not supposed:
@@ -1524,6 +1687,7 @@ class _Ranking:
                 gaining=frozenset(gaining),
                 keeping=self.liked,
             )
+            self._set_starts(search)
             model = search.model
             chosen = [model.new_bool_var(f"supposes {each}") for each in supposed]
             model.add_exactly_one(chosen)
@@ -1553,6 +1717,8 @@ class _Ranking:
             found.append(plan)
             for number, file in enumerate(files):
                 gives = optimizer.delivered(file, *plan)
+                if plan[3] and self._needless_with(file, plan, gives):
+                    continue
                 reached[number] = max(
                     reached[number], to_the_millionth(weights.total(self.holders, gives))
                 )
@@ -1561,6 +1727,41 @@ class _Ranking:
             for (option, want, degree), reach in zip(supposed, reached, strict=True)
             if reach > best
         ]
+
+    def _needless_with(
+        self, scoring: File, plan: optimizer.Plan, gives: optimizer.Delivered
+    ) -> bool:
+        """Whether a plan that sets starts holds something needless where ``scoring`` says
+        what each plan delivers, as ``optimizer.ranked_plans`` says: ``gives`` is what the
+        plan delivers then. A plan with somebody taken out keeps the starts that it still
+        sets, as ``optimizer._AtTheirStarts`` says, and a plan with the same PERSONs in the
+        same OPTIONs sets the starts of the rules, as ``optimizer.set_needlessly`` says. What
+        each keeps and spends comes from the FILE, as in ``_needless``."""
+        who, _, _, starts = plan
+        asked = optimizer.holders(scoring)
+        nothing = tuple(0 for _ in self.file.spending)
+        smaller: dict[reference.Who, list[optimizer.Delivered]] = {}
+        for less in optimizer.smaller(who):
+            options = set(optimizer.to_set(self.file, less))
+            kept_starts = tuple((option, moment) for option, moment in starts if option in options)
+            # A plan delivers no less where it keeps more and spends nothing: try that first.
+            most = optimizer.delivered(scoring, less, self.liked, nothing, kept_starts)
+            if not optimizer.needless(asked, who, {less: [most]}, gives):
+                continue
+            smaller[less] = [
+                optimizer.delivered(scoring, less, kept, spent, kept_starts)
+                for kept, spent in self._frontier(less, kept_starts)
+            ]
+        if optimizer.needless(
+            asked, who, smaller, gives, lambda less: optimizer.counts_worse(scoring, less, who)
+        ):
+            return True
+        others = [
+            optimizer.delivered(scoring, who, kept, spent, other)
+            for other in self._start_plans(who)
+            for kept, spent in self._frontier(who, other)
+        ]
+        return optimizer.set_needlessly(asked, gives, others)
 
     def could_gain(self, supposed: Sequence[tuple[str, str, int]]) -> frozenset[tuple[int, int]]:
         """Each PERSON and OPTION, by position, where the PERSON gains by taking part for what
@@ -1583,6 +1784,241 @@ class _Ranking:
                 }
         return frozenset(gaining)
 
+    def _same(self, search: _Search, who: reference.Who) -> list[Literal]:
+        """The choices of the model that put these PERSONs in these OPTIONs, and nobody else:
+        each holds where the model's plan has them."""
+        takes = search.takes
+        persons = [person.id for person in self.file.persons]
+        return [
+            takes[number][index] if person in there else takes[number][index].negated()
+            for index, there in enumerate(who)
+            for number, person in enumerate(persons)
+        ]
+
+    def _set_starts(self, search: _Search) -> None:
+        """The starts that the plans of the model set.
+
+        A plan sets the start of an OPTION where a PERSON who likes a preference about the time
+        of day that counts it takes part, and the planners choose when it starts within times
+        that bound it, as "The times a plan is set at" says. Each such start is the start
+        nearest to a time that somebody named, or to a time in between, with which the whole
+        choice of who takes part works. So the model can say which starts a choice sets only
+        where they are known. There are three ways for a choice to set them:
+
+        - Where its starts are known, it sets one of them, as ``_start_plans`` gave them, or
+          it is out where there are none.
+        - Otherwise it can set each such start at a time that somebody named who takes part,
+          as ``_named_times`` gives them. Where the choice works at those times, each is the
+          start nearest to itself, so that is one of its plans: no more need be known.
+        - Or the start is not known yet, and can be any. Then what it delivers of each
+          preference that names its times is as much as the model makes it: see
+          ``_start_value``. Such a choice is no plan yet: ``_works`` learns its starts and
+          refuses it.
+
+        A preference about the time of day is a like or at 0, so what it delivers only ever
+        adds to a PERSON's SCORE. So a choice whose starts are not known yet comes to as much
+        as any of its plans. Each question to the model asks for the plan that comes to the
+        most, or for one that comes to more than something, and in plan order the least in
+        the order of a preference that names no times, which such a choice comes to at least
+        as low as any of its plans, and the earliest start. So where the answer is a plan
+        whose starts are known, or that sets them at named times, no plan of the rules does
+        better. This is constraint generation again, on the plans that set starts.
+        ``best`` asks first for a plan without unknown starts, and then only whether a choice
+        with them does better: most plans set their starts at the named times, and the solver
+        meets few choices whose starts it has to learn.
+
+        It also says how a plan comes by each preference about the time of day that names no
+        times, as ``optimizer.tie_starts`` orders plans, and which OPTIONs a plan can set the
+        start of, for ``first_in_plan_order``.
+        """
+        model, takes, file = search.model, search.takes, self.file
+        positions = {option.id: index for index, option in enumerate(file.options)}
+        heres: list[cp_model.IntVar] = []
+        for who, plans in self.start_sets.items():
+            same = self._same(search, who)
+            if not plans:
+                model.add_bool_or([each.negated() for each in same])
+                continue
+            here = model.new_bool_var("has these PERSONs in these OPTIONs")
+            _when(model.add_bool_and(same), here)
+            _when(model.add_bool_or([each.negated() for each in same]), here.negated())
+            heres.append(here)
+            chosen = [model.new_bool_var(f"sets starts {place}") for place in range(len(plans))]
+            model.add(sum(chosen) == here)
+            for choice, starts in zip(chosen, plans, strict=True):
+                for option, moment in starts:
+                    index = positions[option]
+                    _when(model.add(search.start[index] == moment - search.zero), choice)
+                    search.pins.setdefault(index, []).append((choice, moment))
+                search.starting.append((starts, choice))
+                search.setting_of[who, starts] = choice
+        known = model.new_bool_var("the starts of this choice are known")
+        model.add_max_equality(known, [0, *heres])
+        for index, option in enumerate(file.options):
+            if optimizer.start_bounds(file, option.id) is None:
+                continue
+            likers = [
+                takes[number][index]
+                for number, person in enumerate(file.persons)
+                if (number, index) not in search.left_out
+                and any(
+                    want.starts_preferred is not None
+                    and person.id in want.likes
+                    and optimizer.counts_start(file, want.starts_preferred, option.id)
+                    for want in file.wants
+                )
+            ]
+            if not likers:
+                continue
+            search.settable.append((index, likers))
+            sets = model.new_bool_var(f"sets the start of {option.id}")
+            model.add_max_equality(sets, likers)
+            unknown = model.new_bool_var(f"sets the start of {option.id} not known yet")
+            _when(model.add_bool_and([sets, known.negated()]), unknown)
+            _when(model.add_bool_or([sets.negated(), known]), unknown.negated())
+            named: list[cp_model.IntVar] = []
+            for moment, naming in self._named_times(search, index):
+                at = model.new_bool_var(f"{option.id} starts at {moment}, as named")
+                model.add_implication(at, unknown)
+                model.add_bool_or([at.negated(), *naming])
+                _when(model.add(search.start[index] == moment - search.zero), at)
+                search.pins.setdefault(index, []).append((at, moment))
+                search.named.append((index, moment, at))
+                named.append(at)
+            loose = model.new_bool_var(f"{option.id} starts at a time not known yet")
+            model.add(sum(named) + loose == unknown)
+            search.unsettled.append(loose)
+        ties: dict[tuple[int, int], cp_model.LinearExprT] = {}
+        for place, want in enumerate(file.wants):
+            preferred = want.starts_preferred
+            if preferred is None or preferred.named:
+                continue
+            for number, person in enumerate(file.persons):
+                if person.id in want.likes:
+                    search.tie_starts.append(self._tie(search, preferred, place, number, ties))
+
+    def _named_times(self, search: _Search, index: int) -> list[tuple[int, list[cp_model.IntVar]]]:
+        """The times that somebody named for the start of an OPTION, by position, that a plan
+        can set it at, each with the choices that a PERSON who named it takes part, as
+        ``optimizer.starts_for`` names them: the time that each preference about the time of
+        day that counts it states as fine, or as best, on each date on which it can start, by
+        the clocks of the preference, and for one that names no times, the latest start that
+        its windows allow where it prefers later, and the earliest where it prefers earlier.
+        Each lies within the times that bound the start."""
+        file, takes = self.file, search.takes
+        option = file.options[index].id
+        bounds = optimizer.start_bounds(file, option)
+        if bounds is None:
+            return []
+        first = min(earliest for earliest, _ in bounds)
+        last = max(latest for _, latest in bounds)
+        found: dict[int, list[cp_model.IntVar]] = {}
+        for want in file.wants:
+            preferred = want.starts_preferred
+            if preferred is None or not optimizer.counts_start(file, preferred, option):
+                continue
+            naming = [
+                takes[number][index]
+                for number, person in enumerate(file.persons)
+                if person.id in want.likes and (number, index) not in search.left_out
+            ]
+            if not naming:
+                continue
+            if preferred.fine is None:
+                times = [last if preferred.later else first]
+            else:
+                days = {
+                    day
+                    for earliest, latest in bounds
+                    for day in range(
+                        day_of(earliest, preferred.zone), day_of(latest, preferred.zone) + 1
+                    )
+                }
+                times = [moment_on(day, preferred.fine, preferred.zone) for day in sorted(days)]
+            for time in times:
+                if any(earliest <= time <= latest for earliest, latest in bounds):
+                    found.setdefault(time, []).extend(naming)
+        return sorted(found.items())
+
+    def _tie(
+        self,
+        search: _Search,
+        preferred: StartPreferred,
+        place: int,
+        number: int,
+        ties: dict[tuple[int, int], cp_model.LinearExprT],
+    ) -> tuple[cp_model.LinearExprT, cp_model.LinearExprT]:
+        """How a plan of the model comes by a preference about the time of day that names no
+        times, for the PERSON at ``number``, as ``optimizer.tie_starts`` has it, lower first:
+        0 where they take part in no OPTION that it counts, 2 where one of them starts at a
+        time that nobody knows, and otherwise 1 and the most that ``_tie_start`` gives for
+        the start of one of them. A start that the plan sets is one that ``_set_starts``
+        sets, or any where the starts of the choice of who takes part are not known yet.
+        ``ties`` holds what each OPTION gives for the preference at ``place``, by position."""
+        model, takes, file = search.model, search.takes, self.file
+        low = -10 * 86_400  # lower than any start gives
+        known: list[cp_model.IntVar] = []
+        unknown: list[cp_model.IntVar] = []
+        terms: list[cp_model.IntVar] = []
+        for index, option in enumerate(file.options):
+            if (number, index) in search.left_out:
+                continue
+            if not optimizer.counts_start(file, preferred, option.id):
+                continue
+            there = takes[number][index]
+            given = file.start_given(option.id)
+            if (place, index) not in ties:
+                value: cp_model.LinearExprT | None = None
+                if optimizer.start_bounds(file, option.id) is not None:
+                    value = model.new_int_var(low, -low, f"{option.id} ties {place}")
+                    for chosen, moment in search.pins.get(index, ()):
+                        _when(model.add(value == _tie_start(preferred, moment)), chosen)
+                elif given is not None and given.at is not None:
+                    value = _tie_start(preferred, given.at)
+                if value is not None:
+                    ties[place, index] = value
+            value = ties.get((place, index))
+            if value is None:
+                unknown.append(there)
+                continue
+            known.append(there)
+            term = model.new_int_var(low, -low, f"{number} ties {place} at {index}")
+            _when(model.add(term == value), there)
+            _when(model.add(term == low), there.negated())
+            terms.append(term)
+        some = model.new_bool_var(f"{number} takes part in what {place} counts")
+        model.add_max_equality(some, [0, *known, *unknown])
+        nobody_knows = model.new_bool_var(f"{number} starts at a time nobody knows for {place}")
+        model.add_max_equality(nobody_knows, [0, *unknown])
+        most = model.new_int_var(low, -low, f"{number} comes by {place}")
+        model.add_max_equality(most, [low, *terms])
+        value = model.new_int_var(low, -low, f"{number} ties at {place}")
+        _when(model.add(value == most), some, nobody_knows.negated())
+        _when(model.add(value == 0), some.negated())
+        _when(model.add(value == 0), nobody_knows)
+        return some + nobody_knows, value
+
+    def _setting(
+        self, search: _Search, who: reference.Who, starts: optimizer.Starts
+    ) -> list[Literal] | None:
+        """The choices of the model that set these starts for these PERSONs in these OPTIONs,
+        as ``_set_starts`` made them: the one for those starts where the starts of those
+        PERSONs in those OPTIONs are known, and otherwise the one for each time that somebody
+        named. None where the model's plans with them cannot set those starts."""
+        if (who, starts) in search.setting_of:
+            return [search.setting_of[who, starts]]
+        if who in self.start_sets:
+            return None
+        positions = {option.id: index for index, option in enumerate(self.file.options)}
+        named = {(index, moment): at for index, moment, at in search.named}
+        found: list[Literal] = []
+        for option, moment in starts:
+            at = named.get((positions[option], moment))
+            if at is None:
+                return None
+            found.append(at)
+        return found
+
     def _leave_out(self, search: _Search, left_out: Sequence[optimizer.Plan]) -> None:
         """Leave these plans out of the model: who takes part in which OPTION, with the likes
         and dislikes of WANTs about the whole ITINERARY that each keeps, and with what each
@@ -1590,17 +2026,17 @@ class _Ranking:
         one of these, and no less anywhere, is beaten by no plan by less, beats no plan by
         more, has no higher total and does not come first in plan order. It holds something
         needless, and is left out too."""
-        model, takes = search.model, search.takes
-        persons = [person.id for person in self.file.persons]
-        for who, keeps, spent, _ in left_out:
-            same = [
-                takes[number][index] if person in there else takes[number][index].negated()
-                for index, there in enumerate(who)
-                for number, person in enumerate(persons)
-            ]
+        model = search.model
+        for who, keeps, spent, starts in left_out:
+            same = self._same(search, who)
             same += [
                 keep if pair in keeps else keep.negated() for pair, keep in search.keep.items()
             ]
+            if starts:
+                setting = self._setting(search, who, starts)
+                if setting is None:
+                    continue
+                same += setting
             # Where the model's plan spends less than this one somewhere, it is not left out.
             less: list[cp_model.IntVar] = []
             for (amount, unknown), most in zip(search.spends, spent, strict=True):
@@ -1619,16 +2055,16 @@ class _Ranking:
         Without this, the model could offer each smaller set of one choice of who takes
         part, or each dearer way to buy its places, one at a time.
         """
-        model, takes = search.model, search.takes
-        persons = [person.id for person in self.file.persons]
-        for who, frontier in self.frontiers.items():
+        model = search.model
+        for (who, starts), frontier in self.frontiers.items():
             if not frontier or not (search.keep or search.spends):
                 continue
-            same = [
-                takes[number][index] if person in there else takes[number][index].negated()
-                for index, there in enumerate(who)
-                for number, person in enumerate(persons)
-            ]
+            same = self._same(search, who)
+            if starts:
+                setting = self._setting(search, who, starts)
+                if setting is None:
+                    continue
+                same += setting
             ways = [model.new_bool_var(f"is plan {place}") for place in range(len(frontier))]
             # Where these PERSONs are in these OPTIONs, the plan is one of those.
             model.add_bool_or([*(each.negated() for each in same), *ways])
@@ -1730,16 +2166,47 @@ class _Ranking:
         )
 
     def _works(self, search: _Search, choice: _Choice) -> bool:
-        """Whether the rules accept the solver's choice, with the WANTs it keeps as musts and
-        what it spends as the most it spends. Where they refuse it, it is learned."""
+        """Whether the rules accept the solver's choice, with the WANTs it keeps as musts,
+        what it spends as the most it spends and the starts it sets. Where they refuse it, it
+        is learned.
+
+        Where the choice sets starts that are not known yet, it is no plan of the rules yet:
+        the starts of its PERSONs in its OPTIONs are learned, as ``_set_starts`` says, and it
+        is refused.
+        """
+        if search.unknown_starts:
+            self._start_plans(choice[0])
+            return False
         loose = search.counts_less
         file = optimizer.spending(optimizer.keeping(self.file, search.kept), search.spent)
-        if _checked(file, self.world, choice, any_will_do=True, counts_less=loose) is not None:
+        file, world = optimizer.setting(file, self.world, search.started)
+        if _checked(file, world, choice, any_will_do=True, counts_less=loose) is not None:
             return True
         self.learned.append(
-            (choice[1], choice[5], search.turned_out, None, search.kept, search.spent)
+            (
+                choice[1],
+                choice[5],
+                search.turned_out,
+                None,
+                search.kept,
+                search.spent,
+                search.started,
+            )
         )
         return False
+
+    def _start_plans(self, who: reference.Who) -> list[optimizer.Starts]:
+        """The starts that the plans with these PERSONs in these OPTIONs set, as
+        ``optimizer.start_plans`` gives them, each checked by the solver: none where they do
+        not work. They are kept, and each model from then on has them: see ``_set_starts``."""
+        if who not in self.start_sets:
+            options = optimizer.to_set(self.file, who)
+
+            def works_there(file: File) -> bool:
+                return works(file, optimizer.windows_of(file, self.world, options), only=who)
+
+            self.start_sets[who] = optimizer.start_plans(self.file, who, works_there)
+        return self.start_sets[who]
 
     def _behind(
         self, search: _Search, sums: Sequence[Sequence[cp_model.LinearExprT]], rivals: list[_Scores]
@@ -1840,8 +2307,8 @@ class _Ranking:
         It no longer holds one that keeps less, or spends more, than the plans with its PERSONs
         in its OPTIONs that hold nothing needless, once those are known: see ``_keep_the_most``.
         """
-        who, keeps, spent, _ = plan
-        if who not in self.frontiers:
+        who, keeps, spent, starts = plan
+        if (who, starts) not in self.frontiers:
             return True
         return any(
             set(keeps) == set(kept)
@@ -1849,7 +2316,7 @@ class _Ranking:
                 most is None or (amount is not None and amount <= most)
                 for amount, most in zip(spent, mosts, strict=True)
             )
-            for kept, mosts in self.frontiers[who]
+            for kept, mosts in self.frontiers[who, starts]
         )
 
     def _highest(
@@ -2444,6 +2911,28 @@ class _Search:
             pair: self.model.new_bool_var(f"keeps {pair[0]} for {pair[1]}") for pair in keeping
         }
         self.kept: frozenset[tuple[str, str]] = frozenset()
+        # The starts that a plan of the model can set, each with the choice that it sets them,
+        # and those set in the last answer: see ``_Ranking._set_starts``. For each OPTION, by
+        # position, each choice that sets its start, with the time it sets.
+        self.starting: list[tuple[optimizer.Starts, cp_model.IntVar]] = []
+        self.setting_of: dict[tuple[_Who, optimizer.Starts], cp_model.IntVar] = {}
+        # For each OPTION whose start a plan can set at a time that somebody named, by
+        # position, each such time with the choice that sets it there. Each choice that the
+        # start is not known yet, and whether the last answer has one.
+        self.named: list[tuple[int, int, cp_model.IntVar]] = []
+        self.unsettled: list[cp_model.IntVar] = []
+        self.unknown_starts = False
+        self.started: optimizer.Starts = ()
+        self.pins: dict[int, list[tuple[cp_model.IntVar, int]]] = {}
+        # What each OPTION, by position, delivers of each preference about the time of day that
+        # names its times, by its id: see ``_Ranking._start_value``.
+        self.start_values: dict[tuple[str, int], cp_model.LinearExprT] = {}
+        # How a plan comes by each preference about the time of day that names no times, as
+        # ``optimizer.tie_starts`` orders it: for each, which kind of start it counts and how
+        # it comes by it, lower first. And for each OPTION whose start a plan can set, by
+        # position, the choices that a PERSON who likes a preference that counts it takes part.
+        self.tie_starts: list[tuple[cp_model.LinearExprT, cp_model.LinearExprT]] = []
+        self.settable: list[tuple[int, list[cp_model.IntVar]]] = []
         # For each OPTION, by position, the pairs that the WANTs ask to share a place there or
         # not to, once ``_asked_to_share`` has worked them out.
         self._pairs: dict[int, tuple[_Pairs, _Pairs]] = {}
@@ -2486,8 +2975,8 @@ class _Search:
             self._place_the_objects()
             self._hold_to_the_caps()
         self._count_spending()
-        for orders, empty, held, counted, kept, spent in learned:
-            self._learn(orders, empty, held, counted, kept, spent)
+        for orders, empty, held, counted, kept, spent, starts in learned:
+            self._learn(orders, empty, held, counted, kept, spent, starts)
 
     def _counted(self) -> cp_model.LinearExprT:
         """What rules 4 and 5 make least, as one number: ``_counted`` says what it is."""
@@ -2503,6 +2992,7 @@ class _Search:
         counted: int | None,
         kept: Set[tuple[str, str]],
         spent: reference.Spent = (),
+        starts: optimizer.Starts = (),
     ) -> None:
         """What the rules said of one choice: each PERSON does these OPTIONs in this order,
         and these OPTIONs happen with nobody in them.
@@ -2516,7 +3006,8 @@ class _Search:
         Each more WANT kept asks more, so this is about the choice wherever it keeps those.
         Where ``spent`` holds an amount for a WANT to spend less, they spoke of the choice
         spending no more than that in its scope. Spending less asks more, so this is about
-        the choice wherever it spends no more.
+        the choice wherever it spends no more. Where ``starts`` sets when OPTIONs start, they
+        spoke of the choice with those starts only.
         """
         count = len(self.file.options)
         same: list[cp_model.LiteralT] = []
@@ -2548,6 +3039,13 @@ class _Search:
             more = self.model.new_bool_var(f"spends more than {most}")
             _when(self.model.add(amount >= most + 1), more, unknown.negated())
             differs.append(more)
+        positions = {option.id: index for index, option in enumerate(self.file.options)}
+        for option, moment in starts:
+            start = self.start[positions[option]]
+            then = self.model.new_bool_var(f"{option} starts at {moment}")
+            _when(self.model.add(start == moment - self.zero), then)
+            _when(self.model.add(start != moment - self.zero), then.negated())
+            holds(then)
         if counted is None:
             self.model.add_bool_or(differs)
         else:
@@ -5344,6 +5842,16 @@ class _Search:
             None if solver.boolean_value(unknown) else int(solver.value(amount))
             for amount, unknown in self.spends
         )
+        self.started = next(
+            (starts for starts, chosen in self.starting if solver.boolean_value(chosen)), ()
+        )
+        self.unknown_starts = any(solver.boolean_value(each) for each in self.unsettled)
+        if not self.started:
+            self.started = tuple(
+                (self.file.options[index].id, moment)
+                for index, moment, at in self.named
+                if solver.boolean_value(at)
+            )
         count = len(self.file.options)
         orders: list[tuple[int, ...]] = []
         by: _By = {}
@@ -5515,17 +6023,48 @@ class _Search:
         On a fortnight's trip, a plan that no rival beats took a second to find this way and
         up to nine seconds as a least value. Only where there is no such choice is the least
         asked for. ``probing`` is as ``_solver`` has it.
+
+        Where a plan of the model can set a start that is not known yet, as
+        ``_Ranking._set_starts`` says, the choices without one are asked about first. Then the
+        model is asked only for a choice with one that makes the amount less than that.
         """
+        if not self.unsettled:
+            return self._best(amount, floor, probing, [])
+        known = self._best(amount, floor, probing, [each.negated() for each in self.unsettled])
+        if known is None:
+            return self._best(amount, floor, probing, [])
+        if floor is not None and known[1] == floor:
+            return known
+        less = self.model.new_bool_var("less than with known starts")
+        _when(self.model.add(amount <= known[1] - 1), less)
+        kept, spent, started = self.kept, self.spent, self.started
+        found = self._best(amount, floor, probing, [less])
+        if found is not None:
+            return found
+        self.kept, self.spent, self.started, self.unknown_starts = kept, spent, started, False
+        return known
+
+    def _best(
+        self,
+        amount: cp_model.LinearExprT,
+        floor: int | None,
+        probing: bool,
+        assumed: Sequence[cp_model.LiteralT],
+    ) -> tuple[_Choice, int] | None:
+        """A choice that makes this amount least, as ``best`` asks for it, where these
+        choices of the model hold."""
         if floor is not None:
             there = self.model.new_bool_var("at the floor")
             _when(self.model.add(amount == floor), there)
-            self.model.add_assumption(there)
+            self.model.add_assumptions([*assumed, there])
             solver, status = self._solve(probing=probing)
             self.model.clear_assumptions()
             if status != cp_model.INFEASIBLE:
                 return self._found(solver, status), floor
         self.model.minimize(amount)
+        self.model.add_assumptions(assumed)
         solver, status = self._solve(probing=probing)
+        self.model.clear_assumptions()
         self.model.clear_objective()
         if status == cp_model.INFEASIBLE:
             return None
@@ -5563,13 +6102,15 @@ class _Search:
         What is spent in the scope of each WANT to spend less is made least first, in turn,
         an amount before what nobody knows. Then each WANT that counts and names no counts
         counts as many as it can where it prefers more, and as few where it prefers fewer, in
-        turn, as ``count_as_preferred`` fixes it. Then PERSONs take part fewer times first, then
-        fewer OPTIONs have somebody in them, then the OPTIONs listed first in the FILE, and
-        then, going through those OPTIONs in the FILE's order, the PERSONs listed first in it.
-        Each is made least in turn, and fixed. That fixes who takes part in which OPTION. Then
-        each like and dislike of a WANT about the whole ITINERARY is kept where it can be, in
-        the order of ``keeping``. The orders and WAYs of the choice are any that the model
-        allows.
+        turn, as ``count_as_preferred`` fixes it. Then each preference about the time of day
+        that names no times comes by what it prefers, in turn, as ``tie_starts`` says. Then
+        PERSONs take part fewer times first, then fewer OPTIONs have somebody in them, then the
+        OPTIONs listed first in the FILE, and then, going through those OPTIONs in the FILE's
+        order, the PERSONs listed first in it. Each is made least in turn, and fixed. That
+        fixes who takes part in which OPTION. Then each like and dislike of a WANT about the
+        whole ITINERARY is kept where it can be, in the order of ``keeping``, and then each
+        start that the plan sets is as early as it can be, in turn. The orders and WAYs of the
+        choice are any that the model allows.
 
         Some of these values are found with no question to the solver, where the answer before
         already gives the least that the value can be. Each OPTION holds every PERSON at most,
@@ -5583,6 +6124,12 @@ class _Search:
         model, file = self.model, self.file
         if not self.spend_least() or not self.count_as_preferred():
             return None
+        for kind, value in self.tie_starts:
+            for amount in (kind, value):
+                least = self._least(amount)
+                if least is None:
+                    return None
+                model.add(amount == least)
         columns = [[row[index] for row in self.takes] for index in range(len(file.options))]
         someone: list[cp_model.IntVar] = []
         for option, column in zip(file.options, columns, strict=True):
@@ -5614,7 +6161,24 @@ class _Search:
                     raise AssertionError("a model that had an answer has none now")
                 model.add(place == least)
         self._settle(list(self.keep.values()))
+        self._start_early()
         return self.any()
+
+    def _start_early(self) -> None:
+        """Fix when each OPTION whose start the plan sets starts, in the FILE's order: as
+        early as it can be. A plan sets the start of an OPTION in which a PERSON who likes a
+        preference about the time of day that counts it takes part. Who takes part is fixed
+        by now, so the answer before says which OPTIONs those are."""
+        model = self.model
+        for index, likers in self.settable:
+            if self.answered is None or not any(
+                self.answered.boolean_value(each) for each in likers
+            ):
+                continue
+            least = self._least(self.start[index])
+            if least is None:
+                raise AssertionError("a model that had an answer has none now")
+            model.add(self.start[index] == least)
 
     def spend_least(self) -> bool:
         """Fix what is spent in the scope of each WANT to spend less, least in turn: an
