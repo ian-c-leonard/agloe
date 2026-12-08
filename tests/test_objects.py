@@ -12,7 +12,7 @@ import pytest
 from ortools.sat.python import cp_model
 
 from agloe import answers, compiler, reference, report
-from agloe.answers import Answer, Carried, Report, Stay, Use
+from agloe.answers import BEYOND_THE_FILE, Answer, Carried, Report, Stay, Use
 from agloe.file import (
     Capability,
     CompleteNeedsRightFor,
@@ -2727,7 +2727,7 @@ def test_two_things_that_a_drive_might_take_along_are_explained_at_once(
     holds a FACT about what the drive does with each of the two: at its worst the drive
     might take the thing along, because it requires it. So it tries no set of one FACT. The
     thirty-six sets of two such FACTs are more than it tries one by one: it learns from each
-    set that is not enough, and asks fewer than fifty questions in all."""
+    set that is not enough, and asks fewer than sixty questions in all."""
     options = [moves("drive", "hotel", "dunes"), stays("errand", "hotel")]
     facts = [*at("drive", 8, 0, "PT1H"), *at("errand", 9)]
     for thing in ("car", "trailer"):
@@ -2746,7 +2746,7 @@ def test_two_things_that_a_drive_might_take_along_are_explained_at_once(
         )
     ]
     assert min(len(each) for each in tried) == 2
-    assert len(tried) + grown < 50
+    assert len(tried) + grown < 60
 
 
 def test_a_visit_with_five_things_is_explained_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -3748,7 +3748,9 @@ NEW = ("another option", "another transfer")
 def smallest_sets(file: File) -> list[tuple[Unknown, ...]]:
     """The sets of unknown FACTs that a report names, found by trying each set.
 
-    They ask for the fewest things that the FILE does not list. Among those, the settled
+    Where some set that asks nothing beyond what the FILE lists is enough, they are those
+    with the fewest FACTs. Otherwise they ask for the fewest things that the FILE does not
+    list. Among those, the settled
     sets come first, whatever their size: the ones with no other transfer. Then they have
     the fewest FACTs. A set is left out where it is enough with a FACT that says less in the
     place of one of its FACTs about what an OPTION does with an OBJECT: an OPTION that
@@ -3758,6 +3760,7 @@ def smallest_sets(file: File) -> list[tuple[Unknown, ...]]:
     every_one = unknowns(file)
     facts = [unknown for unknown in every_one if unknown.what not in NEW]
     found = [unknown for unknown in every_one if unknown.what in NEW]
+    listed = [unknown for unknown in facts if unknown.what not in BEYOND_THE_FILE]
 
     neither = "does not keep or carry"
     less = {
@@ -3772,6 +3775,19 @@ def smallest_sets(file: File) -> list[tuple[Unknown, ...]]:
             for what in less.get(asked.what, []):
                 yield tuple(replace(u, what=what) if u == asked else u for u in some)
 
+    def said_with_least(enough: list[tuple[Unknown, ...]]) -> list[tuple[Unknown, ...]]:
+        return [
+            some for some in enough if not any(other in enough for other in said_with_less(some))
+        ]
+
+    for size in range(1, len(listed) + 1):
+        enough = [
+            some
+            for some in combinations(listed, size)
+            if one_way_each(some) and itineraries(file, with_these_at_best(file, some))
+        ]
+        if enough:
+            return said_with_least(enough)
     for count in range(len(found) + 1):
         new = list(combinations(found, count))
         settled = [some for some in new if all(u.what != "another transfer" for u in some)]
@@ -3785,11 +3801,7 @@ def smallest_sets(file: File) -> list[tuple[Unknown, ...]]:
                     and itineraries(file, with_these_at_best(file, (*some, *others)))
                 ]
                 if enough and count + size:
-                    return [
-                        some
-                        for some in enough
-                        if not any(other in enough for other in said_with_less(some))
-                    ]
+                    return said_with_least(enough)
     return []
 
 

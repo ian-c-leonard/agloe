@@ -1741,10 +1741,15 @@ def _missing(
     in the ITINERARY that would be shown if its set turned out well.
 
     Which sets a report names is a choice, and the rules page states it. A report says first
-    what to find out about the OPTIONs and WAYs the FILE lists. "Another OPTION is found for
-    this WANT and this PERSON" asks for something new, and stands in for a listed OPTION and
-    every FACT about it. So the sets returned ask for the fewest of those, and among them they
-    have the fewest FACTs. The count is of WANTs and PERSONs, whichever OPTIONs are found.
+    what to find out about what the FILE lists: the OPTIONs that a FACT says SATISFY each
+    WANT, and the WAYs it lists. So where some set is enough that supposes nothing else, the
+    sets returned are those, with the fewest FACTs. Only where none is enough do the sets go
+    beyond what the FILE lists: that an OPTION SATISFIES a WANT that no FACT links it to,
+    that there are other WAYs, or that something new is found. Then "Another OPTION is found
+    for this WANT and this PERSON" asks for something new, and stands in for a listed OPTION
+    and every FACT about it. So the sets returned ask for the fewest of those, and among them
+    they have the fewest FACTs. The count is of WANTs and PERSONs, whichever OPTIONs are
+    found.
 
     Every set holds the FACTs that a LOCK cannot be honored without, and enough rights for
     the PERSONs it names. So only sets that do are tried. A FILE that says little about its
@@ -1770,6 +1775,49 @@ def _missing(
     to_find = [unknown for unknown in every if unknown.what in new]
     place = {unknown: number for number, unknown in enumerate(facts)}
     by_a_lock, at_least_by_a_lock = _asked_by_a_lock(file)
+
+    def enough_of(
+        those: Sequence[tuple[Unknown, ...]], within: Sequence[Unknown]
+    ) -> list[tuple[Unknown, ...]]:
+        """The smallest sets, drawn from ``within``, that are enough with one of these
+        choices of new things, each with where a report lists it: in the order of its FACTs,
+        and then in the order of the new things."""
+        # What every set has to hold, for each choice of new things: what the LOCKs ask,
+        # and what the OBJECTs ask of the sets that come with those new things.
+        asked: list[tuple[frozenset[Unknown], list[tuple[frozenset[Unknown], int]]]] = []
+        for some in those:
+            groups = _asked_of_objects(file, works, some)
+            alone_in_one = (unknown for group in groups if len(group) == 1 for unknown in group)
+            several = [(group, 1) for group in groups if len(group) > 1]
+            asked.append((by_a_lock.union(alone_in_one), [*at_least_by_a_lock, *several]))
+        searches = [
+            _EnoughSets(file, works, some, held, groups, within)
+            for some, (held, groups) in zip(those, asked, strict=True)
+        ]
+        sizes = [search.fewest() for search in searches]
+        size = min((each for each in sizes if each is not None), default=None)
+        if size is None:
+            return []
+        found: list[tuple[list[int], int, tuple[Unknown, ...]]] = []
+        for number, (some, search) in enumerate(zip(those, searches, strict=True)):
+            if sizes[number] != size:
+                continue
+            for stated in search.every_set(size):
+                listed = sorted(place[fact] for fact in stated)
+                named = (*sorted(stated, key=place.__getitem__), *some)
+                found.append((listed, number, named))
+        return [named for _, _, named in sorted(found, key=lambda each: each[:2])]
+
+    def listing(enough: Sequence[tuple[Unknown, ...]]) -> tuple[tuple[Missing, ...], ...]:
+        alone = len(enough[0]) == 1
+        found = _worth_listing(enough)
+        return tuple(_each(_each_missing, found, file, works, shown, again, alone))
+
+    # First the sets that suppose only what the FILE lists. Where the FILE lists nothing
+    # else to suppose, the search below finds the same sets.
+    listed = [unknown for unknown in facts if unknown.what not in BEYOND_THE_FILE]
+    if len(listed) < len(facts) and (enough := enough_of([()], listed)):
+        return listing(enough)
     for count in range(len(to_find) + 1):
         # Asking for these can be enough only if it is in the upper bound, where every FACT
         # helps whoever needs it. The bound only saves work: nothing is reported from it.
@@ -1780,37 +1828,28 @@ def _missing(
         # transfer. A set that is not settled is listed only where none of them is enough.
         settled = [some for some in hopeful if all(u.what != "another transfer" for u in some)]
         for those in (settled, [some for some in hopeful if some not in settled]):
-            # What every set has to hold, for each choice of new things: what the LOCKs ask,
-            # and what the OBJECTs ask of the sets that come with those new things.
-            asked: list[tuple[frozenset[Unknown], list[tuple[frozenset[Unknown], int]]]] = []
-            for some in those:
-                groups = _asked_of_objects(file, works, some)
-                alone_in_one = (unknown for group in groups if len(group) == 1 for unknown in group)
-                several = [(group, 1) for group in groups if len(group) > 1]
-                asked.append((by_a_lock.union(alone_in_one), [*at_least_by_a_lock, *several]))
-            searches = [
-                _EnoughSets(file, works, some, held, groups, facts)
-                for some, (held, groups) in zip(those, asked, strict=True)
-            ]
-            sizes = [search.fewest() for search in searches]
-            size = min((each for each in sizes if each is not None), default=None)
-            if size is not None:
-                # The sets of this size that are enough, each with where a report lists it:
-                # in the order of its FACTs, and then in the order of the new things.
-                found: list[tuple[list[int], int, tuple[Unknown, ...]]] = []
-                for number, (some, search) in enumerate(zip(those, searches, strict=True)):
-                    if sizes[number] != size:
-                        continue
-                    for stated in search.every_set(size):
-                        listed = sorted(place[fact] for fact in stated)
-                        named = (*sorted(stated, key=place.__getitem__), *some)
-                        found.append((listed, number, named))
-                enough = [named for _, _, named in sorted(found, key=lambda each: each[:2])]
-                if enough:
-                    alone = count + size == 1
-                    listing = _worth_listing(enough)
-                    return tuple(_each(_each_missing, listing, file, works, shown, again, alone))
+            if enough := enough_of(those, facts):
+                return listing(enough)
     raise AssertionError("the best case works, so some unknown FACTs make it work")
+
+
+# What an unknown FACT can suppose beyond what the FILE lists: that an OPTION SATISFIES a WANT
+# that no FACT links it to, that there are other WAYs, or that something new is found. A
+# report asks about these only where nothing that the FILE lists can be enough.
+BEYOND_THE_FILE = ("satisfies", "other ways", "another option", "another transfer")
+
+
+def beyond_the_file(file: File, report: Report) -> tuple[str, ...]:
+    """What the FILE leaves open beyond what it lists, where each set of an UNDETERMINED
+    report asks only about what it lists: each kind of unknown FACT of ``BEYOND_THE_FILE``
+    that the FILE leaves open, in that order. Such a thing may make the TRIP work too. None
+    where some set asks beyond what the FILE lists, or where the FILE leaves nothing of it
+    open."""
+    asked = {needed.unknown.what for enough in report.missing for needed in enough}
+    if not report.missing or asked.intersection(BEYOND_THE_FILE):
+        return ()
+    left_open = {unknown.what for unknown in unknowns(file)}
+    return tuple(what for what in BEYOND_THE_FILE if what in left_open)
 
 
 def _each_missing(

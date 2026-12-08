@@ -33,6 +33,7 @@ from agloe.answers import (
     Report,
     Supposed,
     as_seen,
+    beyond_the_file,
     bought_if_needed,
     costs_at_any_time,
     costs_now,
@@ -309,6 +310,9 @@ def as_json(file: File, report: Report) -> dict[str, object]:
         if _bets_of(report):
             # The report looks for one kind of BET, and a reader of the JSON is told so too.
             out["other_bets_may_exist"] = True
+        if beyond := beyond_the_file(file, report):
+            # The cases ask only about what the FILE lists, and these may make it work too.
+            out["beyond_the_file"] = list(beyond)
     if report.caps:
         out["caps"] = [_cap_as_json(file, row) for row in report.caps]
     if report.plans and listed is None:
@@ -1174,6 +1178,27 @@ def clock_for(file: File, report: Report) -> Clock:
     return Clock(file.zone, len(offsets) > 1)
 
 
+# What a report says, for each kind of thing that nobody has said about, where its cases ask
+# only about what the FILE lists.
+BEYOND = {
+    "satisfies": "an OPTION that no FACT says SATISFIES a WANT",
+    "other ways": "a WAY that the FILE does not list",
+    "another option": "an OPTION that the FILE does not list yet",
+    "another transfer": "a transfer of an OBJECT that the FILE does not list",
+}
+
+
+def only_listed(beyond: Sequence[str]) -> str:
+    """What a report says where its cases ask only about what the FILE lists, and the FILE
+    leaves these open beyond it."""
+    named = [BEYOND[what] for what in beyond]
+    things = named[0] if len(named) == 1 else f"{', '.join(named[:-1])} or {named[-1]}"
+    return (
+        "Each case asks only about what the FILE lists. Something that nobody has said about"
+        f" may make the trip work too: {things}. The ways left below name what is still open."
+    )
+
+
 def as_text(file: File, report: Report) -> str:
     """The Report in plain words, ending with a line break."""
     clock = clock_for(file, report)
@@ -1412,6 +1437,8 @@ def as_text(file: File, report: Report) -> str:
                     " to its end has it, and can still do everything else the trip asks of"
                     " them. Different PERSONs can meet different requirements."
                 )
+        if beyond := beyond_the_file(file, report):
+            lines += ["", only_listed(beyond)]
     lines += _in_words_only(file, clock)
     lines += _terms_in_words(file, clock)
     lines += _ways_left_in_words(file)

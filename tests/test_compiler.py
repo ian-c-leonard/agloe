@@ -84,12 +84,14 @@ def test_the_compiler_gives_the_reference_checkers_report(path: Path) -> None:
 def test_a_very_long_way_among_many_routes_changes_no_answer() -> None:
     """Sam goes through ten PLACES. Three WAYs join each to the next: 19,683 routes in all.
 
-    One WAY takes 999,999,999 hours. The TRIP has no time for any route as the FILE states
-    them. One unknown FACT is enough by itself: other WAYs from the first PLACE to the last.
+    One WAY takes 999,999,999 hours, and each other WAY an hour. The TRIP has no time for any
+    route as the FILE states them. One unknown FACT is enough by itself: other WAYs from the
+    first PLACE to the last.
     """
     places = [f"p{number}" for number in range(10)]
     ways = [way(f"w{n}-{k}", f"p{n}", f"p{n + 1}") for n in range(9) for k in range(3)]
-    facts = [starts_from("sam", "p0"), takes("w0-0", "PT999999999H")]
+    hours = [takes(f"w{n}-{k}", "PT1H") for n in range(9) for k in range(3) if n or k]
+    facts = [starts_from("sam", "p0"), takes("w0-0", "PT999999999H"), *hours]
     now = [trip_starts(9), trip_ends(9)]
     file = trip(["sam"], places, [], facts, now, ways=ways, wants=[ends_at("p9", "sam")])
     found = compiler.check(file)

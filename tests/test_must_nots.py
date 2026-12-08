@@ -350,7 +350,9 @@ def test_the_report_says_which_option_would_have_to_not_satisfy_the_want() -> No
     file = a_morning_later()
     found = checked(file)
     assert before_ways_left(report.as_text(file, found)).splitlines()[2:] == [
-        "The trip works if lunch does not SATISFY view."
+        "The trip works if lunch does not SATISFY view.",
+        "",
+        report.only_listed(("satisfies", "another option")),
     ]
     assert report.as_json(file, found)["missing"] == [
         [{"what": "does not satisfy", "option": "lunch", "want": "view", "at_most": None}]

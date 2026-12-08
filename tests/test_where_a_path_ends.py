@@ -538,21 +538,25 @@ def test_a_last_ride_of_unknown_length_has_to_be_over_when_the_trip_ends() -> No
     ]
     found = checked(file)
     assert found.answer is Answer.UNDETERMINED
+    assert found.missing == ((Missing(Unknown("duration", way="train"), 2 * 3600),),)
+    # Where the FILE lists no train, the report asks for other WAYs, each quick enough.
+    found = checked(load(day_out(ways=[WALK], without=["train-length"], decisions=[trip_ends(17)])))
     assert found.missing == (
-        (Missing(Unknown("duration", way="train"), 2 * 3600),),
         (other_ways("hotel", "cottage", 105 * 60),),
         (other_ways("museum", "cottage", 2 * 3600),),
     )
 
 
 def test_nothing_follows_a_ride_of_unknown_length() -> None:
-    """The walk has no known length, so Alex is not known to reach the museum, or to be in time."""
+    """The walk has no known length, so Alex is not known to reach the museum, or to be in time.
+
+    Other WAYs to the museum would do too, and the report asks for them where the FILE lists no
+    walk."""
     found = checked(load(day_out(without=["walk-length"])))
     assert found.answer is Answer.UNDETERMINED
-    assert found.missing == (
-        (Missing(Unknown("duration", way="walk"), None),),
-        (other_ways("hotel", "museum", None),),
-    )
+    assert found.missing == ((Missing(Unknown("duration", way="walk"), None),),)
+    found = checked(load(day_out(ways=[TRAIN], without=["walk-length"])))
+    assert found.missing == ((other_ways("hotel", "museum", None),),)
 
 
 def test_a_ride_of_known_length_is_found_where_the_trip_has_an_end() -> None:
