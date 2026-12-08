@@ -11,7 +11,7 @@ import json
 import re
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence, Set
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
@@ -1658,6 +1658,19 @@ class File:
     # id: an OPTION that counts on another day does not SATISFY a WANT asked of one day. They
     # are no records, so no conflict takes them out. The FILE holds none.
     settled: frozenset[str] = frozenset()
+    # The time zone in which each FACT and DECISION writes the first time it states, by its id:
+    # the clocks on which its times are shown. A time at which a record was made, found out or
+    # stated is none of these.
+    stated_in: Mapping[str, str] = field(default_factory=dict[str, str])
+
+    def zones_of(self, option: str) -> tuple[str | None, str | None]:
+        """The clocks on which this OPTION starts and ends: the time zone of the FACT about its
+        start, and of the FACT about its end. Where only one of them writes a time, both are
+        its zone. None where neither does."""
+        start, end = self.start(option), self.end(option)
+        starts = None if start is None else self.stated_in.get(start.id)
+        ends = None if end is None else self.stated_in.get(end.id)
+        return starts or ends, ends or starts
 
     @property
     def locks(self) -> tuple[Lock, ...]:
@@ -3808,6 +3821,8 @@ def load(document: object) -> File:
 
     zones: list[str] = []
     clocks: list[str] = []  # the time zone of the time now: it decides nothing where others do
+    # The time zone of the first time that each record states, by where the record is.
+    stated_in: dict[str, str] = {}
     # False while the FACTs are read for one that another outranks: its times choose no zone.
     counting = True
 
@@ -3827,8 +3842,11 @@ def load(document: object) -> File:
         if disagreement is not None:
             problems.append(f"{where}: {disagreement}")
             return None
+        zone = text[text.index("[") + 1 : -1]
         if counts and counting:
-            (zones if of_the_trip else clocks).append(text[text.index("[") + 1 : -1])
+            (zones if of_the_trip else clocks).append(zone)
+        if counts:
+            stated_in.setdefault("/".join(where.split("/")[:3]), zone)
         return moment
 
     # Where each list of terms is, by the id of its BOOKING or OFFER and its kind: whether
@@ -5095,6 +5113,12 @@ def load(document: object) -> File:
         outranked=tuple(outranked),
         untimed=tuple(untimed),
         tied=tuple(tied),
+        stated_in={
+            record["id"]: stated_in[f"/{kind}/{index}"]
+            for kind in ("facts", "decisions")
+            for index, record in enumerate(raw[kind])
+            if f"/{kind}/{index}" in stated_in
+        },
     )
 
 

@@ -1090,11 +1090,24 @@ class Clock:
 
     With ``offsets``, each time also gives its offset from UTC, because the clocks change during
     the times shown and a time of day alone could mean two moments. A time that the clocks
-    show twice, as when they go back, gives its offset in any case.
+    show twice, as when they go back, gives its offset in any case. With ``labels``, a report
+    shows times on the clocks of more than one time zone, so each time names its zone.
+    ``stated_in`` gives the zone in which each record writes its times: ``of`` turns to it.
     """
 
     zone: str
     offsets: bool
+    labels: bool = False
+    stated_in: Mapping[str, str] = field(default_factory=dict[str, str])
+
+    def of(self, record: str) -> Clock:
+        """The clocks on which a record's times are shown: those it writes them on."""
+        return self.on(self.stated_in.get(record))
+
+    def on(self, zone: str | None) -> Clock:
+        """The same way of writing times, on the clocks of this zone, where there is one. A
+        time on the clocks of another zone than the report's names its zone."""
+        return self if zone is None or zone == self.zone else replace(self, zone=zone, labels=True)
 
     def day(self, moment: int) -> date:
         return local(moment, self.zone).date()
@@ -1113,8 +1126,12 @@ class Clock:
         seconds = f":{there.second:02d}" if there.second else ""
         half = "am" if there.hour < 12 else "pm"
         clock = f"{there.hour % 12 or 12}:{there.minute:02d}{seconds} {half}"
-        if offset and self.gives_offset(moment):
-            clock += f" ({offset_from_utc(there.utcoffset() or timedelta())})"
+        given = offset and self.gives_offset(moment)
+        ahead = offset_from_utc(there.utcoffset() or timedelta())
+        if self.labels:
+            clock += f" ({self.zone}, {ahead})" if given else f" ({self.zone})"
+        elif given:
+            clock += f" ({ahead})"
         if day is None or there.date() == day:
             return clock
         year = "" if there.year == day.year else f" {there.year}"
@@ -1128,16 +1145,36 @@ class Clock:
         """Whether a time gives its offset from UTC."""
         return self.offsets or comes_twice(moment, self.zone)
 
-    def steps(self, start: int, end: int | None, day: date | None) -> str:
-        """When a step of the plan on this day happens: 2:00 pm to 3:30 pm.
+    def steps(self, start: int, end: int | None, day: date | None, ends: str | None = None) -> str:
+        """When a step of the plan on this day happens: 2:00 pm to 3:30 pm. The heading of the
+        day names the zone, so neither time does. An end on the clocks of another zone,
+        ``ends``, names it: 5:00 pm to 6:30 pm (America/Denver).
 
         Where both times give the same offset from UTC, it follows the second only.
         """
+        clock = replace(self, labels=False)
         if end is None:
-            return f"{self.time(start)} to an unknown time"
+            return f"{clock.time(start)} to an unknown time"
+        there = clock.on(ends)
+        if there.zone != clock.zone:
+            return f"{clock.time(start)} to {replace(there, labels=True).time(end, day)}"
         same = local(start, self.zone).utcoffset() == local(end, self.zone).utcoffset()
-        once = same and self.gives_offset(start) and self.gives_offset(end)
-        return f"{self.time(start, offset=not once)} to {self.time(end, day)}"
+        once = same and clock.gives_offset(start) and clock.gives_offset(end)
+        return f"{clock.time(start, offset=not once)} to {clock.time(end, day)}"
+
+
+def _own_times(clock: Clock) -> str:
+    """The end of the heading of lines whose clock gives each time with its offset from UTC:
+    it names the zone, where the report shows its times on the clocks of one."""
+    if clock.labels:
+        return " (each time with its time zone and its offset from UTC)"
+    return f" (times in {clock.zone}, each with its offset from UTC)"
+
+
+def _times_in(clock: Clock) -> str:
+    """The sentence that names the clocks of a report's times, where one zone has them all:
+    each time names its own zone where they are on the clocks of more than one."""
+    return "" if clock.labels else f" Times are in {clock.zone}."
 
 
 def offset_from_utc(ahead: timedelta) -> str:
@@ -1170,29 +1207,94 @@ def _times_stated(file: File, records: tuple[str, ...]) -> list[int]:
     return times
 
 
+def step_zones(file: File, itinerary: Sequence[Step]) -> list[tuple[str, str]]:
+    """The time zone on whose clocks each step of the plan starts, and the one on whose clocks
+    it ends.
+
+    A step of an OPTION has those of the FACTs about its start and its end, as
+    ``File.zones_of`` gives them. Any other step happens where its PERSONs are: on the clocks
+    on which the step before it, for one of them, ends. The first such step of a PERSON is on
+    those on which the next step for one of them starts. A step with nobody in it goes by the
+    steps next to it. Where none of these has clocks, a step is on the clocks of the report.
+    """
+    own = [
+        (None, None) if step.option is None else file.zones_of(step.option) for step in itinerary
+    ]
+
+    def near(index: int, other: int) -> bool:
+        mine, theirs = itinerary[index].persons, itinerary[other].persons
+        return not mine or not theirs or not set(mine).isdisjoint(theirs)
+
+    found: list[tuple[str | None, str | None]] = []
+    for index, (starts, ends) in enumerate(own):
+        if starts is None:
+            before = (found[other][1] for other in range(index - 1, -1, -1) if near(index, other))
+            starts = ends = next((zone for zone in before if zone is not None), None)
+        found.append((starts, ends))
+    zones: list[tuple[str, str]] = []
+    for index, (starts, ends) in enumerate(found):
+        if starts is None:
+            after = (own[other][0] for other in range(index + 1, len(own)) if near(index, other))
+            starts = ends = next((zone for zone in after if zone is not None), file.zone)
+        zones.append((starts, ends or starts))
+    return zones
+
+
 def clock_for(file: File, report: Report) -> Clock:
-    """The clock for one report: with offsets if the times it shows have more than one."""
-    moments = [step.start for step in report.itinerary]
-    moments += [step.end for step in report.itinerary if step.end is not None]
-    moments += _times_stated(file, (*report.relies_on, *report.conflict))
+    """The clock for one report: with offsets if the times it shows on the clocks of one zone
+    have more than one, and naming the zone with each time where it shows times on the clocks
+    of more than one."""
+    zones = step_zones(file, report.itinerary)
+    shown = [
+        (step.start, starts) for step, (starts, _) in zip(report.itinerary, zones, strict=True)
+    ]
+    shown += [
+        (step.end, ends)
+        for step, (_, ends) in zip(report.itinerary, zones, strict=True)
+        if step.end is not None
+    ]
+
+    def of(record: str, moments: Sequence[int]) -> list[tuple[int, str]]:
+        """These times of a record, each with the zone it writes its times in."""
+        zone = file.stated_in.get(record, file.zone)
+        return [(moment, zone) for moment in moments]
+
+    for record in (*report.relies_on, *report.conflict):
+        shown += of(record, _times_stated(file, (record,)))
     # The time now and the DEADLINEs are shown with every report of a FILE that states them.
     now = file.now()
-    moments += [each.at for each in every_deadline(file) if each.at is not None]
-    moments += [] if now is None else [now.at]
+    shown += [
+        (
+            each.at,
+            file.stated_in.get(
+                each.booking if isinstance(each, Deadline) else each.offer, file.zone
+            ),
+        )
+        for each in every_deadline(file)
+        if each.at is not None
+    ]
+    shown += [] if now is None else of(now.id, [now.at])
     # A BET names the time at which its length can first be known. The time at which its
     # OFFER expires is a DEADLINE, and so is the time it holds from.
-    moments += [bet.at for bet in _bets_of(report)]
+    shown += [
+        (bet.at, file.stated_in.get(bet.known or bet.offer, file.zone)) for bet in _bets_of(report)
+    ]
     # Where an OFFER states terms, the report gives the time from which each of them holds.
-    moments += [
-        term.since
+    shown += [
+        (term.since, file.stated_in.get(offer.id, file.zone))
         for offer in file.facts
         if isinstance(offer, Offer)
         for kind in KINDS_OF_TERMS
         for term in offer.terms(kind)
         if term.since is not None
     ]
-    offsets = {local(moment, file.zone).utcoffset() for moment in moments}
-    return Clock(file.zone, len(offsets) > 1)
+    offsets: dict[str, set[timedelta | None]] = {}
+    for moment, zone in shown:
+        offsets.setdefault(zone, set()).add(local(moment, zone).utcoffset())
+    changes = any(len(each) > 1 for each in offsets.values())
+    # Where every time shown is on the clocks of one zone, the report names that zone once.
+    zone = next(iter(offsets)) if len(offsets) == 1 else file.zone
+    return Clock(zone, changes, len(offsets) > 1, file.stated_in)
 
 
 # What a report says, for each kind of thing that nobody has said about, where its cases ask
@@ -1254,7 +1356,7 @@ def _answer_lines(file: File, clock: Clock, report: Report, below: bool = True) 
             "",
             f"These {_kinds(file, report.conflict)} rule out every plan{how}. Take"
             " any one away and they no longer do. A FACT that is taken away leaves what it"
-            f" said unknown. Times are in {file.zone}.",
+            f" said unknown.{_times_in(clock)}",
             *(f"  {record}: {_record(file, clock, record)}" for record in report.conflict),
         ]
         of_one = any(
@@ -1644,7 +1746,7 @@ def _offer_terms_in_words(file: File, clock: Clock) -> list[str]:
         for kind in KINDS_OF_TERMS
         for term in each.terms(kind)
     )
-    zone = f" (times in {file.zone})" if dated else ""
+    zone = f" (times in {clock.zone})" if dated and not clock.labels else ""
     subjects = {"cancelling": ("Cancelling", "cancelling"), "changing": ("A change", "a change")}
 
     def said(offer: Offer, kind: str, terms: Sequence[Term]) -> str:
@@ -1653,7 +1755,7 @@ def _offer_terms_in_words(file: File, clock: Clock) -> list[str]:
             return f"Nobody has said what {unsaid} costs."
         parts: list[str] = []
         for term in terms:
-            since = f"from {term_starts(file, clock, term, offer)}"
+            since = f"from {term_starts(file, clock.of(offer.id), term, offer)}"
             if term.refused:
                 parts.append(f"is not accepted {since}")
             elif term.costs is None:
@@ -1734,8 +1836,8 @@ def _replaced_in_words(file: File, clock: Clock) -> list[str]:
         "WANTs that another replaces. This report reads the FILE without them, and without what"
         " is about them alone"
     )
-    lines = ["", f"{heading} (times in {clock.zone}, each with its offset from UTC):"]
-    own = Clock(clock.zone, offsets=True)
+    lines = ["", f"{heading}{_own_times(clock)}:"]
+    own = replace(clock, offsets=True)
     # The records of these lines are no records of the FILE as the report reads it, so their
     # words come from the FILE with them.
     whole = replace(
@@ -1781,8 +1883,8 @@ def _restated_in_words(file: File, clock: Clock) -> list[str]:
     heading = (
         "DEGREEs OF WANT that one stated later outranks. This report reads the FILE without them"
     )
-    lines = ["", f"{heading} (times in {clock.zone}, each with its offset from UTC):"]
-    own = Clock(clock.zone, offsets=True)
+    lines = ["", f"{heading}{_own_times(clock)}:"]
+    own = replace(clock, offsets=True)
     for each in file.restated:
         old, new = each.entry, each.by
         lines.append(
@@ -1805,13 +1907,13 @@ def _held(file: File, entry: Held) -> str:
 def record_in_words(file: File, record: str) -> str:
     """What a FACT, WANT or DECISION says, in the words of a report, with each time on the
     clocks of the TRIP."""
-    return _record(file, Clock(file.zone, True), record)
+    return _record(file, Clock(file.zone, True, stated_in=file.stated_in), record)
 
 
 def untimed_in_words(file: File, untimed: Untimed) -> str:
     """What a FACT says that counts a time from a moment that nobody knows yet, in words: the
     words of a report, with each time that is known on the clocks of the TRIP."""
-    return _record(file, Clock(file.zone, True), untimed.fact.id)
+    return _record(file, Clock(file.zone, True, stated_in=file.stated_in), untimed.fact.id)
 
 
 def _untimed_in_words(file: File, clock: Clock) -> list[str]:
@@ -1861,8 +1963,8 @@ def _outranked_in_words(file: File, clock: Clock) -> list[str]:
     if not file.outranked:
         return []
     heading = "FACTs that a FACT found out later outranks. This report reads the FILE without them"
-    lines = ["", f"{heading} (times in {clock.zone}, each with its offset from UTC):"]
-    own = Clock(clock.zone, offsets=True)
+    lines = ["", f"{heading}{_own_times(clock)}:"]
+    own = replace(clock, offsets=True)
     found = {each.fact: own.moment(each.at) for each in file.found}
     for each in file.outranked:
         said = _record(file, own, each.fact.id)
@@ -1889,9 +1991,9 @@ def _undone_in_words(file: File, clock: Clock) -> list[str]:
         return []
     heading = "DECISIONs that are undone. This report reads the FILE without them"
     if any(isinstance(each.decision, TripStart | TripEnd | GoingAhead) for each in file.undone):
-        heading += f" (times in {clock.zone}, each with its offset from UTC)"
+        heading += _own_times(clock)
     lines = ["", f"{heading}:"]
-    own = Clock(clock.zone, offsets=True)
+    own = replace(clock, offsets=True)
     for each in file.undone:
         said = _record(file, own, each.decision.id)
         why = "" if each.by.why is None else f" Why: {json.dumps(each.by.why, ensure_ascii=False)}"
@@ -2155,11 +2257,12 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
     def row(each: Deadline | Expiry | Opening) -> str:
         if isinstance(each, Deadline):
             return (
-                f"  {_deadline_at(file, clock, each, bookings[each.booking])}: a term for"
+                f"  {_deadline_at(file, clock.of(each.booking), each, bookings[each.booking])}:"
+                " a term for"
                 f" {_TERMS[each.kind].of} {held[each.booking]}, starts. {_change_in_words(each)}"
             )
         offer = offers[each.offer]
-        when = as_stated(file, clock, each.at, each.counted, offer)
+        when = as_stated(file, clock.of(offer.id), each.at, each.counted, offer)
         if isinstance(each, Expiry):
             return f"  {when}: {_expiry_in_words(file, offer)}"
         return f"  {when}: {_opening_in_words(file, offer)}"
@@ -2175,13 +2278,13 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
     # the plan, and so does its DEADLINE.
     moves = [row(each) for each in found if each.at is None and moving(each)]
     unknown = [row(each) for each in found if each.at is None and not moving(each)]
-    zone = f"(times in {file.zone})"
+    zone = "" if clock.labels else f" (times in {clock.zone})"
     if now is None:
         lines = ["", "This FILE does not state the time now."]
         if rows:
             lines[-1] += (
                 " So nobody knows which of its DEADLINEs have passed. All of them, earliest"
-                f" first {zone}:"
+                f" first{zone}:"
             )
             lines += rows
         elif unknown or moves:
@@ -2189,7 +2292,7 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
         else:
             lines[-1] += " Its terms have no DEADLINE."
     else:
-        used = f"This report uses {clock.moment(now.at)} as the time now {zone}."
+        used = f"This report uses {clock.of(now.id).moment(now.at)} as the time now{zone}."
         lines = ["", f"{used} The FACT {now.id} states it."]
         stated = any(costs_now(file, kind) for kind in KINDS_OF_TERMS)
         if rows:
@@ -2728,11 +2831,13 @@ def _feasible(file: File, clock: Clock, report: Report) -> list[str]:
         lines = [f"FEASIBLE: this trip works{checked}."]
     marks = _marks(file, clock, report)
     carried = _carried_in(report)
-    day = None
-    for number, (step, _) in enumerate(_lines(report.itinerary)):
-        if clock.day(step.start) != day:
-            day = clock.day(step.start)
-            lines += ["", f"{clock.day_name(step.start)} (times in {file.zone})"]
+    zones = step_zones(file, report.itinerary)
+    day, zone = None, None
+    for number, (step, positions) in enumerate(_lines(report.itinerary)):
+        starts, ends = zones[positions[0]]
+        if (clock.on(starts).day(step.start), starts) != (day, zone):
+            day, zone = clock.on(starts).day(step.start), starts
+            lines += ["", f"{clock.on(starts).day_name(step.start)} (times in {starts})"]
         what = _name(file, step.option or step.way)
         if step.option is None:
             # A WAY can be taken both ways: the line says which.
@@ -2740,7 +2845,7 @@ def _feasible(file: File, clock: Clock, report: Report) -> list[str]:
             what += f", from {places[step.origin]} to {places[step.destination]}"
         # An OPTION can happen with nobody in it: then the line names nobody.
         who = f", {_people(file, step.persons)}" if step.persons else ""
-        lines.append(f"  {clock.steps(step.start, step.end, day)}: {what}{who}")
+        lines.append(f"  {clock.on(starts).steps(step.start, step.end, day, ends)}: {what}{who}")
         lines += [f"    ! {mark}" for mark in marks.get(number, [])]
         for thing, person in step.handed:
             taker = _people(file, (person,))
@@ -3295,7 +3400,8 @@ def _in_lists(file: File, clock: Clock, report: Report) -> _Listed | None:
 def _before_words(clock: Clock, until: int) -> str:
     """The condition that a time has not come yet."""
     # The case is said again where no other line names the clocks, so it names them itself.
-    return _OwnWords(f"it is before {clock.moment(until)} ({clock.zone})")
+    zone = "" if clock.labels else f" ({clock.zone})"
+    return _OwnWords(f"it is before {clock.moment(until)}{zone}")
 
 
 def _timed(clock: Clock, case: str, until: int | None) -> str:
@@ -3659,6 +3765,7 @@ def _record(file: File, clock: Clock, record: str) -> str:
         *(each.decision for each in file.undone),
     )
     found = next(each for each in records if each.id == record)
+    clock = clock.of(record)
     if isinstance(found, Want):
         kinds = (("must", found.musts), ("must-not", found.must_nots))
         preferred = not found.musts and not found.must_nots

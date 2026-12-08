@@ -113,6 +113,13 @@ def drawn(path: Path) -> Trip:
     return sent_for(file, compiler.check(file))
 
 
+def on_one_clock(path: Path) -> bool:
+    """Whether the report on this FILE shows every time on the clocks of one zone. The view
+    draws every time on the clocks of the TRIP, so only then are its words the report's."""
+    file = read(path)
+    return not report.clock_for(file, compiler.check(file)).labels
+
+
 def calendars(
     trips: list[Trip | None],
     reports: list[dict[str, Any] | None] | None = None,
@@ -208,6 +215,7 @@ def test_the_calendar_says_what_the_report_says() -> None:
         path
         for path in FILES
         if json.loads(beside(path, ".expected.json").read_text())["answer"] == "FEASIBLE"
+        and on_one_clock(path)
     ]
     assert len(feasible) > 10
     with_nobody = ending_late = 0

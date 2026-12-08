@@ -940,7 +940,7 @@ def _plan(
 def _starting(file: File, option: str, starts: Starts, before: str = " ") -> str:
     """When a plan has an OPTION start, in words, where it sets that: starting at 6:45 pm on
     Saturday 15 May 2027. Nothing where it does not."""
-    clock = report.Clock(file.zone, offsets=False)
+    clock = report.Clock(file.zone, offsets=False).on(file.zones_of(option)[0])
     for each, moment in starts:
         if each == option:
             return f"{before}starting at {clock.moment(moment)}"
