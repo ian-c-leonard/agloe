@@ -143,7 +143,7 @@ def test_a_place_that_several_share_is_bought_once() -> None:
         wants=(CHEAP_WEEKEND,),
     )
     together = (("alex", "jo"),)
-    assert ranked_plans(file) == [(together, (), (120 * DOLLAR,), ())]
+    assert ranked_plans(file) == [(together, (), (120 * DOLLAR,), (), ())]
     # Alex would rather share with Jo: that keeps a like, and spends 30 dollars more. Neither
     # plan holds anything needless. Plan order puts the one that spends less first.
     liked = (shares("with-jo", "jo", likes=("alex",)), CHEAP_WEEKEND)
@@ -154,8 +154,8 @@ def test_a_place_that_several_share_is_bought_once() -> None:
         wants=liked,
     )
     assert ranked_plans(sharing) == [
-        (together, (), (120 * DOLLAR,), ()),
-        (together, (("with-jo", "alex"),), (150 * DOLLAR,), ()),
+        (together, (), (120 * DOLLAR,), (), ()),
+        (together, (("with-jo", "alex"),), (150 * DOLLAR,), (), ()),
     ]
     assert compiler.rank(sharing, 2) == rank(sharing, 2)
 
@@ -297,8 +297,8 @@ def test_a_plan_can_spend_less_in_one_scope_and_more_in_another() -> None:
     # Neither plan spends no more than the other in each scope: what nobody knows is more.
     tour = (("sam",),)
     assert ranked_plans(file) == [
-        (tour, (), (30 * DOLLAR, None), ()),
-        (tour, (), (None, 25 * DOLLAR), ()),
+        (tour, (), (30 * DOLLAR, None), (), ()),
+        (tour, (), (None, 25 * DOLLAR), (), ()),
     ]
     found = rank(file, 2)
     assert compiler.rank(file, 2) == found

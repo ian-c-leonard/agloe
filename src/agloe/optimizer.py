@@ -44,6 +44,7 @@ from agloe.file import (
     moment_on,
 )
 from agloe.reference import (
+    Itinerary,
     Routes,
     Spent,
     Who,
@@ -81,9 +82,14 @@ type Keeps = tuple[tuple[str, str], ...]
 # The start that a plan sets for each OPTION whose start it sets: the OPTION, by its id, and
 # the time, in the FILE's order of OPTIONs.
 type Starts = tuple[tuple[str, int], ...]
+# The length that a plan takes for each OPTION whose length it counts as it takes it, as
+# ``measured`` says: the OPTION, by its id, and the length, in seconds, in the FILE's order of
+# OPTIONs.
+type Lengths = tuple[tuple[str, int], ...]
 # A plan: who takes part in which OPTION, those likes and dislikes that it keeps, what it
-# spends in the scope of each WANT to spend less, and the starts that it sets.
-type Plan = tuple[Who, Keeps, Spent, Starts]
+# spends in the scope of each WANT to spend less, the starts that it sets, and the lengths that
+# it takes where a WANT counts them.
+type Plan = tuple[Who, Keeps, Spent, Starts, Lengths]
 # A LOCK, by its id, and a PERSON that it names.
 type Pair = tuple[str, str]
 
@@ -96,7 +102,8 @@ class TooLarge(ValueError):
 class Rival:
     """The plan that can beat the plan shown first by the most: by its worst shortfall.
 
-    ``who``, ``keeps``, ``spent`` and ``starts`` are the plan, as for ``Ranked``. ``closer``
+    ``who``, ``keeps``, ``spent``, ``starts`` and ``lengths`` are the plan, as for ``Ranked``.
+    ``closer``
     names the PERSONs whose SCORE for it can be above their SCORE for the plan shown first,
     under some set of weights that agrees with them, and below it under another, in the FILE's
     order. For each of them, one question would settle the two plans. A PERSON whose SCORE
@@ -109,13 +116,19 @@ class Rival:
     keeps: Keeps = ()
     spent: Spent = ()
     starts: Starts = ()
+    lengths: Lengths = ()
+
+    @property
+    def plan(self) -> Plan:
+        """The plan itself, as ``Ranked.plan`` gives it."""
+        return self.who, self.keeps, self.spent, self.starts, self.lengths
 
 
 @dataclass(frozen=True)
 class Placed:
     """A plan in the OPTIMIZER's ranking.
 
-    ``who``, ``keeps``, ``spent`` and ``starts`` are the plan, as for ``Ranked``.
+    ``who``, ``keeps``, ``spent``, ``starts`` and ``lengths`` are the plan, as for ``Ranked``.
     ``shortfall`` is its worst shortfall, against every plan that works, to the millionth.
     ``scores`` gives the SCORE for it under the middle weights of each PERSON who holds a
     WANT, not at 0, in the FILE's order of PERSONs: a PERSON with nothing to weigh has no
@@ -130,6 +143,7 @@ class Placed:
     keeps: Keeps = ()
     spent: Spent = ()
     starts: Starts = ()
+    lengths: Lengths = ()
 
     @property
     def total(self) -> Fraction:
@@ -138,9 +152,8 @@ class Placed:
 
     @property
     def plan(self) -> Plan:
-        """The plan itself: who takes part, what it keeps, what it spends and the starts that
-        it sets."""
-        return self.who, self.keeps, self.spent, self.starts
+        """The plan itself, as ``Ranked.plan`` gives it."""
+        return self.who, self.keeps, self.spent, self.starts, self.lengths
 
 
 @dataclass(frozen=True)
@@ -227,8 +240,9 @@ class Ranked:
     ``keeps`` names the likes and dislikes of WANTs about the whole ITINERARY that the plan
     keeps, ``spent`` says what it spends in the scope of each WANT to spend less, and
     ``starts`` gives the start that it sets for each OPTION whose start it sets, as
-    ``start_plans`` sets them. ``sure`` says whether it is first for sure: its worst
-    shortfall comes to 0, to the millionth.
+    ``start_plans`` sets them, and ``lengths`` the length that it takes for each OPTION whose
+    length a WANT counts as it takes it, as ``lengths_taken`` gives them. ``sure`` says whether
+    it is first for sure: its worst shortfall comes to 0, to the millionth.
     ``shortfall`` is its worst shortfall, to the millionth: the most that another plan's total
     can be above its own. ``rival`` is a plan that can beat it by that much,
     or None where it is first for sure. ``scores`` gives the SCORE for it under the middle
@@ -274,6 +288,13 @@ class Ranked:
     spent: Spent = ()
     starts: Starts = ()
     alone: bool = False
+    lengths: Lengths = ()
+
+    @property
+    def plan(self) -> Plan:
+        """The plan itself: who takes part, what it keeps, what it spends, the starts that it
+        sets and the lengths that it takes."""
+        return self.who, self.keeps, self.spent, self.starts, self.lengths
 
     @property
     def total(self) -> Fraction:
@@ -490,7 +511,12 @@ def _holding_nothing(file: File) -> tuple[str, ...]:
 
 
 def delivered(
-    file: File, who: Who, keeps: Keeps = (), spends: Spent = (), starts: Starts = ()
+    file: File,
+    who: Who,
+    keeps: Keeps = (),
+    spends: Spent = (),
+    starts: Starts = (),
+    lengths: Lengths = (),
 ) -> Delivered:
     """What a plan delivers to each PERSON: a DEGREE OF SATISFACTION for each WANT they hold.
 
@@ -506,7 +532,8 @@ def delivered(
     spends in its scope, as ``by_spending`` gives it. Of a WANT that counts, it delivers by
     how many OPTIONs of theirs it counts, as ``counted`` gives them. Of a preference about the
     time of day, it delivers by when the OPTIONs of theirs that it counts start, with the
-    starts that ``starts`` sets, as ``by_start`` gives it.
+    starts that ``starts`` sets, as ``by_start`` gives it. An OPTION takes the length that
+    ``lengths`` gives it, where it gives one, and otherwise as ``how_long`` says.
     """
     spending = {want.id: amount for want, amount in zip(file.spending, spends, strict=True)}
     found: dict[str, dict[str, Degree]] = {}
@@ -525,7 +552,7 @@ def delivered(
                     for option, persons in zip(file.options, who, strict=True)
                     if person.id in persons
                 ]
-                got[want.id] = by_count(file, want.counts, theirs)
+                got[want.id] = by_count(file, want.counts, theirs, lengths=lengths)
                 continue
             if want.starts_preferred is not None:
                 theirs = [
@@ -533,7 +560,7 @@ def delivered(
                     for option, persons in zip(file.options, who, strict=True)
                     if person.id in persons
                 ]
-                got[want.id] = by_start(file, want.starts_preferred, theirs, starts)
+                got[want.id] = by_start(file, want.starts_preferred, theirs, starts, lengths)
                 continue
             if not want.delivered:
                 preferred = person.id in want.likes or person.id in want.dislikes
@@ -559,28 +586,40 @@ def delivered(
     return found
 
 
-def by_count(file: File, counts: Counts, options: Iterable[str], hoped: bool = False) -> Degree:
+def by_count(
+    file: File,
+    counts: Counts,
+    options: Iterable[str],
+    hoped: bool = False,
+    lengths: Lengths = (),
+) -> Degree:
     """What a plan delivers of a WANT that counts to a PERSON who takes part in these OPTIONs:
     of one near a count, the worse of what its two sides deliver, each of what it counts.
     With ``hoped``, each OPTION that nobody has said about turns out as well as it can for
-    each side, which is as well as it can for the WANT."""
+    each side, which is as well as it can for the WANT. ``lengths`` is as for ``how_long``."""
     taken = list(options)
-    return min(side.delivers(counted(file, side, taken, hoped)) for side in counts.sides)
+    return min(side.delivers(counted(file, side, taken, hoped, lengths)) for side in counts.sides)
 
 
-def counted(file: File, counts: Counts, options: Iterable[str], hoped: bool = False) -> int | None:
+def counted(
+    file: File,
+    counts: Counts,
+    options: Iterable[str],
+    hoped: bool = False,
+    lengths: Lengths = (),
+) -> int | None:
     """How many of these OPTIONs, those a PERSON takes part in, a WANT that counts counts, or
-    of a WANT for less time, how long they take in all, in seconds, as ``how_long`` gives it.
-    None: nobody knows how long one of them takes.
+    of a WANT for less time, how long they take in all, in seconds, as ``how_long`` gives it
+    with ``lengths``. None: nobody knows how long one of them takes.
 
     Each counts once, whatever its DEGREE OF SATISFACTION, where ``counts_option`` says so.
     """
     taken = [option for option in options if counts_option(file, counts, option, hoped)]
     if not counts.time:
         return len(taken)
-    lengths = [how_long(file, option) for option in taken]
-    known = [length for length in lengths if length is not None]
-    return None if len(known) < len(lengths) else sum(known)
+    each = [how_long(file, option, lengths) for option in taken]
+    known = [length for length in each if length is not None]
+    return None if len(known) < len(each) else sum(known)
 
 
 def counts_option(file: File, counts: Counts, option: str, hoped: bool = False) -> bool:
@@ -597,10 +636,15 @@ def counts_option(file: File, counts: Counts, option: str, hoped: bool = False) 
     return _degree(file, option, counts.of, 10 * might) > 0
 
 
-def how_long(file: File, option: str) -> int | None:
+def how_long(file: File, option: str, lengths: Lengths = ()) -> int | None:
     """How long an OPTION takes, in seconds, as a WANT for less time counts it: what a plan is
-    sure of. A CONTROLLABLE duration takes its shortest value, which the plan chooses, and a
-    CONTINGENT one its longest, which the world may choose. None: nobody knows."""
+    sure of. Where ``lengths`` gives the length that the plan takes, as ``lengths_taken``
+    finds it, that. Otherwise a CONTROLLABLE duration takes its shortest value, which the plan
+    chooses, and a CONTINGENT one its longest, which the world may choose. None: nobody
+    knows."""
+    for each, length in lengths:
+        if each == option:
+            return length
     duration = file.duration_given(option)
     if duration is None:
         return None
@@ -627,24 +671,32 @@ def start_of(file: File, option: str, starts: Starts = ()) -> int | None:
     return None if start is None else start.at
 
 
-def length_read(file: File, preferred: StartPreferred, option: str) -> int | None:
+def length_read(
+    file: File, preferred: StartPreferred, option: str, lengths: Lengths = ()
+) -> int | None:
     """How long an OPTION takes, as a preference about when an OPTION is over reads it, which
-    ``how_long`` gives: what the plan is sure of. None for one about when it starts, which
-    reads no length, and where nobody knows."""
-    return how_long(file, option) if preferred.ends else None
+    ``how_long`` gives with ``lengths``: what the plan is sure of. None for one about when it
+    starts, which reads no length, and where nobody knows."""
+    return how_long(file, option, lengths) if preferred.ends else None
 
 
 def by_start(
-    file: File, preferred: StartPreferred, options: Iterable[str], starts: Starts = ()
+    file: File,
+    preferred: StartPreferred,
+    options: Iterable[str],
+    starts: Starts = (),
+    lengths: Lengths = (),
 ) -> Degree:
     """What a plan delivers of a preference about the time of day to a PERSON who takes part in
     these OPTIONs: the worst of what each of them that it counts delivers, by when it starts,
-    as ``start_of`` gives it, or by when it is over, for a preference about that. 10 where it
-    counts none of them: it asks nothing."""
+    as ``start_of`` gives it, or by when it is over, for a preference about that, with the
+    lengths that ``length_read`` reads. 10 where it counts none of them: it asks nothing."""
     counted = [option for option in options if counts_start(file, preferred, option)]
     return min(
         (
-            preferred.delivers(start_of(file, option, starts), length_read(file, preferred, option))
+            preferred.delivers(
+                start_of(file, option, starts), length_read(file, preferred, option, lengths)
+            )
             for option in counted
         ),
         default=10,
@@ -1019,9 +1071,9 @@ def questions(file: File, ranked: Ranked) -> tuple[Question, ...]:
     persons = {person.id: number for number, person in enumerate(file.persons)}
     wants = {want.id: number for number, want in enumerate(file.wants)}
     if ranked.rival is not None:
-        gives = delivered(file, ranked.who, ranked.keeps, ranked.spent, ranked.starts)
+        gives = delivered(file, *ranked.plan)
         rival = ranked.rival
-        theirs = delivered(file, rival.who, rival.keeps, rival.spent, rival.starts)
+        theirs = delivered(file, *rival.plan)
         for holder in holders(file):
             if holder.person in ranked.rival.closer:
                 ahead = most_ahead(holder, theirs[holder.person], gives[holder.person])
@@ -1161,6 +1213,11 @@ class Trying:
         """The least amounts that such an ITINERARY spends within these mosts, as
         ``_cheapest_within`` finds them."""
         return _cheapest_within(file, world, who, self.known, mosts)
+
+    def shown(self, file: File, world: World, who: Who) -> Itinerary | None:
+        """The ITINERARY with these PERSONs in these OPTIONs, and nobody else, that "Which
+        ITINERARY is shown" puts first in this world of this FILE, or None."""
+        return first_shown_with(who)(file, world)
 
     def report(self, file: File, who: Who, starts: Starts) -> Report:
         """The COMPILER's report on the plan with these PERSONs in these OPTIONs, starting
@@ -1475,7 +1532,8 @@ def plans_that_work(file: File, tries: Tries = Trying) -> list[Plan]:
         options = to_set(file, who)
         if not options:
             found += [
-                (who, keeps, spends, ()) for keeps, spends in _kept_spent(file, world, who, trying)
+                (who, keeps, spends, (), lengths)
+                for keeps, spends, lengths in _taken(file, world, who, trying)
             ]
             continue
         if not trying.works(file, world, who):
@@ -1487,10 +1545,88 @@ def plans_that_work(file: File, tries: Tries = Trying) -> list[Plan]:
         for starts in start_plans(file, who, works):
             pinned, there = setting(file, world, starts)
             found += [
-                (who, keeps, spends, starts)
-                for keeps, spends in _kept_spent(pinned, there, who, trying)
+                (who, keeps, spends, starts, lengths)
+                for keeps, spends, lengths in _taken(pinned, there, who, trying)
             ]
     return sorted(found, key=lambda plan: plan_order(file, *plan))
+
+
+def _taken(
+    file: File, world: World, who: Who, trying: Trying
+) -> list[tuple[Keeps, Spent, Lengths]]:
+    """What the plans with these PERSONs in these OPTIONs keep and spend in this world, as
+    ``_kept_spent`` gives it, each with the lengths that it takes, as ``lengths_taken`` gives
+    them."""
+    return [
+        (keeps, spends, lengths_taken(file, world, who, keeps, spends, trying))
+        for keeps, spends in _kept_spent(file, world, who, trying)
+    ]
+
+
+def measured(file: File, world: World, who: Who) -> list[str]:
+    """The OPTIONs whose length a plan with these PERSONs in these OPTIONs counts as it takes
+    it, in the FILE's order.
+
+    Each is one whose length the planners choose, that a WANT that is a must might have a plan
+    take longer than its shortest value, as ``Terms.stretch`` says of this world, and that a
+    preference that reads how long it takes counts for a PERSON in it who likes it: a WANT for
+    less time, or one about when an OPTION is over. Every other OPTION that the planners choose
+    the length of takes its shortest value in each plan that works.
+    """
+    return [
+        option.id
+        for option, persons in zip(file.options, who, strict=True)
+        if persons
+        and (terms := world.terms[option.id]).chosen is not None
+        and terms.stretch is not None
+        and _reads_length(file, option.id, persons)
+    ]
+
+
+def lengths_counted(file: File) -> bool:
+    """Whether a plan of the FILE can count the length that it takes of an OPTION, as
+    ``measured`` says, with everybody in every OPTION."""
+    everybody = tuple(person.id for person in file.persons)
+    return bool(measured(file, worst_case(file), tuple(everybody for _ in file.options)))
+
+
+def _reads_length(file: File, option: str, persons: Iterable[str]) -> bool:
+    """Whether a preference that reads how long this OPTION takes counts it for one of these
+    PERSONs who likes it."""
+    taking = set(persons)
+    for want in file.wants:
+        if not taking & set(want.likes):
+            continue
+        counts, preferred = want.counts, want.starts_preferred
+        if counts is not None and any(
+            side.time and counts_option(file, side, option) for side in counts.sides
+        ):
+            return True
+        if preferred is not None and preferred.ends and counts_start(file, preferred, option):
+            return True
+    return False
+
+
+def lengths_taken(
+    file: File, world: World, who: Who, keeps: Keeps, spends: Spent, trying: Trying
+) -> Lengths:
+    """The length that the plan takes for each OPTION that ``measured`` gives: as the ITINERARY
+    that the OPTIMIZER shows for it takes it, with the likes and dislikes that it keeps as
+    musts and must-nots and what it spends as the most it spends. A WANT that is a must can
+    have that ITINERARY take an OPTION longer than its shortest value, and a preference counts
+    the length that the plan takes."""
+    options = measured(file, world, who)
+    if not options:
+        return ()
+    shown = trying.shown(spending(keeping(file, keeps), spends), world, who)
+    if shown is None:
+        raise AssertionError("a plan that works has no ITINERARY to show")
+    taken = {
+        step.option: step.end - step.start
+        for step in shown
+        if step.option is not None and step.end is not None
+    }
+    return tuple((option, taken[option]) for option in options)
 
 
 def _kept_spent(file: File, world: World, who: Who, trying: Trying) -> list[tuple[Keeps, Spent]]:
@@ -1641,7 +1777,12 @@ def _cheapest_within(
 
 
 def plan_order(
-    file: File, who: Who, keeps: Keeps = (), spends: Spent = (), starts: Starts = ()
+    file: File,
+    who: Who,
+    keeps: Keeps = (),
+    spends: Spent = (),
+    starts: Starts = (),
+    lengths: Lengths = (),
 ) -> tuple[
     list[tuple[int, int]],
     list[tuple[int, int]],
@@ -1667,7 +1808,8 @@ def plan_order(
     keeps a like or a dislike of a WANT about the whole ITINERARY that the other does not
     comes first, the first such WANT and PERSON in the order of ``whole_preferences``
     deciding, and then the plan that sets an earlier start, the first OPTION whose start
-    differs deciding.
+    differs deciding. Each counts the lengths that the plan takes, as ``how_long`` does with
+    ``lengths``.
     """
     people = [person.id for person in file.persons]
     used = [index for index, persons in enumerate(who) if persons]
@@ -1679,12 +1821,12 @@ def plan_order(
     # lower where the WANT prefers it. A time that nobody knows comes after every time.
     counted = [
         (1, 0) if count is None else (0, -count if more else count)
-        for more, count in tie_counts(file, who)
+        for more, count in tie_counts(file, who, lengths)
     ]
     return (
         amounts,
         counted,
-        tie_starts(file, who, starts),
+        tie_starts(file, who, starts, lengths),
         taking_part,
         len(used),
         used,
@@ -1694,7 +1836,9 @@ def plan_order(
     )
 
 
-def tie_starts(file: File, who: Who, starts: Starts = ()) -> list[tuple[int, int]]:
+def tie_starts(
+    file: File, who: Who, starts: Starts = (), lengths: Lengths = ()
+) -> list[tuple[int, int]]:
     """For each preference about the time of day that names no times, in the FILE's order, and
     each PERSON who likes it, in the FILE's order of PERSONs: where a plan with these PERSONs
     in these OPTIONs and these starts comes by it, lower first. Such a preference weighs
@@ -1708,7 +1852,7 @@ def tie_starts(file: File, who: Who, starts: Starts = ()) -> list[tuple[int, int
     names only that time, the one whose worst start is nearer to that time comes first, on the
     date on which each starts. A plan in which they take part in no OPTION that it counts asks
     nothing of it, and comes before each start. A start or an end that nobody knows comes
-    after each.
+    after each. An end counts the length that ``length_read`` reads with ``lengths``.
     """
     found: list[tuple[int, int]] = []
     for want in file.wants:
@@ -1732,7 +1876,8 @@ def tie_starts(file: File, who: Who, starts: Starts = ()) -> list[tuple[int, int
                 elif preferred.later is None:
                     read.append(preferred.off(moment))
                 else:
-                    read.append(preferred.clock(moment, length_read(file, preferred, option)))
+                    length = length_read(file, preferred, option, lengths)
+                    read.append(preferred.clock(moment, length))
             known = [each for each in read if each is not None]
             if not read:
                 found.append((0, 0))
@@ -1745,13 +1890,13 @@ def tie_starts(file: File, who: Who, starts: Starts = ()) -> list[tuple[int, int
     return found
 
 
-def tie_counts(file: File, who: Who) -> list[tuple[bool | None, int | None]]:
+def tie_counts(file: File, who: Who, lengths: Lengths = ()) -> list[tuple[bool | None, int | None]]:
     """For each WANT that counts and names no counts, in the FILE's order, and each PERSON who
     likes it, in the FILE's order of PERSONs: whether it prefers more, and how many OPTIONs it
     counts for them in a plan with these PERSONs in these OPTIONs, or how long they take, as
-    ``counted`` gives it. Of one near a count that names only the best count, None, and how
-    far from it the count of each side lies, the further. Such a WANT weighs nothing, and
-    these break ties."""
+    ``counted`` gives it with ``lengths``. Of one near a count that names only the best count,
+    None, and how far from it the count of each side lies, the further. Such a WANT weighs
+    nothing, and these break ties."""
     found: list[tuple[bool | None, int | None]] = []
     for want in file.wants:
         counts = want.counts
@@ -1765,9 +1910,9 @@ def tie_counts(file: File, who: Who) -> list[tuple[bool | None, int | None]]:
                     if person.id in persons
                 ]
                 if counts.more is not None:
-                    found.append((counts.more, counted(file, counts, theirs)))
+                    found.append((counts.more, counted(file, counts, theirs, lengths=lengths)))
                     continue
-                each = [counted(file, side, theirs) or 0 for side in counts.sides]
+                each = [counted(file, side, theirs, lengths=lengths) or 0 for side in counts.sides]
                 found.append((None, max(counts.off(count) for count in each)))
     return found
 
@@ -1899,7 +2044,7 @@ class _AtTheirStarts:
     def smaller(self, plan: Plan) -> dict[Who, list[Delivered]]:
         """For each plan one smaller than this one, what each of its plans that work at this
         plan's starts and hold nothing needless deliver."""
-        who, _, _, starts = plan
+        who, _, _, starts, _ = plan
         return {less: self._at(less, starts) for less in smaller(who) if less in self.among}
 
     def _at(self, who: Who, starts: Starts) -> list[Delivered]:
@@ -1910,8 +2055,8 @@ class _AtTheirStarts:
                 self.trying = self.tries(self.file)
             pinned, there = setting(self.file, self.trying.world, kept)
             self.found[who, kept] = [
-                delivered(self.scoring, who, keeps, spends, kept)
-                for keeps, spends in _kept_spent(pinned, there, who, self.trying)
+                delivered(self.scoring, who, keeps, spends, kept, lengths)
+                for keeps, spends, lengths in _taken(pinned, there, who, self.trying)
             ]
         return self.found[who, kept]
 
@@ -1963,7 +2108,7 @@ def rank(file: File, plans: int = 3, tries: Tries = Trying) -> Ranked | None:
     order = sorted(range(len(ranked)), key=lambda index: (shortfalls[index], -totals[index]))
     places = [placed(file, *ranked[index], behind=shortfalls[index]) for index in order]
     best = order[0]
-    (who, keeps, spends, starts), behind = ranked[best], shortfalls[best]
+    (who, keeps, spends, starts, _), behind = ranked[best], shortfalls[best]
     # The plan is one of the TRIP's, so its report is on the TRIP alone. Where it sets a
     # start, the TRIP still states the window: the plan's ITINERARY starts then.
     report = tries(file).report(
@@ -2068,7 +2213,7 @@ def left_out(
     COMPILER answers for the TRIP with each asked of it: by the rules, or with the solver.
     """
     trip = file.without_variants()
-    gives = delivered(trip, ranked.who, ranked.keeps, ranked.spent, ranked.starts)
+    gives = delivered(trip, *ranked.plan)
     found: list[LeftOut] = []
     for person in trip.persons:
         for want in trip.wants:
@@ -2259,9 +2404,7 @@ def repair(
         if first is None:
             raise AssertionError("a fix works, and the OPTIMIZER ranks no plan for it")
         shown.append((count, chosen, first))
-    gives = [
-        delivered(file, first.who, first.keeps, first.spent, first.starts) for _, _, first in shown
-    ]
+    gives = [delivered(file, *first.plan) for _, _, first in shown]
     totals = [total(asked, each) for each in gives]
     shortfalls = [
         shortfall(
@@ -2355,18 +2498,21 @@ def placed(
     keeps: Keeps = (),
     spends: Spent = (),
     starts: Starts = (),
+    lengths: Lengths = (),
     *,
     behind: Fraction,
 ) -> Placed:
     """A plan in the ranking, with this worst shortfall."""
-    gives = delivered(file, who, keeps, spends, starts)
+    gives = delivered(file, who, keeps, spends, starts, lengths)
     asked = holders(file)
     scores = tuple(
         (holder.person, score(holder, middle_of(holder), gives[holder.person]))
         for holder in asked
         if holder.holds
     )
-    return Placed(who, behind, scores, far_behind(asked, dict(scores)), keeps, spends, starts)
+    return Placed(
+        who, behind, scores, far_behind(asked, dict(scores)), keeps, spends, starts, lengths
+    )
 
 
 def far_behind(asked: Sequence[Holder], scores: Mapping[str, Fraction]) -> tuple[str, ...]:
@@ -2456,7 +2602,7 @@ def shown_first(
             if most_ahead(holder, theirs[holder.person], gives[holder.person]) > 0
             and most_ahead(holder, gives[holder.person], theirs[holder.person]) > 0
         )
-        beaten_by = Rival(rival[0], closer, rival[1], rival[2], rival[3])
+        beaten_by = Rival(rival[0], closer, rival[1], rival[2], rival[3], rival[4])
     return Ranked(
         first.who,
         first.shortfall <= 0,
@@ -2479,4 +2625,5 @@ def shown_first(
         first.spent,
         first.starts,
         alone,
+        first.lengths,
     )

@@ -158,14 +158,14 @@ def test_a_plan_works_where_an_itinerary_with_just_those_persons_works() -> None
     # with neither of the others.
     # Nobody likes a limit, so no plan keeps one.
     assert plans == [
-        (((), (), ()), (), (), ()),
-        ((("sam",), (), ()), (), (), ()),
-        (((), ("sam",), ()), (), (), ()),
-        (((), (), ("sam",)), (), (), ()),
-        ((("sam",), ("sam",), ()), (), (), ()),
+        (((), (), ()), (), (), (), ()),
+        ((("sam",), (), ()), (), (), (), ()),
+        (((), ("sam",), ()), (), (), (), ()),
+        (((), (), ("sam",)), (), (), (), ()),
+        ((("sam",), ("sam",), ()), (), (), (), ()),
     ]
     # A LOCK puts Sam in the club in every plan.
-    assert plans_that_work(evening(lock("club", "sam"))) == [(((), (), ("sam",)), (), (), ())]
+    assert plans_that_work(evening(lock("club", "sam"))) == [(((), (), ("sam",)), (), (), (), ())]
 
 
 def test_a_plan_has_one_person_or_one_option_less_in_each_smaller_plan() -> None:

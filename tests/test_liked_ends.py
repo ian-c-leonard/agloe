@@ -162,8 +162,8 @@ def test_two_liked_ends_at_two_places_are_two_plans() -> None:
     file = evening(ways=(WALK, station), wants=(ending("station", id="at-station"),))
     plans = plans_that_work(file)
     assert [plan for plan in plans if plan[0] == NOTHING] == [
-        (NOTHING, (HOME,), (), ()),
-        (NOTHING, (("at-station", "sam"),), (), ()),
+        (NOTHING, (HOME,), (), (), ()),
+        (NOTHING, (("at-station", "sam"),), (), (), ()),
     ]
     assert compiler.rank(file, 6) == rank(file, 6)
     # Where Sam must end the TRIP at the station, no plan keeps the end at the hotel.
