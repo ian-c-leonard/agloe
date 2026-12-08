@@ -2,6 +2,7 @@
   "answer": "FEASIBLE",
   "first": {
     "sure": false,
+    "alone": false,
     "shortfall": "10",
     "keeps": [],
     "spends": [],
@@ -72,6 +73,37 @@
     "could_gain": [],
     "could_reach": [],
     "days_without": [],
+    "left_out": [
+      {
+        "person": "sam",
+        "want": "buildings",
+        "dislike": false,
+        "days": [],
+        "report": {
+          "answer": "FEASIBLE",
+          "itinerary": [
+            {
+              "option": "walk",
+              "persons": [
+                "sam"
+              ],
+              "start": "2027-05-15T14:00:00-05:00[America/Chicago]",
+              "end": "2027-05-15T15:30:00-05:00[America/Chicago]"
+            }
+          ],
+          "relies_on": [
+            "walk-time",
+            "walk-length",
+            "walk-arrival",
+            "walk-is-walk-up",
+            "walk-shows-buildings",
+            "walk-shows-no-art",
+            "buildings"
+          ],
+          "robust": true
+        }
+      }
+    ],
     "best": "68888889/1000000",
     "unknowns": [
       {

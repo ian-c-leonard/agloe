@@ -88,8 +88,9 @@ def test_example_gives_the_optimizers_expected_result(
     path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The OPTIMIZER with the solver gives the expected report, as JSON and in words, and the
-    reference OPTIMIZER, which tries every plan, ranks the plans the same way, and it finds the
-    same fixes where no plan works."""
+    reference OPTIMIZER, which tries every plan, ranks the plans the same way, finds the same
+    likes and dislikes left out, with the same answers, and finds the same fixes where no plan
+    works."""
     file = read(path)
     expected = json.loads(path.with_name(path.stem + ".optimize.expected.json").read_text())
     found = compiler.rank(file)
@@ -101,7 +102,9 @@ def test_example_gives_the_optimizers_expected_result(
         assert optimizer_report.as_json(file, report, mended) == expected
         assert main(["optimize", str(path)]) == 1
     else:
-        assert optimizer_report.as_json(file, found) == expected
+        left = compiler.left_out(file, found)
+        assert optimizer.left_out(file, found) == left
+        assert optimizer_report.as_json(file, found, left_out=left) == expected
         assert main(["optimize", str(path)]) == 0
     assert (
         capsys.readouterr().out == path.with_name(path.stem + ".optimize.expected.txt").read_text()

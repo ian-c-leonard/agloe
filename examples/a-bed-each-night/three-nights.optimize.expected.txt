@@ -13,6 +13,11 @@ What nobody has said yet could raise these SCOREs:
 Days on which this plan is not known to deliver a WANT for each day that somebody likes:
   Jo, a bed each night, by up to 33.3: Saturday 15 May 2027
 
+What this plan leaves out of what each PERSON likes and dislikes, and why: the COMPILER's answer for the TRIP with each as a must for that PERSON alone, or a must-not for a dislike. A WANT for each day is asked of each day that the plan leaves out.
+
+  Jo likes a bed each night, on Saturday 15 May 2027: UNDETERMINED.
+    The trip works if The night boat to the island SATISFIES a bed each night on Saturday 15 May 2027.
+
 The best SCORE of a plan that works, under the middle weights: 66.7. What nobody has said yet could raise it, in any plan that works:
   by up to 33.3, if The night boat to the island SATISFIES a bed each night at 10
 

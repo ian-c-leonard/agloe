@@ -1635,6 +1635,10 @@ class File:
     # Each WANT that another replaces, in the FILE's order, with what is about it alone. A FILE
     # is read as if none of them had been stated, so ``wants`` and ``facts`` leave them out.
     replaced: tuple[Replaced, ...] = ()
+    # The FACTs that a question about the TRIP adds where the rules settle what they say, by
+    # id: an OPTION that counts on another day does not SATISFY a WANT asked of one day. They
+    # are no records, so no conflict takes them out. The FILE holds none.
+    settled: frozenset[str] = frozenset()
 
     @property
     def locks(self) -> tuple[Lock, ...]:

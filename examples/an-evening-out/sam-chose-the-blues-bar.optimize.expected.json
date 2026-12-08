@@ -2,6 +2,7 @@
   "answer": "FEASIBLE",
   "first": {
     "sure": true,
+    "alone": false,
     "shortfall": "0",
     "keeps": [],
     "spends": [],
@@ -17,6 +18,65 @@
     "could_gain": [],
     "could_reach": [],
     "days_without": [],
+    "left_out": [
+      {
+        "person": "sam",
+        "want": "deep-dish",
+        "dislike": false,
+        "days": [],
+        "report": {
+          "answer": "FEASIBLE",
+          "itinerary": [
+            {
+              "option": "dinner-pizzeria",
+              "persons": [
+                "sam"
+              ],
+              "start": "2027-05-15T19:00:00-05:00[America/Chicago]",
+              "end": "2027-05-15T20:30:00-05:00[America/Chicago]"
+            }
+          ],
+          "relies_on": [
+            "pizzeria-time",
+            "pizzeria-length",
+            "pizzeria-arrival",
+            "pizzeria-is-walk-up",
+            "pizzeria-serves-it",
+            "deep-dish"
+          ],
+          "robust": true
+        }
+      },
+      {
+        "person": "sam",
+        "want": "view",
+        "dislike": false,
+        "days": [],
+        "report": {
+          "answer": "FEASIBLE",
+          "itinerary": [
+            {
+              "option": "rooftop-band",
+              "persons": [
+                "sam"
+              ],
+              "start": "2027-05-15T21:00:00-05:00[America/Chicago]",
+              "end": "2027-05-15T23:00:00-05:00[America/Chicago]"
+            }
+          ],
+          "relies_on": [
+            "rooftop-time",
+            "rooftop-length",
+            "rooftop-arrival",
+            "rooftop-is-walk-up",
+            "rooftop-band-plays-blues",
+            "rooftop-has-a-view",
+            "view"
+          ],
+          "robust": true
+        }
+      }
+    ],
     "best": "15645933/200000",
     "unknowns": [],
     "questions": [],

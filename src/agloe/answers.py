@@ -1724,11 +1724,12 @@ def _without(left: Remaining, records: Sequence[str]) -> Remaining:
 
 def _records(file: File) -> list[str]:
     """The FACTs, then the WANTs that ask something of a PERSON that a check reads, then the
-    DECISIONs."""
+    DECISIONs, each id once. A FACT that the rules settle is no record."""
     wants = [
         want.id for want in file.wants if (want.musts or want.must_nots) and want.words is None
     ]
-    return [*(fact.id for fact in file.facts_read), *wants, *(each.id for each in file.decisions)]
+    facts = [fact.id for fact in file.facts_read if fact.id not in file.settled]
+    return list(dict.fromkeys([*facts, *wants, *(each.id for each in file.decisions)]))
 
 
 def _missing(

@@ -4,6 +4,12 @@ SCOREs under the middle weights of each PERSON's ranking and choices:
   Sam: 78.2
   in all: 78.2
 
+What this plan leaves out of what each PERSON likes and dislikes, and why: the COMPILER's answer for the TRIP with each as a must for that PERSON alone, or a must-not for a dislike. A WANT for each day is asked of each day that the plan leaves out.
+
+  Sam likes deep-dish pizza: FEASIBLE. Some plan that works has it for Sam, and the OPTIMIZER puts this plan ahead of each such plan.
+
+  Sam likes a view of the skyline: FEASIBLE. Some plan that works has it for Sam, and the OPTIMIZER puts this plan ahead of each such plan.
+
 Ranked 2nd: another plan can have a higher total, by 20 at most.
   Dinner at the deep-dish place: Sam
   Rooftop band: Sam

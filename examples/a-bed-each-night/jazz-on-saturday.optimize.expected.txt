@@ -6,6 +6,10 @@ SCOREs under the middle weights of each PERSON's ranking and choices:
   Jo: 67.5
   in all: 67.5
 
+What this plan leaves out of what each PERSON likes and dislikes, and why: the COMPILER's answer for the TRIP with each as a must for that PERSON alone, or a must-not for a dislike. A WANT for each day is asked of each day that the plan leaves out.
+
+  Jo likes live jazz: FEASIBLE. Some plan that works has it for Jo, and the OPTIMIZER puts this plan ahead of each such plan.
+
 The plan that can beat it by 21.7:
   Friday night at the inn: Jo
   Jazz until dawn: Jo

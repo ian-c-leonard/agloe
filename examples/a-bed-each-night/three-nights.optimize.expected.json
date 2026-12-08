@@ -2,6 +2,7 @@
   "answer": "FEASIBLE",
   "first": {
     "sure": true,
+    "alone": false,
     "shortfall": "0",
     "keeps": [],
     "spends": [],
@@ -39,6 +40,29 @@
           "2027-05-15"
         ],
         "rise": "100/3"
+      }
+    ],
+    "left_out": [
+      {
+        "person": "jo",
+        "want": "bed",
+        "dislike": false,
+        "days": [
+          "2027-05-15"
+        ],
+        "report": {
+          "answer": "UNDETERMINED",
+          "missing": [
+            [
+              {
+                "what": "satisfies",
+                "option": "night-boat",
+                "want": "bed@2027-05-15",
+                "at_most": null
+              }
+            ]
+          ]
+        }
       }
     ],
     "best": "66666667/1000000",

@@ -12,7 +12,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 from agloe import report
-from agloe.answers import Report
+from agloe.answers import Answer, Report
 from agloe.file import Booking, Counts, Degree, File, Offer, StartPreferred, Want, written
 from agloe.measures import Unavailable, Weighed
 from agloe.names import to_show
@@ -20,6 +20,7 @@ from agloe.optimizer import (
     Fix,
     Gain,
     Keeps,
+    LeftOut,
     Placed,
     Plan,
     Question,
@@ -46,12 +47,14 @@ def as_text(
     ranked: Ranked | Report,
     repair: Repair | None = None,
     variants: Sequence[Supposed] = (),
+    left_out: Sequence[LeftOut] = (),
 ) -> str:
     """The OPTIMIZER's report in plain words, ending with a line break.
 
     ``ranked`` is what the OPTIMIZER found, or the COMPILER's report where no plan works.
     ``variants`` gives the plan that comes first for each VARIANT, beside it. ``repair``
     gives the fixes of an INFEASIBLE TRIP, which come before the COMPILER's report on it.
+    ``left_out`` gives what the plan shown first leaves out, with why.
     """
     if isinstance(ranked, Report):
         if repair is None:
@@ -59,16 +62,25 @@ def as_text(
         lines = [*_repair(file, repair), "", "The COMPILER's report on the TRIP:", ""]
         return "\n".join(lines) + "\n" + report.as_text(file, ranked)
     weights = "no set of weights that agrees with every PERSON's ranking and choices"
-    if ranked.sure:
-        first = f"comes first for sure: {weights} gives another a higher total."
+    if ranked.alone:
+        heading = (
+            "This is the only plan that works and holds nothing needless, so it comes first for"
+            " sure."
+        )
+    elif ranked.sure:
+        heading = (
+            f"Of the plans that work, this one comes first for sure: {weights} gives another a"
+            " higher total."
+        )
     else:
-        first = (
-            "comes first, though not for sure: under some sets of weights that agree"
-            " with every PERSON's ranking and choices, another plan has a higher total, by"
-            f" {points(ranked.shortfall)} at most. Each other plan can fall at least as far behind."
+        heading = (
+            "Of the plans that work, this one comes first, though not for sure: under some sets"
+            " of weights that agree with every PERSON's ranking and choices, another plan has a"
+            f" higher total, by {points(ranked.shortfall)} at most. Each other plan can fall at"
+            " least as far behind."
         )
     names = to_show(file.persons, "and")
-    lines = [f"Of the plans that work, this one {first}"]
+    lines = [heading]
     lines += _open(file, ranked)
     if asked := questions(file, ranked):
         lines += ["", f"The question that could change a SCORE the most: {_asked(file, asked[0])}"]
@@ -101,6 +113,7 @@ def as_text(
             " likes:",
             *_without(file, without),
         ]
+    lines += _left_out(file, left_out)
     if ranked.unknowns:
         lines += [
             "",
@@ -371,6 +384,41 @@ def _side_by_side(file: File, trip: Who, variants: Sequence[Supposed]) -> list[s
     return lines
 
 
+def _left_out(file: File, left_out: Sequence[LeftOut]) -> list[str]:
+    """What the plan shown first leaves out, of what each PERSON likes and dislikes, and why:
+    the COMPILER's answer for the TRIP with each asked of it, and what that answer says."""
+    if not left_out:
+        return []
+    names, wants = to_show(file.persons, "and"), to_show(file.wants, "and")
+    lines = [
+        "",
+        "What this plan leaves out of what each PERSON likes and dislikes, and why: the"
+        " COMPILER's answer for the TRIP with each as a must for that PERSON alone, or a must-not"
+        " for a dislike. A WANT for each day is asked of each day that the plan leaves out.",
+    ]
+    for each in left_out:
+        name = names[each.person]
+        verb = "dislikes" if each.dislike else "likes"
+        on = f", on {_days(each.days)}" if each.days else ""
+        answer = each.why.answer
+        said = f"  {name} {verb} {wants[each.want]}{on}: {answer.value}."
+        if answer is Answer.FEASIBLE:
+            has = f"keeps {name} clear of it" if each.dislike else f"has it for {name}"
+            lines += [
+                "",
+                f"{said} Some plan that works {has}, and the OPTIMIZER puts this plan ahead of"
+                " each such plan.",
+            ]
+            continue
+        # What the answer says, without its first line, which names it, and the line after.
+        lines += ["", said]
+        lines += [
+            f"    {line}" if line else ""
+            for line in report.answer_in_words(each.asked, each.why)[2:]
+        ]
+    return lines
+
+
 def _repair(file: File, repair: Repair) -> list[str]:
     """The fixes of an INFEASIBLE TRIP in words, or why there is none."""
     nothing = "No plan of the TRIP works, and no fix that takes PERSONs out of LOCKs"
@@ -473,6 +521,7 @@ def as_json(
     ranked: Ranked | Report,
     repair: Repair | None = None,
     variants: Sequence[Supposed] = (),
+    left_out: Sequence[LeftOut] = (),
 ) -> dict[str, object]:
     """The OPTIMIZER's report as JSON.
 
@@ -494,6 +543,11 @@ def as_json(
     on the WANT's clocks: "2027-05-15", with how much the PERSON's SCORE could ``rise`` where
     what nobody has said yet delivered it at 10 on each of them, nothing where the FILE lists
     every OPTION that SATISFIES it.
+    ``alone`` says whether the plan is the only one that works and holds nothing needless.
+    ``left_out`` lists what the plan leaves out of what each PERSON likes and dislikes: the
+    ``person``, the ``want``, whether it is a ``dislike``, the ``days`` of a WANT for each day
+    that it leaves out, written as for ``days_without``, and under ``report`` what the
+    COMPILER's report on the TRIP with it asked of it says of its answer.
     ``best`` is the best SCORE: the highest total under the middle weights of a plan that
     works, to the millionth. ``unknowns`` lists each FACT that nobody has stated and that
     could raise it: the ``option``, the ``want``, the ``degree`` that the FACT would state, and
@@ -547,6 +601,7 @@ def as_json(
         "answer": ranked.report.answer.value,
         "first": {
             "sure": ranked.sure,
+            "alone": ranked.alone,
             "shortfall": str(ranked.shortfall),
             "keeps": _keeps_as_json(ranked.keeps),
             "spends": _spent_as_json(file, ranked.spent),
@@ -575,6 +630,16 @@ def as_json(
                     "rise": str(each.rise),
                 }
                 for each in days_without(file, ranked.who)
+            ],
+            "left_out": [
+                {
+                    "person": each.person,
+                    "want": each.want,
+                    "dislike": each.dislike,
+                    "days": [date.fromordinal(day).isoformat() for day in each.days],
+                    "report": report.said_of_the_answer(each.asked, each.why),
+                }
+                for each in left_out
             ],
             "best": str(ranked.best),
             "unknowns": [

@@ -2,6 +2,7 @@
   "answer": "FEASIBLE",
   "first": {
     "sure": false,
+    "alone": false,
     "shortfall": "21666667/1000000",
     "keeps": [],
     "spends": [],
@@ -73,6 +74,38 @@
     "could_gain": [],
     "could_reach": [],
     "days_without": [],
+    "left_out": [
+      {
+        "person": "jo",
+        "want": "jazz",
+        "dislike": false,
+        "days": [],
+        "report": {
+          "answer": "FEASIBLE",
+          "itinerary": [
+            {
+              "option": "jazz-until-dawn",
+              "persons": [
+                "jo"
+              ],
+              "start": "2027-05-15T21:00:00-05:00[America/Chicago]",
+              "end": "2027-05-16T05:00:00-05:00[America/Chicago]"
+            }
+          ],
+          "relies_on": [
+            "jazz-time",
+            "jazz-length",
+            "jazz-arrival",
+            "jazz-is-walk-in",
+            "jazz-plays-jazz",
+            "jazz",
+            "trip-start",
+            "trip-end"
+          ],
+          "robust": true
+        }
+      }
+    ],
     "best": "135/2",
     "unknowns": [],
     "questions": [
