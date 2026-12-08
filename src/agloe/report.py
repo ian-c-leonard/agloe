@@ -186,7 +186,7 @@ def as_json(file: File, report: Report, set_starts: Collection[str] = ()) -> dic
             {"want": want.id, "words": want.words, "holders": _holders_as_json(file, want)}
             for want in file.in_words
         ]
-    out.update(_terms_as_json(file))
+    out.update(_terms_as_json(file, report.in_no_plan))
     out["ways_left"] = _ways_left_as_json(file)
     if _offers_state_terms(file):
         out["offer_terms"] = _offer_terms_as_json(file)
@@ -1405,7 +1405,7 @@ def as_text(file: File, report: Report, set_starts: Collection[str] = ()) -> str
     clock = clock_for(file, report)
     lines = _answer_lines(file, clock, report, set_starts=set_starts)
     lines += _in_words_only(file, clock)
-    lines += _terms_in_words(file, clock)
+    lines += _terms_in_words(file, clock, report.in_no_plan)
     lines += _ways_left_in_words(file)
     lines += _offer_terms_in_words(file, clock)
     lines += _variants_in_words(file, report)
@@ -2400,11 +2400,13 @@ def _clash(file: File, bet: Bet) -> str:
     return f"{who} cannot take part in {place} if {other} is to {does}"
 
 
-def _terms_in_words(file: File, clock: Clock) -> list[str]:
+def _terms_in_words(file: File, clock: Clock, in_no_plan: Collection[str] = ()) -> list[str]:
     """The time now, the DEADLINEs and what cancelling costs now, after the rest of a report.
 
     A FILE that states no time now and no terms for cancelling gets nothing here. Every other
-    FILE gets this with each of the three answers: none of it turns on a plan.
+    FILE gets this with each of the three answers. Only one thing turns on the plans: the line
+    of a DEADLINE of an OFFER or a BOOKING in ``in_no_plan`` says that no plan that might work
+    has anybody in its OPTIONs.
     """
     now = file.now()
     bookings = {fact.id: fact for fact in file.facts if isinstance(fact, Booking)}
@@ -2415,18 +2417,28 @@ def _terms_in_words(file: File, clock: Clock) -> list[str]:
     }
     offers = {fact.id: fact for fact in file.facts if isinstance(fact, Offer)}
 
+    def unused(fact: Booking | Offer) -> str:
+        if fact.id not in in_no_plan:
+            return ""
+        names = [_name(file, option, "or") for option in _in_file_order(file, fact)]
+        return f" No plan that might work has anybody in {_listed(names, 'or')}."
+
     def row(each: Deadline | Expiry | Opening) -> str:
         if isinstance(each, Deadline):
+            booking = bookings[each.booking]
             return (
-                f"  {_deadline_at(file, clock.of(each.booking), each, bookings[each.booking])}:"
+                f"  {_deadline_at(file, clock.of(each.booking), each, booking)}:"
                 " a term for"
                 f" {_TERMS[each.kind].of} {held[each.booking]}, starts. {_change_in_words(each)}"
+                f"{unused(booking)}"
             )
         offer = offers[each.offer]
         when = as_stated(file, clock.of(offer.id), each.at, each.counted, offer)
         if isinstance(each, Expiry):
-            return f"  {when}: {_expiry_in_words(file, offer)}"
-        return f"  {when}: {_opening_in_words(file, offer)}"
+            said = _expiry_in_words(file, offer)
+        else:
+            said = _opening_in_words(file, offer)
+        return f"  {when}: {said}{unused(offer)}"
 
     def moving(each: Deadline | Expiry | Opening) -> bool:
         if isinstance(each, Deadline):
@@ -2828,8 +2840,11 @@ def _loss(costs: Sequence[Money]) -> str:
     return _listed([str(each) for each in costs]) if costs else "nothing"
 
 
-def _terms_as_json(file: File) -> dict[str, object]:
+def _terms_as_json(file: File, in_no_plan: Collection[str] = ()) -> dict[str, object]:
     """The time now, the DEADLINEs and what cancelling costs now, for the report as JSON.
+
+    A DEADLINE of an OFFER or a BOOKING in ``in_no_plan`` has ``in_no_plan`` set to true:
+    no plan that might work has anybody in its OPTIONs.
 
     Empty for a FILE that states no time now and no terms for cancelling. A list of amounts
     that is empty says nothing. None says that the FILE states no cost, and for a STAKE that
@@ -2871,9 +2886,13 @@ def _terms_as_json(file: File) -> dict[str, object]:
             # Only where a term says that the seller accepts none: its side has no amounts.
             **({"accepted_before": False} if each.refused_before else {}),
             **({"accepted_from_then": False} if each.refused_after else {}),
+            **({"in_no_plan": True} if each.booking in in_no_plan else {}),
         }
         if isinstance(each, Deadline)
-        else _sale_as_json(file, each, offers[each.offer])
+        else {
+            **_sale_as_json(file, each, offers[each.offer]),
+            **({"in_no_plan": True} if each.offer in in_no_plan else {}),
+        }
         for each in every_deadline(file)
     ]
     for kind in KINDS_OF_TERMS:
