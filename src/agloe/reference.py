@@ -44,6 +44,7 @@ from math import inf
 from typing import Literal, NamedTuple
 
 from agloe.file import (
+    AtLeast,
     Booking,
     Complete,
     File,
@@ -431,7 +432,7 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
     musts = [
         want
         for want in file.wants
-        if want.musts and want.delivered and file.complete_for(want.id) is None
+        if file.needed_by(want.id) and want.delivered and file.complete_for(want.id) is None
     ]
     out: list[Unknown] = []
     for option in file.options:
@@ -490,7 +491,7 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
                 out.append(Unknown("charged", option.id, about=booking.id))
         for want in file.wants:
             if file.says(option.id, want.id) is None:
-                if want.musts:
+                if file.needed_by(want.id):
                     out.append(Unknown("satisfies", option.id, want=want.id))
                 if (
                     want.must_nots
@@ -526,7 +527,7 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
         if not file.listed(thing):
             out.append(Unknown("funding", about=thing))
     for want in musts:
-        for person in _in_file_order_of_persons(file, want.musts):
+        for person in file.needed_by(want.id):
             out.append(Unknown("another option", want=want.id, person=person))
     for thing in file.objects_asked_for():
         if file.transfers_complete(thing.id) is None:
@@ -1091,7 +1092,7 @@ def _world(
     another_option = frozenset(
         (want.id, person)
         for want in file.wants
-        for person in want.musts
+        for person in file.needed_by(want.id)
         if want.delivered
         and file.complete_for(want.id) is None
         and well(Unknown("another option", want=want.id, person=person))
@@ -3734,6 +3735,16 @@ def _musts(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]])
     """
     out: list[Broken] = []
     for want in file.wants:
+        if want.at_least is not None:
+            short = [
+                person
+                for person in want.musts
+                if not at_least_met(file, world, want.at_least, person, taking_part)
+            ]
+            if short:
+                who = _in_file_order_of_persons(file, short)
+                out.append(Broken(Constraint.MUST, None, who, want=want.id))
+            continue
         if not want.delivered:
             continue  # a limit has its own check, and an end is checked along each path
         met = {
@@ -3748,6 +3759,45 @@ def _musts(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]])
             who = _in_file_order_of_persons(file, unmet)
             out.append(Broken(Constraint.MUST, None, who, want=want.id))
     return out
+
+
+def at_least_met(
+    file: File,
+    world: World,
+    at_least: AtLeast,
+    person: str,
+    taking_part: Mapping[str, tuple[str, ...]],
+) -> bool:
+    """Whether a PERSON takes part in at least so many OPTIONs that SATISFY the WANT that a
+    limit from below names, as a must counts them: each OPTION that SATISFIES it in this
+    world, once, or whether ``found_elsewhere`` makes up what they lack."""
+    taken = sum(
+        1
+        for option, persons in taking_part.items()
+        if person in persons and (option, at_least.of) in world.satisfies
+    )
+    return taken >= at_least.times or found_elsewhere(file, world, at_least, person)
+
+
+def found_elsewhere(file: File, world: World, at_least: AtLeast, person: str) -> bool:
+    """Whether OPTIONs outside the FILE make up whatever a PERSON lacks of a limit from below.
+
+    That is so where the world has another OPTION for the WANT that the limit names and the
+    PERSON: as many are found as the PERSON lacks. They put the PERSON over no limit, so they
+    cannot take them past a limit on the times of that WANT for the whole TRIP which is a must
+    for them. A limit for each day, or on the time spent, asks nothing of them: they can be on
+    any day, and in the best case they take no time.
+    """
+    if (at_least.of, person) not in world.another_option:
+        return False
+    return all(
+        at_least.times <= limit.at_most.most
+        for limit in file.limits_on(at_least.of)
+        if limit.at_most is not None
+        and person in limit.musts
+        and limit.at_most.seconds is None
+        and not limit.at_most.each_day
+    )
 
 
 def _limits(

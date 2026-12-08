@@ -257,6 +257,7 @@ _WANT: _Shape = {
     "indifferent": list,
     "ends_at": (str, _NONE),
     "at_most": (dict, _NONE),
+    "at_least": (dict, _NONE),
     "starts": (dict, _NONE),
     "ends": (dict, _NONE),
     "shares_with": list,
@@ -319,6 +320,9 @@ _LIMIT: _Shape = {
     "of": str,
     "time_zone": (str, _NONE),
 }
+# What a limit from below asks: how many times at least, and the id of the WANT that it
+# counts.
+_LIMIT_FROM_BELOW: _Shape = {"times": int, "of": str}
 # The times of day that a WANT about the time of day states, as the FILE writes them, for the
 # OPTIONs that SATISFY another WANT, by its id. It states one of them or both.
 _STARTS: _Shape = {
@@ -846,27 +850,26 @@ def _length(stated: Duration | None) -> Trip | None:
 def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     """The WANTs of the FILE, in its order, each with what the FILE says of it.
 
-    ``options`` holds each OPTION that a FACT says SATISFIES the WANT or does not, in the
-    FILE's order of OPTIONs, with the FACT. A DEGREE OF SATISFACTION of zero says that the
-    OPTION does not. ``complete`` is the FACT that the FILE states every OPTION that SATISFIES
-    the WANT, where it holds one. ``at_most`` is the limit that the WANT sets, where it sets
-    one: how many times at most, or how long in all, in seconds, with None for the other, the
-    id of the WANT that it counts, and for a limit for each day the time zone whose clocks tell
-    the days apart. ``starts`` is what a WANT about when
-    an OPTION starts asks, where it is one: the id of the WANT whose OPTIONs it counts, its
-    time zone, and its earliest and latest times of day as the FILE writes them, where it
-    states them. ``ends`` is what a WANT about when an OPTION is over asks: the same, with the
-    one time of day that it states. ``shares_with`` holds the PERSONs
-    whom a WANT to share names, in the FILE's order. ``spends`` is what a WANT to spend less
-    asks, where it is one: its currency, the WANT whose OPTIONs it counts the purchases of,
-    where it names one, and what is fine to spend and what is too much, each as the report
-    writes an amount. ``more`` and ``fewer`` are what a WANT that counts asks, as the FILE
-    writes it: the WANT whose OPTIONs it counts, how many are fine, and how many are too few,
-    or too many. ``words`` are the words of a WANT in words only, where it is one.
-    ``likes`` and ``dislikes`` hold the
-    PERSONs for whom the WANT is a like or a dislike, and ``indifferent`` those who said that
-    they do not mind it: its holders at 0. ``each_day`` is the stretch of each day of a WANT
-    for each day, as the FILE writes it.
+    ``options`` holds each OPTION that a FACT says SATISFIES the WANT or does not, in the FILE's
+    order of OPTIONs, with the FACT. A DEGREE OF SATISFACTION of zero says that the OPTION does not.
+    ``complete`` is the FACT that the FILE states every OPTION that SATISFIES the WANT, where it
+    holds one. ``at_most`` is the limit that the WANT sets, where it sets one: how many times at
+    most, or how long in all, in seconds, with None for the other, the id of the WANT that it
+    counts, and for a limit for each day the time zone whose clocks tell the days apart.
+    ``at_least`` is the limit from below that the WANT sets, where it sets one: how many times at
+    least, and the id of the WANT that it counts. ``starts`` is what a WANT about when an OPTION
+    starts asks, where it is one: the id of the WANT whose OPTIONs it counts, its time zone, and its
+    earliest and latest times of day as the FILE writes them, where it states them. ``ends`` is what
+    a WANT about when an OPTION is over asks: the same, with the one time of day that it states.
+    ``shares_with`` holds the PERSONs whom a WANT to share names, in the FILE's order. ``spends`` is
+    what a WANT to spend less asks, where it is one: its currency, the WANT whose OPTIONs it counts
+    the purchases of, where it names one, and what is fine to spend and what is too much, each as
+    the report writes an amount. ``more`` and ``fewer`` are what a WANT that counts asks, as the
+    FILE writes it: the WANT whose OPTIONs it counts, how many are fine, and how many are too few,
+    or too many. ``words`` are the words of a WANT in words only, where it is one. ``likes`` and
+    ``dislikes`` hold the PERSONs for whom the WANT is a like or a dislike, and ``indifferent``
+    those who said that they do not mind it: its holders at 0. ``each_day`` is the stretch of each
+    day of a WANT for each day, as the FILE writes it.
     """
     wants: list[Trip] = []
     called = _names(file.wants)
@@ -895,6 +898,9 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                     "of": want.at_most.of,
                     "time_zone": want.at_most.zone,
                 },
+                "at_least": None
+                if want.at_least is None
+                else {"times": want.at_least.times, "of": want.at_least.of},
                 "starts": None if timing is None or timing.ends else _starts(timing),
                 "ends": None
                 if timing is None or not timing.ends or timing.latest is None
@@ -2409,6 +2415,7 @@ def _counts(counting: object, said: Mapping[str, object], delivered: set[object]
         and not said["dislikes"]
         and said["ends_at"] is None
         and said["at_most"] is None
+        and said["at_least"] is None
         and said["starts"] is None
         and said["ends"] is None
         and said["spends"] is None
@@ -2443,6 +2450,7 @@ def _spends_less(spends: object, said: Mapping[str, object], delivered: set[obje
         and not said["dislikes"]
         and said["ends_at"] is None
         and said["at_most"] is None
+        and said["at_least"] is None
         and said["starts"] is None
         and said["ends"] is None
         and not said["shares_with"]
@@ -2492,6 +2500,7 @@ def _prefers_a_time(timing: object, said: Mapping[str, object], delivered: set[o
         and not said["dislikes"]
         and said["ends_at"] is None
         and said["at_most"] is None
+        and said["at_least"] is None
         and said["starts"] is None
         and said["ends"] is None
         and said["spends"] is None
@@ -2527,6 +2536,7 @@ def _times_of_day(
         and not said["dislikes"]
         and said["ends_at"] is None
         and said["at_most"] is None
+        and said["at_least"] is None
         and said["spends"] is None
         and (said["starts"] is None if ends else said["ends"] is None)
         and not said["shares_with"]
@@ -2643,20 +2653,19 @@ def _are_wants(
 ) -> bool:
     """Whether these are the WANTs of such a TRIP, each with an id of its own.
 
-    A WANT is a must for some of the PERSONs and a must-not for others, a like or a dislike
-    for others, and some hold it at 0: they do not mind. It names nobody twice, and somebody
-    holds it. No OPTION delivers a WANT about the whole ITINERARY: one about where the TRIP
-    ends, one that sets a limit, one to share a place and one to spend less. So no FACT states
-    every OPTION that SATISFIES such a WANT. The first two can be a like for somebody, and are
-    a must-not or a dislike for nobody. A limit is of one time or more, and it counts another
-    WANT of the TRIP, one that an OPTION can deliver. A WANT to share names PERSONs of the
-    TRIP. A WANT to spend less is a like or at 0 for each holder. It names a currency, what is
-    fine to spend in it and a larger amount that is too much, and where it names a WANT, one
-    that an OPTION can deliver. A WANT that counts is a like or at 0 for each holder too. It
-    names a WANT that an OPTION can deliver, how many OPTIONs that SATISFY it are fine, and
-    how many are too few, fewer, or too many, more. A WANT for each day is one that an OPTION
-    can deliver, with a stretch from one time on the clock until another in a time zone, and
-    it is a must and a must-not for nobody.
+    A WANT is a must for some of the PERSONs and a must-not for others, a like or a dislike for
+    others, and some hold it at 0: they do not mind. It names nobody twice, and somebody holds it.
+    No OPTION delivers a WANT about the whole ITINERARY: one about where the TRIP ends, one that
+    sets a limit, one to share a place and one to spend less. So no FACT states every OPTION that
+    SATISFIES such a WANT. The first two can be a like for somebody, and are a must-not or a dislike
+    for nobody. A limit, from above or from below, is of one time or more, and it counts another
+    WANT of the TRIP, one that an OPTION can deliver. A WANT to share names PERSONs of the TRIP. A
+    WANT to spend less is a like or at 0 for each holder. It names a currency, what is fine to spend
+    in it and a larger amount that is too much, and where it names a WANT, one that an OPTION can
+    deliver. A WANT that counts is a like or at 0 for each holder too. It names a WANT that an
+    OPTION can deliver, how many OPTIONs that SATISFY it are fine, and how many are too few, fewer,
+    or too many, more. A WANT for each day is one that an OPTION can deliver, with a stretch from
+    one time on the clock until another in a time zone, and it is a must and a must-not for nobody.
     It names each OPTION once, an OPTION of the TRIP, with a DEGREE OF SATISFACTION from 0 to 10.
     """
     seen: set[str] = set()
@@ -2668,6 +2677,7 @@ def _are_wants(
             delivers = (
                 parts.get("ends_at") is None
                 and parts.get("at_most") is None
+                and parts.get("at_least") is None
                 and parts.get("starts") is None
                 and parts.get("ends") is None
                 and not parts.get("shares_with")
@@ -2693,6 +2703,20 @@ def _are_wants(
                     counts["time_zone"] is None or is_a_time_zone(cast("str", counts["time_zone"]))
                 )
                 or counts["of"] not in delivered_wants
+                or said["ends_at"] is not None
+                or said["complete"] is not None
+                or said["options"]
+                or said["must_nots"]
+            ):
+                return False
+        least = said["at_least"]
+        if least is not None:
+            counts = cast("dict[str, object]", least)
+            if (
+                not _fits(least, _LIMIT_FROM_BELOW)
+                or not 1 <= cast("int", counts["times"]) <= _MOST_TIMES
+                or counts["of"] not in delivered_wants
+                or limit is not None
                 or said["ends_at"] is not None
                 or said["complete"] is not None
                 or said["options"]
@@ -2728,7 +2752,8 @@ def _are_wants(
         over = said["ends"]
         if over is not None and not _times_of_day(over, said, delivered_wants, ends=True):
             return False
-        whole = ends_at is not None or limit is not None or bool(said["shares_with"])
+        whole = ends_at is not None or limit is not None or least is not None
+        whole = whole or bool(said["shares_with"])
         whole = whole or spends is not None or timing is not None or over is not None
         whole = whole or counting is not None or preferring is not None
         if whole and said["dislikes"] and not said["shares_with"]:

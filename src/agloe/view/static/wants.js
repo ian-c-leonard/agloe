@@ -65,6 +65,16 @@ function holdsOf(want, name, place, called) {
     if (!asks.length) return `To ${most}: ${free}`;
     return after(asks.join(" "));
   }
+  if (want.at_least !== null) {
+    const options = want.at_least.times === 1 ? "1 OPTION that SATISFIES" : `${want.at_least.times} OPTIONs that SATISFY`;
+    const least = `take part in at least ${options} ${called(want.at_least.of)}`;
+    const asks = [
+      ...(want.musts.length ? [`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${least}.`] : []),
+      ...(want.likes.length ? [`${listed(want.likes.map(name))} would rather ${want.likes.length > 1 ? "each " : ""}${least}.`] : []),
+    ];
+    if (!asks.length) return `To ${least}: ${free}`;
+    return after(asks.join(" "));
+  }
   if (want.starts !== null) {
     const { of, time_zone: zone, not_before: earliest, not_after: latest } = want.starts;
     const [from, until] = [earliest, latest].map((written) => (written === null ? null : ofTheClock(written)));
@@ -184,7 +194,7 @@ function ofTheClock(written) {
 
 /** Whether a WANT is about the whole ITINERARY, so that no OPTION delivers it. */
 function aboutTheItinerary(want) {
-  return want.ends_at !== null || want.at_most !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.later !== null || want.earlier !== null || want.near !== null || want.words !== null;
+  return want.ends_at !== null || want.at_most !== null || want.at_least !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.later !== null || want.earlier !== null || want.near !== null || want.words !== null;
 }
 
 /**

@@ -332,6 +332,15 @@ class Limiting(TypedDict):
     at_most: Limit
 
 
+class LimitFromBelow(TypedDict):
+    times: int
+    of: Id
+
+
+class LimitingFromBelow(TypedDict):
+    at_least: LimitFromBelow
+
+
 class RangeWithAnEnd(TypedDict):
     shortest: NotRequired[Length]
     longest: NotRequired[Length]
@@ -857,6 +866,7 @@ class Want(TypedDict):
     itinerary: NotRequired[
         Ending
         | Limiting
+        | LimitingFromBelow
         | Starting
         | OverBy
         | Sharing

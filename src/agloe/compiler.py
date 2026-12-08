@@ -4354,9 +4354,49 @@ class _Search:
                         model.add_implication(here, does)
                         met.append(here)
                     model.add_bool_or(met)
+        self._keep_to_the_limits_from_below(meets)
         self._keep_to_the_limits()
         self._keep_to_the_times_of_day()
         return meets
+
+    def _keep_to_the_limits_from_below(self, meets: list[set[int]]) -> None:
+        """Every limit from below is kept: each PERSON for whom it is a must takes part in at
+        least so many OPTIONs that SATISFY the named WANT, and so does anybody for whom the
+        solver chooses to keep it. Adds to ``meets`` the OPTIONs that count toward it.
+
+        An OPTION counts where it SATISFIES that WANT in this world. An OPTION of an open pair
+        counts where the solver chooses that it SATISFIES the WANT. Where OPTIONs outside the
+        FILE make up what the PERSON lacks, as ``reference.found_elsewhere`` says, the limit
+        asks nothing of the plan.
+        """
+        model, file, world = self.model, self.file, self.world
+        for want in file.wants:
+            at_least = want.at_least
+            if at_least is None or not self._asks(want):
+                continue
+            would = [
+                index
+                for index, option in enumerate(file.options)
+                if (option.id, at_least.of) in world.satisfies
+            ]
+            open_here = [
+                (index, self.does[option.id, at_least.of])
+                for index, option in enumerate(file.options)
+                if (option.id, at_least.of) in self.does
+            ]
+            for number, person in enumerate(file.persons):
+                kept = self._kept_when(want, person.id)
+                if kept is None or reference.found_elsewhere(file, world, at_least, person.id):
+                    continue
+                meets[number].update([*would, *(index for index, _ in open_here)])
+                takes = self.takes[number]
+                met: list[cp_model.IntVar] = [takes[index] for index in would]
+                for index, does in open_here:
+                    here = model.new_bool_var(f"{person.id} counts {index} for {want.id}")
+                    model.add_implication(here, takes[index])
+                    model.add_implication(here, does)
+                    met.append(here)
+                _when(model.add(sum(met) >= at_least.times), *kept)
 
     def _keep_to_the_limits(self) -> None:
         """Every limit is kept: nobody for whom it is a must takes part in more OPTIONs that

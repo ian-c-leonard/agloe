@@ -576,6 +576,7 @@ def test_the_wants_of_the_file_are_sent_with_the_options_that_satisfy_each() -> 
             "indifferent": [],
             "ends_at": None,
             "at_most": None,
+            "at_least": None,
             "starts": None,
             "ends": None,
             # It is no WANT to share: it names nobody to share a place with.
@@ -1166,6 +1167,7 @@ def test_a_want_about_where_the_trip_ends_names_the_place() -> None:
         "indifferent": [],
         "ends_at": "denver",
         "at_most": None,
+        "at_least": None,
         "starts": None,
         "ends": None,
         "shares_with": [],
@@ -2288,6 +2290,7 @@ WANT: dict[str, Any] = {
     "indifferent": [],
     "ends_at": None,
     "at_most": None,
+    "at_least": None,
     "starts": None,
     "ends": None,
     "shares_with": [],

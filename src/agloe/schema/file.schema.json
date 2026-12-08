@@ -382,7 +382,7 @@
     },
     "want": {
       "title": "Want",
-      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes or on how long they spend in it, the time of day at which it starts or by which it is over, with whom they share a place, what the TRIP spends, or how many OPTIONs that SATISFY another WANT they take part in, or something stated in words only, which nothing checks. A WANT that an OPTION can deliver can be one for each day, with `each_day`: a bed each night. Each holder is a PERSON with their own DEGREE OF WANT. A WANT can name a PERSON in more than one entry: of a PERSON's entries, the one stated later holds, and of two stated at one instant, the one later in the list. The COMPILER reads the FILE as if the others had never been stated, and its report names them. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder. A WANT about the time of day is a must or at 0. A WANT to spend less, a WANT that counts, and a WANT for each day can be a like or at 0, and a WANT for each day a dislike too. A WANT in words only can be held at any DEGREE OF WANT.",
+      "description": "A WANT: something PERSONs want, or want to avoid, from the TRIP. It is about something an OPTION can deliver, or, with `itinerary`, about the whole ITINERARY: where the TRIP ends, a limit on how often the PERSONs for whom it is a must take part in what another WANT describes or on how long they spend in it, a limit from below on how often they take part in it, the time of day at which it starts or by which it is over, with whom they share a place, what the TRIP spends, or how many OPTIONs that SATISFY another WANT they take part in, or something stated in words only, which nothing checks. A WANT that an OPTION can deliver can be one for each day, with `each_day`: a bed each night. Each holder is a PERSON with their own DEGREE OF WANT. A WANT can name a PERSON in more than one entry: of a PERSON's entries, the one stated later holds, and of two stated at one instant, the one later in the list. The COMPILER reads the FILE as if the others had never been stated, and its report names them. A WANT about where the TRIP ends, and a WANT with a limit, can be a must, a like or at 0 for a holder. A WANT about the time of day is a must or at 0. A WANT to spend less, a WANT that counts, and a WANT for each day can be a like or at 0, and a WANT for each day a dislike too. A WANT in words only can be held at any DEGREE OF WANT.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name", "holders", "by", "at"],
@@ -392,7 +392,9 @@
           "if": {
             "required": ["itinerary"],
             "properties": {
-              "itinerary": { "anyOf": [{ "required": ["ends_at"] }, { "required": ["at_most"] }] }
+              "itinerary": {
+                "anyOf": [{ "required": ["ends_at"] }, { "required": ["at_most"] }, { "required": ["at_least"] }]
+              }
             }
           },
           "then": {
@@ -458,10 +460,11 @@
         },
         "each_day": { "$ref": "#/$defs/each_day" },
         "itinerary": {
-          "description": "What the WANT asks of the whole ITINERARY: one of the nine. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT, or spends at most so long in them. `starts`: each of them takes part in no OPTION that SATISFIES another WANT and starts outside the times of day that it states. `ends`: each of them takes part in no OPTION that SATISFIES another WANT and runs past the time of day that it states. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `less`: each PERSON who likes it would rather the plan had less of an amount: fewer OPTIONs that SATISFY another WANT, less time in them, or less money spent. `more`: each of them would rather take part in more OPTIONs that SATISFY another WANT, or that such an OPTION started later. `about`: each of them would rather such an OPTION started near a time of day, give or take a length of time. `words`: what a PERSON said, in their words, where nothing that a FILE can say checks it.",
+          "description": "What the WANT asks of the whole ITINERARY: one of the ten. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT, or spends at most so long in them. `at_least`: each of them takes part in at least so many OPTIONs that SATISFY another WANT. `starts`: each of them takes part in no OPTION that SATISFIES another WANT and starts outside the times of day that it states. `ends`: each of them takes part in no OPTION that SATISFIES another WANT and runs past the time of day that it states. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `less`: each PERSON who likes it would rather the plan had less of an amount: fewer OPTIONs that SATISFY another WANT, less time in them, or less money spent. `more`: each of them would rather take part in more OPTIONs that SATISFY another WANT, or that such an OPTION started later. `about`: each of them would rather such an OPTION started near a time of day, give or take a length of time. `words`: what a PERSON said, in their words, where nothing that a FILE can say checks it.",
           "oneOf": [
             { "$ref": "#/$defs/ending" },
             { "$ref": "#/$defs/limiting" },
+            { "$ref": "#/$defs/limiting_from_below" },
             { "$ref": "#/$defs/starting" },
             { "$ref": "#/$defs/over_by" },
             { "$ref": "#/$defs/sharing" },
@@ -816,6 +819,25 @@
               "type": "string",
               "minLength": 1
             }
+          }
+        }
+      }
+    },
+    "limiting_from_below": {
+      "title": "LimitingFromBelow",
+      "description": "What a WANT with a limit from below asks: each PERSON for whom it is a must takes part in at least `times` OPTIONs that SATISFY the WANT `of`, on the whole TRIP. A PERSON for whom it is a like would rather do so, and the OPTIMIZER counts it. That WANT is one of the FILE that an OPTION can deliver. At least one time is what a must on that WANT asks, so `times` can be one too.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at_least"],
+      "properties": {
+        "at_least": {
+          "title": "LimitFromBelow",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["times", "of"],
+          "properties": {
+            "times": { "type": "integer", "minimum": 1, "maximum": 999999999 },
+            "of": { "$ref": "#/$defs/id" }
           }
         }
       }

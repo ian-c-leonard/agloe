@@ -1,0 +1,66 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "another option",
+        "want": "museum",
+        "person": "sam",
+        "at_most": null
+      }
+    ]
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "museum",
+        "options": [
+          "art",
+          "field",
+          "adler"
+        ],
+        "might": [],
+        "complete": null
+      }
+    ],
+    "travel": [
+      {
+        "origin": "art-institute",
+        "destination": "field-museum",
+        "options": [],
+        "ways": [
+          "bus"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "field-museum",
+        "destination": "art-institute",
+        "options": [],
+        "ways": [
+          "bus"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "field-museum",
+        "destination": "planetarium",
+        "options": [],
+        "ways": [
+          "walk"
+        ],
+        "complete": []
+      },
+      {
+        "origin": "planetarium",
+        "destination": "field-museum",
+        "options": [],
+        "ways": [
+          "walk"
+        ],
+        "complete": []
+      }
+    ],
+    "rights": []
+  }
+}

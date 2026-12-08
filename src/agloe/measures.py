@@ -89,10 +89,11 @@ def ways_left(file: File) -> WaysLeft:
 
 
 def _wants(file: File) -> tuple[WaysToWant, ...]:
-    """For each WANT that OPTIONs deliver and that some PERSON holds as a must or a like."""
+    """For each WANT that OPTIONs deliver and that some PERSON holds as a must or a like, or
+    that a limit from below which is a must for somebody names."""
     found: list[WaysToWant] = []
     for want in file.wants:
-        if not want.delivered or not (want.musts or want.likes):
+        if not want.delivered or not (file.needed_by(want.id) or want.likes):
             continue
         closed = file.complete_for(want.id)
         on = file.days(want.id).on if want.each_day is not None else None
