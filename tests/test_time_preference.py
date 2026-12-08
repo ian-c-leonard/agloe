@@ -163,6 +163,45 @@ def test_the_plans_start_dinner_at_the_named_times_and_in_between() -> None:
     ]
 
 
+def test_a_start_that_no_fact_writes_is_shown_on_the_clocks_that_set_it() -> None:
+    """Where no FACT about an OPTION writes a time, the start that a plan sets is shown on the
+    clocks of the preference about the time of day that sets it, with its zone where those are
+    not the TRIP's: a dinner set at 6 pm by Denver's clocks is not shown at 7 pm."""
+
+    def anywhere(file: Document) -> None:
+        file["facts"][0] = {
+            "id": "steak-time",
+            "option": "steak",
+            "starts_any_time": True,
+            "at": "2027-05-06T09:00:00-05:00[America/Chicago]",
+        }
+        file["decisions"] += [
+            {
+                "id": "trip-start",
+                "trip_starts_at": "2027-05-15T16:00:00-05:00[America/Chicago]",
+                "by": "alex",
+                "at": STATED,
+            },
+            {
+                "id": "trip-end",
+                "trip_ends_at": "2027-05-15T23:30:00-05:00[America/Chicago]",
+                "by": "alex",
+                "at": STATED,
+            },
+        ]
+        for want in file["wants"][1:]:
+            for side in want["itinerary"].values():
+                side["starts"]["time_zone"] = "America/Denver"
+
+    file = changed("they-pull-apart", anywhere)
+    assert file.zone == "America/Chicago"
+    found = ranked_alike(file)
+    assert found.starts == (("steak", at(19, 45)),)
+    words = optimizer_report.as_text(file, found)
+    assert "starting at 6:00 pm (America/Denver) on Saturday 15 May 2027" in words
+    assert "starting at 7:00 pm" not in words
+
+
 def test_where_plans_trade_off_the_people_choose() -> None:
     file = read(TABLE / "they-pull-apart.json")
     found = ranked_alike(file)

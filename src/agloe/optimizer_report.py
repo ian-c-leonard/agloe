@@ -31,6 +31,7 @@ from agloe.optimizer import (
     Unknown,
     UnknownPrice,
     Without,
+    counts_start,
     days_without,
     delivered,
     holders,
@@ -945,8 +946,21 @@ def _plan(
 
 def _starting(file: File, option: str, starts: Starts, before: str = " ") -> str:
     """When a plan has an OPTION start, in words, where it sets that: starting at 6:45 pm on
-    Saturday 15 May 2027. Nothing where it does not."""
-    clock = report.Clock(file.zone, offsets=False).on(file.zones_of(option)[0])
+    Saturday 15 May 2027. Nothing where it does not.
+
+    The start is on the clocks of the FACT about the OPTION's start, and where that writes no
+    time, on those of the first preference about the time of day that counts the OPTION: the
+    plan sets the start by them. On clocks other than the TRIP's, the time names its zone."""
+    zone = file.zones_of(option)[0] or next(
+        (
+            want.starts_preferred.zone
+            for want in file.wants
+            if want.starts_preferred is not None
+            and counts_start(file, want.starts_preferred, option)
+        ),
+        None,
+    )
+    clock = report.Clock(file.zone, offsets=False).on(zone)
     for each, moment in starts:
         if each == option:
             return f"{before}starting at {clock.moment(moment)}"
