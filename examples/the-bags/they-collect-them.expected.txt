@@ -10,6 +10,9 @@ Saturday 15 May 2027 (times in America/Chicago)
   3:05 pm to 4:05 pm: the Blue Line to O'Hare, from the Art Institute to O'Hare, Alex
   5:00 pm to 7:30 pm: Flight home, Alex and Sam
 
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  Collect the bags
+
 The plan relies on these FACTs and DECISIONs:
   alex-start: Alex starts from the Art Institute
   sam-start: Sam starts from the Art Institute

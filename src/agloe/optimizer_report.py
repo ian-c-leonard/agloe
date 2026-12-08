@@ -171,7 +171,8 @@ def as_text(
                 lines += [f"{to}: {_behind(plan.shortfall)}", *_placed(file, plan)]
     lines += _side_by_side(file, ranked.who, variants)
     lines += ["", "The plan shown first:", ""]
-    return "\n".join(lines) + "\n" + report.as_text(file, ranked.report)
+    setting = [option for option, _ in ranked.starts]
+    return "\n".join(lines) + "\n" + report.as_text(file, ranked.report, setting)
 
 
 def _open(file: File, ranked: Ranked) -> list[str]:
@@ -688,7 +689,7 @@ def as_json(
             ],
         },
         **side,
-        "report": report.as_json(file, ranked.report),
+        "report": report.as_json(file, ranked.report, [option for option, _ in ranked.starts]),
     }
 
 
@@ -725,6 +726,7 @@ def _supposed_as_json(file: File, trip: Who, supposed: Supposed) -> dict[str, ob
     found = supposed.found
     first = None
     checked = found if isinstance(found, Report) else found.report
+    setting = [] if isinstance(found, Report) else [option for option, _ in found.starts]
     if not isinstance(found, Report):
         placed = Placed(
             found.who,
@@ -746,7 +748,7 @@ def _supposed_as_json(file: File, trip: Who, supposed: Supposed) -> dict[str, ob
         "name": variant.name,
         "answer": checked.answer.value,
         "first": first,
-        "report": report.as_json(file.supposing(variant), checked),
+        "report": report.as_json(file.supposing(variant), checked, setting),
     }
 
 

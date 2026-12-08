@@ -65,6 +65,9 @@
     "lock-lunch"
   ],
   "robust": true,
+  "starts_to_choose": [
+    "museum"
+  ],
   "controllable": [
     "lunch"
   ],

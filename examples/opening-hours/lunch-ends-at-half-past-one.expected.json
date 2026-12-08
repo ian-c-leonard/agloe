@@ -75,6 +75,9 @@
     "lock-lunch"
   ],
   "robust": true,
+  "starts_to_choose": [
+    "museum"
+  ],
   "ways_left": {
     "wants": [],
     "travel": [

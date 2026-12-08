@@ -102,6 +102,10 @@
     "lock-flight"
   ],
   "robust": true,
+  "starts_to_choose": [
+    "drop-off",
+    "pick-up"
+  ],
   "objects": [
     {
       "object": "bags",

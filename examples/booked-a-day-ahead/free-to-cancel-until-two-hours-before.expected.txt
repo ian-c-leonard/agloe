@@ -3,6 +3,9 @@ FEASIBLE: this trip works.
 Friday 14 May 2027 (times in America/Chicago)
   10:00 am to 11:30 am: River boat tour, Sam
 
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  River boat tour
+
 The plan relies on these FACTs and DECISIONs:
   boat-times: River boat tour happens inside one of 3 windows: it starts no earlier than 10:00 am on Friday 14 May 2027 and no later than 10:00 am; or it starts no earlier than 3:00 pm on Friday 14 May 2027 and no later than 3:00 pm; or it starts no earlier than 10:00 am on Saturday 15 May 2027 and no later than 10:00 am
   boat-length: River boat tour takes 1 h 30 min

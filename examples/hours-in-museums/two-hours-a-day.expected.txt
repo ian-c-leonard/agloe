@@ -7,6 +7,9 @@ Saturday 15 May 2027 (times in America/Chicago)
 Sunday 16 May 2027 (times in America/Chicago)
   10:00 am to 12:00 pm: Field Museum visit, Jo and Sam
 
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  Field Museum visit
+
 The plan relies on these FACTs, WANTs and DECISIONs:
   art-time: Art Institute visit starts at 10:00 am on Saturday 15 May 2027
   art-length: Art Institute visit takes 2 h

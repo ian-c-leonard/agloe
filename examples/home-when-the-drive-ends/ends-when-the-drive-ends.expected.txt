@@ -4,6 +4,9 @@ Sunday 16 May 2027 (times in America/Chicago)
   11:00 am to 12:30 pm: Brunch at the lodge, Alex and Sam
   12:30 pm to 4:30 pm: Drive home, Alex and Sam
 
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  Drive home
+
 The plan relies on these FACTs and DECISIONs:
   brunch-time: Brunch at the lodge starts at 11:00 am on Sunday 16 May 2027
   brunch-length: Brunch at the lodge takes 1 h 30 min

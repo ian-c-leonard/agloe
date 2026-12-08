@@ -64,6 +64,9 @@
     "lock-collection"
   ],
   "robust": false,
+  "starts_to_choose": [
+    "bag-drop"
+  ],
   "objects": [
     {
       "object": "bags",

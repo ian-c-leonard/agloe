@@ -55,6 +55,9 @@
     "lock-flight"
   ],
   "robust": true,
+  "starts_to_choose": [
+    "boat-tour"
+  ],
   "ways_left": {
     "wants": [],
     "travel": [

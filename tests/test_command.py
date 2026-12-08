@@ -354,7 +354,13 @@ def test_a_plan_that_holds_with_uncertain_parts_says_so() -> None:
     file = load(document)
     lines = report.as_text(file, compiler.check(file)).splitlines()
     assert lines[0] == "FEASIBLE: this trip works."
-    assert lines[7] == (
+    # After the plan, the line about the train, whose start the planners choose.
+    assert lines[7:9] == [
+        "The planners choose when this starts, and nobody has chosen yet. The plan shows it at"
+        " the time that a fixed rule gives:",
+        "  Blue Line to O'Hare",
+    ]
+    assert lines[10] == (
         "This plan holds however long the uncertain parts take, within the ranges the FILE states."
     )
 

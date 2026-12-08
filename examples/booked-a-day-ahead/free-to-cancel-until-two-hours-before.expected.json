@@ -21,6 +21,9 @@
     "lock-boat"
   ],
   "robust": true,
+  "starts_to_choose": [
+    "boat"
+  ],
   "now": {
     "fact": "today",
     "at": "2027-05-13T14:00:00-05:00[America/Chicago]"

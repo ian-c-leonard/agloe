@@ -7,6 +7,9 @@ Friday 14 May 2027 (times in America/Chicago)
   12:00 pm to 12:05 pm: the walk between the Art Institute and Millennium Park, from the Art Institute to Millennium Park, Alex
   12:30 pm to 1:30 pm: Lunch in the park, Alex
 
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  Museum visit
+
 The planners choose this length. The plan shows the shortest that the FILE allows:
   1 h for Museum visit
 

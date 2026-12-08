@@ -6,6 +6,9 @@ Friday 14 May 2027 (times in America/Chicago)
 Saturday 15 May 2027 (times in America/Chicago)
   7:00 pm to 9:00 pm: Dinner at the steakhouse, Alex and Sam
 
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  Dinner at the steakhouse
+
 The plan relies on these FACTs, WANTs and DECISIONs:
   pizza-time: Dinner at the deep-dish place starts at 7:00 pm on Friday 14 May 2027
   pizza-length: Dinner at the deep-dish place takes 1 h 30 min

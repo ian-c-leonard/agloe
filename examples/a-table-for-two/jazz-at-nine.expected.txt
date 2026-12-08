@@ -3,6 +3,9 @@ FEASIBLE: this trip works.
 Saturday 15 May 2027 (times in America/Chicago)
   5:00 pm to 7:00 pm: Dinner at the steakhouse, Alex and Sam
 
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  Dinner at the steakhouse
+
 The plan relies on these FACTs and WANTs:
   steak-time: Dinner at the steakhouse starts no earlier than 5:00 pm on Saturday 15 May 2027 and no later than 9:00 pm
   steak-length: Dinner at the steakhouse takes 2 h

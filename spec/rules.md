@@ -364,6 +364,8 @@ A COMPLETE set of travel can rule an unlisted WAY out for a span of time. So an 
 
 A ROBUST ITINERARY shows each CONTINGENT duration at its longest value, and any other ITINERARY shows it at its shortest. An OPTION or a WAY with an unknown duration shows no end.
 
+The report of a FEASIBLE TRIP lists each OPTION of its plan whose start the planners choose, at any time or in a window. Nobody has chosen when it starts, and the plan shows it at the time that these rules give. It does not say which other times fit. The OPTIMIZER's report on a plan that sets such a start, as the part on the times a plan is set at says, leaves that OPTION out.
+
 The lengths that the planners choose are fixed before any of these rules: each CONTROLLABLE duration takes its shortest value. The rules above then choose among the ITINERARIES with those lengths, and time them. Whatever works with a longer value works with the shortest too, so a TRIP that has a plan has one with these lengths. The report of a FEASIBLE TRIP lists each OPTION of its plan whose duration the planners choose, with the length that the plan shows. It does not say whether a longer value fits.
 
 ## Evidence
