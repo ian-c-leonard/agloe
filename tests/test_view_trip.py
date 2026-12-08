@@ -586,6 +586,7 @@ def test_the_wants_of_the_file_are_sent_with_the_options_that_satisfy_each() -> 
             "less_time": None,
             "later": None,
             "earlier": None,
+            "near": None,
             "words": None,
             "each_day": None,
             # The FILE does not say that these are all the OPTIONs that SATISFY it.
@@ -1174,6 +1175,7 @@ def test_a_want_about_where_the_trip_ends_names_the_place() -> None:
         "less_time": None,
         "later": None,
         "earlier": None,
+        "near": None,
         "words": None,
         "each_day": None,
         "complete": None,
@@ -2295,6 +2297,7 @@ WANT: dict[str, Any] = {
     "less_time": None,
     "later": None,
     "earlier": None,
+    "near": None,
     "words": None,
     "each_day": None,
     "complete": "every-bed",
