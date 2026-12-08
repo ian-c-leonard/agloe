@@ -335,12 +335,15 @@ _LIMIT: _Shape = {
 # counts.
 _LIMIT_FROM_BELOW: _Shape = {"times": int, "of": str}
 # The times of day that a WANT about the time of day states, as the FILE writes them, for the
-# OPTIONs that SATISFY another WANT, by its id. It states one of them or both.
+# OPTIONs that SATISFY another WANT, by its id, and the first and the last date on which they
+# can start. It states one of them or more.
 _STARTS: _Shape = {
     "of": str,
     "time_zone": str,
     "not_before": (str, _NONE),
     "not_after": (str, _NONE),
+    "first_day": (str, _NONE),
+    "last_day": (str, _NONE),
 }
 # The time of day by which a WANT about when an OPTION is over asks the OPTIONs that SATISFY
 # another WANT, by its id, to be over.
@@ -1075,6 +1078,11 @@ def _starts(timing: TimeOfDay) -> Trip:
         "time_zone": timing.zone,
         "not_before": None if earliest is None else _clock(earliest),
         "not_after": None if latest is None else _clock(latest),
+        # The first and the last date on which such an OPTION can start, where it names them.
+        **{
+            end: None if day is None else date.fromordinal(day).isoformat()
+            for end, day in (("first_day", timing.first), ("last_day", timing.last))
+        },
     }
 
 
@@ -2621,9 +2629,11 @@ def _times_of_day(
         return False
     asked = cast("dict[str, object]", timing)
     times = [asked.get(end) for end in ("not_before", "not_after")]
+    days = [asked.get(end) for end in ("first_day", "last_day")]
     return (
-        any(each is not None for each in times)
+        any(each is not None for each in [*times, *days])
         and all(each is None or _CLOCK.fullmatch(cast("str", each)) for each in times)
+        and all(each is None or _is_a_date(each) for each in days)
         and is_a_time_zone(cast("str", asked["time_zone"]))
         and asked["of"] in delivered
         and not said["must_nots"]

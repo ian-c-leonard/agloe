@@ -778,8 +778,9 @@ def _starting(file: File, preferred: StartPreferred) -> str:
 
 def _times_of_day(file: File, starts: TimeOfDay) -> str:
     """What a WANT about the time of day rules out, in words: no OPTION that SATISFIES dinner
-    and starts before 7:00 pm, by the clocks of America/Chicago. For a WANT about when an
-    OPTION is over: no OPTION that SATISFIES a show and runs past 10:30 pm."""
+    and starts before 7:00 pm, by the clocks of America/Chicago. With dates, it names them:
+    no OPTION that SATISFIES Nara and starts on another date than Monday 5 April 2027. For a
+    WANT about when an OPTION is over: no OPTION that SATISFIES a show and runs past 10:30 pm."""
     want = _want(file, starts.of)
     if starts.ends and starts.latest is not None:
         by = of_the_clock(starts.latest)
@@ -788,19 +789,35 @@ def _times_of_day(file: File, starts: TimeOfDay) -> str:
         None if seconds is None else of_the_clock(seconds)
         for seconds in (starts.earliest, starts.latest)
     )
-    if earliest is None:
-        outside = f"after {latest}"
-    elif latest is None:
-        outside = f"before {earliest}"
+    outside: list[str] = []
+    if earliest is None and latest is not None:
+        outside.append(f"after {latest}")
+    elif latest is None and earliest is not None:
+        outside.append(f"before {earliest}")
     elif (
         starts.latest is not None
         and starts.earliest is not None
         and starts.latest < starts.earliest
     ):
-        outside = f"after {latest} and before {earliest}"
-    else:
-        outside = f"before {earliest} or after {latest}"
-    return f"no OPTION that SATISFIES {want} and starts {outside}, by the clocks of {starts.zone}"
+        outside.append(f"after {latest} and before {earliest}")
+    elif earliest is not None:
+        outside.append(f"before {earliest} or after {latest}")
+    first, last = (
+        None if day is None else date_name(date.fromordinal(day))
+        for day in (starts.first, starts.last)
+    )
+    if first is not None and first == last:
+        outside.append(f"on another date than {first}")
+    elif first is not None and last is not None:
+        outside.append(f"on a date before {first} or after {last}")
+    elif first is not None:
+        outside.append(f"on a date before {first}")
+    elif last is not None:
+        outside.append(f"on a date after {last}")
+    return (
+        f"no OPTION that SATISFIES {want} and starts {', or '.join(outside)}, by the clocks of"
+        f" {starts.zone}"
+    )
 
 
 def of_the_clock(seconds: int) -> str:
