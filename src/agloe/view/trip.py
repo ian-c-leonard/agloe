@@ -281,6 +281,7 @@ _WANT: _Shape = {
     "later": (dict, _NONE),
     "earlier": (dict, _NONE),
     "over_earlier": (dict, _NONE),
+    "over_later": (dict, _NONE),
     "near": (dict, _NONE),
     "near_count": (dict, _NONE),
     "words": (str, _NONE),
@@ -309,9 +310,10 @@ _NEAR_COUNT: _Shape = {"of": str, "best": int, "give_or_take": (int, _NONE)}
 _LESS_TIME: _Shape = {"of": str, "fine": (int, _NONE), "too_much": (int, _NONE)}
 _MORE_TIME: _Shape = {"of": str, "fine": (int, _NONE), "too_little": (int, _NONE)}
 # What a preference about the time of day asks, as the FILE writes it: that the OPTIONs that
-# SATISFY another WANT, by its id, start later, with the time that is fine and the one that is
-# too early, or earlier, or are over earlier, with the time that is fine and the one that is
-# too late, each a time of day on the clocks of a time zone. It names both times or neither.
+# SATISFY another WANT, by its id, start later, or are over later, with the time that is fine
+# and the one that is too early, or start earlier, or are over earlier, with the time that is
+# fine and the one that is too late, each a time of day on the clocks of a time zone. It names
+# both times or neither.
 _LATER: _Shape = {
     "of": str,
     "time_zone": str,
@@ -367,7 +369,7 @@ _CLOCK = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
 _LAST_MINUTE = 23 * 3600 + 59 * 60  # the last minute of a day on a clock, 23:59, in seconds
 # The kinds of preference about an amount that a WANT can be, each with its own key: more or
 # fewer OPTIONs that SATISFY another WANT, less time in them or more, their start later,
-# earlier or near a time of day, their end earlier, or a number of them near a count.
+# earlier or near a time of day, their end earlier or later, or a number of them near a count.
 _AMOUNTS = (
     "more",
     "fewer",
@@ -376,6 +378,7 @@ _AMOUNTS = (
     "later",
     "earlier",
     "over_earlier",
+    "over_later",
     "near",
     "near_count",
 )
@@ -1027,13 +1030,16 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                     "too_little": want.counts.too,
                 },
                 "later": None
-                if preferred is None or preferred.later is not True
+                if preferred is None or preferred.later is not True or preferred.ends
                 else _prefers(preferred),
                 "earlier": None
                 if preferred is None or preferred.later is not False or preferred.ends
                 else _prefers(preferred),
                 "over_earlier": None
-                if preferred is None or not preferred.ends
+                if preferred is None or not preferred.ends or preferred.later
+                else _prefers(preferred),
+                "over_later": None
+                if preferred is None or not preferred.ends or not preferred.later
                 else _prefers(preferred),
                 "near": None
                 if preferred is None or preferred.later is not None
@@ -2650,12 +2656,13 @@ def _spends_less(spends: object, said: Mapping[str, object], delivered: set[obje
 
 def _prefers_a_time(timing: object, said: Mapping[str, object], delivered: set[object]) -> bool:
     """Whether a preference about the time of day asks what such a WANT can: that the
-    OPTIONs that SATISFY a WANT that an OPTION can deliver start later, where what is too
-    early comes before what is fine, or earlier, or are over earlier, where what is fine comes
-    before what is too late, each a time of day as the FILE writes it on the clocks of a time
-    zone, or neither time. Near a time of day, it names the best time, and how far either side
-    of it is too far, in whole seconds above nothing, with both edges on one day, or only the
-    best time. It is a like or at 0 for each holder, and about nothing else."""
+    OPTIONs that SATISFY a WANT that an OPTION can deliver start later, or are over later,
+    where what is too early comes before what is fine, or start earlier, or are over earlier,
+    where what is fine comes before what is too late, each a time of day as the FILE writes
+    it on the clocks of a time zone, or neither time. Near a time of day, it names the best
+    time, and how far either side of it is too far, in whole seconds above nothing, with both
+    edges on one day, or only the best time. It is a like or at 0 for each holder, and about
+    nothing else."""
     if timing is said["near"]:
         if not _fits(timing, _NEAR):
             return False
@@ -2668,7 +2675,7 @@ def _prefers_a_time(timing: object, said: Mapping[str, object], delivered: set[o
         if spread is not None and not 0 < spread <= seconds <= _LAST_MINUTE - spread:
             return False
     else:
-        later = timing is said["later"]
+        later = timing is said["later"] or timing is said["over_later"]
         if not _fits(timing, _LATER if later else _EARLIER):
             return False
         asked = cast("dict[str, object]", timing)
@@ -2942,7 +2949,7 @@ def _are_wants(
         preferring = next(
             (
                 said[kind]
-                for kind in ("later", "earlier", "over_earlier", "near")
+                for kind in ("later", "earlier", "over_earlier", "over_later", "near")
                 if said[kind] is not None
             ),
             None,

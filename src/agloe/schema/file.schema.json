@@ -717,7 +717,7 @@
     },
     "preferring_more": {
       "title": "PreferringMore",
-      "description": "A preference about an amount: each PERSON who likes it would rather the plan had more of it. The amount is `times`: how many OPTIONs that SATISFY the WANT `of` the PERSON takes part in, `duration`: how long the PERSON spends in all in those OPTIONs, or `starts`: how late such an OPTION starts. It states, in the PERSON's own words, what is `fine` and what is `too_little`, less than fine. A plan delivers it fully where it has what is fine or more, not at all where it has what is too little or less, and in between by the share of the way from too little up to fine. Where the PERSON has said only that more is better, it states neither: then it weighs nothing against other WANTs, and only breaks ties. `of` names a WANT of the FILE that an OPTION can deliver. It is a like or at 0.",
+      "description": "A preference about an amount: each PERSON who likes it would rather the plan had more of it. The amount is `times`: how many OPTIONs that SATISFY the WANT `of` the PERSON takes part in, `duration`: how long the PERSON spends in all in those OPTIONs, `starts`: how late such an OPTION starts, or `ends`: how late such an OPTION is over. It states, in the PERSON's own words, what is `fine` and what is `too_little`, less than fine. A plan delivers it fully where it has what is fine or more, not at all where it has what is too little or less, and in between by the share of the way from too little up to fine. Where the PERSON has said only that more is better, it states neither: then it weighs nothing against other WANTs, and only breaks ties. `of` names a WANT of the FILE that an OPTION can deliver. It is a like or at 0.",
       "type": "object",
       "additionalProperties": false,
       "required": ["more"],
@@ -727,7 +727,12 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["of"],
-          "oneOf": [{ "required": ["times"] }, { "required": ["duration"] }, { "required": ["starts"] }],
+          "oneOf": [
+            { "required": ["times"] },
+            { "required": ["duration"] },
+            { "required": ["starts"] },
+            { "required": ["ends"] }
+          ],
           "properties": {
             "of": { "$ref": "#/$defs/id" },
             "times": {
@@ -762,6 +767,23 @@
               "properties": {
                 "time_zone": {
                   "description": "The time zone whose clocks give the time of day and the date on which an OPTION starts: a name from the time-zone database, such as America/Chicago.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "fine": { "$ref": "#/$defs/clock" },
+                "too_little": { "$ref": "#/$defs/clock" }
+              }
+            },
+            "ends": {
+              "title": "LaterEnd",
+              "description": "The time of day at which each OPTION that SATISFIES the WANT `of`, and in which the PERSON takes part, is over, by the clocks of `time_zone`: later is better. `fine` and `too_little`, too early, are times of day on one day, `fine` the later. Each time is read as a WANT about when an OPTION is over reads its own: the time that is too early is the first time, at or after the OPTION's start, at which the clocks show `too_little`, and the time that is fine is `fine` on that date. A plan is sure of when an OPTION is over where it is sure of how long it takes: a CONTROLLABLE duration takes the length that the plan chooses, and a CONTINGENT one its shortest. Each OPTION that might SATISFY that WANT counts, and the plan delivers the worst of them, and 10 where the PERSON takes part in none. Where nobody knows when one of them starts or how long it takes, or it takes a day or more, it delivers nothing. Where the planners choose when such an OPTION starts, each plan sets it: at a time that works closest to the one from which it is over at a time that somebody named, or to the midpoint of two neighbouring such times. Where they choose how long it takes, each plan sets when it is over: at the least length that works, at the time that works closest to what is fine, or the latest that works where it names no times, and at the midpoint of the two.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["time_zone"],
+              "dependentRequired": { "fine": ["too_little"], "too_little": ["fine"] },
+              "properties": {
+                "time_zone": {
+                  "description": "The time zone whose clocks give the time of day at which an OPTION is over: a name from the time-zone database, such as America/Chicago.",
                   "type": "string",
                   "minLength": 1
                 },

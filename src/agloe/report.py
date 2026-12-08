@@ -837,7 +837,7 @@ def _starting(file: File, preferred: StartPreferred) -> str:
     of America/Chicago. Near a time: OPTIONs that SATISFY dinner starting near 7:30 pm, give or
     take 1 h, by the clocks of America/Chicago. About when an OPTION is over: OPTIONs that
     SATISFY dinner over earlier, where 8:30 pm is fine and 9:30 pm is too late, by the clocks
-    of America/Chicago."""
+    of America/Chicago, or over later, where 5:00 pm is too early and 6:30 pm is fine."""
     clocks = f"by the clocks of {preferred.zone}"
     if preferred.later is None and preferred.fine is not None:
         what = f"OPTIONs that SATISFY {_want(file, preferred.of)} starting near"
@@ -848,7 +848,7 @@ def _starting(file: File, preferred: StartPreferred) -> str:
     which = "later" if preferred.later else "earlier"
     what = f"OPTIONs that SATISFY {_want(file, preferred.of)} starting {which}"
     if preferred.ends:
-        what = f"OPTIONs that SATISFY {_want(file, preferred.of)} over earlier"
+        what = f"OPTIONs that SATISFY {_want(file, preferred.of)} over {which}"
     if preferred.fine is None or preferred.too is None:
         return f"{what}, {clocks}"
     fine = f"{of_the_clock(preferred.fine)} is fine"
@@ -994,6 +994,25 @@ def _set_lengths(file: File, report: Report, set_lengths: Collection[str]) -> li
         for option in file.options
         if option.id in took and option.id in set_lengths
     ]
+
+
+def _set_for(file: File, options: Collection[str]) -> str:
+    """What a plan sets the lengths of these OPTIONs for, in words: a WANT for more time that
+    somebody likes, where a FACT says that one of them SATISFIES the WANT that it names, one
+    that such an OPTION is over later, where one of them might SATISFY it, or both."""
+    time = later = False
+    for want in file.wants:
+        counts, preferred = want.counts, want.starts_preferred
+        if not want.likes:
+            continue
+        for option in options:
+            if counts is not None and counts.time and counts.more:
+                time = time or file.says(option, counts.of) is True
+            if preferred is not None and preferred.ends and preferred.later:
+                later = later or file.says(option, preferred.of) is not False
+    if time and later:
+        return "a WANT for more time and one that it is over later"
+    return "a WANT that it is over later" if later else "a WANT for more time"
 
 
 def _added_up(file: File, report: Report) -> bool:
@@ -3202,9 +3221,10 @@ def _feasible(
         ]
     if set_here := _set_lengths(file, report, set_lengths):
         these, them = ("these lengths", "them") if len(set_here) > 1 else ("this length", "it")
+        why = _set_for(file, [option for option, _ in set_here])
         lines += [
             "",
-            f"The planners choose {these}, and the plan sets {them} for a WANT for more time:",
+            f"The planners choose {these}, and the plan sets {them} for {why}:",
             *(f"  {_span(length)} for {_name(file, option)}" for option, length in set_here),
         ]
     relied_on = [fact for fact in file.facts if fact.id in report.relies_on]

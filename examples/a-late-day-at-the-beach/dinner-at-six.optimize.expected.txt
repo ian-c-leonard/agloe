@@ -1,0 +1,32 @@
+This is the only plan that works and holds nothing needless, so it comes first for sure.
+
+OPEN: Kai has not ranked a late day at the beach. Until Kai does, the OPTIMIZER assumes nothing about how much it weighs for Kai beyond what Kai's choices between two plans say.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Kai: 66.7
+  in all: 66.7
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Saturday 19 June 2027 (times in America/Chicago)
+  3:00 pm to 6:00 pm: The day at the beach, Kai
+  6:00 pm to 7:00 pm: Dinner at the beach café, Kai
+
+The planners choose this length, and the plan sets it for a WANT that it is over later:
+  3 h for The day at the beach
+
+The plan relies on these FACTs and DECISIONs:
+  beach-time: The day at the beach starts at 3:00 pm on Saturday 19 June 2027
+  beach-length: The day at the beach takes between 2 h and 6 h, as the planners choose
+  day-is-the-beach: The day at the beach SATISFIES time at the beach, 10 out of 10
+  beach-entry: nobody has to be at the lakeshore before The day at the beach starts
+  beach-is-free: nobody needs a right to take part in The day at the beach
+  dinner-time: Dinner at the beach café starts at 6:00 pm on Saturday 19 June 2027
+  dinner-length: Dinner at the beach café takes 1 h
+  dinner-is-not-the-beach: Dinner at the beach café does not SATISFY time at the beach
+  dinner-entry: nobody has to be at the lakeshore before Dinner at the beach café starts
+  dinner-is-free: nobody needs a right to take part in Dinner at the beach café
+  lock-day: Kai takes part in The day at the beach
+  lock-dinner: Kai takes part in Dinner at the beach café

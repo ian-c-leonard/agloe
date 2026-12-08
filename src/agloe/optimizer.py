@@ -39,11 +39,14 @@ from agloe.file import (
     Satisfies,
     Spends,
     StartPreferred,
+    TimeOfDay,
     Want,
     Window,
+    at_or_after,
     date_changes,
     day_of,
     moment_on,
+    on_its_date,
 )
 from agloe.reference import (
     Itinerary,
@@ -681,9 +684,10 @@ def length_read(
     file: File, preferred: StartPreferred, option: str, lengths: Lengths = ()
 ) -> int | None:
     """How long an OPTION takes, as a preference about when an OPTION is over reads it, which
-    ``how_long`` gives with ``lengths``: what the plan is sure of. None for one about when it
-    starts, which reads no length, and where nobody knows."""
-    return how_long(file, option, lengths) if preferred.ends else None
+    ``how_long`` gives with ``lengths``: what the plan is sure of, as a WANT for less time
+    counts it where it prefers earlier, and one for more time where it prefers later. None for
+    one about when it starts, which reads no length, and where nobody knows."""
+    return how_long(file, option, lengths, bool(preferred.later)) if preferred.ends else None
 
 
 def by_start(
@@ -1615,14 +1619,15 @@ def _taken(
     ``_kept_spent`` gives it, each with the lengths that it takes, as ``lengths_taken`` gives
     them, once each.
 
-    Where WANTs for more time set the lengths of such plans, as ``lengthening`` says, each
-    FILE that ``set_at_amounts`` gives holds plans of its own, in this world with the OPTIONs
-    that those WANTs might count able to take longer.
+    Where preferences set the lengths of such plans, as ``lengthening`` says, each FILE that
+    ``set_at_amounts`` gives holds plans of its own, in this world with the OPTIONs that those
+    preferences might count able to take longer, and with the FILE and the world marked as
+    ``marking`` marks them.
     """
     files = [file]
     if lengthening(file, who):
-        world = trying.reaching(world)
-        files = set_at_amounts(file, world, who, trying)
+        marked, world = marking(file, trying.reaching(world), who)
+        files = set_at_amounts(marked, world, who, trying)
     found = [
         (keeps, spends, lengths_taken(each, world, who, keeps, spends, trying))
         for each in files
@@ -1638,8 +1643,8 @@ def measured(file: File, world: World, who: Who) -> list[str]:
     Each is one whose length the planners choose, and that a preference that reads how long it
     takes counts for a PERSON in it who likes it: a WANT for more time or for less, or one
     about when an OPTION is over. And either a WANT that is a must might have a plan take it
-    longer than its shortest value, as ``Terms.stretch`` says of this world, or a WANT for more
-    time that such a PERSON likes sets its length, as ``_lengthens`` says. Every other OPTION
+    longer than its shortest value, as ``Terms.stretch`` says of this world, or a preference
+    that such a PERSON likes sets its length, as ``_sets_length`` says. Every other OPTION
     that the planners choose the length of takes its shortest value in each plan that works.
     """
     return [
@@ -1653,81 +1658,134 @@ def measured(file: File, world: World, who: Who) -> list[str]:
 
 
 def _sets_length(file: File, option: str, persons: Iterable[str]) -> bool:
-    """Whether a WANT for more time that one of these PERSONs likes sets the length of this
-    OPTION, as ``_lengthens`` says."""
+    """Whether a preference that one of these PERSONs likes sets the length of this OPTION: a
+    WANT for more time, as ``_lengthens`` says, or one that it is over later, as
+    ``_ends_later`` says."""
     taking = set(persons)
     return any(
-        want.counts is not None
-        and taking & set(want.likes)
-        and _lengthens(file, want.counts, option)
+        taking & set(want.likes)
+        and (
+            (want.counts is not None and _lengthens(file, want.counts, option))
+            or (
+                want.starts_preferred is not None
+                and _ends_later(file, want.starts_preferred, option)
+            )
+        )
         for want in file.wants
     )
+
+
+def _can_take_longer(file: File, option: str) -> bool:
+    """Whether the planners choose how long this OPTION takes, and can choose more than its
+    shortest value, where it is not ruled out."""
+    if option in file.unavailable:
+        return False
+    duration = file.duration_given(option)
+    if duration is None or not duration.controllable:
+        return False
+    return duration.longest is None or duration.longest > duration.shortest
 
 
 def _lengthens(file: File, counts: Counts, option: str) -> bool:
     """Whether a WANT that counts sets the length of this OPTION in a plan in which a PERSON
     who likes it takes part: it prefers more time, it counts the OPTION, and the planners
     choose how long the OPTION takes, and can choose more than its shortest value."""
-    if not counts.time or not counts.more or option in file.unavailable:
-        return False
-    duration = file.duration_given(option)
-    if duration is None or not duration.controllable:
-        return False
-    if duration.longest is not None and duration.longest <= duration.shortest:
+    if not counts.time or not counts.more or not _can_take_longer(file, option):
         return False
     return counts_option(file, counts, option)
 
 
+def _ends_later(file: File, preferred: StartPreferred, option: str) -> bool:
+    """Whether a preference about when an OPTION is over sets the length of this OPTION in a
+    plan in which a PERSON who likes it takes part: it prefers it over later, it counts the
+    OPTION, and the planners choose how long the OPTION takes, and can choose more than its
+    shortest value."""
+    if not preferred.ends or not preferred.later or not _can_take_longer(file, option):
+        return False
+    return counts_start(file, preferred, option)
+
+
 def lengths_set(file: File, who: Who, lengths: Lengths) -> list[str]:
     """The OPTIONs of ``lengths`` whose length a plan with these PERSONs in these OPTIONs sets
-    for a WANT for more time, as ``_sets_length`` says, in the order of ``lengths``."""
+    for a preference, as ``_sets_length`` says, in the order of ``lengths``."""
     taking = dict(zip((option.id for option in file.options), who, strict=True))
     return [option for option, _ in lengths if _sets_length(file, option, taking[option])]
 
 
-def lengthening(file: File, who: Who) -> list[tuple[Counts, str]]:
-    """The WANTs for more time that set the lengths of the plans with these PERSONs in these
-    OPTIONs, each with a PERSON who likes it, in the FILE's order of WANTs and then of PERSONs:
-    each that sets the length of an OPTION that the PERSON takes part in, as ``_lengthens``
-    says."""
-    found: list[tuple[Counts, str]] = []
+@dataclass(frozen=True)
+class Setter:
+    """A preference that sets the lengths of a plan, and what it sets: of a WANT for more
+    time, ``counts``, the total time that it counts for ``person``; of one that an OPTION is
+    over later, ``preferred``, when ``option`` is over, and ``person`` is one who likes it and
+    takes part in it."""
+
+    person: str
+    counts: Counts | None = None
+    preferred: StartPreferred | None = None
+    option: str | None = None
+
+
+def lengthening(file: File, who: Who) -> list[Setter]:
+    """The preferences that set the lengths of the plans with these PERSONs in these OPTIONs,
+    in the FILE's order of WANTs. A WANT for more time sets the total for each PERSON who likes
+    it, in the FILE's order of PERSONs, where it sets the length of an OPTION that they take
+    part in, as ``_lengthens`` says. One that an OPTION is over later sets when each OPTION
+    is over, in the FILE's order of OPTIONs, where a PERSON who likes it takes part, as
+    ``_ends_later`` says, with the first such PERSON in the FILE's order."""
+    found: list[Setter] = []
     for want in file.wants:
-        counts = want.counts
-        if counts is None:
-            continue
-        for person in file.persons:
-            if person.id in want.likes and any(
-                person.id in persons and _lengthens(file, counts, option.id)
-                for option, persons in zip(file.options, who, strict=True)
-            ):
-                found.append((counts, person.id))
+        counts, preferred = want.counts, want.starts_preferred
+        if counts is not None:
+            for person in file.persons:
+                if person.id in want.likes and any(
+                    person.id in persons and _lengthens(file, counts, option.id)
+                    for option, persons in zip(file.options, who, strict=True)
+                ):
+                    found.append(Setter(person.id, counts=counts))
+        elif preferred is not None:
+            for option, persons in zip(file.options, who, strict=True):
+                liking = [p.id for p in file.persons if p.id in persons and p.id in want.likes]
+                if liking and _ends_later(file, preferred, option.id):
+                    found.append(Setter(liking[0], preferred=preferred, option=option.id))
     return found
 
 
 def reaching(file: File) -> World:
-    """The worst case of the FILE, with each OPTION that a WANT for more time might count able
-    to take longer than its shortest value, as where a WANT that is a must asks that a PERSON
-    spends at least so long in all in such OPTIONs: see ``Terms.stretch``. A plan set at an
-    amount of the WANT asks just that."""
+    """The worst case of the FILE, with each OPTION that a WANT for more time, or one that an
+    OPTION is over later, might count able to take longer than its shortest value, as where a
+    WANT that is a must asks that a PERSON spends at least so long in all in such OPTIONs, or
+    that such an OPTION is not over before a time: see ``Terms.stretch``. A plan set at an
+    amount of such a WANT asks just that."""
     asked: dict[str, Want] = {}
     for want in file.wants:
-        counts = want.counts
-        if counts is not None and counts.time and counts.more and want.likes:
+        counts, preferred = want.counts, want.starts_preferred
+        if not want.likes:
+            continue
+        if counts is not None and counts.time and counts.more:
             asked.setdefault(counts.of, _spending(file, want.likes[0], counts.of, 1, len(asked)))
+        elif preferred is not None and preferred.ends and preferred.later:
+            timing = TimeOfDay(preferred.of, "UTC", 0, None, ends=True)
+            placeholder = Want(_free(file, len(asked)), "", (want.likes[0],), time_of_day=timing)
+            asked.setdefault(preferred.of, placeholder)
     return worst_case(replace(file, wants=(*file.wants, *asked.values())))
+
+
+def _free(file: File, after: int = 0) -> str:
+    """An id that no record of the FILE has, for a record that is not written in it: the
+    one after ``after`` such ids, so that several can be added."""
+    taken = {*file.ids, *(want.id for want in file.wants), *(fact.id for fact in file.facts)}
+    number = 0
+    while f"set-{number}" in taken or number < after:
+        number += 1
+    return f"set-{number}"
 
 
 def _spending(file: File, person: str, of: str, seconds: int, after: int = 0) -> Want:
     """A WANT that is not written in the FILE: a must for this PERSON that they spend at least
-    so many seconds in all in the OPTIONs that SATISFY the WANT ``of``. Its id is one that no
-    record of the FILE has, and the one after ``after`` such ids, so that several can be
-    added."""
-    taken = set(file.ids)
-    number = 0
-    while f"set-{number}" in taken or number < after:
-        number += 1
+    so many seconds in all in the OPTIONs that SATISFY the WANT ``of``. Its id is the one that
+    ``_free`` gives with ``after``."""
     return Want(
-        f"set-{number}",
+        _free(file, after),
         f"at least {seconds} seconds in all",
         musts=(person,),
         at_least=AtLeast(None, of, seconds),
@@ -1739,6 +1797,56 @@ def spending_at_least(file: File, person: str, of: str, seconds: int) -> File:
     that they spend at least so many seconds in all in the OPTIONs that SATISFY the WANT
     ``of``, as ``_spending`` gives it."""
     return replace(file, wants=(*file.wants, _spending(file, person, of, seconds)))
+
+
+def marking(file: File, world: World, who: Who) -> tuple[File, World]:
+    """The FILE and the world, where a preference that an OPTION is over later sets when an
+    OPTION is over, as ``lengthening`` says, with a WANT that is not written in the FILE for
+    each such OPTION, which that OPTION alone SATISFIES, so that a must can ask something of
+    that OPTION alone: see ``over_from``. The world holds that it SATISFIES it."""
+    options = list(
+        dict.fromkeys(each.option for each in lengthening(file, who) if each.option is not None)
+    )
+    if not options:
+        return file, world
+    wants: list[Want] = []
+    facts: list[Satisfies] = []
+    pairs: set[tuple[str, str]] = set()
+    for option in options:
+        marked = replace(file, wants=(*file.wants, *wants), facts=(*file.facts, *facts))
+        want = Want(_free(marked), f"{option} alone", ())
+        marked = replace(marked, wants=(*marked.wants, want))
+        wants.append(want)
+        facts.append(Satisfies(_free(marked), option, want.id, 10))
+        pairs.add((option, want.id))
+    file = replace(file, wants=(*file.wants, *wants), facts=(*file.facts, *facts))
+    world = replace(
+        world, satisfies=world.satisfies | pairs, might_satisfy=world.might_satisfy | pairs
+    )
+    return file, world
+
+
+def _alone(file: File, option: str) -> str:
+    """The WANT that ``marking`` gives this OPTION, which it alone SATISFIES."""
+    marks = {want.id for want in file.wants if want.name == f"{option} alone"}
+    for fact in file.facts:
+        if isinstance(fact, Satisfies) and fact.option == option and fact.want in marks:
+            return fact.want
+    raise ValueError(f"no WANT marks {option} alone")
+
+
+def over_from(file: File, person: str, option: str, moment: int) -> File:
+    """The FILE with a plan set at a time at which an OPTION is over, for a preference that it
+    is over later: a must for this PERSON that the OPTION is not over before that moment, as
+    a WANT that names its first date and time asks it, of that OPTION alone, as ``marking``
+    marks it. It reads the moment on the clocks of UTC, where each moment has one date and
+    time."""
+    seconds = moment % 86_400
+    timing = TimeOfDay(
+        _alone(file, option), "UTC", seconds, None, ends=True, first=day_of(moment, "UTC")
+    )
+    want = Want(_free(file), f"not over before {moment}", (person,), time_of_day=timing)
+    return replace(file, wants=(*file.wants, want))
 
 
 def amounts(
@@ -1774,12 +1882,71 @@ def amounts(
     )
     least = counted(file, counts, theirs, lengths=lengths)
     target = counts.fine if counts.named else _most(file, counts, theirs)
-    if least is None or target is None or target <= least:
+    if least is None or target is None:
         return [None]
+    return _toward(
+        least,
+        target,
+        lambda total: trying.works(spending_at_least(file, person, counts.of, total), world, who),
+    )
 
-    def works(total: int) -> bool:
-        return trying.works(spending_at_least(file, person, counts.of, total), world, who)
 
+def ends_at(
+    file: File,
+    world: World,
+    who: Who,
+    preferred: StartPreferred,
+    option: str,
+    person: str,
+    trying: Trying,
+) -> list[int | None]:
+    """The times at which an OPTION is over, for a preference that it is over later, at which
+    the plans with these PERSONs in these OPTIONs are set, as "The lengths a plan is set at"
+    says.
+
+    None is no time: the least length with which the plan works, from the start that the
+    ITINERARY shown for it gives the OPTION. Then the time nearest to what is fine, read from
+    that start as the preference reads it, with which the plan works, or the latest with which
+    it works where the preference names no times: the OPTION at its longest value, or until
+    the TRIP ends where it states none, and nothing bounds it where the TRIP states no end.
+    Then the midpoint of the two, to the minute below. A plan works at a time where it works
+    with the OPTION not over before it, as ``over_from`` asks, and no time before another that
+    works fails, so the nearest is found by halving. ``world`` is as for ``amounts``, and the
+    FILE and the world are marked as ``marking`` marks them. None at all where the plan does
+    not work.
+    """
+    shown = trying.shown(file, world, who)
+    if shown is None:
+        return []
+    step = next(step for step in shown if step.option == option)
+    if step.end is None:
+        return [None]
+    start = step.start
+    target: int | None
+    if preferred.fine is not None and preferred.too is not None:
+        too = at_or_after(preferred.zone, start, preferred.too)
+        target = on_its_date(preferred.zone, too, preferred.fine)
+    else:
+        duration = file.duration_given(option)
+        longest = None if duration is None else duration.longest
+        target = file.trip_closes() if longest is None else start + longest
+    if target is None:
+        return [None]
+    return _toward(
+        step.end,
+        target,
+        lambda moment: trying.works(over_from(file, person, option, moment), world, who),
+    )
+
+
+def _toward(least: int, target: int, works: Callable[[int], bool]) -> list[int | None]:
+    """The amounts at which a plan is set, from ``least``, where it is set at no amount, toward
+    ``target``: None, then the amount nearest to ``target`` with which it works, and then the
+    midpoint of the two, to the minute below, each where it is more than ``least``. ``works``
+    says whether the plan works at an amount, and no amount below another that works fails, so
+    the nearest is found by halving."""
+    if target <= least:
+        return [None]
     top = target
     if not works(target):
         low, high = least, target
@@ -1820,17 +1987,31 @@ def _most(file: File, counts: Counts, options: Sequence[str]) -> int | None:
 
 
 def set_at_amounts(file: File, world: World, who: Who, trying: Trying) -> list[File]:
-    """The FILE as each plan with these PERSONs in these OPTIONs is set at amounts of the WANTs
-    for more time that set its lengths, as ``lengthening`` gives them: one after another, each
-    at every amount that ``amounts`` gives it, with those before it set. So each FILE is a set
-    of amounts. ``world`` is as for ``amounts``."""
+    """The FILE as each plan with these PERSONs in these OPTIONs is set by the preferences
+    that set its lengths, as ``lengthening`` gives them: one after another, each at every
+    amount that ``amounts`` gives it, or every time that ``ends_at`` gives it, with those
+    before it set. So each FILE is a set of amounts and times. ``world`` is as for
+    ``ends_at``."""
     found = [file]
-    for counts, person in lengthening(file, who):
-        found = [
-            each if amount is None else spending_at_least(each, person, counts.of, amount)
-            for each in found
-            for amount in amounts(each, world, who, counts, person, trying)
-        ]
+    for setter in lengthening(file, who):
+        person, counts, preferred, option = (
+            setter.person,
+            setter.counts,
+            setter.preferred,
+            setter.option,
+        )
+        if counts is not None:
+            found = [
+                each if amount is None else spending_at_least(each, person, counts.of, amount)
+                for each in found
+                for amount in amounts(each, world, who, counts, person, trying)
+            ]
+        elif preferred is not None and option is not None:
+            found = [
+                each if moment is None else over_from(each, person, option, moment)
+                for each in found
+                for moment in ends_at(each, world, who, preferred, option, person, trying)
+            ]
     return found
 
 

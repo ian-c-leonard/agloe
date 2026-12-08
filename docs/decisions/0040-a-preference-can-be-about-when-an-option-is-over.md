@@ -35,7 +35,7 @@ Option 1.
 - **What it delivers.** 10 where the OPTION is over by what is fine, nothing where it runs past what is too late, and in between the share of the way, as for every preference about an amount. An OPTION that takes a day or more, or that nobody knows the length of, delivers nothing.
 - **The length it counts.** What the plan is sure of, as a WANT for less time counts it: a CONTROLLABLE duration takes the length that the plan chooses, its shortest value unless a WANT that is a must has the plan take it longer, and a CONTINGENT one its longest, which the world may choose.
 - **The times a plan is set at.** Where the planners choose when the OPTION starts, the plans set it from the time that somebody named, as for one about when it starts: the start from which the OPTION is over at the time that is fine, on each date on which it can be over. The ride to the airport, 40 minutes at the longest, starts at 6:20 pm. With no times named, the earliest start.
-- **Earlier only.** A preference that the OPTION be over later is not built here. Where the planners choose how long an OPTION takes, a plan could meet it by making the OPTION longer, so it waits on how a plan chooses a length.
+- **Later too.** A preference that the OPTION is over later reads its times in the same way, and where the planners choose how long the OPTION takes, the plans set when it is over: [decision 0046](0046-a-preference-can-be-that-an-option-is-over-later.md).
 
 ## Consequences
 

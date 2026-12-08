@@ -1,0 +1,42 @@
+Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
+
+OPEN: Kai has not ranked a late day at the beach. Until Kai does, the OPTIMIZER assumes nothing about how much it weighs for Kai beyond what Kai's choices between two plans say.
+
+OPEN: Jo has not ranked home early from the beach. Until Jo does, the OPTIMIZER assumes nothing about how much it weighs for Jo beyond what Jo's choices between two plans say.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Kai: 100
+  Jo: 25
+  in all: 125
+
+This plan leaves Jo far behind: Jo's SCORE is less than half the average of the others' SCOREs.
+
+Ranked 2nd: another plan can have a higher total, by 12.5 at most.
+  The day at the beach: Kai and Jo, taking 2 h 45 min
+  SCOREs: Kai 50; Jo 62.5; in all 112.5
+
+Ranked 3rd: another plan can have a higher total, by 25 at most.
+  The day at the beach: Kai and Jo, taking 2 h
+  SCOREs: Kai 0; Jo 100; in all 100
+  It leaves Kai far behind: Kai's SCORE is less than half the average of the others' SCOREs.
+
+Plans that raise the lowest SCORE, from 25 in this plan. Each has the highest total of the plans that give every PERSON who holds a WANT more than the lowest SCORE before it:
+To 50: the plan ranked 2nd.
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Saturday 19 June 2027 (times in America/Chicago)
+  3:00 pm to 6:30 pm: The day at the beach, Kai and Jo
+
+The planners choose this length, and the plan sets it for a WANT that it is over later:
+  3 h 30 min for The day at the beach
+
+The plan relies on these FACTs and DECISIONs:
+  beach-time: The day at the beach starts at 3:00 pm on Saturday 19 June 2027
+  beach-length: The day at the beach takes between 2 h and 6 h, as the planners choose
+  day-is-the-beach: The day at the beach SATISFIES time at the beach, 10 out of 10
+  beach-entry: nobody has to be at the lakeshore before The day at the beach starts
+  beach-is-free: nobody needs a right to take part in The day at the beach
+  lock-day: Kai and Jo take part in The day at the beach
