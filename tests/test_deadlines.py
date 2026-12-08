@@ -847,12 +847,15 @@ def test_a_time_that_the_clocks_show_twice_has_its_offset() -> None:
 
 
 def test_the_time_now_does_not_decide_the_zone_of_a_report() -> None:
-    """An agent in Tokyo checks a trip to Chicago: the report is on the clocks of Chicago."""
+    """An agent in Tokyo checks a trip to Chicago: the report is on the clocks of Chicago, and
+    shows the time now on those of Tokyo, where the agent wrote it."""
     tokyo = "2027-05-10T23:00:00+09:00[Asia/Tokyo]"
     document = a_night(term(FREE), term(ALL, WEDNESDAY))
     document["facts"].insert(0, {"id": "today", "now": tokyo, "at": FOUND})
     assert load(document).zone == "America/Chicago"
-    assert "This report uses 9:00 am on Monday 10 May 2027 as the time now" in words(document)
+    said = words(document)
+    assert "Saturday 15 May 2027 (times in America/Chicago)" in said
+    assert "This report uses 11:00 pm (Asia/Tokyo) on Monday 10 May 2027 as the time now" in said
     # A FILE that states no other time has the zone of the time now.
     alone = a_night(now=tokyo)
     alone["facts"] = [fact for fact in alone["facts"] if "starts_at" not in fact]
