@@ -142,7 +142,7 @@ export function options(trip, report = null, stated = null) {
   const asked = shown.some((each) => each.cases.length > 0);
   const says =
     "Every OPTION of the FILE, with what the FILE says of it." +
-    (trip.options.some((option) => option.start !== null || option.end !== null || option.windows.length > 0 || Object.values(option.known_from).some((at) => at !== null)) ? clocksOf(trip.zone) : "") +
+    (trip.options.some((option) => option.start !== null || option.end !== null || option.windows.length > 0 || Object.values(option.known_from).some((at) => at !== null)) && !trip.zones_named ? clocksOf(trip.zone) : "") +
     (clash ? " A red edge marks what the report names among what rules out every plan." : "") +
     (asked ? " A yellow edge marks what the report names in what the FILE does not say." : "");
   return { says, clash, asked, options: shown };

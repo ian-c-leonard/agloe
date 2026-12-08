@@ -5,10 +5,11 @@ times on the clocks of more than one zone, each time names its zone."""
 import json
 from typing import Any, cast
 
-from agloe import report
+from agloe import compiler, report
 from agloe.file import load, read
 from tests.stories import EXAMPLES, FOUND_LATER
 from tests.test_times_of_day import checked
+from tests.test_view_calendar import calendar, parts, sent_for
 from tests.test_view_lines import asked_about, lines_of
 
 DENVER = EXAMPLES / "ending-in-denver"
@@ -115,3 +116,57 @@ def test_the_view_reads_the_headings_of_a_report_on_the_clocks_of_several_zones(
     # The ways left come before the list, and are still read under their headings.
     rights = texts.index("Rights left to each OPTION that needs one:")
     assert found[rights + 1]["about"]
+
+
+def test_the_view_shows_each_step_on_its_own_clocks() -> None:
+    """The calendar is drawn on the clocks of the TRIP, and its words are the report's: the
+    flight lands at 6:30 pm by the clocks of Denver, and says so. So do the list of what is
+    open, and the card of the flight, where every time names its zone, as the report's records
+    do."""
+    lands = read(DENVER / "lands-on-denver-time.json")
+    found = compiler.check(lands)
+    sent = sent_for(lands, found)
+    laid = calendar(sent)
+    assert laid["says"] == (
+        "The ITINERARY of the report. Times that name no zone are on the clocks of America/Chicago."
+    )
+    assert [mark["when"] for mark in laid["days"][0]["marks"]] == [
+        "1:45 pm to 2:00 pm",
+        "2:00 pm to 3:00 pm",
+        "3:00 pm to 4:00 pm",
+        "5:00 pm to 6:30 pm (America/Denver)",
+    ]
+    (listed,) = parts(
+        "open", [sent], [report.as_json(lands, found)], [report.as_text(lands, found)]
+    )
+    (choices,) = listed["groups"]
+    assert [item["when"] for item in choices["items"]] == [
+        "Saturday 15 May 2027, 3:00 pm to 4:00 pm",
+        "Saturday 15 May 2027, 5:00 pm to 6:30 pm (America/Denver)",
+    ]
+    (cards,) = parts("options", [sent])
+    (flight,) = [card for card in cards["options"] if card["id"] == "flight"]
+    assert flight["when"] == (
+        "Starts at 5:00 pm (America/Chicago) on Saturday 15 May 2027. Ends at 6:30 pm"
+        " (America/Denver) on Saturday 15 May 2027."
+    )
+    # Every time on a card names its zone, so the cards name no clocks of their own.
+    assert cards["says"] == "Every OPTION of the FILE, with what the FILE says of it."
+
+
+def test_a_step_that_starts_on_other_clocks_than_the_calendar_names_them() -> None:
+    """With the visit's start on the clocks of Denver, the TRIP is on them too, and so is the
+    calendar. The flight starts on the clocks of Chicago, and its mark names them, and those
+    on which it ends."""
+    document = json.loads((DENVER / "lands-on-denver-time.json").read_text())
+    (visit,) = [fact for fact in document["facts"] if fact["id"] == "visit-time"]
+    visit["starts_at"] = "2027-05-15T13:00:00-06:00[America/Denver]"
+    moved = load(document)
+    laid = calendar(sent_for(moved, compiler.check(moved)))
+    assert laid["zone"] == "America/Denver"
+    assert [mark["when"] for mark in laid["days"][0]["marks"]] == [
+        "12:45 pm to 1:00 pm",
+        "1:00 pm to 2:00 pm",
+        "2:00 pm to 3:00 pm",
+        "5:00 pm (America/Chicago) to 6:30 pm (America/Denver)",
+    ]

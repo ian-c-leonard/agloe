@@ -3208,6 +3208,13 @@ def together(itinerary: Itinerary) -> list[Step]:
     return [step for step, _ in _lines(itinerary)]
 
 
+def zoned(file: File, itinerary: Itinerary) -> list[tuple[Step, tuple[str, str]]]:
+    """The steps as a plan shows them, as ``together`` gives them, each with the time zone on
+    whose clocks it starts and the one on whose clocks it ends."""
+    zones = step_zones(file, itinerary)
+    return [(step, zones[positions[0]]) for step, positions in _lines(itinerary)]
+
+
 def _lines(itinerary: Itinerary) -> list[tuple[Step, list[int]]]:
     """Each line of the plan: the step it shows, and the positions of the steps it stands for."""
     lines: list[tuple[Step, list[int]]] = []

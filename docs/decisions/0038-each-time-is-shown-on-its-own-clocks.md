@@ -30,4 +30,4 @@ Option 2.
 
 - A FILE can state each time on the clocks where it happens, and its report shows it so.
 - A report of a FILE whose times are all on the clocks of one zone reads as before.
-- The view still draws each day on the clocks of the TRIP.
+- The view draws each day on the clocks of the TRIP, where its marks fall in time. Its words are the report's: where the report names the zone of each time, a step or a record on other clocks names them on the page too.

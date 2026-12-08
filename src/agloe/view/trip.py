@@ -19,11 +19,14 @@ not mind it, the PLACE where a WANT has those for whom it is a must end the TRIP
 OPTION that a FACT says SATISFIES the WANT or does not, with its DEGREE OF SATISFACTION.
 Whether an ITINERARY SATISFIES a WANT is for the COMPILER to say, and the page is not told.
 
-Every time is on the clocks that the report shows times on: those of the FILE's time zone. A
-time is written as those clocks show it, such as 2027-05-15T14:00:00. Each time comes with its
-offset from UTC where the report gives its times with theirs, where the times sent are not all
-at one offset, and where the clocks show one of them twice. The offset is written as the
-report writes it.
+The page draws every day on the clocks of the FILE's time zone. A time is written as those
+clocks show it, such as 2027-05-15T14:00:00. Each time comes with its offset from UTC where the
+report gives its times with theirs, where the times sent are not all at one offset, and where
+the clocks show one of them twice. The offset is written as the report writes it. Where the
+report shows times on the clocks of more than one zone, it names the zone of each, and the
+page is told so. Each step of the plan is then also sent on its own clocks, as the report
+shows it, and each time that the FILE states of an OPTION is on the clocks of the record that
+states it, with its zone.
 
 The page is sent every OPTION of the FILE too, whether or not a LOCK names it or a plan uses
 it: where it is, when the FILE says it starts, how long it takes, how early people must be
@@ -129,6 +132,7 @@ _NAMED: _Shape = {"id": str, "name": str}
 _NOT_KNOWN: _Shape = {"record": str, "ends": bool, "says": str}
 _TRIP: _Shape = {
     "zone": str,
+    "zones_named": bool,
     "persons": list,
     "places": list,
     "starts_from": list,
@@ -444,6 +448,10 @@ _REQUIREMENT: _Shape = {"option": str, "name": str, "of": str, "record": str}
 _OF = frozenset({"none", "one", "each"})  # of whom an OPTION requires a CAPABILITY
 _DAY: _Shape = {"date": str, "offset": (str, _NONE), "opens": int, "closes": int}
 _TIME: _Shape = {"at": str, "offset": (str, _NONE)}
+# A time on the clocks of the zone that it names, where the report names the zone of each time.
+_ZONED: _Shape = {**_TIME, "zone": str}
+# When a step happens on its own clocks: its start, and its end where it has one.
+_OWN: _Shape = {"start": dict, "end": (dict, _NONE)}
 _BOUND: _Shape = {**_TIME, "day": (int, _NONE), "second": (int, _NONE), "record": str}
 _STEP: _Shape = {
     "option": (str, _NONE),
@@ -456,6 +464,7 @@ _STEP: _Shape = {
     "start": (dict, _NONE),
     "end": (dict, _NONE),
     "latest": (dict, _NONE),
+    "own": (dict, _NONE),
     "parts": list,
     "windows": list,
     "records": list,
@@ -483,6 +492,7 @@ class _Step:
     start: int | None
     end: int | None
     latest: int | None
+    zones: tuple[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -590,8 +600,33 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
         def time(moment: int | None) -> Trip | None:
             return None if moment is None else _time(file, moment, offsets)
 
+        # Where the report shows times on the clocks of more than one zone, each time names
+        # its zone, and a time that a record states is on the clocks it writes it on, as in
+        # the report. The calendar still lays every step out on the clocks of the TRIP.
+        clock = None if report is None else reports.clock_for(file, report)
+        named = clock is not None and clock.labels
+
+        def time_of(record: str | None) -> Callable[[int | None], Trip | None]:
+            """How the times that a record states are sent."""
+            if clock is None or not named:
+                return time
+            own = clock.of(record) if record is not None else clock
+            return lambda moment: None if moment is None else _on_clocks(own, moment)
+
+        def own(step: _Step) -> Trip | None:
+            """When a step happens on the clocks on which it starts and ends, where the report
+            names the zone of each time."""
+            if clock is None or not named or step.zones is None or step.start is None:
+                return None
+            starts, ends = step.zones
+            return {
+                "start": _on_clocks(clock.on(starts), step.start),
+                "end": None if step.end is None else _on_clocks(clock.on(ends), step.end),
+            }
+
         return {
             "zone": file.zone,
+            "zones_named": named,
             "persons": [{"id": each.id, "name": people[each.id]} for each in file.persons],
             "places": [{"id": each.id, "name": sites[each.id]} for each in file.places],
             # Each FACT about where a PERSON starts from, in the FILE's order of PERSONs.
@@ -656,6 +691,7 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
                     "start": time(step.start),
                     "end": time(step.end),
                     "latest": time(step.latest),
+                    "own": own(step),
                     "parts": _parts(step, days),
                     "windows": [
                         {
@@ -680,7 +716,7 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
                     "name": names[option.id],
                     "from": option.origin,
                     "to": option.destination,
-                    **_said_of(file, option.id, stated[option.id], time),
+                    **_said_of(file, option.id, stated[option.id], time_of),
                     "locked": [
                         each.id for each in file.persons if each.id in locked.get(option.id, ())
                     ],
@@ -745,7 +781,10 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
 
 
 def _said_of(
-    file: File, option: str, stated: Start | None, time: Callable[[int | None], Trip | None]
+    file: File,
+    option: str,
+    stated: Start | None,
+    time_of: Callable[[str | None], Callable[[int | None], Trip | None]],
 ) -> Trip:
     """What the FILE says of when an OPTION starts, how long it takes, and how early to be there.
 
@@ -763,6 +802,8 @@ def _said_of(
     margin = file.cutoff(option)
     end = file.end(option)
     known = {what: file.known_from(option, what) for what in ("start", "duration", "cutoff")}
+    # Each time is on the clocks of the FACT that states it, where the report says so.
+    time = time_of(None if stated is None else stated.id)
     return {
         "start": time(None if stated is None else stated.at),
         "any_time": stated is not None and stated.at is None and not stated.windows,
@@ -775,10 +816,11 @@ def _said_of(
             for each in (() if stated is None else stated.windows)
         ],
         "length": _length(file.duration_given(option)),
-        "end": time(None if end is None else end.at),
+        "end": time_of(None if end is None else end.id)(None if end is None else end.at),
         "margin": None if margin is None else margin.margin,
         "known_from": {
-            what: time(None if fact is None else fact.at) for what, fact in known.items()
+            what: time_of(None if fact is None else fact.id)(None if fact is None else fact.at)
+            for what, fact in known.items()
         },
         # How a FACT counts that time from another moment, in words: "1 day before Skydeck
         # visit starts". Where nobody knows the moment yet, the time above is None.
@@ -1384,7 +1426,7 @@ def _in_the_itinerary(file: File, report: Report) -> list[_Step]:
     that the planners choose gives no later end: the plan has it at its shortest.
     """
     steps: list[_Step] = []
-    for found in reports.together(report.itinerary):
+    for found, zones in reports.zoned(file, report.itinerary):
         way = None if found.option is not None else found.way
         length = file.duration(found.option or way or "")
         latest = None
@@ -1401,6 +1443,7 @@ def _in_the_itinerary(file: File, report: Report) -> list[_Step]:
                 found.start,
                 found.end,
                 latest,
+                zones,
             )
         )
     return steps
@@ -1489,6 +1532,19 @@ def _time(file: File, moment: int, with_its_offset: bool) -> Trip:
         "offset": reports.offset_from_utc(there.utcoffset() or timedelta())
         if with_its_offset
         else None,
+    }
+
+
+def _on_clocks(clock: reports.Clock, moment: int) -> Trip:
+    """A time as the clocks of a report's zone show it, with the zone, and with its offset from
+    UTC where the report gives it."""
+    there = local(moment, clock.zone)
+    return {
+        "at": there.replace(tzinfo=None).isoformat(timespec="seconds"),
+        "offset": reports.offset_from_utc(there.utcoffset() or timedelta())
+        if clock.gives_offset(moment)
+        else None,
+        "zone": clock.zone,
     }
 
 
@@ -2013,7 +2069,9 @@ def _seconds_between(first: object, then: object, zone: str) -> int | None:
     of the two gives its offset, and where either is no time that those clocks show so.
     """
     start, end = cast("dict[str, str | None]", first), cast("dict[str, str | None]", then)
-    if (start["offset"] is None) is not (end["offset"] is None):
+    # Times on their own clocks each give their offset where those clocks need it.
+    zoned = "zone" in start or "zone" in end
+    if not zoned and (start["offset"] is None) is not (end["offset"] is None):
         return None
     moments = [_moment_of(start, zone), _moment_of(end, zone)]
     if moments[0] is None or moments[1] is None:
@@ -2029,6 +2087,7 @@ def _moment_of(time: dict[str, str | None], zone: str) -> int | None:
     where the offset that it gives is not one that the clocks have at that time. None for
     a time zone that the time-zone database pinned with Agloe does not have.
     """
+    zone = time.get("zone") or zone
     if not is_a_time_zone(zone):
         return None
     there = datetime.strptime(cast("str", time["at"]), "%Y-%m-%dT%H:%M:%S")
@@ -2915,8 +2974,11 @@ def _is_a_date(written: object) -> bool:
 
 
 def _is_a_time(time: object) -> bool:
-    """Whether this is a time of a real day, as ``shown`` writes one, with or without its offset."""
-    if not _fits(time, _TIME):
+    """Whether this is a time of a real day, as ``shown`` writes one, with or without its offset,
+    and with the zone on whose clocks it is where it names one."""
+    if not _fits(time, _TIME) and not (
+        _fits(time, _ZONED) and is_a_time_zone(cast("dict[str, str]", time)["zone"])
+    ):
         return False
     said = cast("dict[str, object]", time)
     written, offset = cast("str", said["at"]), said["offset"]
@@ -2998,7 +3060,22 @@ def _is_a_step(
         and (start is None or _is_a_time(start))
         and (end is None or (start is not None and _is_a_time(end)))
         and (latest is None or (end is not None and _is_a_time(latest)))
+        and _is_own(said["own"], start, end)
         and _are_parts(cast("list[object]", said["parts"]), days, start, end is not None, cut)
+    )
+
+
+def _is_own(own: object, start: object, end: object) -> bool:
+    """Whether this is when a step happens on its own clocks, or None: a start that names its
+    zone where the step has a start, and an end that does where it has an end."""
+    if own is None:
+        return True
+    if not _fits(own, _OWN) or start is None:
+        return False
+    said = cast("dict[str, object]", own)
+    times = [said["start"], *([] if said["end"] is None else [said["end"]])]
+    return (said["end"] is None) is (end is None) and all(
+        _fits(each, _ZONED) and _is_a_time(each) for each in times
     )
 
 
