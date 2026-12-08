@@ -562,10 +562,11 @@ def test_a_controllable_duration_in_words() -> None:
 
 
 def said_of_the_plan(file: File) -> tuple[list[str], object]:
-    """The part of the report about lengths that the planners choose, and the JSON's list."""
+    """The part of the report about lengths that the planners choose, and the JSON's list.
+    The part about the starts that they choose comes before it, and is left out."""
     found = checked(file)
     lines = report.as_text(file, found).splitlines()
-    heads = [n for n, line in enumerate(lines) if line.startswith("The planners choose ")]
+    heads = [n for n, line in enumerate(lines) if line.startswith("The planners choose th")]
     said: list[str] = []
     for head in heads:
         said.append(lines[head])

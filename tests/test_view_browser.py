@@ -2074,7 +2074,11 @@ def test_on_a_wide_window_the_report_stays_beside_the_drawings(chromium: Browser
         found = lit(page, persons=["Alex"])
         assert ids_of(found["rows"]) == ["alex-start"]
         page.wait_for_function(f"() => ({PLACED})().shown === 1")
-        # Pointing at the OBJECT lights up seven lines. One is in view already, so nothing moves.
+        # Pointing at the OBJECT lights up seven lines. Where one of them is in view already,
+        # nothing moves.
+        page.locator(
+            "#report .row[data-record='where-the-bags-start']"
+        ).scroll_into_view_if_needed()
         before = page.evaluate(PLACED)["at"]
         page.locator("#objects .card-name").hover()
         lit(page, objects=["the bags"])
