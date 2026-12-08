@@ -45,3 +45,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0039](0039-a-record-can-name-the-records-it-replaces.md) | A record can name the records it replaces | Accepted |
 | [0040](0040-a-preference-can-be-about-when-an-option-is-over.md) | A preference can be about when an OPTION is over | Accepted |
 | [0041](0041-a-window-can-repeat.md) | A window can repeat | Accepted |
+| [0042](0042-a-lock-can-list-options-in-order.md) | A LOCK can list OPTIONs in order | Accepted |

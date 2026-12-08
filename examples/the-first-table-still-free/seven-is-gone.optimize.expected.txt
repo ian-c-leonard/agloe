@@ -1,0 +1,39 @@
+This is the only plan that works and holds nothing needless, so it comes first for sure.
+
+OPEN: Alex holds no WANT: nobody has said what Alex wants. Alex has no SCORE, and the plans are ranked without them.
+
+OPEN: Sam holds no WANT: nobody has said what Sam wants. Sam has no SCORE, and the plans are ranked without them.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  in all: 0
+
+The plan shown first:
+
+FEASIBLE, with a WARNING: this trip works, but not everything is booked yet.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  9:00 pm to 11:00 pm: Dinner at 9 pm on Saturday, Alex and Sam
+    ! Alex and Sam still have to buy a right to this, from late-tables, for 20.00 USD each from the trip money.
+
+WARNING: not everything is booked yet. A line marked "!" that names an OFFER says who still has to buy a right. Only a BOOKING secures one.
+
+The plan relies on these FACTs and DECISIONs:
+  late-time: Dinner at 9 pm on Saturday starts at 9:00 pm on Saturday 15 May 2027
+  late-length: Dinner at 9 pm on Saturday takes 2 h
+  late-needs-a-table: people need a right to take part in Dinner at 9 pm on Saturday
+  late-tables: an OFFER has 2 places for Dinner at 9 pm on Saturday that can still be bought, for 20.00 USD each
+  lock-dinner: Alex and Sam take part in Dinner at 9 pm on Saturday
+
+The money of this plan, by currency:
+  USD: 40.00 still to buy (late-tables)
+
+Each LOCK that lists OPTIONs takes the first of them that is still possible:
+  lock-dinner takes Dinner at 9 pm on Saturday. No plan that might work has Alex and Sam in Dinner at 7 pm on Saturday.
+
+Rights left to each OPTION that needs one:
+  Dinner at 7 pm on Saturday: 0 places on offer. The FILE says that there is no other right (early-sold-out).
+  Dinner at 9 pm on Saturday: 2 places on offer. Nobody has said that there is no other right.
+  Dinner at 7 pm on Sunday: 2 places on offer. Nobody has said that there is no other right.
+
+FACTs that a FACT found out later outranks. This report reads the FILE without them (times in America/Chicago, each with its offset from UTC):
+  early-tables, found out at 9:03 am (UTC-5) on Thursday 6 May 2027: an OFFER has 2 places for Dinner at 7 pm on Saturday that can still be bought, for 20.00 USD each. early-sold-out, found out at 10:30 am (UTC-5) on Saturday 8 May 2027, replaces it.

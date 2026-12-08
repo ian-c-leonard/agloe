@@ -1,0 +1,119 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "alone": true,
+    "shortfall": "0",
+    "keeps": [],
+    "spends": [],
+    "starts": [],
+    "rival": null,
+    "scores": [],
+    "total": "0",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "left_out": [],
+    "best": "0",
+    "unknowns": [],
+    "questions": [],
+    "far_behind": [],
+    "next": [],
+    "raising_the_lowest": [],
+    "unranked": [],
+    "no_wants_yet": [
+      "alex",
+      "sam"
+    ],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [],
+    "not_counted": [],
+    "weighs_nothing": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "steak-early",
+        "persons": [
+          "alex",
+          "sam"
+        ],
+        "start": "2027-05-15T19:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T21:00:00-05:00[America/Chicago]",
+        "rights": {
+          "alex": "early-tables",
+          "sam": "early-tables"
+        }
+      }
+    ],
+    "relies_on": [
+      "early-time",
+      "early-length",
+      "early-needs-a-table",
+      "early-tables",
+      "lock-dinner"
+    ],
+    "robust": true,
+    "to_buy": [
+      {
+        "option": "steak-early",
+        "offer": "early-tables",
+        "persons": [
+          "alex",
+          "sam"
+        ],
+        "only_if_needed": false,
+        "price": {
+          "amount": "20.00",
+          "currency": "USD"
+        },
+        "budget": "trip-money"
+      }
+    ],
+    "money": {
+      "paid": [],
+      "not_stated": [],
+      "totals": [
+        {
+          "currency": "USD",
+          "paid": "0",
+          "to_buy": "40.00",
+          "to_buy_at_most_if_needed": "0"
+        }
+      ]
+    },
+    "firsts": [
+      {
+        "lock": "lock-dinner",
+        "takes": "steak-early",
+        "not_possible": []
+      }
+    ],
+    "ways_left": {
+      "wants": [],
+      "travel": [],
+      "rights": [
+        {
+          "option": "steak-early",
+          "places": 2,
+          "booked": [],
+          "complete": null
+        },
+        {
+          "option": "steak-late",
+          "places": 2,
+          "booked": [],
+          "complete": null
+        },
+        {
+          "option": "steak-sunday",
+          "places": 2,
+          "booked": [],
+          "complete": null
+        }
+      ]
+    }
+  }
+}

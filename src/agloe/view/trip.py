@@ -95,6 +95,7 @@ from agloe.file import (
     Duration,
     End,
     File,
+    FirstOf,
     GoingAhead,
     KnownFrom,
     Lock,
@@ -157,8 +158,9 @@ _TRIP: _Shape = {
     "locks": list,
     "undone": list,
 }
-# A LOCK that holds, by its id: its OPTION and the PERSONs that it names.
-_LOCK: _Shape = {"id": str, "option": str, "persons": list}
+# A LOCK that holds, by its id: the OPTIONs it lists, its OPTION and the PERSONs that it
+# names. A LOCK that lists several OPTIONs has the one that the report says it takes, or None.
+_LOCK: _Shape = {"id": str, "option": (str, _NONE), "persons": list, "listed": list}
 _NOW: _Shape = {"record": str, "at": str}
 # A DECISION that is undone, with the one that undoes or replaces it and the reason, where one
 # is stated.
@@ -177,7 +179,7 @@ _UNDONE: _Shape = {
     "choice": (dict, _NONE),
     "going_ahead": (dict, _NONE),
 }
-_UNDONE_LOCK: _Shape = {"option": str, "persons": list}
+_UNDONE_LOCK: _Shape = {"option": (str, _NONE), "persons": list, "listed": list}
 _UNDONE_CAP: _Shape = {"budget": str, "limit": dict}
 _UNDONE_RANKING: _Shape = {"person": str, "order": list}
 _UNDONE_CHOICE: _Shape = {"person": str, "chose": dict, "over": dict}
@@ -541,9 +543,12 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
     )
     names = _names((*file.options, *file.ways))
     people, sites = _names(file.persons, "and"), _names(file.places)
+    # Each LOCK that lists OPTIONs locks the one that the report says it takes.
+    taken = file.taking(dict(report.firsts)) if report is not None else file
     locked: dict[str, set[str]] = {}
-    for lock in file.locks:
+    for lock in taken.locks:
         locked.setdefault(lock.option, set()).update(lock.persons)
+    taken_by = {lock.id: lock.option for lock in taken.locks}
     # When the TRIP starts and ends, where the FILE says so and the time is known.
     starts, ends = file.trip_opens(), file.trip_closes()
     starts_by, ends_by = file.trip_start(), file.trip_end()
@@ -553,8 +558,8 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
         named: object = getattr(record, "option", None)
         if isinstance(named, str):
             about.setdefault(named, []).append(record.id)
-        if isinstance(record, Booking | Offer):
-            # A BOOKING or an OFFER names each of its OPTIONs.
+        if isinstance(record, Booking | Offer | FirstOf):
+            # A BOOKING, an OFFER or a LOCK that lists OPTIONs names each of its OPTIONs.
             for option in record.options:
                 about.setdefault(option, []).append(record.id)
     # Every time that the page is sent, and every moment that its days have to hold.
@@ -779,10 +784,12 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
             "locks": [
                 {
                     "id": lock.id,
-                    "option": lock.option,
+                    "option": taken_by.get(lock.id),
                     "persons": [each.id for each in file.persons if each.id in lock.persons],
+                    "listed": [lock.option] if isinstance(lock, Lock) else list(lock.options),
                 }
-                for lock in file.locks
+                for lock in file.decisions
+                if isinstance(lock, Lock | FirstOf)
             ],
             # Each DECISION that is undone, in the FILE's order of the DECISIONs that undo.
             # The report reads the FILE without them, and so does everything above.
@@ -1790,9 +1797,11 @@ def _undone(file: File) -> list[Trip]:
             "choice": None,
             "going_ahead": None,
         }
-        if isinstance(made, Lock):
+        if isinstance(made, Lock | FirstOf):
             named = [person.id for person in file.persons if person.id in made.persons]
-            said["lock"] = {"option": made.option, "persons": named}
+            listed = [made.option] if isinstance(made, Lock) else list(made.options)
+            option = made.option if isinstance(made, Lock) else None
+            said["lock"] = {"option": option, "persons": named, "listed": listed}
         elif isinstance(made, Cap):
             said["cap"] = {"budget": made.budget, "limit": _money(made.limit)}
         elif isinstance(made, Ranking):
@@ -1934,23 +1943,34 @@ def _is_the_time_now(now: object) -> bool:
     return bool(said["record"].strip()) and bool(said["at"].strip())
 
 
+def _lists_options(lock: Mapping[str, object], options: frozenset[str]) -> bool:
+    """Whether a LOCK lists OPTIONs of the TRIP, one or more, each once, with its OPTION the
+    one it lists where it lists one, and one of them or None where it lists several."""
+    listed = cast("list[object]", lock["listed"])
+    found = _all_different(listed)
+    if not found or not found <= options:
+        return False
+    if len(listed) == 1:
+        return lock["option"] == listed[0]
+    return lock["option"] is None or lock["option"] in found
+
+
 def _are_locks(locks: object, persons: frozenset[str], options: frozenset[str]) -> bool:
     """Whether these are the LOCKs of such a TRIP that hold, each by an id of its own.
 
-    Each is for an OPTION of the TRIP, and names one PERSON of the TRIP at least, each once.
+    Each lists OPTIONs of the TRIP, one or more, each once, and names one PERSON of the TRIP at
+    least, each once. Its OPTION is the one that it lists where it lists one, and one of
+    those that it lists or None where it lists several.
     """
     ids: list[object] = []
     for lock in cast("list[object]", locks):
         if not _fits(lock, _LOCK):
             return False
         said = cast("dict[str, object]", lock)
+        if not _lists_options(said, options):
+            return False
         named = _all_different(said["persons"])
-        if (
-            not cast("str", said["id"]).strip()
-            or said["option"] not in options
-            or not named
-            or not named <= persons
-        ):
+        if not cast("str", said["id"]).strip() or not named or not named <= persons:
             return False
         ids.append(said["id"])
     return _all_different(ids) is not None
@@ -2003,7 +2023,7 @@ def _are_undone(
                 return False
             locked = cast("dict[str, object]", lock)
             named = _all_different(locked["persons"])
-            if locked["option"] not in options or not named or not named <= persons:
+            if not _lists_options(locked, options) or not named or not named <= persons:
                 return False
         if cap is not None:
             if not _fits(cap, _UNDONE_CAP):

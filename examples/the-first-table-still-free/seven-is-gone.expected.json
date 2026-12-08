@@ -1,0 +1,96 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "steak-late",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-15T21:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T23:00:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "late-tables",
+        "sam": "late-tables"
+      }
+    }
+  ],
+  "relies_on": [
+    "late-time",
+    "late-length",
+    "late-needs-a-table",
+    "late-tables",
+    "lock-dinner"
+  ],
+  "robust": true,
+  "to_buy": [
+    {
+      "option": "steak-late",
+      "offer": "late-tables",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "only_if_needed": false,
+      "price": {
+        "amount": "20.00",
+        "currency": "USD"
+      },
+      "budget": "trip-money"
+    }
+  ],
+  "money": {
+    "paid": [],
+    "not_stated": [],
+    "totals": [
+      {
+        "currency": "USD",
+        "paid": "0",
+        "to_buy": "40.00",
+        "to_buy_at_most_if_needed": "0"
+      }
+    ]
+  },
+  "firsts": [
+    {
+      "lock": "lock-dinner",
+      "takes": "steak-late",
+      "not_possible": [
+        "steak-early"
+      ]
+    }
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "steak-early",
+        "places": 0,
+        "booked": [],
+        "complete": "early-sold-out"
+      },
+      {
+        "option": "steak-late",
+        "places": 2,
+        "booked": [],
+        "complete": null
+      },
+      {
+        "option": "steak-sunday",
+        "places": 2,
+        "booked": [],
+        "complete": null
+      }
+    ]
+  },
+  "outranked": [
+    {
+      "fact": "early-tables",
+      "by": "early-sold-out",
+      "replaced_by": [
+        "early-sold-out"
+      ]
+    }
+  ]
+}

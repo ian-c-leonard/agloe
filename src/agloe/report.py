@@ -69,6 +69,7 @@ from agloe.file import (
     Duration,
     End,
     File,
+    FirstOf,
     GoingAhead,
     Has,
     Held,
@@ -268,7 +269,58 @@ def said_of_the_answer(
 ) -> dict[str, object]:
     """What a Report says of its answer, as JSON, without what it says of the FILE as a whole
     after that: the WANTs in words only, the terms, the ways left and what the FILE is read
-    without. ``set_starts`` names the OPTIONs whose start the plan shown sets."""
+    without. ``set_starts`` names the OPTIONs whose start the plan shown sets.
+
+    Where a LOCK lists OPTIONs, the rest is about the TRIP with a LOCK on the one it takes,
+    and ``firsts`` says which that is, after it all."""
+    out = _said_of_the_answer(file.taking(dict(report.firsts)), report, set_starts)
+    if report.firsts:
+        # Each LOCK that lists OPTIONs, with the one it takes: the first that is still
+        # possible. Those it lists before it are not.
+        out["firsts"] = [
+            {"lock": lock, "takes": option, "not_possible": list(_before(file, lock, option))}
+            for lock, option in report.firsts
+        ]
+    return out
+
+
+def _before(file: File, lock: str, option: str) -> tuple[str, ...]:
+    """The OPTIONs that a LOCK lists before this one."""
+    listed = next(each.options for each in file.firsts if each.id == lock)
+    return listed[: listed.index(option)]
+
+
+def _firsts_in_words(file: File, report: Report) -> list[str]:
+    """Each LOCK that lists OPTIONs, with the one it takes: the first that is still possible."""
+    if not report.firsts:
+        return []
+    heading = "Each LOCK that lists OPTIONs takes the first of them that is still possible"
+    if report.answer is Answer.UNDETERMINED:
+        # A FACT found out later can rule that OPTION out: then the LOCK takes the next one.
+        heading += (
+            ". What this report says is about the trip with the LOCK on that OPTION. Where a"
+            " FACT found out later rules the OPTION out, the LOCK takes the next of its list"
+            " that is still possible"
+        )
+    lines = ["", f"{heading}:"]
+    for lock, option in report.firsts:
+        before = _before(file, lock, option)
+        if not before:
+            lines.append(f"  {lock} takes {_name(file, option)}, the first it lists.")
+            continue
+        persons = next(each.persons for each in file.firsts if each.id == lock)
+        named = _listed([_name(file, each) for each in before], "or")
+        lines.append(
+            f"  {lock} takes {_name(file, option)}. No plan that might work has"
+            f" {_people(file, persons)} in {named}."
+        )
+    return lines
+
+
+def _said_of_the_answer(
+    file: File, report: Report, set_starts: Collection[str] = ()
+) -> dict[str, object]:
+    """What ``said_of_the_answer`` says, of a FILE whose LOCKs each name one OPTION."""
     out: dict[str, object] = {"answer": report.answer.value}
     if report.answer is Answer.FEASIBLE:
         # What gives each PERSON their right. A place that covers an OBJECT is under
@@ -1435,7 +1487,23 @@ def _answer_lines(
 ) -> list[str]:
     """What a Report says of its answer in plain words, line by line. ``below`` says whether
     the ways left come below it. ``set_starts`` names the OPTIONs whose start the plan shown
-    sets."""
+    sets.
+
+    Where a LOCK lists OPTIONs, the lines are about the TRIP with a LOCK on the one it takes,
+    and the last lines say which that is."""
+    taken = file.taking(dict(report.firsts))
+    lines = _lines_of_the_answer(taken, clock, report, below, set_starts)
+    return lines + _firsts_in_words(file, report)
+
+
+def _lines_of_the_answer(
+    file: File,
+    clock: Clock,
+    report: Report,
+    below: bool = True,
+    set_starts: Collection[str] = (),
+) -> list[str]:
+    """What ``_answer_lines`` says, of a FILE whose LOCKs each name one OPTION."""
     if report.answer is Answer.FEASIBLE:
         lines = _feasible(file, clock, report, set_starts)
     elif report.answer is Answer.INFEASIBLE:
@@ -4209,6 +4277,11 @@ def _record(file: File, clock: Clock, record: str) -> str:
             holds = f" that {hold} up to {found.holds} PERSONs,"
         sold = f"{_places(found.places)}{holds} for {_booked(file, found)}"
         return f"an OFFER {has} {sold} {bought}{price}"
+    if isinstance(found, FirstOf):
+        verb = "takes" if len(found.persons) == 1 else "take"
+        listed = _listed([_name(file, option) for option in found.options])
+        first = f"the first of {listed} that is still possible"
+        return f"{_people(file, found.persons)} {verb} part in {first}"
     name = _name(file, found.option)
     if isinstance(found, NeedsRightFor):
         needs = "needs a right" if found.needed else "needs no right"

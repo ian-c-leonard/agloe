@@ -16,7 +16,7 @@ from collections.abc import Callable, Sequence, Set
 from dataclasses import dataclass
 from fractions import Fraction
 
-from agloe.file import Complete, File, Lock, Variant
+from agloe.file import Complete, File, FirstOf, Lock, Variant
 
 
 @dataclass(frozen=True)
@@ -226,6 +226,7 @@ def weigh(
     file: File,
     best: Callable[[File], Fraction | None],
     taking_part: Callable[[File], TakingPart],
+    taking: Callable[[File], File | None],
     options: Sequence[str] | None = None,
 ) -> Weighed:
     """What each PIN rules out, and what hangs on the ways, as "What a PIN rules out, and what
@@ -234,15 +235,29 @@ def weigh(
     ``best`` gives the best SCORE of a TRIP: the highest total under the middle weights of a
     plan that works in the worst case, to the millionth, or None where no plan works.
     ``taking_part`` gives each OPTION and PERSON where some plan that works has the PERSON in
-    the OPTION. With ``options``, only the PINs of those OPTIONs, and those OPTIONs alone.
+    the OPTION. Both are asked of a FILE whose LOCKs each name one OPTION: ``taking`` gives
+    the FILE with each LOCK that lists OPTIONs on the first that is still possible, or None
+    where none is. Each FILE weighed takes its own, so a PIN, or an OPTION that no plan can
+    have, can leave a LOCK the next OPTION of its list. With ``options``, only the PINs of
+    those OPTIONs, and those OPTIONs alone.
     """
+
+    def best_taken(each: File) -> Fraction | None:
+        found = taking(each)
+        return None if found is None else best(found)
+
+    def part_taken(each: File) -> TakingPart:
+        found = taking(each)
+        return frozenset() if found is None else taking_part(found)
+
     trip = file.without_variants()
-    now = best(trip)
-    if now is None:
+    first = taking(trip)
+    now = None if first is None else best(first)
+    if first is None or now is None:
         return Weighed(None, (), ())
-    can = taking_part(trip)
+    can = taking_part(first)
     chosen = {option.id for option in trip.options} if options is None else set(options)
-    locked = {(lock.option, person) for lock in trip.locks for person in lock.persons}
+    locked = {(lock.option, person) for lock in first.locks for person in lock.persons}
     pins: list[Pinned] = []
     for option in trip.options:
         if option.id not in chosen:
@@ -252,9 +267,9 @@ def weigh(
             if pair in can and pair not in locked:
                 pin = Lock(f"weigh:{option.id}:{person.id}", option.id, (person.id,))
                 supposed = Variant(pin.id, f"{person.id} in {option.id}", (pin,))
-                pins.append(_pinned(trip, supposed, False, can, best, taking_part))
+                pins.append(_pinned(trip, supposed, False, can, best_taken, part_taken))
     for variant in file.variants:
-        pins.append(_pinned(trip, variant, True, can, best, taking_part))
+        pins.append(_pinned(trip, variant, True, can, best_taken, part_taken))
     sets: list[tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
         (("option", option.id), (option.id,), ()) for option in trip.options if option.id in chosen
     ]
@@ -268,14 +283,20 @@ def weigh(
         ]
     unavailable: list[Unavailable] = []
     for about, taken, ways in sets:
-        # No plan honors a LOCK of an OPTION that no ITINERARY has: that needs no search.
-        locks = tuple(lock.id for lock in trip.locks if lock.option in taken)
+        # No plan honors a LOCK of an OPTION that no ITINERARY has, nor one that lists only
+        # such OPTIONs: that needs no search.
+        locks = tuple(
+            each.id
+            for each in trip.decisions
+            if (isinstance(each, Lock) and each.option in taken)
+            or (isinstance(each, FirstOf) and set(each.options) <= set(taken))
+        )
         if locks:
             unavailable.append(Unavailable(about, taken, ways, None, locks))
             continue
         between = (about[1], about[2]) if about[0] == "travel" else None
         without = trip.supposing_unavailable((*taken, *ways), between)
-        unavailable.append(Unavailable(about, taken, ways, best(without)))
+        unavailable.append(Unavailable(about, taken, ways, best_taken(without)))
     return Weighed(now, tuple(pins), tuple(unavailable))
 
 

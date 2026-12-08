@@ -158,6 +158,8 @@ def test_every_example_is_sent_as_a_trip_that_a_page_can_draw(path: Path) -> Non
     assert sent["persons"] == [{"id": each.id, "name": each.name} for each in file.persons]
     assert sent["places"] == [{"id": each.id, "name": each.name} for each in file.places]
     assert sent["itinerary"] is (expected(path)["answer"] == "FEASIBLE")
+    # Each LOCK that lists OPTIONs locks the one that the report says it takes.
+    taken = file.taking({each["lock"]: each["takes"] for each in expected(path).get("firsts", [])})
     assert sent["until"] is None
     # Each WANT of the FILE is sent, in its order: those that hold, and apart from them those
     # that another replaces, which the page reads the FILE without.
@@ -189,7 +191,9 @@ def test_every_example_is_sent_as_a_trip_that_a_page_can_draw(path: Path) -> Non
             }
         )
         assert option["margin"] == (None if margin is None else margin.margin)
-        named = {person for lock in file.locks if lock.option == each.id for person in lock.persons}
+        named = {
+            person for lock in taken.locks if lock.option == each.id for person in lock.persons
+        }
         assert option["locked"] == [person.id for person in file.persons if person.id in named]
     # Each FACT about where a PERSON starts from is sent, in the FILE's order of PERSONs.
     started = [file.starts_from(person.id) for person in file.persons]
@@ -850,7 +854,7 @@ def test_each_decision_that_is_undone_is_sent_with_the_one_that_undoes_it() -> N
             "sam-skips-skydeck",
             "The 10:00 am visit is sold out, so Sam skips it.",
             # What it said: its OPTION, and its PERSONs in the FILE's order of PERSONs.
-            lock={"option": "skydeck", "persons": ["alex", "sam"]},
+            lock={"option": "skydeck", "persons": ["alex", "sam"], "listed": ["skydeck"]},
         )
     ]
     # The LOCK that is undone names nobody for the visit. The new LOCK names Alex.
@@ -879,9 +883,9 @@ def test_each_lock_that_holds_is_sent_by_its_id() -> None:
     sent = drawn(EXAMPLES / "a-ticket" / "sam-skips-the-visit.json")
     # In the FILE's order of DECISIONs, each with its PERSONs in the FILE's order of PERSONs.
     assert sent["locks"] == [
-        {"id": "lock-gallery-talk", "option": "gallery-talk", "persons": ["jo"]},
-        {"id": "lock-lunch", "option": "lunch", "persons": ["alex", "sam", "jo"]},
-        {"id": "lock-skydeck-for-alex", "option": "skydeck", "persons": ["alex"]},
+        lock_sent("lock-gallery-talk", "gallery-talk", ["jo"]),
+        lock_sent("lock-lunch", "lunch", ["alex", "sam", "jo"]),
+        lock_sent("lock-skydeck-for-alex", "skydeck", ["alex"]),
     ]
     # The LOCK that is undone is among what is undone, and not here.
     assert [each["decision"] for each in sent["undone"]] == ["lock-skydeck"]
@@ -889,13 +893,19 @@ def test_each_lock_that_holds_is_sent_by_its_id() -> None:
     file = a_visit_with({"id": "both", "lock": "visit", "persons": ["sam", "alex"]})
     sent = sent_for(file, compiler.check(file))
     assert sent["locks"] == [
-        {"id": "lock-visit", "option": "visit", "persons": ["alex"]},
-        {"id": "both", "option": "visit", "persons": ["alex", "sam"]},
+        lock_sent("lock-visit", "visit", ["alex"]),
+        lock_sent("both", "visit", ["alex", "sam"]),
     ]
     assert holds(sent)
     # With no report yet, the page is sent the same. A FILE with no LOCK is sent none.
     assert shown(file)["locks"] == sent["locks"]  # type: ignore[index]
     assert good()["locks"] == []
+
+
+def lock_sent(id: str, option: str | None, persons: list[str], *listed: str) -> dict[str, Any]:
+    """A LOCK as the page is sent it: by its id, with its OPTION, its PERSONs and the OPTIONs
+    it lists, which are its OPTION alone where it names one."""
+    return {"id": id, "option": option, "persons": persons, "listed": list(listed) or [option]}
 
 
 def a_visit_with(*decisions: dict[str, Any]) -> File:
@@ -971,7 +981,7 @@ def test_a_lock_and_a_cap_that_are_undone_are_sent_whatever_holds_beside_them() 
             "sam-stays",
             'Sam said "no".',
             # In the FILE's order of PERSONs, whatever the order in the LOCK.
-            lock={"option": "visit", "persons": ["alex", "sam"]},
+            lock={"option": "visit", "persons": ["alex", "sam"], "listed": ["visit"]},
         ),
         undone(
             "first-cap",
@@ -2546,7 +2556,12 @@ def test_a_trip_with_a_budget_and_a_payment_is_a_trip() -> None:
     assert holds(sent)
 
 
-LOCKED: dict[str, Any] = {"id": "lock-night", "option": "night", "persons": ["alex"]}
+LOCKED: dict[str, Any] = {
+    "id": "lock-night",
+    "option": "night",
+    "persons": ["alex"],
+    "listed": ["night"],
+}
 
 
 def _lock(**other: object) -> Callable[[Trip], None]:
@@ -2570,7 +2585,7 @@ UNDONE: dict[str, Any] = {
     "by": "no-first-lock",
     "replaces": False,
     "why": "Sam comes too.",
-    "lock": {"option": "night", "persons": ["alex"]},
+    "lock": {"option": "night", "persons": ["alex"], "listed": ["night"]},
     "cap": None,
     "starts": None,
     "ends": None,
@@ -2598,7 +2613,7 @@ def test_a_trip_with_a_decision_that_is_undone_is_a_trip() -> None:
     _undone()(sent)
     assert holds(sent)
     # One that names both PERSONs.
-    _undone(lock={"option": "night", "persons": ["alex", "sam"]})(sent)
+    _undone(lock={"option": "night", "persons": ["alex", "sam"], "listed": ["night"]})(sent)
     assert holds(sent)
     # A cap, a start and an end that are undone.
     _undone(lock=None, cap={"budget": "money", "limit": FIFTY})(sent)

@@ -16,6 +16,7 @@ from typing import Any
 from agloe.answers import Answer, Report
 from agloe.file import read
 from agloe.reference import Step
+from agloe.view.trip import shown as shown_first
 from tests.stories import EXAMPLES, FOUND, lock, moves, seconds, starts_at, stays, trip, undoes
 from tests.test_view_calendar import drawn, in_words, parts, sent_for, with_its_report
 
@@ -199,6 +200,36 @@ def test_each_lock_that_holds_for_an_option_is_there_by_its_id() -> None:
         {"id": "lock-visit", "says": "LOCK lock-visit names alex."},
         {"id": "both", "says": 'LOCK both names "nobody" and alex.'},
     ]
+
+
+SEVEN_IS_GONE = EXAMPLES / "the-first-table-still-free" / "seven-is-gone.json"
+
+
+def test_a_lock_that_lists_options_is_beside_each_of_them() -> None:
+    """Alex and Sam take the first table still free of three. The one at 7 pm is gone, and the
+    report says that the LOCK takes the one at 9 pm."""
+    shown = options_of(SEVEN_IS_GONE)
+    early, late, sunday = shown["options"]
+    listed = (
+        "LOCK lock-dinner names Alex and Sam for the first of Dinner at 7 pm on Saturday, Dinner"
+        " at 9 pm on Saturday and Dinner at 7 pm on Sunday that is still possible"
+    )
+    assert early["locks"] == [
+        {
+            "id": "lock-dinner",
+            "says": f"{listed}, and the report says that is Dinner at 9 pm on Saturday.",
+        }
+    ]
+    assert late["locks"] == [
+        {"id": "lock-dinner", "says": f"{listed}, and the report says that is this one."}
+    ]
+    assert sunday["locks"] == early["locks"]
+    # It names Alex and Sam for the one it takes, and for no other.
+    assert late["lock"] == "Alex and Sam are each named by a LOCK."
+    assert (early["lock"], sunday["lock"]) == ("No LOCK names it.", "No LOCK names it.")
+    # With no report yet, nothing says which one it takes.
+    (before,) = all_options([shown_first(read(SEVEN_IS_GONE))])
+    assert before["options"][1]["locks"] == [{"id": "lock-dinner", "says": f"{listed}."}]
 
 
 def test_each_lock_that_is_undone_has_a_sentence_of_its_own() -> None:

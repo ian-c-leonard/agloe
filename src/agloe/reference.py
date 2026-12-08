@@ -3713,7 +3713,13 @@ def _in_file_order_of_persons(file: File, persons: Iterable[str]) -> tuple[str, 
 
 
 def _locks(file: File, itinerary: Itinerary) -> list[Broken]:
-    """LOCKs are honored: every LOCKed OPTION happens, and the PERSONs its LOCK names take part."""
+    """LOCKs are honored: every LOCKed OPTION happens, and the PERSONs its LOCK names take part.
+
+    A LOCK that lists OPTIONs has taken one of them before any plan is checked, as
+    ``answers.firsts_taken`` takes it: the search reads only LOCKs that name one OPTION.
+    """
+    if file.firsts:
+        raise AssertionError("a plan was checked before each LOCK that lists OPTIONs took one")
     taking_part = {step.option: step.persons for step in itinerary if step.option is not None}
     left_out: dict[str, list[str]] = {}
     for lock in file.locks:

@@ -960,6 +960,21 @@ class Lock:
 
 
 @dataclass(frozen=True)
+class FirstOf:
+    """A DECISION: a LOCK that lists OPTIONs in order. The TRIP includes the first of them
+    that is still possible, and these PERSONs take part.
+
+    One is still possible where some ITINERARY that might work has these PERSONs in it,
+    as ``answers.firsts_taken`` finds it. A search reads only LOCKs that name one OPTION, so
+    a check first takes one OPTION for each such LOCK, and searches the FILE with a LOCK on it.
+    """
+
+    id: str
+    options: tuple[str, ...]
+    persons: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class CompleteFor:
     """A FACT: the FILE states every OPTION that SATISFIES this WANT.
 
@@ -1506,7 +1521,7 @@ type Fact = (
     | KnownFrom
     | Rate
 )
-type Decision = Lock | TripStart | TripEnd | Cap
+type Decision = Lock | FirstOf | TripStart | TripEnd | Cap
 
 
 @dataclass(frozen=True)
@@ -1824,8 +1839,24 @@ class File:
 
     @property
     def locks(self) -> tuple[Lock, ...]:
-        """The LOCKs among the DECISIONs, in the FILE's order."""
+        """The LOCKs that name one OPTION among the DECISIONs, in the FILE's order."""
         return tuple(each for each in self.decisions if isinstance(each, Lock))
+
+    @property
+    def firsts(self) -> tuple[FirstOf, ...]:
+        """The LOCKs that list OPTIONs in order among the DECISIONs, in the FILE's order."""
+        return tuple(each for each in self.decisions if isinstance(each, FirstOf))
+
+    def taking(self, taken: Mapping[str, str]) -> File:
+        """The FILE with each LOCK that lists OPTIONs, and that ``taken`` names by its id, as a
+        LOCK on the OPTION that ``taken`` gives it, with the same id and PERSONs."""
+        decisions = tuple(
+            Lock(each.id, taken[each.id], each.persons)
+            if isinstance(each, FirstOf) and each.id in taken
+            else each
+            for each in self.decisions
+        )
+        return replace(self, decisions=decisions)
 
     @property
     def rankings(self) -> tuple[Ranking, ...]:
@@ -5263,13 +5294,21 @@ def load(document: object) -> File:
             continue
         holds = decision["id"] not in undoings
         if "lock" in decision:
-            known(where, decision["lock"], "OPTION", option_ids)
+            # A list names its OPTIONs in order: the first that is still possible.
+            named = decision["lock"]
+            listed = [named] if isinstance(named, str) else named
+            for option in listed:
+                known(where, option, "OPTION", option_ids)
             for person in decision["persons"]:
                 known(where, person, "PERSON", person_ids)
             if decision["id"] in reasons_owed:
                 owed, does = reasons_owed[decision["id"]]
                 problems.append(f"{owed}: a DECISION that {does} a LOCK states why")
-            decided(Lock(decision["id"], decision["lock"], tuple(decision["persons"])))
+            taking_part = tuple(decision["persons"])
+            if isinstance(named, str):
+                decided(Lock(decision["id"], named, taking_part))
+            else:
+                decided(FirstOf(decision["id"], tuple(named), taking_part))
             continue
         if "spend_at_most" in decision:
             source = decision["budget"]
