@@ -59,6 +59,7 @@ from agloe.file import (
     Start,
     StartsFrom,
     Term,
+    Variant,
     WithObject,
 )
 from agloe.reference import (
@@ -390,6 +391,11 @@ class Report:
 
     The Report on a FILE with VARIANTs asked about has a Report on each in ``variants``, in the
     order asked. The rest of it is about the TRIP, as if no VARIANT were asked about.
+
+    Where some plan might work, ``in_no_plan`` names each OFFER and each BOOKING with a
+    DEADLINE that a report lists where no plan that might work has a PERSON in any of its
+    OPTIONs, in the FILE's order, as ``_in_no_plan`` finds them. A Report on a VARIANT names
+    none: the DEADLINEs are listed once, for the TRIP.
     """
 
     answer: Answer
@@ -407,6 +413,7 @@ class Report:
     supplies: tuple[Supply, ...] = ()
     objects: tuple[Carried, ...] = ()
     variants: tuple[Supposed, ...] = ()
+    in_no_plan: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -854,6 +861,7 @@ def check(
     longest_run: int = 1,
     again: Works | None = None,
     jobs: int = 1,
+    deadlines: bool = True,
 ) -> Report:
     """The answer for this TRIP, with its evidence.
 
@@ -865,10 +873,19 @@ def check(
     for the search for a conflict, as ``_conflict`` says. ``again`` says, with no search,
     whether a plan that the search found before works in a world: True only where one does.
     The search for the longest a length can be uses it, as ``_first_failing`` says.
-    ``jobs`` is how many processes the check may work in, as ``reports`` says.
+    ``jobs`` is how many processes the check may work in, as ``reports`` says. Without
+    ``deadlines``, the Report names no OFFER or BOOKING in ``in_no_plan``.
     """
     *_, report = reports(
-        file, shown, works, can_work, ahead=False, longest_run=longest_run, again=again, jobs=jobs
+        file,
+        shown,
+        works,
+        can_work,
+        ahead=False,
+        longest_run=longest_run,
+        again=again,
+        jobs=jobs,
+        deadlines=deadlines,
     )
     if not isinstance(report, Report):
         raise AssertionError("a check ended with no Report")
@@ -884,6 +901,7 @@ def reports(
     longest_run: int = 1,
     again: Works | None = None,
     jobs: int = 1,
+    deadlines: bool = True,
 ) -> Iterator[Answer | Report]:
     """The answer as soon as it is proved, and then the Report that ``check`` gives.
 
@@ -898,16 +916,71 @@ def reports(
     """
     with _processes(jobs):
         for found in _on_the_trip(file, shown, works, can_work, ahead, longest_run, again):
+            if isinstance(found, Report) and found.answer is not Answer.INFEASIBLE and deadlines:
+                found = replace(found, in_no_plan=_in_no_plan(file, can_work, found.itinerary))
             if isinstance(found, Report) and file.variants:
                 supposed = [
                     Supposed(
                         variant.id,
-                        check(file.supposing(variant), shown, works, can_work, longest_run, again),
+                        check(
+                            file.supposing(variant),
+                            shown,
+                            works,
+                            can_work,
+                            longest_run,
+                            again,
+                            deadlines=False,
+                        ),
                     )
                     for variant in file.variants
                 ]
                 found = replace(found, variants=tuple(supposed))
             yield found
+
+
+def _in_no_plan(file: File, can_work: CanWork, shown: Itinerary = ()) -> tuple[str, ...]:
+    """Each OFFER and each BOOKING with a DEADLINE that a report lists where no plan that
+    might work has a PERSON in any of its OPTIONs, in the FILE's order.
+
+    A plan might work where it works in some best case of the FILE, as ``can_work`` asks of
+    what is left of it. Some plan does: this is asked of no INFEASIBLE TRIP. So a plan that
+    might work has a PERSON in an OPTION that ``shown`` has a PERSON in, and in one that a
+    LOCK names: those need no question. Of each other OPTION, it is asked one PIN at a time,
+    one PERSON in the OPTION, in the FILE's order of PERSONs, until one might work.
+    """
+    named = {
+        each.booking if isinstance(each, Deadline) else each.offer for each in every_deadline(file)
+    }
+    if not named:
+        return ()
+    trip = file.without_variants()
+    someone = {step.option for step in shown if step.option is not None and step.persons}
+    someone |= {lock.option for lock in trip.locks if lock.persons}
+    asked: dict[str, bool] = {}
+
+    def has_someone(option: str) -> bool:
+        if option in someone:
+            return True
+        if option not in asked:
+            asked[option] = any(
+                can_work(Remaining(trip.supposing(_pinned(option, person.id))))
+                for person in trip.persons
+            )
+        return asked[option]
+
+    return tuple(
+        fact.id
+        for fact in file.facts_read
+        if isinstance(fact, Offer | Booking)
+        and fact.id in named
+        and not any(has_someone(option) for option in fact.options)
+    )
+
+
+def _pinned(option: str, person: str) -> Variant:
+    """A VARIANT with one PIN: this PERSON in this OPTION."""
+    pin = Lock(f"in-no-plan:{option}:{person}", option, (person,))
+    return Variant(pin.id, f"{person} in {option}", (pin,))
 
 
 @dataclass

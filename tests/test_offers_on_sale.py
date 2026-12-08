@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from agloe import answers, compiler, report
-from agloe.answers import Opening, openings
+from agloe.answers import Opening, Report, openings
 from agloe.file import File, FileError, Offer, instant
 from tests.stories import at, before_ways_left, booking, now, offer
 from tests.test_cross_check import random_trip
@@ -62,6 +62,11 @@ def test_an_offer_goes_on_sale_at_a_real_time_and_before_it_expires() -> None:
 # No answer turns on it.
 
 
+def unlabelled(found: Report) -> Report:
+    """The Report without what it says of the plans beside each DEADLINE."""
+    return replace(found, in_no_plan=())
+
+
 def test_when_an_offer_goes_on_sale_changes_no_answer() -> None:
     """Random trips, with and without a time at which each OFFER goes on sale."""
     rng = Random(1911)
@@ -75,8 +80,9 @@ def test_when_an_offer_goes_on_sale_changes_no_answer() -> None:
                 timed += 1
             facts.append(fact)
         on_sale = replace(file, facts=tuple(facts))  # pyright: ignore[reportArgumentType]
-        assert compiler.check(on_sale) == compiler.check(file)
-        assert answers.check(on_sale) == answers.check(file)
+        # Only the DEADLINEs that it adds can differ: whether a plan has anybody in them.
+        assert unlabelled(compiler.check(on_sale)) == unlabelled(compiler.check(file))
+        assert unlabelled(answers.check(on_sale)) == unlabelled(answers.check(file))
     assert timed > 50
 
 
