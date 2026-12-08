@@ -97,8 +97,12 @@ function holdsOf(want, name, place, called) {
     return after(`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${none}.`);
   }
   if (want.ends !== null) {
-    const { of, time_zone: zone, not_after: latest } = want.ends;
-    const none = `take part in no OPTION that SATISFIES ${called(of)} and runs past ${ofTheClock(latest)}, by the clocks of ${zone}`;
+    const { of, time_zone: zone, not_after: latest, last_day: lastDay } = want.ends;
+    // With the last date, the time is on that date, or the WANT asks for the end of it.
+    const day = lastDay === null || lastDay === undefined ? null : dateName(lastDay);
+    const time = latest === null ? null : ofTheClock(latest);
+    const by = day === null ? time : time === null ? `the end of ${day}` : `${time} on ${day}`;
+    const none = `take part in no OPTION that SATISFIES ${called(of)} and runs past ${by}, by the clocks of ${zone}`;
     if (!want.musts.length) return `To ${none}: ${free}`;
     return after(`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${none}.`);
   }

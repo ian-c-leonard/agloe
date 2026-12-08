@@ -788,10 +788,14 @@ def _times_of_day(file: File, starts: TimeOfDay) -> str:
     """What a WANT about the time of day rules out, in words: no OPTION that SATISFIES dinner
     and starts before 7:00 pm, by the clocks of America/Chicago. With dates, it names them:
     no OPTION that SATISFIES Nara and starts on another date than Monday 5 April 2027. For a
-    WANT about when an OPTION is over: no OPTION that SATISFIES a show and runs past 10:30 pm."""
+    WANT about when an OPTION is over: no OPTION that SATISFIES a show and runs past 10:30 pm,
+    and with its date: past 11:00 pm on Friday 9 April 2027, or past the end of that date."""
     want = _want(file, starts.of)
-    if starts.ends and starts.latest is not None:
-        by = of_the_clock(starts.latest)
+    if starts.ends:
+        by = "" if starts.latest is None else of_the_clock(starts.latest)
+        if starts.last is not None:
+            day = date_name(date.fromordinal(starts.last))
+            by = f"the end of {day}" if starts.latest is None else f"{by} on {day}"
         return f"no OPTION that SATISFIES {want} and runs past {by}, by the clocks of {starts.zone}"
     earliest, latest = (
         None if seconds is None else of_the_clock(seconds)

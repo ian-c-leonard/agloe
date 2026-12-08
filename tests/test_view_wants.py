@@ -446,7 +446,17 @@ def test_a_want_about_when_an_option_is_over_says_what_it_rules_out() -> None:
         "of": "show",
         "time_zone": "America/Chicago",
         "not_after": "22:30",
+        "last_day": None,
     }
+    # With a last date, the time is on that date, or the WANT asks for the end of it.
+    cases = [
+        ("22:30", "2027-05-16", "runs past 10:30 pm on Sunday 16 May 2027"),
+        (None, "2027-05-16", "runs past the end of Sunday 16 May 2027"),
+    ]
+    for latest, last, words in cases:
+        sent["wants"][1]["ends"].update({"not_after": latest, "last_day": last})
+        (shown,) = all_wants([sent])
+        assert f"an improv show and {words}, by the clocks" in shown["wants"][1]["holds"]
 
 
 def test_a_want_says_whether_its_options_are_all_that_satisfy_it() -> None:

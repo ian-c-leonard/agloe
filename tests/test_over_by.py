@@ -3,6 +3,7 @@ takes part in no OPTION that SATISFIES another WANT and runs past the time it st
 over by 10:30 pm." Where the planners choose when such an OPTION starts, they choose a time
 from which it is over in time."""
 
+from datetime import date
 from random import Random
 from typing import Any
 
@@ -35,10 +36,21 @@ from tests.test_times_of_day import NOBODY_MUST, checked, dinners, late, moment
 CHICAGO = "America/Chicago"
 
 
-def over_by(latest: str, *persons: str, of: str = "dinner", id: str = "over") -> Any:
+def over_by(
+    latest: str | None,
+    *persons: str,
+    of: str = "dinner",
+    id: str = "over",
+    last: str | None = None,
+) -> Any:
     """A WANT about the time of day by which an OPTION is over, a must for these PERSONs: Sam
-    by default."""
-    ends = {"of": of, "time_zone": CHICAGO, "not_after": latest}
+    by default. ``last`` is the date on which the OPTION is over by that time, or by the end
+    of that date where ``latest`` is None."""
+    ends: dict[str, str] = {"of": of, "time_zone": CHICAGO}
+    if latest is not None:
+        ends["not_after"] = latest
+    if last is not None:
+        ends["last_day"] = last
     holders = [holding(person, 10) for person in persons or ("sam",)]
     return wanted({"id": id, "name": id, "itinerary": {"ends": ends}, "holders": holders})
 
@@ -268,6 +280,169 @@ def test_the_report_says_what_the_want_rules_out() -> None:
         "  over: over is a must for sam: to take part in no OPTION that SATISFIES dinner and"
         " runs past 10:30 pm, by the clocks of America/Chicago"
     ) in report.as_text(file, checked(file)).splitlines()
+
+
+# The last date.
+
+SUNDAY = "2027-05-16"
+ON_SUNDAY = date(2027, 5, 16).toordinal()
+BY_SUNDAY = TimeOfDay("show", CHICAGO, None, None, True, last=ON_SUNDAY)
+
+
+def test_a_want_about_when_an_option_is_over_can_name_its_last_date() -> None:
+    """ "Back by 10:30 pm on Sunday 16 May", and "back by Sunday 16 May"."""
+    file = dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, over_by("22:30", last=SUNDAY)))
+    by_then = TimeOfDay("dinner", CHICAGO, None, 22 * 3600 + 1800, True, last=ON_SUNDAY)
+    assert file.wants[1].time_of_day == by_then
+    file = dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, over_by(None, last=SUNDAY)))
+    assert file.wants[1].time_of_day == TimeOfDay(
+        "dinner", CHICAGO, None, None, True, last=ON_SUNDAY
+    )
+
+
+@pytest.mark.parametrize(
+    ("changed", "problem"),
+    [
+        ({"last_day": "2027-02-30"}, "/itinerary/ends/last_day: 2027-02-30 is not a real date"),
+        ({"last_day": "Sunday"}, "/wants/1/itinerary"),
+        # It names no first date: nothing is over too early.
+        ({"first_day": "2027-05-15"}, "/wants/1/itinerary"),
+    ],
+)
+def test_a_last_date_that_cannot_hold_is_refused(changed: dict[str, str], problem: str) -> None:
+    want = over_by(None, last=SUNDAY)
+    want["itinerary"]["ends"].update(changed)
+    with pytest.raises(FileError) as refused:
+        dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, want))
+    assert problem in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "keeps"),
+    [
+        # Over by the end of Sunday, whenever it starts.
+        ((20, 0, 15), (23, 59, 16), True),
+        ((20, 0, 15), (0, 0, 17), True),
+        ((20, 0, 15), (0, 1, 17), False),
+        # Three days at the coast, from Thursday noon until Sunday noon.
+        ((12, 0, 13), (12, 0, 16), True),
+    ],
+)
+def test_an_option_is_over_by_the_end_of_the_last_date(
+    start: tuple[int, int, int], end: tuple[int, int, int], keeps: bool
+) -> None:
+    assert BY_SUNDAY.keeps(moment(*start), moment(*end)) is keeps
+
+
+def test_an_option_that_nobody_knows_the_end_of_runs_past_the_date() -> None:
+    assert not BY_SUNDAY.keeps(moment(20), None)
+
+
+def test_with_a_time_it_is_over_by_that_time_on_the_last_date() -> None:
+    by_then = TimeOfDay("show", CHICAGO, None, 22 * 3600 + 1800, True, last=ON_SUNDAY)
+    assert by_then.keeps(moment(23, day=15), moment(22, 30, day=16))
+    assert not by_then.keeps(moment(23, day=15), moment(22, 31, day=16))
+    # It does not wait for 10:30 pm to come again, as a WANT with no date does.
+    assert not by_then.keeps(moment(23, day=16), moment(23, 30, day=16))
+
+
+def test_an_option_that_takes_days_keeps_to_a_last_date() -> None:
+    """Sam is at the coast for three days from Thursday noon, and back by Sunday. A WANT
+    with no date rules out anything that takes a day or more."""
+    back = (NOBODY_MUST, over_by(None, last=SUNDAY))
+    assert checked(a_show(on("show", 13, 12), lasts("show", "PT72H"), wants=back)).answer is (
+        Answer.FEASIBLE
+    )
+    assert checked(a_show(on("show", 13, 12), lasts("show", "PT85H"), wants=back)).answer is (
+        Answer.INFEASIBLE
+    )
+    assert checked(a_show(on("show", 13, 12), lasts("show", "PT72H"))).answer is (Answer.INFEASIBLE)
+
+
+def test_a_fixed_end_after_the_last_date_rules_out_every_plan() -> None:
+    file = dinners(on("tavern", 16, 23, 30), wants=(NOBODY_MUST, over_by(None, last=SUNDAY)))
+    assert checked(file).answer is Answer.INFEASIBLE
+    records = ("tavern-time", "tavern-length", "tavern-gives-dinner", "over", "lock-tavern")
+    assert is_one_conflict(file, records)
+
+
+def test_the_planners_choose_a_start_from_which_it_is_over_by_the_date() -> None:
+    """The diner takes a table from 5 pm on Saturday until 9 pm on Monday. Sam wants dinner
+    not before 7 pm on a date from Sunday, and over by 8:30 pm on Sunday: it is at 7 pm on
+    Sunday."""
+    wants = (NOBODY_MUST, late("19:00", first=SUNDAY), over_by("20:30", last=SUNDAY))
+    found = checked(dinners(within("diner", window(at(17), at(21, day=17))), wants=wants))
+    assert found.answer is Answer.FEASIBLE
+    assert found.itinerary[0].start == moment(19, day=16)
+
+
+@pytest.mark.parametrize("last", ["2027-05-01", "2027-06-30"])
+def test_a_last_date_far_from_every_other_time_is_reached(last: str) -> None:
+    """The tavern is open at any time, and the cafe, on 15 May, serves no dinner. Dinner is
+    on the date that Sam names, over by 11:30 pm."""
+    wants = (NOBODY_MUST, late(first=last), over_by("23:30", last=last))
+    found = checked(dinners(on("cafe", 15, 12), any_time("tavern"), said=("tavern",), wants=wants))
+    assert found.answer is Answer.FEASIBLE
+    tavern = next(step.start for step in found.itinerary if step.option == "tavern")
+    assert instant(f"{last}T00:00:00-05:00[America/Chicago]") <= tavern
+    assert tavern <= instant(f"{last}T22:30:00-05:00[America/Chicago]")
+
+
+@pytest.mark.parametrize(
+    ("latest", "words"),
+    [("22:30", "10:30 pm on Sunday 16 May 2027"), (None, "the end of Sunday 16 May 2027")],
+)
+def test_the_report_names_the_last_date(latest: str | None, words: str) -> None:
+    file = dinners(on("tavern", 17, 19), wants=(NOBODY_MUST, over_by(latest, last=SUNDAY)))
+    text = report.as_text(file, checked(file))
+    assert f"SATISFIES dinner and runs past {words}, by the clocks of America/Chicago" in text
+
+
+def test_both_checkers_agree_on_last_dates_at_random() -> None:
+    """Dinners of every length, each to be over by a date, with a time or not, and some with
+    a time or a date to start, another time to be over by or a limit for each day too."""
+    rng = Random(2028)
+    days = ["2027-05-14", "2027-05-15", SUNDAY, "2027-05-17"]
+    clock = [None, "00:00", "12:00", "19:00", "22:30"]
+    lengths = ["PT0S", "PT1H", "PT3H", "PT23H", "PT25H", "PT49H"]
+    for _ in range(40):
+        options: list[Any] = []
+        facts: list[Any] = []
+        for number in range(rng.randint(1, 3)):
+            name = f"dinner{number}"
+            day = rng.choice([14, 15, 16])
+            kind = rng.random()
+            if kind < 0.4:
+                facts.append(on(name, day, rng.randrange(24), rng.choice([0, 30])))
+            elif kind < 0.8:
+                first, last = rng.randrange(24), rng.randint(0, 30)
+                last += first
+                closes = at(last % 24, day=day + last // 24)
+                facts.append(within(name, window(at(first, day=day), closes)))
+            else:
+                facts.append(any_time(name))
+            if rng.random() < 0.85:
+                facts.append(lasts(name, rng.choice(lengths)))
+            facts += [cutoff(name, "PT0S"), satisfies(name, "dinner")]
+            options.append(stays(name, "town"))
+        wants: list[Any] = [NOBODY_MUST, over_by(rng.choice(clock), last=rng.choice(days))]
+        if rng.random() < 0.3:
+            wants.append(over_by(rng.choice(clock[1:]), id="over-too"))
+        if rng.random() < 0.3:
+            wants.append(late(rng.choice(clock[1:]), first=rng.choice([None, *days])))
+        if rng.random() < 0.3:
+            wants.append(ONE_A_DAY)
+        names = [option["id"] for option in options]
+        file = trip(
+            ["sam"],
+            ["town"],
+            options,
+            [*facts, every("dinner")],
+            [lock(name, "sam") for name in names],
+            wants=wants,
+        )
+        found = answers.check(file)
+        assert compiler.check(file) == found
 
 
 def test_both_checkers_agree_at_random() -> None:

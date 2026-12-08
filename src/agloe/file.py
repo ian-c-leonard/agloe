@@ -285,10 +285,12 @@ class TimeOfDay:
     OPTION starts, as ``on_its_date`` reads them. Where ``latest`` is earlier than
     ``earliest``, the times run past midnight. ``first`` and ``last`` are the first and the
     last date on which such an OPTION can start, on those clocks, as ``day_of`` numbers them,
-    or None where the WANT names no such date. With ``ends``, ``earliest``, ``first`` and
-    ``last`` are None, and an OPTION keeps to ``latest`` where it is over by the first time at
+    or None where the WANT names no such date. With ``ends``, ``earliest`` and ``first`` are
+    None. Without ``last``, an OPTION keeps to ``latest`` where it is over by the first time at
     or after its start at which the clocks show it, as ``at_or_after`` finds it, and takes less
-    than a day. It is a must or at 0 for each holder.
+    than a day. With ``last``, ``latest`` is the time on that date by which the OPTION is over,
+    or None for the end of that date: one time, the same for every start. It is a must or at 0
+    for each holder.
     """
 
     of: str
@@ -328,15 +330,28 @@ class TimeOfDay:
 
     def by(self, moment: int) -> int:
         """The time by which an OPTION that starts at this time is over, for a WANT about
-        when it is over."""
+        when it is over. Where the WANT names its last date, that is the time on that date,
+        or the end of it, whenever the OPTION starts."""
+        if self.last is not None:
+            if self.latest is None:
+                return moment_on(self.last + 1, 0, self.zone)
+            return moment_on(self.last, self.latest, self.zone)
         if self.latest is None:
             raise ValueError("a WANT about when an OPTION is over states its time")
         return at_or_after(self.zone, moment, self.latest)
 
+    def all_day(self) -> bool:
+        """Whether an OPTION that takes a day or more can keep to this WANT about when it is
+        over: where it names its last date, it can, by being over in time."""
+        return self.last is not None
+
     def over_by(self, start: int, end: int | None) -> bool:
         """Whether an OPTION from ``start`` to ``end`` is over in time for a WANT about when
-        it is over: by the time ``by`` gives, and in less than a day."""
-        return end is not None and end - start < 86_400 and end <= self.by(start)
+        it is over: by the time ``by`` gives, and, where it names no date, in less than a
+        day."""
+        if end is None or (end - start >= 86_400 and not self.all_day()):
+            return False
+        return end <= self.by(start)
 
 
 @dataclass(frozen=True)
@@ -4234,6 +4249,7 @@ def load(document: object) -> File:
         time_of_day = None
         if timing is not None:
             zone = timing["time_zone"]
+            key = "ends" if "ends" in asks else "starts"
             dates: list[int | None] = []
             for end in ("first_day", "last_day"):
                 written = cast("dict[str, str]", timing).get(end)
@@ -4242,10 +4258,10 @@ def load(document: object) -> File:
                         None if written is None else date.fromisoformat(written).toordinal()
                     )
                 except ValueError:
-                    problems.append(f"{where}/itinerary/starts/{end}: {written} is not a real date")
+                    problems.append(f"{where}/itinerary/{key}/{end}: {written} is not a real date")
                     dates.append(None)
             if dates[0] is not None and dates[1] is not None and dates[1] < dates[0]:
-                problems.append(f"{where}/itinerary/starts: the last day is before the first day")
+                problems.append(f"{where}/itinerary/{key}: the last day is before the first day")
             if is_a_time_zone(zone):
                 earliest, latest = (timing.get(end) for end in ("not_before", "not_after"))
                 time_of_day = TimeOfDay(

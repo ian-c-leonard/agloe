@@ -3148,7 +3148,7 @@ class _Search:
             if moment is not None
         ]
         spans += [earliest for _, earliest in self.kept_open.values()]
-        # The dates of a WANT about when an OPTION starts hold it like a window.
+        # The dates of a WANT about when an OPTION starts or is over hold it like a window.
         spans += [
             moment
             for want in self.file.wants
@@ -5193,8 +5193,9 @@ class _Search:
         such an OPTION can start lies on one side of each time of day of such a WANT, on one
         date: the start of the stretch says whether a WANT about when it starts allows it. For
         a WANT about when it is over, it says the time by which the OPTION is over, the same
-        for each start in it: the OPTION starts in time to be over by then. An OPTION that
-        takes a day or more, or that has no end, can start in no stretch.
+        for each start in it: the OPTION starts in time to be over by then. An OPTION that has
+        no end can start in no stretch, and nor can one that takes a day or more, where such
+        a WANT names no date.
         """
         model, file, world = self.model, self.file, self.world
         for want in file.wants:
@@ -5213,7 +5214,7 @@ class _Search:
                     if not timing.ends:
                         if not timing.keeps(since):
                             outside.append(chosen)
-                    elif lasts is None or lasts >= 86_400:
+                    elif lasts is None or (lasts >= 86_400 and not timing.all_day()):
                         outside.append(chosen)
                     else:
                         latest.append((chosen, timing.by(since) - lasts - self.zero))

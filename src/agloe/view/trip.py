@@ -347,7 +347,7 @@ _STARTS: _Shape = {
 }
 # The time of day by which a WANT about when an OPTION is over asks the OPTIONs that SATISFY
 # another WANT, by its id, to be over.
-_ENDS: _Shape = {"of": str, "time_zone": str, "not_after": str}
+_ENDS: _Shape = {"of": str, "time_zone": str, "not_after": (str, _NONE), "last_day": (str, _NONE)}
 # The stretch of each day of a WANT for each day: from a time on the clock until another, by
 # the clocks of a time zone.
 _EACH_DAY: _Shape = {
@@ -955,11 +955,15 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 else {"times": want.at_least.times, "of": want.at_least.of},
                 "starts": None if timing is None or timing.ends else _starts(timing),
                 "ends": None
-                if timing is None or not timing.ends or timing.latest is None
+                if timing is None or not timing.ends
                 else {
                     "of": timing.of,
                     "time_zone": timing.zone,
-                    "not_after": _clock(timing.latest),
+                    "not_after": None if timing.latest is None else _clock(timing.latest),
+                    # The last date by which such an OPTION is over, where it names one.
+                    "last_day": None
+                    if timing.last is None
+                    else date.fromordinal(timing.last).isoformat(),
                 },
                 "shares_with": [each.id for each in file.persons if each.id in want.shares_with],
                 "spends": None

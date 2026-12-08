@@ -373,10 +373,21 @@ class Starting(TypedDict):
     starts: Starts
 
 
-class Ends(TypedDict):
+class Ends1(TypedDict):
     of: Id
     time_zone: str
     not_after: Clock
+    last_day: NotRequired[Date]
+
+
+class Ends2(TypedDict):
+    of: Id
+    time_zone: str
+    not_after: NotRequired[Clock]
+    last_day: Date
+
+
+type Ends = Ends1 | Ends2
 
 
 class OverBy(TypedDict):
