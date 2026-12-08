@@ -235,7 +235,8 @@
   "outranked": [
     {
       "fact": "boat-time",
-      "by": "boat-time-later"
+      "by": "boat-time-later",
+      "replaced_by": []
     }
   ]
 }

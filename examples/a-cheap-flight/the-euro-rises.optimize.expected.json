@@ -126,7 +126,8 @@
     "outranked": [
       {
         "fact": "euro-in-dollars",
-        "by": "euro-rises"
+        "by": "euro-rises",
+        "replaced_by": []
       }
     ]
   }

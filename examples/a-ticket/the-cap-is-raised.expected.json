@@ -189,6 +189,7 @@
     {
       "decision": "trip-cap",
       "by": "raise-the-cap",
+      "replaces": false,
       "why": null
     }
   ]

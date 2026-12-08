@@ -824,6 +824,7 @@ def undone(decision: str, by: str, why: str | None = None, **said: object) -> Tr
     return {
         "decision": decision,
         "by": by,
+        "replaces": False,
         "why": why,
         "lock": None,
         "cap": None,
@@ -2555,6 +2556,7 @@ def test_a_trip_with_a_lock_by_its_id_is_a_trip() -> None:
 UNDONE: dict[str, Any] = {
     "decision": "first-lock",
     "by": "no-first-lock",
+    "replaces": False,
     "why": "Sam comes too.",
     "lock": {"option": "night", "persons": ["alex"]},
     "cap": None,

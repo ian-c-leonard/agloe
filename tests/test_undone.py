@@ -482,7 +482,7 @@ def test_a_reason_is_written_as_json_writes_a_string() -> None:
     )
     assert json.loads(last.split(" Why: ", 1)[1]) == odd
     assert report.as_json(file, checked(file))["undone"] == [
-        {"decision": "lock-boat", "by": "no-lock-boat", "why": odd}
+        {"decision": "lock-boat", "by": "no-lock-boat", "replaces": False, "why": odd}
     ]
     # Letters of any alphabet are written as they are.
     assert said(a_morning(undoes("lock-boat", "Alex wird seekrank, voilà")))[-1].endswith(
@@ -526,8 +526,8 @@ def test_a_time_that_is_undone_names_its_zone_where_the_report_names_none() -> N
 def test_the_decisions_that_are_undone_as_json() -> None:
     file = a_morning(cap("money", "50.00 USD"), undoes("money-cap"), undoes("lock-boat", SEASICK))
     assert report.as_json(file, checked(file))["undone"] == [
-        {"decision": "money-cap", "by": "no-money-cap", "why": None},
-        {"decision": "lock-boat", "by": "no-lock-boat", "why": SEASICK},
+        {"decision": "money-cap", "by": "no-money-cap", "replaces": False, "why": None},
+        {"decision": "lock-boat", "by": "no-lock-boat", "replaces": False, "why": SEASICK},
     ]
 
 

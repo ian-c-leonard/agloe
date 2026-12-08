@@ -427,7 +427,9 @@ def test_the_report_lists_a_ranking_that_is_undone() -> None:
         report.as_text(file, checked(file))
     )
     as_json = report.as_json(file, checked(file))
-    assert as_json["undone"] == [{"decision": "sam-ranks", "by": "no-sam-ranks", "why": None}]
+    assert as_json["undone"] == [
+        {"decision": "sam-ranks", "by": "no-sam-ranks", "replaces": False, "why": None}
+    ]
     # A ranking that holds is no record of the COMPILER's report.
     said = report.as_text(ranked(ranks("sam", "food")), checked(ranked(ranks("sam", "food"))))
     assert "sam-ranks" not in said
@@ -516,6 +518,7 @@ def test_the_page_is_sent_each_ranking_that_is_undone() -> None:
     assert gone == {
         "decision": "sam-ranks",
         "by": "no-sam-ranks",
+        "replaces": False,
         "why": "Sam thought again.",
         "lock": None,
         "cap": None,

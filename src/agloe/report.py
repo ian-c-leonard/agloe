@@ -228,11 +228,19 @@ def as_json(file: File, report: Report) -> dict[str, object]:
         ]
     if file.outranked:
         # The FACTs that the report reads the FILE without, in the FILE's order.
-        out["outranked"] = [{"fact": each.fact.id, "by": each.by} for each in file.outranked]
+        out["outranked"] = [
+            {"fact": each.fact.id, "by": each.by, "replaced_by": list(each.replaced_by)}
+            for each in file.outranked
+        ]
     if file.undone:
         # The DECISIONs that the report reads the FILE without, in the order of those that undo.
         out["undone"] = [
-            {"decision": each.decision.id, "by": each.by.id, "why": each.by.why}
+            {
+                "decision": each.decision.id,
+                "by": each.by.id,
+                "replaces": each.by.replaces,
+                "why": each.by.why,
+            }
             for each in file.undone
         ]
     return out
@@ -1954,7 +1962,8 @@ def _outranked_in_words(file: File, clock: Clock) -> list[str]:
     the DECISIONs that are undone.
 
     Each has a line: when it was found out and what it said, then the FACT about the same thing
-    that holds, and when that was found out. A FILE with no such FACT gets nothing.
+    that holds, and when that was found out. For a FACT that others replace, those are each
+    FACT that replaces it. A FILE with no such FACT gets nothing.
 
     The times of such a FACT are no times of the report: the rest of the report is as it would
     be without it. So these lines have a clock of their own. It gives each time with its offset
@@ -1968,20 +1977,25 @@ def _outranked_in_words(file: File, clock: Clock) -> list[str]:
     found = {each.fact: own.moment(each.at) for each in file.found}
     for each in file.outranked:
         said = _record(file, own, each.fact.id)
-        lines.append(
-            f"  {each.fact.id}, found out at {found[each.fact.id]}: {said}."
-            f" {each.by}, found out at {found[each.by]}, outranks it."
-        )
+        # A FACT that replaces another outranks it, whatever each is about.
+        by = [f"{id}, found out at {found[id]}" for id in each.replaced_by or (each.by,)]
+        if not each.replaced_by:
+            does = f"{by[0]}, outranks it"
+        elif len(by) == 1:
+            does = f"{by[0]}, replaces it"
+        else:
+            does = f"{', '.join(by[:-1])}, and {by[-1]}, replace it"
+        lines.append(f"  {each.fact.id}, found out at {found[each.fact.id]}: {said}. {does}.")
     return lines
 
 
 def _undone_in_words(file: File, clock: Clock) -> list[str]:
     """The DECISIONs that are undone, after everything else in a report.
 
-    Each has a line: what it said, the DECISION that undoes it, and the reason where one is
-    stated. The reason is what a person wrote. It comes last, after "Why:", written as JSON
-    writes a string: in quotation marks, so that nothing in it reads as the report's own
-    words. A FILE with no such DECISION gets nothing.
+    Each has a line: what it said, the DECISION that undoes or replaces it, and the reason
+    where one is stated. The reason is what a person wrote. It comes last, after "Why:",
+    written as JSON writes a string: in quotation marks, so that nothing in it reads as the
+    report's own words. A FILE with no such DECISION gets nothing.
 
     The time of such a DECISION is no time of the report: the rest of the report is as it
     would be without it. So these lines have a clock of their own. It gives each time with
@@ -1997,7 +2011,8 @@ def _undone_in_words(file: File, clock: Clock) -> list[str]:
     for each in file.undone:
         said = _record(file, own, each.decision.id)
         why = "" if each.by.why is None else f" Why: {json.dumps(each.by.why, ensure_ascii=False)}"
-        lines.append(f"  {each.decision.id}: {said}. {each.by.id} undoes it.{why}")
+        does = "replaces" if each.by.replaces else "undoes"
+        lines.append(f"  {each.decision.id}: {said}. {each.by.id} {does} it.{why}")
     return lines
 
 

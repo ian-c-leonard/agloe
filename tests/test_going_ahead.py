@@ -149,6 +149,7 @@ def test_the_page_is_sent_each_decision_to_go_ahead_that_is_undone() -> None:
     assert [key for key, value in gone.items() if value is not None] == [
         "decision",
         "by",
+        "replaces",
         "going_ahead",
     ]
 

@@ -171,7 +171,7 @@ def test_the_view_adds_a_decision_that_undoes_another(tmp_path: Path) -> None:
         report = page.until("report")[-1]
         assert report["revision"] == 2
         assert report["json"]["undone"] == [
-            {"decision": "lock-visit", "by": "undo-lock-visit", "why": why}
+            {"decision": "lock-visit", "by": "undo-lock-visit", "replaces": False, "why": why}
         ]
         # The page shows state 2 now. A DECISION for state 1 is for a FILE that is no more.
         before = path.read_bytes()

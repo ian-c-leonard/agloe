@@ -156,12 +156,14 @@ _TRIP: _Shape = {
 # A LOCK that holds, by its id: its OPTION and the PERSONs that it names.
 _LOCK: _Shape = {"id": str, "option": str, "persons": list}
 _NOW: _Shape = {"record": str, "at": str}
-# A DECISION that is undone, with the one that undoes it and the reason, where one is stated.
+# A DECISION that is undone, with the one that undoes or replaces it and the reason, where one
+# is stated.
 # What it said is one of seven: a LOCK, a cap, a time at which the TRIP starts or ends, a
 # ranking, a choice between two plans, or going ahead without a PERSON's input.
 _UNDONE: _Shape = {
     "decision": str,
     "by": str,
+    "replaces": bool,
     "why": (str, _NONE),
     "lock": (dict, _NONE),
     "cap": (dict, _NONE),
@@ -1640,7 +1642,8 @@ def _now(file: File) -> Trip | None:
 def _undone(file: File) -> list[Trip]:
     """Each DECISION of the FILE that is undone: what it said, the one that undoes it, and why.
 
-    In the FILE's order of the DECISIONs that undo, as a report lists them. ``why`` is the
+    In the FILE's order of the DECISIONs that undo, as a report lists them. ``replaces`` says
+    that the one that undoes it is a DECISION of the same kind that replaces it. ``why`` is the
     reason, or None where none is stated. One of six says what the DECISION said. ``lock``:
     the OPTION and the PERSONs that a LOCK named, in the FILE's order of PERSONs. ``cap``: the
     BUDGET and the most that the TRIP was to spend from it. ``starts`` or ``ends``: the time at
@@ -1693,7 +1696,15 @@ def _undone(file: File) -> list[Trip]:
             # A time that nobody knows yet is no time of the TRIP either.
             moment = None if made.at is None else clock.moment(made.at)
             said["starts" if isinstance(made, TripStart) else "ends"] = moment
-        undone.append({"decision": made.id, "by": each.by.id, "why": each.by.why, **said})
+        undone.append(
+            {
+                "decision": made.id,
+                "by": each.by.id,
+                "replaces": each.by.replaces,
+                "why": each.by.why,
+                **said,
+            }
+        )
     return undone
 
 

@@ -125,6 +125,7 @@
     {
       "decision": "lock-skydeck",
       "by": "sam-skips-skydeck",
+      "replaces": false,
       "why": "The 10:00 am visit is sold out, so Sam skips it."
     }
   ]

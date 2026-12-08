@@ -157,6 +157,22 @@
         "text": { "$ref": "#/$defs/name" }
       }
     },
+    "replaced_decisions": {
+      "title": "ReplacedDecisions",
+      "description": "The DECISIONs of the same kind that this one replaces, each made no later than it: a LOCK for Alex and Sam in place of a LOCK for Alex alone. Each stays in the FILE, and the COMPILER reads the FILE as if it had never been made. This DECISION holds, and states why where it replaces a LOCK: `why` is the reason, in words, and only a DECISION that replaces or undoes another states one. A FILE undoes or replaces a DECISION at most once.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/id" }
+    },
+    "replaced_facts": {
+      "title": "ReplacedFacts",
+      "description": "The FACTs that this one replaces, whatever they are about, each found out no later than it: the lodge's email restates the offer on its page. Each stays in the FILE. This FACT outranks it, and the COMPILER reads the FILE as if it had never been stated. A COMPLETE set of rights that holds names no OFFER that another replaces.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/id" }
+    },
     "length": {
       "description": "A length of time in hours, minutes and seconds (ISO 8601), such as PT2H30M.",
       "type": "string",
@@ -864,7 +880,8 @@
         "option": { "$ref": "#/$defs/id" },
         "starts_at": { "description": "A time, or a length of time before or after the start or the end of another OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "fixed_end": {
@@ -878,7 +895,8 @@
         "option": { "$ref": "#/$defs/id" },
         "ends_at": { "description": "A time, or a length of time before or after the start or the end of another OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "free_start": {
@@ -892,7 +910,8 @@
         "option": { "$ref": "#/$defs/id" },
         "starts_any_time": { "const": true },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "start_in_a_window": {
@@ -910,7 +929,8 @@
           "items": { "$ref": "#/$defs/window" }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "window": {
@@ -936,7 +956,8 @@
         "option": { "$ref": "#/$defs/id" },
         "duration": { "$ref": "#/$defs/length" },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "controllable_duration": {
@@ -950,7 +971,8 @@
         "option": { "$ref": "#/$defs/id" },
         "controllable_duration": { "$ref": "#/$defs/range_with_an_end" },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "contingent_duration": {
@@ -964,7 +986,8 @@
         "option": { "$ref": "#/$defs/id" },
         "contingent_duration": { "$ref": "#/$defs/range" },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "way_duration": {
@@ -978,7 +1001,8 @@
         "way": { "$ref": "#/$defs/id" },
         "duration": { "$ref": "#/$defs/length" },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "way_contingent_duration": {
@@ -992,7 +1016,8 @@
         "way": { "$ref": "#/$defs/id" },
         "contingent_duration": { "$ref": "#/$defs/range" },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "access_cutoff": {
@@ -1006,7 +1031,8 @@
         "option": { "$ref": "#/$defs/id" },
         "arrive_before_start": { "$ref": "#/$defs/length" },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "start_known_from": {
@@ -1020,7 +1046,8 @@
         "option": { "$ref": "#/$defs/id" },
         "start_known_from": { "description": "A time, or a length of time before or after the start or the end of an OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "duration_known_from": {
@@ -1034,7 +1061,8 @@
         "option": { "$ref": "#/$defs/id" },
         "duration_known_from": { "description": "A time, or a length of time before or after the start or the end of an OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "cutoff_known_from": {
@@ -1048,7 +1076,8 @@
         "option": { "$ref": "#/$defs/id" },
         "cutoff_known_from": { "description": "A time, or a length of time before or after the start or the end of an OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "complete_set": {
@@ -1080,7 +1109,8 @@
           }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "satisfies": {
@@ -1108,7 +1138,8 @@
           }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "complete_for_a_want": {
@@ -1129,7 +1160,8 @@
           }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "needs_right": {
@@ -1143,7 +1175,8 @@
         "option": { "$ref": "#/$defs/id" },
         "needs_right": { "type": "boolean" },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "booking": {
@@ -1198,7 +1231,8 @@
           }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "term_for_cancelling": {
@@ -1333,7 +1367,8 @@
           }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "complete_rights": {
@@ -1360,7 +1395,8 @@
           }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "starts_from": {
@@ -1374,7 +1410,8 @@
         "person": { "$ref": "#/$defs/id" },
         "starts_from": { "$ref": "#/$defs/id" },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "has_capability": {
@@ -1392,7 +1429,8 @@
           "type": "boolean"
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "requires_capability": {
@@ -1418,7 +1456,8 @@
           }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "complete_for_a_capability": {
@@ -1437,7 +1476,8 @@
           "properties": { "requires": { "$ref": "#/$defs/id" } }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "object_starts_with": {
@@ -1451,7 +1491,8 @@
         "object": { "$ref": "#/$defs/id" },
         "starts_with": { "description": "The PERSON.", "$ref": "#/$defs/id" },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "object_starts_at": {
@@ -1465,7 +1506,8 @@
         "object": { "$ref": "#/$defs/id" },
         "starts_at": { "description": "The PLACE.", "$ref": "#/$defs/id" },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "requires_object": {
@@ -1491,7 +1533,8 @@
           }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "refuses_object": {
@@ -1517,7 +1560,8 @@
           }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "needs_right_for_object": {
@@ -1543,7 +1587,8 @@
           }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "complete_rights_for_an_object": {
@@ -1571,7 +1616,8 @@
           }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "time_now": {
@@ -1584,7 +1630,8 @@
         "id": { "$ref": "#/$defs/id" },
         "now": { "$ref": "#/$defs/time" },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "rate": {
@@ -1611,7 +1658,8 @@
           }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "complete_rights_needed_for_an_object": {
@@ -1630,7 +1678,8 @@
           "properties": { "needs_right_for": { "$ref": "#/$defs/id" } }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "with_object": {
@@ -1656,7 +1705,8 @@
           }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "complete_for_an_object": {
@@ -1675,7 +1725,8 @@
           "properties": { "requires_object": { "$ref": "#/$defs/id" } }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "complete_transfers": {
@@ -1694,7 +1745,8 @@
           "properties": { "transfers": { "$ref": "#/$defs/id" } }
         },
         "at": { "$ref": "#/$defs/time" },
-        "source": { "$ref": "#/$defs/source" }
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
       }
     },
     "trip_start": {
@@ -1707,7 +1759,9 @@
         "id": { "$ref": "#/$defs/id" },
         "trip_starts_at": { "description": "A time, or a length of time before or after the start or the end of an OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "by": { "$ref": "#/$defs/id" },
-        "at": { "$ref": "#/$defs/time" }
+        "at": { "$ref": "#/$defs/time" },
+        "replaces": { "$ref": "#/$defs/replaced_decisions" },
+        "why": { "$ref": "#/$defs/name" }
       }
     },
     "trip_end": {
@@ -1720,7 +1774,9 @@
         "id": { "$ref": "#/$defs/id" },
         "trip_ends_at": { "description": "A time, or a length of time before or after the start or the end of an OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
         "by": { "$ref": "#/$defs/id" },
-        "at": { "$ref": "#/$defs/time" }
+        "at": { "$ref": "#/$defs/time" },
+        "replaces": { "$ref": "#/$defs/replaced_decisions" },
+        "why": { "$ref": "#/$defs/name" }
       }
     },
     "cap": {
@@ -1734,7 +1790,9 @@
         "budget": { "$ref": "#/$defs/id" },
         "spend_at_most": { "$ref": "#/$defs/money" },
         "by": { "$ref": "#/$defs/id" },
-        "at": { "$ref": "#/$defs/time" }
+        "at": { "$ref": "#/$defs/time" },
+        "replaces": { "$ref": "#/$defs/replaced_decisions" },
+        "why": { "$ref": "#/$defs/name" }
       }
     },
     "undoing": {
@@ -1773,7 +1831,9 @@
           }
         },
         "by": { "$ref": "#/$defs/id" },
-        "at": { "$ref": "#/$defs/time" }
+        "at": { "$ref": "#/$defs/time" },
+        "replaces": { "$ref": "#/$defs/replaced_decisions" },
+        "why": { "$ref": "#/$defs/name" }
       }
     },
     "going_ahead": {
@@ -1787,6 +1847,8 @@
         "going_ahead_without": { "$ref": "#/$defs/id" },
         "by": { "$ref": "#/$defs/id" },
         "at": { "$ref": "#/$defs/time" },
+        "replaces": { "$ref": "#/$defs/replaced_decisions" },
+        "why": { "$ref": "#/$defs/name" },
         "unranked": {
           "type": "array",
           "minItems": 1,
@@ -1807,7 +1869,9 @@
         "chose": { "$ref": "#/$defs/plan_seen" },
         "over": { "$ref": "#/$defs/plan_seen" },
         "by": { "$ref": "#/$defs/id" },
-        "at": { "$ref": "#/$defs/time" }
+        "at": { "$ref": "#/$defs/time" },
+        "replaces": { "$ref": "#/$defs/replaced_decisions" },
+        "why": { "$ref": "#/$defs/name" }
       }
     },
     "plan_seen": {
@@ -1887,7 +1951,9 @@
           "items": { "$ref": "#/$defs/id" }
         },
         "by": { "$ref": "#/$defs/id" },
-        "at": { "$ref": "#/$defs/time" }
+        "at": { "$ref": "#/$defs/time" },
+        "replaces": { "$ref": "#/$defs/replaced_decisions" },
+        "why": { "$ref": "#/$defs/name" }
       }
     }
   }
