@@ -77,21 +77,32 @@ function holdsOf(want, name, place, called) {
     return after(asks.join(" "));
   }
   if (want.starts !== null) {
-    const { of, time_zone: zone, not_before: earliest, not_after: latest } = want.starts;
+    const { of, time_zone: zone, not_before: earliest, not_after: latest, first_day: firstDay, last_day: lastDay } = want.starts;
     const [from, until] = [earliest, latest].map((written) => (written === null ? null : ofTheClock(written)));
     // Where the latest time is earlier on the clock than the earliest, the times run past
     // midnight. The FILE writes both as 00:00 to 23:59, so they compare as text.
-    let outside = `before ${from} or after ${until}`;
-    if (from === null) outside = `after ${until}`;
-    else if (until === null) outside = `before ${from}`;
-    else if (latest < earliest) outside = `after ${until} and before ${from}`;
-    const none = `take part in no OPTION that SATISFIES ${called(of)} and starts ${outside}, by the clocks of ${zone}`;
+    const outside = [];
+    if (from === null && until !== null) outside.push(`after ${until}`);
+    else if (until === null && from !== null) outside.push(`before ${from}`);
+    else if (from !== null && latest < earliest) outside.push(`after ${until} and before ${from}`);
+    else if (from !== null) outside.push(`before ${from} or after ${until}`);
+    // The first and the last date on which such an OPTION can start, where it names them.
+    const [first, last] = [firstDay, lastDay].map((written) => (written === null ? null : dateName(written)));
+    if (first !== null && first === last) outside.push(`on another date than ${first}`);
+    else if (first !== null && last !== null) outside.push(`on a date before ${first} or after ${last}`);
+    else if (first !== null) outside.push(`on a date before ${first}`);
+    else if (last !== null) outside.push(`on a date after ${last}`);
+    const none = `take part in no OPTION that SATISFIES ${called(of)} and starts ${outside.join(", or ")}, by the clocks of ${zone}`;
     if (!want.musts.length) return `To ${none}: ${free}`;
     return after(`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${none}.`);
   }
   if (want.ends !== null) {
-    const { of, time_zone: zone, not_after: latest } = want.ends;
-    const none = `take part in no OPTION that SATISFIES ${called(of)} and runs past ${ofTheClock(latest)}, by the clocks of ${zone}`;
+    const { of, time_zone: zone, not_after: latest, last_day: lastDay } = want.ends;
+    // With the last date, the time is on that date, or the WANT asks for the end of it.
+    const day = lastDay === null || lastDay === undefined ? null : dateName(lastDay);
+    const time = latest === null ? null : ofTheClock(latest);
+    const by = day === null ? time : time === null ? `the end of ${day}` : `${time} on ${day}`;
+    const none = `take part in no OPTION that SATISFIES ${called(of)} and runs past ${by}, by the clocks of ${zone}`;
     if (!want.musts.length) return `To ${none}: ${free}`;
     return after(`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${none}.`);
   }

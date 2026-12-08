@@ -7190,6 +7190,13 @@ def _timings(
         ),
         *(bound for bound in (counted_from, trip_ends) if bound is not None),
         *(floor for _, floor in floors),
+        # The dates of a WANT about when an OPTION starts or is over hold it like a window.
+        *(
+            moment
+            for want in file.wants
+            if want.time_of_day is not None and want.musts
+            for moment in want.time_of_day.dated()
+        ),
     ]
 
     known_days: dict[tuple[str | None, int], int] = {}
@@ -7247,8 +7254,10 @@ def _timings(
         at or after the start of a piece at which the clocks show the WANT's time: the pieces
         are cut just after it, so that is the same for every start in the piece. So the latest
         start in the piece is that time less how long the OPTION takes, and a piece that this
-        leaves with no start is dropped. An OPTION that takes a day or more, or that has no
-        end, keeps to no such WANT, and has no piece.
+        leaves with no start is dropped. A WANT that names its last date gives the OPTION until
+        its time on that date, or the end of that date. An OPTION that has no end keeps to no
+        such WANT, and has no piece, and nor has one that takes a day or more, where such a
+        WANT names no date.
         """
         timed_gaps = [*all_gaps, *ties, *between]
         soonest_here = _earliest_starts(count, timed_gaps, fixed, earliest)
@@ -7533,6 +7542,11 @@ def _reach(
     starts counts, three for each that a WANT about when it is over counts, and three days
     more.
 
+    A WANT about when an OPTION starts that names a first or a last date holds that OPTION
+    within the times in ``held``, as a window does: ``held`` has the midnight a day before
+    its first date and the midnight two days after its last. So an OPTION that it counts
+    starts there in every timing that works, and is moved no more than a step held there.
+
     Only one thing can work further away and not within reach: an OPTION that several WANTs
     about the time of day count, where together they leave it a start only on dates on which
     the clocks change their offset. The rule for start times does not look for such a date.
@@ -7620,13 +7634,14 @@ def _over_in_time(
 
     ``lasts`` is how long the OPTION takes in the timing, or None where nobody knows. The
     pieces are cut just after each such time, so the time by which the OPTION is over is the
-    same for every start in a piece. A piece left with no start is dropped, and an OPTION
-    that takes a day or more, or that nobody knows the end of, has none.
+    same for every start in a piece. A piece left with no start is dropped. An OPTION that
+    nobody knows the end of has none, and so has one that takes a day or more, where such a
+    WANT names no date.
     """
     over = [want.time_of_day for want in wants if want.time_of_day and want.time_of_day.ends]
     if not over:
         return pieces
-    if lasts is None or lasts >= 86_400:
+    if lasts is None or any(lasts >= 86_400 and not timing.all_day() for timing in over):
         return []
     found: list[tuple[int, int]] = []
     for opens, closes in pieces:

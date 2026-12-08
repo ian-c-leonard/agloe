@@ -804,7 +804,7 @@
     },
     "starting": {
       "title": "Starting",
-      "description": "What a WANT about the time of day asks: each PERSON for whom it is a must takes part in no OPTION that SATISFIES the WANT `of` and starts outside these times of day, on the date on which it starts, by the clocks of `time_zone`: no earlier than `not_before` and no later than `not_after`. Where `not_after` is earlier on the clock than `not_before`, the times run past midnight: from 22:00 to 02:00 lets an OPTION start at 23:00 or at 01:00. Where the clocks skip such a time on a date, it is read with the offset that they had just before the skip, and where they show it twice, it is the first. That WANT is one of the FILE that an OPTION can deliver. Where the planners choose when such an OPTION starts, they choose a time within these. It is a must or at 0.",
+      "description": "What a WANT about the time of day asks: each PERSON for whom it is a must takes part in no OPTION that SATISFIES the WANT `of` and starts outside these times of day, on the date on which it starts, by the clocks of `time_zone`: no earlier than `not_before` and no later than `not_after`, or that starts on a date before `first_day` or after `last_day`, on those clocks. Where `not_after` is earlier on the clock than `not_before`, the times run past midnight: from 22:00 to 02:00 lets an OPTION start at 23:00 or at 01:00. \"Nara on Monday 5 April\" names that date as both the first and the last day. Where the clocks skip such a time on a date, it is read with the offset that they had just before the skip, and where they show it twice, it is the first. That WANT is one of the FILE that an OPTION can deliver. Where the planners choose when such an OPTION starts, they choose a time within these. It is a must or at 0.",
       "type": "object",
       "additionalProperties": false,
       "required": ["starts"],
@@ -814,7 +814,12 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["of", "time_zone"],
-          "anyOf": [{ "required": ["not_before"] }, { "required": ["not_after"] }],
+          "anyOf": [
+            { "required": ["not_before"] },
+            { "required": ["not_after"] },
+            { "required": ["first_day"] },
+            { "required": ["last_day"] }
+          ],
           "properties": {
             "of": { "$ref": "#/$defs/id" },
             "time_zone": {
@@ -823,14 +828,22 @@
               "minLength": 1
             },
             "not_before": { "$ref": "#/$defs/clock" },
-            "not_after": { "$ref": "#/$defs/clock" }
+            "not_after": { "$ref": "#/$defs/clock" },
+            "first_day": {
+              "description": "The first date on which such an OPTION can start, on the clocks of `time_zone`.",
+              "$ref": "#/$defs/date"
+            },
+            "last_day": {
+              "description": "The last date on which such an OPTION can start, on the clocks of `time_zone`. It is no earlier than the first day.",
+              "$ref": "#/$defs/date"
+            }
           }
         }
       }
     },
     "over_by": {
       "title": "Over by",
-      "description": "What a WANT about the time of day by which an OPTION is over asks: each PERSON for whom it is a must takes part in no OPTION that SATISFIES the WANT `of` and runs past `not_after`, by the clocks of `time_zone`. An OPTION runs past it where it is not over by the first time, at or after its start, at which the clocks show it, or where it takes a day or more, or nobody knows when it ends. A show from 20:00 to 21:30 keeps to 22:30, and one from 21:30 to 23:00 does not. One from 23:00 to 00:30 keeps to it too: it is over long before 22:30 comes again, so \"back by 11 pm\" also needs a WANT about when an OPTION starts. Where the clocks skip that time on a date, it is read with the offset that they had just before the skip, and where they show it twice, it is the first. That WANT is one of the FILE that an OPTION can deliver. Where the planners choose when such an OPTION starts, they choose a time from which it is over in time. It is a must or at 0.",
+      "description": "What a WANT about the time of day by which an OPTION is over asks: each PERSON for whom it is a must takes part in no OPTION that SATISFIES the WANT `of` and runs past `not_after`, by the clocks of `time_zone`. An OPTION runs past it where it is not over by the first time, at or after its start, at which the clocks show it, or where it takes a day or more, or nobody knows when it ends. A show from 20:00 to 21:30 keeps to 22:30, and one from 21:30 to 23:00 does not. One from 23:00 to 00:30 keeps to it too: it is over long before 22:30 comes again, so \"back by 11 pm\" also needs a WANT about when an OPTION starts. With `last_day`, the time is on that date: \"back by 11 pm on Friday\" is over by 23:00 on that Friday, whenever it starts and however long it takes, and \"back by Friday\", with no time, by the end of that Friday. An OPTION that nobody knows the end of runs past it. Where the clocks skip that time on a date, it is read with the offset that they had just before the skip, and where they show it twice, it is the first. That WANT is one of the FILE that an OPTION can deliver. Where the planners choose when such an OPTION starts, they choose a time from which it is over in time. It is a must or at 0.",
       "type": "object",
       "additionalProperties": false,
       "required": ["ends"],
@@ -839,15 +852,20 @@
           "title": "Ends",
           "type": "object",
           "additionalProperties": false,
-          "required": ["of", "time_zone", "not_after"],
+          "required": ["of", "time_zone"],
+          "anyOf": [{ "required": ["not_after"] }, { "required": ["last_day"] }],
           "properties": {
             "of": { "$ref": "#/$defs/id" },
             "time_zone": {
-              "description": "The time zone whose clocks give the time of day: a name from the time-zone database, such as America/Chicago.",
+              "description": "The time zone whose clocks give the time of day and the date: a name from the time-zone database, such as America/Chicago.",
               "type": "string",
               "minLength": 1
             },
-            "not_after": { "$ref": "#/$defs/clock" }
+            "not_after": { "$ref": "#/$defs/clock" },
+            "last_day": {
+              "description": "The last date on which such an OPTION can be over, on the clocks of `time_zone`: by `not_after` on that date, or by its end.",
+              "$ref": "#/$defs/date"
+            }
           }
         }
       }

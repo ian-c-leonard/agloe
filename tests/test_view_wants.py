@@ -402,15 +402,31 @@ def test_a_want_about_the_time_of_day_says_what_it_rules_out() -> None:
         "time_zone": "America/Chicago",
         "not_before": "19:00",
         "not_after": None,
+        "first_day": None,
+        "last_day": None,
     }
+    saturday, sunday = "2027-05-15", "2027-05-16"
     cases = [
-        ((None, "21:00"), "starts after 9:00 pm"),
-        (("19:00", "21:00"), "starts before 7:00 pm or after 9:00 pm"),
+        ((None, "21:00", None, None), "starts after 9:00 pm"),
+        (("19:00", "21:00", None, None), "starts before 7:00 pm or after 9:00 pm"),
         # Times that run past midnight.
-        (("22:00", "02:00"), "starts after 2:00 am and before 10:00 pm"),
+        (("22:00", "02:00", None, None), "starts after 2:00 am and before 10:00 pm"),
+        # Dates, with times or alone.
+        (
+            ("19:00", None, saturday, saturday),
+            "starts before 7:00 pm, or on another date than Saturday 15 May 2027",
+        ),
+        (
+            (None, None, saturday, sunday),
+            "starts on a date before Saturday 15 May 2027 or after Sunday 16 May 2027",
+        ),
+        ((None, None, saturday, None), "starts on a date before Saturday 15 May 2027"),
+        ((None, None, None, sunday), "starts on a date after Sunday 16 May 2027"),
     ]
-    for (earliest, latest), words in cases:
-        sent["wants"][1]["starts"].update({"not_before": earliest, "not_after": latest})
+    for (earliest, latest, first, last), words in cases:
+        sent["wants"][1]["starts"].update(
+            {"not_before": earliest, "not_after": latest, "first_day": first, "last_day": last}
+        )
         (shown,) = all_wants([sent])
         assert f"a restaurant dinner and {words}, by the clocks" in shown["wants"][1]["holds"]
 
@@ -430,7 +446,17 @@ def test_a_want_about_when_an_option_is_over_says_what_it_rules_out() -> None:
         "of": "show",
         "time_zone": "America/Chicago",
         "not_after": "22:30",
+        "last_day": None,
     }
+    # With a last date, the time is on that date, or the WANT asks for the end of it.
+    cases = [
+        ("22:30", "2027-05-16", "runs past 10:30 pm on Sunday 16 May 2027"),
+        (None, "2027-05-16", "runs past the end of Sunday 16 May 2027"),
+    ]
+    for latest, last, words in cases:
+        sent["wants"][1]["ends"].update({"not_after": latest, "last_day": last})
+        (shown,) = all_wants([sent])
+        assert f"an improv show and {words}, by the clocks" in shown["wants"][1]["holds"]
 
 
 def test_a_want_says_whether_its_options_are_all_that_satisfy_it() -> None:
