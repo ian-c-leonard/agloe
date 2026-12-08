@@ -412,7 +412,7 @@ def test_a_check_that_ends_without_a_report_has_stopped(does: str | None, tmp_pa
 
 
 EMPTY = (
-    '{"zone": "UTC", "persons": [], "places": [], "starts_from": [], '
+    '{"zone": "UTC", "zones_named": false, "persons": [], "places": [], "starts_from": [], '
     '"itinerary": true, "days": [], '
     '"until": null, "starts": null, "ends": null, "trip_not_known": [], "trip_moves": [], '
     '"steps": [], "wants": [], '
