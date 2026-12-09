@@ -872,8 +872,9 @@ class Duration:
 
         The planners choose a CONTROLLABLE duration, and a plan takes its shortest value: a
         shorter duration is never harder, except for whether the OPTION is over before a time
-        that a WANT states. So both are that value, and the checkers let an OPTION that such a
-        WANT might count take longer where the plan needs it. The world chooses in a
+        that a WANT states, and for whether a PERSON spends long enough in such OPTIONs. So both
+        are that value, and the checkers let an OPTION that such a WANT might count take longer
+        where the plan needs it. The world chooses in a
         CONTINGENT range, so a plan has to hold from its shortest value to its longest.
         """
         if self.controllable or self.longest is None:

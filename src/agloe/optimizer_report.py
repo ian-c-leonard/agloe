@@ -397,6 +397,7 @@ def _side_by_side(file: File, trip: Who, variants: Sequence[Supposed]) -> list[s
             found.keeps,
             found.spent,
             found.starts,
+            found.lengths,
         )
         lines += [f"  It comes first {sure}", *_placed(file, first)]
         money = report.money_by_currency(file, found.report)
@@ -502,6 +503,7 @@ def _fixed(file: File, fix: Fix) -> list[str]:
         first.keeps,
         first.spent,
         first.starts,
+        first.lengths,
     )
     return [
         f"  {changes} and {persons} affected. {touches}.",
@@ -766,6 +768,7 @@ def _supposed_as_json(file: File, trip: Who, supposed: Supposed) -> dict[str, ob
             found.keeps,
             found.spent,
             found.starts,
+            found.lengths,
         )
         money = report.money_totals(file, found.report)
         differs = [
@@ -801,6 +804,7 @@ def _repair_as_json(file: File, repair: Repair) -> dict[str, object]:
             first.keeps,
             first.spent,
             first.starts,
+            first.lengths,
         )
         fixes.append(
             {
@@ -822,10 +826,7 @@ def _rival_as_json(file: File, ranked: Ranked) -> dict[str, object]:
         raise ValueError("the plan shown first is first for sure")
     plan = _plan_as_json(file, ranked.rival.who)
     questions: list[dict[str, object]] = []
-    shown, rival = (
-        (ranked.who, ranked.keeps, ranked.spent, ranked.starts),
-        (ranked.rival.who, ranked.rival.keeps, ranked.rival.spent, ranked.rival.starts),
-    )
+    shown, rival = ranked.plan, ranked.rival.plan
     for person in ranked.rival.closer:
         differ, sides = _sides(file, shown, rival, person)
         # Each side is what a choice between the two plans records, as the FILE writes it.
@@ -1034,14 +1035,11 @@ def _questions(file: File, ranked: Ranked) -> list[tuple[str, str, str]]:
     wants = to_show(file.wants, "and")
     signs = {holder.person: holder.signs for holder in holders(file)}
     found: list[tuple[str, str, str]] = []
-    shown, rival = (
-        (ranked.who, ranked.keeps, ranked.spent, ranked.starts),
-        (ranked.rival.who, ranked.rival.keeps, ranked.rival.spent, ranked.rival.starts),
-    )
+    shown, rival = ranked.plan, ranked.rival.plan
     for person in ranked.rival.closer:
         differ, sides = _sides(file, shown, rival, person)
         said: list[str] = []
-        for (taken, gives), (*_, starts) in zip(sides, (shown, rival), strict=True):
+        for (taken, gives), (_, _, _, starts, _) in zip(sides, (shown, rival), strict=True):
             parts = [
                 f"{wants[want]}{' (disliked)' if signs[person][want] < 0 else ''} at"
                 f" {_degree(gives.get(want, 0))}"

@@ -74,8 +74,8 @@ def test_a_plan_keeps_each_like_and_dislike_that_it_can() -> None:
     # Alex and Jo share a room and Sam has the other, or Sam and Jo share and Alex has the
     # other. Alex sharing with Sam keeps less than the second.
     assert plans_that_work(night()) == [
-        (EVERYBODY, (WITH_JO, SAM_APART), (), ()),
-        (EVERYBODY, (SAM_APART, JO_APART), (), ()),
+        (EVERYBODY, (WITH_JO, SAM_APART), (), (), ()),
+        (EVERYBODY, (SAM_APART, JO_APART), (), (), ()),
     ]
 
 

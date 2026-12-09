@@ -613,7 +613,7 @@ def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
         optimizer.placed(file, *plan, behind=behind)
         for plan, behind in ranking.raising_the_lowest(first[0])
     )
-    (who, keeps, spends, starts), behind = first
+    (who, keeps, spends, starts, _), behind = first
     rival = ranking.first_rival(first[0], behind) if behind > 0 else None
     # The plan is one of the TRIP's, so its report is on the TRIP alone. Where it sets a
     # start, the TRIP still states the window: the plan's ITINERARY starts then.
@@ -741,6 +741,13 @@ class _Ranking:
     """
 
     def __init__(self, file: File) -> None:
+        if optimizer.lengths_counted(file):
+            # How long such an OPTION takes depends on the ITINERARY of each plan, which the
+            # model of a plan does not hold. The OPTIMIZER that tries every plan ranks them.
+            raise DoesNotFit(
+                "a WANT of this TRIP counts how long an OPTION takes where a plan can take it"
+                " longer than its shortest value"
+            )
         self.file = file
         self.world = _with_the_ways_that_can_start(file, reference.worst_case(file))
         self.holders = optimizer.holders(file)
@@ -1092,7 +1099,7 @@ class _Ranking:
         WANTs it keeps, what it spends in the scope of each WANT to spend less, and the starts
         it sets. It is kept among the plans that work."""
         kept = tuple(pair for pair in self.liked if pair in search.kept)
-        plan: optimizer.Plan = choice[0], kept, search.spent, search.started
+        plan: optimizer.Plan = choice[0], kept, search.spent, search.started, ()
         self.working[plan] = None
         self.accepted.setdefault(plan, (choice, self.file.ways, _ways(self.world)))
         return plan
@@ -1218,7 +1225,7 @@ class _Ranking:
         """Whether a plan that works holds something needless, as ``optimizer.needless`` says,
         or could keep one more like or dislike of a WANT about the whole ITINERARY, or spend
         less in the scope of a WANT to spend less."""
-        who, keeps, spends, starts = plan
+        who, keeps, spends, starts, _ = plan
         if not any(
             set(keeps) == set(kept) and spends == spent
             for kept, spent in self._frontier(who, starts)
@@ -1243,8 +1250,8 @@ class _Ranking:
                 continue
             options = set(optimizer.to_set(self.file, less))
             kept_starts = tuple((option, moment) for option, moment in starts if option in options)
-            if never_lower((less, self.liked, nothing, kept_starts)) and any(
-                never_lower((less, kept, spent, kept_starts))
+            if never_lower((less, self.liked, nothing, kept_starts, ())) and any(
+                never_lower((less, kept, spent, kept_starts, ()))
                 for kept, spent in self._frontier(less, kept_starts)
             ):
                 return True
@@ -1254,7 +1261,7 @@ class _Ranking:
         if starts:
             for other_starts in self._start_plans(who):
                 for kept, spent in self._frontier(who, other_starts):
-                    other = (who, kept, spent, other_starts)
+                    other = (who, kept, spent, other_starts, ())
                     if never_lower(other) and not self._never_lower(other, plan):
                         return True
         return False
@@ -1773,7 +1780,7 @@ class _Ranking:
         sets, as ``optimizer._AtTheirStarts`` says, and a plan with the same PERSONs in the
         same OPTIONs sets the starts of the rules, as ``optimizer.set_needlessly`` says. What
         each keeps and spends comes from the FILE, as in ``_needless``."""
-        who, _, _, starts = plan
+        who, _, _, starts, _ = plan
         asked = optimizer.holders(scoring)
         nothing = tuple(0 for _ in self.file.spending)
         smaller: dict[reference.Who, list[optimizer.Delivered]] = {}
@@ -2052,7 +2059,7 @@ class _Ranking:
         more, has no higher total and does not come first in plan order. It holds something
         needless, and is left out too."""
         model = search.model
-        for who, keeps, spent, starts in left_out:
+        for who, keeps, spent, starts, _ in left_out:
             same = self._same(search, who)
             same += [
                 keep if pair in keeps else keep.negated() for pair, keep in search.keep.items()
@@ -2332,7 +2339,7 @@ class _Ranking:
         It no longer holds one that keeps less, or spends more, than the plans with its PERSONs
         in its OPTIONs that hold nothing needless, once those are known: see ``_keep_the_most``.
         """
-        who, keeps, spent, starts = plan
+        who, keeps, spent, starts, _ = plan
         if (who, starts) not in self.frontiers:
             return True
         return any(
