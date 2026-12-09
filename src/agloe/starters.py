@@ -21,13 +21,20 @@ class Daily:
     until: str
 
 
-# The starter WANTs for each day, in the order they are printed. A bed each night ranks highest.
+# The starter WANTs for each day, in the order they are printed, with sleep each night after a
+# bed each night. A bed each night ranks highest.
 DAILY = (
     Daily("bed-each-night", "a bed each night", "15:00", "06:00"),
     Daily("breakfast-each-day", "breakfast each day", "06:00", "11:00"),
     Daily("lunch-each-day", "lunch each day", "11:00", "15:00"),
     Daily("dinner-each-day", "dinner each day", "17:00", "22:00"),
 )
+
+# The starter WANT for sleep: more time each night in what SATISFIES a bed each night is
+# better, over the same stretch of each day, where six hours are too little and eight fine. It
+# is printed after a bed each night.
+SLEEP = Daily("sleep-each-night", "sleep each night", "15:00", "06:00")
+SLEEP_TOO_LITTLE, SLEEP_FINE = "PT6H", "PT8H"
 
 
 @dataclass(frozen=True)
@@ -37,6 +44,18 @@ class EachDay:
 
     id: str
     daily: Daily
+    zone: str
+    holders: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Sleep:
+    """The starter WANT for sleep each night, fitted: its id in the FILE, the WANT for a bed
+    whose OPTIONs it counts the time in, the time zone of its clocks, and the PERSONs who like
+    it."""
+
+    id: str
+    bed: str
     zone: str
     holders: tuple[str, ...]
 
@@ -66,7 +85,7 @@ class Fitted:
     """The starter WANTs fitted to a TRIP, in the order they are printed, with the rankings
     that put a bed each night first. ``not_yet`` says, in words, what is left out and why."""
 
-    wants: tuple[EachDay | BackTo, ...]
+    wants: tuple[EachDay | Sleep | BackTo, ...]
     rankings: tuple[Ranked, ...]
     not_yet: tuple[str, ...]
 
@@ -87,24 +106,35 @@ def fit(file: File, zone: str) -> Fitted:
 
     had = {want.id for want in file.wants}
     persons = tuple(person.id for person in file.persons)
-    wants: list[EachDay | BackTo] = []
+    wants: list[EachDay | Sleep | BackTo] = []
     not_yet: list[str] = []
+    daily_names = _listed([DAILY[0].name, SLEEP.name, *(each.name for each in DAILY[1:])])
     if file.trip_start() is None or file.trip_end() is None:
         not_yet.append(
-            f"{_listed([each.name for each in DAILY])} count the days of the TRIP: they need a"
-            " DECISION about when the TRIP starts and one about when it ends"
+            f"{daily_names} count the days of the TRIP: they need a DECISION about when the TRIP"
+            " starts and one about when it ends"
         )
     elif file.trip_not_known() or file.trip_moves():
         not_yet.append(
-            f"{_listed([each.name for each in DAILY])} count the days of the TRIP: they need to"
-            " know when it starts and when it ends, and nobody knows that yet"
+            f"{daily_names} count the days of the TRIP: they need to know when it starts and"
+            " when it ends, and nobody knows that yet"
         )
     elif persons:
         for daily in DAILY:
             if daily.id in had:
                 not_yet.append(f"{daily.name}: the FILE already has a WANT {daily.id}")
+                given = daily.id
             else:
-                wants.append(EachDay(free(daily.id), daily, zone, persons))
+                given = free(daily.id)
+                wants.append(EachDay(given, daily, zone, persons))
+            if daily is not DAILY[0]:
+                continue
+            # Sleep counts the time in what SATISFIES the WANT for a bed: the one printed, or
+            # the one that the FILE has.
+            if SLEEP.id in had:
+                not_yet.append(f"{SLEEP.name}: the FILE already has a WANT {SLEEP.id}")
+            else:
+                wants.append(Sleep(free(SLEEP.id), given, zone, persons))
 
     # A PERSON who holds a WANT about where the TRIP ends already says where they end it.
     ending = {
@@ -148,11 +178,22 @@ def fit(file: File, zone: str) -> Fitted:
     return Fitted(tuple(wants), tuple(rankings), tuple(not_yet))
 
 
-def record(starter: EachDay | BackTo | Ranked) -> dict[str, object]:
+def record(starter: EachDay | Sleep | BackTo | Ranked) -> dict[str, object]:
     """A starter WANT or a ranking, as the FILE would hold it."""
     if isinstance(starter, Ranked):
         order = [list(rank) for rank in starter.order]
         return {"id": starter.id, "person": starter.person, "ranking": order}
+    if isinstance(starter, Sleep):
+        stretch = {"from": SLEEP.starts, "until": SLEEP.until, "time_zone": starter.zone}
+        lengths = {"fine": SLEEP_FINE, "too_little": SLEEP_TOO_LITTLE}
+        more = {"of": starter.bed, "duration": lengths, "each_day": stretch}
+        holders = [{"person": person, "degree": "like"} for person in starter.holders]
+        return {
+            "id": starter.id,
+            "name": SLEEP.name,
+            "itinerary": {"more": more},
+            "holders": holders,
+        }
     if isinstance(starter, EachDay):
         daily = starter.daily
         stretch = {"from": daily.starts, "until": daily.until, "time_zone": starter.zone}
@@ -183,6 +224,13 @@ def as_text(file: File, fitted: Fitted) -> str:
             asks = (
                 f"{daily.name}: each day from {_clock(daily.starts)} until {_clock(daily.until)}"
                 f" on the clocks of {want.zone}, a like for {who}"
+            )
+        elif isinstance(want, Sleep):
+            asks = (
+                f"{SLEEP.name}: to spend more time in OPTIONs that SATISFY {want.bed}, each day"
+                f" from {_clock(SLEEP.starts)} until {_clock(SLEEP.until)} on the clocks of"
+                f" {want.zone}, where {_hours(SLEEP_TOO_LITTLE)} is too little and"
+                f" {_hours(SLEEP_FINE)} is fine, a like for {who}"
             )
         else:
             asks = f"{want.name}: the TRIP ends at {places[want.place]}, a must for {who}"
@@ -217,6 +265,11 @@ def _clock(text: str) -> str:
     """A time of day, 15:00, as the report writes it: 3:00 pm."""
     hours, minutes = (int(part) for part in text.split(":"))
     return f"{hours % 12 or 12}:{minutes:02d} {'am' if hours < 12 else 'pm'}"
+
+
+def _hours(text: str) -> str:
+    """A length of whole hours, PT8H, as the report writes it: 8 h."""
+    return f"{int(text.removeprefix('PT').removesuffix('H'))} h"
 
 
 def _listed(names: list[str]) -> str:

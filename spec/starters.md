@@ -7,6 +7,7 @@ Every traveling PERSON starts with a few WANTs for basic needs ([foundation C8](
 | WANT | Its id | What it asks | For each holder |
 |---|---|---|---|
 | a bed each night | `bed-each-night` | each day, from 15:00 until 06:00 | a like |
+| sleep each night | `sleep-each-night` | more time in what SATISFIES a bed each night is better, each day from 15:00 until 06:00, where 6 hours are too little and 8 are fine | a like |
 | breakfast each day | `breakfast-each-day` | each day, from 06:00 until 11:00 | a like |
 | lunch each day | `lunch-each-day` | each day, from 11:00 until 15:00 | a like |
 | dinner each day | `dinner-each-day` | each day, from 17:00 until 22:00 | a like |
@@ -16,11 +17,11 @@ A bed each night ranks highest. The foundation also names rest and staying toget
 
 ## How the command fits them to a TRIP
 
-The holders of a bed each night and of each meal are the PERSONs of the FILE, in its order. Each of these WANTs is one for each day, with its stretch on the clocks of the time zone that the command is given: the clocks by which the PERSONs count their days, where they spend their nights. Where they spend nights far apart in time, the agent keeps one such WANT for each stretch of the trip, with the clocks of that stretch, and names its first and its last day. A WANT for each day needs a DECISION about when the TRIP starts and one about when it ends. Where the FILE lacks either, the command prints none of these WANTs, and says so.
+The holders of a bed each night, of sleep each night and of each meal are the PERSONs of the FILE, in its order. Each of these WANTs is one for each day, with its stretch on the clocks of the time zone that the command is given: the clocks by which the PERSONs count their days, where they spend their nights. Where they spend nights far apart in time, the agent keeps one such WANT for each stretch of the trip, with the clocks of that stretch, and names its first and its last day. Sleep each night is a preference for more time in the OPTIONs that SATISFY a bed each night, over the same stretch of each day: the WANT that the command prints, or the FILE's WANT with its id where the FILE has one. Six hours a night are too little and eight are fine: the agent asks each PERSON for their own. A WANT for each day needs a DECISION about when the TRIP starts and one about when it ends. Where the FILE lacks either, the command prints none of these WANTs, and says so.
 
 There is one WANT for getting back to each PLACE that a FACT says PERSONs start from, in the FILE's order of PLACEs. It ends the TRIP at that PLACE, and it is a must for each PERSON who starts there, in the FILE's order. Its name is "getting back to" and the PLACE's name. A PERSON who holds a WANT about where the TRIP ends, as a must or a like, already says where they end it, and the command leaves them out. For each PERSON whom it leaves out, and each whom no FACT starts anywhere, the command says so.
 
-For each PERSON who would hold a bed each night, the command prints a ranking with it first, and then the PERSON's ranking in the FILE as it is, so that the ranking in the FILE is replaced by it and keeps its id. A PERSON with no ranking gets one whose id is their own id and `-ranks`. The meals and getting back are left for the PERSON to rank.
+For each PERSON who would hold a bed each night, the command prints a ranking with it first, and then the PERSON's ranking in the FILE as it is, so that the ranking in the FILE is replaced by it and keeps its id. A PERSON with no ranking gets one whose id is their own id and `-ranks`. Sleep, the meals and getting back are left for the PERSON to rank.
 
 The command leaves out a starter WANT where the FILE already has a WANT with its id, and says so. Where another record has that id, the WANT takes the first id free of the id with `-2`, `-3` and so on after it, and so does a new ranking.
 
