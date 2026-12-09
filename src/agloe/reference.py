@@ -6580,26 +6580,29 @@ def routes(
     destination: no route goes that way.
     """
     places = [place.id for place in file.places]
-    complete = [fact for fact in file.facts if isinstance(fact, Complete)]
-    about: dict[tuple[str, str], frozenset[str]] = {}
-
-    def cover(origin: str, destination: str) -> frozenset[str]:
-        """The COMPLETE FACTs about travel between these two PLACEs, looked up once."""
-        if (origin, destination) not in about:
-            about[origin, destination] = frozenset(
-                fact.id for fact in complete if fact.covers(origin, destination)
-            )
-        return about[origin, destination]
+    unlisted, about, nothing = world.unlisted, file.complete_about, frozenset[str]()
 
     def joined(origin: str, destination: str) -> bool:
-        return world.unlisted is None or (origin, destination) in world.unlisted
+        return unlisted is None or (origin, destination) in unlisted
 
-    def stands_in(origin: str, destination: str, stretch: Route) -> bool:
-        """Whether one unlisted WAY between these PLACEs is never worse than this stretch."""
-        return joined(origin, destination) and any(
-            way is None and cover(origin, destination) <= cover(start, end)
-            for way, start, end in stretch
-        )
+    def stood_in(passed: tuple[str, ...], longer: Route) -> bool:
+        """Whether one unlisted WAY is never worse than a stretch of two or more WAYs at the
+        end of this route, which has passed these PLACEs before its last WAY. The stretches
+        are taken from the shortest to the longest, each with the COMPLETE FACTs about the
+        unlisted WAYs it takes."""
+        place = longer[-1][2]
+        covers: list[frozenset[str]] = []
+        if longer[-1][0] is None:
+            covers.append(about.get((passed[-1], place), nothing))
+        for first in range(len(longer) - 2, -1, -1):
+            way, start, end = longer[first]
+            if way is None:
+                covers.append(about.get((start, end), nothing))
+            if covers and (unlisted is None or (passed[first], place) in unlisted):
+                mine = about.get((passed[first], place), nothing)
+                if any(mine <= each for each in covers):
+                    return True
+        return False
 
     # Each PLACE with the WAYs a route can leave it by, in the FILE's order, and where each
     # one leads. A WAY with no limit to how long it takes can only be the last leg of a
@@ -6617,20 +6620,24 @@ def routes(
             if longest is not None:
                 straight.setdefault((origin, destination), []).append((shortest, longest))
 
-    def as_quick(origin: str, destination: str, stretch: Route) -> bool:
-        """Whether one listed WAY between these PLACEs is never slower than this stretch."""
-        if (origin, destination) not in straight:
-            return False
+    def as_quick(passed: tuple[str, ...], longer: Route) -> bool:
+        """Whether one listed WAY is never slower than a stretch of two or more WAYs at the end
+        of this route, which has passed these PLACEs before its last WAY. The stretches are
+        taken from the shortest to the longest, with how long each takes when all of its WAYs
+        run shortest, and when all run longest."""
+        place = longer[-1][2]
         least = most = 0
-        for way, _, _ in stretch:
+        for first in range(len(longer) - 1, -1, -1):
+            way = longer[first][0]
             shortest, longest = (world.unlisted_takes,) * 2 if way is None else world.takes[way]
             if longest is None:
-                return False
+                return False  # every longer stretch takes this WAY too
             least, most = least + shortest, most + longest
-        return any(
-            shortest <= least and longest <= most
-            for shortest, longest in straight[origin, destination]
-        )
+            if first == len(longer) - 1 or (passed[first], place) not in straight:
+                continue
+            if any(fast <= least and slow <= most for fast, slow in straight[passed[first], place]):
+                return True
+        return False
 
     # The PLACEs from which some WAYs of this world lead to the destination. Where an unlisted
     # WAY joins any two PLACEs, that is every PLACE.
@@ -6683,11 +6690,9 @@ def routes(
         if leads_there is not None and place not in leads_there:
             continue
         longer = (*legs, (way, passed[-1], place))
-        if any(stands_in(passed[first], place, longer[first:]) for first in range(len(legs))):
+        if stood_in(passed, longer):
             continue
-        if thin and any(
-            as_quick(passed[first], place, longer[first:]) for first in range(len(legs))
-        ):
+        if thin and as_quick(passed, longer):
             continue
         if place == there:
             found.append(longer)
