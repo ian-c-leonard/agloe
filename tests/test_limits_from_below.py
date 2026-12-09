@@ -51,6 +51,7 @@ def test_one_visit_that_fits_is_not_enough_where_the_set_is_complete() -> None:
         "art-length",
         "field-time",
         "field-length",
+        "adler-time",
         "every-museum",
         "two-museums",
     }

@@ -1,0 +1,24 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "morning-length",
+    "afternoon-length",
+    "every-beach-time",
+    "seven-hours"
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "beach",
+        "options": [
+          "morning",
+          "afternoon"
+        ],
+        "might": [],
+        "complete": "every-beach-time"
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
+}

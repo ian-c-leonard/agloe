@@ -148,8 +148,13 @@ const COSTS_AT_ANY_TIME = { cancelling: "What cancelling costs at any time:", ch
 /** The line over the starts that the planners choose and nobody has chosen yet, for this many of them. */
 const toChooseOver = (many) => `The planners choose when ${many > 1 ? "these start" : "this starts"}, and nobody has chosen yet. The plan shows ${many > 1 ? "each" : "it"} at the time that a fixed rule gives:`;
 
-/** The line over the lengths that the planners choose, for this many of them. */
-const chosenOver = (many) => `The planners choose ${many > 1 ? "these lengths" : "this length"}. The plan shows the shortest with which it works${many > 1 ? " for each" : ""}:`;
+/**
+ * The line over the lengths that the planners choose, for this many of them. Where a time that a
+ * PERSON is to spend at least might add up two or more OPTIONs of the plan, each is the shortest
+ * given the lengths before it in the FILE.
+ */
+const chosenOver = (many, addedUp) =>
+  `The planners choose ${many > 1 ? "these lengths" : "this length"}. The plan shows the shortest with which it works${many > 1 ? " for each" : ""}${addedUp ? ", given the lengths of the OPTIONs before it in the FILE" : ""}:`;
 
 /**
  * The line above the DECISIONs that are undone. It names the time zone where one of them is a
@@ -731,7 +736,7 @@ function before(all, report, trip) {
   // OPTION's step in the report as JSON, from its start to its end, and its name. The report
   // and the view name an OPTION alike.
   const chosen = chosenIn(report);
-  const overLengths = found.flatMap((line, at) => (line.text === chosenOver(chosen.length) ? [at] : []));
+  const overLengths = found.flatMap((line, at) => ([false, true].some((addedUp) => line.text === chosenOver(chosen.length, addedUp)) ? [at] : []));
   if (trip !== null && chosen.length && overLengths.length === 1) {
     const rows = [];
     for (let at = overLengths[0] + 1; at < found.length && found[at].text.startsWith("  "); at += 1) rows.push(found[at]);

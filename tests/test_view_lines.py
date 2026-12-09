@@ -1759,9 +1759,14 @@ LENGTHS = (
 )
 
 
+# Where a limit from below on the time spent might add up two or more OPTIONs of the plan.
+GIVEN = ", given the lengths of the OPTIONs before it in the FILE:"
+
+
 def chosen_lines(found: list[Line]) -> tuple[Line, list[Line]]:
     """The line over the lengths that the planners choose, and the lines under it."""
-    return lines_under(found, (ONE_LENGTH, LENGTHS))
+    added_up = tuple(heading.removesuffix(":") + GIVEN for heading in (ONE_LENGTH, LENGTHS))
+    return lines_under(found, (ONE_LENGTH, LENGTHS, *added_up))
 
 
 def lines_under(found: list[Line], headings: tuple[str, ...]) -> tuple[Line, list[Line]]:

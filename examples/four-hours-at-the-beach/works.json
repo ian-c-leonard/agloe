@@ -1,0 +1,34 @@
+{
+  "persons": [
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "shore", "name": "the beach" }
+  ],
+  "ways": [],
+  "options": [
+    { "id": "morning", "name": "The morning at the beach", "place": "shore" },
+    { "id": "afternoon", "name": "The afternoon at the beach", "place": "shore" }
+  ],
+  "wants": [
+    { "id": "beach", "name": "time at the beach", "holders": [{ "person": "sam", "degree": "like", "by": "sam", "at": "2027-05-01T09:00:00-05:00[America/Chicago]" }], "by": "sam", "at": "2027-05-01T09:00:00-05:00[America/Chicago]" },
+    { "id": "four-hours", "name": "four hours at the beach", "itinerary": { "at_least": { "duration": "PT4H", "of": "beach" } }, "holders": [{ "person": "sam", "degree": 10, "by": "sam", "at": "2027-05-01T09:01:00-05:00[America/Chicago]" }], "by": "sam", "at": "2027-05-01T09:01:00-05:00[America/Chicago]" }
+  ],
+  "facts": [
+    { "id": "morning-time", "option": "morning", "starts_at": "2027-05-15T09:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "morning-length", "option": "morning", "controllable_duration": { "shortest": "PT1H", "longest": "PT3H" }, "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "morning-is-the-beach", "option": "morning", "satisfies": { "want": "beach", "degree": 9 }, "at": "2027-05-06T09:02:00-05:00[America/Chicago]" },
+    { "id": "morning-entry", "option": "morning", "arrive_before_start": "PT0S", "at": "2027-05-06T09:03:00-05:00[America/Chicago]" },
+    { "id": "morning-is-free", "option": "morning", "needs_right": false, "at": "2027-05-06T09:04:00-05:00[America/Chicago]" },
+    { "id": "afternoon-time", "option": "afternoon", "starts_at": "2027-05-15T15:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:05:00-05:00[America/Chicago]" },
+    { "id": "afternoon-length", "option": "afternoon", "controllable_duration": { "shortest": "PT1H", "longest": "PT3H" }, "at": "2027-05-06T09:06:00-05:00[America/Chicago]" },
+    { "id": "afternoon-is-the-beach", "option": "afternoon", "satisfies": { "want": "beach", "degree": 9 }, "at": "2027-05-06T09:07:00-05:00[America/Chicago]" },
+    { "id": "afternoon-entry", "option": "afternoon", "arrive_before_start": "PT0S", "at": "2027-05-06T09:08:00-05:00[America/Chicago]" },
+    { "id": "afternoon-is-free", "option": "afternoon", "needs_right": false, "at": "2027-05-06T09:09:00-05:00[America/Chicago]" },
+    { "id": "every-beach-time", "complete": { "satisfies": "beach" }, "at": "2027-05-06T09:10:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-morning", "lock": "morning", "persons": ["sam"], "by": "sam", "at": "2027-05-07T00:05:00-05:00[America/Chicago]" },
+    { "id": "lock-afternoon", "lock": "afternoon", "persons": ["sam"], "by": "sam", "at": "2027-05-07T00:10:00-05:00[America/Chicago]" }
+  ]
+}

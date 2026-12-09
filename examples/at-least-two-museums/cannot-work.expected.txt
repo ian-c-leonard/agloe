@@ -5,6 +5,7 @@ These FACTs and WANTs rule out every plan by themselves. Take any one away and t
   art-length: Art Institute visit takes 2 h
   field-time: Field Museum visit starts at 11:00 am on Saturday 15 May 2027
   field-length: Field Museum visit takes 2 h
+  adler-time: Adler Planetarium visit starts at 11:30 am on Saturday 15 May 2027
   every-museum: the FILE states every OPTION that SATISFIES a museum visit: Art Institute visit, Field Museum visit and Adler Planetarium visit
   two-museums: at least two museum visits is a must for Sam: to take part in at least 2 OPTIONs that SATISFY a museum visit
 

@@ -439,9 +439,19 @@ class Limiting(TypedDict):
     at_most: Limit
 
 
-class LimitFromBelow(TypedDict):
+class LimitFromBelow1(TypedDict):
     times: int
+    duration: NotRequired[Length]
     of: Id
+
+
+class LimitFromBelow2(TypedDict):
+    times: NotRequired[int]
+    duration: Length
+    of: Id
+
+
+type LimitFromBelow = LimitFromBelow1 | LimitFromBelow2
 
 
 class LimitingFromBelow(TypedDict):

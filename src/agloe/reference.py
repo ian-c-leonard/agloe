@@ -63,6 +63,7 @@ from agloe.file import (
     day_of,
     on_its_date,
 )
+from agloe.whole_numbers import Linear, least
 
 _MOST_PLANS_TO_CHECK = 4096  # ``needless`` checks every plan with something taken out
 
@@ -762,9 +763,8 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
     """
     file = remaining.file
     best = best_case(file)
-    wants = {want.id: want for want in file.wants}
     unsaid = remaining.reopened()
-    reopened = [pair for pair in unsaid if wants[pair[1]].musts]
+    reopened = [pair for pair in unsaid if file.needed_by(pair[1])]
 
     def can_be_passed(want: str) -> bool:
         """Whether a limit on this WANT allows fewer OPTIONs than could SATISFY it, or less
@@ -803,7 +803,7 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
         might_satisfy=best.might_satisfy | helps,
         does={**best.does, **remaining.might_do_anything()},
     )
-    return world, either
+    return _stretched(file, world, reopened), either
 
 
 def best_cases(remaining: Remaining) -> Iterator[World]:
@@ -969,18 +969,67 @@ def with_this_long(file: File, unknown: Unknown, seconds: int) -> World:
 
 
 def asks_long_enough(file: File, option: str) -> bool:
-    """Whether a WANT that is a must asks that this OPTION is not over before a time, where it
-    might SATISFY the WANT that it names. Then a longer length can work where a shorter one
-    does not, so the most that an unknown length can be says nothing."""
+    """Whether a WANT that is a must asks that this OPTION is not over before a time, or that a
+    PERSON spends at least so long in such OPTIONs, where it might SATISFY the WANT that it
+    names. Then a longer length can work where a shorter one does not, so the most that an
+    unknown length can be says nothing."""
     world = best_case(file)
-    return any(
-        (option, want.time_of_day.of) in world.might_satisfy
-        for want in file.wants
-        if want.musts
-        and want.time_of_day is not None
-        and want.time_of_day.ends
-        and want.time_of_day.has_an_end_from()
-    )
+    return any((option, of) in world.might_satisfy for of in _asks_for_length(file))
+
+
+def _asks_for_length(file: File) -> list[str]:
+    """The WANTs whose OPTIONs can do better by taking longer: each that a WANT that is a must
+    names where it asks that such an OPTION is not over before a time, or that a PERSON
+    spends at least so long in such OPTIONs."""
+    return [
+        *(
+            want.time_of_day.of
+            for want in file.wants
+            if want.musts
+            and want.time_of_day is not None
+            and want.time_of_day.ends
+            and want.time_of_day.has_an_end_from()
+        ),
+        *(
+            want.at_least.of
+            for want in file.wants
+            if want.musts and want.at_least is not None and want.at_least.seconds is not None
+        ),
+    ]
+
+
+def _stretch(
+    file: File, option: str, *, known: bool, longest: bool
+) -> tuple[int, int | None] | None:
+    """The lengths that a plan could choose for an OPTION, where it can do better with the
+    OPTION taking longer than its shortest, as ``Terms.stretch`` says.
+
+    A CONTROLLABLE duration runs from its shortest to its longest. A CONTINGENT range that is
+    not taken at its longest runs from the length relied on to its longest. An unknown duration
+    that turns out well can be any length: ``known`` says whether it does.
+    """
+    duration = file.duration_given(option)
+    if duration is None:
+        return (0, None) if known else None
+    if duration.controllable:
+        return (duration.shortest, duration.longest)
+    least = duration.in_a_plan()[0]
+    if not longest and duration.longest is not None and least < duration.longest:
+        return (least, duration.longest)
+    return None
+
+
+def _stretched(file: File, world: World, pairs: Iterable[tuple[str, str]]) -> World:
+    """The same best case, where an OPTION of these pairs, each an OPTION and a WANT that might
+    SATISFY it, can take longer as ``_world`` lets one that a FACT says might."""
+    reaching = set(_asks_for_length(file))
+    terms = dict(world.terms)
+    for option, want in pairs:
+        if want in reaching and terms[option].stretch is None:
+            stretch = _stretch(file, option, known=True, longest=False)
+            if stretch is not None:
+                terms[option] = replace(terms[option], stretch=stretch)
+    return replace(world, terms=terms)
 
 
 def at_each_length(file: File, unknown: Unknown) -> Callable[[int], World]:
@@ -1054,22 +1103,18 @@ def _world(
             loose = start.moving() and well(Unknown("start", option.id))
         else:
             fixed, free = None, well(Unknown("start", option.id))
-        stretch = None
+        known = well(Unknown("duration", option.id))
+        stretch = _stretch(file, option.id, known=known, longest=longest)
         if duration is not None:
             least, most = duration.in_a_plan()
             least = most if longest else least
             if duration.controllable:
                 chosen = (duration.shortest, duration.longest)
-                stretch = chosen
-            elif not longest and duration.longest is not None and least < duration.longest:
-                stretch = (least, duration.longest)
             elif longest and duration.shortest < least:
                 shortest_of[option.id] = duration.shortest
         else:
-            most = value(Unknown("duration", option.id))
+            most = 0 if known else None
             least = most or 0
-            if most is not None:
-                stretch = (0, None)
         margin = cutoff.margin if cutoff is not None else value(Unknown("cutoff", option.id))
         tied = None if option.id in file.unavailable else ties.get(option.id)
         terms[option.id] = Terms(fixed, free, least, most, margin, windows, chosen, tied, loose)
@@ -1338,16 +1383,9 @@ def _world(
         elif lies_at is not None:
             begins[thing.id] = Where(place=lies_at.place)
     # A plan can do better with an OPTION taking longer only where a WANT that is a must asks
-    # that it is not over before a time. Elsewhere a longer OPTION only ends later, and the
-    # shortest value is the best one.
-    reaching = [
-        want.time_of_day.of
-        for want in file.wants
-        if want.musts
-        and want.time_of_day is not None
-        and want.time_of_day.ends
-        and want.time_of_day.has_an_end_from()
-    ]
+    # that it is not over before a time, or that a PERSON spends at least so long in such
+    # OPTIONs. Elsewhere a longer OPTION only ends later, and the shortest value is the best one.
+    reaching = _asks_for_length(file)
     for option, stretch in stretchable.items():
         if any((option, of) in might_satisfy for of in reaching):
             terms[option] = replace(terms[option], stretch=stretch)
@@ -1592,7 +1630,7 @@ def _each_alone(
         *_locks(file, itinerary),
         *_starts(world, itinerary),
         *_durations(world, itinerary),
-        *_musts(file, world, taking_part),
+        *_musts(file, world, taking_part, starts, ends),
         *_limits(file, world, taking_part, starts, ends),
         *_times_of_day(file, world, taking_part, starts, ends),
         *_must_nots(file, world, taking_part),
@@ -3795,12 +3833,20 @@ def _locks(file: File, itinerary: Itinerary) -> list[Broken]:
     ]
 
 
-def _musts(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]]) -> list[Broken]:
+def _musts(
+    file: File,
+    world: World,
+    taking_part: Mapping[str, tuple[str, ...]],
+    starts: Mapping[str, int] | None = None,
+    ends: Mapping[str, int | None] | None = None,
+) -> list[Broken]:
     """Every must is met: the PERSON takes part in an OPTION that SATISFIES the WANT.
 
     ``taking_part`` names the PERSONs in each OPTION that happens. Where the world has another
     OPTION for the WANT and the PERSON, the must is met without a step: that OPTION is outside
-    the FILE, and the PERSON can take part in it whatever else they do.
+    the FILE, and the PERSON can take part in it whatever else they do. ``starts`` and
+    ``ends`` time those OPTIONs for a limit from below on the time spent, as ``_limits`` says.
+    Without them, such a limit counts the most that each OPTION can take in a plan.
     """
     out: list[Broken] = []
     for want in file.wants:
@@ -3808,7 +3854,7 @@ def _musts(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]])
             short = [
                 person
                 for person in want.musts
-                if not at_least_met(file, world, want.at_least, person, taking_part)
+                if not at_least_met(file, world, want.at_least, person, taking_part, starts, ends)
             ]
             if short:
                 who = _in_file_order_of_persons(file, short)
@@ -3836,19 +3882,52 @@ def at_least_met(
     at_least: AtLeast,
     person: str,
     taking_part: Mapping[str, tuple[str, ...]],
+    starts: Mapping[str, int] | None = None,
+    ends: Mapping[str, int | None] | None = None,
 ) -> bool:
     """Whether a PERSON takes part in at least so many OPTIONs that SATISFY the WANT that a
     limit from below names, as a must counts them: each OPTION that SATISFIES it in this
-    world, once, or whether ``found_elsewhere`` makes up what they lack."""
-    taken = sum(
-        1
+    world, once, or whether ``found_elsewhere`` makes up what they lack.
+
+    For a limit on the time spent, each such OPTION counts the time from its start to its end
+    in ``starts`` and ``ends``, and nothing where nobody knows its end. Where ``Terms`` gives
+    the soonest it can end, it counts that length: the world may choose it. Without them, it counts
+    the most it can take in a plan: its longest value where the plan relies on its length,
+    which has no limit where it has none, and otherwise how long it takes in this world.
+    """
+    counted = [
+        option
         for option, persons in taking_part.items()
         if person in persons and (option, at_least.of) in world.satisfies
+    ]
+    if at_least.seconds is None:
+        enough = at_least.times is not None and len(counted) >= at_least.times
+        return enough or found_elsewhere(file, world, at_least, person)
+    spent = 0
+    for option in counted:
+        if starts is None or ends is None:
+            stretch = world.terms[option].stretch
+            most = lasts_in(world, option) if stretch is None else stretch[1]
+            if most is None and stretch is not None:
+                return True  # it can take as long as the PERSON lacks
+            spent += most or 0
+        elif (soonest := world.terms[option].ends_soonest) is not None:
+            spent += soonest  # where the world chooses, the shortest is the worst case
+        elif (end := ends.get(option)) is not None:
+            spent += end - starts[option]
+    if spent >= at_least.seconds:
+        return True
+    listed = sum(
+        1
+        for option, persons in taking_part.items()
+        if person in persons and (option, at_least.of) in world.might_satisfy
     )
-    return taken >= at_least.times or found_elsewhere(file, world, at_least, person)
+    return found_elsewhere(file, world, at_least, person, listed)
 
 
-def found_elsewhere(file: File, world: World, at_least: AtLeast, person: str) -> bool:
+def found_elsewhere(
+    file: File, world: World, at_least: AtLeast, person: str, listed: int = 0
+) -> bool:
     """Whether OPTIONs outside the FILE make up whatever a PERSON lacks of a limit from below.
 
     That is so where the world has another OPTION for the WANT that the limit names and the
@@ -3856,16 +3935,29 @@ def found_elsewhere(file: File, world: World, at_least: AtLeast, person: str) ->
     cannot take them past a limit on the times of that WANT for the whole TRIP which is a must
     for them. A limit for each day, or on the time spent, asks nothing of them: they can be on
     any day, and in the best case they take no time.
+
+    For a limit from below on the time spent, one such OPTION takes as long as the PERSON
+    lacks. So they spend that limit in all, which no limit on the time spent on that WANT for
+    the whole TRIP that is a must for them can be below, and the OPTION is one more than the
+    ``listed`` OPTIONs that such a limit on the times counts for them, so they cannot already
+    take part in as many as it allows.
     """
     if (at_least.of, person) not in world.another_option:
         return False
-    return all(
-        at_least.times <= limit.at_most.most
+    limits = [
+        limit.at_most
         for limit in file.limits_on(at_least.of)
-        if limit.at_most is not None
-        and person in limit.musts
-        and limit.at_most.seconds is None
-        and not limit.at_most.each_day
+        if limit.at_most is not None and person in limit.musts and not limit.at_most.each_day
+    ]
+    if at_least.seconds is not None:
+        return all(
+            listed + 1 <= limit.most if limit.seconds is None else at_least.seconds <= limit.seconds
+            for limit in limits
+        )
+    return all(
+        at_least.times is not None and at_least.times <= limit.most
+        for limit in limits
+        if limit.seconds is None
     )
 
 
@@ -4095,13 +4187,17 @@ _LAST_SECOND = 253_402_300_799
 
 def _only_over_a_day(file: File, world: World, itinerary: Itinerary) -> bool:
     """Whether this ITINERARY puts a PERSON over a limit for each day, or starts an OPTION
-    outside the times of a WANT about the time of day, or runs one past its time, and breaks
-    no other CONSTRAINT.
+    outside the times of a WANT about the time of day, or runs one past its time, or leaves a
+    PERSON short of a limit from below on the time spent, and breaks no other CONSTRAINT.
+    Timing the ITINERARY again, with the days, the times of day and the lengths that the
+    planners choose, can mend those.
     """
     each_day = {
         want.id
         for want in file.wants
-        if (want.at_most is not None and want.at_most.each_day) or want.time_of_day is not None
+        if (want.at_most is not None and want.at_most.each_day)
+        or want.time_of_day is not None
+        or (want.at_least is not None and want.at_least.seconds is not None)
     }
     found = broken_as_listed(file, world, itinerary)
     return bool(found) and all(
@@ -7301,11 +7397,88 @@ def _timings(
     # most that it can take, the WANTs that ask that, and the WANTs that ask that it is over
     # by a time. Where one of those names no date, the OPTION takes less than a day.
     stretched: dict[int, tuple[int, int | None, list[TimeOfDay], list[TimeOfDay]]] = {}
-    for index, limits in daily.items():
+    # A limit from below on the time spent, for each PERSON for whom it is a must and who
+    # takes part in an OPTION that it counts, where nothing outside the FILE makes up what
+    # they lack: the OPTIONs of the plan that it counts, and the time they spend in all.
+    from_below = [
+        (counted, want.at_least.seconds)
+        for want in file.wants
+        if want.at_least is not None and want.at_least.seconds is not None
+        for person in want.musts
+        for counted in [
+            [
+                index
+                for index in nodes
+                if index < listed
+                and person in who[index]
+                and (file.options[index].id, want.at_least.of) in world.satisfies
+            ]
+        ]
+        if counted
+        and not found_elsewhere(
+            file,
+            world,
+            want.at_least,
+            person,
+            sum(
+                person in who[index]
+                and (file.options[index].id, want.at_least.of) in world.might_satisfy
+                for index in range(listed)
+            ),
+        )
+    ]
+    counted_from_below = {index for counted, _ in from_below for index in counted}
+
+    def spent_in(index: int) -> int:
+        """The time that an OPTION of the plan whose length it does not choose adds to a limit
+        from below on the time spent: the soonest it can end where the world chooses."""
+        terms = world.terms[file.options[index].id]
+        if terms.ends_soonest is not None:
+            return terms.ends_soonest
+        return lasts_in(world, file.options[index].id) or 0
+
+    def at_most_sums(at: Mapping[int, int]) -> list[tuple[list[int], int]]:
+        """Each limit on the time spent that is a must for somebody who takes part in an
+        OPTION of the plan whose length it relies on: those OPTIONs, and the time that the
+        others it counts leave them, on each day for a limit for each day. ``at`` gives a
+        time in the piece of each OPTION that such a limit counts, and so its day."""
+        found: list[tuple[list[int], int]] = []
+        for want in file.wants:
+            limit = want.at_most
+            if limit is None or limit.seconds is None:
+                continue
+            for person in want.musts:
+                days: dict[int | None, list[int]] = {}
+                for index in nodes:
+                    option = file.options[index].id if index < listed else None
+                    if option is None or person not in who[index]:
+                        continue
+                    if (option, limit.of) not in world.might_satisfy:
+                        continue
+                    day = None
+                    if limit.each_day:
+                        moment = at.get(index, fixed.get(index))
+                        if moment is None:
+                            continue  # on no day yet
+                        day = day_in(limit.zone, moment)
+                    days.setdefault(day, []).append(index)
+                for members in days.values():
+                    here = [index for index in members if index in stretched]
+                    if here:
+                        others = (
+                            limit.counts(lasts_in(world, file.options[index].id))
+                            for index in members
+                            if index not in stretched
+                        )
+                        found.append((here, limit.seconds - sum(others)))
+        return found
+
+    for index in sorted({*daily, *counted_from_below}):
         stretch = world.terms[file.options[index].id].stretch
+        limits = daily.get(index, [])
         timings = [want.time_of_day for want in limits if want.time_of_day is not None]
         reaching = [timing for timing in timings if timing.ends and timing.has_an_end_from()]
-        if stretch is None or not reaching:
+        if stretch is None or not (reaching or index in counted_from_below):
             continue
         shortest, most = stretch
         by = [timing for timing in timings if timing.ends and timing.has_an_end_by()]
@@ -7342,17 +7515,52 @@ def _timings(
         of them can be shorter: no timing has a later start. They are the shortest with which
         the plan can work, each by itself and all at once, so the FILE's order of the OPTIONs
         makes no difference to them.
+
+        A limit from below on the time spent, in ``from_below``, adds lengths up. Where those
+        that it counts fall short at their shortest, no lengths are the shortest each by
+        itself, and ``_whole_lengths`` finds them one after another in the FILE's order.
         """
         last = _latest_starts(count, timed, fixed, latest)
         lengths: dict[int, int] = {}
-        for node, (shortest, most, reaching, by) in stretched.items():
-            reach = max(timing.from_(at[node]) for timing in reaching)
-            length = shortest if node not in last else max(shortest, reach - last[node])
-            if most is not None and length > most:
+        reaches = {
+            node: max(timing.from_(at[node]) for timing in reaching)
+            for node, (_, _, reaching, _) in stretched.items()
+            if reaching
+        }
+        ends_by = {
+            node: [*over.get(node, ()), *(timing.by(at[node]) for timing in by)]
+            for node, (_, _, _, by) in stretched.items()
+        }
+        sums = [
+            (here, seconds - sum(spent_in(index) for index in counted if index not in stretched))
+            for counted, seconds in from_below
+            for here in [[index for index in counted if index in stretched]]
+        ]
+        if any(need > sum(stretched[node][0] for node in here) for here, need in sums):
+            found = _whole_lengths(
+                (timed, fixed, earliest, latest),
+                stretched,
+                (reaches, ends_by, after_end),
+                sums,
+                at_most_sums(at),
+            )
+            if found is None:
                 return None
-            lengths[node] = length
-            earliest[node] = max(reach - length, earliest.get(node, reach - length))
-            for moment in [*over.get(node, ()), *(timing.by(at[node]) for timing in by)]:
+            lengths.update(found)
+        for node, (shortest, most, _, _) in stretched.items():
+            reach = reaches.get(node)
+            if node not in lengths:
+                start = last.get(node)
+                length = shortest
+                if reach is not None and start is not None:
+                    length = max(shortest, reach - start)
+                if most is not None and length > most:
+                    return None
+                lengths[node] = length
+            length = lengths[node]
+            if reach is not None:
+                earliest[node] = max(reach - length, earliest.get(node, reach - length))
+            for moment in ends_by[node]:
                 latest[node] = min(moment - length, latest.get(node, moment - length))
         timed += [(node, after, lengths[node] + more) for node, after, more in after_end]
         return lengths
@@ -7865,6 +8073,78 @@ def clock_cuts(clocks: tuple[tuple[str, int, int], ...], low: int, high: int) ->
             if low < cut <= high:
                 found.add(cut)
     return sorted(found)
+
+
+type _Name = tuple[str, int]  # a start or a length of one step, for ``_whole_lengths``
+
+
+def _whole_lengths(
+    timing: tuple[
+        Sequence[tuple[int, int, int]], Mapping[int, int], Mapping[int, int], Mapping[int, int]
+    ],
+    stretched: Mapping[int, tuple[int, int | None, list[TimeOfDay], list[TimeOfDay]]],
+    ends: tuple[Mapping[int, int], Mapping[int, list[int]], Sequence[tuple[int, int, int]]],
+    from_below: Sequence[tuple[list[int], int]],
+    at_most: Sequence[tuple[list[int], int]],
+) -> dict[int, int] | None:
+    """How long each OPTION of ``stretched`` takes where a limit from below on the time spent
+    adds up the lengths of several: the shortest with which the plan can work, one OPTION after
+    another in the FILE's order. None where no lengths work.
+
+    ``timing`` holds the gaps between starts, the fixed starts and the earliest and latest
+    starts. ``ends`` holds the time before which each OPTION is not over, the times by which it
+    is over, and the gaps that count from its end, each with what it adds to the end.
+    ``from_below`` holds the OPTIONs that each such limit counts, with the time they spend in
+    all, and ``at_most`` the OPTIONs that each limit on the time spent counts, with the most
+    they spend. All of these are linear in the starts and the lengths, and both are whole
+    seconds. Where several lengths add up, the shortest paths between starts no longer answer
+    that, so the exact method for whole numbers in ``agloe.whole_numbers`` does: the least
+    length of the first OPTION with which some starts and lengths meet every statement, then,
+    with that length, the least of the next, and so on.
+    """
+    gaps, fixed, earliest, latest = timing
+    reaches, ends_by, after_end = ends
+
+    def linear(terms: Iterable[tuple[_Name, int]], constant: int) -> Linear[_Name]:
+        coefficients: dict[_Name, int] = {}
+        for name, each in terms:
+            coefficients[name] = coefficients.get(name, 0) + each
+        return coefficients, constant
+
+    def start(node: int) -> _Name:
+        return ("start", node)
+
+    def length(node: int) -> _Name:
+        return ("length", node)
+
+    statements = [
+        *(linear([(start(after), 1), (start(before), -1)], -gap) for before, after, gap in gaps),
+        *(linear([(start(node), 1)], -moment) for node, moment in earliest.items()),
+        *(linear([(start(node), -1)], moment) for node, moment in latest.items()),
+        *(
+            linear([(start(after), 1), (start(node), -1), (length(node), -1)], -more)
+            for node, after, more in after_end
+        ),
+        *(linear([(length(node), 1) for node in here], -need) for here, need in from_below),
+        *(linear([(length(node), -1) for node in here], room) for here, room in at_most),
+    ]
+    for node, (shortest, most, _, _) in stretched.items():
+        statements.append(linear([(length(node), 1)], -shortest))
+        if most is not None:
+            statements.append(linear([(length(node), -1)], most))
+        if node in reaches:
+            statements.append(linear([(start(node), 1), (length(node), 1)], -reaches[node]))
+        for moment in ends_by[node]:
+            statements.append(linear([(start(node), -1), (length(node), -1)], moment))
+    equal = [linear([(start(node), 1)], -moment) for node, moment in fixed.items()]
+    lengths: dict[int, int] = {}
+    for node in sorted(stretched):
+        found = least(length(node), statements, equal, floor=stretched[node][0])
+        if found is None:
+            return None
+        lengths[node] = found
+        statements.append(linear([(length(node), -1)], found))
+    return lengths
 
 
 def _over_in_time(

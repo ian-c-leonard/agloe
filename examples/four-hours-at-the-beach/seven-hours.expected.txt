@@ -1,0 +1,10 @@
+INFEASIBLE: this trip cannot work.
+
+These FACTs and WANTs rule out every plan by themselves. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
+  morning-length: The morning at the beach takes between 1 h and 3 h, as the planners choose
+  afternoon-length: The afternoon at the beach takes between 1 h and 3 h, as the planners choose
+  every-beach-time: the FILE states every OPTION that SATISFIES time at the beach: The morning at the beach and The afternoon at the beach
+  seven-hours: seven hours at the beach is a must for Sam: to take part in at least 7 h of OPTIONs that SATISFY time at the beach
+
+Ways left to deliver each WANT that somebody must have or likes:
+  time at the beach: The morning at the beach and The afternoon at the beach. The FILE says that these are all (every-beach-time).

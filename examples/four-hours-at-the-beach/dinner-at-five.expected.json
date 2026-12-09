@@ -1,0 +1,70 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "morning",
+      "persons": [
+        "sam"
+      ],
+      "start": "2027-05-15T09:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T11:00:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "afternoon",
+      "persons": [
+        "sam"
+      ],
+      "start": "2027-05-15T15:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T17:00:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "dinner",
+      "persons": [
+        "sam"
+      ],
+      "start": "2027-05-15T17:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T18:30:00-05:00[America/Chicago]"
+    }
+  ],
+  "relies_on": [
+    "morning-time",
+    "morning-length",
+    "morning-is-the-beach",
+    "morning-entry",
+    "morning-is-free",
+    "afternoon-time",
+    "afternoon-length",
+    "afternoon-is-the-beach",
+    "afternoon-entry",
+    "afternoon-is-free",
+    "dinner-time",
+    "dinner-length",
+    "dinner-is-not-the-beach",
+    "dinner-entry",
+    "dinner-table",
+    "four-hours",
+    "lock-morning",
+    "lock-afternoon",
+    "lock-dinner"
+  ],
+  "robust": true,
+  "controllable": [
+    "morning",
+    "afternoon"
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "beach",
+        "options": [
+          "morning",
+          "afternoon"
+        ],
+        "might": [],
+        "complete": "every-beach-time"
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
+}
