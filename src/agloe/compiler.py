@@ -5977,9 +5977,10 @@ class _Search:
         start has one stretch, its start. For another, the times of the model are cut wherever
         the date changes by one of those clocks, at each of those times of day, and where each
         stretch of such a limit starts and ends, and the solver chooses the stretch that holds
-        the start, as it chooses a window. The times of the model
-        are cut no earlier than the TRIP starts and no later than it ends, where a DECISION
-        says when: no OPTION starts outside them.
+        the start, as it chooses a window. The times of the model are cut no earlier than the
+        TRIP starts and no later than it ends, where a DECISION says when, and only between
+        the earliest and the latest start of the OPTION's windows, where it has some, as
+        ``_window_bounds`` gives them: no OPTION starts outside them.
         """
         if index in self._days:
             return self._days[index]
@@ -5994,6 +5995,12 @@ class _Search:
             first = max(first, starts)
         if ends is not None:
             last = min(last, ends)
+        # Where the OPTION happens, one of its windows holds its start.
+        earliest, latest = self._window_bounds(index)
+        if earliest is not None:
+            first = max(first, earliest)
+        if latest is not None:
+            last = min(last, latest)
         # No day lasts longer than ``_LONGEST_DAY``, so this stretch is cut too often.
         if (last - first) // _LONGEST_DAY > _MOST_DAYS + 1:
             raise DoesNotFit("the times this TRIP can reach are on too many days")
@@ -6271,13 +6278,8 @@ class _Search:
         latest: int | None = None
         if terms.fixed_start is not None:
             earliest = latest = terms.fixed_start
-        elif terms.windows:
-            limits = [reference.start_limits(window, lasts) for window in terms.windows]
-            held = [each for each in limits if each is not None]
-            if held and all(low is not None for low, _ in held):
-                earliest = min(low for low, _ in held if low is not None)
-            if held and all(high is not None for _, high in held):
-                latest = max(high for _, high in held if high is not None)
+        else:
+            earliest, latest = self._window_bounds(index)
         opens, closes = self.file.trip_opens(), self.file.trip_closes()
         if opens is not None:
             earliest = opens if earliest is None else max(earliest, opens)
@@ -6288,6 +6290,20 @@ class _Search:
             None if earliest is None else earliest - self.zero,
             None if latest is None else latest - self.zero,
         )
+
+    def _window_bounds(self, index: int) -> tuple[int | None, int | None]:
+        """The earliest and the latest that an OPTION can start where it happens, by its
+        windows alone: one of them holds its start. None: no limit."""
+        terms, lasts = self.terms[index], None if self.endless[index] else self.lasts[index]
+        limits = [reference.start_limits(window, lasts) for window in terms.windows]
+        held = [each for each in limits if each is not None]
+        earliest: int | None = None
+        latest: int | None = None
+        if held and all(low is not None for low, _ in held):
+            earliest = min(low for low, _ in held if low is not None)
+        if held and all(high is not None for _, high in held):
+            latest = max(high for _, high in held if high is not None)
+        return earliest, latest
 
     def _rule_out_what_overlaps(self) -> None:
         """Each PERSON takes no part in an OPTION that overlaps one they have to take part in.
