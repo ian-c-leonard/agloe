@@ -395,7 +395,8 @@ def _side_by_side(file: File, trip: Who, variants: Sequence[Supposed]) -> list[s
             found.scores,
             found.far_behind,
             found.keeps,
-            starts=found.starts,
+            found.spent,
+            found.starts,
         )
         lines += [f"  It comes first {sure}", *_placed(file, first)]
         money = report.money_by_currency(file, found.report)
@@ -494,7 +495,13 @@ def _fixed(file: File, fix: Fix) -> list[str]:
     first = fix.first
     sure = "for sure." if first.sure else f"though not for sure: {_behind(first.shortfall)}"
     placed = Placed(
-        first.who, first.shortfall, first.scores, first.far_behind, first.keeps, starts=first.starts
+        first.who,
+        first.shortfall,
+        first.scores,
+        first.far_behind,
+        first.keeps,
+        first.spent,
+        first.starts,
     )
     return [
         f"  {changes} and {persons} affected. {touches}.",
@@ -757,7 +764,8 @@ def _supposed_as_json(file: File, trip: Who, supposed: Supposed) -> dict[str, ob
             found.scores,
             found.far_behind,
             found.keeps,
-            starts=found.starts,
+            found.spent,
+            found.starts,
         )
         money = report.money_totals(file, found.report)
         differs = [
@@ -791,7 +799,8 @@ def _repair_as_json(file: File, repair: Repair) -> dict[str, object]:
             first.scores,
             first.far_behind,
             first.keeps,
-            starts=first.starts,
+            first.spent,
+            first.starts,
         )
         fixes.append(
             {

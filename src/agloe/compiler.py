@@ -626,6 +626,7 @@ def _ranked(file: File, plans: int) -> optimizer.Ranked | None:
             kept,
             shown=lambda file, world: shown(*at_its_starts(file, world), only=who),
             works=lambda file, world: works(*at_its_starts(file, world), only=who),
+            can_work=_Asking().can_work,
         )
     except DoesNotFit:
         report = answers.check(

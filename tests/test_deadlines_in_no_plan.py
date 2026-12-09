@@ -5,7 +5,9 @@ import json
 from pathlib import Path
 from typing import Any, cast
 
-from agloe import answers, compiler, report
+import pytest
+
+from agloe import answers, compiler, optimizer, reference, report
 from agloe.answers import Answer, Report
 from agloe.file import File, asking, load, read
 from tests.stories import EXAMPLES
@@ -140,3 +142,18 @@ def test_a_variant_names_none() -> None:
     assert found.in_no_plan == ()
     (supposed,) = found.variants
     assert supposed.report.in_no_plan == ()
+
+
+def test_the_ranking_names_them_with_the_solver(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The report on the plan that the OPTIMIZER shows first names them as a check does. The
+    solver works out which: the rules do not try every plan of the TRIP for each."""
+    file = with_a_boat()
+    by_the_rules = optimizer.rank(file, 1)
+
+    def every_plan(*_: object) -> bool:
+        raise AssertionError("every plan was tried by the rules")
+
+    monkeypatch.setattr(reference, "any_works", every_plan)
+    ranked = compiler.rank(file, 1)
+    assert by_the_rules is not None and ranked is not None
+    assert ranked.report.in_no_plan == by_the_rules.report.in_no_plan == ("boat-seats",)
