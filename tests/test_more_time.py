@@ -8,6 +8,7 @@ to what is fine with which the plan works, and the midpoint of the two.
 """
 
 import json
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -193,6 +194,27 @@ def test_it_counts_only_an_option_that_a_fact_says_satisfies_it() -> None:
     assert counts is not None
     assert optimizer.counted(file, counts, ["soak"]) == 0
     assert not optimizer.lengthening(file, (("kai",),))
+
+
+def test_an_option_that_nobody_has_said_about_counts_all_of_its_length() -> None:
+    """Nobody has said whether the steam room after the soak is the onsen. The soak takes an
+    hour, which is too little, and the steam room half an hour. With the steam room the plan
+    delivers 2.5 of 10 rather than 0, and the solver weighs its whole length in finding what
+    knowing it could gain, as the OPTIMIZER does."""
+    file = at_the_onsen(
+        LONG_SOAK,
+        length=lasts("soak", "PT1H"),
+        more=(("steam", 19, 0, lasts("steam", "PT30M"), True),),
+    )
+    unstated = ("steam-gives-onsen", "every-onsen")
+    file = replace(file, facts=tuple(each for each in file.facts if each.id not in unstated))
+    found = ranked(file)
+    assert [
+        (each.option, each.want, each.degree) if isinstance(each, optimizer.Unknown) else each
+        for each in found.unknowns
+    ] == [("steam", "onsen", 10)]
+    supposed = optimizer.supposing(file, "steam", "onsen", 10)
+    assert optimizer.delivered(supposed, *found.plan)["kai"]["long-soak"] == 2.5
 
 
 # The amounts a plan is set at.

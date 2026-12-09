@@ -223,6 +223,17 @@ def _counted_options(file: File, counts: Counts) -> list[int]:
     ]
 
 
+def _hoped_options(file: File, counts: Counts) -> list[int]:
+    """The OPTIONs that a WANT that counts would count where a PERSON takes part in them, with
+    the FACTs that nobody has stated turned out as well as they can, by position, as
+    ``optimizer.counts_option`` says with ``hoped``."""
+    return [
+        index
+        for index, option in enumerate(file.options)
+        if optimizer.counts_option(file, counts, option.id, hoped=True)
+    ]
+
+
 def _weight(file: File, counts: Counts, index: int, step: int = 1) -> int | None:
     """What one OPTION, by position, adds to what a WANT that counts counts: one, or of a WANT
     for more time or for less, how long it takes, in steps of ``step`` seconds. None: nobody
@@ -928,9 +939,11 @@ class _Ranking:
             if side.fine is None or side.too is None:
                 raise AssertionError("a WANT that names its counts names them on each side")
             if counts.time:
+                # Of the OPTIONs that it counts, and those that it would count with a FACT that
+                # nobody has stated, as ``unknowns`` supposes them.
                 lengths = [
                     length
-                    for index in _counted_options(file, counts)
+                    for index in {*_counted_options(file, counts), *_hoped_options(file, counts)}
                     if (length := _weight(file, counts, index)) is not None
                 ]
                 step = 1 if want.id in self.length_read else gcd(side.fine, side.too, *lengths)
