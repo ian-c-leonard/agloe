@@ -447,25 +447,6 @@ class OverBy(TypedDict):
     ends: Ends
 
 
-class LimitFromBelow1(TypedDict):
-    times: int
-    duration: NotRequired[Length]
-    of: Id
-
-
-class LimitFromBelow2(TypedDict):
-    times: NotRequired[int]
-    duration: Length
-    of: Id
-
-
-type LimitFromBelow = LimitFromBelow1 | LimitFromBelow2
-
-
-class LimitingFromBelow(TypedDict):
-    at_least: LimitFromBelow
-
-
 class RangeWithAnEnd(TypedDict):
     shortest: NotRequired[Length]
     longest: NotRequired[Length]
@@ -1012,6 +993,27 @@ type Limit = Limit1 | Limit2
 
 class Limiting(TypedDict):
     at_most: Limit
+
+
+class LimitFromBelow1(TypedDict):
+    times: int
+    duration: NotRequired[Length]
+    of: Id
+    each_day: NotRequired[EachDay]
+
+
+class LimitFromBelow2(TypedDict):
+    times: NotRequired[int]
+    duration: Length
+    of: Id
+    each_day: NotRequired[EachDay]
+
+
+type LimitFromBelow = LimitFromBelow1 | LimitFromBelow2
+
+
+class LimitingFromBelow(TypedDict):
+    at_least: LimitFromBelow
 
 
 class Window(TypedDict):

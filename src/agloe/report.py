@@ -67,6 +67,7 @@ from agloe.file import (
     Counts,
     Cutoff,
     Duration,
+    EachDay,
     End,
     File,
     FirstOf,
@@ -788,26 +789,40 @@ def _limit(file: File, limit: AtMost) -> str:
     each = limit.stretch
     if each is None:
         return f"at most {options} {_want(file, limit.of)}"
+    return f"at most {options} {_want(file, limit.of)} on any one day{_days_of_a_limit(each)}"
+
+
+def _days_of_a_limit(each: EachDay) -> str:
+    """The days of a limit for each day, or of one from below, and their stretch, in words,
+    after "on any one day" or "on each day of the TRIP": from Friday 2 April 2027 up to
+    Sunday 4 April 2027, from 5:00 pm until 2:00 am the next day by the clocks of
+    America/Chicago."""
     first, last = (
         None if day is None else date_name(date.fromordinal(day)) for day in (each.first, each.last)
     )
     days = ("" if first is None else f" from {first}") + ("" if last is None else f" up to {last}")
     later = " the next day" if each.ends <= each.starts else ""
     stretch = f"from {of_the_clock(each.starts)} until {of_the_clock(each.ends)}{later}"
-    return (
-        f"at most {options} {_want(file, limit.of)} on any one day{days}, {stretch} by the clocks"
-        f" of {each.zone}"
-    )
+    return f"{days}, {stretch} by the clocks of {each.zone}"
 
 
 def _at_least(file: File, limit: AtLeast) -> str:
     """What a limit from below asks, in words: at least 2 OPTIONs that SATISFY a museum
-    visit, or, on the time spent, at least 4 h of OPTIONs that SATISFY a museum visit."""
+    visit, or, on the time spent, at least 4 h of OPTIONs that SATISFY a museum visit.
+
+    A limit for each day says so, and names its stretch and its clocks, as a limit for each
+    day does: at least 8 h of OPTIONs that SATISFY a bed on each day of the TRIP, from 3:00
+    pm until 6:00 am the next day by the clocks of America/Chicago.
+    """
     if limit.seconds is not None:
-        return f"at least {_span(limit.seconds)} of OPTIONs that SATISFY {_want(file, limit.of)}"
-    if limit.times == 1:
-        return f"at least 1 OPTION that SATISFIES {_want(file, limit.of)}"
-    return f"at least {limit.times} OPTIONs that SATISFY {_want(file, limit.of)}"
+        asked = f"at least {_span(limit.seconds)} of OPTIONs that SATISFY {_want(file, limit.of)}"
+    elif limit.times == 1:
+        asked = f"at least 1 OPTION that SATISFIES {_want(file, limit.of)}"
+    else:
+        asked = f"at least {limit.times} OPTIONs that SATISFY {_want(file, limit.of)}"
+    if limit.stretch is None:
+        return asked
+    return f"{asked} on each day of the TRIP{_days_of_a_limit(limit.stretch)}"
 
 
 def _counting(file: File, counts: Counts) -> str:
@@ -1833,10 +1848,23 @@ def _lines_of_the_answer(
             ]
             if _limits_somebody(file):
                 lines[-1] += " It counts toward each limit of theirs on what it SATISFIES."
-            if any(want.at_least is not None and want.musts for want in file.wants):
+            from_below = [
+                want.at_least for want in file.wants if want.at_least is not None and want.musts
+            ]
+            if any(at_least.seconds is None for at_least in from_below):
                 lines[-1] += (
                     " For a PERSON who has to take part in at least so many OPTIONs that"
                     " SATISFY a WANT, as many are found as they lack."
+                )
+            if any(at_least.seconds is not None for at_least in from_below):
+                lines[-1] += (
+                    " For a PERSON who has to spend at least so long in OPTIONs that SATISFY a"
+                    " WANT, one is found that takes as long as they lack."
+                )
+            if any(at_least.stretch is not None for at_least in from_below):
+                lines[-1] += (
+                    " Where the limit is for each day, they are found on each day on which they"
+                    " lack some."
                 )
             most = max(
                 sum(needed.unknown.what == "another option" for needed in enough)

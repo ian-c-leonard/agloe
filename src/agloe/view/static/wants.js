@@ -71,7 +71,7 @@ function holdsOf(want, name, place, called) {
     let options = want.at_least.times === 1 ? "1 OPTION that SATISFIES" : `${want.at_least.times} OPTIONs that SATISFY`;
     // A limit on the time spent says how long in all, as the report writes a length of time.
     if (want.at_least.duration !== null) options = `${span(want.at_least.duration)} of OPTIONs that SATISFY`;
-    const least = `take part in at least ${options} ${called(want.at_least.of)}`;
+    const least = `take part in at least ${options} ${called(want.at_least.of)}${want.at_least.each_day === null ? "" : onEachDay(want.at_least.each_day)}`;
     const asks = [
       ...(want.musts.length ? [`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${least}.`] : []),
       ...(want.likes.length ? [`${listed(want.likes.map(name))} would rather ${want.likes.length > 1 ? "each " : ""}${least}.`] : []),
@@ -240,10 +240,23 @@ function holdsOf(want, name, place, called) {
  * last of its days where the limit names them.
  */
 function onAnyOneDay(each) {
+  return ` on any one day${daysOf(each)}`;
+}
+
+/**
+ * The days of a limit from below for each day, as the report words them: on each day of the
+ * TRIP, from 3:00 pm until 6:00 am the next day by the clocks of America/Chicago.
+ */
+function onEachDay(each) {
+  return ` on each day of the TRIP${daysOf(each)}`;
+}
+
+/** The first and the last day of a stretch of each day where it names them, and the stretch. */
+function daysOf(each) {
   const { from, until, time_zone: zone, first_day: first, last_day: last } = each;
   const days = (first === null ? "" : ` from ${dateName(first)}`) + (last === null ? "" : ` up to ${dateName(last)}`);
   const next = until <= from ? " the next day" : "";
-  return ` on any one day${days}, from ${ofTheClock(from)} until ${ofTheClock(until)}${next} by the clocks of ${zone}`;
+  return `${days}, from ${ofTheClock(from)} until ${ofTheClock(until)}${next} by the clocks of ${zone}`;
 }
 
 /** A time of day as the FILE writes it, 19:00, as the report writes it: 7:00 pm. */

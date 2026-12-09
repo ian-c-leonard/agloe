@@ -1,0 +1,75 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "inn-friday",
+      "persons": [
+        "jo"
+      ],
+      "start": "2027-05-14T22:30:00-05:00[America/Chicago]",
+      "end": "2027-05-15T06:30:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "hike",
+      "persons": [
+        "jo"
+      ],
+      "start": "2027-05-15T06:30:00-05:00[America/Chicago]",
+      "end": "2027-05-15T09:30:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "inn-saturday",
+      "persons": [
+        "jo"
+      ],
+      "start": "2027-05-15T21:00:00-05:00[America/Chicago]",
+      "end": "2027-05-16T05:00:00-05:00[America/Chicago]"
+    }
+  ],
+  "relies_on": [
+    "friday-when",
+    "friday-length",
+    "friday-arrival",
+    "friday-is-booked",
+    "friday-has-a-bed",
+    "hike-time",
+    "hike-length",
+    "hike-arrival",
+    "hike-is-free",
+    "saturday-when",
+    "saturday-length",
+    "saturday-arrival",
+    "saturday-is-booked",
+    "saturday-has-a-bed",
+    "eight-hours",
+    "trip-start",
+    "trip-end",
+    "lock-friday",
+    "lock-hike",
+    "lock-saturday"
+  ],
+  "robust": true,
+  "starts_to_choose": [
+    "inn-friday",
+    "inn-saturday"
+  ],
+  "controllable": [
+    "inn-friday",
+    "inn-saturday"
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "bed",
+        "options": [
+          "inn-friday",
+          "inn-saturday"
+        ],
+        "might": [],
+        "complete": "every-bed"
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
+}

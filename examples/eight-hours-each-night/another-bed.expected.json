@@ -1,0 +1,28 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "another option",
+        "want": "bed",
+        "person": "jo",
+        "at_most": null
+      }
+    ]
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "bed",
+        "options": [
+          "inn-friday",
+          "inn-saturday"
+        ],
+        "might": [],
+        "complete": null
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
+}

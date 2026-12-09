@@ -31,7 +31,7 @@ Option 1.
 }
 ```
 
-- **The format.** `at_least` takes `times` or `duration`, not both. A duration of nothing asks nothing, so it is refused. It is for the whole TRIP.
+- **The format.** `at_least` takes `times` or `duration`, not both. A duration of nothing asks nothing, so it is refused. It is for the whole TRIP unless it names a stretch with `each_day`: [decision 0048](0048-a-limit-from-below-can-be-for-each-day.md).
 - **A must or nothing.** Each holder holds it as a must or at 0, like a WANT about the time of day. A preference for more time is `more` with `duration`: [decision 0045](0045-a-want-can-prefer-more-time.md).
 - **What counts.** Each OPTION that SATISFIES the WANT it names and that the PERSON takes part in adds the time from its start to its end. One whose end nobody knows adds nothing in the worst case. In the best case, one with an unknown length that it might count takes as long as the plan needs. ROBUST checks it at the shortest value of each range.
 - **Another OPTION outside the FILE.** Where the set of the WANT is not COMPLETE, one more OPTION that nobody has found can make up what the PERSON lacks. It takes as long as they lack, so it cannot help where a limit on the time spent for that WANT allows less than the whole, or where a limit on the times already has the PERSON in as many as it allows.
@@ -44,5 +44,5 @@ Option 1.
 - The format gains `duration` in `at_least`.
 - The reference checker gains an exact method for whole numbers, `agloe.whole_numbers`, and its own tests.
 - The tests check that both checkers agree on random FILEs, and that no length can be shorter without one before it in the FILE being longer.
-- "At least eight hours in bed each night", a limit from below for each day, comes later, by a change to the rules of its own. It names its night as a limit for each day names its stretch ([decision 0047](0047-a-limit-for-each-day-names-its-stretch.md)).
+- A limit from below can also be for each day, as "at least eight hours in bed each night" is: [decision 0048](0048-a-limit-from-below-can-be-for-each-day.md).
 - A plan set at an amount of a preference for more time asks for that amount as such a must, so it takes its lengths in the same way: [decision 0045](0045-a-want-can-prefer-more-time.md).

@@ -63,6 +63,7 @@ from agloe.file import (
     date_changes,
     day_of,
     on_its_date,
+    stretch_of,
 )
 from agloe.whole_numbers import Linear, least
 
@@ -3895,12 +3896,16 @@ def at_least_met(
     the soonest it can end, it counts that length: the world may choose it. Without them, it counts
     the most it can take in a plan: its longest value where the plan relies on its length,
     which has no limit where it has none, and otherwise how long it takes in this world.
+
+    A limit for each day asks that on each of its days: see ``_met_each_day``.
     """
     counted = [
         option
         for option, persons in taking_part.items()
         if person in persons and (option, at_least.of) in world.satisfies
     ]
+    if at_least.stretch is not None:
+        return _met_each_day(file, world, at_least, person, taking_part, counted, starts, ends)
     if at_least.seconds is None:
         enough = at_least.times is not None and len(counted) >= at_least.times
         return enough or found_elsewhere(file, world, at_least, person)
@@ -3924,6 +3929,105 @@ def at_least_met(
         if person in persons and (option, at_least.of) in world.might_satisfy
     )
     return found_elsewhere(file, world, at_least, person, listed)
+
+
+def _met_each_day(
+    file: File,
+    world: World,
+    at_least: AtLeast,
+    person: str,
+    taking_part: Mapping[str, tuple[str, ...]],
+    counted: Sequence[str],
+    starts: Mapping[str, int] | None,
+    ends: Mapping[str, int | None] | None,
+) -> bool:
+    """``at_least_met`` for a limit from below for each day: on each of its days, the
+    ``counted`` OPTIONs that start within that day's stretch are enough, or
+    ``found_each_day`` makes up what the PERSON lacks.
+
+    An OPTION counts the time from its start to its end, or the soonest it can end where the
+    world chooses, as for a limit for the whole TRIP. Without ``starts`` and ``ends`` the plan
+    has not given the days yet: then only the count of the OPTIONs can fall short, as each
+    counts on one day at most. An OPTION with no start there is on no day yet.
+    """
+    assert at_least.stretch is not None
+    days = file.days_from_below(at_least.stretch)
+    if not days:
+        return True
+    elsewhere = (at_least.of, person) in world.another_option
+    if starts is None or ends is None:
+        each = 1 if at_least.times is None else at_least.times
+        return elsewhere or len(counted) >= each * len(days)
+
+    def spent_in(option: str) -> int:
+        if (soonest := world.terms[option].ends_soonest) is not None:
+            return soonest  # where the world chooses, the shortest is the worst case
+        end = ends.get(option)
+        return 0 if end is None else end - starts[option]
+
+    on: dict[int, list[str]] = {}
+    for option in counted:
+        if option in starts:
+            day = day_of_stretch(at_least.stretch, starts[option])
+            if day is not None and day in days:
+                on.setdefault(day, []).append(option)
+    lacks: list[int] = []
+    for day in days:
+        theirs = on.get(day, [])
+        if at_least.seconds is None:
+            short = (at_least.times or 0) - len(theirs)
+        else:
+            short = at_least.seconds - sum(spent_in(option) for option in theirs)
+        if short > 0:
+            lacks.append(short)
+    if not lacks:
+        return True
+    listed = [
+        None if (end := ends.get(option)) is None or option not in starts else end - starts[option]
+        for option, persons in taking_part.items()
+        if person in persons and (option, at_least.of) in world.might_satisfy
+    ]
+    return found_each_day(file, world, at_least, person, lacks, listed)
+
+
+def found_each_day(
+    file: File,
+    world: World,
+    at_least: AtLeast,
+    person: str,
+    lacks: Sequence[int],
+    listed: Sequence[int | None],
+) -> bool:
+    """Whether OPTIONs outside the FILE make up what a PERSON lacks of a limit from below for
+    each day, on each day in ``lacks``: as many as they lack there, or for a limit on the time
+    spent, one that takes as long as they lack there.
+
+    That is so where the world has another OPTION for the WANT that the limit names and the
+    PERSON, and those found, with the OPTIONs of the plan, put the PERSON over no limit on that
+    WANT for the whole TRIP that is a must for them. Such a limit counts the OPTIONs of the
+    plan as it always does: ``listed`` holds how long each OPTION of the plan takes that the
+    PERSON takes part in and that might SATISFY the WANT, or None where nobody knows its end.
+    A limit on the times counts each of them and each OPTION found. A limit on the time spent
+    counts their time and the time of each found, which is none where the limit from below is
+    on the times: in the best case they take no time. A limit for each day asks nothing of
+    them.
+    """
+    if (at_least.of, person) not in world.another_option:
+        return False
+    for want in file.limits_on(at_least.of):
+        limit = want.at_most
+        if limit is None or person not in want.musts or limit.each_day:
+            continue
+        if limit.seconds is None:
+            found = len(lacks) if at_least.seconds is not None else sum(lacks)
+            if len(listed) + found > limit.most:
+                return False
+        elif (
+            at_least.seconds is not None
+            and sum(limit.counts(length) for length in listed) + sum(lacks) > limit.seconds
+        ):
+            return False
+    return True
 
 
 def found_elsewhere(
@@ -4230,16 +4334,19 @@ _LAST_SECOND = 253_402_300_799
 def _only_over_a_day(file: File, world: World, itinerary: Itinerary) -> bool:
     """Whether this ITINERARY puts a PERSON over a limit for each day, or starts an OPTION
     outside the times of a WANT about the time of day, or runs one past its time, or leaves a
-    PERSON short of a limit from below on the time spent, and breaks no other CONSTRAINT.
-    Timing the ITINERARY again, with the days, the times of day and the lengths that the
-    planners choose, can mend those.
+    PERSON short of a limit from below on the time spent or for each day, and breaks no other
+    CONSTRAINT. Timing the ITINERARY again, with the days, the times of day and the lengths
+    that the planners choose, can mend those.
     """
     each_day = {
         want.id
         for want in file.wants
         if (want.at_most is not None and want.at_most.each_day)
         or want.time_of_day is not None
-        or (want.at_least is not None and want.at_least.seconds is not None)
+        or (
+            want.at_least is not None
+            and (want.at_least.seconds is not None or want.at_least.stretch is not None)
+        )
     }
     found = broken_as_listed(file, world, itinerary)
     return bool(found) and all(
@@ -7422,8 +7529,11 @@ def _timings(
     lengths = {index: lasts_in(world, file.options[index].id) for index in daily}
     # A limit can move an OPTION only where it can bite: somebody for whom it is a must takes
     # part in more OPTIONs that it counts than it allows on the whole TRIP, or spends more
-    # time in them. A WANT about the time of day can always bite.
-    can_bite = any(want.time_of_day for limits in daily.values() for want in limits) or any(
+    # time in them. A WANT about the time of day, and a limit from below for each day, can
+    # always bite.
+    can_bite = any(
+        want.time_of_day or want.at_least for limits in daily.values() for want in limits
+    ) or any(
         want.at_most.over(
             lengths[index]
             for index, limits in daily.items()
@@ -7444,35 +7554,63 @@ def _timings(
     stretched: dict[int, tuple[int, int | None, list[TimeOfDay], list[TimeOfDay]]] = {}
     # A limit from below on the time spent, for each PERSON for whom it is a must and who
     # takes part in an OPTION that it counts, where nothing outside the FILE makes up what
-    # they lack: the OPTIONs of the plan that it counts, and the time they spend in all.
-    from_below = [
-        (counted, want.at_least.seconds)
-        for want in file.wants
-        if want.at_least is not None and want.at_least.seconds is not None
-        for person in want.musts
-        for counted in [
-            [
+    # they lack: the OPTIONs of the plan that it counts, and the time they spend in all, on
+    # each day for one for each day. Where OPTIONs outside the FILE make up what they lack
+    # only so far as a limit for the whole TRIP allows, as ``found_each_day`` says, it comes
+    # with how many such limits on the times allow, and how much time such limits allow.
+    from_below: list[_FromBelow] = []
+    for want in file.wants:
+        if want.at_least is None or want.at_least.seconds is None:
+            continue
+        for person in want.musts:
+            counted = [
                 index
                 for index in nodes
                 if index < listed
                 and person in who[index]
                 and (file.options[index].id, want.at_least.of) in world.satisfies
             ]
-        ]
-        if counted
-        and not found_elsewhere(
-            file,
-            world,
-            want.at_least,
-            person,
-            sum(
-                person in who[index]
+            mine = [
+                index
+                for index in nodes
+                if index < listed
+                and person in who[index]
                 and (file.options[index].id, want.at_least.of) in world.might_satisfy
-                for index in range(listed)
-            ),
-        )
-    ]
-    counted_from_below = {index for counted, _ in from_below for index in counted}
+            ]
+            might = len(mine)
+            each = want.at_least.stretch
+            if each is None:
+                if counted and not found_elsewhere(file, world, want.at_least, person, might):
+                    from_below.append(_FromBelow(counted, want.at_least.seconds))
+                continue
+            days = file.days_from_below(each)
+            if not days:
+                continue
+            allowed: tuple[int | None, int | None] | None = None
+            if (want.at_least.of, person) in world.another_option:
+                times = [
+                    limit.at_most.most - might
+                    for limit in file.limits_on(want.at_least.of)
+                    if limit.at_most is not None
+                    and person in limit.musts
+                    and not limit.at_most.each_day
+                    and limit.at_most.seconds is None
+                ]
+                spent = [
+                    limit.at_most.seconds
+                    for limit in file.limits_on(want.at_least.of)
+                    if limit.at_most is not None
+                    and person in limit.musts
+                    and not limit.at_most.each_day
+                    and limit.at_most.seconds is not None
+                ]
+                if not times and not spent:
+                    continue  # nothing limits what is found, so it makes up every day
+                allowed = (min(times, default=None), min(spent, default=None))
+            from_below.append(
+                _FromBelow(counted, want.at_least.seconds, each, days, allowed, tuple(mine))
+            )
+    counted_from_below = {index for each in from_below for index in each.counted}
 
     def spent_in(index: int) -> int:
         """The time that an OPTION of the plan whose length it does not choose adds to a limit
@@ -7563,9 +7701,12 @@ def _timings(
         the plan can work, each by itself and all at once, so the FILE's order of the OPTIONs
         makes no difference to them.
 
-        A limit from below on the time spent, in ``from_below``, adds lengths up. Where those
-        that it counts fall short at their shortest, no lengths are the shortest each by
-        itself, and ``_whole_lengths`` finds them one after another in the FILE's order.
+        A limit from below on the time spent, in ``from_below``, adds lengths up, on each day
+        of the piece that holds each OPTION in ``at`` for one for each day. Where those that it
+        counts fall short at their shortest, no lengths are the shortest each by itself, and
+        ``_whole_lengths`` finds them one after another in the FILE's order. So it does where
+        OPTIONs outside the FILE make up what a PERSON lacks on a day only so far as a limit
+        for the whole TRIP allows: how much they lack turns on the lengths.
         """
         last = _latest_starts(count, timed, fixed, latest)
         lengths: dict[int, int] = {}
@@ -7578,18 +7719,50 @@ def _timings(
             node: [*over.get(node, ()), *(timing.by(at[node]) for timing in by)]
             for node, (_, _, _, by) in stretched.items()
         }
-        sums = [
-            (here, seconds - sum(spent_in(index) for index in counted if index not in stretched))
-            for counted, seconds in from_below
-            for here in [[index for index in counted if index in stretched]]
-        ]
-        if any(need > sum(stretched[node][0] for node in here) for here, need in sums):
+        sums: list[tuple[list[int], int]] = []
+        elsewhere: list[tuple[list[tuple[list[int], int]], list[int], int, int | None, int | None]]
+        elsewhere = []
+        for each in from_below:
+            groups = [each.counted]
+            if each.stretch is not None:
+                on: dict[int, list[int]] = {}
+                for index in each.counted:
+                    moment = at.get(index, fixed.get(index))
+                    day = None if moment is None else day_of_stretch(each.stretch, moment)
+                    if day is not None and day in each.days:
+                        on.setdefault(day, []).append(index)
+                groups = [on.get(day, []) for day in each.days]
+            needs = [
+                (
+                    [index for index in group if index in stretched],
+                    each.seconds
+                    - sum(spent_in(index) for index in group if index not in stretched),
+                )
+                for group in groups
+            ]
+            if each.allowed is None:
+                sums += needs
+                continue
+            # What OPTIONs outside the FILE can make up: on so many days at most, and the
+            # time that the OPTIONs that a limit on the time spent counts leave them.
+            days, room = each.allowed
+            for index in each.listed:
+                if room is not None and index not in stretched:
+                    took = lasts_in(world, file.options[index].id)
+                    room = -1 if took is None else room - took
+            all_here = [index for index in each.listed if index in stretched]
+            elsewhere.append((needs, all_here, each.seconds, days, room))
+
+        # Where what is found makes up a day, how much it makes up turns on the lengths, and
+        # a longer length can take it past a limit or keep it within one.
+        if elsewhere or any(need > sum(stretched[node][0] for node in here) for here, need in sums):
             found = _whole_lengths(
                 (timed, fixed, earliest, latest),
                 stretched,
                 (reaches, ends_by, after_end),
                 sums,
                 at_most_sums(at),
+                elsewhere,
             )
             if found is None:
                 return None
@@ -7637,6 +7810,14 @@ def _timings(
             for want in file.wants
             if want.time_of_day is not None and want.musts
             for moment in want.time_of_day.dated()
+        ),
+        # So do the days of a limit from below for each day: where it counts an OPTION, it
+        # starts within them.
+        *(
+            moment
+            for want in file.wants
+            if want.at_least is not None and want.at_least.stretch is not None and want.musts
+            for moment in days_from_below_hold(file, want.at_least.stretch)
         ),
     ]
 
@@ -7722,9 +7903,10 @@ def _timings(
                 zone
                 for limits in daily.values()
                 for want in limits
+                for stretch in [_stretch_of_limit(want)]
                 for zone in [
-                    want.at_most.stretch.zone
-                    if want.at_most and want.at_most.stretch
+                    stretch.zone
+                    if stretch is not None
                     else want.time_of_day.zone
                     if want.time_of_day and not want.time_of_day.ends
                     else None
@@ -7752,7 +7934,7 @@ def _timings(
                     (stretch.zone, seconds, 0)
                     for limits in daily.values()
                     for want in limits
-                    if want.at_most is not None and (stretch := want.at_most.stretch) is not None
+                    if (stretch := _stretch_of_limit(want)) is not None
                     for seconds in (stretch.starts, stretch.ends)
                 ),
             }
@@ -7765,7 +7947,9 @@ def _timings(
                 for limits in daily.values()
             )
 
-        by_day = sum(any(want.at_most for want in limits) for limits in daily.values())
+        by_day = sum(
+            any(_stretch_of_limit(want) is not None for want in limits) for limits in daily.values()
+        )
         low, high = _reach(held, timed_gaps, by_day, counted(False), counted(True), len(stretched))
         reach = high - max(held)
         # Each OPTION is tried within reach of what holds the plan, and of its plain start.
@@ -8019,39 +8203,42 @@ def _reach(
     about the time of day counts is tried: as far before and after the times in ``held`` as
     the plan reaches, and ``most_days_on`` days more.
 
-    ``held`` holds every time that the FILE states for the timing, the earliest and the latest
-    start of each step where it has one. Where there are none, it holds the plain starts: then
-    nothing ties the plan to a time, and it can move anywhere. A timing that works can be moved
-    there, and still work. A step with no latest start has no step after it that has one: a step
-    after it can start as late as it likes. So all of those steps can move on together. Moved
-    on, each keeps its gaps to the steps before it and to the steps after it, and nothing else
-    of the FILE holds it back. So they are moved to start as early as they can, one after
-    another in the order of their gaps, after the last time in ``held``. Each that a limit for
-    each day counts is moved to start three days after the last of those, or later: on a day by
-    every clock on which nothing else that such a limit counts starts. No clock is ever a whole
-    day ahead of UTC or behind it, so three days on is a later date by every clock than every
-    time before, and a later day of every such limit, whose stretch starts on that date or the
-    one before. Each such OPTION is then alone on its day, or between two stretches and on none,
-    which every limit allows. Each that a WANT about when an OPTION starts counts is moved on to
-    the first time after that within its times: the clocks show each time of day on each date,
-    and a time that they skip is read on the date anyway, so that is less than two days on. Each
-    that a WANT about when an OPTION is over counts, and that takes less than a day, starts just
-    after the WANT's time on one of the next two dates, and is over before the clocks show it
-    again: no two changes of a zone's offset come within two days of each other, so on one of
-    those dates the time comes again a whole day later. That is less than three days on. One
-    that several such WANTs count starts where all of them allow, on a date on which the clocks
-    keep their offset: there they allow the same times of day as on every other such date. An
-    OPTION whose length the plan relies on takes longer than its shortest only so far as to be
-    not over before such a WANT's time. Moved on, it starts where the WANTs that count it allow,
-    as above, and takes as long as it takes to reach that time, which comes within a day and an
-    hour of its start where the WANT names no date. So it puts what comes after it no more than
-    two days further on than its shortest length would. The steps with no earliest start move
-    back before the first time in ``held`` in the same way, first, and the rest stay where they
-    are: they start between their own earliest and latest starts, inside ``held``. The steps
-    moved on start no more than every gap of the plan after the last time in ``held``, three
-    days for each OPTION that such a limit counts, two for each that a WANT about when it starts
-    counts, three for each that a WANT about when it is over counts, two for each whose length
-    the plan relies on, and three days more.
+    ``held`` holds every time that the FILE states for the timing, the earliest and the
+    latest start of each step where it has one. Where there are none, it holds the plain
+    starts: then nothing ties the plan to a time, and it can move anywhere. A timing that
+    works can be moved there, and still work. A step that starts after the last time in
+    ``held`` has no latest start, which would be in ``held``, and it is on no day of a limit
+    from below for each day, whose days end before then: ``held`` has the end of the last.
+    So all of those steps can move together. Moved, each keeps its gaps to the steps before
+    it and to the steps after it, and nothing else of the FILE holds it back. So they are
+    moved to start as early as they can, one after another in the order of their gaps, after
+    the last time in ``held``. Each that a limit for each day counts is moved to start three
+    days after the last of those, or later: on a day by every clock on which nothing else
+    that such a limit counts starts. No clock is ever a whole day ahead of UTC or behind it,
+    so three days on is a later date by every clock than every time before, and a later day
+    of every such limit, whose stretch starts on that date or the one before. Each such
+    OPTION is then alone on its day, or between two stretches and on none, which every limit
+    allows, and still on no day of a limit from below. Each that a WANT about when an OPTION
+    starts counts is moved to the first time after that within its times: the clocks show
+    each time of day on each date, and a time that they skip is read on the date anyway, so
+    that is less than two days on. Each that a WANT about when an OPTION is over counts, and
+    that takes less than a day, starts just after the WANT's time on one of the next two
+    dates, and is over before the clocks show it again: no two changes of a zone's offset
+    come within two days of each other, so on one of those dates the time comes again a
+    whole day later. That is less than three days on. One that several such WANTs count
+    starts where all of them allow, on a date on which the clocks keep their offset: there
+    they allow the same times of day as on every other such date. An OPTION whose length the
+    plan relies on takes longer than its shortest only so far as to be not over before such
+    a WANT's time. Moved on, it starts where the WANTs that count it allow, as above, and
+    takes as long as it takes to reach that time, which comes within a day and an hour of
+    its start where the WANT names no date. So it puts what comes after it no more than two
+    days further on than its shortest length would. The steps that start before the first
+    time in ``held`` move toward it in the same way, first, to start as late as they can
+    before it, and the rest stay where they are, inside ``held``. The steps moved on start
+    no more than every gap of the plan after the last time in ``held``, three days for each
+    OPTION that such a limit counts, two for each that a WANT about when it starts counts,
+    three for each that a WANT about when it is over counts, two for each whose length the
+    plan relies on, and three days more.
 
     A WANT about when an OPTION starts that names a first or a last date holds that OPTION
     within the times in ``held``, as a window does: ``held`` has the midnight a day before
@@ -8138,7 +8325,30 @@ def clock_cuts(clocks: tuple[tuple[str, int, int], ...], low: int, high: int) ->
     return sorted(found)
 
 
-type _Name = tuple[str, int]  # a start or a length of one step, for ``_whole_lengths``
+# A start or a length of one step, for ``_whole_lengths``, or whether a day of a limit from
+# below for each day is made up outside the FILE and how much that takes there.
+type _Name = tuple[str, int] | tuple[str, int, int]
+
+# A limit from below for each day for a PERSON, as ``_whole_lengths`` takes it in
+# ``elsewhere``.
+type _Elsewhere = tuple[list[tuple[list[int], int]], list[int], int, int | None, int | None]
+
+
+class _FromBelow(NamedTuple):
+    """A limit from below on the time spent for one PERSON, as the rule for lengths adds it up:
+    the OPTIONs of the plan that it counts, and the time it asks for, on the whole TRIP or on
+    each day of ``days`` with ``stretch``. ``allowed`` is None where only the OPTIONs of the
+    plan can meet it. Otherwise OPTIONs outside the FILE make up what the PERSON lacks on a
+    day so far as limits for the whole TRIP allow: on how many days at most, or None, and
+    how much time the OPTIONs of the plan that might SATISFY the WANT, in ``listed``, and those
+    found can take in all, or None."""
+
+    counted: list[int]
+    seconds: int
+    stretch: EachDay | None = None
+    days: range = range(0)
+    allowed: tuple[int | None, int | None] | None = None
+    listed: tuple[int, ...] = ()
 
 
 def _whole_lengths(
@@ -8149,10 +8359,19 @@ def _whole_lengths(
     ends: tuple[Mapping[int, int], Mapping[int, list[int]], Sequence[tuple[int, int, int]]],
     from_below: Sequence[tuple[list[int], int]],
     at_most: Sequence[tuple[list[int], int]],
+    elsewhere: Sequence[_Elsewhere] = (),
 ) -> dict[int, int] | None:
     """How long each OPTION of ``stretched`` takes where a limit from below on the time spent
     adds up the lengths of several: the shortest with which the plan can work, one OPTION after
     another in the FILE's order. None where no lengths work.
+
+    ``elsewhere`` holds each limit from below for each day of a PERSON for whom OPTIONs
+    outside the FILE make up what they lack on a day only so far as a limit for the whole
+    TRIP allows: for each day, the OPTIONs it counts there and the time they spend there;
+    the OPTIONs of ``stretched`` that a limit on the time spent counts; the time it asks for
+    on each day; on how many days at most what is found can make it up, or None; and the
+    most time that those OPTIONs and those found can take in all, or None. A day is made up
+    where its OPTIONs spend the time, or one is found that takes as long as they lack there.
 
     ``timing`` holds the gaps between starts, the fixed starts and the earliest and latest
     starts. ``ends`` holds the time before which each OPTION is not over, the times by which it
@@ -8180,6 +8399,10 @@ def _whole_lengths(
         tuple(after_end),
         tuple((tuple(here), need) for here, need in from_below),
         tuple((tuple(here), room) for here, room in at_most),
+        tuple(
+            (tuple((tuple(here), need) for here, need in needs), tuple(every), *rest)
+            for needs, every, *rest in elsewhere
+        ),
     )
     if key not in _WHOLE_LENGTHS_SEEN:
         if len(_WHOLE_LENGTHS_SEEN) >= _WHOLE_LENGTHS_KEPT:
@@ -8195,6 +8418,7 @@ def _whole_lengths(
             after_end,
             from_below,
             at_most,
+            elsewhere,
         )
     found = _WHOLE_LENGTHS_SEEN[key]
     return None if found is None else dict(found)
@@ -8217,6 +8441,7 @@ def _least_whole_lengths(
     after_end: Sequence[tuple[int, int, int]],
     from_below: Sequence[tuple[list[int], int]],
     at_most: Sequence[tuple[list[int], int]],
+    elsewhere: Sequence[_Elsewhere] = (),
 ) -> dict[int, int] | None:
     """``_whole_lengths``, worked out."""
 
@@ -8251,6 +8476,28 @@ def _least_whole_lengths(
             statements.append(linear([(start(node), 1), (length(node), 1)], -reaches[node]))
         for moment in ends_by[node]:
             statements.append(linear([(start(node), -1), (length(node), -1)], moment))
+    for number, (needs, every, seconds, days, room) in enumerate(elsewhere):
+        # A day of the limit is found where ``short`` is 1: then it takes no more of the
+        # time of the OPTIONs, and what is found takes ``lack``.
+        shorts: list[tuple[_Name, int]] = []
+        lacks: list[tuple[_Name, int]] = []
+        for day, (here, need) in enumerate(needs):
+            spent = [(length(node), 1) for node in here]
+            if days is not None:
+                short = ("short", number, day)
+                shorts.append((short, -1))
+                statements.append(linear([*spent, (short, seconds)], -need))
+                statements.append(linear([(short, 1)], 0))
+                statements.append(linear([(short, -1)], 1))
+            if room is not None:
+                lack = ("lack", number, day)
+                lacks.append((lack, -1))
+                statements.append(linear([(lack, 1)], 0))
+                statements.append(linear([(lack, 1), *spent], -need))
+        if days is not None:
+            statements.append(linear(shorts, days))
+        if room is not None:
+            statements.append(linear([*lacks, *((length(node), -1) for node in every)], room))
     equal = [linear([(start(node), 1)], -moment) for node, moment in fixed.items()]
     lengths: dict[int, int] = {}
     for node in sorted(stretched):
@@ -8298,11 +8545,30 @@ def _over_in_time(
     return found
 
 
+def _stretch_of_limit(want: Want) -> EachDay | None:
+    """The stretch of a limit for each day, or of one from below for each day, or None."""
+    if want.at_most is not None:
+        return want.at_most.stretch
+    return None if want.at_least is None else want.at_least.stretch
+
+
+def days_from_below_hold(file: File, each: EachDay) -> tuple[int, ...]:
+    """The first instant of the first day of a limit from below for each day, and the instant
+    after its last day: nothing that the limit counts starts outside them."""
+    days = file.days_from_below(each)
+    if not days:
+        return ()
+    return stretch_of(each, days[0])[0], stretch_of(each, days[-1])[1]
+
+
 def _held_to_a_day(want: Want, option: str, world: World) -> bool:
-    """Whether a limit for each day, or a WANT about the time of day, counts this OPTION
-    where somebody for whom it is a must takes part: it might SATISFY the WANT it names."""
+    """Whether a limit for each day, one from below for each day, or a WANT about the time of
+    day, counts this OPTION where somebody for whom it is a must takes part: it might SATISFY
+    the WANT it names, or for a limit from below, it SATISFIES it."""
     if want.at_most is not None and want.at_most.each_day:
         return (option, want.at_most.of) in world.might_satisfy
+    if want.at_least is not None and want.at_least.stretch is not None:
+        return (option, want.at_least.of) in world.satisfies
     return want.time_of_day is not None and (option, want.time_of_day.of) in world.might_satisfy
 
 

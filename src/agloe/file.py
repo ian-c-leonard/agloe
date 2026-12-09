@@ -625,17 +625,21 @@ class StartPreferred:
 @dataclass(frozen=True)
 class AtLeast:
     """What a WANT with a limit from below asks: at least ``times`` OPTIONs that SATISFY the
-    WANT ``of``, or at least ``seconds`` in all in them, on the whole TRIP.
+    WANT ``of``, or at least ``seconds`` in all in them, on the whole TRIP, or with
+    ``stretch``, on each day.
 
     Each PERSON for whom the WANT is a must takes part in no fewer of them, or spends no less
     time in them, each from its start to its end. ``of`` is a WANT that an OPTION can deliver.
     At least one is what a must on that WANT asks. A limit on the time spent has ``times``
-    None, and it is a must or at 0 for each holder.
+    None, and it is a must or at 0 for each holder. A limit for each day counts on each of
+    its days the OPTIONs that start within that day's stretch, and its days are those of a
+    WANT for each day with that stretch: ``File.days_from_below`` gives them.
     """
 
     times: int | None
     of: str
     seconds: int | None = None
+    stretch: EachDay | None = None
 
 
 def _counts(
@@ -2162,6 +2166,27 @@ class File:
             for want in self.wants
             if want.each_day is not None
         }
+
+    def days_from_below(self, each: EachDay) -> range:
+        """The days of a limit from below for each day with this stretch, as ``day_of`` numbers
+        their dates: those of a WANT for each day with it. Such a limit counts an OPTION on the
+        day whose stretch holds its start, which the plan gives."""
+        found = self._days_from_below.get(each)
+        if found is None:
+            days = _days_of(self, each)
+            found = range(days.first, days.first + days.count)
+        return found
+
+    @cached_property
+    def _days_from_below(self) -> dict[EachDay, range]:
+        """The days of each limit from below for each day, worked out once."""
+        found: dict[EachDay, range] = {}
+        for want in self.wants:
+            each = None if want.at_least is None else want.at_least.stretch
+            if each is not None and each not in found:
+                days = _days_of(self, each)
+                found[each] = range(days.first, days.first + days.count)
+        return found
 
     @cached_property
     def _starts(self) -> dict[str, StartsFrom]:
@@ -4340,7 +4365,7 @@ def load(document: object) -> File:
 
     wants: list[Want] = []
     # Where each WANT for each day is, and whether it names its first day and its last day.
-    each_day_at: list[tuple[str, bool, bool]] = []
+    each_day_at: list[tuple[str, str, bool, bool]] = []
     # Every entry of each holder, by the WANT and the PERSON, in the order in which they were
     # stated: when, and the entry's place among the holders.
     entries_of: dict[tuple[str, str], list[tuple[tuple[int, int], int | str]]] = {}
@@ -4416,7 +4441,19 @@ def load(document: object) -> File:
                     f"{where}: at least no time at all asks nothing, so its duration is above"
                     " nothing"
                 )
-            at_least = AtLeast(None if times is None else int(times), least["of"], seconds)
+            stretch = None
+            daily = least.get("each_day")
+            if daily is not None:
+                stretch, bounds = _stretch(f"{where}/itinerary/at_least", daily, problems)
+                each_day_at.append(
+                    (
+                        f"{where}/itinerary/at_least",
+                        "limit",
+                        bounds[0] is not None,
+                        bounds[1] is not None,
+                    )
+                )
+            at_least = AtLeast(None if times is None else int(times), least["of"], seconds, stretch)
         timing = asks.get("starts") or asks.get("ends")
         time_of_day = None
         if timing is not None:
@@ -4561,7 +4598,7 @@ def load(document: object) -> File:
         daily = want.get("each_day")
         if daily is not None:
             each_day, bounds = _stretch(where, daily, problems)
-            each_day_at.append((where, bounds[0] is not None, bounds[1] is not None))
+            each_day_at.append((where, "WANT", bounds[0] is not None, bounds[1] is not None))
         wants.append(
             Want(
                 want["id"],
@@ -5554,11 +5591,12 @@ def load(document: object) -> File:
         problems.append("/decisions: the TRIP ends before it starts")
     # A WANT for each day counts the days whose stretch lies within the TRIP, or those that it
     # names where nobody knows yet when the TRIP starts or ends.
-    for where, *named in each_day_at:
+    for where, kind, *named in each_day_at:
+        kind = "a WANT for each day" if kind == "WANT" else "a limit from below for each day"
         missing = [what for what, said in (("starts", starts), ("ends", ends)) if said is None]
         if missing:
             problems.append(
-                f"{where}: a WANT for each day needs to know when the TRIP {' and '.join(missing)}:"
+                f"{where}: {kind} needs to know when the TRIP {' and '.join(missing)}:"
                 " no DECISION says so"
             )
         for what, said, names in (("starts", starts, named[0]), ("ends", ends, named[1])):
@@ -5569,10 +5607,11 @@ def load(document: object) -> File:
                     if said.moves is None
                     else "each plan gives, and the days do not move with the plan"
                 )
+                which = "WANT" if kind.startswith("a WANT") else "limit"
                 problems.append(
-                    f"{where}: a WANT for each day needs to know when the TRIP {what}, and nobody"
+                    f"{where}: {kind} needs to know when the TRIP {what}, and nobody"
                     f" knows it yet: {records_at[said.id]} counts it from a moment that {why}."
-                    f" Name the WANT's {day} day, or fix that moment"
+                    f" Name the {which}'s {day} day, or fix that moment"
                 )
     if problems:
         raise FileError(problems)

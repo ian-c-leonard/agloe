@@ -1,0 +1,27 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "friday-when",
+    "hike-time",
+    "every-bed",
+    "eight-hours",
+    "trip-start",
+    "trip-end",
+    "lock-hike"
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "bed",
+        "options": [
+          "inn-friday",
+          "inn-saturday"
+        ],
+        "might": [],
+        "complete": "every-bed"
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
+}
