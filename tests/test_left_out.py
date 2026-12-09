@@ -6,7 +6,7 @@ import json
 from datetime import date
 from typing import Any, cast
 
-from agloe import answers, compiler, optimizer, optimizer_report
+from agloe import compiler, optimizer, optimizer_report
 from agloe.answers import Answer
 from agloe.file import File, Satisfies, load, read
 from agloe.optimizer import LeftOut, asking, left_out, rank
@@ -22,8 +22,9 @@ def both(file: File) -> tuple[LeftOut, ...]:
     ranked = rank(file)
     assert ranked is not None
     assert compiler.rank(file) == ranked
-    found = left_out(file, ranked, answers.check)
+    found = left_out(file, ranked)
     assert compiler.left_out(file, ranked) == found
+    assert compiler.left_out(file, ranked, jobs=2) == found
     return found
 
 

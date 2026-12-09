@@ -1135,6 +1135,18 @@ _RUNS_EACH = 4
 """How many runs of items each process takes, at most, so that none waits long for another."""
 
 
+def in_processes[T, R](work: Callable[[T], R], items: Sequence[T], jobs: int) -> list[R]:
+    """``work(item)`` for each item, in the order of the items, in this many processes at once.
+
+    The items are shared out as ``_each`` shares them, and the processes stop when all are
+    done. A process works on each item that comes to it alone: a check that ``work`` makes
+    there works in that process. ``work`` and the items go to the other processes, so they
+    have to be things that can be sent.
+    """
+    with _processes(jobs):
+        return _each(work, items)
+
+
 def _run(task: tuple[Callable[..., object], tuple[object, ...], Sequence[object]]) -> list[object]:
     """What ``work`` gives for each item of a run, in another process: ``_each`` sends it."""
     work, context, run = task

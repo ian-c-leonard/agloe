@@ -123,11 +123,21 @@ def main(arguments: Sequence[str] | None = None) -> int:
             "large for the solver and has too many plans to try one by one. "
             "With --json, a FILE or a VARIANT that does not follow the format gets the line "
             '{"refused": [...]}, and a trip that is too large the line {"too_many_plans": ...}. '
+            "With --jobs N, the COMPILER's checks of what the plan shown first leaves out, or "
+            "of a trip where no plan works, work in N processes at once, and the report is "
+            "the same as with one. "
             "Give - for the FILE to read it from standard input, as UTF-8."
         ),
     )
     optimize.add_argument(
         "file", type=Path, help="the trip, as a JSON FILE, or - to read it from standard input"
+    )
+    optimize.add_argument(
+        "--jobs",
+        type=_jobs,
+        default=1,
+        metavar="N",
+        help="how many processes the checks may work in at once, 1 by default",
     )
     optimize.add_argument("--json", action="store_true", help="print the report as JSON")
     _asks_about_variants(optimize)
@@ -303,7 +313,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
                 print(f"  {problem}", file=sys.stderr)
             return 2
     if chosen.command == "optimize":
-        return _optimize(file, name, chosen.json, chosen.plans)
+        return _optimize(file, name, chosen.json, chosen.plans, chosen.jobs)
     if chosen.command == "weigh":
         return _weigh(file, name, chosen.json, chosen.option)
     if chosen.command == "starters":
@@ -350,9 +360,9 @@ def _at_least_one(written: str) -> int:
     return number
 
 
-def _optimize(file: File, name: str, as_json: bool, plans: int) -> int:
+def _optimize(file: File, name: str, as_json: bool, plans: int, jobs: int = 1) -> int:
     """Print the OPTIMIZER's report on a FILE, with this many plans of the ranking, and each
-    VARIANT asked about beside it.
+    VARIANT asked about beside it. The COMPILER's checks work in ``jobs`` processes.
 
     Returns how the command ends.
     """
@@ -361,8 +371,8 @@ def _optimize(file: File, name: str, as_json: bool, plans: int) -> int:
         ranked = compiler.rank(the_trip, plans)
         # A PIN only adds a LOCK: where no plan of the TRIP works, none of a VARIANT does.
         beside = () if ranked is None else compiler.side_by_side(file)
-        left = () if ranked is None else compiler.left_out(the_trip, ranked)
-        found = ranked if ranked is not None else compiler.check(the_trip)
+        left = () if ranked is None else compiler.left_out(the_trip, ranked, jobs)
+        found = ranked if ranked is not None else compiler.check(the_trip, jobs)
         # An INFEASIBLE TRIP gets the fixes that take PERSONs out of LOCKs.
         infeasible = isinstance(found, Report) and found.answer is Answer.INFEASIBLE
         mended = compiler.repair(the_trip, plans) if infeasible else None

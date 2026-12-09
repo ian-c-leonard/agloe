@@ -463,10 +463,14 @@ def side_by_side(file: File) -> tuple[optimizer.Supposed, ...]:
     return optimizer.side_by_side(file, rank, check)
 
 
-def left_out(file: File, ranked: optimizer.Ranked) -> tuple[optimizer.LeftOut, ...]:
+def left_out(file: File, ranked: optimizer.Ranked, jobs: int = 1) -> tuple[optimizer.LeftOut, ...]:
     """What the plan shown first leaves out, with why, as ``optimizer.left_out`` finds it by
-    the rules, with each answer found with the solver instead."""
-    return optimizer.left_out(file, ranked, check)
+    the rules, with each answer found with the solver instead.
+
+    With ``jobs`` above 1, the checks of what it leaves out work in that many processes at
+    once, each check in one process, as ``answers.in_processes`` shares them out. What each
+    says is the same."""
+    return optimizer.left_out(file, ranked, lambda files: answers.in_processes(check, files, jobs))
 
 
 def repair(file: File, fixes: int = 3) -> optimizer.Repair:

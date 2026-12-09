@@ -95,6 +95,15 @@ def test_a_check_in_several_processes_gives_the_same() -> None:
     assert refused.is_error
 
 
+def test_a_ranking_in_several_processes_gives_the_same() -> None:
+    path = EXAMPLES / "an-evening-out" / "sam-chose-the-blues-bar.json"
+    result = call("optimize", {"path": str(path), "jobs": 2, "plans": 1})
+    assert not result.is_error
+    alone = call("optimize", {"path": str(path), "plans": 1})
+    assert result.structured_content == alone.structured_content
+    assert call("optimize", {"path": str(path), "jobs": 0}).is_error
+
+
 @pytest.mark.parametrize("arguments", [{}, {"file": {}, "path": "trip.json"}])
 def test_a_check_takes_the_text_or_the_path(arguments: dict[str, Any]) -> None:
     result = call("check", arguments)

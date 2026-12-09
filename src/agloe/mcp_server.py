@@ -103,7 +103,9 @@ async def check(
         "report on it. Where the TRIP is "
         "INFEASIBLE, `repair` gives the fixes that take PERSONs out of LOCKs so that a plan "
         "works, the fewest changes first, each with the DECISIONs that would make it, for the "
-        "PERSONs of each LOCK to accept or decline."
+        "PERSONs of each LOCK to accept or decline. With `jobs` above 1, the COMPILER's "
+        "checks of what the plan shown first leaves out, or of a TRIP where no plan works, "
+        "work in that many processes at once, and the report is the same."
     ),
     annotations=_READS_ONLY,
 )
@@ -120,8 +122,16 @@ async def optimize(
         ),
     ] = 3,
     variants: Annotated[list[dict[str, Any]] | None, _VARIANTS] = None,
+    jobs: Annotated[
+        int, Field(ge=1, description="how many processes the checks may work in at once")
+    ] = 1,
 ) -> dict[str, Any]:
-    return await _command("optimize", file, path, ["--plans", str(plans), *_asked(variants)])
+    return await _command(
+        "optimize",
+        file,
+        path,
+        ["--plans", str(plans), "--jobs", str(jobs), *_asked(variants)],
+    )
 
 
 @server.tool(

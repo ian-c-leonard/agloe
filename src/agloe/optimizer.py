@@ -2634,7 +2634,11 @@ class LeftOut:
 
 
 def left_out(
-    file: File, ranked: Ranked, check: Callable[[File], Report] = answers.check
+    file: File,
+    ranked: Ranked,
+    check: Callable[[Sequence[File]], Sequence[Report]] = lambda files: [
+        answers.check(each) for each in files
+    ],
 ) -> tuple[LeftOut, ...]:
     """What the plan shown first leaves out, of what each PERSON likes and dislikes, with why,
     in the FILE's order of PERSONs and of WANTs.
@@ -2644,11 +2648,12 @@ def left_out(
     for each day, on each day in turn, and for a WANT about the whole ITINERARY, where the plan
     does not keep it. A WANT to spend less, that counts, that prefers a time of day or in words
     only is about an amount or checks nothing, and is never left out. ``check`` is how the
-    COMPILER answers for the TRIP with each asked of it: by the rules, or with the solver.
+    COMPILER answers for the TRIP with each asked of it, given all of them at once, in that
+    order: by the rules, or with the solver, in one process or in several.
     """
     trip = file.without_variants()
     gives = delivered(trip, *ranked.plan)
-    found: list[LeftOut] = []
+    found: list[tuple[str, str, bool, tuple[int, ...], File]] = []
     for person in trip.persons:
         for want in trip.wants:
             liked = person.id in want.likes
@@ -2663,9 +2668,11 @@ def left_out(
                     continue
             elif (gives[person.id][want.id] > 0) == liked:
                 continue
-            asked = asking(trip, person.id, want.id, days)
-            found.append(LeftOut(person.id, want.id, not liked, days, asked, check(asked)))
-    return tuple(found)
+            found.append(
+                (person.id, want.id, not liked, days, asking(trip, person.id, want.id, days))
+            )
+    why = check([asked for *_, asked in found])
+    return tuple(LeftOut(*each, said) for each, said in zip(found, why, strict=True))
 
 
 def _days_left_out(file: File, who: Who, person: str, want: str, liked: bool) -> tuple[int, ...]:
