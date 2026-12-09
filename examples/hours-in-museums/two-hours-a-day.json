@@ -19,7 +19,7 @@
   ],
   "wants": [
     { "id": "museum", "name": "a museum visit", "holders": [{ "person": "sam", "degree": 10, "by": "sam", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }], "by": "sam", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" },
-    { "id": "four-hours", "name": "no more than two hours in museums a day", "itinerary": { "at_most": { "duration": "PT2H", "of": "museum", "per": "day", "time_zone": "America/Chicago" } }, "holders": [{ "person": "jo", "degree": 10, "by": "jo", "at": "2027-04-29T09:01:00-05:00[America/Chicago]" }], "by": "jo", "at": "2027-04-29T09:01:00-05:00[America/Chicago]" }
+    { "id": "four-hours", "name": "no more than two hours in museums a day", "itinerary": { "at_most": { "duration": "PT2H", "of": "museum", "each_day": { "from": "00:00", "until": "00:00", "time_zone": "America/Chicago" } } }, "holders": [{ "person": "jo", "degree": 10, "by": "jo", "at": "2027-04-29T09:01:00-05:00[America/Chicago]" }], "by": "jo", "at": "2027-04-29T09:01:00-05:00[America/Chicago]" }
   ],
   "facts": [
     { "id": "art-time", "option": "art", "starts_at": "2027-05-15T10:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },

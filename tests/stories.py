@@ -241,13 +241,17 @@ def at_most(
     """A WANT with a limit, as a must for these PERSONs and a like for those in ``likes``: at
     most so many OPTIONs that SATISFY another WANT, or with a length of time such as "PT2H",
     at most so long in them. With ``each_day``, so many that start on any one day in
-    Chicago."""
+    Chicago, from midnight until midnight."""
     holders = [holding(person, 10) for person in persons]
     holders += [holding(person, "like") for person in likes]
     how = "duration" if isinstance(times, str) else "times"
     limit: Document = {"at_most": {how: times, "of": of}}
     if each_day:
-        limit["at_most"].update(per="day", time_zone="America/Chicago")
+        limit["at_most"]["each_day"] = {
+            "from": "00:00",
+            "until": "00:00",
+            "time_zone": "America/Chicago",
+        }
     name = id or f"few-{of}"
     return wanted({"id": name, "name": name, "itinerary": limit, "holders": holders})
 

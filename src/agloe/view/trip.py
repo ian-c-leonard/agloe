@@ -93,6 +93,7 @@ from agloe.file import (
     Complete,
     Counted,
     Duration,
+    EachDay,
     End,
     File,
     FirstOf,
@@ -334,13 +335,7 @@ _NEAR: _Shape = {
     "best": str,
     "give_or_take": (int, _NONE),
 }
-# The limit that a WANT sets: at most so many OPTIONs that SATISFY another WANT, by its id.
-_LIMIT: _Shape = {
-    "times": (int, _NONE),
-    "duration": (int, _NONE),
-    "of": str,
-    "time_zone": (str, _NONE),
-}
+
 # What a limit from below asks: how many times at least, or how long in all, in seconds, with
 # None for the other, and the id of the WANT that it counts.
 _LIMIT_FROM_BELOW: _Shape = {"times": (int, _NONE), "duration": (int, _NONE), "of": str}
@@ -364,6 +359,14 @@ _EACH_DAY: _Shape = {
     "time_zone": str,
     "first_day": (str, _NONE),
     "last_day": (str, _NONE),
+}
+# The limit that a WANT sets: at most so many OPTIONs that SATISFY another WANT, by its id, or
+# at most so long in them, on the whole TRIP or within each day's stretch.
+_LIMIT: _Shape = {
+    "times": (int, _NONE),
+    "duration": (int, _NONE),
+    "of": str,
+    "each_day": (dict, _NONE),
 }
 _CLOCK = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
 _LAST_MINUTE = 23 * 3600 + 59 * 60  # the last minute of a day on a clock, 23:59, in seconds
@@ -943,7 +946,7 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     ``complete`` is the FACT that the FILE states every OPTION that SATISFIES the WANT, where it
     holds one. ``at_most`` is the limit that the WANT sets, where it sets one: how many times at
     most, or how long in all, in seconds, with None for the other, the id of the WANT that it
-    counts, and for a limit for each day the time zone whose clocks tell the days apart.
+    counts, and for a limit for each day its stretch of each day, as ``each_day`` is.
     ``at_least`` is the limit from below that the WANT sets, where it sets one: how many times at
     least, or how long in all, in seconds, with None for the other, and the id of the WANT that it
     counts. ``starts`` is what a WANT about when an OPTION
@@ -985,7 +988,9 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                     "times": want.at_most.times,
                     "duration": want.at_most.seconds,
                     "of": want.at_most.of,
-                    "time_zone": want.at_most.zone,
+                    "each_day": None
+                    if want.at_most.stretch is None
+                    else _each_day(want.at_most.stretch),
                 },
                 "at_least": None
                 if want.at_least is None
@@ -1052,21 +1057,7 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                     "give_or_take": want.counts.spread,
                 },
                 "words": want.words,
-                "each_day": None
-                if want.each_day is None
-                else {
-                    "from": _clock(want.each_day.starts),
-                    "until": _clock(want.each_day.ends),
-                    "time_zone": want.each_day.zone,
-                    # The first and the last of its days, as dates, where the WANT names them.
-                    **{
-                        end: None if day is None else date.fromordinal(day).isoformat()
-                        for end, day in (
-                            ("first_day", want.each_day.first),
-                            ("last_day", want.each_day.last),
-                        )
-                    },
-                },
+                "each_day": None if want.each_day is None else _each_day(want.each_day),
                 "complete": None if complete is None else complete.id,
                 "options": [
                     {
@@ -1086,6 +1077,20 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
 def _clock(seconds: int) -> str:
     """A time of day as the FILE writes it: 15:00."""
     return f"{seconds // 3600:02}:{seconds % 3600 // 60:02}"
+
+
+def _each_day(each: EachDay) -> Trip:
+    """The stretch of each day of a WANT for each day or of a limit for each day, as the FILE
+    writes it, with the first and the last of its days as dates where it names them."""
+    return {
+        "from": _clock(each.starts),
+        "until": _clock(each.ends),
+        "time_zone": each.zone,
+        **{
+            end: None if day is None else date.fromordinal(day).isoformat()
+            for end, day in (("first_day", each.first), ("last_day", each.last))
+        },
+    }
 
 
 def _prefers(preferred: StartPreferred) -> Trip:
@@ -2897,9 +2902,7 @@ def _are_wants(
                 or (counts["times"] is None) == (counts["duration"] is None)
                 or not (counts["times"] is None or 1 <= cast("int", counts["times"]) <= _MOST_TIMES)
                 or not (counts["duration"] is None or cast("int", counts["duration"]) > 0)
-                or not (
-                    counts["time_zone"] is None or is_a_time_zone(cast("str", counts["time_zone"]))
-                )
+                or not (counts["each_day"] is None or _is_a_stretch(counts["each_day"]))
                 or counts["of"] not in delivered_wants
                 or said["ends_at"] is not None
                 or said["complete"] is not None
@@ -2971,22 +2974,10 @@ def _are_wants(
         # A WANT for each day is one that an OPTION can deliver, and a like, a dislike or at
         # 0 for each holder.
         stretch = said["each_day"]
-        if stretch is not None:
-            parts = cast("dict[str, object]", stretch)
-            if (
-                not _fits(stretch, _EACH_DAY)
-                or not _CLOCK.fullmatch(cast("str", parts["from"]))
-                or not _CLOCK.fullmatch(cast("str", parts["until"]))
-                or not is_a_time_zone(cast("str", parts["time_zone"]))
-                or not all(
-                    parts[end] is None or _is_a_date(parts[end])
-                    for end in ("first_day", "last_day")
-                )
-                or whole
-                or said["musts"]
-                or said["must_nots"]
-            ):
-                return False
+        if stretch is not None and (
+            not _is_a_stretch(stretch) or whole or said["musts"] or said["must_nots"]
+        ):
+            return False
         # A WANT to share names PERSONs of the TRIP, each once. It is about the whole
         # ITINERARY, so no OPTION delivers it.
         sharing = _all_different(said["shares_with"])
@@ -3036,6 +3027,20 @@ def _are_wants(
 def _listed(value: object) -> list[object]:
     """A list as it is, read as a list of anything."""
     return cast("list[object]", value)
+
+
+def _is_a_stretch(value: object) -> bool:
+    """Whether a value is the stretch of each day of a WANT for each day or of a limit for
+    each day, as the FILE writes it."""
+    if not _fits(value, _EACH_DAY):
+        return False
+    parts = cast("dict[str, object]", value)
+    return (
+        _CLOCK.fullmatch(cast("str", parts["from"])) is not None
+        and _CLOCK.fullmatch(cast("str", parts["until"])) is not None
+        and is_a_time_zone(cast("str", parts["time_zone"]))
+        and all(parts[end] is None or _is_a_date(parts[end]) for end in ("first_day", "last_day"))
+    )
 
 
 def _fits(value: object, shape: _Shape) -> bool:

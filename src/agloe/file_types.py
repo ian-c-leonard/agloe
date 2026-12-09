@@ -447,29 +447,6 @@ class OverBy(TypedDict):
     ends: Ends
 
 
-class Limit1(TypedDict):
-    times: int
-    duration: NotRequired[Length]
-    of: Id
-    per: NotRequired[Literal["day"]]
-    time_zone: NotRequired[str]
-
-
-class Limit2(TypedDict):
-    times: NotRequired[int]
-    duration: Length
-    of: Id
-    per: NotRequired[Literal["day"]]
-    time_zone: NotRequired[str]
-
-
-type Limit = Limit1 | Limit2
-
-
-class Limiting(TypedDict):
-    at_most: Limit
-
-
 class LimitFromBelow1(TypedDict):
     times: int
     duration: NotRequired[Length]
@@ -1014,6 +991,27 @@ EachDay = TypedDict(
         "last_day": NotRequired[Date],
     },
 )
+
+
+class Limit1(TypedDict):
+    times: int
+    duration: NotRequired[Length]
+    of: Id
+    each_day: NotRequired[EachDay]
+
+
+class Limit2(TypedDict):
+    times: NotRequired[int]
+    duration: Length
+    of: Id
+    each_day: NotRequired[EachDay]
+
+
+type Limit = Limit1 | Limit2
+
+
+class Limiting(TypedDict):
+    at_most: Limit
 
 
 class Window(TypedDict):

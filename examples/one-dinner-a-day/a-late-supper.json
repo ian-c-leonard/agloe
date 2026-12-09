@@ -1,0 +1,171 @@
+{
+  "persons": [
+    {
+      "id": "alex",
+      "name": "Alex"
+    },
+    {
+      "id": "sam",
+      "name": "Sam"
+    }
+  ],
+  "places": [
+    {
+      "id": "river-north",
+      "name": "River North"
+    }
+  ],
+  "options": [
+    {
+      "id": "pizza",
+      "name": "Dinner at the deep-dish place",
+      "place": "river-north"
+    },
+    {
+      "id": "diner",
+      "name": "Late supper at the all-night diner",
+      "place": "river-north"
+    }
+  ],
+  "ways": [],
+  "wants": [
+    {
+      "id": "dinner",
+      "name": "a restaurant dinner",
+      "holders": [
+        {
+          "person": "alex",
+          "degree": 0,
+          "by": "alex",
+          "at": "2027-04-28T09:00:00-05:00[America/Chicago]"
+        },
+        {
+          "person": "sam",
+          "degree": 0,
+          "by": "sam",
+          "at": "2027-04-28T09:00:00-05:00[America/Chicago]"
+        }
+      ],
+      "by": "alex",
+      "at": "2027-04-28T09:00:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "one-a-day",
+      "name": "one restaurant dinner a day",
+      "itinerary": {
+        "at_most": {
+          "times": 1,
+          "of": "dinner",
+          "each_day": {
+            "from": "05:00",
+            "until": "05:00",
+            "time_zone": "America/Chicago"
+          }
+        }
+      },
+      "holders": [
+        {
+          "person": "alex",
+          "degree": 10,
+          "by": "alex",
+          "at": "2027-04-28T09:01:00-05:00[America/Chicago]"
+        }
+      ],
+      "by": "alex",
+      "at": "2027-04-28T09:01:00-05:00[America/Chicago]"
+    }
+  ],
+  "facts": [
+    {
+      "id": "pizza-time",
+      "option": "pizza",
+      "starts_at": "2027-05-14T19:00:00-05:00[America/Chicago]",
+      "at": "2027-05-06T09:00:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "pizza-length",
+      "option": "pizza",
+      "duration": "PT1H30M",
+      "at": "2027-05-06T09:01:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "pizza-entry",
+      "option": "pizza",
+      "arrive_before_start": "PT0S",
+      "at": "2027-05-06T09:02:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "pizza-is-dinner",
+      "option": "pizza",
+      "satisfies": {
+        "want": "dinner",
+        "degree": 9
+      },
+      "at": "2027-05-06T09:03:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "pizza-is-walk-up",
+      "option": "pizza",
+      "needs_right": false,
+      "at": "2027-05-06T09:04:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "diner-time",
+      "option": "diner",
+      "starts_at": "2027-05-15T00:30:00-05:00[America/Chicago]",
+      "at": "2027-05-06T09:05:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "diner-length",
+      "option": "diner",
+      "duration": "PT1H",
+      "at": "2027-05-06T09:06:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "diner-entry",
+      "option": "diner",
+      "arrive_before_start": "PT0S",
+      "at": "2027-05-06T09:07:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "diner-is-dinner",
+      "option": "diner",
+      "satisfies": {
+        "want": "dinner",
+        "degree": 8
+      },
+      "at": "2027-05-06T09:08:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "diner-is-walk-up",
+      "option": "diner",
+      "needs_right": false,
+      "at": "2027-05-06T09:09:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "every-dinner",
+      "complete": {
+        "satisfies": "dinner"
+      },
+      "at": "2027-05-06T09:10:00-05:00[America/Chicago]"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "lock-pizza",
+      "lock": "pizza",
+      "persons": [
+        "alex",
+        "sam"
+      ], "by": "alex", "at": "2027-05-07T19:05:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "lock-diner",
+      "lock": "diner",
+      "persons": [
+        "alex",
+        "sam"
+      ], "by": "alex", "at": "2027-05-07T19:10:00-05:00[America/Chicago]"
+    }
+  ]
+}

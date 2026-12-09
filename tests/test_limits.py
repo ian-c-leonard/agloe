@@ -490,7 +490,7 @@ def test_the_page_is_sent_the_limit_and_says_it_as_the_report_does() -> None:
     assert holds(sent)
     museum, few = sent["wants"]
     assert museum["at_most"] is None
-    assert few["at_most"] == {"times": 2, "duration": None, "of": "museum", "time_zone": None}
+    assert few["at_most"] == {"times": 2, "duration": None, "of": "museum", "each_day": None}
     assert (few["musts"], few["must_nots"], few["options"], few["ends_at"]) == (
         ["sam"],
         [],
@@ -523,13 +523,13 @@ def test_the_page_refuses_a_limit_that_counts_nothing_it_can_count() -> None:
         return holds(sent)
 
     assert changed()
-    whole = {"duration": None, "time_zone": None}
+    whole = {"duration": None, "each_day": None}
     assert changed(at_most={"times": 1, "of": "museum", **whole})
-    assert changed(
-        at_most={"times": 1, "duration": None, "of": "museum", "time_zone": "Asia/Tokyo"}
-    )
+    tokyo = {"from": "00:00", "until": "00:00", "time_zone": "Asia/Tokyo"}
+    days = {"first_day": None, "last_day": None}
+    assert changed(at_most={"times": 1, "duration": None, "of": "museum", "each_day": tokyo | days})
     # A limit on the time spent states a length in seconds, above nothing, and no number.
-    spent = {"times": None, "of": "museum", "time_zone": None}
+    spent = {"times": None, "of": "museum", "each_day": None}
     assert changed(at_most={**spent, "duration": 3600})
     assert not changed(at_most={**spent, "duration": 0})
     assert not changed(at_most={**spent, "duration": None})
@@ -539,9 +539,10 @@ def test_the_page_refuses_a_limit_that_counts_nothing_it_can_count() -> None:
     assert changed(at_most={"times": 999_999_999, "of": "museum", **whole})
     assert not changed(at_most={"times": 1_000_000_000, "of": "museum", **whole})
     assert not changed(at_most={"times": 1, "of": "museum"})
-    assert not changed(
-        at_most={"times": 1, "duration": None, "of": "museum", "time_zone": "Mars/Olympus"}
-    )
+    mars = {**tokyo, **days, "time_zone": "Mars/Olympus"}
+    assert not changed(at_most={"times": 1, "duration": None, "of": "museum", "each_day": mars})
+    # A stretch names both of its days, each a date or None.
+    assert not changed(at_most={"times": 1, "duration": None, "of": "museum", "each_day": tokyo})
     assert not changed(complete="every-museum")
     assert not changed(at_most={"times": 2, "of": "nothing", **whole})
     assert not changed(at_most={"times": 2, "of": "few-museum", **whole})

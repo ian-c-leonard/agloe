@@ -47,6 +47,7 @@ from agloe.file import (
     AtLeast,
     Booking,
     Complete,
+    EachDay,
     File,
     Offer,
     Satisfies,
@@ -3981,9 +3982,11 @@ def _limits(
     then in the FILE's order, after which the time spent is more than the limit. They come
     in the FILE's order of OPTIONs.
 
-    A limit for each day counts the OPTIONs that start on one day. ``starts`` gives the
-    start of each OPTION that has one. An OPTION with no start there is on no day yet, and
-    such a limit does not count it, unless it is over a limit on the time spent by itself.
+    A limit for each day counts the OPTIONs that start within one day's stretch, and not one
+    that starts between two stretches. ``starts`` gives the start of each OPTION that has one.
+    An OPTION with no start there is on no day yet, and such a limit does not count it, unless
+    it is over a limit on the time spent by itself and the stretches leave no time between
+    them.
     ``ends`` gives the end of each OPTION that has a start,
     or None where nobody knows it: a limit on the time spent counts the time between the two.
     Without ``ends``, it counts how long each OPTION takes in this world.
@@ -4054,14 +4057,20 @@ def _over_the_limit(
         ]
         days: dict[int | None, list[str]] = {}
         for option in taken:
-            if not at_most.each_day:
+            if at_most.stretch is None:
                 days.setdefault(None, []).append(option)
             elif option in starts:
-                days.setdefault(day_in(at_most.zone, starts[option]), []).append(option)
-            elif at_most.seconds is not None and at_most.over([length(option)]):
+                day = day_of_stretch(at_most.stretch, starts[option])
+                if day is not None:
+                    days.setdefault(day, []).append(option)
+            elif (
+                at_most.seconds is not None
+                and at_most.over([length(option)])
+                and _no_time_between(at_most.stretch)
+            ):
                 # An OPTION that is on no day yet, and that takes longer than a limit on the
                 # time spent for each day allows, puts the PERSON over it on whichever day it
-                # starts.
+                # starts, where every time lies on a day.
                 over.append((person, option))
         for on_the_day in days.values():
             if at_most.seconds is None:
@@ -4071,6 +4080,12 @@ def _over_the_limit(
             elif (option := passes(on_the_day)) is not None:
                 over.append((person, option))
     return over
+
+
+def _no_time_between(each: EachDay) -> bool:
+    """Whether the stretches of a limit for each day leave no time between them: each runs
+    until the next starts, and the limit names no first or last day."""
+    return each.starts == each.ends and each.first is None and each.last is None
 
 
 def lasts_in(world: World, option: str) -> int | None:
@@ -4125,6 +4140,33 @@ def day_in(zone: str | None, moment: int) -> int:
         return day_of(moment, zone or "UTC")
     except Unwritable:
         return moment // 86_400 + (-(10**9) if moment < 0 else 10**9)
+
+
+def day_of_stretch(each: EachDay, moment: int) -> int | None:
+    """The day of a limit for each day whose stretch holds a time: the number that ``day_in``
+    gives the date on which that stretch starts. None where the time lies between two
+    stretches, or where that day is before the first day that the limit names or after the
+    last.
+
+    A stretch holds its first instant and not its last, and one that ends no later on the
+    clock than it starts ends on the next day. Its times are read as ``on_its_date`` reads
+    them: where the clocks show no date, on days of 24 hours from a midnight in UTC.
+    """
+    day = day_in(each.zone, moment)
+    opens = on_its_date(each.zone, moment, each.starts)
+    closes = on_its_date(each.zone, moment, each.ends)
+    if each.ends > each.starts:
+        if not opens <= moment < closes:
+            return None
+    elif moment < opens:
+        # Before the stretch of its own date starts, it is in that of the date before, or
+        # between the two.
+        if moment >= closes:
+            return None
+        day -= 1
+    if (each.first is not None and day < each.first) or (each.last is not None and day > each.last):
+        return None
+    return day
 
 
 def day_changes(zone: str | None, first: int, last: int) -> list[int]:
@@ -7459,11 +7501,13 @@ def _timings(
                     if (option, limit.of) not in world.might_satisfy:
                         continue
                     day = None
-                    if limit.each_day:
+                    if limit.stretch is not None:
                         moment = at.get(index, fixed.get(index))
                         if moment is None:
                             continue  # on no day yet
-                        day = day_in(limit.zone, moment)
+                        day = day_of_stretch(limit.stretch, moment)
+                        if day is None:
+                            continue  # between two stretches
                     days.setdefault(day, []).append(index)
                 for members in days.values():
                     here = [index for index in members if index in stretched]
@@ -7596,24 +7640,28 @@ def _timings(
         ),
     ]
 
-    known_days: dict[tuple[str | None, int], int] = {}
+    known_days: dict[tuple[EachDay, int], int | None] = {}
 
     def over_on(moments: Mapping[int, int]) -> bool:
         """Whether these OPTIONs, each on the day of its time here, put a PERSON over a limit
         for each day, or start outside the times of a WANT about when an OPTION starts. Each
-        tells the days apart by its own clocks. A piece of time keeps an OPTION to a WANT about
-        when it is over already: see ``held_to_days``."""
+        limit tells the days apart by its own stretches, and does not count an OPTION that
+        starts between two of them. A piece of time keeps an OPTION to a WANT about when it is
+        over already: see ``held_to_days``."""
         each: Counter[tuple[str, str, int]] = Counter()
         for index, moment in moments.items():
             for want in daily[index]:
                 timing = want.time_of_day
                 if timing is not None and not timing.ends and not timing.keeps(moment):
                     return True
-                if want.at_most is None:
+                stretch = None if want.at_most is None else want.at_most.stretch
+                if want.at_most is None or stretch is None:
                     continue
-                day = known_days.get((want.at_most.zone, moment))
+                if (stretch, moment) not in known_days:
+                    known_days[stretch, moment] = day_of_stretch(stretch, moment)
+                day = known_days[stretch, moment]
                 if day is None:
-                    day = known_days[want.at_most.zone, moment] = day_in(want.at_most.zone, moment)
+                    continue  # between two stretches
                 for person in want.musts:
                     if person in who[index]:
                         each[want.id, person, day] += want.at_most.counts(lengths[index])
@@ -7638,11 +7686,13 @@ def _timings(
         """The first timing that works with each such OPTION held to one day, or None.
 
         ``plain`` holds the starts that the rule gives with no day chosen. ``between`` holds
-        the least times between starts that the windows chosen set. The stretch in
-        which each of those OPTIONs can start is cut wherever the day changes, and each
-        piece is one more limit on its start, like a window. The choices come as those of
-        windows do: the pieces of an OPTION in the order of ``_days_to_start_on``, the
-        OPTIONs in the FILE's order, the last one changing first. A choice is passed over
+        the least times between starts that the windows chosen set. The stretch in which each
+        of those OPTIONs can start is cut wherever the day changes, and where each stretch of
+        a limit for each day starts and ends, so that a piece lies within one such stretch or
+        between two. Each piece is one more limit on its start, like a window. The choices
+        come as those of windows do: the pieces of an OPTION in the order of
+        ``_days_to_start_on``, the OPTIONs in the FILE's order, the last one changing first.
+        A choice is passed over
         where the days chosen so far, with those of the fixed starts, already put a PERSON
         over a limit: no choice for the OPTIONs after them changes those days.
 
@@ -7673,8 +7723,8 @@ def _timings(
                 for limits in daily.values()
                 for want in limits
                 for zone in [
-                    want.at_most.zone or "UTC"
-                    if want.at_most
+                    want.at_most.stretch.zone
+                    if want.at_most and want.at_most.stretch
                     else want.time_of_day.zone
                     if want.time_of_day and not want.time_of_day.ends
                     else None
@@ -7683,18 +7733,28 @@ def _timings(
             }
         )
         # The times of day at which the pieces are cut: each earliest time that such a WANT
-        # states, and the second after each latest time.
+        # states, the second after each latest time, and where each stretch of a limit for
+        # each day starts and ends.
         clocks = sorted(
             {
-                (want.time_of_day.zone, seconds, after)
-                for limits in daily.values()
-                for want in limits
-                if want.time_of_day is not None
-                for seconds, after in (
-                    (want.time_of_day.earliest, 1 if want.time_of_day.ends else 0),
-                    (want.time_of_day.latest, 1),
-                )
-                if seconds is not None
+                *(
+                    (want.time_of_day.zone, seconds, after)
+                    for limits in daily.values()
+                    for want in limits
+                    if want.time_of_day is not None
+                    for seconds, after in (
+                        (want.time_of_day.earliest, 1 if want.time_of_day.ends else 0),
+                        (want.time_of_day.latest, 1),
+                    )
+                    if seconds is not None
+                ),
+                *(
+                    (stretch.zone, seconds, 0)
+                    for limits in daily.values()
+                    for want in limits
+                    if want.at_most is not None and (stretch := want.at_most.stretch) is not None
+                    for seconds in (stretch.starts, stretch.ends)
+                ),
             }
         )
         held = [*stated_times, *soonest_here.values(), *latest_here.values()] or plain
@@ -7959,39 +8019,39 @@ def _reach(
     about the time of day counts is tried: as far before and after the times in ``held`` as
     the plan reaches, and ``most_days_on`` days more.
 
-    ``held`` holds every time that the FILE states for the timing, the earliest and the
-    latest start of each step where it has one. Where there are none, it holds the plain
-    starts: then nothing ties the plan to a time, and it can move anywhere. A timing that works
-    can be moved there, and still work. A step with no latest start has no step after it
-    that has one: a step after it can start as late as it likes. So all of those steps can
-    move on together. Moved on, each keeps its gaps to the steps before it and to the steps
-    after it, and nothing else of the FILE holds it back. So they are moved to start as
-    early as they can, one after another in the order of their gaps, after the last time
-    in ``held``. Each that a limit for each day counts is moved to start three days after
-    the last of those, or later: on a day by every clock on which nothing else that such a
-    limit counts starts. No clock is ever a whole day ahead of UTC or behind it, so three
-    days on is a later day by every clock than every time before. Each such OPTION is
-    then alone on its day, which every limit allows. Each that a WANT about when an OPTION
-    starts counts is moved on to the first time after that within its times: the clocks show each
-    time of day on each date, and a time that they skip is read on the date anyway, so that
-    is less than two days on. Each that a WANT about when an OPTION is over counts, and that
-    takes less than a day, starts just after the WANT's time on one of the next two dates,
-    and is over before the clocks show it again: no two changes of a zone's offset come
-    within two days of each other, so on one of those dates the time comes again a whole day
-    later. That is less than three days on. One that several such WANTs count starts where
-    all of them allow, on a date on which the clocks keep their offset: there they allow the
-    same times of day as on every other such date. An OPTION whose length the plan relies on
-    takes longer than its shortest only so far as to be not over before such a WANT's time.
-    Moved on, it starts where the WANTs that count it allow, as above, and takes as long as it
-    takes to reach that time, which comes within a day and an hour of its start where the WANT
-    names no date. So it puts what comes after it no more than two days further on than its
-    shortest length would. The steps with no earliest start move back
-    before the first time in ``held`` in the same way, first, and the rest stay where they
+    ``held`` holds every time that the FILE states for the timing, the earliest and the latest
+    start of each step where it has one. Where there are none, it holds the plain starts: then
+    nothing ties the plan to a time, and it can move anywhere. A timing that works can be moved
+    there, and still work. A step with no latest start has no step after it that has one: a step
+    after it can start as late as it likes. So all of those steps can move on together. Moved
+    on, each keeps its gaps to the steps before it and to the steps after it, and nothing else
+    of the FILE holds it back. So they are moved to start as early as they can, one after
+    another in the order of their gaps, after the last time in ``held``. Each that a limit for
+    each day counts is moved to start three days after the last of those, or later: on a day by
+    every clock on which nothing else that such a limit counts starts. No clock is ever a whole
+    day ahead of UTC or behind it, so three days on is a later date by every clock than every
+    time before, and a later day of every such limit, whose stretch starts on that date or the
+    one before. Each such OPTION is then alone on its day, or between two stretches and on none,
+    which every limit allows. Each that a WANT about when an OPTION starts counts is moved on to
+    the first time after that within its times: the clocks show each time of day on each date,
+    and a time that they skip is read on the date anyway, so that is less than two days on. Each
+    that a WANT about when an OPTION is over counts, and that takes less than a day, starts just
+    after the WANT's time on one of the next two dates, and is over before the clocks show it
+    again: no two changes of a zone's offset come within two days of each other, so on one of
+    those dates the time comes again a whole day later. That is less than three days on. One
+    that several such WANTs count starts where all of them allow, on a date on which the clocks
+    keep their offset: there they allow the same times of day as on every other such date. An
+    OPTION whose length the plan relies on takes longer than its shortest only so far as to be
+    not over before such a WANT's time. Moved on, it starts where the WANTs that count it allow,
+    as above, and takes as long as it takes to reach that time, which comes within a day and an
+    hour of its start where the WANT names no date. So it puts what comes after it no more than
+    two days further on than its shortest length would. The steps with no earliest start move
+    back before the first time in ``held`` in the same way, first, and the rest stay where they
     are: they start between their own earliest and latest starts, inside ``held``. The steps
     moved on start no more than every gap of the plan after the last time in ``held``, three
-    days for each OPTION that such a limit counts, two for each that a WANT about when it
-    starts counts, three for each that a WANT about when it is over counts, two for each
-    whose length the plan relies on, and three days more.
+    days for each OPTION that such a limit counts, two for each that a WANT about when it starts
+    counts, three for each that a WANT about when it is over counts, two for each whose length
+    the plan relies on, and three days more.
 
     A WANT about when an OPTION starts that names a first or a last date holds that OPTION
     within the times in ``held``, as a window does: ``held`` has the midnight a day before

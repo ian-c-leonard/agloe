@@ -42,6 +42,7 @@ from agloe.file import (
     Booking,
     Complete,
     Counts,
+    EachDay,
     File,
     Offer,
     Spends,
@@ -5736,10 +5737,10 @@ class _Search:
         return sorted(
             {
                 *(
-                    want.at_most.zone
+                    want.at_most.stretch.zone
                     for want in self.file.wants
                     if want.at_most is not None
-                    and want.at_most.zone is not None
+                    and want.at_most.stretch is not None
                     and self._asks(want)
                 ),
                 *(
@@ -5752,19 +5753,31 @@ class _Search:
 
     def _clocks(self) -> tuple[tuple[str, int, int], ...]:
         """The times of day at which the stretches of time are cut: each earliest time that
-        a WANT about the time of day that is a must for somebody states, and the second after
-        each latest time, each with its time zone."""
+        a WANT about the time of day that is a must for somebody states, the second after
+        each latest time, and where each stretch of a limit for each day starts and ends, of
+        one that is a must for somebody or that the model may keep for somebody. Each comes
+        with its time zone."""
         return tuple(
             sorted(
                 {
-                    (want.time_of_day.zone, seconds, after)
-                    for want in self.file.wants
-                    if want.time_of_day is not None and want.musts
-                    for seconds, after in (
-                        (want.time_of_day.earliest, 1 if want.time_of_day.ends else 0),
-                        (want.time_of_day.latest, 1),
-                    )
-                    if seconds is not None
+                    *(
+                        (want.time_of_day.zone, seconds, after)
+                        for want in self.file.wants
+                        if want.time_of_day is not None and want.musts
+                        for seconds, after in (
+                            (want.time_of_day.earliest, 1 if want.time_of_day.ends else 0),
+                            (want.time_of_day.latest, 1),
+                        )
+                        if seconds is not None
+                    ),
+                    *(
+                        (stretch.zone, seconds, 0)
+                        for want in self.file.wants
+                        if want.at_most is not None
+                        and (stretch := want.at_most.stretch) is not None
+                        and self._asks(want)
+                        for seconds in (stretch.starts, stretch.ends)
+                    ),
                 }
             )
         )
@@ -5774,11 +5787,12 @@ class _Search:
         starts in that one, and a time in it.
 
         Each stretch lies on one day by the clocks of every limit for each day and every WANT
-        about the time of day, and on one side of each time of day that such a WANT states.
-        An OPTION with a fixed start has one stretch, its start. For another, the times of
-        the model are cut wherever the date changes by one of those clocks, and at each of
-        those times of day, and the solver chooses the stretch that holds the start, as it
-        chooses a window. The times of the model
+        about the time of day, on one side of each time of day that such a WANT states, and
+        within one stretch of each day of such a limit, or between two. An OPTION with a fixed
+        start has one stretch, its start. For another, the times of the model are cut wherever
+        the date changes by one of those clocks, at each of those times of day, and where each
+        stretch of such a limit starts and ends, and the solver chooses the stretch that holds
+        the start, as it chooses a window. The times of the model
         are cut no earlier than the TRIP starts and no later than it ends, where a DECISION
         says when: no OPTION starts outside them.
         """
@@ -5822,20 +5836,22 @@ class _Search:
         self._days[index] = stretches
         return stretches
 
-    def _on_each_day(self, index: int, zone: str) -> dict[int, cp_model.LinearExprT]:
-        """For each day on which an OPTION can start, by the clocks of a time zone, whether
-        it starts on that day. The clocks can show a date twice: then two stretches are one
-        day."""
+    def _on_each_day(self, index: int, each: EachDay) -> dict[int, cp_model.LinearExprT]:
+        """For each day of a limit for each day on which an OPTION can start, whether it
+        starts within that day's stretch. Several stretches of time can lie within one."""
         days: dict[int, list[cp_model.IntVar]] = {}
         for since, chosen in self._stretches(index):
-            days.setdefault(reference.day_in(zone, since), []).append(chosen)
+            day = reference.day_of_stretch(each, since)
+            if day is not None:
+                days.setdefault(day, []).append(chosen)
         return {day: sum(found) for day, found in days.items()}
 
     def _keep_to_a_limit_each_day(
         self, want: Want, might: Sequence[int], open_here: Sequence[tuple[int, cp_model.IntVar]]
     ) -> None:
         """Nobody for whom a limit for each day is a must, or for whom the solver chooses to
-        keep it, takes part in more OPTIONs that SATISFY the named WANT and start on one day.
+        keep it, takes part in more OPTIONs that SATISFY the named WANT and start within one
+        day's stretch.
 
         ``might`` holds the OPTIONs that count wherever the PERSON takes part, and
         ``open_here`` those that count where the solver chooses that they SATISFY the WANT.
@@ -5848,8 +5864,9 @@ class _Search:
         lengths = {
             index: reference.lasts_in(self.world, file.options[index].id) for index, _ in counted
         }
-        zone = at_most.zone or "UTC"
-        on_days = {index: self._on_each_day(index, zone) for index, _ in counted}
+        if at_most.stretch is None:
+            return
+        on_days = {index: self._on_each_day(index, at_most.stretch) for index, _ in counted}
         days = sorted({day for found in on_days.values() for day in found})
         for number, person in enumerate(file.persons):
             kept = self._kept_when(want, person.id)

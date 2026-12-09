@@ -23,7 +23,7 @@ The plan relies on these FACTs, WANTs and DECISIONs:
   field-is-walk-up: nobody needs a right to take part in Field Museum visit
   bus-length: the bus between the Art Institute and the Field Museum takes 20 min
   museum: a museum visit is a must for Sam
-  four-hours: no more than two hours in museums a day is a must for Jo: to take part in at most 2 h of OPTIONs that SATISFY a museum visit on any one day, by the clocks of America/Chicago
+  four-hours: no more than two hours in museums a day is a must for Jo: to take part in at most 2 h of OPTIONs that SATISFY a museum visit on any one day, from 12:00 am until 12:00 am the next day by the clocks of America/Chicago
   lock-art: Jo and Sam take part in Art Institute visit
   lock-field: Jo and Sam take part in Field Museum visit
 

@@ -10,7 +10,17 @@ import pytest
 
 from agloe import answers, compiler, reference, report
 from agloe.answers import Answer, Report
-from agloe.file import AtMost, File, FileError, date_changes, day_of, instant, local
+from agloe.file import (
+    AtMost,
+    EachDay,
+    File,
+    FileError,
+    date_changes,
+    day_of,
+    instant,
+    local,
+    stretch_of,
+)
 from agloe.reference import Remaining, best_cases, broken, worst_case
 from tests.stories import (
     FOUND,
@@ -114,18 +124,41 @@ def at_local(moment: int) -> str:
 
 def test_a_limit_can_be_for_each_day() -> None:
     file = dinners(on("tavern", 15, 19), on("diner", 16, 19))
-    assert file.wants[1].at_most == AtMost(1, "dinner", "America/Chicago")
+    assert file.wants[1].at_most == AtMost(1, "dinner", EachDay(0, 0, "America/Chicago"))
     whole = dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, at_most(1, "dinner", "sam")))
     assert whole.wants[1].at_most == AtMost(1, "dinner")
 
 
-@pytest.mark.parametrize("per", ["trip", "night", "", 1, None, True, ["day"]])
-def test_a_limit_is_for_each_day_or_for_the_whole_trip(per: object) -> None:
+@pytest.mark.parametrize(
+    "each_day",
+    [
+        "day",
+        "",
+        1,
+        None,
+        True,
+        ["day"],
+        {"from": "00:00", "time_zone": "America/Chicago"},
+        {"from": "00:00", "until": "24:00", "time_zone": "America/Chicago"},
+        {"from": "00:00", "until": "00:00", "time_zone": "America/Chicago", "per": "day"},
+    ],
+)
+def test_a_limit_is_for_each_day_or_for_the_whole_trip(each_day: object) -> None:
     limit = at_most(1, "dinner", "sam", each_day=True)
-    limit["itinerary"]["at_most"]["per"] = per
+    limit["itinerary"]["at_most"]["each_day"] = each_day
     with pytest.raises(FileError) as said:
         dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, limit))
     assert "/wants/1/itinerary" in str(said.value)
+
+
+@pytest.mark.parametrize("named", [{"per": "day"}, {"time_zone": "America/Chicago"}])
+def test_a_limit_for_each_day_names_its_stretch_and_no_day_of_its_own(named: object) -> None:
+    """There is no day that a limit means where it names none: a time zone alone, or a
+    limit "per day", is refused."""
+    limit = at_most(1, "dinner", "sam")
+    limit["itinerary"]["at_most"].update(named)
+    with pytest.raises(FileError, match="/wants/1/itinerary"):
+        dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, limit))
 
 
 # What it means, where a FACT fixes each start.
@@ -156,7 +189,7 @@ def test_a_limit_for_each_day_counts_the_options_that_start_on_one_day() -> None
     )
 
 
-def test_a_day_ends_at_midnight_on_the_clocks_of_the_report() -> None:
+def test_a_day_from_midnight_until_midnight_ends_at_midnight() -> None:
     """11:45 pm and 12:15 am are half an hour apart and on two days."""
     apart = dinners(on("tavern", 15, 23, 45), on("diner", 16, 0, 15), length="PT15M")
     assert checked(apart).answer is Answer.FEASIBLE
@@ -164,6 +197,58 @@ def test_a_day_ends_at_midnight_on_the_clocks_of_the_report() -> None:
     assert checked(dinners(on("tavern", 15, 23), on("diner", 16, 1))).answer is Answer.FEASIBLE
     # And these two are on two days in UTC, and on one day here.
     assert checked(dinners(on("tavern", 15, 18), on("diner", 15, 20))).answer is (Answer.INFEASIBLE)
+
+
+def each_day_from(since: str, until: str, **days: str) -> Any:
+    """ONE_A_DAY, with a stretch of each day from one time until another in Chicago, and the
+    first or the last of its days where they are given."""
+    limit = at_most(1, "dinner", "sam", each_day=True)
+    limit["itinerary"]["at_most"]["each_day"].update({"from": since, "until": until, **days})
+    return limit
+
+
+def test_a_late_supper_counts_on_the_day_whose_stretch_holds_its_start() -> None:
+    """A day from 5 am until 5 am: a supper at 12:30 am is on the day before, with that day's
+    dinner, and from midnight until midnight it is on the next."""
+    late = (on("tavern", 15, 19), on("diner", 16, 0, 30))
+    from_five = checked(dinners(*late, wants=(NOBODY_MUST, each_day_from("05:00", "05:00"))))
+    assert from_five.answer is Answer.INFEASIBLE
+    assert checked(dinners(*late)).answer is Answer.FEASIBLE
+
+
+def test_an_option_that_starts_between_two_stretches_counts_on_no_day() -> None:
+    """The evenings from 5 pm until 11 pm: a lunch at noon counts on no day, and a supper at
+    11:30 pm neither."""
+    evenings = (NOBODY_MUST, each_day_from("17:00", "23:00"))
+    lunch = (on("tavern", 15, 12), on("diner", 15, 19))
+    assert checked(dinners(*lunch, wants=evenings)).answer is Answer.FEASIBLE
+    supper = (on("tavern", 15, 19), on("diner", 15, 23, 30))
+    assert checked(dinners(*supper, wants=evenings)).answer is Answer.FEASIBLE
+    two = (on("tavern", 15, 17), on("diner", 15, 22, 59))
+    assert checked(dinners(*two, wants=evenings)).answer is Answer.INFEASIBLE
+
+
+def test_a_limit_for_each_day_counts_from_its_first_day_up_to_its_last() -> None:
+    two = (on("tavern", 15, 12), on("diner", 15, 19))
+    later = each_day_from("00:00", "00:00", first_day="2027-05-16")
+    assert checked(dinners(*two, wants=(NOBODY_MUST, later))).answer is Answer.FEASIBLE
+    sooner = each_day_from("00:00", "00:00", last_day="2027-05-14")
+    assert checked(dinners(*two, wants=(NOBODY_MUST, sooner))).answer is Answer.FEASIBLE
+    that_day = each_day_from("00:00", "00:00", first_day="2027-05-15", last_day="2027-05-15")
+    assert checked(dinners(*two, wants=(NOBODY_MUST, that_day))).answer is Answer.INFEASIBLE
+
+
+def test_the_planners_choose_a_start_between_two_stretches() -> None:
+    """The diner can start from 6 pm until 11:30 pm, and the tavern is at 7 pm. Each evening
+    from 5 pm until 11 pm holds one dinner, so the diner starts at 11 pm, after the evening."""
+    file = dinners(
+        on("tavern", 15, 19),
+        within("diner", window(at(18, 0, 15), at(23, 30, 15))),
+        wants=(NOBODY_MUST, each_day_from("17:00", "23:00")),
+    )
+    found = checked(file)
+    assert found.answer is Answer.FEASIBLE
+    assert shown(found) == [("tavern", "15 19:00"), ("diner", "15 23:00")]
 
 
 def test_an_option_counts_on_the_day_on_which_it_starts() -> None:
@@ -266,13 +351,25 @@ def test_an_option_with_windows_on_two_days_takes_the_day_that_has_room() -> Non
 # Against a search that tries every day.
 
 
+# Stretches of each day, from and until, that a limit can name.
+STRETCHES = [
+    ("00:00", "00:00"),
+    ("05:00", "05:00"),
+    ("15:00", "06:00"),
+    ("17:00", "23:00"),
+    ("12:00", "12:00"),
+]
+
+
 def a_few_days(rng: Random, plain: bool = True) -> File:
     """Three to five dinners for Sam on a few days, in one town.
 
     A dinner starts at a fixed time on one of two days, or at any time, or in one or two
     windows, of which some run past midnight. Sam is LOCKed into most of them. A FACT says
     of most that they SATISFY the WANT for a dinner. The TRIP has a start or an end half
-    the time. Sam takes part in at most one or two dinners that start on one day.
+    the time. Sam takes part in at most one or two dinners that start on one day: from
+    midnight until midnight, or half the time another stretch, sometimes from the second
+    day on.
 
     Without ``plain`` there is more: three or four dinners in two towns with a ride of an
     hour between them, Alex beside Sam with a limit of his own, a dinner whose start nobody
@@ -314,6 +411,12 @@ def a_few_days(rng: Random, plain: bool = True) -> File:
     if rng.random() < 0.3:
         decisions.append({"id": "trip-end", "trip_ends_at": at(rng.choice([6, 23]), 59, 16)})
     limit = at_most(rng.choice([1, 1, 2]), "dinner", "sam", each_day=True)
+    if rng.random() < 0.5:
+        since, until = rng.choice(STRETCHES)
+        stretch = limit["itinerary"]["at_most"]["each_day"]
+        stretch.update({"from": since, "until": until})
+        if rng.random() < 0.2:
+            stretch["first_day"] = "2027-05-16"
     if plain:
         options = [stays(name, "town") for name in names]
         return trip(["sam"], ["town"], options, facts, decisions, wants=[NOBODY_MUST, limit])
@@ -393,17 +496,21 @@ def works_by_trying_every_day(file: File) -> bool:
 
     This is for a FILE of ``dinners`` with a fixed start or a start at any time for each,
     and Sam LOCKed into all. It knows nothing of the rule for start times. It goes through
-    every order of the dinners and, for each dinner at any time, every day from a week
-    before the first fixed start to a week after the last. In each day a dinner starts as
-    early as the dinner before it allows.
+    every order of the dinners and, for each dinner at any time, every piece of time from a
+    week before the first fixed start to a week after the last, cut where a date changes and
+    where the stretch of a limit starts and ends. In each piece a dinner starts as early as
+    the dinner before it allows.
     """
     limits = [want.at_most for want in file.wants if want.at_most is not None]
-    zones = sorted({limit.zone or "UTC" for limit in limits})
+    stretches = [limit.stretch for limit in limits if limit.stretch is not None]
     terms = worst_case(file).terms
     fixed = [terms[option.id].fixed_start for option in file.options]
     known = [moment for moment in fixed if moment is not None] or [instant(at(12))]
     first, last = min(known) - 7 * 86_400, max(known) + 7 * 86_400
-    changes = {mark for zone in zones for mark in date_changes(zone, first + 1, last)}
+    changes = {mark for each in stretches for mark in date_changes(each.zone, first + 1, last)}
+    for each in stretches:
+        for day in range(day_of(first, each.zone) - 1, day_of(last, each.zone) + 1):
+            changes.update(mark for mark in stretch_of(each, day) if first < mark <= last)
     marks = [first, *sorted(changes), last + 1]
     days = list(pairwise(marks))
     lengths = [terms[option.id].shortest for option in file.options]
@@ -429,12 +536,25 @@ def works_by_trying_every_day(file: File) -> bool:
             else:
                 kept = True
                 for limit in limits:
-                    zone = limit.zone or "UTC"
-                    each = [day_of(starts[index], zone) for index in range(len(fixed))]
-                    kept = kept and max(each.count(day) for day in each) <= (limit.times or 0)
+                    each = limit.stretch
+                    assert each is not None
+                    on = [stretch_holding(each, starts[index]) for index in range(len(fixed))]
+                    taken = [day for day in on if day is not None]
+                    kept = kept and all(taken.count(day) <= (limit.times or 0) for day in taken)
                 if kept:
                     return True
     return False
+
+
+def stretch_holding(each: EachDay, moment: int) -> int | None:
+    """The day whose stretch holds a time, worked out from the stretches of its date and the
+    date before it."""
+    near = day_of(moment, each.zone)
+    for day in (near - 1, near):
+        opens, closes = stretch_of(each, day)
+        if opens <= moment < closes:
+            return day
+    return None
 
 
 def test_the_search_finds_a_day_whenever_trying_every_day_does() -> None:
@@ -450,10 +570,15 @@ def test_the_search_finds_a_day_whenever_trying_every_day_does() -> None:
             else:
                 starts.append(any_time(name))
         limit = at_most(rng.choice([1, 1, 2]), "dinner", "sam", each_day=True)
+        since, until = rng.choice(STRETCHES)
+        limit["itinerary"]["at_most"]["each_day"].update({"from": since, "until": until})
         wants: list[Any] = [NOBODY_MUST, limit]
         if rng.random() < 0.3:
             utc = at_most(rng.choice([1, 2]), "dinner", "sam", each_day=True, id="few-utc")
-            utc["itinerary"]["at_most"]["time_zone"] = rng.choice(["UTC", "Asia/Tokyo"])
+            since, until = rng.choice(STRETCHES)
+            utc["itinerary"]["at_most"]["each_day"].update(
+                {"from": since, "until": until, "time_zone": rng.choice(["UTC", "Asia/Tokyo"])}
+            )
             wants.append(utc)
         file = dinners(*starts, length=rng.choice(["PT1H", "PT3H"]), wants=tuple(wants))
         found = checked(file)
@@ -571,23 +696,20 @@ def test_the_day_is_on_the_clocks_that_the_limit_names() -> None:
     assert checked(with_the_show).answer is Answer.FEASIBLE
     # The limit by the clocks of UTC: one day, and the conflict needs no other record.
     utc = at_most(1, "dinner", "sam", each_day=True)
-    utc["itinerary"]["at_most"]["time_zone"] = "UTC"
+    utc["itinerary"]["at_most"]["each_day"]["time_zone"] = "UTC"
     found = checked(dinners(*late, wants=(NOBODY_MUST, utc)))
     assert found.answer is Answer.INFEASIBLE
     assert is_one_conflict(dinners(*late, wants=(NOBODY_MUST, utc)), found.conflict)
 
 
 def test_a_limit_for_each_day_names_a_time_zone_from_the_database() -> None:
+    for part in ("from", "until", "time_zone"):
+        limit = at_most(1, "dinner", "sam", each_day=True)
+        del limit["itinerary"]["at_most"]["each_day"][part]
+        with pytest.raises(FileError, match="/wants/1/itinerary"):
+            dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, limit))
     limit = at_most(1, "dinner", "sam", each_day=True)
-    del limit["itinerary"]["at_most"]["time_zone"]
-    with pytest.raises(FileError, match="/wants/1/itinerary"):
-        dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, limit))
-    limit = at_most(1, "dinner", "sam")
-    limit["itinerary"]["at_most"]["time_zone"] = "America/Chicago"
-    with pytest.raises(FileError, match="/wants/1/itinerary"):
-        dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, limit))
-    limit = at_most(1, "dinner", "sam", each_day=True)
-    limit["itinerary"]["at_most"]["time_zone"] = "Mars/Olympus"
+    limit["itinerary"]["at_most"]["each_day"]["time_zone"] = "Mars/Olympus"
     with pytest.raises(FileError, match="Mars/Olympus is not a time zone"):
         dinners(on("tavern", 15, 19), wants=(NOBODY_MUST, limit))
 
@@ -681,7 +803,7 @@ def test_a_day_in_the_first_year() -> None:
         "diner", window("0001-01-01T22:00:00+00:00[UTC]", "0001-01-02T00:00:00+00:00[UTC]")
     )
     limit = at_most(1, "dinner", "sam", each_day=True)
-    limit["itinerary"]["at_most"]["time_zone"] = "Etc/GMT-1"
+    limit["itinerary"]["at_most"]["each_day"]["time_zone"] = "Etc/GMT-1"
     starts = ({"id": "tavern-time", "option": "tavern", "starts_at": first, "at": FOUND}, late)
     found = checked(dinners(*starts, wants=(NOBODY_MUST, limit)))
     assert found.answer is Answer.FEASIBLE
@@ -734,7 +856,7 @@ def test_the_day_changes_where_the_clocks_first_show_a_date() -> None:
     am and another at 1:00 am or later are on two days."""
     early, opens, closes, starts, ends = in_the_year_1("00:05", "00:30", "01:30", "00:00", "02:00")
     limit = at_most(1, "dinner", "sam", each_day=True)
-    limit["itinerary"]["at_most"]["time_zone"] = "Etc/GMT+1"
+    limit["itinerary"]["at_most"]["each_day"]["time_zone"] = "Etc/GMT+1"
     file = dinners(
         {"id": "a-time", "option": "a", "starts_at": early, "at": FOUND},
         within("b", window(opens, closes)),
@@ -750,7 +872,7 @@ def test_the_day_changes_where_the_clocks_first_show_a_date() -> None:
 def test_two_dinners_on_the_first_day_by_the_clocks_of_utc() -> None:
     early, opens, closes = in_the_year_1("10:00", "12:00", "13:00")
     limit = at_most(1, "dinner", "sam", each_day=True)
-    limit["itinerary"]["at_most"]["time_zone"] = "UTC"
+    limit["itinerary"]["at_most"]["each_day"]["time_zone"] = "UTC"
     file = dinners(
         {"id": "a-time", "option": "a", "starts_at": early, "at": FOUND},
         within("b", window(opens, closes)),
@@ -768,7 +890,7 @@ def test_a_long_retreat_can_start_on_any_day_before_the_trip_ends(
     Each day up to then can hold it."""
     utc = "2027-{}T{}:00+00:00[UTC]".format
     limit = at_most(1, "dinner", "sam", each_day=True)
-    limit["itinerary"]["at_most"]["time_zone"] = "UTC"
+    limit["itinerary"]["at_most"]["each_day"]["time_zone"] = "UTC"
     trek = [any_time("retreat"), lasts("retreat", "PT1008H"), cutoff("retreat", "PT0S")]
     file = trip(
         ["sam"],
@@ -908,7 +1030,8 @@ def test_a_limit_for_each_day_in_words() -> None:
     said = report.as_text(file, checked(file))
     assert (
         "  few-dinner: few-dinner is a must for sam: to take part in at most 1 OPTION that"
-        " SATISFIES dinner on any one day, by the clocks of America/Chicago"
+        " SATISFIES dinner on any one day, from 12:00 am until 12:00 am the next day by the"
+        " clocks of America/Chicago"
     ) in said
 
 
@@ -923,10 +1046,16 @@ def test_the_page_is_sent_that_a_limit_is_for_each_day() -> None:
         "times": 1,
         "duration": None,
         "of": "dinner",
-        "time_zone": "America/Chicago",
+        "each_day": {
+            "from": "00:00",
+            "until": "00:00",
+            "time_zone": "America/Chicago",
+            "first_day": None,
+            "last_day": None,
+        },
     }
     (shown_wants,) = all_wants([sent])
     assert shown_wants["wants"][1]["holds"] == (
-        "sam must take part in at most 1 OPTION that SATISFIES dinner on any one day, by the"
-        " clocks of America/Chicago."
+        "sam must take part in at most 1 OPTION that SATISFIES dinner on any one day, from"
+        " 12:00 am until 12:00 am the next day by the clocks of America/Chicago."
     )

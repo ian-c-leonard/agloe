@@ -507,7 +507,10 @@
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/id" }
         },
-        "each_day": { "$ref": "#/$defs/each_day" },
+        "each_day": {
+          "description": "What makes the WANT one for each day. Its days are the dates whose stretch lies wholly within the TRIP, so a FILE with such a WANT has a DECISION about when the TRIP starts and one about when it ends. An OPTION counts on a day where every start that it can take lies within that day's stretch. On each day, a plan delivers to a holder the highest DEGREE OF SATISFACTION of an OPTION they take part in that counts on that day, and what it delivers of the WANT is the mean over its days.",
+          "$ref": "#/$defs/each_day"
+        },
         "itinerary": {
           "description": "What the WANT asks of the whole ITINERARY: one of the ten. `ends_at`: each PERSON for whom the WANT is a must ends the TRIP at this PLACE. `at_most`: each of them takes part in at most so many OPTIONs that SATISFY another WANT, or spends at most so long in them. `at_least`: each of them takes part in at least so many OPTIONs that SATISFY another WANT. `starts`: each of them takes part in no OPTION that SATISFIES another WANT and starts outside the times of day that it states. `ends`: each of them takes part in no OPTION that SATISFIES another WANT and runs past the time of day that it states. `shares_with`: each of them shares a place with these PERSONs, and each PERSON for whom it is a must-not shares none with them. `less`: each PERSON who likes it would rather the plan had less of an amount: fewer OPTIONs that SATISFY another WANT, less time in them, or less money spent. `more`: each of them would rather take part in more OPTIONs that SATISFY another WANT, or that such an OPTION started later. `about`: each of them would rather such an OPTION started near a time of day, give or take a length of time. `words`: what a PERSON said, in their words, where nothing that a FILE can say checks it.",
           "oneOf": [
@@ -552,7 +555,7 @@
     },
     "each_day": {
       "title": "EachDay",
-      "description": "What makes a WANT one for each day: a stretch of each day, by the clocks of `time_zone`, from `from` until `until`. A stretch that ends no later on the clock than it starts ends on the next day: from 15:00 until 06:00 runs past midnight, and from 12:00 until 12:00 is a whole day. The WANT's days are the dates whose stretch lies wholly within the TRIP, so a FILE with such a WANT has a DECISION about when the TRIP starts and one about when it ends. With `first_day` or `last_day`, they are only those dates from the first day on, or up to the last day: a bed each night in Tokyo, and another WANT for the nights in Honolulu, each by its own clocks. An OPTION counts on a day where every start that it can take lies within that day's stretch. On each day, a plan delivers to a holder the highest DEGREE OF SATISFACTION of an OPTION they take part in that counts on that day, and what it delivers of the WANT is the mean over its days.",
+      "description": "A stretch of each day, by the clocks of `time_zone`, from `from` until `until`: what makes a WANT one for each day, or a limit one for each day. A stretch holds its first instant and not its last. A stretch that ends no later on the clock than it starts ends on the next day: from 15:00 until 06:00 runs past midnight, and from 00:00 until 00:00 is a whole day. With `first_day` or `last_day`, the days are only those dates from the first day on, or up to the last day: a bed each night in Tokyo, and another WANT for the nights in Honolulu, each by its own clocks.",
       "type": "object",
       "additionalProperties": false,
       "required": ["from", "until", "time_zone"],
@@ -565,11 +568,11 @@
           "minLength": 1
         },
         "first_day": {
-          "description": "The first of the WANT's days, as a date on those clocks: the date on which its stretch starts.",
+          "description": "The first of the days, as a date on those clocks: the date on which its stretch starts.",
           "$ref": "#/$defs/date"
         },
         "last_day": {
-          "description": "The last of the WANT's days, as a date on those clocks: the date on which its stretch starts. It is no earlier than the first day.",
+          "description": "The last of the days, as a date on those clocks: the date on which its stretch starts. It is no earlier than the first day.",
           "$ref": "#/$defs/date"
         }
       }
@@ -931,7 +934,7 @@
     },
     "limiting": {
       "title": "Limiting",
-      "description": "What a WANT with a limit asks: each PERSON for whom it is a must takes part in at most `times` OPTIONs that SATISFY the WANT `of`, or spends at most `duration` in all in such OPTIONs, on the whole TRIP or, with `per`, on each day. A PERSON for whom it is a like would rather do so, and the OPTIMIZER counts it. That WANT is one of the FILE that an OPTION can deliver. A limit states `times` or `duration`, not both. At most no times, or no time at all, is a must-not, so `times` is at least 1 and `duration` is above nothing.",
+      "description": "What a WANT with a limit asks: each PERSON for whom it is a must takes part in at most `times` OPTIONs that SATISFY the WANT `of`, or spends at most `duration` in all in such OPTIONs, on the whole TRIP or, with `each_day`, on each day. A PERSON for whom it is a like would rather do so, and the OPTIMIZER counts it. That WANT is one of the FILE that an OPTION can deliver. A limit states `times` or `duration`, not both. At most no times, or no time at all, is a must-not, so `times` is at least 1 and `duration` is above nothing.",
       "type": "object",
       "additionalProperties": false,
       "required": ["at_most"],
@@ -942,7 +945,6 @@
           "additionalProperties": false,
           "required": ["of"],
           "oneOf": [{ "required": ["times"] }, { "required": ["duration"] }],
-          "dependentRequired": { "per": ["time_zone"], "time_zone": ["per"] },
           "properties": {
             "times": { "type": "integer", "minimum": 1, "maximum": 999999999 },
             "duration": {
@@ -950,14 +952,9 @@
               "$ref": "#/$defs/length"
             },
             "of": { "$ref": "#/$defs/id" },
-            "per": {
-              "description": "With `day`, the limit is for each day: it counts the OPTIONs that start on any one day, with all of their time, by the clocks of `time_zone`. Without it, the limit is for the whole TRIP.",
-              "const": "day"
-            },
-            "time_zone": {
-              "description": "The time zone whose clocks say on which day an OPTION starts, for a limit for each day: a name from the time-zone database, such as America/Chicago.",
-              "type": "string",
-              "minLength": 1
+            "each_day": {
+              "description": "With it, the limit is for each day: it counts the OPTIONs that start within one day's stretch, with all of their time. Every date has a day, within the TRIP or not, from the first day and up to the last where it names them. An OPTION that starts between two stretches counts on no day. Without it, the limit is for the whole TRIP.",
+              "$ref": "#/$defs/each_day"
             }
           }
         }

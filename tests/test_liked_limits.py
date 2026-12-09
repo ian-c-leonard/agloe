@@ -6,7 +6,7 @@ from random import Random
 from typing import Any, cast
 
 from agloe import compiler, optimizer_report
-from agloe.file import AtMost, File, Want, instant, load
+from agloe.file import AtMost, EachDay, File, Want, instant, load
 from agloe.optimizer import (
     delivered,
     keeping,
@@ -360,6 +360,11 @@ def test_the_solver_keeps_one_limit_or_another_as_the_reference_does() -> None:
     assert first_two > 4
 
 
+# Stretches of each day that a limit for each day can name, from and until, as seconds after
+# midnight: a whole day from midnight or from 5 am, an evening, and a night past midnight.
+STRETCHES = [(0, 0), (5 * 3600, 5 * 3600), (17 * 3600, 23 * 3600), (15 * 3600, 6 * 3600)]
+
+
 def with_liked_limits(rng: Random, file: File) -> File:
     """The same FILE with a limit on some of the WANTs that an OPTION can deliver, each a must
     or a like for some PERSONs, for the whole TRIP or for each day."""
@@ -371,8 +376,10 @@ def with_liked_limits(rng: Random, file: File) -> File:
         holders = rng.sample(people, rng.randrange(1, len(people) + 1))
         musts = tuple(person for person in holders if rng.random() < 0.3)
         likes = tuple(person for person in holders if person not in musts)
-        zone = "America/Chicago" if rng.random() < 0.3 else None
-        limit = AtMost(rng.choice([1, 1, 2]), want.id, zone)
+        stretch = None
+        if rng.random() < 0.3:
+            stretch = EachDay(*rng.choice(STRETCHES), "America/Chicago")
+        limit = AtMost(rng.choice([1, 1, 2]), want.id, stretch)
         limits.append(Want(f"few-{want.id}", f"few-{want.id}", musts, (), None, limit))
         limits[-1] = replace(limits[-1], likes=likes)
     return replace(file, wants=(*file.wants, *limits))
