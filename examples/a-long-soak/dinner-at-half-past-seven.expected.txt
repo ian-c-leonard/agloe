@@ -1,0 +1,22 @@
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  5:00 pm to 6:00 pm: The soak in the onsen, Kai
+  7:30 pm to 8:30 pm: Dinner at the ryokan, Kai
+
+The planners choose this length. The plan shows the shortest with which it works:
+  1 h for The soak in the onsen
+
+The plan relies on these FACTs and DECISIONs:
+  soak-time: The soak in the onsen starts at 5:00 pm on Saturday 15 May 2027
+  soak-length: The soak in the onsen takes between 1 h and 4 h, as the planners choose
+  soak-is-the-onsen: The soak in the onsen SATISFIES time in the onsen, 10 out of 10
+  soak-entry: nobody has to be at the ryokan before The soak in the onsen starts
+  soak-is-free: nobody needs a right to take part in The soak in the onsen
+  dinner-time: Dinner at the ryokan starts at 7:30 pm on Saturday 15 May 2027
+  dinner-length: Dinner at the ryokan takes 1 h
+  dinner-is-not-the-onsen: Dinner at the ryokan does not SATISFY time in the onsen
+  dinner-entry: nobody has to be at the ryokan before Dinner at the ryokan starts
+  dinner-is-free: nobody needs a right to take part in Dinner at the ryokan
+  lock-soak: Kai takes part in The soak in the onsen
+  lock-dinner: Kai takes part in Dinner at the ryokan

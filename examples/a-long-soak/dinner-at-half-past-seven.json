@@ -1,0 +1,34 @@
+{
+  "persons": [
+    { "id": "kai", "name": "Kai" }
+  ],
+  "places": [
+    { "id": "ryokan", "name": "the ryokan" }
+  ],
+  "ways": [],
+  "options": [
+    { "id": "soak", "name": "The soak in the onsen", "place": "ryokan" },
+    { "id": "dinner", "name": "Dinner at the ryokan", "place": "ryokan" }
+  ],
+  "wants": [
+    { "id": "onsen", "name": "time in the onsen", "holders": [{ "person": "kai", "degree": 0, "by": "kai", "at": "2027-05-01T09:00:00-05:00[America/Chicago]" }], "by": "kai", "at": "2027-05-01T09:00:00-05:00[America/Chicago]" },
+    { "id": "long-soak", "name": "a long soak", "itinerary": { "more": { "of": "onsen", "duration": { "fine": "PT3H", "too_little": "PT1H" } } }, "holders": [{ "person": "kai", "degree": "like", "by": "kai", "at": "2027-05-01T09:01:00-05:00[America/Chicago]" }], "by": "kai", "at": "2027-05-01T09:01:00-05:00[America/Chicago]" }
+  ],
+  "facts": [
+    { "id": "soak-time", "option": "soak", "starts_at": "2027-05-15T17:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "soak-length", "option": "soak", "controllable_duration": { "shortest": "PT1H", "longest": "PT4H" }, "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "soak-is-the-onsen", "option": "soak", "satisfies": { "want": "onsen", "degree": 10 }, "at": "2027-05-06T09:02:00-05:00[America/Chicago]" },
+    { "id": "soak-entry", "option": "soak", "arrive_before_start": "PT0S", "at": "2027-05-06T09:03:00-05:00[America/Chicago]" },
+    { "id": "soak-is-free", "option": "soak", "needs_right": false, "at": "2027-05-06T09:04:00-05:00[America/Chicago]" },
+    { "id": "dinner-time", "option": "dinner", "starts_at": "2027-05-15T19:30:00-05:00[America/Chicago]", "at": "2027-05-06T09:05:00-05:00[America/Chicago]" },
+    { "id": "dinner-length", "option": "dinner", "duration": "PT1H", "at": "2027-05-06T09:06:00-05:00[America/Chicago]" },
+    { "id": "dinner-is-not-the-onsen", "option": "dinner", "satisfies": { "want": "onsen", "degree": 0 }, "at": "2027-05-06T09:07:00-05:00[America/Chicago]" },
+    { "id": "dinner-entry", "option": "dinner", "arrive_before_start": "PT0S", "at": "2027-05-06T09:08:00-05:00[America/Chicago]" },
+    { "id": "dinner-is-free", "option": "dinner", "needs_right": false, "at": "2027-05-06T09:09:00-05:00[America/Chicago]" },
+    { "id": "every-onsen-time", "complete": { "satisfies": "onsen" }, "at": "2027-05-06T09:10:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-soak", "lock": "soak", "persons": ["kai"], "by": "kai", "at": "2027-05-07T00:05:00-05:00[America/Chicago]" },
+    { "id": "lock-dinner", "lock": "dinner", "persons": ["kai"], "by": "kai", "at": "2027-05-07T00:10:00-05:00[America/Chicago]" }
+  ]
+}

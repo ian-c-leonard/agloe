@@ -175,13 +175,18 @@ def answer_as_json(answer: Answer) -> dict[str, object]:
     return {"answer": answer.value, "unfinished": True}
 
 
-def as_json(file: File, report: Report, set_starts: Collection[str] = ()) -> dict[str, object]:
+def as_json(
+    file: File,
+    report: Report,
+    set_starts: Collection[str] = (),
+    set_lengths: Collection[str] = (),
+) -> dict[str, object]:
     """The Report in the shape of the expected results beside the examples.
 
     ``set_starts`` names the OPTIONs whose start the plan shown sets, where the OPTIMIZER
-    shows a plan that sets starts.
+    shows a plan that sets starts, and ``set_lengths`` those whose length it sets.
     """
-    out = said_of_the_answer(file, report, set_starts)
+    out = said_of_the_answer(file, report, set_starts, set_lengths)
     if file.in_words:
         # The WANTs in words only, which nothing checks, with who holds each and how.
         out["in_words"] = [
@@ -266,15 +271,20 @@ def as_json(file: File, report: Report, set_starts: Collection[str] = ()) -> dic
 
 
 def said_of_the_answer(
-    file: File, report: Report, set_starts: Collection[str] = ()
+    file: File,
+    report: Report,
+    set_starts: Collection[str] = (),
+    set_lengths: Collection[str] = (),
 ) -> dict[str, object]:
     """What a Report says of its answer, as JSON, without what it says of the FILE as a whole
     after that: the WANTs in words only, the terms, the ways left and what the FILE is read
-    without. ``set_starts`` names the OPTIONs whose start the plan shown sets.
+    without. ``set_starts`` names the OPTIONs whose start the plan shown sets, and
+    ``set_lengths`` those whose length it sets.
 
     Where a LOCK lists OPTIONs, the rest is about the TRIP with a LOCK on the one it takes,
     and ``firsts`` says which that is, after it all."""
-    out = _said_of_the_answer(file.taking(dict(report.firsts)), report, set_starts)
+    taken = file.taking(dict(report.firsts))
+    out = _said_of_the_answer(taken, report, set_starts, set_lengths)
     if report.firsts:
         # Each LOCK that lists OPTIONs, with the one it takes: the first that is still
         # possible. Those it lists before it are not.
@@ -319,7 +329,10 @@ def _firsts_in_words(file: File, report: Report) -> list[str]:
 
 
 def _said_of_the_answer(
-    file: File, report: Report, set_starts: Collection[str] = ()
+    file: File,
+    report: Report,
+    set_starts: Collection[str] = (),
+    set_lengths: Collection[str] = (),
 ) -> dict[str, object]:
     """What ``said_of_the_answer`` says, of a FILE whose LOCKs each name one OPTION."""
     out: dict[str, object] = {"answer": report.answer.value}
@@ -348,7 +361,7 @@ def _said_of_the_answer(
         out["robust"] = report.robust
         if to_choose := _to_choose(file, report, set_starts):
             out["starts_to_choose"] = to_choose
-        if chosen := _chosen(file, report):
+        if chosen := _chosen(file, report, set_lengths):
             out["controllable"] = [option for option, _ in chosen]
         if report.supplies:
             out["requirements"] = [
@@ -786,8 +799,9 @@ def _at_least(file: File, limit: AtLeast) -> str:
 def _counting(file: File, counts: Counts) -> str:
     """What a WANT that counts prefers, in words: more OPTIONs that SATISFY a temple, where 1
     is too few and 4 are fine, or with no counts, more OPTIONs that SATISFY a temple. Of time:
-    less time in OPTIONs that SATISFY a drive, where 3 h is fine and 6 h is too much. Near a
-    count: about 3 OPTIONs that SATISFY a temple, give or take 2."""
+    less time in OPTIONs that SATISFY a drive, where 3 h is fine and 6 h is too much, or more
+    time in OPTIONs that SATISFY a soak, where 1 h is too little and 3 h is fine. Near a count:
+    about 3 OPTIONs that SATISFY a temple, give or take 2."""
 
     def are(count: int) -> str:
         return f"{count} {'is' if count == 1 else 'are'}"
@@ -796,6 +810,11 @@ def _counting(file: File, counts: Counts) -> str:
         named = "OPTION that SATISFIES" if counts.fine == 1 else "OPTIONs that SATISFY"
         what = f"about {counts.fine} {named} {_want(file, counts.of)}"
         return what if counts.spread is None else f"{what}, give or take {counts.spread}"
+    if counts.time and counts.more:
+        what = f"more time in OPTIONs that SATISFY {_want(file, counts.of)}"
+        if counts.fine is None or counts.too is None:
+            return what
+        return f"{what}, where {_span(counts.too)} is too little and {_span(counts.fine)} is fine"
     if counts.time:
         what = f"less time in OPTIONs that SATISFY {_want(file, counts.of)}"
         if counts.fine is None or counts.too is None:
@@ -941,8 +960,9 @@ def _to_choose(file: File, report: Report, set_starts: Collection[str] = ()) -> 
     ]
 
 
-def _chosen(file: File, report: Report) -> list[tuple[str, int]]:
-    """The OPTIONs of the plan shown with a CONTROLLABLE duration, in the FILE's order.
+def _chosen(file: File, report: Report, set_lengths: Collection[str] = ()) -> list[tuple[str, int]]:
+    """The OPTIONs of the plan shown with a CONTROLLABLE duration, in the FILE's order, but
+    those in ``set_lengths``, whose length the plan sets.
 
     Each comes with how long it takes in the plan: the shortest with which the plan works.
     """
@@ -955,8 +975,24 @@ def _chosen(file: File, report: Report) -> list[tuple[str, int]]:
         (option.id, took[option.id])
         for option in file.options
         if option.id in took
+        and option.id not in set_lengths
         and (found := file.duration(option.id)) is not None
         and found.controllable
+    ]
+
+
+def _set_lengths(file: File, report: Report, set_lengths: Collection[str]) -> list[tuple[str, int]]:
+    """The OPTIONs of the plan shown whose length the plan sets, in the FILE's order, each with
+    how long it takes in the plan."""
+    took = {
+        step.option: step.end - step.start
+        for step in report.itinerary
+        if step.option is not None and step.end is not None
+    }
+    return [
+        (option.id, took[option.id])
+        for option in file.options
+        if option.id in took and option.id in set_lengths
     ]
 
 
@@ -1480,14 +1516,19 @@ def only_listed(beyond: Sequence[str], below: bool = True) -> str:
     return f"{said} The ways left below name what is still open." if below else said
 
 
-def as_text(file: File, report: Report, set_starts: Collection[str] = ()) -> str:
+def as_text(
+    file: File,
+    report: Report,
+    set_starts: Collection[str] = (),
+    set_lengths: Collection[str] = (),
+) -> str:
     """The Report in plain words, ending with a line break.
 
     ``set_starts`` names the OPTIONs whose start the plan shown sets, where the OPTIMIZER
-    shows a plan that sets starts.
+    shows a plan that sets starts, and ``set_lengths`` those whose length it sets.
     """
     clock = clock_for(file, report)
-    lines = _answer_lines(file, clock, report, set_starts=set_starts)
+    lines = _answer_lines(file, clock, report, set_starts=set_starts, set_lengths=set_lengths)
     lines += _in_words_only(file, clock)
     lines += _terms_in_words(file, clock, report.in_no_plan)
     lines += _ways_left_in_words(file)
@@ -1516,15 +1557,16 @@ def _answer_lines(
     report: Report,
     below: bool = True,
     set_starts: Collection[str] = (),
+    set_lengths: Collection[str] = (),
 ) -> list[str]:
     """What a Report says of its answer in plain words, line by line. ``below`` says whether
     the ways left come below it. ``set_starts`` names the OPTIONs whose start the plan shown
-    sets.
+    sets, and ``set_lengths`` those whose length it sets.
 
     Where a LOCK lists OPTIONs, the lines are about the TRIP with a LOCK on the one it takes,
     and the last lines say which that is."""
     taken = file.taking(dict(report.firsts))
-    lines = _lines_of_the_answer(taken, clock, report, below, set_starts)
+    lines = _lines_of_the_answer(taken, clock, report, below, set_starts, set_lengths)
     return lines + _firsts_in_words(file, report)
 
 
@@ -1534,10 +1576,11 @@ def _lines_of_the_answer(
     report: Report,
     below: bool = True,
     set_starts: Collection[str] = (),
+    set_lengths: Collection[str] = (),
 ) -> list[str]:
     """What ``_answer_lines`` says, of a FILE whose LOCKs each name one OPTION."""
     if report.answer is Answer.FEASIBLE:
-        lines = _feasible(file, clock, report, set_starts)
+        lines = _feasible(file, clock, report, set_starts, set_lengths)
     elif report.answer is Answer.INFEASIBLE:
         how = ", given the BUDGETs of this FILE" if report.given_budgets else " by themselves"
         lines = [
@@ -3096,7 +3139,11 @@ def _budgets(file: File, first: str = "") -> list[str]:
 
 
 def _feasible(
-    file: File, clock: Clock, report: Report, set_starts: Collection[str] = ()
+    file: File,
+    clock: Clock,
+    report: Report,
+    set_starts: Collection[str] = (),
+    set_lengths: Collection[str] = (),
 ) -> list[str]:
     to_buy = _to_buy(file, report)
     # Nothing checks a must or a must-not in words only: the trip works by everything else.
@@ -3144,7 +3191,7 @@ def _feasible(
             f" {shows} at the time that a fixed rule gives:",
             *(f"  {_name(file, option)}" for option in to_choose),
         ]
-    if chosen := _chosen(file, report):
+    if chosen := _chosen(file, report, set_lengths):
         these, each = ("these lengths", " for each") if len(chosen) > 1 else ("this length", "")
         if _added_up(file, report):
             each = f"{each}, given the lengths of the OPTIONs before it in the FILE"
@@ -3152,6 +3199,13 @@ def _feasible(
             "",
             f"The planners choose {these}. The plan shows the shortest with which it works{each}:",
             *(f"  {_span(least)} for {_name(file, option)}" for option, least in chosen),
+        ]
+    if set_here := _set_lengths(file, report, set_lengths):
+        these, them = ("these lengths", "them") if len(set_here) > 1 else ("this length", "it")
+        lines += [
+            "",
+            f"The planners choose {these}, and the plan sets {them} for a WANT for more time:",
+            *(f"  {_span(length)} for {_name(file, option)}" for option, length in set_here),
         ]
     relied_on = [fact for fact in file.facts if fact.id in report.relies_on]
     if not report.robust:
@@ -4726,6 +4780,11 @@ def _takes(found: Duration) -> str:
         return f"takes {_at_most(found.longest)}, as the planners choose"
     both = f"between {_span(found.shortest)} and {_span(found.longest)}"
     return f"takes {both}, as the planners choose"
+
+
+def length_in_words(seconds: int) -> str:
+    """A length of time as the report writes it: 45 min, 1 h, 2 h 30 min."""
+    return _span(seconds)
 
 
 def _span(seconds: int) -> str:

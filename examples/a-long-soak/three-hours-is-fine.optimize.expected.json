@@ -1,0 +1,76 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "alone": true,
+    "shortfall": "0",
+    "keeps": [],
+    "spends": [],
+    "starts": [],
+    "lengths": [
+      {
+        "option": "soak",
+        "takes": "PT3H"
+      }
+    ],
+    "rival": null,
+    "scores": [
+      {
+        "person": "kai",
+        "score": "100"
+      }
+    ],
+    "total": "100",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "left_out": [],
+    "best": "100",
+    "unknowns": [],
+    "questions": [],
+    "far_behind": [],
+    "next": [],
+    "raising_the_lowest": [],
+    "unranked": [
+      {
+        "person": "kai",
+        "wants": [
+          "long-soak"
+        ]
+      }
+    ],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [],
+    "not_counted": [],
+    "weighs_nothing": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "soak",
+        "persons": [
+          "kai"
+        ],
+        "start": "2027-05-15T17:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T20:00:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "soak-time",
+      "soak-length",
+      "soak-is-the-onsen",
+      "soak-entry",
+      "soak-is-free",
+      "lock-soak"
+    ],
+    "robust": true,
+    "ways_left": {
+      "wants": [],
+      "travel": [],
+      "rights": []
+    }
+  }
+}

@@ -21,12 +21,14 @@ from math import prod
 from agloe import answers, measures
 from agloe.answers import Answer, Report
 from agloe.file import (
+    AtLeast,
     Booking,
     Choice,
     CompleteFor,
     Counts,
     Decision,
     Degree,
+    Duration,
     Fact,
     File,
     FirstOf,
@@ -609,16 +611,20 @@ def counted(
     lengths: Lengths = (),
 ) -> int | None:
     """How many of these OPTIONs, those a PERSON takes part in, a WANT that counts counts, or
-    of a WANT for less time, how long they take in all, in seconds, as ``how_long`` gives it
-    with ``lengths``. None: nobody knows how long one of them takes.
+    of a WANT for more time or for less, how long they take in all, in seconds, as
+    ``how_long`` gives it with ``lengths``. None: nobody knows how long one of them takes, for
+    less time. For more time, one that nobody knows the length of adds nothing: that is what
+    the plan is sure of.
 
     Each counts once, whatever its DEGREE OF SATISFACTION, where ``counts_option`` says so.
     """
     taken = [option for option in options if counts_option(file, counts, option, hoped)]
     if not counts.time:
         return len(taken)
-    each = [how_long(file, option, lengths) for option in taken]
+    each = [how_long(file, option, lengths, bool(counts.more)) for option in taken]
     known = [length for length in each if length is not None]
+    if counts.more:
+        return sum(known)
     return None if len(known) < len(each) else sum(known)
 
 
@@ -636,19 +642,19 @@ def counts_option(file: File, counts: Counts, option: str, hoped: bool = False) 
     return _degree(file, option, counts.of, 10 * might) > 0
 
 
-def how_long(file: File, option: str, lengths: Lengths = ()) -> int | None:
-    """How long an OPTION takes, in seconds, as a WANT for less time counts it: what a plan is
-    sure of. Where ``lengths`` gives the length that the plan takes, as ``lengths_taken``
-    finds it, that. Otherwise a CONTROLLABLE duration takes its shortest value, which the plan
-    chooses, and a CONTINGENT one its longest, which the world may choose. None: nobody
-    knows."""
+def how_long(file: File, option: str, lengths: Lengths = (), more: bool = False) -> int | None:
+    """How long an OPTION takes, in seconds, as a WANT for less time counts it, or with
+    ``more`` one for more time: what a plan is sure of. Where ``lengths`` gives the length
+    that the plan takes, as ``lengths_taken`` finds it, that. Otherwise a CONTROLLABLE duration
+    takes its shortest value, which the plan chooses, and a CONTINGENT one its longest, or for
+    more time its shortest, which the world may choose. None: nobody knows."""
     for each, length in lengths:
         if each == option:
             return length
     duration = file.duration_given(option)
     if duration is None:
         return None
-    if duration.controllable or duration.longest is None:
+    if duration.controllable or duration.longest is None or more:
         return duration.shortest
     return duration.longest
 
@@ -765,11 +771,42 @@ def windows_of(file: File, world: World, options: Iterable[str]) -> World:
     return replace(world, terms=terms)
 
 
-def setting(file: File, world: World, starts: Starts) -> tuple[File, World]:
+def setting(file: File, world: World, starts: Starts, lengths: Lengths = ()) -> tuple[File, World]:
     """The FILE and a world of it with each OPTION that ``starts`` sets starting at the time it
-    sets."""
-    file = with_starts(file, starts)
-    return file, windows_of(file, world, (option for option, _ in starts))
+    sets, and each that ``lengths`` gives taking the length that it gives, as ``with_lengths``
+    has it."""
+    file = with_lengths(with_starts(file, starts), lengths)
+    world = windows_of(file, world, (option for option, _ in starts))
+    if not lengths:
+        return file, world
+    terms = dict(world.terms)
+    for option, length in lengths:
+        each = terms[option]
+        if each.chosen is None:
+            continue
+        stretch = None if each.stretch is None else (length, length)
+        terms[option] = replace(
+            each, shortest=length, longest=length, chosen=(length, length), stretch=stretch
+        )
+    return file, replace(world, terms=terms)
+
+
+def with_lengths(file: File, lengths: Lengths) -> File:
+    """The FILE with each OPTION that ``lengths`` gives, whose length the planners choose,
+    taking the length that it gives: its CONTROLLABLE duration runs from that length to that
+    length. The planners still choose it."""
+    given = dict(lengths)
+    if not given:
+        return file
+    return replace(
+        file,
+        facts=tuple(
+            replace(fact, shortest=given[fact.option], longest=given[fact.option])
+            if isinstance(fact, Duration) and fact.controllable and fact.option in given
+            else fact
+            for fact in file.facts
+        ),
+    )
 
 
 def _preferred_in(file: File, option: str, persons: Iterable[str]) -> list[StartPreferred]:
@@ -961,15 +998,16 @@ def _each_day(file: File, want: str, degrees: Mapping[str, int], sign: int) -> D
     return Fraction(sum(best.values()), days.count)
 
 
-def could_gain(file: File, who: Who, spends: Spent = ()) -> tuple[Gain, ...]:
+def could_gain(file: File, who: Who, spends: Spent = (), lengths: Lengths = ()) -> tuple[Gain, ...]:
     """What a plan could deliver more of, where nobody has said, as "What the plan shown first
     could gain" says: for each PERSON in the FILE's order, and each WANT in the FILE's order.
 
     It counts what the plan is sure of, as ``delivered`` does, and what it would deliver where
     each OPTION that nobody has said about turns out as well as it can. ``spends`` is what the
-    plan spends in the scope of each WANT to spend less.
+    plan spends in the scope of each WANT to spend less, and ``lengths`` the lengths that it
+    takes.
     """
-    gives = delivered(file, who, (), spends)
+    gives = delivered(file, who, (), spends, (), lengths)
     found: list[Gain] = []
     for holder in holders(file):
         sizes = middle_of(holder)
@@ -989,7 +1027,7 @@ def could_gain(file: File, who: Who, spends: Spent = ()) -> tuple[Gain, ...]:
                 unknown = tuple(
                     option for option in theirs if file.satisfies(option, counts.of) is None
                 )
-                best = by_count(file, counts, theirs, hoped=True)
+                best = by_count(file, counts, theirs, hoped=True, lengths=lengths)
                 rise = sizes[want.id] * abs(best - gives[holder.person][want.id]) / 10
                 if unknown and rise:
                     found.append(
@@ -1177,6 +1215,7 @@ class Trying:
         self.file = file
         self.world = worst_case(file)
         self._known: Routes | None = None
+        self._reached: World | None = None
 
     @property
     def known(self) -> Routes:
@@ -1219,13 +1258,31 @@ class Trying:
         ITINERARY is shown" puts first in this world of this FILE, or None."""
         return first_shown_with(who)(file, world)
 
-    def report(self, file: File, who: Who, starts: Starts) -> Report:
+    def reaching(self, world: World) -> World:
+        """This world of the FILE, or of the FILE with starts set, with each OPTION that a
+        WANT for more time might count able to take longer, as ``reaching`` gives it."""
+        if self._reached is None:
+            self._reached = reaching(self.file)
+        reached = self._reached.terms
+        return replace(
+            world,
+            terms={
+                option: replace(
+                    terms,
+                    stretch=reached[option].stretch,
+                    ends_soonest=reached[option].ends_soonest,
+                )
+                for option, terms in world.terms.items()
+            },
+        )
+
+    def report(self, file: File, who: Who, starts: Starts, lengths: Lengths = ()) -> Report:
         """The COMPILER's report on the plan with these PERSONs in these OPTIONs, starting
-        the OPTIONs it sets at these starts."""
+        the OPTIONs it sets at these starts, and taking these lengths."""
         return answers.check(
             file,
-            shown=lambda file, world: first_shown_with(who)(*setting(file, world, starts)),
-            works=lambda file, world: works_with(*setting(file, world, starts), who),
+            shown=lambda file, world: first_shown_with(who)(*setting(file, world, starts, lengths)),
+            works=lambda file, world: works_with(*setting(file, world, starts, lengths), who),
         )
 
 
@@ -1556,31 +1613,225 @@ def _taken(
 ) -> list[tuple[Keeps, Spent, Lengths]]:
     """What the plans with these PERSONs in these OPTIONs keep and spend in this world, as
     ``_kept_spent`` gives it, each with the lengths that it takes, as ``lengths_taken`` gives
-    them."""
-    return [
-        (keeps, spends, lengths_taken(file, world, who, keeps, spends, trying))
-        for keeps, spends in _kept_spent(file, world, who, trying)
+    them, once each.
+
+    Where WANTs for more time set the lengths of such plans, as ``lengthening`` says, each
+    FILE that ``set_at_amounts`` gives holds plans of its own, in this world with the OPTIONs
+    that those WANTs might count able to take longer.
+    """
+    files = [file]
+    if lengthening(file, who):
+        world = trying.reaching(world)
+        files = set_at_amounts(file, world, who, trying)
+    found = [
+        (keeps, spends, lengths_taken(each, world, who, keeps, spends, trying))
+        for each in files
+        for keeps, spends in _kept_spent(each, world, who, trying)
     ]
+    return list(dict.fromkeys(found))
 
 
 def measured(file: File, world: World, who: Who) -> list[str]:
     """The OPTIONs whose length a plan with these PERSONs in these OPTIONs counts as it takes
     it, in the FILE's order.
 
-    Each is one whose length the planners choose, that a WANT that is a must might have a plan
-    take longer than its shortest value, as ``Terms.stretch`` says of this world, and that a
-    preference that reads how long it takes counts for a PERSON in it who likes it: a WANT for
-    less time, or one about when an OPTION is over. Every other OPTION that the planners choose
-    the length of takes its shortest value in each plan that works.
+    Each is one whose length the planners choose, and that a preference that reads how long it
+    takes counts for a PERSON in it who likes it: a WANT for more time or for less, or one
+    about when an OPTION is over. And either a WANT that is a must might have a plan take it
+    longer than its shortest value, as ``Terms.stretch`` says of this world, or a WANT for more
+    time that such a PERSON likes sets its length, as ``_lengthens`` says. Every other OPTION
+    that the planners choose the length of takes its shortest value in each plan that works.
     """
     return [
         option.id
         for option, persons in zip(file.options, who, strict=True)
         if persons
         and (terms := world.terms[option.id]).chosen is not None
-        and terms.stretch is not None
         and _reads_length(file, option.id, persons)
+        and (terms.stretch is not None or _sets_length(file, option.id, persons))
     ]
+
+
+def _sets_length(file: File, option: str, persons: Iterable[str]) -> bool:
+    """Whether a WANT for more time that one of these PERSONs likes sets the length of this
+    OPTION, as ``_lengthens`` says."""
+    taking = set(persons)
+    return any(
+        want.counts is not None
+        and taking & set(want.likes)
+        and _lengthens(file, want.counts, option)
+        for want in file.wants
+    )
+
+
+def _lengthens(file: File, counts: Counts, option: str) -> bool:
+    """Whether a WANT that counts sets the length of this OPTION in a plan in which a PERSON
+    who likes it takes part: it prefers more time, it counts the OPTION, and the planners
+    choose how long the OPTION takes, and can choose more than its shortest value."""
+    if not counts.time or not counts.more or option in file.unavailable:
+        return False
+    duration = file.duration_given(option)
+    if duration is None or not duration.controllable:
+        return False
+    if duration.longest is not None and duration.longest <= duration.shortest:
+        return False
+    return counts_option(file, counts, option)
+
+
+def lengths_set(file: File, who: Who, lengths: Lengths) -> list[str]:
+    """The OPTIONs of ``lengths`` whose length a plan with these PERSONs in these OPTIONs sets
+    for a WANT for more time, as ``_sets_length`` says, in the order of ``lengths``."""
+    taking = dict(zip((option.id for option in file.options), who, strict=True))
+    return [option for option, _ in lengths if _sets_length(file, option, taking[option])]
+
+
+def lengthening(file: File, who: Who) -> list[tuple[Counts, str]]:
+    """The WANTs for more time that set the lengths of the plans with these PERSONs in these
+    OPTIONs, each with a PERSON who likes it, in the FILE's order of WANTs and then of PERSONs:
+    each that sets the length of an OPTION that the PERSON takes part in, as ``_lengthens``
+    says."""
+    found: list[tuple[Counts, str]] = []
+    for want in file.wants:
+        counts = want.counts
+        if counts is None:
+            continue
+        for person in file.persons:
+            if person.id in want.likes and any(
+                person.id in persons and _lengthens(file, counts, option.id)
+                for option, persons in zip(file.options, who, strict=True)
+            ):
+                found.append((counts, person.id))
+    return found
+
+
+def reaching(file: File) -> World:
+    """The worst case of the FILE, with each OPTION that a WANT for more time might count able
+    to take longer than its shortest value, as where a WANT that is a must asks that a PERSON
+    spends at least so long in all in such OPTIONs: see ``Terms.stretch``. A plan set at an
+    amount of the WANT asks just that."""
+    asked: dict[str, Want] = {}
+    for want in file.wants:
+        counts = want.counts
+        if counts is not None and counts.time and counts.more and want.likes:
+            asked.setdefault(counts.of, _spending(file, want.likes[0], counts.of, 1, len(asked)))
+    return worst_case(replace(file, wants=(*file.wants, *asked.values())))
+
+
+def _spending(file: File, person: str, of: str, seconds: int, after: int = 0) -> Want:
+    """A WANT that is not written in the FILE: a must for this PERSON that they spend at least
+    so many seconds in all in the OPTIONs that SATISFY the WANT ``of``. Its id is one that no
+    record of the FILE has, and the one after ``after`` such ids, so that several can be
+    added."""
+    taken = set(file.ids)
+    number = 0
+    while f"set-{number}" in taken or number < after:
+        number += 1
+    return Want(
+        f"set-{number}",
+        f"at least {seconds} seconds in all",
+        musts=(person,),
+        at_least=AtLeast(None, of, seconds),
+    )
+
+
+def spending_at_least(file: File, person: str, of: str, seconds: int) -> File:
+    """The FILE with a plan set at an amount of a WANT for more time: a must for this PERSON
+    that they spend at least so many seconds in all in the OPTIONs that SATISFY the WANT
+    ``of``, as ``_spending`` gives it."""
+    return replace(file, wants=(*file.wants, _spending(file, person, of, seconds)))
+
+
+def amounts(
+    file: File, world: World, who: Who, counts: Counts, person: str, trying: Trying
+) -> list[int | None]:
+    """The amounts of the time that a WANT for more time counts for a PERSON at which the
+    plans with these PERSONs in these OPTIONs are set, as "The lengths a plan is set at" says.
+
+    None is no amount: the least lengths with which the plan works. Then the total nearest to
+    what is fine with which the plan works, or the most with which it works where the WANT
+    names no lengths, and nothing bounds that most where nothing bounds how long such an
+    OPTION can take. Then the midpoint of the two, to the minute below. A plan works at an
+    amount where it works with the PERSON spending at least that much, as
+    ``spending_at_least`` asks, and no amount below another that works fails, so the nearest
+    is found by halving. ``world`` is a world of the FILE in which such OPTIONs can take
+    longer, as ``Trying.reaching`` gives it. None at all where the plan does not work.
+    """
+    shown = trying.shown(file, world, who)
+    if shown is None:
+        return []
+    taken = {
+        step.option: step.end - step.start
+        for step in shown
+        if step.option is not None and step.end is not None
+    }
+    theirs = [
+        option.id for option, persons in zip(file.options, who, strict=True) if person in persons
+    ]
+    lengths = tuple(
+        (option, taken[option])
+        for option in theirs
+        if world.terms[option].chosen is not None and option in taken
+    )
+    least = counted(file, counts, theirs, lengths=lengths)
+    target = counts.fine if counts.named else _most(file, counts, theirs)
+    if least is None or target is None or target <= least:
+        return [None]
+
+    def works(total: int) -> bool:
+        return trying.works(spending_at_least(file, person, counts.of, total), world, who)
+
+    top = target
+    if not works(target):
+        low, high = least, target
+        while high - low > 1:
+            middle = (low + high) // 2
+            if works(middle):
+                low = middle
+            else:
+                high = middle
+        top = low
+    if top <= least:
+        return [None]
+    middle = (least + top) // 2
+    middle -= middle % 60
+    return [None, top] if middle <= least else [None, middle, top]
+
+
+def _most(file: File, counts: Counts, options: Sequence[str]) -> int | None:
+    """The most time that a WANT for more time could count in these OPTIONs: the longest value
+    of each whose length it sets, or where it states none, as long as the TRIP, and what it
+    counts of each other. None where nothing bounds one of them."""
+    total = 0
+    for option in options:
+        if not counts_option(file, counts, option):
+            continue
+        duration = file.duration_given(option)
+        if duration is not None and _lengthens(file, counts, option):
+            longest = duration.longest
+            if longest is None:
+                opens, closes = file.trip_opens(), file.trip_closes()
+                if opens is None or closes is None:
+                    return None
+                longest = closes - opens
+            total += longest
+        else:
+            total += how_long(file, option, more=True) or 0
+    return total
+
+
+def set_at_amounts(file: File, world: World, who: Who, trying: Trying) -> list[File]:
+    """The FILE as each plan with these PERSONs in these OPTIONs is set at amounts of the WANTs
+    for more time that set its lengths, as ``lengthening`` gives them: one after another, each
+    at every amount that ``amounts`` gives it, with those before it set. So each FILE is a set
+    of amounts. ``world`` is as for ``amounts``."""
+    found = [file]
+    for counts, person in lengthening(file, who):
+        found = [
+            each if amount is None else spending_at_least(each, person, counts.of, amount)
+            for each in found
+            for amount in amounts(each, world, who, counts, person, trying)
+        ]
+    return found
 
 
 def lengths_counted(file: File) -> bool:
@@ -1793,6 +2044,7 @@ def plan_order(
     list[list[int]],
     list[int],
     list[int],
+    list[int],
 ]:
     """The order of plans with the same worst shortfall and total.
 
@@ -1807,7 +2059,8 @@ def plan_order(
     at a time, and a list that is the start of the other comes first. Last, the plan that
     keeps a like or a dislike of a WANT about the whole ITINERARY that the other does not
     comes first, the first such WANT and PERSON in the order of ``whole_preferences``
-    deciding, and then the plan that sets an earlier start, the first OPTION whose start
+    deciding, then the plan that sets an earlier start, the first OPTION whose start differs
+    deciding, and then the plan that takes a shorter length, the first OPTION whose length
     differs deciding. Each counts the lengths that the plan takes, as ``how_long`` does with
     ``lengths``.
     """
@@ -1833,6 +2086,7 @@ def plan_order(
         persons,
         _keeps_order(file, keeps),
         [moment for _, moment in starts],
+        [length for _, length in lengths],
     )
 
 
@@ -2018,7 +2272,10 @@ def ranked_plans(
             delivers[plan],
             lambda less, who=plan[0]: counts_worse(scoring, less, who),
         )
-        and not (plan[3] and set_needlessly(asked, delivers[plan], by_who[plan[0]]))
+        and not (
+            (plan[3] or lengthening(file, plan[0]))
+            and set_needlessly(asked, delivers[plan], by_who[plan[0]])
+        )
     ]
 
 
@@ -2108,11 +2365,12 @@ def rank(file: File, plans: int = 3, tries: Tries = Trying) -> Ranked | None:
     order = sorted(range(len(ranked)), key=lambda index: (shortfalls[index], -totals[index]))
     places = [placed(file, *ranked[index], behind=shortfalls[index]) for index in order]
     best = order[0]
-    (who, keeps, spends, starts, _), behind = ranked[best], shortfalls[best]
+    (who, keeps, spends, starts, lengths), behind = ranked[best], shortfalls[best]
     # The plan is one of the TRIP's, so its report is on the TRIP alone. Where it sets a
-    # start, the TRIP still states the window: the plan's ITINERARY starts then.
+    # start, the TRIP still states the window: the plan's ITINERARY starts then. Where it
+    # sets a length, the TRIP still states the range: the ITINERARY takes that length.
     report = tries(file).report(
-        spending(keeping(file, keeps), spends).without_variants(), who, starts
+        spending(keeping(file, keeps), spends).without_variants(), who, starts, lengths
     )
     # The rival: of the plans that beat it by its worst shortfall, to the millionth, the one
     # with the highest total under the middle weights, and of those the first in plan order.
@@ -2609,7 +2867,7 @@ def shown_first(
         first.shortfall,
         beaten_by,
         first.scores,
-        could_gain(file, first.who, first.spent),
+        could_gain(file, first.who, first.spent, first.lengths),
         first.far_behind,
         unranked(file),
         no_wants_yet(file),

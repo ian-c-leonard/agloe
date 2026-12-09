@@ -244,6 +244,26 @@ def test_a_want_for_less_time_says_what_it_adds_up_and_how_much() -> None:
     assert unsaid["holds"] == "Alex would rather spend less time in OPTIONs that SATISFY driving."
 
 
+def test_a_want_for_more_time_says_what_it_adds_up_and_how_much() -> None:
+    """Kai would rather soak longer: one hour is too little, and three hours fine."""
+    more = wants_of("a-long-soak/three-hours-is-fine")["wants"][1]
+    assert more["holds"] == (
+        "Kai would rather spend more time in OPTIONs that SATISFY time in the onsen, where 1 h is"
+        " too little and 3 h is fine."
+    )
+    sent = drawn(EXAMPLES / "a-long-soak" / "three-hours-is-fine.json")
+    assert (sent["wants"][1]["more"], sent["wants"][1]["more_time"]) == (
+        None,
+        {"of": "onsen", "fine": 3 * 3600, "too_little": 3600},
+    )
+    # Kai has said only that more is better.
+    unsaid = wants_of("a-long-soak/more-is-better")["wants"][1]
+    assert (
+        unsaid["holds"]
+        == "Kai would rather spend more time in OPTIONs that SATISFY time in the onsen."
+    )
+
+
 def test_a_preference_about_the_time_of_day_says_which_way_and_its_times() -> None:
     """Alex would rather have dinner later: 7:30 pm is fine and 6:00 pm too early. Sam would
     rather have it earlier: 6:00 pm is fine and 7:30 pm too late."""
@@ -642,4 +662,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 84
+    assert with_wants == 88

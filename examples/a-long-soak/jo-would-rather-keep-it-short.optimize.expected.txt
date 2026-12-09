@@ -1,0 +1,42 @@
+Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
+
+OPEN: Kai has not ranked a long soak. Until Kai does, the OPTIMIZER assumes nothing about how much it weighs for Kai beyond what Kai's choices between two plans say.
+
+OPEN: Jo has not ranked a short soak. Until Jo does, the OPTIMIZER assumes nothing about how much it weighs for Jo beyond what Jo's choices between two plans say.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Kai: 0
+  Jo: 100
+  in all: 100
+
+This plan leaves Kai far behind: Kai's SCORE is less than half the average of the others' SCOREs.
+
+Ranked 2nd: no set of weights that agrees with every PERSON's ranking and choices puts another above it.
+  The soak in the onsen: Kai and Jo, taking 2 h
+  SCOREs: Kai 50; Jo 50; in all 100
+
+Ranked 3rd: no set of weights that agrees with every PERSON's ranking and choices puts another above it.
+  The soak in the onsen: Kai and Jo, taking 3 h
+  SCOREs: Kai 100; Jo 0; in all 100
+  It leaves Jo far behind: Jo's SCORE is less than half the average of the others' SCOREs.
+
+Plans that raise the lowest SCORE, from 0 in this plan. Each has the highest total of the plans that give every PERSON who holds a WANT more than the lowest SCORE before it:
+To 50: the plan ranked 2nd.
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  5:00 pm to 6:00 pm: The soak in the onsen, Kai and Jo
+
+The planners choose this length, and the plan sets it for a WANT for more time:
+  1 h for The soak in the onsen
+
+The plan relies on these FACTs and DECISIONs:
+  soak-time: The soak in the onsen starts at 5:00 pm on Saturday 15 May 2027
+  soak-length: The soak in the onsen takes between 1 h and 4 h, as the planners choose
+  soak-is-the-onsen: The soak in the onsen SATISFIES time in the onsen, 10 out of 10
+  soak-entry: nobody has to be at the ryokan before The soak in the onsen starts
+  soak-is-free: nobody needs a right to take part in The soak in the onsen
+  lock-soak: Kai and Jo take part in The soak in the onsen

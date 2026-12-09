@@ -1,0 +1,343 @@
+"""A WANT for more time in the OPTIONs that SATISFY another WANT: "more time at the onsen is
+better, three hours is fine, one is too little".
+
+Kai soaks in the onsen of a ryokan from 5:00 pm, LOCKed, and chooses how long the soak takes,
+from one hour to four. Where the planners choose how long such an OPTION takes, the plans are
+set at amounts of the time that the WANT counts: the least lengths that work, the total nearest
+to what is fine with which the plan works, and the midpoint of the two.
+"""
+
+import json
+from typing import Any
+
+import pytest
+
+from agloe import compiler, optimizer, optimizer_report, report
+from agloe.file import Counts, File, FileError, length_written, load, read
+from tests.stories import (
+    EXAMPLES,
+    Document,
+    cutoff,
+    does_not_mind,
+    every,
+    holding,
+    lasts,
+    lasts_as_chosen,
+    lasts_between,
+    lock,
+    satisfies,
+    stays,
+    trip_document,
+    wanted,
+)
+from tests.test_less_time import less_time
+from tests.test_limits_each_day import on
+
+HOUR = 3600
+SOAK = EXAMPLES / "a-long-soak"
+
+
+def more_time(
+    id: str,
+    of: str,
+    *holders: tuple[str, int | str],
+    fine: str | None = "PT3H",
+    too_little: str = "PT1H",
+) -> Document:
+    """A WANT for more time in the OPTIONs that SATISFY ``of``, where ``fine`` is fine and
+    ``too_little`` too little, or with neither."""
+    lengths = {} if fine is None else {"fine": fine, "too_little": too_little}
+    return wanted(
+        {
+            "id": id,
+            "name": id,
+            "itinerary": {"more": {"of": of, "duration": lengths}},
+            "holders": [holding(person, degree) for person, degree in holders],
+        }
+    )
+
+
+LONG_SOAK = more_time("long-soak", "onsen", ("kai", "like"))
+
+
+def at_the_onsen(
+    *wants: Document,
+    persons: tuple[str, ...] = ("kai",),
+    length: Document | None = None,
+    more: tuple[tuple[str, int, int, Document, bool], ...] = (),
+) -> File:
+    """The soak from 5:00 pm, LOCKed for these PERSONs, from one hour to four as they choose
+    unless ``length`` says otherwise, with these WANTs. ``more`` adds OPTIONs at the ryokan,
+    each a name, the hour and minute it starts, how long it takes and whether it SATISFIES the
+    onsen, LOCKed for them too."""
+    facts: list[Any] = [
+        on("soak", 15, 17),
+        cutoff("soak", "PT0S"),
+        satisfies("soak", "onsen"),
+        every("onsen"),
+        length or lasts_as_chosen("soak", "PT1H", "PT4H"),
+    ]
+    options = [stays("soak", "ryokan")]
+    locks = [lock("soak", *persons)]
+    for name, hour, minute, took, soaks in more:
+        facts += [on(name, 15, hour, minute), cutoff(name, "PT0S"), took]
+        facts += [satisfies(name, "onsen", 10 if soaks else 0)]
+        options.append(stays(name, "ryokan"))
+        locks.append(lock(name, *persons))
+    document = trip_document(
+        list(persons),
+        ["ryokan"],
+        options,
+        facts,
+        locks,
+        wants=[does_not_mind("onsen", *persons), *wants],
+    )
+    return load(document)
+
+
+def ranked(file: File) -> optimizer.Ranked:
+    """The OPTIMIZER's ranking, which the solver hands to the OPTIMIZER that tries every plan
+    where a WANT for more time sets how long an OPTION takes, so both give it alike."""
+    found = optimizer.rank(file, 3)
+    assert found is not None
+    assert compiler.rank(file, 3) == found
+    return found
+
+
+def lengths_of(file: File) -> list[optimizer.Lengths]:
+    """The lengths that the plans that work take, in plan order."""
+    return [plan[4] for plan in optimizer.plans_that_work(file)]
+
+
+# The format.
+
+
+def test_more_takes_a_duration() -> None:
+    file = at_the_onsen(LONG_SOAK)
+    assert file.wants[1].counts == Counts("onsen", True, 3 * HOUR, HOUR, time=True)
+
+
+def test_more_time_is_better_names_no_lengths() -> None:
+    file = at_the_onsen(more_time("long-soak", "onsen", ("kai", "like"), fine=None))
+    counts = file.wants[1].counts
+    assert counts == Counts("onsen", True, time=True)
+    assert counts is not None and not counts.named
+
+
+def test_what_is_fine_is_more_than_what_is_too_little() -> None:
+    with pytest.raises(FileError) as refused:
+        at_the_onsen(more_time("long-soak", "onsen", ("kai", "like"), too_little="PT3H"))
+    assert any(
+        "the time that is fine is not more than what is too little" in each
+        for each in refused.value.problems
+    )
+
+
+def test_it_names_both_lengths_or_neither() -> None:
+    document = json.loads((SOAK / "three-hours-is-fine.json").read_text())
+    del document["wants"][1]["itinerary"]["more"]["duration"]["too_little"]
+    with pytest.raises(FileError):
+        load(document)
+
+
+def test_it_is_a_like_or_nothing() -> None:
+    with pytest.raises(FileError):
+        at_the_onsen(more_time("long-soak", "onsen", ("kai", 10)))
+
+
+# What it counts and delivers.
+
+
+def test_it_delivers_the_share_of_the_way_from_too_little_to_fine() -> None:
+    """Two hours, half way from one hour to three, deliver 5."""
+    counts = Counts("onsen", True, 3 * HOUR, HOUR, time=True)
+    assert [counts.delivers(each * HOUR) for each in (0, 1, 2, 3, 4)] == [0, 0, 5, 10, 10]
+
+
+def test_it_counts_the_shortest_value_of_a_contingent_range() -> None:
+    """The world chooses how long the soak takes, from one hour to four: the plan is sure of
+    one hour. Nothing is set, so the solver ranks the plans itself."""
+    file = at_the_onsen(LONG_SOAK, length=lasts_between("soak", "PT1H", "PT4H"))
+    assert not optimizer.lengths_counted(file)
+    found = ranked(file)
+    assert found.lengths == ()
+    assert optimizer.delivered(file, *found.plan)["kai"]["long-soak"] == 0
+
+
+def test_a_length_that_nobody_knows_counts_nothing() -> None:
+    """The plan is sure of no time in a soak that nobody knows the length of: where a WANT for
+    less time knows nothing, a WANT for more time knows at least nothing."""
+    known = at_the_onsen(LONG_SOAK, length=lasts("soak", "PT2H"))
+    counts = known.wants[1].counts
+    assert counts is not None
+    assert optimizer.counted(known, counts, ["soak"]) == 2 * HOUR
+    document = json.loads((SOAK / "three-hours-is-fine.json").read_text())
+    document["facts"] = [each for each in document["facts"] if each["id"] != "soak-length"]
+    unknown = load(document)
+    counts = unknown.wants[1].counts
+    assert counts is not None
+    assert optimizer.counted(unknown, counts, ["soak"]) == 0
+
+
+def test_it_counts_only_an_option_that_a_fact_says_satisfies_it() -> None:
+    document = json.loads((SOAK / "three-hours-is-fine.json").read_text())
+    document["facts"] = [
+        each
+        for each in document["facts"]
+        if each["id"] not in ("soak-is-the-onsen", "every-onsen-time")
+    ]
+    file = load(document)
+    counts = file.wants[1].counts
+    assert counts is not None
+    assert optimizer.counted(file, counts, ["soak"]) == 0
+    assert not optimizer.lengthening(file, (("kai",),))
+
+
+# The amounts a plan is set at.
+
+
+def test_the_plans_are_set_at_the_least_the_fine_and_the_midpoint() -> None:
+    """One hour, the least that works; three hours, which are fine; and two, half way. Three
+    hours give Kai more and nobody less, so the others are no plan to choose."""
+    file = at_the_onsen(LONG_SOAK)
+    assert lengths_of(file) == [(("soak", HOUR),), (("soak", 2 * HOUR),), (("soak", 3 * HOUR),)]
+    found = ranked(file)
+    assert found.lengths == (("soak", 3 * HOUR),)
+    assert found.alone
+    assert found.report.itinerary[0].end == found.report.itinerary[0].start + 3 * HOUR
+
+
+def test_where_fine_does_not_work_the_nearest_that_works() -> None:
+    """Dinner at 7:30 pm ends the soak by then: two and a half hours, and the midpoint of
+    those and one hour is one hour and three quarters."""
+    dinner = ("dinner", 19, 30, lasts("dinner", "PT1H"), False)
+    file = at_the_onsen(LONG_SOAK, more=(dinner,))
+    assert lengths_of(file) == [
+        (("soak", HOUR),),
+        (("soak", HOUR + 45 * 60),),
+        (("soak", 2 * HOUR + 30 * 60),),
+    ]
+    found = ranked(file)
+    assert found.lengths == (("soak", 2 * HOUR + 30 * 60),)
+    assert optimizer.delivered(file, *found.plan)["kai"]["long-soak"] == 15 / 2
+
+
+def test_the_midpoint_is_to_the_minute_below() -> None:
+    """Dinner at 7:31 pm: two hours and 31 minutes, and the midpoint with one hour is one hour
+    and 45 minutes, not 45 and a half."""
+    dinner = ("dinner", 19, 31, lasts("dinner", "PT1H"), False)
+    file = at_the_onsen(LONG_SOAK, more=(dinner,))
+    assert [plan[0][1] for plan in lengths_of(file)] == [HOUR, HOUR + 45 * 60, 2 * HOUR + 31 * 60]
+
+
+def test_without_lengths_named_the_most_that_works() -> None:
+    """More time is better, with no lengths: the plans take one hour, four, the most, and two
+    and a half. The WANT weighs nothing and breaks the tie: four hours come first."""
+    file = at_the_onsen(more_time("long-soak", "onsen", ("kai", "like"), fine=None))
+    assert [plan[0][1] for plan in lengths_of(file)] == [4 * HOUR, 2 * HOUR + 30 * 60, HOUR]
+    assert ranked(file).lengths == (("soak", 4 * HOUR),)
+
+
+def test_where_nothing_bounds_the_length_no_most() -> None:
+    """With no longest length and no end to the TRIP, there is no most that works: the plan
+    takes the least length."""
+    document = json.loads((SOAK / "more-is-better.json").read_text())
+    for fact in document["facts"]:
+        if fact["id"] == "soak-length":
+            del fact["controllable_duration"]["longest"]
+    file = load(document)
+    assert (file.trip_opens(), file.trip_closes()) == (None, None)
+    assert lengths_of(file) == [(("soak", HOUR),)]
+
+
+def test_a_preference_against_it_leaves_three_plans_to_choose() -> None:
+    """Jo goes too, and would rather soak less: one hour fine, three too much. Each of the
+    three lengths is better for one of them, so each is ranked, and the plan that raises the
+    lowest SCORE is the one in between."""
+    short = less_time("short-soak", "onsen", ("jo", "like"), fine="PT1H", too_much="PT3H")
+    file = at_the_onsen(LONG_SOAK, short, persons=("kai", "jo"))
+    found = ranked(file)
+    assert found.lengths == (("soak", HOUR),)
+    assert [plan.lengths for plan in found.next] == [(("soak", 2 * HOUR),), (("soak", 3 * HOUR),)]
+    assert [plan.lengths for plan in found.raising_the_lowest] == [(("soak", 2 * HOUR),)]
+
+
+def test_several_options_take_the_least_lengths_in_the_files_order() -> None:
+    """A soak before dinner and one after it, of one to three hours each: four hours in all
+    take one hour before dinner and three after it, as a must for at least four hours has
+    them."""
+    file = at_the_onsen(
+        more_time("long-soak", "onsen", ("kai", "like"), fine="PT4H", too_little="PT2H"),
+        length=lasts_as_chosen("soak", "PT1H", "PT3H"),
+        more=(
+            ("dinner", 20, 0, lasts("dinner", "PT1H"), False),
+            ("late-soak", 21, 0, lasts_as_chosen("late-soak", "PT1H", "PT3H"), True),
+        ),
+    )
+    assert lengths_of(file) == [
+        (("soak", HOUR), ("late-soak", HOUR)),
+        (("soak", HOUR), ("late-soak", 2 * HOUR)),
+        (("soak", HOUR), ("late-soak", 3 * HOUR)),
+    ]
+    assert ranked(file).lengths == (("soak", HOUR), ("late-soak", 3 * HOUR))
+
+
+def test_a_contingent_length_counts_its_shortest_toward_the_amount() -> None:
+    """The world chooses how long the early soak takes, one hour or two, and Kai chooses the
+    late one, from one hour to three: four hours, which are fine, take the late soak three
+    hours, since the plan is sure of one hour in the early one."""
+    file = at_the_onsen(
+        more_time("long-soak", "onsen", ("kai", "like"), fine="PT4H", too_little="PT2H"),
+        length=lasts_between("soak", "PT1H", "PT2H"),
+        more=(("late-soak", 20, 0, lasts_as_chosen("late-soak", "PT1H", "PT3H"), True),),
+    )
+    assert lengths_of(file) == [
+        (("late-soak", HOUR),),
+        (("late-soak", 2 * HOUR),),
+        (("late-soak", 3 * HOUR),),
+    ]
+    found = ranked(file)
+    assert found.lengths == (("late-soak", 3 * HOUR),)
+    assert optimizer.delivered(file, *found.plan)["kai"]["long-soak"] == 10
+
+
+# The report.
+
+
+@pytest.mark.parametrize("name", ["three-hours-is-fine", "dinner-at-half-past-seven"])
+def test_the_report_says_that_the_plan_sets_the_length(name: str) -> None:
+    file = read(SOAK / f"{name}.json")
+    found = ranked(file)
+    text = optimizer_report.as_text(file, found)
+    assert "The planners choose this length, and the plan sets it for a WANT for more time:" in (
+        text
+    )
+    assert "The plan shows the shortest with which it works" not in text
+    shown = optimizer_report.as_json(file, found)
+    assert shown["first"]["lengths"] == [  # type: ignore[index]
+        {"option": "soak", "takes": length_written(found.lengths[0][1])}
+    ]
+    assert "controllable" not in shown["report"]  # type: ignore[operator]
+
+
+def test_a_plan_ranked_next_says_how_long_it_takes() -> None:
+    file = read(SOAK / "jo-would-rather-keep-it-short.json")
+    text = optimizer_report.as_text(file, ranked(file))
+    assert "  The soak in the onsen: Kai and Jo, taking 2 h\n" in text
+
+
+def test_the_report_says_what_it_prefers() -> None:
+    """Where a WANT replaces the onsen, the report names each WANT that names it, in words."""
+    hot_spring = wanted(
+        {
+            "id": "hot-spring",
+            "name": "hot-spring",
+            "replaces": ["onsen"],
+            "holders": [holding("kai", "like")],
+        }
+    )
+    file = at_the_onsen(LONG_SOAK, hot_spring)
+    assert (
+        "long-soak is a like for kai: to spend more time in OPTIONs that SATISFY onsen, where 1 h"
+        " is too little and 3 h is fine."
+    ) in report.as_text(file, compiler.check(file))

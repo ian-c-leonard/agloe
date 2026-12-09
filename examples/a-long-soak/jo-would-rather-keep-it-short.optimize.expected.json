@@ -1,0 +1,192 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "alone": false,
+    "shortfall": "0",
+    "keeps": [],
+    "spends": [],
+    "starts": [],
+    "lengths": [
+      {
+        "option": "soak",
+        "takes": "PT1H"
+      }
+    ],
+    "rival": null,
+    "scores": [
+      {
+        "person": "kai",
+        "score": "0"
+      },
+      {
+        "person": "jo",
+        "score": "100"
+      }
+    ],
+    "total": "100",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "left_out": [],
+    "best": "100",
+    "unknowns": [],
+    "questions": [],
+    "far_behind": [
+      "kai"
+    ],
+    "next": [
+      {
+        "plan": [
+          {
+            "option": "soak",
+            "persons": [
+              "kai",
+              "jo"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "starts": [],
+        "lengths": [
+          {
+            "option": "soak",
+            "takes": "PT2H"
+          }
+        ],
+        "shortfall": "0",
+        "scores": [
+          {
+            "person": "kai",
+            "score": "50"
+          },
+          {
+            "person": "jo",
+            "score": "50"
+          }
+        ],
+        "total": "100",
+        "far_behind": []
+      },
+      {
+        "plan": [
+          {
+            "option": "soak",
+            "persons": [
+              "kai",
+              "jo"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "starts": [],
+        "lengths": [
+          {
+            "option": "soak",
+            "takes": "PT3H"
+          }
+        ],
+        "shortfall": "0",
+        "scores": [
+          {
+            "person": "kai",
+            "score": "100"
+          },
+          {
+            "person": "jo",
+            "score": "0"
+          }
+        ],
+        "total": "100",
+        "far_behind": [
+          "jo"
+        ]
+      }
+    ],
+    "raising_the_lowest": [
+      {
+        "plan": [
+          {
+            "option": "soak",
+            "persons": [
+              "kai",
+              "jo"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "starts": [],
+        "lengths": [
+          {
+            "option": "soak",
+            "takes": "PT2H"
+          }
+        ],
+        "shortfall": "0",
+        "scores": [
+          {
+            "person": "kai",
+            "score": "50"
+          },
+          {
+            "person": "jo",
+            "score": "50"
+          }
+        ],
+        "total": "100",
+        "far_behind": []
+      }
+    ],
+    "unranked": [
+      {
+        "person": "kai",
+        "wants": [
+          "long-soak"
+        ]
+      },
+      {
+        "person": "jo",
+        "wants": [
+          "short-soak"
+        ]
+      }
+    ],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [],
+    "not_counted": [],
+    "weighs_nothing": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "soak",
+        "persons": [
+          "kai",
+          "jo"
+        ],
+        "start": "2027-05-15T17:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T18:00:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "soak-time",
+      "soak-length",
+      "soak-is-the-onsen",
+      "soak-entry",
+      "soak-is-free",
+      "lock-soak"
+    ],
+    "robust": true,
+    "ways_left": {
+      "wants": [],
+      "travel": [],
+      "rights": []
+    }
+  }
+}

@@ -455,8 +455,8 @@ class Spends:
 class Counts:
     """What a WANT that counts asks: for each holder, that they take part in more OPTIONs that
     SATISFY the WANT ``of``, where ``more``, or in fewer of them, where not, or in a number of
-    them near a count, where it is None. With ``time``, it prefers less time in all in those
-    OPTIONs instead, each from its start to its end, in seconds.
+    them near a count, where it is None. With ``time``, it prefers more time in all in those
+    OPTIONs instead, or less, each from its start to its end, in seconds.
 
     ``fine`` and ``too`` are the PERSON's own counts: what is fine, and what is too few, below
     it, where it prefers more, or too many, above it, where it prefers fewer. A plan delivers
@@ -4431,6 +4431,19 @@ def load(document: object) -> File:
             times = less_of["times"]
             fine, many = times.get("fine"), times.get("too_much")
             counts = _counts(where, problems, less_of.get("of", ""), False, fine, many)
+        elif more_of is not None and "duration" in more_of:
+            spans = more_of["duration"]
+            counts = Counts(more_of["of"], True, time=True)
+            # The schema holds both lengths or neither.
+            if "fine" in spans and "too_little" in spans:
+                fine, too_little = length(spans["fine"]), length(spans["too_little"])
+                if fine <= too_little:
+                    problems.append(
+                        f"{where}: the time that is fine is not more than what is too little"
+                    )
+                    counts = None
+                else:
+                    counts = replace(counts, fine=fine, too=too_little)
         elif less_of is not None and "duration" in less_of:
             spans = less_of["duration"]
             counts = Counts(less_of.get("of", ""), False, time=True)

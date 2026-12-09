@@ -223,12 +223,14 @@ def _counted_options(file: File, counts: Counts) -> list[int]:
 
 def _weight(file: File, counts: Counts, index: int, step: int = 1) -> int | None:
     """What one OPTION, by position, adds to what a WANT that counts counts: one, or of a WANT
-    for less time, how long it takes, in steps of ``step`` seconds. None: nobody knows how
-    long it takes."""
+    for more time or for less, how long it takes, in steps of ``step`` seconds. None: nobody
+    knows how long it takes, for less time. For more time, such an OPTION adds nothing."""
     if not counts.time:
         return 1
-    length = optimizer.how_long(file, file.options[index].id)
-    return None if length is None else length // step
+    length = optimizer.how_long(file, file.options[index].id, more=bool(counts.more))
+    if length is None:
+        return 0 if counts.more else None
+    return length // step
 
 
 def _start_steps(file: File, preferred: StartPreferred) -> int:
