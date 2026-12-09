@@ -176,7 +176,9 @@ def reports(file: File, ahead: bool = True, jobs: int = 1) -> Iterator[Answer | 
         yield from rest
 
 
-def shown(file: File, world: World, only: reference.Who | None = None) -> Itinerary | None:
+def shown(
+    file: File, world: World, only: reference.Who | None = None, works_already: bool = False
+) -> Itinerary | None:
     """The ITINERARY that "Which ITINERARY is shown" puts first in this world, or None.
 
     With ``only``, it is the first of the ITINERARIES with these PERSONs in these OPTIONs
@@ -187,14 +189,16 @@ def shown(file: File, world: World, only: reference.Who | None = None) -> Itiner
     of the plain question says outright that no two OPTIONs of a PERSON overlap. So it
     proves much sooner that nothing fits: ten sights of two hours, each open on three days
     from 10:00 am to 5:00 pm, took a tenth of a second there and four minutes here. With
-    no window the question is not asked: it would be one more model for nothing.
+    no window the question is not asked: it would be one more model for nothing. Nor is it
+    with ``works_already``, where the plain question was asked and something works.
     """
     world = _with_the_ways_that_can_start(file, world)
     if _passed_before_buying(file, world):
         return None
     if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
         return None
-    if any(terms.windows for terms in world.terms.values()) and not works(file, world, only=only):
+    windows = any(terms.windows for terms in world.terms.values())
+    if windows and not works_already and not works(file, world, only=only):
         return None
     learned: list[_Learned] = []
     while True:
@@ -679,13 +683,31 @@ class _Solving(optimizer.Trying):
     ``optimizer.Trying`` tries them by the rules: whether such a plan works, what it spends at
     least and which ITINERARY is shown for it. Where the numbers of a FILE do not fit the
     solver, the rules say. ``_Ranking`` learns the plans of such a choice so, as
-    ``optimizer.plans_of`` finds them."""
+    ``optimizer.plans_of`` finds them.
+
+    The plans of one choice ask the same question of one FILE more than once, so it remembers
+    what it found of the last FILEs that it was asked about, with the world and the choice.
+    Some ITINERARY works just where one is shown, so each question answers the other where
+    it can."""
 
     def __init__(self, file: File, world: World) -> None:
         super().__init__(file)
         self.world = world
+        self.found_works: list[tuple[File, World, reference.Who, bool]] = []
+        self.found_shown: list[tuple[File, World, reference.Who, Itinerary | None]] = []
 
     def works(self, file: File, world: World, who: reference.Who) -> bool:
+        found = _found(self.found_works, file, world, who)
+        if found is not None:
+            return found[0]
+        itinerary = _found(self.found_shown, file, world, who)
+        if itinerary is not None:
+            return itinerary[0] is not None
+        answer = self._works(file, world, who)
+        _remember(self.found_works, file, world, who, answer)
+        return answer
+
+    def _works(self, file: File, world: World, who: reference.Who) -> bool:
         try:
             return works(file, world, only=who)
         except DoesNotFit:
@@ -700,10 +722,49 @@ class _Solving(optimizer.Trying):
             return super().cheapest(file, world, who, mosts)
 
     def shown(self, file: File, world: World, who: reference.Who) -> Itinerary | None:
+        found = _found(self.found_shown, file, world, who)
+        if found is not None:
+            return found[0]
+        works_already = _found(self.found_works, file, world, who)
+        if works_already is not None and not works_already[0]:
+            return None
         try:
-            return shown(file, world, only=who)
+            answer = shown(file, world, only=who, works_already=works_already is not None)
         except DoesNotFit:
-            return super().shown(file, world, who)
+            answer = super().shown(file, world, who)
+        _remember(self.found_shown, file, world, who, answer)
+        return answer
+
+
+# How many of the last FILEs asked about ``_Solving`` remembers for each kind of question.
+_REMEMBERED = 16
+
+
+def _found[T](
+    found: list[tuple[File, World, reference.Who, T]], file: File, world: World, who: reference.Who
+) -> tuple[T] | None:
+    """What was found of a FILE and a world the same as these, with the same choice, where
+    it is remembered."""
+    for asked, there, chosen, answer in found:
+        if (
+            chosen == who
+            and (there is world or there == world)
+            and (asked is file or asked == file)
+        ):
+            return (answer,)
+    return None
+
+
+def _remember[T](
+    found: list[tuple[File, World, reference.Who, T]],
+    file: File,
+    world: World,
+    who: reference.Who,
+    answer: T,
+) -> None:
+    """Remember what was found of this FILE, world and choice first, in place of the one asked
+    about least lately."""
+    found[:] = [(file, world, who, answer), *found[: _REMEMBERED - 1]]
 
 
 type _Scores = list[list[int]]  # each PERSON's SCORE at each corner of their weights, in the model
@@ -1408,6 +1469,14 @@ class _Ranking:
                 for now, then in zip(corners, others, strict=True)
             )
 
+        def never_lower_at_most(other: optimizer.Plan) -> bool:
+            highest = self._at_most(other)
+            return all(
+                then >= now
+                for corners, others in zip(mine, highest, strict=True)
+                for now, then in zip(corners, others, strict=True)
+            )
+
         # A plan delivers no less where it keeps more and spends nothing: try that first. A
         # smaller plan keeps the starts that it still sets, as ``optimizer._AtTheirStarts``
         # says.
@@ -1423,6 +1492,9 @@ class _Ranking:
             options = set(optimizer.to_set(self.file, less))
             kept_starts = tuple((option, moment) for option, moment in starts if option in options)
             if self._measuring(less):
+                # Its plans are worked out only where one of them might give nobody less.
+                if not never_lower_at_most((less, self.liked, nothing, kept_starts, ())):
+                    continue
                 if any(never_lower(other) for other in self._plans_at(less, kept_starts)):
                     return True
                 continue
@@ -1700,6 +1772,11 @@ class _Ranking:
                 preferred is not None and preferred.later is False
             ):
                 _when(model.add(each <= base), unmeasured)
+            if counts is not None and counts.more and counts.stretch is not None:
+                # On a day on which the PERSON takes part in no OPTION that it might count,
+                # a plan delivers nothing of it, and on another one day's steps at most.
+                days = self._days_counted(search, number, want, counts)
+                _when(model.add(each <= self.count_steps[want] * sum(days)), unmeasured)
             for plan, choice in search.planned:
                 if not supposed:
                     _when(model.add(each == self._steps_of(plan)[number, want]), choice)
@@ -1709,6 +1786,29 @@ class _Ranking:
                         model.add(each == self._steps_of(plan, fact)[number, want]), choice, holds
                     )
             got[number, want] = each
+
+    def _days_counted(
+        self, search: _Search, number: int, want: str, counts: Counts
+    ) -> list[cp_model.IntVar]:
+        """For each day of a WANT for more time for each day, whether the PERSON at ``number``
+        takes part in an OPTION that it might count on that day, where nobody has said
+        whether it SATISFIES what the WANT names and it turns out as well as it can."""
+        model, takes, file = search.model, search.takes, self.file
+        might = [
+            option.id
+            for index, option in enumerate(file.options)
+            if (number, index) not in search.left_out
+            and optimizer.counts_option(file, counts, option.id, hoped=True)
+        ]
+        positions = {option.id: index for index, option in enumerate(file.options)}
+        found: list[cp_model.IntVar] = []
+        for day, options in optimizer.by_its_days(file, counts, might).items():
+            if not options:
+                continue
+            there = model.new_bool_var(f"{number} might count {want} on day {day}")
+            model.add_max_equality(there, [takes[number][positions[each]] for each in options])
+            found.append(there)
+        return found
 
     def _started(
         self,
@@ -2462,6 +2562,25 @@ class _Ranking:
                 exact.append([weights.score(holder, sizes, theirs) for sizes in self.sizes[number]])
             self.scores[plan] = (model, exact)
         return self.scores[plan]
+
+    def _at_most(self, plan: optimizer.Plan) -> _Exact:
+        """Each PERSON's SCORE at each corner of their weights, in fractions, for a plan with
+        these PERSONs in these OPTIONs, these starts and what this plan keeps and spends,
+        whatever lengths it takes: no more than where it delivers each WANT that reads how long
+        an OPTION takes as well as it can, all of a like and none of a dislike."""
+        gives = optimizer.delivered(self.file, *plan)
+        exact: _Exact = []
+        for number, holder in enumerate(self.holders):
+            theirs = {
+                **gives[holder.person],
+                **{
+                    want: 10 if sign > 0 else 0
+                    for want, sign in holder.signs.items()
+                    if want in self.length_read
+                },
+            }
+            exact.append([weights.score(holder, sizes, theirs) for sizes in self.sizes[number]])
+        return exact
 
     def _middle(self, plan: optimizer.Plan) -> dict[int, Fraction]:
         """Each PERSON's SCORE for this plan under the middle weights, by position: the mean of
@@ -7008,23 +7127,51 @@ class _Search:
         asked for. ``probing`` is as ``_solver`` has it.
 
         Where a plan of the model can set a start that is not known yet, as
-        ``_Ranking._set_starts`` says, the choices without one are asked about first. Then the
-        model is asked only for a choice with one that makes the amount less than that.
+        ``_Ranking._set_starts`` says, or is of a choice whose plans count how long an OPTION
+        takes and are not known yet, as ``_Ranking._set_lengths`` says, the choices without
+        either are asked about first. Then the model is asked only for a choice with one that
+        makes the amount less than that. Such a choice is learned and refused, so of choices
+        that make the amount as little, one that is known comes first: on a Japan drive with
+        a WANT for sleep each night, a dozen choices that each made it as little were learned
+        one after another, a few seconds each, before a known one came.
+
+        Of the choices whose plans are not known yet that make it as little, the one in which
+        PERSONs take part in the fewest OPTIONs is asked for: a choice with one more OPTION
+        that adds nothing holds something needless, and is set aside once it is learned.
         """
-        if not self.unsettled:
+        found = self._known_first(amount, floor, probing)
+        if found is None or not self.unknown_lengths:
+            return found
+        there = self.model.new_bool_var("as little as found")
+        _when(self.model.add(amount == found[1]), there)
+        self.model.minimize(sum(each for row in self.takes for each in row))
+        self.model.add_assumptions([there])
+        solver, status = self._solve(probing=probing)
+        self.model.clear_assumptions()
+        self.model.clear_objective()
+        return self._found(solver, status), found[1]
+
+    def _known_first(
+        self, amount: cp_model.LinearExprT, floor: int | None, probing: bool
+    ) -> tuple[_Choice, int] | None:
+        """A choice that makes this amount least, as ``best`` asks for it, of the choices whose
+        starts and plans are known first."""
+        unknown = [*self.unsettled, *([] if self.unmeasured is None else [self.unmeasured])]
+        if not unknown:
             return self._best(amount, floor, probing, [])
-        known = self._best(amount, floor, probing, [each.negated() for each in self.unsettled])
+        known = self._best(amount, floor, probing, [each.negated() for each in unknown])
         if known is None:
             return self._best(amount, floor, probing, [])
         if floor is not None and known[1] == floor:
             return known
-        less = self.model.new_bool_var("less than with known starts")
+        less = self.model.new_bool_var("less than with known starts and lengths")
         _when(self.model.add(amount <= known[1] - 1), less)
-        kept, spent, started = self.kept, self.spent, self.started
+        found_known = (self.kept, self.spent, self.started, self.plan)
         found = self._best(amount, floor, probing, [less])
         if found is not None:
             return found
-        self.kept, self.spent, self.started, self.unknown_starts = kept, spent, started, False
+        self.kept, self.spent, self.started, self.plan = found_known
+        self.unknown_starts = self.unknown_lengths = False
         return known
 
     def _best(

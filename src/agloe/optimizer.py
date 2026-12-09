@@ -1602,7 +1602,8 @@ def most_kept(file: File, kept: Callable[[Keeps], bool]) -> list[Keeps]:
     if not kept(()):
         return []
     each = tuple(pair for pair in whole_preferences(file) if kept((pair,)))
-    if kept(each):
+    # Of none or one, that it is kept is known already.
+    if len(each) < 2 or kept(each):
         return [each]
     found: list[Keeps] = []
     for size in range(len(each) - 1, 0, -1):
@@ -1884,11 +1885,21 @@ def setting_each_day(
     }
     wanted = {day: amount for day, amount in wanted.items() if amount > 0}
 
+    # Each FILE is made once, so that the one returned is the one found to work, and a
+    # ``trying`` that remembers what it found of a FILE need not ask again.
+    made: dict[tuple[tuple[int, int], ...], File] = {}
+
+    def spent(asked: Mapping[int, int]) -> File:
+        key = tuple(sorted(asked.items()))
+        if key not in made:
+            made[key] = spending_each_day(file, person, counts, asked)
+        return made[key]
+
     def works(asked: Mapping[int, int]) -> bool:
-        return trying.works(spending_each_day(file, person, counts, asked), world, who)
+        return trying.works(spent(asked), world, who)
 
     if works(wanted):
-        return spending_each_day(file, person, counts, wanted)
+        return spent(wanted)
     asked: dict[int, int] = {}
     for day, amount in wanted.items():
         if works({**asked, day: amount}):
@@ -1903,7 +1914,7 @@ def setting_each_day(
                 high = middle
         if low:
             asked[day] = low
-    return spending_each_day(file, person, counts, asked)
+    return spent(asked)
 
 
 def _most_each_day(file: File, counts: Counts, options: Sequence[str]) -> dict[int, int | None]:
