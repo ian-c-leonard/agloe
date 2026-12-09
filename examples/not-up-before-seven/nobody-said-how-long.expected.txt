@@ -1,0 +1,12 @@
+UNDETERMINED: the FILE does not say enough to tell.
+
+The trip works if the FILE says how long The night at the inn takes, and the plan works with it.
+
+Each case asks only about what the FILE lists. Something that nobody has said about may make the trip work too: a WAY that the FILE does not list or an OPTION that the FILE does not list yet. The ways left below name what is still open.
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a night's sleep: The night at the inn. Nobody has said that these are all.
+
+Ways left to travel straight from one PLACE to another:
+  From the inn to Union Station: the WAY "the walk between the inn and Union Station". The FILE says that these are all, for the starting times that every-way covers.
+  From Union Station to the inn: the WAY "the walk between the inn and Union Station". The FILE says that these are all, for the starting times that every-way covers.

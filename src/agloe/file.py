@@ -278,19 +278,25 @@ class AtMost:
 class TimeOfDay:
     """What a WANT about the time of day asks: each OPTION that SATISFIES the WANT ``of``,
     and in which a PERSON for whom it is a must takes part, starts within these times of day,
-    and on a date from ``first`` to ``last``, or, with ``ends``, does not run past ``latest``.
+    and on a date from ``first`` to ``last``, or, with ``ends``, is not over before
+    ``earliest`` and does not run past ``latest``.
 
     ``earliest`` and ``latest`` are seconds after midnight on the clocks of ``zone``, or None
     where the WANT states no such time. For a start, they are read on the date on which the
     OPTION starts, as ``on_its_date`` reads them. Where ``latest`` is earlier than
     ``earliest``, the times run past midnight. ``first`` and ``last`` are the first and the
     last date on which such an OPTION can start, on those clocks, as ``day_of`` numbers them,
-    or None where the WANT names no such date. With ``ends``, ``earliest`` and ``first`` are
-    None. Without ``last``, an OPTION keeps to ``latest`` where it is over by the first time at
-    or after its start at which the clocks show it, as ``at_or_after`` finds it, and takes less
-    than a day. With ``last``, ``latest`` is the time on that date by which the OPTION is over,
-    or None for the end of that date: one time, the same for every start. It is a must or at 0
-    for each holder.
+    or None where the WANT names no such date.
+
+    With ``ends``, they are about when the OPTION is over. Without ``last``, an OPTION keeps to
+    ``latest`` where it is over by the first time at or after its start at which the clocks
+    show it, as ``at_or_after`` finds it, and takes less than a day. With ``last``, ``latest``
+    is the time on that date by which the OPTION is over, or None for the end of that date:
+    one time, the same for every start. In the same way, without ``first``, an OPTION keeps to
+    ``earliest`` where it is not over before the first time at or after its start at which the
+    clocks show it, and with ``first``, where it is not over before ``earliest`` on that date,
+    or before the date begins. An OPTION that nobody knows the end of keeps to neither. It is
+    a must or at 0 for each holder.
     """
 
     of: str
@@ -301,11 +307,15 @@ class TimeOfDay:
     first: int | None = None
     last: int | None = None
 
-    def keeps(self, moment: int, end: int | None = None) -> bool:
+    def keeps(self, moment: int, end: int | None = None, soonest: int | None = None) -> bool:
         """Whether an OPTION that starts at this time, and ends at ``end``, keeps to these
-        times. With ``ends``, one that nobody knows the end of, None, does not."""
+        times. With ``ends``, one that nobody knows the end of, None, does not. ``soonest``,
+        where given, is the end that counts for whether it is over too early."""
         if self.ends:
-            return self.over_by(moment, end)
+            return (not self.has_an_end_by() or self.over_by(moment, end)) and (
+                not self.has_an_end_from()
+                or self.not_over_before(moment, end if soonest is None else soonest)
+            )
         if self.first is not None or self.last is not None:
             day = day_of(moment, self.zone)
             if (self.first is not None and day < self.first) or (
@@ -340,10 +350,34 @@ class TimeOfDay:
             raise ValueError("a WANT about when an OPTION is over states its time")
         return at_or_after(self.zone, moment, self.latest)
 
+    def has_an_end_by(self) -> bool:
+        """Whether this WANT about when an OPTION is over says by when it is over."""
+        return self.latest is not None or self.last is not None
+
+    def has_an_end_from(self) -> bool:
+        """Whether this WANT about when an OPTION is over says before when it is not over."""
+        return self.earliest is not None or self.first is not None
+
     def all_day(self) -> bool:
         """Whether an OPTION that takes a day or more can keep to this WANT about when it is
-        over: where it names its last date, it can, by being over in time."""
-        return self.last is not None
+        over: where it names its last date, it can, by being over in time, and so it can where
+        it says only before when the OPTION is not over."""
+        return self.last is not None or not self.has_an_end_by()
+
+    def from_(self, moment: int) -> int:
+        """The time before which an OPTION that starts at this time is not over, for a WANT
+        about when it is over. Where the WANT names its first date, that is the time on that
+        date, or its beginning, whenever the OPTION starts."""
+        if self.first is not None:
+            return moment_on(self.first, self.earliest or 0, self.zone)
+        if self.earliest is None:
+            raise ValueError("a WANT about when an OPTION is over states its time")
+        return at_or_after(self.zone, moment, self.earliest)
+
+    def not_over_before(self, start: int, end: int | None) -> bool:
+        """Whether an OPTION from ``start`` to ``end`` is not over before the time that
+        ``from_`` gives."""
+        return end is not None and end >= self.from_(start)
 
     def over_by(self, start: int, end: int | None) -> bool:
         """Whether an OPTION from ``start`` to ``end`` is over in time for a WANT about when
@@ -834,7 +868,9 @@ class Duration:
         """The least and the most that a plan has to hold with.
 
         The planners choose a CONTROLLABLE duration, and a plan takes its shortest value: a
-        shorter duration is never harder. So both are that value. The world chooses in a
+        shorter duration is never harder, except for whether the OPTION is over before a time
+        that a WANT states. So both are that value, and the checkers let an OPTION that such a
+        WANT might count take longer where the plan needs it. The world chooses in a
         CONTINGENT range, so a plan has to hold from its shortest value to its longest.
         """
         if self.controllable or self.longest is None:

@@ -75,8 +75,7 @@ def test_a_want_can_be_about_when_an_option_is_over() -> None:
         ({"time_zone": "Mars/Olympus"}, "Mars/Olympus is not a time zone"),
         ({"of": "nowhere"}, "nowhere"),
         ({"not_after": "10:30 pm"}, "/wants/1/itinerary"),
-        # It states one time: by when the OPTION is over.
-        ({"not_before": "19:00"}, "/wants/1/itinerary"),
+        ({"not_before": "7 am"}, "/wants/1/itinerary"),
     ],
 )
 def test_a_want_about_when_an_option_is_over_is_refused_where_it_is_wrong(
@@ -305,8 +304,7 @@ def test_a_want_about_when_an_option_is_over_can_name_its_last_date() -> None:
     [
         ({"last_day": "2027-02-30"}, "/itinerary/ends/last_day: 2027-02-30 is not a real date"),
         ({"last_day": "Sunday"}, "/wants/1/itinerary"),
-        # It names no first date: nothing is over too early.
-        ({"first_day": "2027-05-15"}, "/wants/1/itinerary"),
+        ({"first_day": "2027-05-17"}, "/wants/1/itinerary/ends: the last day is before the first"),
     ],
 )
 def test_a_last_date_that_cannot_hold_is_refused(changed: dict[str, str], problem: str) -> None:

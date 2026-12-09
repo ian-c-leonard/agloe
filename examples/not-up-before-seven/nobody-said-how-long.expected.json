@@ -1,0 +1,53 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "duration",
+        "option": "night",
+        "at_most": null
+      }
+    ]
+  ],
+  "beyond_the_file": [
+    "other ways",
+    "another option"
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "sleep",
+        "options": [
+          "night"
+        ],
+        "might": [],
+        "complete": null
+      }
+    ],
+    "travel": [
+      {
+        "origin": "inn",
+        "destination": "station",
+        "options": [],
+        "ways": [
+          "walk"
+        ],
+        "complete": [
+          "every-way"
+        ]
+      },
+      {
+        "origin": "station",
+        "destination": "inn",
+        "options": [],
+        "ways": [
+          "walk"
+        ],
+        "complete": [
+          "every-way"
+        ]
+      }
+    ],
+    "rights": []
+  }
+}

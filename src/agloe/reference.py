@@ -52,6 +52,7 @@ from agloe.file import (
     Satisfies,
     Spends,
     StartsFrom,
+    TimeOfDay,
     TripEnd,
     TripStart,
     Unwritable,
@@ -196,6 +197,19 @@ class Terms:
     third CONSTRAINT holds it against ``chosen``, and every other CONSTRAINT counts with the
     end of the step.
 
+    ``stretch`` is set where a plan can do better with the OPTION taking longer than its
+    shortest value, and the length is a range on which a plan can rely: a WANT that is a must
+    asks that the OPTION is not over before a time, and a plan relies on one length of the
+    range. It holds the least and the most, None where there is no most. That is ``chosen``
+    where the planners choose the length, the CONTINGENT range where the world does, and any
+    length at all where nobody knows the length in the best case. ``shortest`` is then the
+    least, which every other part of the timing plans with: see ``_timings``.
+
+    ``ends_soonest`` is set in the case where every CONTINGENT duration runs longest, for an
+    OPTION with such a range that a WANT that is a must asks is not over before a time: the
+    shortest value of the range. Running longest is the worst for every other limit, and
+    running shortest is the worst for that one. So that one counts with this length.
+
     ``tied`` is set where the start of the OPTION is tied to another's: the id of that OPTION,
     and how many seconds after it the OPTION starts, below zero for before. It holds in a plan
     in which that OPTION happens. In any other, ``free_start`` says whether the planners
@@ -215,6 +229,8 @@ class Terms:
     chosen: tuple[int, int | None] | None = None
     tied: tuple[str, int] | None = None
     loose: bool = False
+    stretch: tuple[int, int | None] | None = None
+    ends_soonest: int | None = None
 
 
 @dataclass(frozen=True)
@@ -952,6 +968,21 @@ def with_this_long(file: File, unknown: Unknown, seconds: int) -> World:
     return at_each_length(file, unknown)(seconds)
 
 
+def asks_long_enough(file: File, option: str) -> bool:
+    """Whether a WANT that is a must asks that this OPTION is not over before a time, where it
+    might SATISFY the WANT that it names. Then a longer length can work where a shorter one
+    does not, so the most that an unknown length can be says nothing."""
+    world = best_case(file)
+    return any(
+        (option, want.time_of_day.of) in world.might_satisfy
+        for want in file.wants
+        if want.musts
+        and want.time_of_day is not None
+        and want.time_of_day.ends
+        and want.time_of_day.has_an_end_from()
+    )
+
+
 def at_each_length(file: File, unknown: Unknown) -> Callable[[int], World]:
     """``with_this_long`` for one unknown length of time, at each number of seconds.
 
@@ -1001,6 +1032,10 @@ def _world(
         return 0 if well(unknown) else None
 
     terms: dict[str, Terms] = {}
+    # The length of each OPTION that a plan could rely on being longer than its shortest, and
+    # the shortest value of each CONTINGENT range that runs longest here.
+    stretchable: dict[str, tuple[int, int | None]] = {}
+    shortest_of: dict[str, int] = {}
     ties = {each.option: (each.to, each.seconds) for each in file.tied}
     for option in file.options:
         # A fixed end gives the start or the duration that no FACT of that kind states:
@@ -1019,17 +1054,27 @@ def _world(
             loose = start.moving() and well(Unknown("start", option.id))
         else:
             fixed, free = None, well(Unknown("start", option.id))
+        stretch = None
         if duration is not None:
             least, most = duration.in_a_plan()
             least = most if longest else least
             if duration.controllable:
                 chosen = (duration.shortest, duration.longest)
+                stretch = chosen
+            elif not longest and duration.longest is not None and least < duration.longest:
+                stretch = (least, duration.longest)
+            elif longest and duration.shortest < least:
+                shortest_of[option.id] = duration.shortest
         else:
             most = value(Unknown("duration", option.id))
             least = most or 0
+            if most is not None:
+                stretch = (0, None)
         margin = cutoff.margin if cutoff is not None else value(Unknown("cutoff", option.id))
         tied = None if option.id in file.unavailable else ties.get(option.id)
         terms[option.id] = Terms(fixed, free, least, most, margin, windows, chosen, tied, loose)
+        if stretch is not None:
+            stretchable[option.id] = stretch
     takes: dict[str, tuple[int, int | None]] = {}
     for way in file.ways:
         duration = file.duration(way.id)
@@ -1292,6 +1337,23 @@ def _world(
             begins[thing.id] = Where(person=with_whom.person)
         elif lies_at is not None:
             begins[thing.id] = Where(place=lies_at.place)
+    # A plan can do better with an OPTION taking longer only where a WANT that is a must asks
+    # that it is not over before a time. Elsewhere a longer OPTION only ends later, and the
+    # shortest value is the best one.
+    reaching = [
+        want.time_of_day.of
+        for want in file.wants
+        if want.musts
+        and want.time_of_day is not None
+        and want.time_of_day.ends
+        and want.time_of_day.has_an_end_from()
+    ]
+    for option, stretch in stretchable.items():
+        if any((option, of) in might_satisfy for of in reaching):
+            terms[option] = replace(terms[option], stretch=stretch)
+    for option, soonest in shortest_of.items():
+        if any((option, of) in might_satisfy for of in reaching):
+            terms[option] = replace(terms[option], ends_soonest=soonest)
     return World(
         terms,
         unlisted,
@@ -1418,13 +1480,14 @@ def in_world(world: World, itinerary: Itinerary) -> Itinerary:
 
     An end is None when the world sets no limit to how long the step takes. A length that
     the planners choose is a choice of the ITINERARY too, so no world changes it: such a
-    step keeps its end, and one that states none still states none.
+    step keeps its end, and one that states none still states none. So does a length that a
+    plan relies on in this world: see ``Terms.stretch``.
     """
 
     def end(step: Step) -> int | None:
         if step.option is not None:
             terms = world.terms[step.option]
-            if terms.chosen is not None:
+            if terms.chosen is not None or terms.stretch is not None:
                 return step.end
             return None if terms.longest is None else step.start + terms.shortest
         if step.way is None:
@@ -3939,8 +4002,9 @@ def _times_of_day(
     Where nobody knows whether an OPTION SATISFIES that WANT, it counts. ``starts`` gives the
     start of each OPTION that has one, and an OPTION with no start there is kept to nothing
     yet. ``ends`` gives the end of each OPTION that has a start, or None where nobody knows
-    it. One Broken for each such OPTION and WANT, naming every such PERSON who takes part in
-    the FILE's order.
+    it. Where a WANT asks that it is not over before a time, an OPTION with
+    ``Terms.ends_soonest`` counts as over that long after its start. One Broken for each such
+    OPTION and WANT, naming every such PERSON who takes part in the FILE's order.
     """
     out: list[Broken] = []
     for want in file.wants:
@@ -3951,7 +4015,9 @@ def _times_of_day(
             if (option, timing.of) not in world.might_satisfy or option not in starts:
                 continue
             who = [person for person in persons if person in want.musts]
-            if who and not timing.keeps(starts[option], ends.get(option)):
+            start, soonest = starts[option], world.terms[option].ends_soonest
+            reach = None if soonest is None else start + soonest
+            if who and not timing.keeps(start, ends.get(option), reach):
                 named = _in_file_order_of_persons(file, who)
                 out.append(Broken(Constraint.MUST, option, named, want=want.id))
     return out
@@ -4169,11 +4235,15 @@ def _durations(world: World, itinerary: Itinerary) -> list[Broken]:
     """Each OPTION and WAY takes as long as it takes: it ends after a duration the FACTs allow.
 
     Where the planners choose how long an OPTION takes, the ITINERARY states a length, and
-    it is within each end of the range that the FACT states.
+    it is within each end of the range that the FACT states. So it does where a plan relies on
+    one length of a range: see ``Terms.stretch``.
     """
     out: list[Broken] = []
     for position, step in enumerate(itinerary):
-        chosen = None if step.option is None else world.terms[step.option].chosen
+        chosen = None
+        if step.option is not None:
+            terms = world.terms[step.option]
+            chosen = terms.stretch if terms.stretch is not None else terms.chosen
         if step.option is not None:
             terms = world.terms[step.option]
             shortest, longest = terms.shortest, terms.longest
@@ -5319,12 +5389,18 @@ def just_before(
     return {thing: run[2] for thing, _, run in _as_planned(file, world, itinerary)}
 
 
-type _Chain = tuple[list[tuple[int, int, int]], dict[int, _Taken], tuple[int, tuple[_Ranked, ...]]]
+type _Chain = tuple[
+    list[tuple[int, int, int]],
+    dict[int, _Taken],
+    tuple[int, tuple[_Ranked, ...]],
+    tuple[tuple[int, int], ...],
+]
 # The hand-overs and the carries of one OBJECT, in the order they happen: each the position
 # of the OPTION in the FILE, and the position of the PERSON who has the OBJECT from then on.
 # A carry has -1 for the PERSON.
 type _Ranked = tuple[tuple[int, int], ...]
-_NOTHING_TO_ORDER: list[_Chain] = [([], {}, (0, ()))]  # no OBJECT turns on the order of the steps
+# No OBJECT turns on the order of the steps.
+_NOTHING_TO_ORDER: list[_Chain] = [([], {}, (0, ()), ())]
 # One order of an OBJECT's OPTIONs with one choice of hand-overs and carries: the order, the
 # choice, and the arrivals it counts on, each from an OPTION that carried the OBJECT to the
 # OPTION that first uses it afterwards.
@@ -5334,6 +5410,7 @@ type _Ordered = tuple[
     dict[int, set[int]],
     list[tuple[int, int, int]],
     tuple[_Ranked, ...],
+    tuple[tuple[int, int], ...],
 ]
 
 
@@ -5398,7 +5475,10 @@ def _chains(
     afterwards, with the time the first takes. It holds the hand-overs and the carries in
     each OPTION, by its position in the FILE. And it holds how they rank: how many they
     are, and then, for each OBJECT in the FILE's order, its hand-overs and carries by the
-    positions of the OPTION and the PERSON in the FILE.
+    positions of the OPTION and the PERSON in the FILE. Last, it holds each arrival that it
+    counts on, from the OPTION that carried the OBJECT to the one that uses it, by their
+    positions: those gaps count from the end of the first, and the timing may give it a
+    length of its own, as ``_timings`` says.
 
     The results are made one at a time, as they are asked for. The OBJECTs are taken in the
     FILE's order, and the order of each is made to go with those already taken: it keeps
@@ -5553,14 +5633,16 @@ def _as_chain(
     asked: Sequence[str],
     gaps: list[tuple[int, int, int]],
     ranked: tuple[_Ranked, ...],
+    arrivals: tuple[tuple[int, int], ...],
 ) -> _Chain:
-    """One result of ``_chains``, from its gaps and the hand-overs and carries of each OBJECT."""
+    """One result of ``_chains``, from its gaps, the hand-overs and carries of each OBJECT, and
+    the arrivals it counts on."""
     handed: dict[int, _Taken] = {}
     for each, theirs in zip(asked, ranked, strict=True):
         for index, person in theirs:
             taker = None if person < 0 else file.persons[person].id
             handed[index] = (*handed.get(index, ()), (each, taker))
-    return gaps, handed, (sum(map(len, ranked)), ranked)
+    return gaps, handed, (sum(map(len, ranked)), ranked), arrivals
 
 
 def _for_arrivals(
@@ -5617,13 +5699,13 @@ def _chains_in_order(
     def by_position(option: str, person: str | None) -> tuple[int, int]:
         return (place_of[option], -1 if person is None else people[person])
 
-    each: list[list[tuple[_Ranked, list[tuple[int, int, int]]]]] = []
+    each: list[list[tuple[_Ranked, list[tuple[int, int, int]], tuple[tuple[int, int], ...]]]] = []
     for thing in asked:
         checking, matters = _ordered_by(file, world, orders, happening, thing)
         order = sorted(matters, key=place.__getitem__)
         gaps = [(before, after, 0) for before, after in pairwise(order)]
         if thing in world.brought:
-            each.append([((), gaps)])
+            each.append([((), gaps, ())])
             continue
         visits = [
             _Visit(options[index].id, who[index], options[index].origin)
@@ -5631,18 +5713,19 @@ def _chains_in_order(
         ]
         begins = _begins(file, world, thing)
         reached = _first_hand_overs(world, thing, visits, begins, by_position, ends_at)
-        choices: list[tuple[_Ranked, list[tuple[int, int, int]]]] = []
+        choices: list[tuple[_Ranked, list[tuple[int, int, int]], tuple[tuple[int, int], ...]]] = []
         for taken, arrivals in _first_of(reached):
-            landed = ((place_of[one], place_of[other]) for one, other in arrivals)
+            landed = tuple((place_of[one], place_of[other]) for one, other in arrivals)
             own = [*gaps, *_for_arrivals(file, world, landed)]
             if not arrivals or fits(own):
-                choices.append((taken, own))
+                choices.append((taken, own, landed))
         if not choices:
             return
         each.append(choices)
     for choice in product(*each):
-        gaps = [gap for _, own in choice for gap in own]
-        yield _as_chain(file, asked, gaps, tuple(taken for taken, _ in choice))
+        gaps = [gap for _, own, _ in choice for gap in own]
+        landed = tuple(arrival for _, _, theirs in choice for arrival in theirs)
+        yield _as_chain(file, asked, gaps, tuple(taken for taken, _, _ in choice), landed)
 
 
 def _with_what_follows(later: dict[int, set[int]]) -> dict[int, set[int]]:
@@ -5794,9 +5877,9 @@ def _orders_together(
     own = _later_for_the_persons(orders, happening)
     # The OBJECTs taken so far: the orders still to try for the next one, what comes after
     # what with the orders taken, their gaps, and their hand-overs and carries.
-    taken: list[_Ordered] = [(in_each_order(0, own), own, [], ())]
+    taken: list[_Ordered] = [(in_each_order(0, own), own, [], (), ())]
     while taken:
-        ahead, later, gaps, chosen = taken[-1]
+        ahead, later, gaps, chosen, landed = taken[-1]
         following = next(ahead, None)
         if following is None:
             taken.pop()
@@ -5810,14 +5893,15 @@ def _orders_together(
             continue  # no start times keep this choice, whatever the other OBJECTs do
         longer = [*gaps, *own]
         ranked = (*chosen, found)
+        arrived = (*landed, *arrivals)
         if len(ranked) == len(asked):
-            yield _as_chain(file, asked, longer, ranked)
+            yield _as_chain(file, asked, longer, ranked, arrived)
             continue
         further = {index: set(after) for index, after in later.items()}
         for place, index in enumerate(order):
             further[index].update(order[place + 1 :])
         _with_what_follows(further)
-        taken.append((in_each_order(len(ranked), further), further, longer, ranked))
+        taken.append((in_each_order(len(ranked), further), further, longer, ranked, arrived))
 
 
 # ------------------------------- Which ITINERARY is shown -------------------------------
@@ -5964,12 +6048,14 @@ def _that_work(
         for option, terms in world.terms.items()
         if terms.fixed_start is not None
     }
-    # How long each OPTION takes in a plan gives the end of one with a fixed start.
+    # How long each OPTION takes in a plan gives the end of one with a fixed start. Where a
+    # plan relies on a length of the OPTION, its timing chooses the length: see ``_timings``.
     fixed_ends = {
         option: None if terms.longest is None else terms.fixed_start + terms.shortest
         for option, terms in world.terms.items()
-        if terms.fixed_start is not None
+        if terms.fixed_start is not None and terms.stretch is None
     }
+    timed_alike = {option: fixed_starts[option] for option in fixed_ends}
     for who in _who_takes_part(file, world) if only is None else iter((only,)):
         if fewest is not None and sum(len(persons) for persons in who) > fewest:
             break
@@ -5978,11 +6064,11 @@ def _that_work(
         }
         # A limit for each day, and a WANT about the time of day, count here only the
         # OPTIONs with a fixed start: the day and the time of another OPTION are chosen with
-        # its start.
+        # its start. A WANT about the time of day counts only those with a fixed end too.
         wanted = (
             _musts(file, world, happening)
             or _limits(file, world, happening, fixed_starts)
-            or _times_of_day(file, world, happening, fixed_starts, fixed_ends)
+            or _times_of_day(file, world, happening, timed_alike, fixed_ends)
             or _must_nots(file, world, happening)
         )
         if wanted or _requirements(file, world, happening) or _rights(file, world, happening):
@@ -6910,6 +6996,13 @@ def _timings(
         shortest, longest = world.takes[way]
         return None if longest is None else shortest
 
+    def reaches(node: int) -> int | None:
+        """How long an OPTION takes as a WANT about when it is over counts it, where the WANT
+        asks that it is not over before a time: as long as it takes, or less in the case where
+        every CONTINGENT duration runs longest, as ``Terms.ends_soonest`` says."""
+        soonest = world.terms[file.options[node].id].ends_soonest
+        return takes(node) if soonest is None else soonest
+
     def origin(node: int) -> str:
         return legs[node - listed][1][1] if node >= listed else file.options[node].origin
 
@@ -6922,9 +7015,12 @@ def _timings(
     def unlisted(node: int) -> bool:
         return node >= listed and legs[node - listed][1][0] is None
 
-    def step(node: int, start: int, handed: _Taken = ()) -> Step:
-        """The step that an OPTION or a WAY of this plan is, where it starts at this time."""
-        lasts = takes(node)
+    def step(
+        node: int, start: int, handed: _Taken = (), lengths: Mapping[int, int] | None = None
+    ) -> Step:
+        """The step that an OPTION or a WAY of this plan is, where it starts at this time.
+        ``lengths`` holds how long each OPTION takes whose length the plan relies on."""
+        lasts = takes(node) if lengths is None else lengths.get(node, takes(node))
         end = None if lasts is None else start + lasts
         if node < listed:
             option = file.options[node]
@@ -6943,6 +7039,14 @@ def _timings(
         person, (way, start_place, end_place) = legs[node - listed]
         return Step(None, start_place, end_place, (person,), start, end, way)
 
+    # An OPTION whose length a plan can rely on, as ``Terms.stretch`` says, is timed with its
+    # shortest value at first. Each gap and each limit that counts from its end is kept apart
+    # as well, with what it adds to that end, so that it can be given a longer length that
+    # the plan relies on: see ``lengthen``.
+    can_stretch = {
+        index for index, option in enumerate(file.options) if world.terms[option.id].stretch
+    }
+    from_end: list[tuple[int, int, int]] = []  # (OPTION, after, least seconds from its end)
     gaps: list[tuple[int, int, int]] = []  # (before, after, least seconds between their starts)
     for line in lines:
         arrived: int | None = None  # the step that last brought this PERSON to a new PLACE
@@ -6952,12 +7056,16 @@ def _timings(
                 if lasts is None:
                     return
                 gaps.append((line[position - 1], node, lasts))
+                if line[position - 1] in can_stretch:
+                    from_end.append((line[position - 1], node, 0))
             margin = 0 if node >= listed else world.terms[file.options[node].id].margin
             if arrived is not None and margin != 0:
                 lasts = takes(arrived)
                 if lasts is None or margin is None:
                     return
                 gaps.append((arrived, node, lasts + margin))
+                if arrived in can_stretch:
+                    from_end.append((arrived, node, margin))
             if moves(node):
                 arrived = node
 
@@ -6992,6 +7100,7 @@ def _timings(
     counted_from, trip_ends = file.trip_opens(), file.trip_closes()
     not_before: dict[int, int] = {}
     no_later: dict[int, int] = {}
+    ends_by: dict[int, list[int]] = {}  # the times by which such an OPTION is over
     for node in range(count):
         if node < listed and not happens[node]:
             continue
@@ -7000,6 +7109,8 @@ def _timings(
             not_before[node] = counted_from
         if trip_ends is not None and lasts is not None:
             no_later[node] = trip_ends - lasts
+            if node in can_stretch:
+                ends_by[node] = [trip_ends]
     # A time of the TRIP that moves with the plan comes so long after the start of its OPTION.
     # Each step starts no earlier than that time, or starts early enough to be over by then:
     # a least time between that start and its own, as a tie sets. That OPTION's own start
@@ -7017,6 +7128,8 @@ def _timings(
                 ties.append((anchor, node, seconds))
             elif lasts is not None:
                 ties.append((node, anchor, lasts - seconds))
+                if node in can_stretch:
+                    from_end.append((node, anchor, -seconds))
     # Each OPTION that happens and has windows is timed inside one of them. A window is a
     # limit on when the OPTION starts, like an opening, and it fixes no start either. Its
     # latest end limits the start by how long the OPTION takes. A window with a latest end
@@ -7026,12 +7139,14 @@ def _timings(
     def held_by(window: Window, node: int) -> _Held | None:
         """The limits that a window sets on the start of its OPTION in this plan, and the
         least times between starts that its times which move with the plan set. None: the
-        window holds nothing."""
+        window holds nothing. For an OPTION whose length the plan can rely on, it holds its
+        latest end, and the gaps that count from the end of the OPTION, as well."""
         lasts, loose = takes(node), world.terms[file.options[node].id].loose
         limits = start_limits(window, lasts)
         if limits is None:
             return None
         between: list[tuple[int, int, int]] = []
+        after_end: list[tuple[int, int, int]] = []
         for place, moves in enumerate(window.moves):
             if moves is None:
                 continue
@@ -7050,7 +7165,10 @@ def _timings(
                 return None
             else:
                 between.append((node, other, lasts - seconds))
-        return limits, tuple(between)
+                if node in can_stretch:
+                    after_end.append((node, other, -seconds))
+        over = window.ends_by if node in can_stretch else None
+        return _Held(limits, tuple(between), over, tuple(after_end))
 
     windowed = [
         (index, [held_by(window, index) for window in windows])
@@ -7065,13 +7183,13 @@ def _timings(
         gap
         for _, holds in windowed
         if len(holds) == 1 and holds[0] is not None
-        for gap in holds[0][1]
+        for gap in holds[0].between
     ]
     # Whichever window holds it, the OPTION starts no earlier than the earliest of their
     # earliest starts and no later than the latest of their latest starts. So those two are
     # limits on the start before any window is chosen, where every window has one.
     for node, holds in windowed:
-        limits = [each[0] for each in holds if each is not None]
+        limits = [each.limits for each in holds if each is not None]
         earliest_starts = [each[0] for each in limits]
         latest_starts = [each[1] for each in limits]
         opens = min((moment for moment in earliest_starts if moment is not None), default=None)
@@ -7177,6 +7295,68 @@ def _timings(
     )
     if not can_bite:
         movable = []
+    # The OPTIONs of the plan whose length it relies on: each that can take longer than its
+    # shortest value, as ``Terms.stretch`` says, and that a WANT asks is not over before a
+    # time, where it is a must for somebody who takes part. Each comes with the least and the
+    # most that it can take, the WANTs that ask that, and the WANTs that ask that it is over
+    # by a time. Where one of those names no date, the OPTION takes less than a day.
+    stretched: dict[int, tuple[int, int | None, list[TimeOfDay], list[TimeOfDay]]] = {}
+    for index, limits in daily.items():
+        stretch = world.terms[file.options[index].id].stretch
+        timings = [want.time_of_day for want in limits if want.time_of_day is not None]
+        reaching = [timing for timing in timings if timing.ends and timing.has_an_end_from()]
+        if stretch is None or not reaching:
+            continue
+        shortest, most = stretch
+        by = [timing for timing in timings if timing.ends and timing.has_an_end_by()]
+        if not all(timing.all_day() for timing in by):
+            most = 86_399 if most is None else min(most, 86_399)
+        stretched[index] = (shortest, most, reaching, by)
+
+    def lengthen(
+        timed: list[tuple[int, int, int]],
+        earliest: dict[int, int],
+        latest: dict[int, int],
+        at: Mapping[int, int],
+        after_end: Sequence[tuple[int, int, int]],
+        over: Mapping[int, Sequence[int]],
+    ) -> dict[int, int] | None:
+        """How long each OPTION of ``stretched`` takes, where each starts in the piece of time
+        that holds its time in ``at``: the shortest with which the plan can work. None: no
+        length is short enough. The gaps and limits that count from the end of such an
+        OPTION are added to ``timed``, ``earliest`` and ``latest`` with that length.
+        ``after_end`` holds those gaps, each with what it adds to the end, and ``over`` the
+        latest ends.
+
+        In its piece such an OPTION is not over before one time, the same for every start in
+        the piece: ``reach``. So it takes at least ``reach`` less its start, and at least its
+        shortest. Every other limit on its length holds its end back: a gap from its end to
+        another start, a latest end, its most. Take the latest that each step can start, with
+        each such OPTION at its shortest. Those starts are one timing where there is a timing
+        at all: the gaps and limits say only that one start is at least so long after another,
+        or after or before a known time. Give each such OPTION the length that takes it from
+        that start to ``reach``, or its shortest where that is more. Then it ends at ``reach``
+        or at its end at its shortest, whichever is later. In a timing that works it ends no
+        earlier than ``reach``, and the steps after it start no earlier than its end, so the
+        latest starts leave room for that end too. So those lengths work together, and none
+        of them can be shorter: no timing has a later start. They are the shortest with which
+        the plan can work, each by itself and all at once, so the FILE's order of the OPTIONs
+        makes no difference to them.
+        """
+        last = _latest_starts(count, timed, fixed, latest)
+        lengths: dict[int, int] = {}
+        for node, (shortest, most, reaching, by) in stretched.items():
+            reach = max(timing.from_(at[node]) for timing in reaching)
+            length = shortest if node not in last else max(shortest, reach - last[node])
+            if most is not None and length > most:
+                return None
+            lengths[node] = length
+            earliest[node] = max(reach - length, earliest.get(node, reach - length))
+            for moment in [*over.get(node, ()), *(timing.by(at[node]) for timing in by)]:
+                latest[node] = min(moment - length, latest.get(node, moment - length))
+        timed += [(node, after, lengths[node] + more) for node, after, more in after_end]
+        return lengths
+
     # Every time that the FILE states which the timing keeps to.
     stated_times = [
         *fixed.values(),
@@ -7241,6 +7421,8 @@ def _timings(
         handed: Mapping[int, _Taken],
         plain: Sequence[int],
         between: Sequence[tuple[int, int, int]],
+        after_end: Sequence[tuple[int, int, int]] = (),
+        over: Mapping[int, Sequence[int]] | None = None,
     ) -> Itinerary | None:
         """The first timing that works with each such OPTION held to one day, or None.
 
@@ -7264,6 +7446,12 @@ def _timings(
         its time on that date, or the end of that date. An OPTION that has no end keeps to no
         such WANT, and has no piece, and nor has one that takes a day or more, where such a
         WANT names no date.
+
+        A WANT about when an OPTION is over that asks that it is not over before a time works
+        the same way, the other way round: in a piece the OPTION is not over before one time,
+        and the pieces are cut just after it. An OPTION of ``stretched`` takes as long as
+        ``lengthen`` says in each choice of pieces, with ``after_end`` and ``over`` as there.
+        Another starts late enough in a piece to be over no earlier than that time.
         """
         timed_gaps = [*all_gaps, *ties, *between]
         soonest_here = _earliest_starts(count, timed_gaps, fixed, earliest)
@@ -7292,7 +7480,7 @@ def _timings(
                 for want in limits
                 if want.time_of_day is not None
                 for seconds, after in (
-                    (want.time_of_day.earliest, 0),
+                    (want.time_of_day.earliest, 1 if want.time_of_day.ends else 0),
                     (want.time_of_day.latest, 1),
                 )
                 if seconds is not None
@@ -7307,7 +7495,7 @@ def _timings(
             )
 
         by_day = sum(any(want.at_most for want in limits) for limits in daily.values())
-        low, high = _reach(held, timed_gaps, by_day, counted(False), counted(True))
+        low, high = _reach(held, timed_gaps, by_day, counted(False), counted(True), len(stretched))
         reach = high - max(held)
         # Each OPTION is tried within reach of what holds the plan, and of its plain start.
         pieces: list[list[tuple[int, int]]] = []
@@ -7324,7 +7512,8 @@ def _timings(
             )
             stretches = [held_there, near]
             found = _days_to_start_on(tuple(zones), stretches, plain[node], tuple(clocks))
-            pieces.append(_over_in_time(found, takes(node), daily[node]))
+            reaching = stretched[node][1] if node in stretched else reaches(node)
+            pieces.append(_over_in_time(found, takes(node), daily[node], reaching))
         on_fixed = {index: fixed[index] for index in daily if index in fixed}
 
         def within(chosen: Sequence[_Limits]) -> tuple[dict[int, int], dict[int, int]]:
@@ -7347,10 +7536,20 @@ def _timings(
             return not over_on(moments) and timed is not None
 
         for chosen in choices_of_windows(pieces, can_hold):
-            starts = _times(count, timed_gaps, fixed, *within(chosen), counted_from)
+            first, last = within(chosen)
+            timed, lengths = timed_gaps, None
+            if stretched:
+                at = {**on_fixed, **dict(zip(movable, (opens for opens, _ in chosen), strict=True))}
+                timed = list(timed_gaps)
+                lengths = lengthen(timed, first, last, at, after_end, over or {})
+                if lengths is None:
+                    continue
+            starts = _times(count, timed, fixed, first, last, counted_from)
             if starts is None:
                 continue
-            steps = {node: step(node, starts[node], handed.get(node, ())) for node in nodes}
+            steps = {
+                node: step(node, starts[node], handed.get(node, ()), lengths) for node in nodes
+            }
             itinerary = _in_the_order_they_happen(file, steps, all_gaps)
             if works_as_listed(file, world, itinerary):
                 return itinerary
@@ -7361,7 +7560,14 @@ def _timings(
     as_timed: dict[int, _StepOrder] | None = None
     # A limit for each day can move an OPTION to another day, so the plain times need not be
     # the times of the plan.
-    one_way = not ruled_out and not moving_spans and not windowed and not movable and not floors
+    one_way = (
+        not ruled_out
+        and not moving_spans
+        and not windowed
+        and not movable
+        and not floors
+        and not stretched
+    )
     if not any_will_do and one_way and _asked_about(file, world, who, empty)[1]:
         plain = _times(count, [*gaps, *ties], fixed, not_before, no_later, counted_from)
         if plain is not None:
@@ -7398,7 +7604,7 @@ def _timings(
         return least[0]
 
     first: tuple[_Comes, Itinerary] | None = None
-    for more, handed, rank in chains:
+    for more, handed, rank, arrivals in chains:
         # Each order of the OPTIONs that matter to an OBJECT is more gaps. An order that goes
         # round in a circle with what the PERSONs do is no order, also where every step in
         # the circle starts at one instant.
@@ -7409,7 +7615,8 @@ def _timings(
         def inside(chosen: Sequence[_Held]) -> tuple[dict[int, int], dict[int, int]]:
             """The limits on each start with these windows for the first OPTIONs that have any."""
             earliest, latest = dict(not_before), dict(no_later)
-            for (node, _), ((first, last), _) in zip(windowed, chosen, strict=False):
+            for (node, _), held in zip(windowed, chosen, strict=False):
+                first, last = held.limits
                 if first is not None:
                     earliest[node] = max(first, earliest.get(node, first))
                 if last is not None:
@@ -7420,7 +7627,7 @@ def _timings(
 
         def between(chosen: Sequence[_Held]) -> list[tuple[int, int, int]]:
             """The least times between starts that these windows set."""
-            return [gap for _, more in chosen for gap in more]
+            return [gap for held in chosen for gap in held.between]
 
         def can_hold(
             chosen: Sequence[_Held], gaps: list[tuple[int, int, int]] = timed_gaps
@@ -7473,8 +7680,22 @@ def _timings(
                 # this timing puts a PERSON over a limit for each day, each such OPTION is
                 # held to one day, in every way that can matter.
                 held = None
-                if movable and _only_over_a_day(file, world, itinerary):
-                    held = held_to_days(all_gaps, earliest, latest, handed, starts, moved)
+                if (movable or stretched) and _only_over_a_day(file, world, itinerary):
+                    # The gaps and the latest ends that count from the end of an OPTION whose
+                    # length the plan relies on, in this timing.
+                    after_end = [
+                        *from_end,
+                        *((carrier, user, 0) for carrier, user in arrivals),
+                        *(gap for held_here in chosen for gap in held_here.after_end),
+                    ]
+                    over = {node: list(moments) for node, moments in ends_by.items()}
+                    for (node, _), held_here in zip(windowed, chosen, strict=False):
+                        if held_here.ends_by is not None:
+                            over.setdefault(node, []).append(held_here.ends_by)
+                    after_end = [gap for gap in after_end if gap[0] in stretched]
+                    held = held_to_days(
+                        all_gaps, earliest, latest, handed, starts, moved, after_end, over
+                    )
                 if held is None:
                     continue
                 itinerary = held
@@ -7493,19 +7714,26 @@ def _timings(
 
 
 type _Limits = tuple[int | None, int | None]  # the earliest and the latest start in a window
-# The limits of a window, and the least times between starts that it sets: see ``held_by``.
-type _Held = tuple[_Limits, tuple[tuple[int, int, int], ...]]
 
 
-def most_days_on(counted: int, timed: int = 0, over: int = 0) -> int:
+class _Held(NamedTuple):
+    """What a window sets for its OPTION in a plan: see ``held_by`` in ``_timings``."""
+
+    limits: _Limits  # the earliest and the latest start
+    between: tuple[tuple[int, int, int], ...]  # the least times between starts
+    ends_by: int | None  # its latest end, for an OPTION whose length the plan can rely on
+    after_end: tuple[tuple[int, int, int], ...]  # such gaps that count from that OPTION's end
+
+
+def most_days_on(counted: int, timed: int = 0, over: int = 0, longer: int = 0) -> int:
     """How many days beyond the times that hold a plan its OPTIONs are tried on: three for
     each OPTION that a limit for each day counts, two for each that a WANT about when an
-    OPTION starts counts, three for each that a WANT about when an OPTION is over counts, and
-    three more.
+    OPTION starts counts, three for each that a WANT about when an OPTION is over counts, two
+    for each whose length the plan relies on, and three more.
 
     ``_reach`` says why more cannot matter.
     """
-    return 3 * counted + 2 * timed + 3 * over + 3
+    return 3 * counted + 2 * timed + 3 * over + 2 * longer + 3
 
 
 def _reach(
@@ -7514,6 +7742,7 @@ def _reach(
     counted: int,
     timed: int = 0,
     over: int = 0,
+    longer: int = 0,
 ) -> tuple[int, int]:
     """The first and the last time at which an OPTION that a limit for each day or a WANT
     about the time of day counts is tried: as far before and after the times in ``held`` as
@@ -7540,13 +7769,18 @@ def _reach(
     within two days of each other, so on one of those dates the time comes again a whole day
     later. That is less than three days on. One that several such WANTs count starts where
     all of them allow, on a date on which the clocks keep their offset: there they allow the
-    same times of day as on every other such date. The steps with no earliest start move back
+    same times of day as on every other such date. An OPTION whose length the plan relies on
+    takes longer than its shortest only so far as to be not over before such a WANT's time.
+    Moved on, it starts where the WANTs that count it allow, as above, and takes as long as it
+    takes to reach that time, which comes within a day and an hour of its start where the WANT
+    names no date. So it puts what comes after it no more than two days further on than its
+    shortest length would. The steps with no earliest start move back
     before the first time in ``held`` in the same way, first, and the rest stay where they
     are: they start between their own earliest and latest starts, inside ``held``. The steps
     moved on start no more than every gap of the plan after the last time in ``held``, three
     days for each OPTION that such a limit counts, two for each that a WANT about when it
-    starts counts, three for each that a WANT about when it is over counts, and three days
-    more.
+    starts counts, three for each that a WANT about when it is over counts, two for each
+    whose length the plan relies on, and three days more.
 
     A WANT about when an OPTION starts that names a first or a last date holds that OPTION
     within the times in ``held``, as a window does: ``held`` has the midnight a day before
@@ -7557,7 +7791,8 @@ def _reach(
     about the time of day count, where together they leave it a start only on dates on which
     the clocks change their offset. The rule for start times does not look for such a date.
     """
-    reach = sum(abs(gap) for _, _, gap in gaps) + most_days_on(counted, timed, over) * 86_400
+    days = most_days_on(counted, timed, over, longer)
+    reach = sum(abs(gap) for _, _, gap in gaps) + days * 86_400
     return min(held) - reach, max(held) + reach
 
 
@@ -7633,16 +7868,22 @@ def clock_cuts(clocks: tuple[tuple[str, int, int], ...], low: int, high: int) ->
 
 
 def _over_in_time(
-    pieces: list[tuple[int, int]], lasts: int | None, wants: Iterable[Want]
+    pieces: list[tuple[int, int]],
+    lasts: int | None,
+    wants: Iterable[Want],
+    reaching: int | None = None,
 ) -> list[tuple[int, int]]:
     """The pieces of time in which an OPTION can start, each cut short so that the OPTION is
-    over by the time of each WANT about when it is over, among ``wants``.
+    over by the time of each WANT about when it is over, among ``wants``, and not over before
+    the time of each such WANT that asks that.
 
     ``lasts`` is how long the OPTION takes in the timing, or None where nobody knows. The
-    pieces are cut just after each such time, so the time by which the OPTION is over is the
-    same for every start in a piece. A piece left with no start is dropped. An OPTION that
-    nobody knows the end of has none, and so has one that takes a day or more, where such a
-    WANT names no date.
+    pieces are cut just after each such time, so the time by which the OPTION is over, and
+    the time before which it is not, is the same for every start in a piece. ``reaching`` is
+    the most the OPTION can take where it is not over before a time, None for no most: its
+    start is no earlier than that time less that length. A piece left with no start is
+    dropped. An OPTION that nobody knows the end of has none, and so has one that takes a day
+    or more, where a WANT that says by when it is over names no date.
     """
     over = [want.time_of_day for want in wants if want.time_of_day and want.time_of_day.ends]
     if not over:
@@ -7650,9 +7891,13 @@ def _over_in_time(
     if lasts is None or any(lasts >= 86_400 and not timing.all_day() for timing in over):
         return []
     found: list[tuple[int, int]] = []
-    for opens, closes in pieces:
+    for start, closes in pieces:
+        opens = start
         for timing in over:
-            closes = min(closes, timing.by(opens) - lasts)
+            if timing.has_an_end_by():
+                closes = min(closes, timing.by(start) - lasts)
+            if timing.has_an_end_from() and reaching is not None:
+                opens = max(opens, timing.from_(start) - reaching)
         if opens <= closes:
             found.append((opens, closes))
     return found
@@ -7861,7 +8106,7 @@ def _fewest_hand_overs(
     least: list[_Ranked] = []
     for thing in asked:
         alone = _orders_together(file, world, who, orders, happening, [thing], True, soonest)
-        ranked = [rank[1][0] for _, _, rank in alone]
+        ranked = [rank[1][0] for _, _, rank, _ in alone]
         if not ranked:
             return None
         least.append(min(ranked, key=lambda taken: (len(taken), taken)))

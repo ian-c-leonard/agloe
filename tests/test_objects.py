@@ -3425,11 +3425,17 @@ def ordered_by(
 
 
 type Chain = tuple[
-    list[tuple[int, int, int]], dict[int, tuple[tuple[str, str | None], ...]], object
+    list[tuple[int, int, int]],
+    dict[int, tuple[tuple[str, str | None], ...]],
+    object,
+    tuple[tuple[int, int], ...],
 ]
 # One order of some OPTIONs as gaps, with hand-overs and carries: an OPTION, an OBJECT and a
-# PERSON, or no PERSON for a carry.
-type Ordered = tuple[list[tuple[int, int, int]], list[tuple[int, str, str | None]]]
+# PERSON, or no PERSON for a carry. Last, the arrivals it counts on: a carrying OPTION and the
+# one after it that uses the OBJECT.
+type Ordered = tuple[
+    list[tuple[int, int, int]], list[tuple[int, str, str | None]], tuple[tuple[int, int], ...]
+]
 
 
 def for_arrivals(
@@ -3549,19 +3555,22 @@ def every_chain(
                     if thing not in world.brought
                     for gap in for_arrivals(file, world, order, thing, given)
                 ]
-                ways.append(([*gaps, *arrive], given))
+                landed = tuple((carrier, user) for carrier, user, _ in arrive)
+                ways.append(([*gaps, *arrive], given, landed))
         for_each.append(ways)
     chains: list[Chain] = []
     for combined in product(*for_each):
-        gaps = [gap for some, _ in combined for gap in some]
+        gaps = [gap for some, _, _ in combined for gap in some]
         handed: dict[int, tuple[tuple[str, str | None], ...]] = {}
         ranked: dict[str, list[tuple[int, int]]] = {thing: [] for thing in (*things, *followed)}
-        for _, given in combined:
+        for _, given, _ in combined:
             for index, thing, person in given:
                 handed[index] = (*handed.get(index, ()), (thing, person))
                 ranked[thing].append((index, -1 if person is None else people.index(person)))
         count = sum(len(each) for each in ranked.values())
-        chains.append((gaps, handed, (count, tuple(tuple(ranked[thing]) for thing in followed))))
+        rank = (count, tuple(tuple(ranked[thing]) for thing in followed))
+        arrivals = tuple(pair for _, _, landed in combined for pair in landed)
+        chains.append((gaps, handed, rank, arrivals))
     return chains
 
 
@@ -4707,7 +4716,7 @@ def test_an_order_that_the_fixed_starts_rule_out_is_not_tried() -> None:
     orders = tuple((number,) for number in range(3))
     chains = reference._chains(file, worst_case(file), who, orders)  # pyright: ignore[reportPrivateUsage]
     assert chains is not None
-    assert [gaps for gaps, _, _ in chains] == [[(2, 1, 0), (1, 0, 0)]]
+    assert [gaps for gaps, _, _, _ in chains] == [[(2, 1, 0), (1, 0, 0)]]
     assert [step.option for step in checked(file).itinerary] == ["check-2", "check-1", "check-0"]
 
 

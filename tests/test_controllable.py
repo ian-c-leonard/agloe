@@ -581,7 +581,7 @@ def test_the_report_says_which_length_the_plan_shows() -> None:
     file = a_day(chosen("PT1H", "PT3H"), *WHENEVER, decisions=START)
     assert said_of_the_plan(file) == (
         [
-            "The planners choose this length. The plan shows the shortest that the FILE allows:",
+            "The planners choose this length. The plan shows the shortest with which it works:",
             "  1 h for visit",
         ],
         ["visit"],
@@ -598,8 +598,8 @@ def test_the_report_lists_each_option_whose_length_the_planners_choose() -> None
     )
     assert said_of_the_plan(file) == (
         [
-            "The planners choose these lengths. The plan shows the shortest that the FILE"
-            " allows for each:",
+            "The planners choose these lengths. The plan shows the shortest with which it"
+            " works for each:",
             "  no time for visit",
             "  1 h for lunch",
         ],

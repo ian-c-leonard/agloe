@@ -38,6 +38,7 @@ from ortools.sat.python import cp_model
 from agloe import answers, measures, optimizer, reference, weights
 from agloe.answers import Answer, Report
 from agloe.file import (
+    AtMost,
     Booking,
     Complete,
     Counts,
@@ -2969,7 +2970,8 @@ class _Search:
         self._rule_out_what_overlaps()
         for index in range(len(file.options)):
             lasts = None if self.endless[index] else self.lasts[index]
-            self._keep_within_the_trip(self.start[index], lasts, self.used[index])
+            length = None if self.endless[index] else self.length[index]
+            self._keep_within_the_trip(self.start[index], length, self.used[index])
             self._keep_within_a_window(index, lasts)
         self._keep_the_ties()
         self.follows: list[dict[tuple[int, int], cp_model.IntVar]] = []
@@ -3208,8 +3210,9 @@ class _Search:
         # time of day to another time: by no more days than the rule for start times tries.
         each_day = len(self._counted_each_day())
         timed, over = len(self._counted_by_the_clock()), len(self._counted_by_the_clock(True))
+        longer = sum(each.stretch is not None for each in terms)
         if each_day or timed or over:
-            room += reference.most_days_on(each_day, timed, over) * _LONGEST_DAY
+            room += reference.most_days_on(each_day, timed, over, longer) * _LONGEST_DAY
         self.room = room
         self.earliest, self.latest = -room, max([*fixed, *spans], default=0) - self.zero + room
         if self.latest + room >= _FURTHEST:
@@ -3221,6 +3224,20 @@ class _Search:
             else model.new_constant(each.fixed_start - self.zero)
             for option, each in zip(options, terms, strict=True)
         ]
+        # How long each OPTION takes: its shortest value, or where a plan can rely on a longer
+        # one, as ``reference.Terms.stretch`` says, a length the solver chooses in that range.
+        # Everything that counts from the end of an OPTION counts with this length. What only
+        # says outright what the rest already holds counts with the shortest, ``lasts``.
+        self.length: list[_Amount] = []
+        self.most_length: dict[int, int] = {}  # the most each such length can be
+        for index, (option, each) in enumerate(zip(options, terms, strict=True)):
+            if each.stretch is None:
+                self.length.append(each.shortest)
+                continue
+            least, most = each.stretch
+            most = max(least, self.latest - self.earliest if most is None else most)
+            self.most_length[index] = most
+            self.length.append(model.new_int_var(least, most, f"length {option.id}"))
         last = max(len(options) - 1, 0)
         self.turn = [model.new_int_var(0, last, f"turn {option.id}") for option in options]
 
@@ -3605,7 +3622,7 @@ class _Search:
             lands = spots.index(ends_at) if ends_at in spots else somewhere_else
             name = f"{thing} has arrived from {options[carrier].id} for {options[index].id}"
             came = model.new_bool_var(name)
-            over = self.start[carrier] + self.lasts[carrier]
+            over = self.start[carrier] + self.length[carrier]
             _when(model.add(self.start[index] >= over), came)
             still = model.new_bool_var(f"{thing} is still in {options[carrier].id}: {name}")
             model.add(still + came == before[aboard])
@@ -4998,16 +5015,30 @@ class _Search:
                 if kept is None:
                     continue
                 takes = self.takes[number]
-                times: list[tuple[cp_model.IntVar, int]] = [
-                    (takes[index], at_most.counts(lengths[index])) for index in might
+                times: list[cp_model.LinearExprT] = [
+                    self._counts_toward(at_most, index, takes[index]) for index in might
                 ]
                 for index, does in open_here:
                     both = model.new_bool_var(f"{person.id} counts {index} toward {want.id}")
                     model.add_bool_or([takes[index].negated(), does.negated(), both])
-                    times.append((both, at_most.counts(lengths[index])))
-                if at_most.over(lengths[index] for index in lengths):
-                    counted = sum(each * size for each, size in times)
-                    _when(model.add(counted <= at_most.most), *kept)
+                    times.append(self._counts_toward(at_most, index, both))
+                if at_most.over(self.most_length.get(index, lengths[index]) for index in lengths):
+                    _when(model.add(sum(times) <= at_most.most), *kept)
+
+    def _counts_toward(
+        self, at_most: AtMost, index: int, counts: cp_model.IntVar
+    ) -> cp_model.LinearExprT:
+        """What an OPTION counts toward a limit where ``counts`` holds, and 0 where it does
+        not: one, or the time it takes. Where the solver chooses how long it takes, that is
+        the length it chooses."""
+        length = self.length[index]
+        if at_most.seconds is None or isinstance(length, int):
+            option = self.file.options[index].id
+            return counts * at_most.counts(reference.lasts_in(self.world, option))
+        spent = self.model.new_int_var(0, self.most_length[index], f"{counts} spends")
+        _when(self.model.add(spent == length), counts)
+        _when(self.model.add(spent == 0), counts.negated())
+        return spent
 
     def _asks(self, want: Want) -> bool:
         """Whether this WANT about the whole ITINERARY is a must for somebody, or the model
@@ -5094,7 +5125,7 @@ class _Search:
                     for want in self.file.wants
                     if want.time_of_day is not None and want.musts
                     for seconds, after in (
-                        (want.time_of_day.earliest, 0),
+                        (want.time_of_day.earliest, 1 if want.time_of_day.ends else 0),
                         (want.time_of_day.latest, 1),
                     )
                     if seconds is not None
@@ -5190,7 +5221,7 @@ class _Search:
                 continue
             takes = self.takes[number]
             for day in days:
-                times: list[tuple[cp_model.IntVar, int]] = []
+                times: list[cp_model.LinearExprT] = []
                 for index, does in counted:
                     on = on_days[index].get(day)
                     if on is None:
@@ -5202,24 +5233,27 @@ class _Search:
                     parts = [takes[index], does] if does is not None else [takes[index]]
                     counted_here: list[cp_model.LinearExprT] = [*parts, on]
                     model.add(both >= sum(counted_here) - len(parts))
-                    times.append((both, at_most.counts(lengths[index])))
-                if at_most.over(lengths[index] for index, _ in counted):
-                    on_the_day = sum(each * size for each, size in times)
-                    _when(model.add(on_the_day <= at_most.most), *kept)
+                    times.append(self._counts_toward(at_most, index, both))
+                if at_most.over(
+                    self.most_length.get(index, lengths[index]) for index, _ in counted
+                ):
+                    _when(model.add(sum(times) <= at_most.most), *kept)
 
     def _keep_to_the_times_of_day(self) -> None:
         """Every WANT about the time of day is kept: nobody for whom it is a must takes part
-        in an OPTION that SATISFIES the WANT it names and starts outside its times, or runs
-        past its time.
+        in an OPTION that SATISFIES the WANT it names and starts outside its times, or is over
+        outside its times.
 
         An OPTION counts where it SATISFIES that WANT or nobody knows, and an OPTION of an
         open pair where the solver chooses that it SATISFIES the WANT. Each stretch in which
         such an OPTION can start lies on one side of each time of day of such a WANT, on one
         date: the start of the stretch says whether a WANT about when it starts allows it. For
-        a WANT about when it is over, it says the time by which the OPTION is over, the same
-        for each start in it: the OPTION starts in time to be over by then. An OPTION that has
-        no end can start in no stretch, and nor can one that takes a day or more, where such
-        a WANT names no date.
+        a WANT about when it is over, it says the time by which the OPTION is over, and the
+        time before which it is not, the same for each start in it: the OPTION starts in time
+        to be over by the first, and is not over before the second. An OPTION that has no end
+        can start in no stretch, and nor can one that takes a day or more, where a WANT that
+        says by when it is over names no date. Where a plan relies on a length of the OPTION,
+        it counts with that length, and with ``Terms.ends_soonest`` for being over too early.
         """
         model, file, world = self.model, self.file, self.world
         for want in file.wants:
@@ -5232,16 +5266,24 @@ class _Search:
                     continue
                 does = [self.does[pair]] if pair in self.does else []
                 lasts = None if self.endless[index] else self.lasts[index]
+                terms, length = self.terms[index], self.length[index]
+                # How long the OPTION takes where it is not over before a time.
+                reach = length if terms.ends_soonest is None else terms.ends_soonest
                 outside: list[cp_model.IntVar] = []
                 latest: list[tuple[cp_model.IntVar, int]] = []
+                earliest: list[tuple[cp_model.IntVar, int]] = []
                 for since, chosen in self._stretches(index):
                     if not timing.ends:
                         if not timing.keeps(since):
                             outside.append(chosen)
-                    elif lasts is None or (lasts >= 86_400 and not timing.all_day()):
+                        continue
+                    if lasts is None or (lasts >= 86_400 and not timing.all_day()):
                         outside.append(chosen)
-                    else:
-                        latest.append((chosen, timing.by(since) - lasts - self.zero))
+                        continue
+                    if timing.has_an_end_by():
+                        latest.append((chosen, timing.by(since) - self.zero))
+                    if timing.has_an_end_from():
+                        earliest.append((chosen, timing.from_(since) - self.zero))
                 for number, person in enumerate(file.persons):
                     if person.id not in want.musts:
                         continue
@@ -5251,7 +5293,12 @@ class _Search:
                             [chosen.negated(), takes.negated(), *(each.negated() for each in does)]
                         )
                     for chosen, at in latest:
-                        _when(model.add(self.start[index] <= at), chosen, takes, *does)
+                        _when(model.add(self.start[index] + length <= at), chosen, takes, *does)
+                    for chosen, at in earliest:
+                        _when(model.add(self.start[index] + reach >= at), chosen, takes, *does)
+                    if latest and not timing.all_day() and not isinstance(length, int):
+                        # Where it names no date, the OPTION is over in less than a day.
+                        _when(model.add(length < 86_400), takes, *does)
 
     def _delivered(self) -> list[Want]:
         """The WANTs about something an OPTION can deliver.
@@ -5290,7 +5337,7 @@ class _Search:
             last = model.new_bool_var(f"{person.id} ends with {option.id}")
             follows[ends, index], follows[index, ends] = first, last
             arcs += [(ends, index, first), (index, ends, last)]
-            done = None if self.endless[index] else self.start[index] + self.lasts[index]
+            done = None if self.endless[index] else self.start[index] + self.length[index]
             if self.moves[index]:
                 _when(model.add(moved[index] == 1), takes[index])
                 if done is not None:
@@ -5486,10 +5533,15 @@ class _Search:
             if (number, index) in self.left_out or self.endless[index]:
                 continue
             name = f"{person.id} in {option.id}"
-            start, lasts = self.start[index], self.lasts[index]
-            spans.append(
-                model.new_optional_fixed_size_interval_var(start, lasts, takes[index], name)
-            )
+            start, length = self.start[index], self.length[index]
+            if isinstance(length, int):
+                span = model.new_optional_fixed_size_interval_var(start, length, takes[index], name)
+            else:
+                longest = self.latest + self.most_length[index]
+                end = model.new_int_var(self.earliest, longest, f"end {name}")
+                model.add(end == start + length)
+                span = model.new_optional_interval_var(start, length, end, takes[index], name)
+            spans.append(span)
         if len(spans) > 1:
             model.add_no_overlap(spans)
 
@@ -5504,7 +5556,7 @@ class _Search:
         """The choice that a PERSON does one OPTION right after another in the same PLACE."""
         model, margin = self.model, self.margins[after]
         next_ = model.new_bool_var(name)
-        _when(model.add(self.start[after] >= self.start[before] + self.lasts[before]), next_)
+        _when(model.add(self.start[after] >= self.start[before] + self.length[before]), next_)
         if not self.moves[after]:
             _when(model.add(moved[after] >= moved[before]), next_)
             _when(model.add(arrived[after] >= arrived[before]), next_)
@@ -5532,7 +5584,7 @@ class _Search:
         if not self._routes(here, there) or self.margins[after] is None:
             return None
         next_ = self.model.new_bool_var(name)
-        free = self.start[before] + self.lasts[before]
+        free = self.start[before] + self.length[before]
         reached = self._travels(next_, here, there, free)
         return next_, self._arrives_for(after, reached, moved, arrived)
 
@@ -5724,6 +5776,11 @@ class _Search:
                 _when(model.add(self.start[index] >= earliest - self.zero), chosen)
             if latest is not None:
                 _when(model.add(self.start[index] <= latest - self.zero), chosen)
+            # An OPTION whose length the solver chooses is over by the window's latest end.
+            length = self.length[index]
+            if window.ends_by is not None and terms.stretch is not None:
+                over = self.start[index] + length <= window.ends_by - self.zero
+                _when(model.add(over), chosen)
             for place, moves in enumerate(window.moves):
                 if moves is None:
                     continue
@@ -5732,10 +5789,11 @@ class _Search:
                     model.add_implication(chosen, self.used[other])
                 if place == 0:
                     kept = model.add(self.start[index] >= self.start[other] + moves[1])
+                elif place == 1 or lasts is None:
+                    kept = model.add(self.start[index] <= self.start[other] + moves[1])
                 else:
                     # A latest end holds the start that long earlier as the OPTION takes.
-                    ends = moves[1] - lasts if place == 2 and lasts is not None else moves[1]
-                    kept = model.add(self.start[index] <= self.start[other] + ends)
+                    kept = model.add(self.start[index] + length <= self.start[other] + moves[1])
                 _when(kept, chosen, self.used[other])
 
     def _keep_the_ties(self) -> None:
@@ -5754,7 +5812,7 @@ class _Search:
                 model.add_implication(self.used[index], self.used[other])
 
     def _keep_within_the_trip(
-        self, begins: _Amount, lasts: int | None, happens: cp_model.IntVar
+        self, begins: _Amount, lasts: _Amount | None, happens: cp_model.IntVar
     ) -> None:
         """What happens starts no earlier than the TRIP starts and ends no later than it ends.
 
@@ -5777,7 +5835,7 @@ class _Search:
         self._keep_within_a_moving_trip(begins, lasts, happens)
 
     def _keep_within_a_moving_trip(
-        self, begins: _Amount, lasts: int | None, happens: cp_model.IntVar
+        self, begins: _Amount, lasts: _Amount | None, happens: cp_model.IntVar
     ) -> None:
         """What happens keeps to each time of the TRIP that moves with the plan, where the
         OPTION it counts from happens: it starts no earlier than so long after that OPTION
