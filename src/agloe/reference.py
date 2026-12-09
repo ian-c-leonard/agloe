@@ -7707,11 +7707,13 @@ def _timings(
         makes no difference to them.
 
         A limit from below on the time spent, in ``from_below``, adds lengths up, on each day
-        of the piece that holds each OPTION in ``at`` for one for each day. Where those that it
-        counts fall short at their shortest, no lengths are the shortest each by itself, and
-        ``_whole_lengths`` finds them one after another in the FILE's order. So it does where
-        OPTIONs outside the FILE make up what a PERSON lacks on a day only so far as a limit
-        for the whole TRIP allows: how much they lack turns on the lengths.
+        of the piece that holds each OPTION in ``at`` for one for each day. Where it counts
+        the length of one such OPTION alone, it asks only that the OPTION take so long: that
+        is its shortest. Where those that it counts fall short at their shortest otherwise, no
+        lengths are the shortest each by itself, and ``_whole_lengths`` finds them one after
+        another in the FILE's order. So it does where OPTIONs outside the FILE make up what a
+        PERSON lacks on a day only so far as a limit for the whole TRIP allows: how much they
+        lack turns on the lengths.
         """
         last = _latest_starts(count, timed, fixed, latest)
         lengths: dict[int, int] = {}
@@ -7758,9 +7760,14 @@ def _timings(
             all_here = [index for index in each.listed if index in stretched]
             elsewhere.append((needs, all_here, each.seconds, days, room))
 
+        # A limit that counts one length alone asks only that it be so long.
+        least = {node: shortest for node, (shortest, _, _, _) in stretched.items()}
+        for here, need in sums:
+            if len(here) == 1:
+                least[here[0]] = max(least[here[0]], need)
         # Where what is found makes up a day, how much it makes up turns on the lengths, and
         # a longer length can take it past a limit or keep it within one.
-        if elsewhere or any(need > sum(stretched[node][0] for node in here) for here, need in sums):
+        if elsewhere or any(need > sum(least[node] for node in here) for here, need in sums):
             found = _whole_lengths(
                 (timed, fixed, earliest, latest),
                 stretched,
@@ -7772,13 +7779,13 @@ def _timings(
             if found is None:
                 return None
             lengths.update(found)
-        for node, (shortest, most, _, _) in stretched.items():
+        for node, (_, most, _, _) in stretched.items():
             reach = reaches.get(node)
             if node not in lengths:
                 start = last.get(node)
-                length = shortest
+                length = least[node]
                 if reach is not None and start is not None:
-                    length = max(shortest, reach - start)
+                    length = max(least[node], reach - start)
                 if most is not None and length > most:
                     return None
                 lengths[node] = length
