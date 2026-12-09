@@ -36,11 +36,10 @@ Option 1.
 - **What it delivers.** 10 where the OPTION is over at what is fine or later, nothing where it is over at what is too early or earlier, and in between the share of the way, as for every preference about an amount. An OPTION that takes a day or more, or that nobody knows the length of, delivers nothing. The plan delivers the worst of the OPTIONs that it counts, and it counts each that might SATISFY the WANT that it names, as every preference about the time of day does.
 - **The length it counts.** What the plan is sure of, as a WANT for more time counts it: a CONTROLLABLE duration takes the length that the plan sets, and a CONTINGENT one its shortest, which the world may choose.
 - **The times a plan is set at.** Where the planners choose when such an OPTION starts, the plans set its start first, as for a preference that it is over earlier: the start from which it is over at what is fine, at the length that the plan is sure of. Where they choose how long it takes, the plans are then set at times at which it is over, from the start that the ITINERARY shown for the plan gives it: the least length that works, the time nearest to what is fine that works, read from that start, or the latest that works where it names no times, and the midpoint of the two, to the minute below. A plan set at a time asks that the OPTION is not over before it, as the must "not over before" a time on a date asks it, of that OPTION alone, so it takes the least length that reaches it. Each OPTION is set by itself, one after another in the FILE's order, and several WANTs one after another in the FILE's order of WANTs. Each set of lengths is a plan of its own, ranked as any plan is.
-- **The solver.** Its model of a plan does not hold these lengths, so it hands the ranking of such a TRIP to the OPTIMIZER that tries every plan, as for a WANT for more time.
+- **The solver.** It learns the plans of each choice of who takes part as it meets it, as for a WANT for more time.
 
 ## Consequences
 
 - The format gains `ends` as an amount that `more` names.
 - The report says that the plan sets a length "for a WANT that it is over later", and the view says who would rather an OPTION were over later.
 - Of two plans that come out the same, one that names no times puts first the plan whose worst end is later.
-- A TRIP with such a WANT, where the planners choose how long an OPTION that it counts takes, is ranked only where it is small enough for the OPTIMIZER that tries every plan.

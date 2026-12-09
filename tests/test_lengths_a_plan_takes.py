@@ -44,8 +44,7 @@ EARLY_FINISH = wanted(
 
 
 def ranked(file: File) -> optimizer.Ranked:
-    """The OPTIMIZER's ranking. The solver hands the FILE to the OPTIMIZER that tries every
-    plan, so both give it alike."""
+    """The OPTIMIZER's ranking, which the solver gives alike."""
     found = optimizer.rank(file, 1)
     assert found is not None
     assert compiler.rank(file, 1) == found
@@ -78,10 +77,7 @@ def test_where_the_shortest_values_are_enough_they_are_what_the_plan_takes() -> 
     assert optimizer.delivered(file, *found.plan)["jo"]["less-beach"] == 10
 
 
-def test_without_such_a_preference_the_solver_ranks_the_plans() -> None:
-    """Nothing counts how long a visit takes, so no plan lists its lengths, and the solver ranks
-    the plans itself."""
-    file = with_jo()
-    assert not optimizer.lengths_counted(file)
-    assert ranked(file).lengths == ()
-    assert optimizer.lengths_counted(with_jo(LESS_BEACH))
+def test_without_such_a_preference_no_plan_lists_its_lengths() -> None:
+    """Nothing counts how long a visit takes, so no plan lists its lengths."""
+    assert ranked(with_jo()).lengths == ()
+    assert ranked(with_jo(LESS_BEACH)).lengths != ()
