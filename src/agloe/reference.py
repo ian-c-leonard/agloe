@@ -8104,6 +8104,58 @@ def _whole_lengths(
     """
     gaps, fixed, earliest, latest = timing
     reaches, ends_by, after_end = ends
+    # The same statements have the same answer, and a ranking asks about the same timing of
+    # one choice in many worlds: each is worked out once.
+    key = (
+        tuple(gaps),
+        tuple(sorted(fixed.items())),
+        tuple(sorted(earliest.items())),
+        tuple(sorted(latest.items())),
+        tuple(sorted((node, each[0], each[1]) for node, each in stretched.items())),
+        tuple(sorted(reaches.items())),
+        tuple(sorted((node, tuple(ends_by[node])) for node in stretched)),
+        tuple(after_end),
+        tuple((tuple(here), need) for here, need in from_below),
+        tuple((tuple(here), room) for here, room in at_most),
+    )
+    if key not in _WHOLE_LENGTHS_SEEN:
+        if len(_WHOLE_LENGTHS_SEEN) >= _WHOLE_LENGTHS_KEPT:
+            _WHOLE_LENGTHS_SEEN.clear()
+        _WHOLE_LENGTHS_SEEN[key] = _least_whole_lengths(
+            gaps,
+            fixed,
+            earliest,
+            latest,
+            stretched,
+            reaches,
+            ends_by,
+            after_end,
+            from_below,
+            at_most,
+        )
+    found = _WHOLE_LENGTHS_SEEN[key]
+    return None if found is None else dict(found)
+
+
+# The lengths worked out lately, by the statements they meet. Nobody changes one once it is
+# found.
+_WHOLE_LENGTHS_SEEN: dict[tuple[object, ...], dict[int, int] | None] = {}
+_WHOLE_LENGTHS_KEPT = 50_000
+
+
+def _least_whole_lengths(
+    gaps: Sequence[tuple[int, int, int]],
+    fixed: Mapping[int, int],
+    earliest: Mapping[int, int],
+    latest: Mapping[int, int],
+    stretched: Mapping[int, tuple[int, int | None, list[TimeOfDay], list[TimeOfDay]]],
+    reaches: Mapping[int, int],
+    ends_by: Mapping[int, list[int]],
+    after_end: Sequence[tuple[int, int, int]],
+    from_below: Sequence[tuple[list[int], int]],
+    at_most: Sequence[tuple[list[int], int]],
+) -> dict[int, int] | None:
+    """``_whole_lengths``, worked out."""
 
     def linear(terms: Iterable[tuple[_Name, int]], constant: int) -> Linear[_Name]:
         coefficients: dict[_Name, int] = {}
