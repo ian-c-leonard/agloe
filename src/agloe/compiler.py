@@ -403,13 +403,22 @@ def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
     It raises ``optimizer.TooLarge`` where there are too many.
     """
     try:
-        return _ranked(file, plans)
+        taken = taking_firsts(file)
+        if taken is None:
+            return None
+        return optimizer.with_firsts(_ranked(taken, plans), file, taken)
     except DoesNotFit as unfit:
         try:
             return optimizer.rank(file, plans)
         except optimizer.TooLarge as problem:
             why = f"{unfit}, so the solver cannot rank it, and {problem}"
             raise optimizer.TooLarge(why) from problem
+
+
+def taking_firsts(file: File) -> File | None:
+    """The FILE with each LOCK that lists OPTIONs on the first of them that is still possible,
+    as ``answers.firsts_taken`` takes it, with the solver: or None where none is."""
+    return answers.taking_firsts(file, can_work)
 
 
 def _cheapest(
@@ -474,7 +483,17 @@ def weigh(file: File, options: Sequence[str] | None = None) -> measures.Weighed:
     16.5 s with each best SCORE asked from nothing.
     """
     worked: dict[optimizer.Plan, _Accepted] = {}
-    return measures.weigh(file, lambda each: _best_of(each, worked), taking_part, options)
+    return measures.weigh(
+        file, lambda each: _best_of(each, worked), taking_part, _taking_firsts_somehow, options
+    )
+
+
+def _taking_firsts_somehow(file: File) -> File | None:
+    """``taking_firsts``, or by the rules where the numbers of the FILE do not fit the solver."""
+    try:
+        return taking_firsts(file)
+    except DoesNotFit:
+        return answers.taking_firsts(file)
 
 
 def best_of(file: File) -> Fraction | None:
@@ -556,12 +575,16 @@ def taking_part(file: File) -> frozenset[tuple[str, str]]:
 
 
 def _works_for_sure(file: File) -> bool:
-    """Whether some ITINERARY of the TRIP works in the worst case."""
-    world = reference.worst_case(file)
+    """Whether some ITINERARY of the TRIP works in the worst case, with each LOCK that lists
+    OPTIONs on the first that is still possible."""
     try:
-        return works(file, world)
+        taken = taking_firsts(file)
+        if taken is None:
+            return False
+        return works(taken, reference.worst_case(taken))
     except DoesNotFit:
-        return reference.any_works(file, world)
+        taken = answers.taking_firsts(file)
+        return taken is not None and reference.any_works(taken, reference.worst_case(taken))
 
 
 def _answer(file: File) -> Answer:

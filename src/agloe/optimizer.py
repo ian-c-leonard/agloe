@@ -29,6 +29,7 @@ from agloe.file import (
     Degree,
     Fact,
     File,
+    FirstOf,
     Lock,
     Money,
     Offer,
@@ -1205,7 +1206,7 @@ def taking_part(file: File) -> frozenset[tuple[str, str]]:
 def weigh(file: File, options: Sequence[str] | None = None) -> measures.Weighed:
     """What each PIN rules out, and what hangs on the ways, by trying every plan, as
     ``measures.weigh`` says."""
-    return measures.weigh(file, best_of, taking_part, options)
+    return measures.weigh(file, best_of, taking_part, answers.taking_firsts, options)
 
 
 def unknowns(
@@ -1939,8 +1940,15 @@ def rank(file: File, plans: int = 3, tries: Tries = Trying) -> Ranked | None:
     """The OPTIMIZER's ranking, or None where no plan works in the worst case.
 
     It gives the plan shown first and the plans ranked next: ``plans`` in all. ``tries`` is
-    how plans are tried, as for ``plans_that_work``.
+    how plans are tried, as for ``plans_that_work``. Each LOCK that lists OPTIONs takes the
+    first that is still possible, as the COMPILER takes it, and the plans are those of the
+    TRIP with a LOCK on that OPTION.
     """
+    taken = answers.taking_firsts(file)
+    if taken is None:
+        return None
+    if taken is not file:
+        return with_firsts(rank(taken, plans, tries), file, taken)
     every = plans_that_work(file, tries)
     ranked = ranked_plans(file, every, tries=tries)
     if not ranked:
@@ -1987,6 +1995,14 @@ def rank(file: File, plans: int = 3, tries: Tries = Trying) -> Ranked | None:
         found_out,
         len(ranked) == 1,
     )
+
+
+def with_firsts(found: Ranked | None, file: File, taken: File) -> Ranked | None:
+    """The ranking of ``taken``, with a report that says which OPTION each LOCK of ``file`` that
+    lists OPTIONs takes there."""
+    if found is None or not file.firsts:
+        return found
+    return replace(found, report=replace(found.report, firsts=answers.firsts_of(file, taken)))
 
 
 @dataclass(frozen=True)
@@ -2177,7 +2193,8 @@ class Repair:
 
 
 def _works_for_sure(file: File) -> bool:
-    return any_works(file, worst_case(file))
+    taken = answers.taking_firsts(file)
+    return taken is not None and any_works(taken, worst_case(taken))
 
 
 def _answer(file: File) -> Answer:
@@ -2198,8 +2215,8 @@ def repair(
 
     ``works`` says whether some plan of a TRIP works in the worst case, ``ranked`` gives the
     OPTIMIZER's ranking and ``answer`` the COMPILER's answer: by trying everything, or with the
-    solver. A fix works where a plan of the TRIP with it works, and works the more PERSONs it
-    takes out, so the smallest sets are tried first, and a set that holds a fix is not tried.
+    solver. A fix works where a plan of the TRIP with it works. The smallest sets are tried
+    first, and a set that holds a fix is not tried: it holds something needless.
     Nor is a set that counts more than the fixes found so far, once there are enough of them.
     It raises ``TooLarge`` where it checks more than ``MOST_FIXES_TO_TRY`` sets.
     """
@@ -2268,11 +2285,13 @@ def repair(
 
 
 def lock_pairs(file: File) -> list[Pair]:
-    """Each LOCK with each PERSON that it names, in the FILE's order of LOCKs and of PERSONs."""
+    """Each LOCK with each PERSON that it names, in the FILE's order of LOCKs and of PERSONs.
+    A LOCK that lists OPTIONs is one of them."""
     people = [person.id for person in file.persons]
     return [
         (lock.id, person)
-        for lock in file.locks
+        for lock in file.decisions
+        if isinstance(lock, Lock | FirstOf)
         for person in sorted(lock.persons, key=people.index)
     ]
 
@@ -2284,7 +2303,7 @@ def taken_out(file: File, pairs: Iterable[Pair]) -> File:
         out.setdefault(lock, set()).add(person)
     decisions: list[Decision] = []
     for decision in file.decisions:
-        if isinstance(decision, Lock) and decision.id in out:
+        if isinstance(decision, Lock | FirstOf) and decision.id in out:
             left = tuple(each for each in decision.persons if each not in out[decision.id])
             if not left:
                 continue
@@ -2295,13 +2314,17 @@ def taken_out(file: File, pairs: Iterable[Pair]) -> File:
 
 def _unused(file: File, pairs: Sequence[Pair]) -> tuple[str, ...]:
     """The BOOKINGs that a fix leaves unused, in the FILE's order: each covers a PERSON whom it
-    takes out of a LOCK, and the OPTION of that LOCK."""
-    options = {lock.id: lock.option for lock in file.locks}
+    takes out of a LOCK, and the OPTION of that LOCK, or one of the OPTIONs that it lists."""
+    options: dict[str, tuple[str, ...]] = {lock.id: (lock.option,) for lock in file.locks}
+    options.update((lock.id, lock.options) for lock in file.firsts)
     return tuple(
         fact.id
         for fact in file.facts
         if isinstance(fact, Booking)
-        and any(options[lock] in fact.options and person in fact.covers for lock, person in pairs)
+        and any(
+            set(options[lock]) & set(fact.options) and person in fact.covers
+            for lock, person in pairs
+        )
     )
 
 

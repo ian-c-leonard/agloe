@@ -400,7 +400,7 @@ export function lines(text, report, trip) {
     told.decision === each.decision && told.by === each.by && told.replaces === each.replaces && told.why === each.why && line.text.startsWith(`  ${each.decision}: `) && line.text.endsWith(`. ${each.by} ${each.replaces === true ? "replaces" : "undoes"} it.${whyOf(each)}`);
   if (rows.length === listed.length && sent.length === listed.length && rows.every((line, n) => names(line, listed[n], sent[n]))) {
     rows.forEach((line, n) => {
-      if (sent[n].lock !== null) line.about = [drawnAs(trip, sent[n].lock.option)];
+      if (sent[n].lock !== null) line.about = sent[n].lock.listed.map((option) => drawnAs(trip, option));
       else if (sent[n].cap !== null) line.about = [`cap:${sent[n].decision}`];
     });
   }
@@ -562,10 +562,13 @@ function before(all, report, trip) {
   // about the OFFERs of the places counted as bought. The third is about the OFFER. An
   // OPTION is the step that it is, or itself where the TRIP has no step for it.
   const thingOf = (option) => drawnAs(trip, option);
-  // What a LOCK names is the OPTION that has the LOCK among its records.
+  // What a LOCK names is the OPTION that has the LOCK among its records. A LOCK that lists
+  // OPTIONs names the one that the report says it takes.
   const missed = (clash) => {
     if (clash === null) return [];
     if (clash.want !== undefined) return [`want:${clash.want}`];
+    const held = trip === null ? undefined : trip.locks.find((each) => each.id === clash.lock);
+    if (held !== undefined && held.option !== null) return [thingOf(held.option)];
     const locked = trip === null ? undefined : trip.options.find((each) => each.records.includes(clash.lock));
     return locked === undefined ? [] : [thingOf(locked.id)];
   };

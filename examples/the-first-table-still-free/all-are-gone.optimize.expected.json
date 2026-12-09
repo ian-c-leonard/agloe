@@ -1,0 +1,101 @@
+{
+  "answer": "INFEASIBLE",
+  "first": null,
+  "repair": {
+    "fixes": [
+      {
+        "out": [
+          {
+            "lock": "lock-dinner",
+            "persons": [
+              "alex",
+              "sam"
+            ]
+          }
+        ],
+        "unused": [],
+        "changes": 1,
+        "affected": [
+          "alex",
+          "sam"
+        ],
+        "decisions": [
+          {
+            "undoes": "lock-dinner"
+          }
+        ],
+        "first": {
+          "sure": true,
+          "plan": [],
+          "keeps": [],
+          "spends": [],
+          "starts": [],
+          "shortfall": "0",
+          "scores": [],
+          "total": "0",
+          "far_behind": []
+        }
+      }
+    ],
+    "unlocked": "FEASIBLE"
+  },
+  "report": {
+    "answer": "INFEASIBLE",
+    "conflict": [
+      "early-needs-a-table",
+      "late-needs-a-table",
+      "sunday-needs-a-table",
+      "early-sold-out",
+      "late-sold-out",
+      "sunday-sold-out",
+      "lock-dinner"
+    ],
+    "ways_left": {
+      "wants": [],
+      "travel": [],
+      "rights": [
+        {
+          "option": "steak-early",
+          "places": 0,
+          "booked": [],
+          "complete": "early-sold-out"
+        },
+        {
+          "option": "steak-late",
+          "places": 0,
+          "booked": [],
+          "complete": "late-sold-out"
+        },
+        {
+          "option": "steak-sunday",
+          "places": 0,
+          "booked": [],
+          "complete": "sunday-sold-out"
+        }
+      ]
+    },
+    "outranked": [
+      {
+        "fact": "early-tables",
+        "by": "early-sold-out",
+        "replaced_by": [
+          "early-sold-out"
+        ]
+      },
+      {
+        "fact": "late-tables",
+        "by": "late-sold-out",
+        "replaced_by": [
+          "late-sold-out"
+        ]
+      },
+      {
+        "fact": "sunday-tables",
+        "by": "sunday-sold-out",
+        "replaced_by": [
+          "sunday-sold-out"
+        ]
+      }
+    ]
+  }
+}

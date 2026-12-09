@@ -100,6 +100,18 @@ function knownOf(option, what) {
   return ` ${KNOWN[what]} can first be known at ${clock(at)} on ${dateName(at.at)}${counted === null ? "" : ` (${counted})`}.`;
 }
 
+/**
+ * What a LOCK that lists OPTIONs says beside one of them: that it is for the first of them
+ * that is still possible, and which one that is, where the report says. Nothing for a LOCK
+ * of one OPTION.
+ */
+function firstOf(lock, option, names) {
+  if (lock.listed.length < 2) return "";
+  const these = listed(lock.listed.map((id) => names.get(id)));
+  const takes = lock.option === null ? "" : lock.option === option ? ", and the report says that is this one" : `, and the report says that is ${names.get(lock.option)}`;
+  return ` for the first of ${these} that is still possible${takes}`;
+}
+
 /** How early people must be there, as far as the FILE says. */
 function arriveOf(option) {
   if (option.margin === null) return "The FILE does not say how early people must be there.";
@@ -139,7 +151,7 @@ export function options(trip, report = null, stated = null) {
   const shown = trip.options.map((option) => {
     const { step, lock, plan } = who(option.id);
     // A LOCK that is undone names nobody for the OPTION: the report reads the FILE without it.
-    const undone = trip.undone.filter((each) => each.lock !== null && each.lock.option === option.id);
+    const undone = trip.undone.filter((each) => each.lock !== null && each.lock.listed.includes(option.id));
     return {
       id: option.id,
       name: option.name,
@@ -151,8 +163,8 @@ export function options(trip, report = null, stated = null) {
       arrive: arriveOf(option) + knownOf(option, "cutoff"),
       right: needs(option.id).says,
       lock,
-      locks: trip.locks.filter((each) => each.option === option.id).map((each) => ({ id: each.id, says: `LOCK ${each.id} names ${named(each.persons)}.` })),
-      undone: undone.map((each) => `A LOCK that named ${named(each.lock.persons)} is undone.${whyOf(each)}`),
+      locks: trip.locks.filter((each) => each.listed.includes(option.id)).map((each) => ({ id: each.id, says: `LOCK ${each.id} names ${named(each.persons)}${firstOf(each, option.id, names)}.` })),
+      undone: undone.map((each) => `A LOCK that named ${named(each.lock.persons)}${firstOf(each.lock, option.id, names)} is undone.${whyOf(each)}`),
       plan,
       step,
       ...marked(option.records, (need) => optionsOf(need).includes(option.id), "The report names this OPTION in what the FILE does not say."),

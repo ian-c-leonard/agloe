@@ -933,7 +933,7 @@ class Variant(TypedDict):
 
 class Lock(TypedDict):
     id: Id
-    lock: Id
+    lock: Id | list[Id]
     persons: list[Id]
     by: Id
     at: Time

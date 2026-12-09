@@ -1,0 +1,39 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "river-north", "name": "River North" }
+  ],
+  "budgets": [
+    { "id": "trip-money", "name": "the trip money", "persons": ["alex", "sam"], "currencies": ["USD"] }
+  ],
+  "options": [
+    { "id": "steak-early", "name": "Dinner at 7 pm on Saturday", "place": "river-north" },
+    { "id": "steak-late", "name": "Dinner at 9 pm on Saturday", "place": "river-north" },
+    { "id": "steak-sunday", "name": "Dinner at 7 pm on Sunday", "place": "river-north" }
+  ],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    { "id": "early-time", "option": "steak-early", "starts_at": "2027-05-15T19:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "early-length", "option": "steak-early", "duration": "PT2H", "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "early-needs-a-table", "option": "steak-early", "needs_right": true, "at": "2027-05-06T09:02:00-05:00[America/Chicago]" },
+    { "id": "early-tables", "offer": { "options": ["steak-early"], "places": 2, "prices": [{ "amount": "20.00", "currency": "USD" }] }, "at": "2027-05-06T09:03:00-05:00[America/Chicago]" },
+    { "id": "late-time", "option": "steak-late", "starts_at": "2027-05-15T21:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:04:00-05:00[America/Chicago]" },
+    { "id": "late-length", "option": "steak-late", "duration": "PT2H", "at": "2027-05-06T09:05:00-05:00[America/Chicago]" },
+    { "id": "late-needs-a-table", "option": "steak-late", "needs_right": true, "at": "2027-05-06T09:06:00-05:00[America/Chicago]" },
+    { "id": "late-tables", "offer": { "options": ["steak-late"], "places": 2, "prices": [{ "amount": "20.00", "currency": "USD" }] }, "at": "2027-05-06T09:07:00-05:00[America/Chicago]" },
+    { "id": "sunday-time", "option": "steak-sunday", "starts_at": "2027-05-16T19:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:08:00-05:00[America/Chicago]" },
+    { "id": "sunday-length", "option": "steak-sunday", "duration": "PT2H", "at": "2027-05-06T09:09:00-05:00[America/Chicago]" },
+    { "id": "sunday-needs-a-table", "option": "steak-sunday", "needs_right": true, "at": "2027-05-06T09:10:00-05:00[America/Chicago]" },
+    { "id": "sunday-tables", "offer": { "options": ["steak-sunday"], "places": 2, "prices": [{ "amount": "20.00", "currency": "USD" }] }, "at": "2027-05-06T09:11:00-05:00[America/Chicago]" },
+    { "id": "early-sold-out", "complete": { "rights_to": "steak-early", "offers": [] }, "replaces": ["early-tables"], "source": { "text": "the steakhouse's booking page: no table left at 7 pm" }, "at": "2027-05-08T10:30:00-05:00[America/Chicago]" },
+    { "id": "late-sold-out", "complete": { "rights_to": "steak-late", "offers": [] }, "replaces": ["late-tables"], "source": { "text": "the steakhouse's booking page: no table left at 9 pm" }, "at": "2027-05-08T10:31:00-05:00[America/Chicago]" },
+    { "id": "sunday-sold-out", "complete": { "rights_to": "steak-sunday", "offers": [] }, "replaces": ["sunday-tables"], "source": { "text": "the steakhouse's booking page: no table left on Sunday" }, "at": "2027-05-08T10:32:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-dinner", "lock": ["steak-early", "steak-late", "steak-sunday"], "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T10:00:00-05:00[America/Chicago]" }
+  ]
+}

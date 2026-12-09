@@ -41,7 +41,10 @@ def test_example_gives_the_same_result_every_time(path: Path) -> None:
 @pytest.mark.parametrize("path", FILES, ids=lambda path: f"{path.parent.name}/{path.stem}")
 def test_the_itinerary_shown_works_and_has_nothing_needless(path: Path) -> None:
     file = read(path)
-    itinerary = check(file).itinerary
+    found = check(file)
+    itinerary = found.itinerary
+    # Each LOCK that lists OPTIONs is a LOCK of the one that it takes.
+    file = file.taking(dict(found.firsts))
     if itinerary:
         assert broken(file, worst_case(file), itinerary) == []
         assert needless(file, worst_case(file), itinerary) == []

@@ -2016,13 +2016,18 @@
     },
     "lock": {
       "title": "Lock",
-      "description": "A LOCK: the TRIP includes this OPTION, and these PERSONs take part.",
+      "description": "A LOCK: the TRIP includes this OPTION, and these PERSONs take part. A list names OPTIONs in order: the TRIP includes the first of them that is still possible.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "lock", "persons", "by", "at"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "lock": { "$ref": "#/$defs/id" },
+        "lock": {
+          "oneOf": [
+            { "$ref": "#/$defs/id" },
+            { "type": "array", "minItems": 2, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
+          ]
+        },
         "persons": {
           "type": "array",
           "minItems": 1,

@@ -13,7 +13,18 @@ from fractions import Fraction
 
 from agloe import report
 from agloe.answers import Answer, Report
-from agloe.file import Booking, Counts, Degree, File, Offer, StartPreferred, Want, written
+from agloe.file import (
+    Booking,
+    Counts,
+    Degree,
+    File,
+    FirstOf,
+    Lock,
+    Offer,
+    StartPreferred,
+    Want,
+    written,
+)
 from agloe.measures import Unavailable, Weighed
 from agloe.names import to_show
 from agloe.optimizer import (
@@ -478,7 +489,7 @@ def _fixed(file: File, fix: Fix) -> list[str]:
         made.append(f"undo {lock}")
         if left:
             made.append(
-                f"LOCK {_listed([names[person] for person in left])} into {options[option]}"
+                f"LOCK {_listed([names[person] for person in left])} into {_into(options, option)}"
             )
     first = fix.first
     sure = "for sure." if first.sure else f"though not for sure: {_behind(first.shortfall)}"
@@ -493,14 +504,26 @@ def _fixed(file: File, fix: Fix) -> list[str]:
     ]
 
 
-def _decisions(file: File, fix: Fix) -> list[tuple[str, str, tuple[str, ...]]]:
+def _into(options: Mapping[str, str], named: str | list[str]) -> str:
+    """What a LOCK puts PERSONs into, in words: its OPTION, or the first of its OPTIONs that is
+    still possible."""
+    if isinstance(named, str):
+        return options[named]
+    return f"the first of {_listed([options[option] for option in named])} that is still possible"
+
+
+def _decisions(file: File, fix: Fix) -> list[tuple[str, str | list[str], tuple[str, ...]]]:
     """For each LOCK that a fix touches, its id, its OPTION and the PERSONs it leaves there, in
     the order that the LOCK names them. The fix undoes the LOCK, and LOCKs those PERSONs into
-    the same OPTION where there are any."""
-    found: list[tuple[str, str, tuple[str, ...]]] = []
+    the same OPTION where there are any. A LOCK that lists OPTIONs gives its list, in order:
+    the new one lists the same."""
+    found: list[tuple[str, str | list[str], tuple[str, ...]]] = []
     for id, persons in fix.out:
-        lock = next(each for each in file.locks if each.id == id)
-        found.append((id, lock.option, tuple(each for each in lock.persons if each not in persons)))
+        lock = next(
+            each for each in file.decisions if isinstance(each, Lock | FirstOf) and each.id == id
+        )
+        named = lock.option if isinstance(lock, Lock) else list(lock.options)
+        found.append((id, named, tuple(each for each in lock.persons if each not in persons)))
     return found
 
 

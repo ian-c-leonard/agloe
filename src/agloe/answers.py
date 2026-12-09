@@ -396,6 +396,11 @@ class Report:
     DEADLINE that a report lists where no plan that might work has a PERSON in any of its
     OPTIONs, in the FILE's order, as ``_in_no_plan`` finds them. A Report on a VARIANT names
     none: the DEADLINEs are listed once, for the TRIP.
+
+    Where some plan might work, ``firsts`` gives each LOCK that lists OPTIONs, by its id, with
+    the OPTION it takes, in the FILE's order: the first of its list that is still possible, as
+    ``firsts_taken`` finds it. The rest of the Report is about the TRIP with a LOCK on that
+    OPTION instead.
     """
 
     answer: Answer
@@ -414,6 +419,7 @@ class Report:
     objects: tuple[Carried, ...] = ()
     variants: tuple[Supposed, ...] = ()
     in_no_plan: tuple[str, ...] = ()
+    firsts: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -915,9 +921,17 @@ def reports(
     so they have to be functions of a module, or methods of something that can be sent.
     """
     with _processes(jobs):
-        for found in _on_the_trip(file, shown, works, can_work, ahead, longest_run, again):
-            if isinstance(found, Report) and found.answer is not Answer.INFEASIBLE and deadlines:
-                found = replace(found, in_no_plan=_in_no_plan(file, can_work, found.itinerary))
+        taken = firsts_taken(file, _Might(can_work))
+        on_the_trip = (
+            _none_still_possible(file, can_work, ahead, longest_run)
+            if taken is None
+            else _on_the_trip(taken, shown, works, can_work, ahead, longest_run, again)
+        )
+        for found in on_the_trip:
+            if isinstance(found, Report) and taken is not None:
+                found = replace(found, firsts=firsts_of(file, taken))
+            if isinstance(found, Report) and taken is not None and deadlines:
+                found = replace(found, in_no_plan=_in_no_plan(taken, can_work, found.itinerary))
             if isinstance(found, Report) and file.variants:
                 supposed = [
                     Supposed(
@@ -936,6 +950,87 @@ def reports(
                 ]
                 found = replace(found, variants=tuple(supposed))
             yield found
+
+
+def firsts_taken(file: File, might: Callable[[File], bool]) -> File | None:
+    """The FILE with each LOCK that lists OPTIONs as a LOCK on the first of them that is
+    still possible, or None where none is.
+
+    ``might`` says whether some ITINERARY might work in a FILE whose LOCKs each name one
+    OPTION. The LOCKs take theirs in the FILE's order: the first takes the first OPTION of
+    its list with which each LOCK after it can still take one of its own, the next takes the
+    first that is still possible with that, and so on. So of every choice of one OPTION for
+    each such LOCK with which some ITINERARY might work, it is the first in that order, as
+    the choices are tried here. A FILE with no such LOCK comes back as it is.
+    """
+    firsts = file.firsts
+    if not firsts:
+        return file
+
+    def first_from(taken: dict[str, str]) -> File | None:
+        if len(taken) == len(firsts):
+            chosen = file.taking(taken)
+            return chosen if might(chosen) else None
+        lock = firsts[len(taken)]
+        for option in lock.options:
+            found = first_from({**taken, lock.id: option})
+            if found is not None:
+                return found
+        return None
+
+    return first_from({})
+
+
+def taking_firsts(file: File, can_work: CanWork = can_work) -> File | None:
+    """The FILE with each LOCK that lists OPTIONs as a LOCK on the first of them that is still
+    possible, as ``firsts_taken`` takes it where ``can_work`` says what might work, or None
+    where none is."""
+    return firsts_taken(file, _Might(can_work))
+
+
+def firsts_of(file: File, taken: File) -> tuple[tuple[str, str], ...]:
+    """Each LOCK of ``file`` that lists OPTIONs, by its id, with the OPTION that it takes in
+    ``taken``, in the FILE's order."""
+    locks = {lock.id: lock.option for lock in taken.locks}
+    return tuple((each.id, locks[each.id]) for each in file.firsts)
+
+
+@dataclass(frozen=True)
+class _Might:
+    """Whether some ITINERARY might work in a FILE, in some best case of the whole of it."""
+
+    can_work: CanWork
+
+    def __call__(self, file: File) -> bool:
+        return self.can_work(Remaining(file))
+
+
+@dataclass(frozen=True)
+class _MightAny:
+    """Whether some ITINERARY might work in some best case of what is left of a FILE, with
+    any choice of one OPTION for each LOCK that lists OPTIONs."""
+
+    can_work: CanWork
+
+    def __call__(self, left: Remaining) -> bool:
+        return (
+            firsts_taken(left.file, lambda file: self.can_work(replace(left, file=file)))
+            is not None
+        )
+
+
+def _none_still_possible(
+    file: File, can_work: CanWork, ahead: bool, longest_run: int
+) -> Iterator[Answer | Report]:
+    """INFEASIBLE, for a TRIP with a LOCK that lists OPTIONs of which none is still possible.
+
+    The conflict is found as for any TRIP, with each such LOCK read as asking for one of its
+    OPTIONs, whichever might work.
+    """
+    if ahead:
+        yield Answer.INFEASIBLE
+    conflict, given_budgets = _conflict(Remaining(file), _MightAny(can_work), longest_run)
+    yield Report(Answer.INFEASIBLE, conflict=conflict, given_budgets=given_budgets)
 
 
 def _in_no_plan(file: File, can_work: CanWork, shown: Itinerary = ()) -> tuple[str, ...]:
