@@ -34,7 +34,8 @@ import { whoIsIn } from "./who.js";
  * many, give or take as many as it says. A WANT for less
  * time or more says who would rather spend less time in the OPTIONs that SATISFY the WANT it names,
  * with how much is fine and how much too much, or more time, with how much is too little and
- * how much fine. A preference about the time of day says who
+ * how much fine. A WANT that counts, or one for less time or more, can be for each day, and
+ * says its stretch as a limit from below for each day does. A preference about the time of day says who
  * would rather the OPTIONs that SATISFY the WANT it names started later, or earlier, or were
  * over earlier, or later, with the time that is fine and the one that is too early or too late, or
  * started near a time of day, give or take as long as it says. A WANT
@@ -131,13 +132,13 @@ function holdsOf(want, name, place, called) {
   if (want.more !== null || want.fewer !== null) {
     // It counts the OPTIONs that SATISFY another WANT, and prefers more of them or fewer.
     const more = want.more !== null;
-    const { of, fine } = more ? want.more : want.fewer;
+    const { of, fine, each_day: each } = more ? want.more : want.fewer;
     const too = more ? want.more.too_few : want.fewer.too_many;
     const are = (count) => `${count} ${count === 1 ? "is" : "are"}`;
     const tooSaid = `${are(too)} too ${more ? "few" : "many"}`;
     const [first, then] = more ? [tooSaid, `${are(fine)} fine`] : [`${are(fine)} fine`, tooSaid];
     const how = fine === null ? "" : `, where ${first} and ${then}`;
-    const what = `${more ? "more" : "fewer"} OPTIONs that SATISFY ${called(of)}${how}`;
+    const what = `${more ? "more" : "fewer"} OPTIONs that SATISFY ${called(of)}${daily(each)}${how}`;
     if (!want.likes.length) return `To take part in ${what}: ${free}`;
     return after(`${listed(want.likes.map(name))} would rather take part in ${what}.`);
   }
@@ -151,17 +152,17 @@ function holdsOf(want, name, place, called) {
   }
   if (want.less_time !== null) {
     // It adds up the time in the OPTIONs that SATISFY another WANT, and prefers less of it.
-    const { of, fine, too_much: tooMuch } = want.less_time;
+    const { of, fine, too_much: tooMuch, each_day: each } = want.less_time;
     const how = fine === null ? "" : `, where ${span(fine)} is fine and ${span(tooMuch)} is too much`;
-    const what = `less time in OPTIONs that SATISFY ${called(of)}${how}`;
+    const what = `less time in OPTIONs that SATISFY ${called(of)}${daily(each)}${how}`;
     if (!want.likes.length) return `To spend ${what}: ${free}`;
     return after(`${listed(want.likes.map(name))} would rather spend ${what}.`);
   }
   if (want.more_time !== null) {
     // It adds up the time in the OPTIONs that SATISFY another WANT, and prefers more of it.
-    const { of, fine, too_little: tooLittle } = want.more_time;
+    const { of, fine, too_little: tooLittle, each_day: each } = want.more_time;
     const how = fine === null ? "" : `, where ${span(tooLittle)} is too little and ${span(fine)} is fine`;
-    const what = `more time in OPTIONs that SATISFY ${called(of)}${how}`;
+    const what = `more time in OPTIONs that SATISFY ${called(of)}${daily(each)}${how}`;
     if (!want.likes.length) return `To spend ${what}: ${free}`;
     return after(`${listed(want.likes.map(name))} would rather spend ${what}.`);
   }
@@ -249,6 +250,11 @@ function onAnyOneDay(each) {
  */
 function onEachDay(each) {
   return ` on each day of the TRIP${daysOf(each)}`;
+}
+
+/** The days of a WANT that counts for each day, as `onEachDay` words them, or nothing for one for the whole TRIP. */
+function daily(each) {
+  return each === null || each === undefined ? "" : onEachDay(each);
 }
 
 /** The first and the last day of a stretch of each day where it names them, and the stretch. */

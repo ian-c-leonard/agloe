@@ -601,9 +601,38 @@ def by_count(
     """What a plan delivers of a WANT that counts to a PERSON who takes part in these OPTIONs:
     of one near a count, the worse of what its two sides deliver, each of what it counts.
     With ``hoped``, each OPTION that nobody has said about turns out as well as it can for
-    each side, which is as well as it can for the WANT. ``lengths`` is as for ``how_long``."""
+    each side, which is as well as it can for the WANT. ``lengths`` is as for ``how_long``.
+
+    Of one for each day, the mean over its days of what it delivers on each, of the OPTIONs
+    that count on that day. Where the TRIP holds none of its days, it asks nothing, and the
+    plan delivers 10."""
     taken = list(options)
+    if counts.stretch is not None:
+        days = file.days_of_stretch(counts.stretch)
+        if not days.count:
+            return 10
+        plain = replace(counts, stretch=None)
+        on_days = by_its_days(file, counts, taken)
+        summed = sum(
+            (Fraction(by_count(file, plain, each, hoped, lengths)) for each in on_days.values()),
+            Fraction(0),
+        )
+        return summed / days.count
     return min(side.delivers(counted(file, side, taken, hoped, lengths)) for side in counts.sides)
+
+
+def by_its_days(file: File, counts: Counts, options: Iterable[str]) -> dict[int, list[str]]:
+    """The OPTIONs of these on each day of a WANT that counts for each day, by its days in
+    order, each with those that count on that day, and none on a day with none."""
+    if counts.stretch is None:
+        raise ValueError("a WANT that counts for the whole TRIP has no days")
+    days = file.days_of_stretch(counts.stretch)
+    found: dict[int, list[str]] = {day: [] for day in range(days.first, days.first + days.count)}
+    for option in options:
+        day = days.on.get(option)
+        if day is not None and day in found:
+            found[day].append(option)
+    return found
 
 
 def counted(
@@ -637,10 +666,13 @@ def counts_option(file: File, counts: Counts, option: str, hoped: bool = False) 
     The plan counts what it is sure of: of a WANT that prefers more, each OPTION that a FACT
     says SATISFIES the WANT it names, and of one that prefers fewer or less time, each that
     might. With ``hoped``, each OPTION that nobody has said about turns out as well as it can
-    for the PERSON instead. Of a WANT that counts near a count, each of its sides counts.
+    for the PERSON instead. Of a WANT that counts near a count, each of its sides counts. One
+    for each day counts only an OPTION that counts on one of its days.
     """
     if counts.more is None:
         raise ValueError("a WANT that counts near a count counts on each of its sides")
+    if counts.stretch is not None and option not in file.days_of_stretch(counts.stretch).on:
+        return False  # it counts on none of the WANT's days
     might = file.complete_for(counts.of) is None and counts.more == hoped
     return _degree(file, option, counts.of, 10 * might) > 0
 
@@ -1031,6 +1063,10 @@ def could_gain(file: File, who: Who, spends: Spent = (), lengths: Lengths = ()) 
                 unknown = tuple(
                     option for option in theirs if file.satisfies(option, counts.of) is None
                 )
+                if counts.stretch is not None:
+                    # Only an OPTION that counts on one of its days can change it.
+                    on = file.days_of_stretch(counts.stretch).on
+                    unknown = tuple(option for option in unknown if option in on)
                 best = by_count(file, counts, theirs, hoped=True, lengths=lengths)
                 rise = sizes[want.id] * abs(best - gives[holder.person][want.id]) / 10
                 if unknown and rise:
@@ -1799,31 +1835,137 @@ def spending_at_least(file: File, person: str, of: str, seconds: int) -> File:
     return replace(file, wants=(*file.wants, _spending(file, person, of, seconds)))
 
 
+def spending_each_day(file: File, person: str, counts: Counts, asked: Mapping[int, int]) -> File:
+    """The FILE with musts for this PERSON that they spend at least so many seconds in the
+    OPTIONs that a WANT for more time for each day counts, on each day that ``asked`` gives,
+    as many as it gives for it: of the WANT that ``marking`` gives it, which those OPTIONs
+    alone SATISFY. Each of them counts on one of its days whatever its start, so such a must
+    counts it on that day. Days one after another that ask the same share one must, which
+    names them as its first and last day."""
+    each = counts.stretch
+    if each is None:
+        raise ValueError("a WANT for more time for the whole TRIP has no days")
+    name = _counted_on_its_days(counts)
+    counted = next((want.id for want in file.wants if want.name == name), None)
+    if counted is None:
+        raise ValueError("the FILE is not marked for a WANT for more time for each day")
+    runs: list[tuple[int, int, int]] = []
+    for day, amount in sorted(asked.items()):
+        if runs and runs[-1][1] == day - 1 and runs[-1][2] == amount:
+            runs[-1] = (runs[-1][0], day, amount)
+        else:
+            runs.append((day, day, amount))
+    for first, last, amount in runs:
+        want = Want(
+            _free(file),
+            f"at least {amount} seconds on each day",
+            musts=(person,),
+            at_least=AtLeast(None, counted, amount, replace(each, first=first, last=last)),
+        )
+        file = replace(file, wants=(*file.wants, want))
+    return file
+
+
+def setting_each_day(
+    file: File, world: World, who: Who, person: str, counts: Counts, seconds: int, trying: Trying
+) -> File:
+    """The FILE with a plan with these PERSONs in these OPTIONs set at an amount of a WANT for
+    more time for each day, as "The lengths a plan is set at" says: the PERSON spends at least
+    that amount on each of its days, or as much as the OPTIONs of the day can take where that
+    is less, as ``_most_each_day`` gives it. On a day on which that does not work, with the
+    days before it set, they spend the most with which it works, found by halving, one day
+    after another, as ``spending_each_day`` asks it. ``world`` is as for ``amounts``."""
+    theirs = [
+        option.id for option, persons in zip(file.options, who, strict=True) if person in persons
+    ]
+    wanted = {
+        day: seconds if top is None else min(seconds, top)
+        for day, top in _most_each_day(file, counts, theirs).items()
+    }
+    wanted = {day: amount for day, amount in wanted.items() if amount > 0}
+
+    def works(asked: Mapping[int, int]) -> bool:
+        return trying.works(spending_each_day(file, person, counts, asked), world, who)
+
+    if works(wanted):
+        return spending_each_day(file, person, counts, wanted)
+    asked: dict[int, int] = {}
+    for day, amount in wanted.items():
+        if works({**asked, day: amount}):
+            asked[day] = amount
+            continue
+        low, high = 0, amount
+        while high - low > 1:
+            middle = (low + high) // 2
+            if works({**asked, day: middle}):
+                low = middle
+            else:
+                high = middle
+        if low:
+            asked[day] = low
+    return spending_each_day(file, person, counts, asked)
+
+
+def _most_each_day(file: File, counts: Counts, options: Sequence[str]) -> dict[int, int | None]:
+    """The most time that a WANT for more time for each day could count on each of its days,
+    in these OPTIONs, as ``_most`` gives it for the OPTIONs of that day."""
+    plain = replace(counts, stretch=None)
+    return {
+        day: _most(file, plain, theirs)
+        for day, theirs in by_its_days(file, counts, options).items()
+    }
+
+
 def marking(file: File, world: World, who: Who) -> tuple[File, World]:
     """The FILE and the world, where a preference that an OPTION is over later sets when an
     OPTION is over, as ``lengthening`` says, with a WANT that is not written in the FILE for
     each such OPTION, which that OPTION alone SATISFIES, so that a must can ask something of
-    that OPTION alone: see ``over_from``. The world holds that it SATISFIES it."""
-    options = list(
-        dict.fromkeys(each.option for each in lengthening(file, who) if each.option is not None)
+    that OPTION alone: see ``over_from``. Where a WANT for more time for each day sets the
+    time on its days, it has such a WANT too, which each OPTION that it counts SATISFIES, so
+    that a must asks for time in those OPTIONs alone: see ``spending_each_day``. The world
+    holds that they SATISFY it."""
+    setters = lengthening(file, who)
+    options = list(dict.fromkeys(each.option for each in setters if each.option is not None))
+    daily = list(
+        dict.fromkeys(
+            each.counts
+            for each in setters
+            if each.counts is not None and each.counts.stretch is not None
+        )
     )
-    if not options:
+    if not options and not daily:
         return file, world
     wants: list[Want] = []
     facts: list[Satisfies] = []
     pairs: set[tuple[str, str]] = set()
-    for option in options:
-        marked = replace(file, wants=(*file.wants, *wants), facts=(*file.facts, *facts))
-        want = Want(_free(marked), f"{option} alone", ())
+    marked = file
+    marks: list[tuple[str, list[str]]] = [(f"{option} alone", [option]) for option in options]
+    marks += [
+        (
+            _counted_on_its_days(counts),
+            [o.id for o in file.options if counts_option(file, counts, o.id)],
+        )
+        for counts in daily
+    ]
+    for name, satisfying in marks:
+        want = Want(_free(marked), name, ())
         marked = replace(marked, wants=(*marked.wants, want))
         wants.append(want)
-        facts.append(Satisfies(_free(marked), option, want.id, 10))
-        pairs.add((option, want.id))
+        for option in satisfying:
+            fact = Satisfies(_free(marked), option, want.id, 10)
+            marked = replace(marked, facts=(*marked.facts, fact))
+            facts.append(fact)
+            pairs.add((option, want.id))
     file = replace(file, wants=(*file.wants, *wants), facts=(*file.facts, *facts))
     world = replace(
         world, satisfies=world.satisfies | pairs, might_satisfy=world.might_satisfy | pairs
     )
     return file, world
+
+
+def _counted_on_its_days(counts: Counts) -> str:
+    """The name of the WANT that ``marking`` gives a WANT for more time for each day."""
+    return f"counted on its days: {counts!r}"
 
 
 def _alone(file: File, option: str) -> str:
@@ -1863,6 +2005,10 @@ def amounts(
     ``spending_at_least`` asks, and no amount below another that works fails, so the nearest
     is found by halving. ``world`` is a world of the FILE in which such OPTIONs can take
     longer, as ``Trying.reaching`` gives it. None at all where the plan does not work.
+
+    Of a WANT for more time for each day, the amount is one for each day, as
+    ``setting_each_day`` sets it, and a plan works at each. From the least time on a day on
+    which the plan could count more, toward what is fine, or the most of any such day.
     """
     shown = trying.shown(file, world, who)
     if shown is None:
@@ -1880,8 +2026,29 @@ def amounts(
         for option in theirs
         if world.terms[option].chosen is not None and option in taken
     )
-    least = counted(file, counts, theirs, lengths=lengths)
-    target = counts.fine if counts.named else _most(file, counts, theirs)
+    least: int | None
+    target: int | None
+    if counts.stretch is None:
+        least = counted(file, counts, theirs, lengths=lengths)
+        target = counts.fine if counts.named else _most(file, counts, theirs)
+    else:
+        # Of one for each day, the days on which the plan could count more: from the least
+        # that one of them counts, toward what is fine, or the most of any of them.
+        plain = replace(counts, stretch=None)
+        most = _most_each_day(file, counts, theirs)
+        reached = {
+            day: counted(file, plain, each, lengths=lengths) or 0
+            for day, each in by_its_days(file, counts, theirs).items()
+        }
+        more = [day for day, top in most.items() if top is None or top > reached[day]]
+        if not more:
+            return [None]
+        least = min(reached[day] for day in more)
+        bounded = [top for day in more if (top := most[day]) is not None]
+        everywhere = len(bounded) == len(more)
+        target = counts.fine if counts.named else max(bounded) if everywhere else None
+        # Each day takes as much of the amount as works, so the plan works at any amount.
+        return [None] if target is None else _toward(least, target, lambda _: True)
     if least is None or target is None:
         return [None]
     return _toward(
@@ -2000,7 +2167,15 @@ def set_at_amounts(file: File, world: World, who: Who, trying: Trying) -> list[F
             setter.preferred,
             setter.option,
         )
-        if counts is not None:
+        if counts is not None and counts.stretch is not None:
+            found = [
+                each
+                if amount is None
+                else setting_each_day(each, world, who, person, counts, amount, trying)
+                for each in found
+                for amount in amounts(each, world, who, counts, person, trying)
+            ]
+        elif counts is not None:
             found = [
                 each if amount is None else spending_at_least(each, person, counts.of, amount)
                 for each in found

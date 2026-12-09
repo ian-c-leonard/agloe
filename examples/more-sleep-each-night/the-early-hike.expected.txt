@@ -1,0 +1,37 @@
+FEASIBLE: this trip works.
+
+Friday 14 May 2027 (times in America/Chicago)
+  10:30 pm to 4:30 am on 15 May: Friday night at the inn, Jo
+
+Saturday 15 May 2027 (times in America/Chicago)
+  4:30 am to 7:30 am: The sunrise hike, Jo
+  9:00 pm to 3:00 am on 16 May: Saturday night at the inn, Jo
+
+The planners choose when these start, and nobody has chosen yet. The plan shows each at the time that a fixed rule gives:
+  Friday night at the inn
+  Saturday night at the inn
+
+The planners choose these lengths. The plan shows the shortest with which it works for each:
+  6 h for Friday night at the inn
+  6 h for Saturday night at the inn
+
+The plan relies on these FACTs and DECISIONs:
+  friday-when: Friday night at the inn starts no earlier than 9:00 pm on Friday 14 May 2027 and no later than 11:00 pm
+  friday-length: Friday night at the inn takes between 6 h and 10 h, as the planners choose
+  friday-arrival: nobody has to be at the town before Friday night at the inn starts
+  friday-is-booked: nobody needs a right to take part in Friday night at the inn
+  friday-has-a-bed: Friday night at the inn SATISFIES a bed, 10 out of 10
+  hike-time: The sunrise hike starts at 4:30 am on Saturday 15 May 2027
+  hike-length: The sunrise hike takes 3 h
+  hike-arrival: nobody has to be at the town before The sunrise hike starts
+  hike-is-free: nobody needs a right to take part in The sunrise hike
+  saturday-when: Saturday night at the inn starts no earlier than 9:00 pm on Saturday 15 May 2027 and no later than 11:00 pm
+  saturday-length: Saturday night at the inn takes between 6 h and 10 h, as the planners choose
+  saturday-arrival: nobody has to be at the town before Saturday night at the inn starts
+  saturday-is-booked: nobody needs a right to take part in Saturday night at the inn
+  saturday-has-a-bed: Saturday night at the inn SATISFIES a bed, 10 out of 10
+  trip-start: the TRIP starts at 12:00 pm on Friday 14 May 2027
+  trip-end: the TRIP ends at 2:00 pm on Sunday 16 May 2027
+  lock-friday: Jo takes part in Friday night at the inn
+  lock-hike: Jo takes part in The sunrise hike
+  lock-saturday: Jo takes part in Saturday night at the inn

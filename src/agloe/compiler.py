@@ -213,6 +213,12 @@ def shown(file: File, world: World, only: reference.Who | None = None) -> Itiner
         learned.append((choice[1], choice[5], search.turned_out, counted, frozenset(), (), (), ()))
 
 
+def _asks_nothing(file: File, counts: Counts) -> bool:
+    """Whether a WANT that counts is one for each day, none of whose days lies within the
+    TRIP: it asks nothing, and a plan delivers 10 of it."""
+    return counts.stretch is not None and not file.days_of_stretch(counts.stretch).count
+
+
 def _counted_options(file: File, counts: Counts) -> list[int]:
     """The OPTIONs that a WANT that counts counts where a PERSON takes part in them, by
     position, as ``optimizer.counts_option`` says."""
@@ -928,11 +934,20 @@ class _Ranking:
         # step is a second.
         self.count_steps: dict[str, int] = {}
         self.count_step: dict[str, int] = {}
+        # For each WANT that counts for each day and has days, how many: what a plan delivers of
+        # it is the sum over them of what it delivers on each, over that many.
+        self.count_days = {
+            want.id: count
+            for want in file.wants
+            if want.counts is not None
+            and want.counts.stretch is not None
+            and (count := file.days_of_stretch(want.counts.stretch).count)
+        }
         # Near a count, each of its two sides has as many steps as it is from the best count
         # to too few or too many.
         for want in file.wants:
             counts = want.counts
-            if counts is None or not counts.named:
+            if counts is None or not counts.named or _asks_nothing(file, counts):
                 continue
             step = 1
             side = counts.sides[0]
@@ -1015,6 +1030,11 @@ class _Ranking:
                 if want.spends is not None:
                     # A WANT to spend less delivers what the plan spends: the model says so.
                     self.delivers[number, want.id] = 0
+                    continue
+                if want.counts is not None and _asks_nothing(file, want.counts):
+                    # A WANT that counts for each day, none of whose days lies within the TRIP,
+                    # asks nothing.
+                    self.delivers[number, want.id] = 10
                     continue
                 if want.counts is not None:
                     # A WANT that counts delivers by how many OPTIONs it counts: the model says
@@ -1112,7 +1132,7 @@ class _Ranking:
         if want in self.steps:
             return Fraction(self.steps[want][0], 10)
         if want in self.count_steps:
-            return Fraction(self.count_steps[want], 10)
+            return Fraction(self.count_steps[want] * self.count_days.get(want, 1), 10)
         if want in self.start_steps:
             return Fraction(self.start_steps[want], 10)
         return Fraction(self.days.get(want, 1))
@@ -1570,7 +1590,11 @@ class _Ranking:
             model.add(each <= steps - steps * unknown)
             saved[want.id] = each
         got: dict[tuple[int, str], cp_model.LinearExprT] = {}
-        counting = {want.id: want.counts for want in self.file.wants if want.counts is not None}
+        counting = {
+            want.id: want.counts
+            for want in self.file.wants
+            if want.counts is not None and not _asks_nothing(self.file, want.counts)
+        }
         preferring = {
             want.id: want.starts_preferred
             for want in self.file.wants
@@ -1668,6 +1692,7 @@ class _Ranking:
             steps = self.count_steps.get(want, self.start_steps.get(want))
             if steps is None:
                 continue
+            steps *= self.count_days.get(want, 1)  # of one for each day, on all of its days
             each = model.new_int_var(0, steps, f"{number} gets steps of {want} as planned")
             _when(model.add(each == base), measuring.negated())
             counts, preferred = preferring[want].counts, preferring[want].starts_preferred
@@ -1766,7 +1791,31 @@ class _Ranking:
     ) -> cp_model.LinearExprT:
         """What a plan of the model delivers of a WANT that counts to the PERSON at ``number``,
         in steps, as ``_counted_side`` gives it: of one near a count, the fewer of its two
-        sides."""
+        sides. Of one for each day, the sum over its days of what it delivers on each, of the
+        OPTIONs that count on that day."""
+        if counts.stretch is not None:
+            days = self.file.days_of_stretch(counts.stretch)
+            on_days: dict[int, list[int]] = {
+                day: [] for day in range(days.first, days.first + days.count)
+            }
+            for index in self.counting[number, want, bool(counts.more)]:
+                on_days[days.on[self.file.options[index].id]].append(index)
+            mine = [
+                (index, choice)
+                for index, choice in at_ten
+                if self.file.options[index].id in days.on
+            ]
+            summed: list[cp_model.LinearExprT] = []
+            for day, counting in on_days.items():
+                today = [
+                    (index, choice)
+                    for index, choice in mine
+                    if days.on[self.file.options[index].id] == day
+                ]
+                summed.append(
+                    self._counted_side(search, number, want, counts, today, at_nothing, counting)
+                )
+            return sum(summed)
         parts = [
             self._counted_side(search, number, want, side, at_ten, at_nothing)
             for side in counts.sides
@@ -1785,10 +1834,12 @@ class _Ranking:
         counts: Counts,
         at_ten: Sequence[tuple[int, cp_model.IntVar]],
         at_nothing: Mapping[tuple[int, str], cp_model.IntVar],
+        counting: Sequence[int] | None = None,
     ) -> cp_model.IntVar:
         """What a plan of the model delivers of a WANT that counts in one direction, or of one
         side of a WANT that counts near a count, to the PERSON at ``number``, in steps: one for
-        each OPTION it counts beyond what is too few or too many, up to what is fine.
+        each OPTION it counts beyond what is too few or too many, up to what is fine. With
+        ``counting``, of the OPTIONs it counts on one day only, by position.
 
         ``at_ten`` holds the supposed FACTs at 10 about the WANT that it names, each with
         whether the plan counts what it delivers with it, and ``at_nothing`` those at 0, as in
@@ -1801,7 +1852,8 @@ class _Ranking:
         if too is None:
             raise AssertionError("a WANT that counts and names no counts weighs nothing")
         too //= step
-        counting = self.counting[number, want, bool(counts.more)]
+        if counting is None:
+            counting = self.counting[number, want, bool(counts.more)]
         # Each OPTION that it counts where the PERSON takes part, by what it adds to the count:
         # one, or how many steps of time it takes, or None where nobody knows how long.
         terms: list[tuple[int | None, cp_model.IntVar]] = []

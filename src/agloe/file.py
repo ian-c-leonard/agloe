@@ -471,6 +471,11 @@ class Counts:
     the PERSONs who like it have named only the best count: then it weighs nothing, and only
     breaks ties. ``of`` is a WANT that an OPTION can deliver. It is a like or at 0 for each
     holder.
+
+    With ``stretch``, one that counts in one direction is for each day: on each of its days,
+    it counts the OPTIONs that count on that day, as for a WANT for each day, and a plan
+    delivers the mean over its days of what it delivers on each. ``File.days_of_stretch``
+    gives its days.
     """
 
     of: str
@@ -479,6 +484,7 @@ class Counts:
     too: int | None = None
     time: bool = False
     spread: int | None = None
+    stretch: EachDay | None = None
 
     @property
     def named(self) -> bool:
@@ -2166,6 +2172,22 @@ class File:
             for want in self.wants
             if want.each_day is not None
         }
+
+    def days_of_stretch(self, each: EachDay) -> Days:
+        """The days of a WANT for each day with this stretch, and the day on which each OPTION
+        counts for it: those of a preference about an amount for each day."""
+        found = self._days_of_stretches.get(each)
+        return _days_of(self, each) if found is None else found
+
+    @cached_property
+    def _days_of_stretches(self) -> dict[EachDay, Days]:
+        """The days of each preference about an amount for each day, worked out once."""
+        found: dict[EachDay, Days] = {}
+        for want in self.wants:
+            each = None if want.counts is None else want.counts.stretch
+            if each is not None and each not in found:
+                found[each] = _days_of(self, each)
+        return found
 
     def days_from_below(self, each: EachDay) -> range:
         """The days of a limit from below for each day with this stretch, as ``day_of`` numbers
@@ -4489,6 +4511,21 @@ def load(document: object) -> File:
             known(where, person, "PERSON", person_ids)
         more_of, less_of = asks.get("more"), asks.get("less")
         counts = None
+        # A preference about an amount for each day names its stretch.
+        daily_counts = None
+        for key, said in (("more", more_of), ("less", less_of)):
+            if said is not None and "each_day" in said:
+                daily_counts, bounds = _stretch(
+                    f"{where}/itinerary/{key}", said["each_day"], problems
+                )
+                each_day_at.append(
+                    (
+                        f"{where}/itinerary/{key}",
+                        "WANT",
+                        bounds[0] is not None,
+                        bounds[1] is not None,
+                    )
+                )
         # A whole number can come as 3.0 from a document that is no text: it is the number 3.
         if more_of is not None and "times" in more_of:
             times = more_of["times"]
@@ -4524,6 +4561,8 @@ def load(document: object) -> File:
                     counts = None
                 else:
                     counts = replace(counts, fine=fine, too=too_much)
+        if counts is not None and daily_counts is not None:
+            counts = replace(counts, stretch=daily_counts)
         # A preference about the time of day: the WANT it names, whether it prefers later,
         # the zone, what is fine and what is too early or too late, where it names them, and
         # whether it is about when an OPTION is over. The schema holds both times or neither.

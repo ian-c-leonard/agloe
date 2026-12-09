@@ -92,6 +92,7 @@ from agloe.file import (
     Choice,
     Complete,
     Counted,
+    Counts,
     Duration,
     EachDay,
     End,
@@ -301,15 +302,35 @@ _SPENDS: _Shape = {
 # What a WANT that counts asks, as the FILE writes it: more OPTIONs that SATISFY another WANT,
 # by its id, with how many are fine and how many too few, or fewer of them, with how many are
 # fine and how many too many. It names both counts or neither.
-_MORE: _Shape = {"of": str, "fine": (int, _NONE), "too_few": (int, _NONE)}
-_FEWER: _Shape = {"of": str, "fine": (int, _NONE), "too_many": (int, _NONE)}
+_MORE: _Shape = {
+    "of": str,
+    "fine": (int, _NONE),
+    "too_few": (int, _NONE),
+    "each_day": (dict, _NONE),
+}
+_FEWER: _Shape = {
+    "of": str,
+    "fine": (int, _NONE),
+    "too_many": (int, _NONE),
+    "each_day": (dict, _NONE),
+}
 # Or a number of them near a count: the best count, and how far either side of it is too far,
 # where it names that.
 _NEAR_COUNT: _Shape = {"of": str, "best": int, "give_or_take": (int, _NONE)}
 # What a WANT for less time asks: the WANT whose OPTIONs it counts the time in, and how much
 # time is fine and how much is too much, in seconds, or neither.
-_LESS_TIME: _Shape = {"of": str, "fine": (int, _NONE), "too_much": (int, _NONE)}
-_MORE_TIME: _Shape = {"of": str, "fine": (int, _NONE), "too_little": (int, _NONE)}
+_LESS_TIME: _Shape = {
+    "of": str,
+    "fine": (int, _NONE),
+    "too_much": (int, _NONE),
+    "each_day": (dict, _NONE),
+}
+_MORE_TIME: _Shape = {
+    "of": str,
+    "fine": (int, _NONE),
+    "too_little": (int, _NONE),
+    "each_day": (dict, _NONE),
+}
 # What a preference about the time of day asks, as the FILE writes it: that the OPTIONs that
 # SATISFY another WANT, by its id, start later, or are over later, with the time that is fine
 # and the one that is too early, or start earlier, or are over earlier, with the time that is
@@ -1026,23 +1047,35 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 },
                 "more": None
                 if want.counts is None or want.counts.more is not True or want.counts.time
-                else {"of": want.counts.of, "fine": want.counts.fine, "too_few": want.counts.too},
+                else {
+                    "of": want.counts.of,
+                    "fine": want.counts.fine,
+                    "too_few": want.counts.too,
+                    "each_day": _each_day_of(want.counts),
+                },
                 "fewer": None
                 if want.counts is None or want.counts.more is not False or want.counts.time
                 else {
                     "of": want.counts.of,
                     "fine": want.counts.fine,
                     "too_many": want.counts.too,
+                    "each_day": _each_day_of(want.counts),
                 },
                 "less_time": None
                 if want.counts is None or not want.counts.time or want.counts.more
-                else {"of": want.counts.of, "fine": want.counts.fine, "too_much": want.counts.too},
+                else {
+                    "of": want.counts.of,
+                    "fine": want.counts.fine,
+                    "too_much": want.counts.too,
+                    "each_day": _each_day_of(want.counts),
+                },
                 "more_time": None
                 if want.counts is None or not want.counts.time or not want.counts.more
                 else {
                     "of": want.counts.of,
                     "fine": want.counts.fine,
                     "too_little": want.counts.too,
+                    "each_day": _each_day_of(want.counts),
                 },
                 "later": None
                 if preferred is None or preferred.later is not True or preferred.ends
@@ -1087,6 +1120,12 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
 def _clock(seconds: int) -> str:
     """A time of day as the FILE writes it: 15:00."""
     return f"{seconds // 3600:02}:{seconds % 3600 // 60:02}"
+
+
+def _each_day_of(counts: Counts) -> Trip | None:
+    """The stretch of a WANT that counts for each day, as ``_each_day`` sends it, or None for
+    one for the whole TRIP."""
+    return None if counts.stretch is None else _each_day(counts.stretch)
 
 
 def _each_day(each: EachDay) -> Trip:
@@ -2612,6 +2651,8 @@ def _counts(counting: object, said: Mapping[str, object], delivered: set[object]
         )
         too = cast("int | None", asked[too_key])
         if (fine is None) != (too is None):
+            return False
+        if not (asked["each_day"] is None or _is_a_stretch(asked["each_day"])):
             return False
         if fine is not None and too is not None:
             least, most = (too, fine) if more else (fine, too)

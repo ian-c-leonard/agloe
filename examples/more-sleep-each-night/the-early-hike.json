@@ -1,0 +1,42 @@
+{
+  "persons": [
+    { "id": "jo", "name": "Jo" }
+  ],
+  "places": [
+    { "id": "town", "name": "the town" }
+  ],
+  "ways": [],
+  "options": [
+    { "id": "inn-friday", "name": "Friday night at the inn", "place": "town" },
+    { "id": "hike", "name": "The sunrise hike", "place": "town" },
+    { "id": "inn-saturday", "name": "Saturday night at the inn", "place": "town" }
+  ],
+  "wants": [
+    { "id": "bed", "name": "a bed", "holders": [{ "person": "jo", "degree": 0, "by": "jo", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" }], "by": "jo", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" },
+    { "id": "more-sleep", "name": "more sleep each night", "itinerary": { "more": { "duration": { "fine": "PT8H", "too_little": "PT6H" }, "of": "bed", "each_day": { "from": "15:00", "until": "06:00", "time_zone": "America/Chicago" } } }, "holders": [{ "person": "jo", "degree": "like", "by": "jo", "at": "2027-04-28T09:01:00-05:00[America/Chicago]" }], "by": "jo", "at": "2027-04-28T09:01:00-05:00[America/Chicago]" }
+  ],
+  "facts": [
+    { "id": "friday-when", "option": "inn-friday", "starts_within": [{ "earliest_start": "2027-05-14T21:00:00-05:00[America/Chicago]", "latest_start": "2027-05-14T23:00:00-05:00[America/Chicago]" }], "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "friday-length", "option": "inn-friday", "controllable_duration": { "shortest": "PT6H", "longest": "PT10H" }, "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "friday-arrival", "option": "inn-friday", "arrive_before_start": "PT0S", "at": "2027-05-06T09:02:00-05:00[America/Chicago]" },
+    { "id": "friday-is-booked", "option": "inn-friday", "needs_right": false, "at": "2027-05-06T09:03:00-05:00[America/Chicago]" },
+    { "id": "friday-has-a-bed", "option": "inn-friday", "satisfies": { "want": "bed", "degree": 10 }, "at": "2027-05-06T09:04:00-05:00[America/Chicago]" },
+    { "id": "hike-time", "option": "hike", "starts_at": "2027-05-15T04:30:00-05:00[America/Chicago]", "at": "2027-05-06T09:05:00-05:00[America/Chicago]" },
+    { "id": "hike-length", "option": "hike", "duration": "PT3H", "at": "2027-05-06T09:06:00-05:00[America/Chicago]" },
+    { "id": "hike-arrival", "option": "hike", "arrive_before_start": "PT0S", "at": "2027-05-06T09:07:00-05:00[America/Chicago]" },
+    { "id": "hike-is-free", "option": "hike", "needs_right": false, "at": "2027-05-06T09:08:00-05:00[America/Chicago]" },
+    { "id": "saturday-when", "option": "inn-saturday", "starts_within": [{ "earliest_start": "2027-05-15T21:00:00-05:00[America/Chicago]", "latest_start": "2027-05-15T23:00:00-05:00[America/Chicago]" }], "at": "2027-05-06T09:09:00-05:00[America/Chicago]" },
+    { "id": "saturday-length", "option": "inn-saturday", "controllable_duration": { "shortest": "PT6H", "longest": "PT10H" }, "at": "2027-05-06T09:10:00-05:00[America/Chicago]" },
+    { "id": "saturday-arrival", "option": "inn-saturday", "arrive_before_start": "PT0S", "at": "2027-05-06T09:11:00-05:00[America/Chicago]" },
+    { "id": "saturday-is-booked", "option": "inn-saturday", "needs_right": false, "at": "2027-05-06T09:12:00-05:00[America/Chicago]" },
+    { "id": "saturday-has-a-bed", "option": "inn-saturday", "satisfies": { "want": "bed", "degree": 10 }, "at": "2027-05-06T09:13:00-05:00[America/Chicago]" },
+    { "id": "every-bed", "complete": { "satisfies": "bed" }, "at": "2027-05-06T09:14:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "trip-start", "trip_starts_at": "2027-05-14T12:00:00-05:00[America/Chicago]", "by": "jo", "at": "2027-05-07T12:00:00-05:00[America/Chicago]" },
+    { "id": "trip-end", "trip_ends_at": "2027-05-16T14:00:00-05:00[America/Chicago]", "by": "jo", "at": "2027-05-07T12:01:00-05:00[America/Chicago]" },
+    { "id": "lock-friday", "lock": "inn-friday", "persons": ["jo"], "by": "jo", "at": "2027-05-07T12:02:00-05:00[America/Chicago]" },
+    { "id": "lock-hike", "lock": "hike", "persons": ["jo"], "by": "jo", "at": "2027-05-07T12:03:00-05:00[America/Chicago]" },
+    { "id": "lock-saturday", "lock": "inn-saturday", "persons": ["jo"], "by": "jo", "at": "2027-05-07T12:04:00-05:00[America/Chicago]" }
+  ]
+}

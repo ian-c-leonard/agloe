@@ -52,3 +52,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0046](0046-a-preference-can-be-that-an-option-is-over-later.md) | A preference can be that an OPTION is over later | Accepted |
 | [0047](0047-a-limit-for-each-day-names-its-stretch.md) | A limit for each day names its stretch | Accepted |
 | [0048](0048-a-limit-from-below-can-be-for-each-day.md) | A limit from below can be for each day | Accepted |
+| [0049](0049-a-preference-about-an-amount-can-be-for-each-day.md) | A preference about an amount can be for each day | Accepted |
