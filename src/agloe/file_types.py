@@ -214,58 +214,6 @@ class EarlierEnd(TypedDict):
     too_much: NotRequired[Clock]
 
 
-class Less1(TypedDict):
-    of: Id
-    times: FewerTimes
-    duration: NotRequired[LessTime]
-    money: NotRequired[LessMoney]
-    starts: NotRequired[EarlierStart]
-    ends: NotRequired[EarlierEnd]
-
-
-class Less2(TypedDict):
-    of: Id
-    times: NotRequired[FewerTimes]
-    duration: LessTime
-    money: NotRequired[LessMoney]
-    starts: NotRequired[EarlierStart]
-    ends: NotRequired[EarlierEnd]
-
-
-class Less3(TypedDict):
-    of: Id
-    times: NotRequired[FewerTimes]
-    duration: NotRequired[LessTime]
-    money: NotRequired[LessMoney]
-    starts: EarlierStart
-    ends: NotRequired[EarlierEnd]
-
-
-class Less4(TypedDict):
-    of: Id
-    times: NotRequired[FewerTimes]
-    duration: NotRequired[LessTime]
-    money: NotRequired[LessMoney]
-    starts: NotRequired[EarlierStart]
-    ends: EarlierEnd
-
-
-class Less5(TypedDict):
-    of: NotRequired[Id]
-    times: NotRequired[FewerTimes]
-    duration: NotRequired[LessTime]
-    money: LessMoney
-    starts: NotRequired[EarlierStart]
-    ends: NotRequired[EarlierEnd]
-
-
-type Less = Less1 | Less2 | Less3 | Less4 | Less5
-
-
-class PreferringLess(TypedDict):
-    less: Less
-
-
 class MoreTimes(TypedDict):
     fine: NotRequired[int]
     too_little: NotRequired[int]
@@ -286,45 +234,6 @@ class LaterEnd(TypedDict):
     time_zone: str
     fine: NotRequired[Clock]
     too_little: NotRequired[Clock]
-
-
-class More1(TypedDict):
-    of: Id
-    times: MoreTimes
-    duration: NotRequired[MoreTime]
-    starts: NotRequired[LaterStart]
-    ends: NotRequired[LaterEnd]
-
-
-class More2(TypedDict):
-    of: Id
-    times: NotRequired[MoreTimes]
-    duration: MoreTime
-    starts: NotRequired[LaterStart]
-    ends: NotRequired[LaterEnd]
-
-
-class More3(TypedDict):
-    of: Id
-    times: NotRequired[MoreTimes]
-    duration: NotRequired[MoreTime]
-    starts: LaterStart
-    ends: NotRequired[LaterEnd]
-
-
-class More4(TypedDict):
-    of: Id
-    times: NotRequired[MoreTimes]
-    duration: NotRequired[MoreTime]
-    starts: NotRequired[LaterStart]
-    ends: LaterEnd
-
-
-type More = More1 | More2 | More3 | More4
-
-
-class PreferringMore(TypedDict):
-    more: More
 
 
 class TimesNear(TypedDict):
@@ -972,6 +881,106 @@ EachDay = TypedDict(
         "last_day": NotRequired[Date],
     },
 )
+
+
+class Less1(TypedDict):
+    of: Id
+    each_day: NotRequired[EachDay]
+    times: FewerTimes
+    duration: NotRequired[LessTime]
+    money: NotRequired[LessMoney]
+    starts: NotRequired[EarlierStart]
+    ends: NotRequired[EarlierEnd]
+
+
+class Less2(TypedDict):
+    of: Id
+    each_day: NotRequired[EachDay]
+    times: NotRequired[FewerTimes]
+    duration: LessTime
+    money: NotRequired[LessMoney]
+    starts: NotRequired[EarlierStart]
+    ends: NotRequired[EarlierEnd]
+
+
+class Less3(TypedDict):
+    of: Id
+    each_day: NotRequired[EachDay]
+    times: NotRequired[FewerTimes]
+    duration: NotRequired[LessTime]
+    money: NotRequired[LessMoney]
+    starts: EarlierStart
+    ends: NotRequired[EarlierEnd]
+
+
+class Less4(TypedDict):
+    of: Id
+    each_day: NotRequired[EachDay]
+    times: NotRequired[FewerTimes]
+    duration: NotRequired[LessTime]
+    money: NotRequired[LessMoney]
+    starts: NotRequired[EarlierStart]
+    ends: EarlierEnd
+
+
+class Less5(TypedDict):
+    of: NotRequired[Id]
+    each_day: NotRequired[EachDay]
+    times: NotRequired[FewerTimes]
+    duration: NotRequired[LessTime]
+    money: LessMoney
+    starts: NotRequired[EarlierStart]
+    ends: NotRequired[EarlierEnd]
+
+
+type Less = Less1 | Less2 | Less3 | Less4 | Less5
+
+
+class PreferringLess(TypedDict):
+    less: Less
+
+
+class More1(TypedDict):
+    of: Id
+    each_day: NotRequired[EachDay]
+    times: MoreTimes
+    duration: NotRequired[MoreTime]
+    starts: NotRequired[LaterStart]
+    ends: NotRequired[LaterEnd]
+
+
+class More2(TypedDict):
+    of: Id
+    each_day: NotRequired[EachDay]
+    times: NotRequired[MoreTimes]
+    duration: MoreTime
+    starts: NotRequired[LaterStart]
+    ends: NotRequired[LaterEnd]
+
+
+class More3(TypedDict):
+    of: Id
+    each_day: NotRequired[EachDay]
+    times: NotRequired[MoreTimes]
+    duration: NotRequired[MoreTime]
+    starts: LaterStart
+    ends: NotRequired[LaterEnd]
+
+
+class More4(TypedDict):
+    of: Id
+    each_day: NotRequired[EachDay]
+    times: NotRequired[MoreTimes]
+    duration: NotRequired[MoreTime]
+    starts: NotRequired[LaterStart]
+    ends: LaterEnd
+
+
+type More = More1 | More2 | More3 | More4
+
+
+class PreferringMore(TypedDict):
+    more: More
 
 
 class Limit1(TypedDict):

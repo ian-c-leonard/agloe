@@ -41,4 +41,4 @@ Option 1.
 - The format gains `each_day` in `at_least`.
 - Both checkers count an OPTION on the day whose stretch holds its start, and the rule for start times holds each OPTION that such a limit counts to one piece of time, cut where each stretch starts and ends.
 - The report and the view name the stretch and say "on each day".
-- A preference for more time on each night, and a starter WANT for sleep, build on it.
+- A preference for more time on each night builds on it: [decision 0049](0049-a-preference-about-an-amount-can-be-for-each-day.md).

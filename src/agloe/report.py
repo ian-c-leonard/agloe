@@ -830,27 +830,33 @@ def _counting(file: File, counts: Counts) -> str:
     is too few and 4 are fine, or with no counts, more OPTIONs that SATISFY a temple. Of time:
     less time in OPTIONs that SATISFY a drive, where 3 h is fine and 6 h is too much, or more
     time in OPTIONs that SATISFY a soak, where 1 h is too little and 3 h is fine. Near a count:
-    about 3 OPTIONs that SATISFY a temple, give or take 2."""
+    about 3 OPTIONs that SATISFY a temple, give or take 2. For each day: more time in OPTIONs
+    that SATISFY a bed on each day of the TRIP, from 3:00 pm until 6:00 am the next day by the
+    clocks of America/Chicago, where 6 h is too little and 8 h is fine."""
 
     def are(count: int) -> str:
         return f"{count} {'is' if count == 1 else 'are'}"
+
+    of = _want(file, counts.of)
+    if counts.stretch is not None:
+        of = f"{of} on each day of the TRIP{_days_of_a_limit(counts.stretch)}"
 
     if counts.more is None and counts.fine is not None:
         named = "OPTION that SATISFIES" if counts.fine == 1 else "OPTIONs that SATISFY"
         what = f"about {counts.fine} {named} {_want(file, counts.of)}"
         return what if counts.spread is None else f"{what}, give or take {counts.spread}"
     if counts.time and counts.more:
-        what = f"more time in OPTIONs that SATISFY {_want(file, counts.of)}"
+        what = f"more time in OPTIONs that SATISFY {of}"
         if counts.fine is None or counts.too is None:
             return what
         return f"{what}, where {_span(counts.too)} is too little and {_span(counts.fine)} is fine"
     if counts.time:
-        what = f"less time in OPTIONs that SATISFY {_want(file, counts.of)}"
+        what = f"less time in OPTIONs that SATISFY {of}"
         if counts.fine is None or counts.too is None:
             return what
         return f"{what}, where {_span(counts.fine)} is fine and {_span(counts.too)} is too much"
     which = "more" if counts.more else "fewer"
-    what = f"{which} OPTIONs that SATISFY {_want(file, counts.of)}"
+    what = f"{which} OPTIONs that SATISFY {of}"
     if counts.fine is None or counts.too is None:
         return what
     too = f"{are(counts.too)} too {'few' if counts.more else 'many'}"

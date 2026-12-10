@@ -200,7 +200,7 @@ def test_a_want_that_counts_says_what_it_counts_and_how_many() -> None:
     assert (many["whole"], many["options"]) == (None, [])
     sent = drawn(EXAMPLES / "a-gallery-hop" / "the-more-the-better.json")
     assert (sent["wants"][2]["more"], sent["wants"][2]["fewer"]) == (
-        {"of": "art", "fine": 3, "too_few": 1},
+        {"of": "art", "fine": 3, "too_few": 1, "each_day": None},
         None,
     )
     # Fewer of them, and with nobody who would rather have it.
@@ -216,7 +216,12 @@ def test_a_want_that_counts_says_what_it_counts_and_how_many() -> None:
     _, _, unsaid = wants_of("a-gallery-hop/no-count-said")["wants"]
     assert unsaid["holds"] == "Sam would rather take part in more OPTIONs that SATISFY seeing art."
     sent = drawn(EXAMPLES / "a-gallery-hop" / "no-count-said.json")
-    assert sent["wants"][2]["more"] == {"of": "art", "fine": None, "too_few": None}
+    assert sent["wants"][2]["more"] == {
+        "of": "art",
+        "fine": None,
+        "too_few": None,
+        "each_day": None,
+    }
 
 
 def test_a_want_for_less_time_says_what_it_adds_up_and_how_much() -> None:
@@ -230,7 +235,7 @@ def test_a_want_for_less_time_says_what_it_adds_up_and_how_much() -> None:
     sent = drawn(EXAMPLES / "a-drive-to-the-coast" / "less-driving.json")
     assert (sent["wants"][4]["fewer"], sent["wants"][4]["less_time"]) == (
         None,
-        {"of": "driving", "fine": 3 * 3600, "too_much": 8 * 3600},
+        {"of": "driving", "fine": 3 * 3600, "too_much": 8 * 3600, "each_day": None},
     )
     # With nobody who would rather have it.
     sent["wants"][4].update(likes=[], indifferent=["alex"])
@@ -254,7 +259,7 @@ def test_a_want_for_more_time_says_what_it_adds_up_and_how_much() -> None:
     sent = drawn(EXAMPLES / "a-long-soak" / "three-hours-is-fine.json")
     assert (sent["wants"][1]["more"], sent["wants"][1]["more_time"]) == (
         None,
-        {"of": "onsen", "fine": 3 * 3600, "too_little": 3600},
+        {"of": "onsen", "fine": 3 * 3600, "too_little": 3600, "each_day": None},
     )
     # Kai has said only that more is better.
     unsaid = wants_of("a-long-soak/more-is-better")["wants"][1]
@@ -683,4 +688,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 96
+    assert with_wants == 98

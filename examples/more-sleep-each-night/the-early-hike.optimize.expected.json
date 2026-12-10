@@ -1,0 +1,113 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "alone": true,
+    "shortfall": "0",
+    "keeps": [],
+    "spends": [],
+    "starts": [],
+    "lengths": [
+      {
+        "option": "inn-friday",
+        "takes": "PT7H30M"
+      },
+      {
+        "option": "inn-saturday",
+        "takes": "PT8H"
+      }
+    ],
+    "rival": null,
+    "scores": [
+      {
+        "person": "jo",
+        "score": "175/2"
+      }
+    ],
+    "total": "175/2",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "left_out": [],
+    "best": "175/2",
+    "unknowns": [],
+    "questions": [],
+    "far_behind": [],
+    "next": [],
+    "raising_the_lowest": [],
+    "unranked": [
+      {
+        "person": "jo",
+        "wants": [
+          "more-sleep"
+        ]
+      }
+    ],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [],
+    "not_counted": [],
+    "weighs_nothing": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "inn-friday",
+        "persons": [
+          "jo"
+        ],
+        "start": "2027-05-14T21:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T04:30:00-05:00[America/Chicago]"
+      },
+      {
+        "option": "hike",
+        "persons": [
+          "jo"
+        ],
+        "start": "2027-05-15T04:30:00-05:00[America/Chicago]",
+        "end": "2027-05-15T07:30:00-05:00[America/Chicago]"
+      },
+      {
+        "option": "inn-saturday",
+        "persons": [
+          "jo"
+        ],
+        "start": "2027-05-15T21:00:00-05:00[America/Chicago]",
+        "end": "2027-05-16T05:00:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "friday-when",
+      "friday-length",
+      "friday-arrival",
+      "friday-is-booked",
+      "friday-has-a-bed",
+      "hike-time",
+      "hike-length",
+      "hike-arrival",
+      "hike-is-free",
+      "saturday-when",
+      "saturday-length",
+      "saturday-arrival",
+      "saturday-is-booked",
+      "saturday-has-a-bed",
+      "trip-start",
+      "trip-end",
+      "lock-friday",
+      "lock-hike",
+      "lock-saturday"
+    ],
+    "robust": true,
+    "starts_to_choose": [
+      "inn-friday",
+      "inn-saturday"
+    ],
+    "ways_left": {
+      "wants": [],
+      "travel": [],
+      "rights": []
+    }
+  }
+}
