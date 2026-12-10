@@ -71,7 +71,8 @@ def added(document: dict[str, Any], zone: str = "America/Chicago") -> dict[str, 
     }
 
 
-def test_the_starters_are_a_bed_sleep_meals_and_getting_back_with_a_bed_ranked_first() -> None:
+def test_the_starters_are_a_bed_sleep_meals_staying_together_and_getting_back() -> None:
+    """A bed each night ranks first."""
     document = weekend(must("museum", likes=("jo",)), ranks("jo", "museum"))
     shape = cast("dict[str, Any]", as_json(fit(load(document), "America/Chicago")))
     assert [(each["id"], each["name"]) for each in shape["wants"]] == [
@@ -80,9 +81,10 @@ def test_the_starters_are_a_bed_sleep_meals_and_getting_back_with_a_bed_ranked_f
         ("breakfast-each-day", "breakfast each day"),
         ("lunch-each-day", "lunch each day"),
         ("dinner-each-day", "dinner each day"),
+        ("staying-together", "staying together"),
         ("back-to-home", "getting back to home"),
     ]
-    bed, sleep, *_, back = shape["wants"]
+    bed, sleep, *_, together, back = shape["wants"]
     night = {"from": "15:00", "until": "06:00", "time_zone": "America/Chicago"}
     both = [{"person": "kai", "degree": "like"}, {"person": "jo", "degree": "like"}]
     assert bed == {
@@ -103,6 +105,13 @@ def test_the_starters_are_a_bed_sleep_meals_and_getting_back_with_a_bed_ranked_f
                 "each_day": night,
             }
         },
+        "holders": both,
+    }
+    # Each would rather be apart from the other as seldom as can be, in every OPTION.
+    assert together == {
+        "id": "staying-together",
+        "name": "staying together",
+        "itinerary": {"together": {"with": ["kai", "jo"]}},
         "holders": both,
     }
     # Only Kai starts from somewhere, so getting back is for Kai alone, as a must.
@@ -148,9 +157,9 @@ def test_every_example_with_its_starters_follows_the_format(path: Path) -> None:
     load(added(document, "Asia/Tokyo"))
 
 
-def test_a_trip_with_no_start_or_end_gets_getting_back_alone() -> None:
+def test_a_trip_with_no_start_or_end_gets_staying_together_and_getting_back_alone() -> None:
     fitted = fit(load(weekend(decisions=False)), "America/Chicago")
-    assert [each.id for each in fitted.wants] == ["back-to-home"]
+    assert [each.id for each in fitted.wants] == ["staying-together", "back-to-home"]
     assert fitted.rankings == ()
     assert fitted.not_yet[0] == (
         "a bed each night, sleep each night, breakfast each day, lunch each day and dinner each"
@@ -169,6 +178,7 @@ def test_a_starter_the_file_has_is_left_out() -> None:
         "breakfast-each-day",
         "lunch-each-day",
         "dinner-each-day",
+        "staying-together",
         "back-to-home",
     ]
     assert fitted.rankings == ()
@@ -184,6 +194,15 @@ def test_a_starter_the_file_has_is_left_out() -> None:
     fitted = fit(load(weekend(sleep)), "America/Chicago")
     assert [each.id for each in fitted.wants][:2] == ["bed-each-night", "breakfast-each-day"]
     assert fitted.not_yet[0] == "sleep each night: the FILE already has a WANT sleep-each-night"
+
+
+def test_staying_together_is_for_two_persons_or_more_and_left_out_where_the_file_has_it() -> None:
+    alone = trip_document(["kai"], ["inn"], [stays("inn-night", "inn")], [], [])
+    assert all(each.id != "staying-together" for each in fit(load(alone), "UTC").wants)
+    had = {**must("staying-together", likes=("kai",)), "name": "together"}
+    fitted = fit(load(weekend(had)), "America/Chicago")
+    assert all(each.id != "staying-together" for each in fitted.wants)
+    assert "staying together: the FILE already has a WANT staying-together" in fitted.not_yet
 
 
 def test_an_id_that_another_record_has_is_not_taken() -> None:
@@ -230,6 +249,8 @@ def test_the_command_prints_the_starters_in_words_and_as_json(
         " and 8 h is fine, a like for Jo\n"
     ) in printed
     assert "Not yet:\n  getting back: no FACT says where Jo starts from\n" in printed
+    # Jo is alone on this TRIP: staying together asks nothing.
+    assert "staying together" not in printed
     assert main(["starters", str(path), "--time-zone", "America/Chicago", "--json"]) == 0
     assert json.loads(capsys.readouterr().out) == as_json(fit(read(path), "America/Chicago"))
     # The command never changes the FILE.

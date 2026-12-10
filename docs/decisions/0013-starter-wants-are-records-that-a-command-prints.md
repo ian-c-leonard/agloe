@@ -21,7 +21,8 @@ The details of the second option:
 - **Who holds them.** Each PERSON of the FILE, since the FILE does not say who travels. The agent leaves out a PERSON who does not.
 - **How strongly.** A bed each night and each meal are likes ([decision 0012](0012-a-want-can-count-each-day.md)). Getting home is a must, as the foundation has it: a TRIP that leaves Kai in Kyoto does not work. It is one WANT for each PLACE that PERSONs start from, and it ends the TRIP there. A PERSON whom no FACT starts anywhere gets none, and the command says so.
 - **The ranking.** A bed each night ranks highest. For each PERSON who would hold it, the command prints their ranking with it first and the rest as it was. The meals and getting home are left for the PERSON to rank, so the OPTIMIZER's NOTE names them until they do.
-- **What the format cannot say.** The foundation also names rest and staying together. The format has no WANT for either yet, so the set leaves them out.
+- **Staying together.** A WANT to be together, about every OPTION, that every PERSON likes ([decision 0051](0051-people-can-want-to-do-things-together.md)). Each PERSON ranks it above what they only mildly like and below what they care about a lot, and can move it.
+- **What the format cannot say.** The foundation also names rest. The format has no WANT for it yet, so the set leaves it out.
 
 ## Decision
 
