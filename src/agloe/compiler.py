@@ -3723,12 +3723,24 @@ class _Search:
             if want.time_of_day is not None and want.musts
             for moment in want.time_of_day.dated()
         ]
+        # So do the days of a limit from below for each day.
+        spans += [
+            moment
+            for want in self.file.wants
+            if want.at_least is not None and want.at_least.stretch is not None and self._asks(want)
+            for moment in reference.days_from_below_hold(self.file, want.at_least.stretch)
+        ]
         self.zero = min([*fixed, *spans], default=0)
         room = sum(each.shortest for each in terms) + sum(each.margin or 0 for each in terms) + 1
         # OPTIONs that a PERSON is to spend at least so long in take no more than that much
         # longer than their shortest in the plan with the shortest lengths that works.
         room += sum(
             want.at_least.seconds
+            * (
+                1
+                if want.at_least.stretch is None
+                else len(self.file.days_from_below(want.at_least.stretch))
+            )
             for want in self.file.wants
             if want.musts and want.at_least is not None and want.at_least.seconds is not None
         )
@@ -5496,7 +5508,8 @@ class _Search:
         An OPTION counts where it SATISFIES that WANT in this world. An OPTION of an open pair
         counts where the solver chooses that it SATISFIES the WANT. Where OPTIONs outside the
         FILE make up what the PERSON lacks, as ``reference.found_elsewhere`` says, the limit
-        asks nothing of the plan.
+        asks nothing of the plan. A limit for each day asks it on each day: see
+        ``_keep_to_a_limit_from_below_each_day``.
         """
         model, file, world = self.model, self.file, self.world
         for want in file.wants:
@@ -5517,6 +5530,10 @@ class _Search:
                 kept = self._kept_when(want, person.id)
                 if kept is None:
                     continue
+                if at_least.stretch is not None:
+                    self._keep_to_a_limit_from_below_each_day(want, number, would, open_here, kept)
+                    meets[number].update([*would, *(index for index, _ in open_here)])
+                    continue
                 if at_least.seconds is not None:
                     self._keep_to_a_time_from_below(want, number, would, open_here, kept)
                     meets[number].update([*would, *(index for index, _ in open_here)])
@@ -5532,6 +5549,109 @@ class _Search:
                     model.add_implication(here, does)
                     met.append(here)
                 _when(model.add(sum(met) >= (at_least.times or 0)), *kept)
+
+    def _keep_to_a_limit_from_below_each_day(
+        self,
+        want: Want,
+        number: int,
+        would: list[int],
+        open_here: list[tuple[int, cp_model.IntVar]],
+        kept: list[cp_model.IntVar],
+    ) -> None:
+        """A limit from below for each day is kept for one PERSON: on each of its days, they
+        take part in so many OPTIONs that SATISFY the named WANT and start within that day's
+        stretch, or spend so long in them.
+
+        Each counts the length the solver chooses where it chooses one, the soonest it can end
+        where the world chooses, and nothing where nobody knows its end. Where the world has
+        another OPTION for the WANT and the PERSON, OPTIONs outside the FILE make up what they
+        lack on each day, so far as ``reference.found_each_day`` allows: the solver chooses
+        how much is found on each day, and those found, with the OPTIONs of the plan, keep to
+        each limit on that WANT for the whole TRIP that is a must for the PERSON.
+        """
+        model, file, world = self.model, self.file, self.world
+        at_least = want.at_least
+        assert at_least is not None and at_least.stretch is not None
+        days = file.days_from_below(at_least.stretch)
+        if not days:
+            return
+        person = file.persons[number].id
+        takes = self.takes[number]
+        counted = [(index, takes[index]) for index in would]
+        for index, does in open_here:
+            both = model.new_bool_var(f"{person} counts {index} for {want.id}")
+            model.add_bool_or([takes[index].negated(), does.negated(), both])
+            model.add_implication(both, takes[index])
+            model.add_implication(both, does)
+            counted.append((index, both))
+
+        def amount(index: int, counts: cp_model.IntVar) -> cp_model.LinearExprT | None:
+            """What an OPTION adds where ``counts`` holds: one, or the time it spends."""
+            if at_least.seconds is None:
+                return counts
+            terms, length = self.terms[index], self.length[index]
+            if terms.ends_soonest is not None:
+                return counts * terms.ends_soonest
+            if self.endless[index]:
+                return None
+            if isinstance(length, int):
+                return counts * length
+            return self._spends(index, counts)
+
+        each = at_least.seconds if at_least.seconds is not None else (at_least.times or 0)
+        on_days: dict[int, list[cp_model.LinearExprT]] = {day: [] for day in days}
+        for index, counts in counted:
+            for day, on in self._on_each_day(index, at_least.stretch).items():
+                if day not in on_days:
+                    continue
+                here = model.new_bool_var(f"{person} counts {index} on day {day} for {want.id}")
+                model.add_implication(here, counts)
+                model.add(here <= on)
+                added = amount(index, here)
+                if added is not None:
+                    on_days[day].append(added)
+        limits = [
+            limit.at_most
+            for limit in file.limits_on(at_least.of)
+            if limit.at_most is not None and person in limit.musts and not limit.at_most.each_day
+        ]
+        if (at_least.of, person) not in world.another_option:
+            for day in days:
+                _when(model.add(sum(on_days[day]) >= each), *kept)
+            return
+        if not limits:
+            return  # what is found makes up every day
+        # What is found on each day, and whether anything is: as many as the PERSON lacks
+        # there, or one that takes as long as they lack there.
+        lacks: list[cp_model.IntVar] = []
+        found: list[cp_model.IntVar] = []
+        for day in days:
+            lack = model.new_int_var(0, each, f"{person} lacks {want.id} on day {day}")
+            some = model.new_bool_var(f"{person} finds {want.id} on day {day}")
+            _when(model.add(sum([*on_days[day], lack]) >= each), *kept)
+            _when(model.add(lack == 0), some.negated())
+            lacks.append(lack)
+            found.append(some)
+        # The OPTIONs of the plan that such a limit counts, as it always counts them.
+        listed: list[tuple[int, cp_model.IntVar]] = []
+        for index, option in enumerate(file.options):
+            pair = (option.id, at_least.of)
+            if pair in world.might_satisfy:
+                listed.append((index, takes[index]))
+            elif pair in self.does:
+                both = model.new_bool_var(f"{person} lists {index} for {want.id}")
+                model.add_bool_or([takes[index].negated(), self.does[pair].negated(), both])
+                model.add_implication(both, takes[index])
+                model.add_implication(both, self.does[pair])
+                listed.append((index, both))
+        for limit in limits:
+            if limit.seconds is None:
+                more = sum(lacks) if at_least.seconds is None else sum(found)
+                mine = sum(counts for _, counts in listed)
+                _when(model.add(mine + more <= limit.most), *kept)
+            elif at_least.seconds is not None:
+                spent = [self._counts_toward(limit, index, counts) for index, counts in listed]
+                _when(model.add(sum([*spent, *lacks]) <= limit.most), *kept)
 
     def _keep_to_a_time_from_below(
         self,
@@ -5693,15 +5813,17 @@ class _Search:
         return None if keep is None else [keep]
 
     def _counted_each_day(self) -> list[int]:
-        """The OPTIONs that a limit for each day counts or might count, by position.
+        """The OPTIONs that a limit for each day, or one from below for each day, counts or
+        might count, by position.
 
         Such a limit is a must for somebody, or the model may keep it for somebody, and the
         OPTION SATISFIES the WANT that it names, or nobody knows, or the solver chooses.
         """
         named = {
-            want.at_most.of
+            limit.of
             for want in self.file.wants
-            if want.at_most is not None and want.at_most.each_day and self._asks(want)
+            for limit in (want.at_most, want.at_least)
+            if limit is not None and limit.stretch is not None and self._asks(want)
         }
         return [
             index
@@ -5731,17 +5853,16 @@ class _Search:
         ]
 
     def _day_zones(self) -> list[str]:
-        """The time zones of the limits for each day that are a must for somebody, or that
-        the model may keep for somebody, and of the WANTs about when an OPTION starts that are
-        a must for somebody."""
+        """The time zones of the limits for each day, and from below for each day, that are a
+        must for somebody, or that the model may keep for somebody, and of the WANTs about when
+        an OPTION starts that are a must for somebody."""
         return sorted(
             {
                 *(
-                    want.at_most.stretch.zone
+                    limit.stretch.zone
                     for want in self.file.wants
-                    if want.at_most is not None
-                    and want.at_most.stretch is not None
-                    and self._asks(want)
+                    for limit in (want.at_most, want.at_least)
+                    if limit is not None and limit.stretch is not None and self._asks(want)
                 ),
                 *(
                     want.time_of_day.zone
@@ -5754,9 +5875,9 @@ class _Search:
     def _clocks(self) -> tuple[tuple[str, int, int], ...]:
         """The times of day at which the stretches of time are cut: each earliest time that
         a WANT about the time of day that is a must for somebody states, the second after
-        each latest time, and where each stretch of a limit for each day starts and ends, of
-        one that is a must for somebody or that the model may keep for somebody. Each comes
-        with its time zone."""
+        each latest time, and where each stretch of a limit for each day, or from below for
+        each day, starts and ends, of one that is a must for somebody or that the model may
+        keep for somebody. Each comes with its time zone."""
         return tuple(
             sorted(
                 {
@@ -5771,12 +5892,11 @@ class _Search:
                         if seconds is not None
                     ),
                     *(
-                        (stretch.zone, seconds, 0)
+                        (limit.stretch.zone, seconds, 0)
                         for want in self.file.wants
-                        if want.at_most is not None
-                        and (stretch := want.at_most.stretch) is not None
-                        and self._asks(want)
-                        for seconds in (stretch.starts, stretch.ends)
+                        for limit in (want.at_most, want.at_least)
+                        if limit is not None and limit.stretch is not None and self._asks(want)
+                        for seconds in (limit.stretch.starts, limit.stretch.ends)
                     ),
                 }
             )
