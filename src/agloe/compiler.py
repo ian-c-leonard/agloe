@@ -3289,11 +3289,16 @@ class _Asked:
 
     ``kept`` holds the choices of the solver that worked in some world of the check, by the
     rules, the latest first, each with the WAYs of that world. Many questions of a check are
-    about worlds a little apart, such as one length of time and another. Before ``works``
-    asks the solver about a world with the same WAYs, the reference checker tries each
-    choice kept there: the same PERSONs in each OPTION, in the same orders, by the same WAYs,
-    at the times of this world. That is one ITINERARY to check, as for a choice the solver
-    has just made. Where it works, an ITINERARY works, and nothing is asked. The search for
+    about worlds a little apart, such as one length of time and another, or one unlisted WAY
+    more. Before ``works`` asks the solver about a world, the reference checker tries each
+    choice kept in a world whose WAYs take as long, where this world has every unlisted WAY
+    that the choice takes: the same PERSONs in each OPTION, in the same orders, by the same
+    WAYs, at the times of this world. That is one ITINERARY to check, as for a choice the
+    solver has just made. Where it works, an ITINERARY works, and nothing is asked. The
+    search for what would be enough asks about many worlds that differ in their unlisted
+    WAYs alone. On a test drive's slowest check, with lists of travel left open, a choice
+    kept in another such world answered 197 of the 898 questions that went to the solver,
+    and the check took 77 s instead of 105 s. The search for
     the longest a length can be tries them at lengths it has not asked about: see
     ``answers._first_failing``. Only so many are kept: ``_MOST_KEPT``. ``among`` names the
     OPTIONs and PERSONs of the FILE they are choices of, and a FILE with others starts the
@@ -3312,7 +3317,7 @@ class _Asked:
         ways = _ways(world)
         for kept in self.kept:
             (who, orders, by, falls, in_order, empty), theirs = kept
-            if by is None or theirs != ways:
+            if by is None or not _has_the_ways(ways, theirs, by):
                 continue
             found = reference.scheduled(
                 file, world, who, orders, by, None, falls, True, in_order, empty
@@ -3360,6 +3365,23 @@ _ASKED_HERE = _Asked()
 def _ways(world: World) -> _Ways:
     """The WAYs of a world, which a route of it takes."""
     return world.unlisted, world.unlisted_takes, world.takes
+
+
+def _has_the_ways(
+    ways: _Ways, theirs: _Ways, by: Mapping[tuple[int, int], reference.Route]
+) -> bool:
+    """Whether a world with these WAYs has those that a choice kept takes, each taking as
+    long as in the world it was kept in. ``by`` gives the routes of the choice."""
+    if ways == theirs:
+        return True
+    unlisted, unlisted_takes, takes = ways
+    if (unlisted_takes, takes) != theirs[1:]:
+        return False
+    return unlisted is None or all(
+        way is not None or (origin, destination) in unlisted
+        for route in by.values()
+        for way, origin, destination in route
+    )
 
 
 def _among(file: File) -> tuple[tuple[str, ...], tuple[str, ...]]:

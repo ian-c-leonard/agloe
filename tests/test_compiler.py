@@ -390,6 +390,25 @@ def test_a_choice_that_worked_is_tried_again_by_its_own_ways(
     assert all(by is not None for by in tried)
 
 
+def test_a_choice_that_worked_is_tried_again_where_more_ways_are_open() -> None:
+    """Sam starts at home and is LOCKed into a talk in the hall, and the FILE lists no WAY.
+    Where an unlisted WAY goes from home to the hall, the solver finds a plan by it, and the
+    check keeps the plan. A world with that WAY and one back as well has every WAY that the
+    plan takes, each taking as long, so the plan is tried again there and works: the solver
+    is not asked. A world with the WAY back alone lacks the one that the plan takes, so the
+    plan is not tried there, and the solver finds that nothing works."""
+    facts = [starts_at("talk", 12), lasts("talk", "PT1H"), cutoff("talk", "PT0M")]
+    facts.append(starts_from("sam", "home"))
+    file = trip(["sam"], ["home", "hall"], [stays("talk", "hall")], facts, [lock("talk", "sam")])
+    there = Unknown("other ways", origin="home", destination="hall")
+    back = Unknown("other ways", origin="hall", destination="home")
+    asked = compiler._Asked()  # pyright: ignore[reportPrivateUsage]
+    assert compiler.works(file, reference.as_well_as(file, [there]), asked)
+    assert asked.works_again(file, reference.as_well_as(file, [there, back]))
+    assert not asked.works_again(file, reference.as_well_as(file, [back]))
+    assert not compiler.works(file, reference.as_well_as(file, [back]), asked)
+
+
 def test_the_compiler_and_the_reference_checker_agree_on_random_trips() -> None:
     """The same Report for every TRIP: the answer, the ITINERARY shown and the evidence."""
     rng = Random(404)
