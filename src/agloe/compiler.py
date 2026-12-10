@@ -1708,6 +1708,9 @@ class _Ranking:
             model.add(each <= steps - steps * unknown)
             saved[want.id] = each
         got: dict[tuple[int, str], cp_model.LinearExprT] = {}
+        # The most that a plan whose lengths are not known yet could deliver of each WANT for
+        # more time, as ``_got_as_planned`` bounds it.
+        reach: dict[tuple[int, str], cp_model.LinearExprT] = {}
         counting = {
             want.id: want.counts
             for want in self.file.wants
@@ -1728,9 +1731,20 @@ class _Ranking:
                 continue
             counts = counting.get(want)
             if counts is not None:
+                supposing = at_ten.get(counts.of, ())
                 got[number, want] = self._counted(
-                    search, number, want, counts, at_ten.get(counts.of, ()), at_nothing
+                    search, number, want, counts, supposing, at_nothing
                 )
+                if (
+                    search.measuring is not None
+                    and want in self.length_read
+                    and counts.more
+                    and counts.time
+                    and len(counts.sides) == 1
+                ):
+                    reach[number, want] = self._counted(
+                        search, number, want, counts, supposing, at_nothing, free=True
+                    )
                 continue
             keep = search.keep.get((want, self.holders[number].person))
             if keep is not None:
@@ -1784,7 +1798,7 @@ class _Ranking:
                 summed.append(degree)
             got[number, want] = sum(summed)
         if search.measuring is not None:
-            self._got_as_planned(search, got, supposed, chosen)
+            self._got_as_planned(search, got, supposed, chosen, reach)
         return got
 
     def _got_as_planned(
@@ -1793,13 +1807,17 @@ class _Ranking:
         got: dict[tuple[int, str], cp_model.LinearExprT],
         supposed: Sequence[tuple[str, str, int]],
         chosen: Sequence[cp_model.IntVar],
+        reach: Mapping[tuple[int, str], cp_model.LinearExprT],
     ) -> None:
         """What a plan of the model delivers of each WANT that reads how long an OPTION takes,
         where the plan counts such a length, as ``_set_lengths`` says: what a plan whose
         lengths are known delivers, as ``_steps_of`` gives it, with the FACT that it supposes,
         and for a choice whose plans are not known yet, as much as the model makes it. A WANT
         for less time, or that an OPTION is over earlier, then delivers no more than at the
-        shortest values, as the model counts it where the plan counts no such length."""
+        shortest values, as the model counts it where the plan counts no such length. A WANT
+        for more time delivers no more than at the lengths that the model gives such a choice,
+        as ``reach`` has it: each plan of the choice takes lengths with which some ITINERARY
+        works, and the model can give it those."""
         model, measuring, unmeasured = search.model, search.measuring, search.unmeasured
         if measuring is None or unmeasured is None:
             raise AssertionError("the model says nothing of lengths")
@@ -1823,6 +1841,8 @@ class _Ranking:
                 # a plan delivers nothing of it, and on another one day's steps at most.
                 days = self._days_counted(search, number, want, counts)
                 _when(model.add(each <= self.count_steps[want] * sum(days)), unmeasured)
+            if (number, want) in reach:
+                _when(model.add(each <= reach[number, want]), unmeasured)
             for plan, choice in search.planned:
                 if not supposed:
                     _when(model.add(each == self._steps_of(plan)[number, want]), choice)
@@ -1934,6 +1954,7 @@ class _Ranking:
         counts: Counts,
         at_ten: Sequence[tuple[int, cp_model.IntVar]],
         at_nothing: Mapping[tuple[int, str], cp_model.IntVar],
+        free: bool = False,
     ) -> cp_model.LinearExprT:
         """What a plan of the model delivers of a WANT that counts to the PERSON at ``number``,
         in steps, as ``_counted_side`` gives it: of one near a count, the fewer of its two
@@ -1959,11 +1980,13 @@ class _Ranking:
                     if days.on[self.file.options[index].id] == day
                 ]
                 summed.append(
-                    self._counted_side(search, number, want, counts, today, at_nothing, counting)
+                    self._counted_side(
+                        search, number, want, counts, today, at_nothing, counting, free
+                    )
                 )
             return sum(summed)
         parts = [
-            self._counted_side(search, number, want, side, at_ten, at_nothing)
+            self._counted_side(search, number, want, side, at_ten, at_nothing, free=free)
             for side in counts.sides
         ]
         if len(parts) == 1:
@@ -1981,11 +2004,17 @@ class _Ranking:
         at_ten: Sequence[tuple[int, cp_model.IntVar]],
         at_nothing: Mapping[tuple[int, str], cp_model.IntVar],
         counting: Sequence[int] | None = None,
+        free: bool = False,
     ) -> cp_model.IntVar:
         """What a plan of the model delivers of a WANT that counts in one direction, or of one
         side of a WANT that counts near a count, to the PERSON at ``number``, in steps: one for
         each OPTION it counts beyond what is too few or too many, up to what is fine. With
         ``counting``, of the OPTIONs it counts on one day only, by position.
+
+        With ``free``, a WANT for more time counts each OPTION whose length the solver chooses
+        at the length that the model gives it, in steps of a second, and not at its shortest
+        value: the most that a plan whose lengths are not known yet could deliver, as
+        ``_got_as_planned`` bounds it.
 
         ``at_ten`` holds the supposed FACTs at 10 about the WANT that it names, each with
         whether the plan counts what it delivers with it, and ``at_nothing`` those at 0, as in
@@ -2002,7 +2031,7 @@ class _Ranking:
             counting = self.counting[number, want, bool(counts.more)]
         # Each OPTION that it counts where the PERSON takes part, by what it adds to the count:
         # one, or how many steps of time it takes, or None where nobody knows how long.
-        terms: list[tuple[int | None, cp_model.IntVar]] = []
+        terms: list[tuple[int, int | None, cp_model.IntVar]] = []
         supposing: list[tuple[int, cp_model.IntVar, bool]] = [
             (index, choice, False)
             for index in counting
@@ -2013,7 +2042,7 @@ class _Ranking:
         supposed = {index for index, _, _ in supposing}
         for index in counting:
             if (number, index) not in search.left_out and index not in supposed:
-                terms.append((_weight(self.file, counts, index, step), takes[number][index]))
+                terms.append((index, _weight(self.file, counts, index, step), takes[number][index]))
         for index, choice, with_it in supposing:
             if (number, index) in search.left_out:
                 continue
@@ -2024,14 +2053,24 @@ class _Ranking:
             both = model.new_bool_var(f"{number} counts {index} for {want} as supposed")
             _when(model.add_bool_and([there, holds]), both)
             _when(model.add_bool_or([there.negated(), fails]), both.negated())
-            terms.append((_weight(self.file, counts, index, step), both))
-        count = sum(weight * there for weight, there in terms if weight is not None)
+            terms.append((index, _weight(self.file, counts, index, step), both))
+        if free and not (counts.more and counts.time and step == 1):
+            raise AssertionError("only a WANT for more time counts lengths the model gives")
+        count: cp_model.LinearExprT = 0
+        most = too
+        for index, weight, there in terms:
+            length = search.length[index]
+            if free and not isinstance(length, int):
+                count += search.time_in(index, there)
+                most += search.most_length[index]
+            elif weight is not None:
+                count += weight * there
+                most += weight
         gone = count - too if counts.more else too - count
-        most = sum(weight for weight, _ in terms if weight is not None) + too
         under = model.new_int_var(-most, steps, f"{number} counts toward {want}")
         model.add_min_equality(under, [gone, steps])
         delivered = model.new_int_var(0, steps, f"{number} gets steps of {want}")
-        unknown = [there for weight, there in terms if weight is None]
+        unknown = [there for _, weight, there in terms if weight is None]
         if not unknown:
             model.add_max_equality(delivered, [0, under])
             return delivered
@@ -2846,13 +2885,6 @@ class _Ranking:
                     _when(model.add(amount == most), choice)
                     model.add_implication(choice, unknown.negated())
                 order.append(ranks.index(tuple(length for _, length in lengths)) * choice)
-        for index, (_, setters, stretched) in self.reading.items():
-            amount = search.length[index]
-            stretch = self.model_world.terms[self.file.options[index].id].stretch
-            if stretched or not setters or isinstance(amount, int) or stretch is None:
-                continue
-            pins = [each.negated() for each in pinning.get(index, [])]
-            _when(model.add(amount == stretch[0]), *pins)
         search.length_order = sum(order)
         known = model.new_bool_var("the plans of this choice are known")
         model.add_max_equality(known, [0, *heres])
@@ -2860,6 +2892,15 @@ class _Ranking:
         _when(model.add_bool_and([measuring, known.negated()]), unmeasured)
         _when(model.add_bool_or([measuring.negated(), known]), unmeasured.negated())
         search.unmeasured = unmeasured
+        # A choice whose plans are not known yet can take any such length, as some plan of it
+        # might: see ``_got_as_planned``.
+        for index, (_, setters, stretched) in self.reading.items():
+            amount = search.length[index]
+            stretch = self.model_world.terms[self.file.options[index].id].stretch
+            if stretched or not setters or isinstance(amount, int) or stretch is None:
+                continue
+            pins = [each.negated() for each in pinning.get(index, [])]
+            _when(model.add(amount == stretch[0]), unmeasured.negated(), *pins)
         search.learn_lengths()
         self._tie_counts(search)
         return heres
@@ -6122,6 +6163,11 @@ class _Search:
         if at_most.seconds is None or isinstance(length, int):
             option = self.file.options[index].id
             return counts * at_most.counts(reference.lasts_in(self.world, option))
+        return self._spends(index, counts)
+
+    def time_in(self, index: int, counts: cp_model.IntVar) -> cp_model.IntVar:
+        """The time an OPTION, by position, whose length the solver chooses spends where
+        ``counts`` holds, as ``_spends`` gives it."""
         return self._spends(index, counts)
 
     def _spends(self, index: int, counts: cp_model.IntVar) -> cp_model.IntVar:
