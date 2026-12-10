@@ -897,6 +897,9 @@ def test_every_example_shows_its_rights_in_the_words_of_the_report(tmp_path: Pat
                         assert f"{stated}; {payment}" in words, name
                 # Where the report lists what the BOOKINGs paid, the page says the same.
                 paid = booking["says"].partition("; its payment: ")[2]
+                # The card gives the time a payment is due with its offset from UTC, and the
+                # report only where its times have more than one offset.
+                paid = re.sub(r" \(UTC[^)]*\)", "", paid)
                 if paid and "What the BOOKINGs state that they paid:" in words:
                     payments += 1
                     assert f"  {booking['id']}: {paid}" in words, name

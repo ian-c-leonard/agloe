@@ -447,6 +447,7 @@ _PAID: _Shape = {
     "budget": (str, _NONE),
     "by": (str, _NONE),
     "outside_budgets": bool,
+    "due": (str, _NONE),
 }
 _BUDGET: _Shape = {
     "id": str,
@@ -1269,7 +1270,9 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
                         # the money came from and the PERSON who paid, where it names them,
                         # and whether the money came from none of the FILE's BUDGETs. The
                         # amount and its currency are None where the FILE does not state
-                        # them. None: the BOOKING states no payment.
+                        # them. ``due`` is when a payment that is still to pay is due, in the
+                        # words of a report, and None where it is paid already. None: the
+                        # BOOKING states no payment.
                         "paid": None
                         if booking.paid is None
                         else [
@@ -1282,6 +1285,7 @@ def _rights(file: File, names: Mapping[str, str]) -> list[Trip]:
                                 "budget": part.budget,
                                 "by": part.by,
                                 "outside_budgets": part.outside,
+                                "due": reports.payment_due(file, clock, booking, part),
                             }
                             for part in booking.paid
                         ],

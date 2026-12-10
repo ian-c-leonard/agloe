@@ -47,6 +47,7 @@
       {
         "currency": "USD",
         "paid": "0",
+        "to_pay": "0",
         "to_buy": "25.00",
         "to_buy_at_most_if_needed": "0"
       }

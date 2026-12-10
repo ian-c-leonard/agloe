@@ -20,7 +20,8 @@
       "currency": "USD",
       "budget": "trip-money",
       "by": "alex",
-      "outside_budgets": false
+      "outside_budgets": false,
+      "due": null
     },
     {
       "booking": "jo-talk-ticket",
@@ -28,7 +29,8 @@
       "currency": "USD",
       "budget": "trip-money",
       "by": "jo",
-      "outside_budgets": false
+      "outside_budgets": false,
+      "due": null
     }
   ],
   "not_stated": [],

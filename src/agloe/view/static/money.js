@@ -12,14 +12,17 @@ export function amountOf(money) {
 /**
  * One payment of a BOOKING, as the report writes it: the amount, then who paid and the BUDGET
  * that the money came from, where the BOOKING names them. A payment of nothing says "nothing",
- * and one whose amount the FILE does not state says so. A payment from none of the FILE's
- * BUDGETs says that too. `person` and `budget` give the name to show for an id. Leave
- * `budget` out where the words stand under their BUDGET.
+ * and one whose amount the FILE does not state says so. A payment that is still to pay says
+ * so, with when it is due, as the view sends it in words, and who pays it. A payment from
+ * none of the FILE's BUDGETs says that too. `person` and `budget` give the name to show for
+ * an id. Leave `budget` out where the words stand under their BUDGET.
  */
 export function paidOf(paid, person, budget = null) {
   const amount = paid.amount === null ? "an amount that the FILE does not state" : Number(paid.amount) === 0 ? "nothing" : amountOf(paid);
   const parts = [amount];
-  if (paid.by !== null) parts.push(`paid by ${person(paid.by)}`);
+  const due = paid.due ?? null;
+  if (due !== null) parts.push(`still to pay ${due}`);
+  if (paid.by !== null) parts.push(`${due === null ? "paid " : ""}by ${person(paid.by)}`);
   if (paid.budget !== null && budget !== null) parts.push(`from ${budget(paid.budget)}`);
   if (paid.outside_budgets) parts.push("from none of the FILE's BUDGETs");
   return parts.join(", ");

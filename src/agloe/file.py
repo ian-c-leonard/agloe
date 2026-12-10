@@ -1168,12 +1168,23 @@ class Payment:
     knows. ``outside`` says that the money came from none of the FILE's BUDGETs: then it has
     no ``budget``, and ``money`` can be None, where the FILE does not state the amount. Any
     other payment states its amount.
+
+    A payment that is still to pay states when it is due: ``due`` is that moment, and
+    ``due_counted`` how the FILE counts it from another moment, where it does. ``due`` is None
+    where nobody knows that moment yet. It counts as every payment does.
     """
 
     money: Money | None
     budget: str | None = None
     by: str | None = None
     outside: bool = False
+    due: int | None = None
+    due_counted: Counted | None = None
+
+    @property
+    def still_to_pay(self) -> bool:
+        """Whether the FILE says that this payment is still to pay, and when it is due."""
+        return self.due is not None or self.due_counted is not None
 
     @property
     def unknown_source(self) -> bool:
@@ -4100,6 +4111,18 @@ def _with_counted_times(
                     problems.append(f"{where}/{at}: it does not start after the term before it")
                 terms.append(term)
             lists[kind] = tuple(terms)
+        if isinstance(fact, Booking) and fact.paid is not None:
+            where = records_at.get(fact.id, "")
+            paid = tuple(
+                replace(
+                    part,
+                    due=worked_out(
+                        part.due, part.due_counted, fact, f"{where}/booking/paid/{at}/due"
+                    ),
+                )
+                for at, part in enumerate(fact.paid)
+            )
+            fact = replace(fact, paid=paid)
         found.append(
             replace(fact, cancelling=lists["cancelling"], changing=lists["changing"]).moving(
                 lengths
@@ -5100,8 +5123,15 @@ def load(document: object) -> File:
                     if payer is not None:
                         known(where, payer, "PERSON", person_ids)
                     outside = receipt.get("outside_budgets", False)
-                    parts.append(Payment(money, source, payer, outside))
+                    due, due_counted = None, None
+                    if "due" in receipt and isinstance(receipt["due"], str):
+                        due = when(f"{where}/booking/paid/{len(parts)}/due", receipt["due"])
+                    elif "due" in receipt:
+                        there = f"{where}/booking/paid/{len(parts)}/due"
+                        due_counted = counted_stated(there, receipt["due"])
+                    parts.append(Payment(money, source, payer, outside, due, due_counted))
                 paid = tuple(parts)
+            records_at[fact["id"]] = where
             facts.append(
                 Booking(
                     fact["id"],

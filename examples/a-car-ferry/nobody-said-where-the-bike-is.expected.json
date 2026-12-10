@@ -252,7 +252,8 @@
         "currency": "USD",
         "budget": "trip-money",
         "by": null,
-        "outside_budgets": false
+        "outside_budgets": false,
+        "due": null
       },
       {
         "booking": "afternoon-ticket",
@@ -260,7 +261,8 @@
         "currency": "USD",
         "budget": "trip-money",
         "by": null,
-        "outside_budgets": false
+        "outside_budgets": false,
+        "due": null
       }
     ],
     "not_stated": [],
@@ -268,6 +270,7 @@
       {
         "currency": "USD",
         "paid": "38.00",
+        "to_pay": "0",
         "to_buy": "90.00",
         "to_buy_at_most_if_needed": "10.00"
       }
@@ -280,6 +283,7 @@
       "currency": "USD",
       "limit": "140.00",
       "paid": "38.00",
+      "to_pay": "0.00",
       "might_be_paid": [],
       "asked": [],
       "to_buy": "90.00",

@@ -35,6 +35,7 @@
           "currency": "USD",
           "limit": "50.00",
           "paid": "0.00",
+          "to_pay": "0.00",
           "might_be_paid": [
             {
               "booking": "alex-skydeck-ticket",

@@ -1,0 +1,49 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" }
+  ],
+  "places": [
+    { "id": "river-north", "name": "River North" },
+    { "id": "hotel", "name": "the hotel" },
+    { "id": "willis-tower", "name": "Willis Tower" }
+  ],
+  "options": [
+    { "id": "dinner", "name": "Dinner", "place": "river-north" },
+    { "id": "night", "name": "Night at the hotel", "place": "hotel" },
+    { "id": "breakfast", "name": "Breakfast", "place": "hotel" },
+    { "id": "skydeck", "name": "Skydeck visit", "place": "willis-tower" }
+  ],
+  "ways": [
+    { "id": "walk-to-hotel", "name": "the walk between River North and the hotel", "between": ["river-north", "hotel"] },
+    { "id": "walk-to-tower", "name": "the walk between the hotel and Willis Tower", "between": ["hotel", "willis-tower"] }
+  ],
+  "wants": [],
+  "facts": [
+    { "id": "dinner-time", "option": "dinner", "starts_at": "2027-05-14T19:00:00-05:00[America/Chicago]", "at": "2027-05-02T09:00:00-05:00[America/Chicago]" },
+    { "id": "dinner-length", "option": "dinner", "duration": "PT1H30M", "at": "2027-05-02T09:01:00-05:00[America/Chicago]" },
+    { "id": "dinner-is-walk-up", "option": "dinner", "needs_right": false, "at": "2027-05-02T09:02:00-05:00[America/Chicago]" },
+    { "id": "night-time", "option": "night", "starts_at": "2027-05-14T23:30:00-05:00[America/Chicago]", "at": "2027-05-02T09:03:00-05:00[America/Chicago]" },
+    { "id": "night-length", "option": "night", "duration": "PT8H", "at": "2027-05-02T09:04:00-05:00[America/Chicago]" },
+    { "id": "night-arrival", "option": "night", "arrive_before_start": "PT0S", "at": "2027-05-02T09:05:00-05:00[America/Chicago]" },
+    { "id": "night-needs-a-room", "option": "night", "needs_right": true, "at": "2027-05-02T09:06:00-05:00[America/Chicago]" },
+    { "id": "room", "booking": { "options": ["night"], "covers": ["alex"], "paid": [{ "amount": "189.00", "currency": "USD", "by": "alex", "due": { "length": "PT0S", "after": "start", "of": "night" } }], "cancelling": [{ "costs": [{ "amount": "0.00", "currency": "USD" }] }, { "from": "2027-05-12T18:00:00-05:00[America/Chicago]", "costs": [{ "amount": "189.00", "currency": "USD" }] }] }, "at": "2027-05-02T09:07:00-05:00[America/Chicago]" },
+    { "id": "breakfast-time", "option": "breakfast", "starts_at": "2027-05-15T08:00:00-05:00[America/Chicago]", "at": "2027-05-02T09:08:00-05:00[America/Chicago]" },
+    { "id": "breakfast-length", "option": "breakfast", "duration": "PT45M", "at": "2027-05-02T09:09:00-05:00[America/Chicago]" },
+    { "id": "breakfast-arrival", "option": "breakfast", "arrive_before_start": "PT0S", "at": "2027-05-02T09:10:00-05:00[America/Chicago]" },
+    { "id": "breakfast-is-walk-up", "option": "breakfast", "needs_right": false, "at": "2027-05-02T09:11:00-05:00[America/Chicago]" },
+    { "id": "skydeck-time", "option": "skydeck", "starts_at": "2027-05-15T10:00:00-05:00[America/Chicago]", "at": "2027-05-02T09:12:00-05:00[America/Chicago]" },
+    { "id": "skydeck-length", "option": "skydeck", "duration": "PT1H30M", "at": "2027-05-02T09:13:00-05:00[America/Chicago]" },
+    { "id": "skydeck-arrival", "option": "skydeck", "arrive_before_start": "PT0S", "at": "2027-05-02T09:14:00-05:00[America/Chicago]" },
+    { "id": "skydeck-needs-a-ticket", "option": "skydeck", "needs_right": true, "at": "2027-05-02T09:15:00-05:00[America/Chicago]" },
+    { "id": "skydeck-ticket", "booking": { "options": ["skydeck"], "covers": ["alex"], "paid": [{ "amount": "32.00", "currency": "USD", "by": "alex" }], "cancelling": [{ "costs": [{ "amount": "32.00", "currency": "USD" }] }] }, "at": "2027-05-02T09:16:00-05:00[America/Chicago]" },
+    { "id": "walk-to-hotel-length", "way": "walk-to-hotel", "duration": "PT25M", "at": "2027-05-02T09:17:00-05:00[America/Chicago]" },
+    { "id": "walk-to-tower-length", "way": "walk-to-tower", "duration": "PT15M", "at": "2027-05-02T09:18:00-05:00[America/Chicago]" },
+    { "id": "today", "now": "2027-05-10T09:00:00-05:00[America/Chicago]", "at": "2027-05-10T09:00:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-dinner", "lock": "dinner", "persons": ["alex"], "by": "alex", "at": "2027-05-03T09:05:00-05:00[America/Chicago]" },
+    { "id": "lock-night", "lock": "night", "persons": ["alex"], "by": "alex", "at": "2027-05-03T09:10:00-05:00[America/Chicago]" },
+    { "id": "lock-breakfast", "lock": "breakfast", "persons": ["alex"], "by": "alex", "at": "2027-05-03T09:15:00-05:00[America/Chicago]" },
+    { "id": "lock-skydeck", "lock": "skydeck", "persons": ["alex"], "by": "alex", "at": "2027-05-03T09:20:00-05:00[America/Chicago]" }
+  ]
+}

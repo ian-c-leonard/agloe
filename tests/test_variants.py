@@ -385,7 +385,13 @@ def test_each_variant_has_the_money_of_its_plan_and_its_whole_report() -> None:
         {"person": "sam", "joins": ["boat"], "leaves": []},
     ]
     assert shown["first"]["money"] == [
-        {"currency": "USD", "paid": "0", "to_buy": "50.00", "to_buy_at_most_if_needed": "0"}
+        {
+            "currency": "USD",
+            "paid": "0",
+            "to_pay": "0",
+            "to_buy": "50.00",
+            "to_buy_at_most_if_needed": "0",
+        }
     ]
     # Anything about the VARIANT is in the COMPILER's whole report on it, with the plan that
     # comes first for it.

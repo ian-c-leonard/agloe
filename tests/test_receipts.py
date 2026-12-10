@@ -247,11 +247,16 @@ def test_a_report_adds_up_what_is_paid_and_what_is_still_to_buy() -> None:
         " OPTIONs need a right (talk-offer)",
         "  EUR: 5 paid",
     ]
-    dollars = {"paid": "32.00", "to_buy": "64.00", "to_buy_at_most_if_needed": "8.50"}
-    euros = {"paid": "5", "to_buy": "0", "to_buy_at_most_if_needed": "0"}
+    dollars = {
+        "paid": "32.00",
+        "to_pay": "0",
+        "to_buy": "64.00",
+        "to_buy_at_most_if_needed": "8.50",
+    }
+    euros = {"paid": "5", "to_pay": "0", "to_buy": "0", "to_buy_at_most_if_needed": "0"}
     first = {"booking": "tour-booking", "amount": "32.00", "currency": "USD"}
     second = {"booking": "jo-talk", "amount": "5", "currency": "EUR", "budget": None, "by": None}
-    alone = {"outside_budgets": False}
+    alone = {"outside_budgets": False, "due": None}
     assert report.as_json(file, found)["money"] == {
         "paid": [{**first, "budget": "trip-money", "by": "alex", **alone}, {**second, **alone}],
         "not_stated": ["sam-talk"],
@@ -273,7 +278,13 @@ def test_what_is_bought_only_if_needed_is_the_most_it_can_come_to() -> None:
     money = report.as_json(file, checked(file))["money"]
     assert isinstance(money, dict)
     assert money["totals"] == [
-        {"currency": "USD", "paid": "0", "to_buy": "0", "to_buy_at_most_if_needed": "3"}
+        {
+            "currency": "USD",
+            "paid": "0",
+            "to_pay": "0",
+            "to_buy": "0",
+            "to_buy_at_most_if_needed": "3",
+        }
     ]
 
 
@@ -318,6 +329,7 @@ def test_the_sums_do_not_depend_on_the_decimal_settings_of_the_caller() -> None:
                 {
                     "currency": "USD",
                     "paid": "0",
+                    "to_pay": "0",
                     "to_buy": "1999999999999.9998",
                     "to_buy_at_most_if_needed": "0",
                 }
@@ -338,7 +350,7 @@ def test_a_payment_of_nothing_is_stated_and_enters_no_sum() -> None:
     ]
     nothing = {"booking": "tour-booking", "amount": "0", "currency": "USD"}
     assert report.as_json(file, found)["money"] == {
-        "paid": [{**nothing, "budget": None, "by": None, "outside_budgets": False}],
+        "paid": [{**nothing, "budget": None, "by": None, "outside_budgets": False, "due": None}],
         "not_stated": ["talks"],
         "totals": [],
     }
@@ -372,6 +384,7 @@ def test_a_report_says_where_a_payment_came_from_none_of_the_budgets() -> None:
             "budget": None,
             "by": "alex",
             "outside_budgets": True,
+            "due": None,
         },
         {
             "booking": "jo-talk",
@@ -380,6 +393,7 @@ def test_a_report_says_where_a_payment_came_from_none_of_the_budgets() -> None:
             "budget": None,
             "by": None,
             "outside_budgets": True,
+            "due": None,
         },
     ]
     assert money["not_stated"] == []
@@ -442,6 +456,7 @@ def test_a_report_gives_each_part_of_a_payment_in_the_order_of_the_file() -> Non
             "budget": "sams",
             "by": "sam",
             "outside_budgets": False,
+            "due": None,
         },
         {
             "booking": "tour-booking",
@@ -450,6 +465,7 @@ def test_a_report_gives_each_part_of_a_payment_in_the_order_of_the_file() -> Non
             "budget": None,
             "by": None,
             "outside_budgets": False,
+            "due": None,
         },
         {
             "booking": "talks",
@@ -458,6 +474,7 @@ def test_a_report_gives_each_part_of_a_payment_in_the_order_of_the_file() -> Non
             "budget": "trip-money",
             "by": None,
             "outside_budgets": False,
+            "due": None,
         },
     ]
 
