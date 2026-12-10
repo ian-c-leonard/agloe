@@ -2,6 +2,7 @@
 
 import io
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -1004,12 +1005,41 @@ def test_with_json_a_file_that_breaks_the_format_is_refused_as_json(
 
 
 def test_the_command_prints_the_schema(capsys: pytest.CaptureFixture[str]) -> None:
-    """An agent can learn the format from the command: it prints the schema as it is shipped."""
+    """An agent can learn the format from the command: it prints the schema as it is shipped,
+    on one line, as it prints all JSON for a program."""
     assert main(["schema"]) == 0
     printed = capsys.readouterr().out
     shipped = Path(__file__).parent.parent / "src" / "agloe" / "schema" / "file.schema.json"
-    assert printed == shipped.read_text(encoding="utf-8")
+    assert printed.endswith("\n")
+    assert len(printed.splitlines()) == 1
+    assert json.loads(printed) == json.loads(shipped.read_text(encoding="utf-8"))
     assert json.loads(printed)["title"] == "File"
+
+
+def test_a_person_at_a_terminal_gets_the_schema_as_it_is_shipped(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    assert main(["schema"]) == 0
+    shipped = Path(__file__).parent.parent / "src" / "agloe" / "schema" / "file.schema.json"
+    assert capsys.readouterr().out == shipped.read_text(encoding="utf-8")
+
+
+def test_json_is_laid_out_for_a_person_and_on_one_line_for_a_program(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same JSON, in fewer characters where another program reads it, such as an agent."""
+    path = EXAMPLES / "a-day" / "works.json"
+    assert main(["check", str(path), "--json"]) == 0
+    for_a_program = capsys.readouterr().out
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    assert main(["check", str(path), "--json"]) == 0
+    for_a_person = capsys.readouterr().out
+    assert json.loads(for_a_program) == json.loads(for_a_person)
+    assert len(for_a_program.splitlines()) == 1
+    assert for_a_program.startswith('{"answer":"')
+    assert for_a_person.startswith('{\n  "answer": ')
+    assert len(for_a_program) < len(for_a_person)
 
 
 def test_the_schema_shows_a_small_file_that_works() -> None:
