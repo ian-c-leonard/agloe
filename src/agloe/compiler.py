@@ -1136,10 +1136,13 @@ class _Ranking:
             least = self._least_shortfall(left_out)
             if least is None:
                 return None
-            while (plan := self._first_within(least, left_out)) is not None:
-                if not self._needless(plan):
-                    return plan, least
-                left_out.append(plan)
+            needless: list[optimizer.Plan] = []
+            plan = self._first_within(least, left_out, needless)
+            if plan is not None:
+                return plan, least
+            if not needless:
+                raise AssertionError("no plan comes to the least worst shortfall")
+            left_out += needless
 
     def raising_the_lowest(self, first: optimizer.Plan) -> list[tuple[optimizer.Plan, Fraction]]:
         """The plans that raise the lowest SCORE, from the plan shown first, ``first``, as
@@ -1339,10 +1342,15 @@ class _Ranking:
         self.shortfalls[plan] = (to_the_millionth(most), rival)
         return self.shortfalls[plan]
 
-    def _needless(self, plan: optimizer.Plan) -> bool:
+    def _needless(self, plan: optimizer.Plan, near: Sequence[optimizer.Plan] = ()) -> bool:
         """Whether a plan that works holds something needless, as ``optimizer.needless`` says,
         or could keep one more like or dislike of a WANT about the whole ITINERARY, or spend
-        less in the scope of a WANT to spend less."""
+        less in the scope of a WANT to spend less.
+
+        ``near`` are plans that work. Where one of them has one PERSON or one OPTION fewer
+        than this plan, that smaller plan is tried first: a plan found next to one set aside
+        is most often that plan with one more bed or seat, and what that plan keeps and
+        spends is known. The answer is the same in any order."""
         who, keeps, spends, starts, _ = plan
         # A plan that counts how long an OPTION takes is one of those learned, which keep and
         # spend as the plans that hold nothing needless do.
@@ -1366,7 +1374,12 @@ class _Ranking:
         # smaller plan keeps the starts that it still sets, as ``optimizer._AtTheirStarts``
         # says.
         nothing = tuple(0 for _ in self.file.spending)
-        for less in optimizer.smaller(who):
+        smaller = optimizer.smaller(who)
+        ahead = {each[0] for each in near} & set(smaller)
+        for less in [
+            *(each for each in smaller if each in ahead),
+            *(each for each in smaller if each not in ahead),
+        ]:
             if optimizer.counts_worse(self.file, less, who):
                 continue
             options = set(optimizer.to_set(self.file, less))
@@ -2762,13 +2775,19 @@ class _Ranking:
         return ahead
 
     def _first_within(
-        self, least: Fraction, left_out: list[optimizer.Plan]
+        self, least: Fraction, left_out: list[optimizer.Plan], needless: list[optimizer.Plan]
     ) -> optimizer.Plan | None:
-        """Of the plans whose worst shortfall comes to ``least``, the one with the highest
-        total under the middle weights, to the millionth, and of those the first in plan
-        order. None where there is none.
+        """Of the plans whose worst shortfall comes to ``least`` and that hold nothing
+        needless, the one with the highest total under the middle weights, to the millionth,
+        and of those the first in plan order. None where there is none.
 
-        It is not left out.
+        It is not left out. Each plan found on the way that holds something needless goes
+        into ``needless``, and the model is asked again without it. A plan that holds
+        something needless never comes into the ranking, so this is the same plan as the
+        first of all those plans that is not needless. It is found sooner: the plan order of
+        such a plan is never settled. Where many plans with the same total each hold the plan
+        shown first and one more bed or seat that adds nothing, each is set aside with one
+        question to the model, and not with the questions that put plans in plan order.
 
         The plans whose worst shortfall is known to come to ``least`` count as checked before
         the model is asked anything, as ``_highest`` has them. One of them is the plan that
@@ -2788,16 +2807,24 @@ class _Ranking:
             return search, sum(middle.values())
 
         def comes_to_least(plan: optimizer.Plan) -> bool:
+            # Whether it holds something needless is asked first: next to a plan set aside,
+            # that is the cheaper question, and such a plan is set aside whatever its worst
+            # shortfall.
+            if self._needless(plan, [*left_out, *needless]):
+                needless.append(plan)
+                return False
             behind, rival = self._shortfall(plan)
             if behind > least:
                 self._keep_rival(rival)
             return behind == least
 
-        known = [
-            plan
-            for plan, (behind, _) in self.shortfalls.items()
-            if behind == least and plan not in left_out and self._in_the_model(plan)
-        ]
+        known: list[optimizer.Plan] = []
+        for plan, (behind, _) in self.shortfalls.items():
+            if behind == least and plan not in left_out and self._in_the_model(plan):
+                if self._needless(plan, [*left_out, *needless]):
+                    needless.append(plan)
+                else:
+                    known.append(plan)
         return self._highest_first(build, comes_to_least, known)
 
     def _in_the_model(self, plan: optimizer.Plan) -> bool:
