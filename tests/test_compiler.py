@@ -8,6 +8,7 @@ from random import Random
 from typing import Any
 
 import pytest
+from ortools.sat.python import cp_model
 
 from agloe import answers, compiler, reference
 from agloe.answers import Answer, Missing
@@ -185,6 +186,26 @@ def test_a_fault_in_the_model_is_not_taken_for_a_trip_that_is_too_big() -> None:
     start.domain.clear()
     with pytest.raises(AssertionError, match="the solver refused the model: var #0 has no domain"):
         search.any()
+
+
+def test_a_question_holds_its_choices_only_while_it_is_asked() -> None:
+    """A choice held for one question is fixed while it is asked and let go after, and a
+    choice held both ways, or at a value that the model rules out, leaves nothing that
+    works."""
+    file = trip(["sam"], ["a"], [stays("visit", "a")], [any_time("visit")], [])
+    search = compiler._Search(file, worst_case(file))  # pyright: ignore[reportPrivateUsage]
+    here = search.model.new_bool_var("here")
+    model: Any = search.model.proto  # pyright: ignore[reportUnknownMemberType]
+    holding = search._solve_holding  # pyright: ignore[reportPrivateUsage]
+    solver, status = holding([here.negated()])
+    assert status in (cp_model.OPTIMAL, cp_model.FEASIBLE)
+    assert not solver.boolean_value(here)
+    assert list(model.variables[here.index].domain) == [0, 1]
+    assert holding([here, here.negated()])[1] == cp_model.INFEASIBLE
+    assert list(model.variables[here.index].domain) == [0, 1]
+    never = search.model.new_int_var(0, 0, "never")
+    assert holding([never])[1] == cp_model.INFEASIBLE
+    assert list(model.variables[never.index].domain) == [0, 0]
 
 
 def test_a_path_leaves_out_an_order_in_which_an_option_starts_before_the_one_before_ends() -> None:
