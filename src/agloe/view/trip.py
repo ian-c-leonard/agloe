@@ -277,6 +277,7 @@ _WANT: _Shape = {
     "starts": (dict, _NONE),
     "ends": (dict, _NONE),
     "shares_with": list,
+    "together": (dict, _NONE),
     "spends": (dict, _NONE),
     "more": (dict, _NONE),
     "fewer": (dict, _NONE),
@@ -362,6 +363,9 @@ _NEAR: _Shape = {
 # What a limit from below asks: how many times at least, or how long in all, in seconds, with
 # None for the other, and the id of the WANT that it counts, on the whole TRIP or on each day
 # of the TRIP's stretch.
+# What a WANT to be together asks: the ids of the PERSONs whom it names, and the id of the
+# WANT whose OPTIONs it is about, or None for every OPTION.
+_TOGETHER: _Shape = {"with": list, "of": (str, _NONE)}
 _LIMIT_FROM_BELOW: _Shape = {
     "times": (int, _NONE),
     "duration": (int, _NONE),
@@ -983,7 +987,10 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     starts asks, where it is one: the id of the WANT whose OPTIONs it counts, its time zone, and its
     earliest and latest times of day as the FILE writes them, where it states them. ``ends`` is what
     a WANT about when an OPTION is over asks: the same, with the one time of day that it states.
-    ``shares_with`` holds the PERSONs whom a WANT to share names, in the FILE's order. ``spends`` is
+    ``shares_with`` holds the PERSONs whom a WANT to share names, in the FILE's order.
+    ``together`` is what a WANT to be together asks, where it is one: the PERSONs whom it names,
+    in the FILE's order, and the id of the WANT whose OPTIONs it is about, or None for every
+    OPTION. ``spends`` is
     what a WANT to spend less asks, where it is one: its currency, the WANT whose OPTIONs it counts
     the purchases of, where it names one, and what is fine to spend and what is too much, each as
     the report writes an amount. ``more`` and ``fewer`` are what a WANT that counts asks, as the
@@ -1035,6 +1042,12 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 "starts": None if timing is None or timing.ends else _starts(timing),
                 "ends": None if timing is None or not timing.ends else _starts(timing),
                 "shares_with": [each.id for each in file.persons if each.id in want.shares_with],
+                "together": None
+                if want.together is None
+                else {
+                    "with": [each.id for each in file.persons if each.id in want.together.persons],
+                    "of": want.together.of,
+                },
                 "spends": None
                 if want.spends is None
                 else {
@@ -2678,6 +2691,7 @@ def _counts(counting: object, said: Mapping[str, object], delivered: set[object]
         and said["words"] is None
         and sum(said[kind] is not None for kind in _AMOUNTS) == 1
         and not said["shares_with"]
+        and said["together"] is None
         and said["complete"] is None
         and not said["options"]
     )
@@ -2710,6 +2724,7 @@ def _spends_less(spends: object, said: Mapping[str, object], delivered: set[obje
         and said["starts"] is None
         and said["ends"] is None
         and not said["shares_with"]
+        and said["together"] is None
         and said["complete"] is None
         and not said["options"]
     )
@@ -2764,6 +2779,7 @@ def _prefers_a_time(timing: object, said: Mapping[str, object], delivered: set[o
         and said["words"] is None
         and sum(said[kind] is not None for kind in _AMOUNTS) == 1
         and not said["shares_with"]
+        and said["together"] is None
         and said["complete"] is None
         and not said["options"]
     )
@@ -2799,6 +2815,7 @@ def _times_of_day(
         and said["spends"] is None
         and (said["starts"] is None if ends else said["ends"] is None)
         and not said["shares_with"]
+        and said["together"] is None
         and said["complete"] is None
         and not said["options"]
     )
@@ -2915,12 +2932,14 @@ def _are_wants(
     A WANT is a must for some of the PERSONs and a must-not for others, a like or a dislike for
     others, and some hold it at 0: they do not mind. It names nobody twice, and somebody holds it.
     No OPTION delivers a WANT about the whole ITINERARY: one about where the TRIP ends, one that
-    sets a limit, one to share a place and one to spend less. So no FACT states every OPTION that
-    SATISFIES such a WANT. The first two can be a like for somebody, and are a must-not or a dislike
-    for nobody. A limit, from above or from below, is of one time or more, and it counts another
-    WANT of the TRIP, one that an OPTION can deliver. A WANT to share names PERSONs of the TRIP. A
-    WANT to spend less is a like or at 0 for each holder. It names a currency, what is fine to spend
-    in it and a larger amount that is too much, and where it names a WANT, one that an OPTION can
+    sets a limit, one to share a place, one to be together and one to spend less. So no FACT states
+    every OPTION that SATISFIES such a WANT. The first two can be a like for somebody, and are a
+    must-not or a dislike for nobody. A limit, from above or from below, is of one time or more, and
+    it counts another WANT of the TRIP, one that an OPTION can deliver. A WANT to share names
+    PERSONs of the TRIP. A WANT to be together names PERSONs of the TRIP too, and where it names a
+    WANT, one that an OPTION can deliver. It is a must, a must-not or at 0 for each holder. A WANT
+    to spend less is a like or at 0 for each holder. It names a currency, what is fine to spend in
+    it and a larger amount that is too much, and where it names a WANT, one that an OPTION can
     deliver. A WANT that counts is a like or at 0 for each holder too. It names a WANT that an
     OPTION can deliver, how many OPTIONs that SATISFY it are fine, and how many are too few, fewer,
     or too many, more. A WANT for each day is one that an OPTION can deliver, with a stretch from
@@ -2940,6 +2959,7 @@ def _are_wants(
                 and parts.get("starts") is None
                 and parts.get("ends") is None
                 and not parts.get("shares_with")
+                and parts.get("together") is None
                 and parts.get("spends") is None
                 and all(parts.get(kind) is None for kind in _AMOUNTS)
                 and parts.get("words") is None
@@ -3023,7 +3043,7 @@ def _are_wants(
         if over is not None and not _times_of_day(over, said, delivered_wants, ends=True):
             return False
         whole = ends_at is not None or limit is not None or least is not None
-        whole = whole or bool(said["shares_with"])
+        whole = whole or bool(said["shares_with"]) or said["together"] is not None
         whole = whole or spends is not None or timing is not None or over is not None
         whole = whole or counting is not None or preferring is not None
         if whole and said["dislikes"] and not said["shares_with"]:
@@ -3047,6 +3067,28 @@ def _are_wants(
             or said["options"]
         ):
             return False
+        # A WANT to be together names PERSONs of the TRIP, each once, and where it names a
+        # WANT, one that an OPTION can deliver. It is a must, a must-not or at 0 for each
+        # holder, and about the whole ITINERARY.
+        together = said["together"]
+        if together is not None:
+            asks = cast("dict[str, object]", together)
+            named = _all_different(asks["with"]) if _fits(together, _TOGETHER) else None
+            if (
+                named is None
+                or not named
+                or not named <= persons
+                or not (asks["of"] is None or asks["of"] in delivered_wants)
+                or said["likes"]
+                or said["dislikes"]
+                or sharing
+                or ends_at is not None
+                or limit is not None
+                or least is not None
+                or said["complete"] is not None
+                or said["options"]
+            ):
+                return False
         if (
             said["id"] in seen
             or not cast("str", said["name"]).strip()

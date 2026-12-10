@@ -53,3 +53,5 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0047](0047-a-limit-for-each-day-names-its-stretch.md) | A limit for each day names its stretch | Accepted |
 | [0048](0048-a-limit-from-below-can-be-for-each-day.md) | A limit from below can be for each day | Accepted |
 | [0049](0049-a-preference-about-an-amount-can-be-for-each-day.md) | A preference about an amount can be for each day | Accepted |
+| [0050](0050-a-purchase-says-whose-cost-it-is.md) | A purchase says whose cost it is | Accepted |
+| [0051](0051-people-can-want-to-do-things-together.md) | People can want to do things together | Accepted |

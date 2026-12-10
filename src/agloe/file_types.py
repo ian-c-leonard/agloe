@@ -186,6 +186,19 @@ class Sharing(TypedDict):
     shares_with: list[Id]
 
 
+WithWhom = TypedDict(
+    "WithWhom",
+    {
+        "with": list[Id],
+        "of": NotRequired[Id],
+    },
+)
+
+
+class Together(TypedDict):
+    together: WithWhom
+
+
 class FewerTimes(TypedDict):
     fine: NotRequired[int]
     too_much: NotRequired[int]
@@ -1110,6 +1123,7 @@ class Want(TypedDict):
         | Starting
         | OverBy
         | Sharing
+        | Together
         | PreferringLess
         | PreferringMore
         | PreferringAbout

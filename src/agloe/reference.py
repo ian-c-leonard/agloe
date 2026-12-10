@@ -423,9 +423,10 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
     """Every FACT the FILE leaves out that could help, in the order of the rules page.
 
     That an OPTION SATISFIES a WANT can help only where the WANT is a must for some PERSON,
-    and that it does not only where the WANT is a must-not for some PERSON, a limit that is a
-    must for some PERSON names it, or a WANT to spend less with a most names it. So only
-    those are listed. Where a FACT says a WANT's
+    and that it does not only where the WANT is a must-not for some PERSON, a limit or a WANT
+    about the time of day that is a must for some PERSON names it, a WANT to be together that
+    is a must or a must-not for some PERSON names it, or a WANT to spend less with a most
+    names it. So only those are listed. Where a FACT says a WANT's
     set is COMPLETE, nothing about the WANT is unknown.
     That a PERSON has a CAPABILITY can help only where some OPTION requires it or might.
     A price and who pays can help only where somebody might have to pay for a place. So a
@@ -533,6 +534,7 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
                     want.must_nots
                     or file.limits_on(want.id)
                     or file.times_of(want.id)
+                    or file.together_on(want.id)
                     or want.id in spent_on
                 ):
                     out.append(Unknown("does not satisfy", option.id, want=want.id))
@@ -802,14 +804,17 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
         )
 
     # That an OPTION SATISFIES a WANT helps a must on it. It hurts a must-not, it counts
-    # toward a limit that can be passed and toward a most, and it holds the OPTION to the
-    # times of a WANT about the time of day: where the WANT has any of them, it can turn out
-    # one way or the other.
+    # toward a limit that can be passed and toward a most, it holds the OPTION to the times
+    # of a WANT about the time of day, and it asks some PERSONs to take part in it together
+    # or apart: where the WANT has any of them, it can turn out one way or the other.
     spent_on = {want.spends.on for want in file.spending_limited if want.spends is not None}
     hurts = {
         want.id
         for want in file.wants
-        if want.must_nots or can_be_passed(want.id) or want.id in spent_on
+        if want.must_nots
+        or can_be_passed(want.id)
+        or file.together_on(want.id)
+        or want.id in spent_on
     }
     helps = {pair for pair in reopened if pair[1] not in hurts}
     either = [pair for pair in reopened if pair[1] in hurts]
@@ -1706,6 +1711,7 @@ def _each_alone(
         *_limits(file, world, taking_part, starts, ends),
         *_times_of_day(file, world, taking_part, starts, ends),
         *_must_nots(file, world, taking_part),
+        *_together(file, world, taking_part),
         *_requirements(file, world, taking_part),
         *_within(file, world, itinerary),
         *_rights(file, world, taking_part, [*taking, *more], together),
@@ -4681,6 +4687,64 @@ def _must_nots(
     return out
 
 
+def _together(file: File, world: World, taking_part: Mapping[str, tuple[str, ...]]) -> list[Broken]:
+    """Every WANT to be together is kept. In each OPTION that SATISFIES the WANT it names, or
+    in every OPTION where it names none, each PERSON for whom it is a must takes part where
+    each PERSON whom it names does, and none of them takes part where the PERSON does not.
+    Each PERSON for whom it is a must-not takes part in none of them with a PERSON whom it
+    names.
+
+    Where nobody knows whether an OPTION SATISFIES that WANT, it counts. Only the OPTIONs that
+    happen count, since nobody takes part in one that does not, and no WAY and no OPTION
+    outside the FILE counts. One Broken for each OPTION and WANT, in the FILE's order of
+    OPTIONs and then of WANTs, a must before a must-not. It names in the FILE's order each
+    holder who is apart from a PERSON whom it names there, or with one whom they keep apart
+    from, and each such PERSON.
+    """
+    out: list[Broken] = []
+    for option in file.options:
+        if option.id not in taking_part:
+            continue
+        for want in file.wants:
+            asks = want.together
+            if asks is None:
+                continue
+            if asks.of is not None and (option.id, asks.of) not in world.might_satisfy:
+                continue
+            apart, close = not_together(want, taking_part[option.id])
+            for constraint, named in ((Constraint.MUST, apart), (Constraint.MUST_NOT, close)):
+                if named:
+                    who = _in_file_order_of_persons(file, named)
+                    out.append(Broken(constraint, option.id, who, want=want.id))
+    return out
+
+
+def not_together(want: Want, persons: Collection[str]) -> tuple[set[str], set[str]]:
+    """What a WANT to be together finds wrong in an OPTION that it is about, where these
+    PERSONs take part: each holder for whom it is a must and who is apart from a PERSON whom it
+    names, with that PERSON, and each holder for whom it is a must-not and who takes part with
+    a PERSON whom it names, with that PERSON. Both are empty where it is kept there."""
+    asks = want.together
+    if asks is None:
+        return set(), set()
+    apart = {
+        each
+        for holder in want.musts
+        for other in asks.others(holder)
+        if (holder in persons) != (other in persons)
+        for each in (holder, other)
+    }
+    close = {
+        each
+        for holder in want.must_nots
+        if holder in persons
+        for other in asks.others(holder)
+        if other in persons
+        for each in (holder, other)
+    }
+    return apart, close
+
+
 def _requirements(
     file: File, world: World, taking_part: Mapping[str, tuple[str, ...]]
 ) -> list[Broken]:
@@ -6622,6 +6686,7 @@ def _that_work(
             or _limits(file, world, happening, fixed_starts)
             or _times_of_day(file, world, happening, timed_alike, fixed_ends)
             or _must_nots(file, world, happening)
+            or _together(file, world, happening)
         )
         if wanted or _requirements(file, world, happening) or _rights(file, world, happening):
             continue  # no order and no timing changes these: only who takes part counts
@@ -6794,11 +6859,12 @@ def groups_for_each_option(
 def stays_out(file: File) -> frozenset[str]:
     """The PERSONs who take part in nothing in any plan that a search has to look at.
 
-    They are the PERSONs of whom the TRIP asks nothing: no LOCK names them, and no WANT is
-    a must for them. In a FILE with no CAPABILITY and no OBJECT, such a PERSON helps nobody
-    by taking part. Take a plan that works and take the PERSON out of every OPTION and
-    every WAY. Everybody else does what they did, at the same times. No LOCK and no must is
-    about the PERSON, so each is honored as before. Each place they took is free, and what
+    They are the PERSONs of whom the TRIP asks nothing: no LOCK names them, no WANT is a
+    must for them, and no WANT to be together that is a must for somebody names them. In a
+    FILE with no CAPABILITY and no OBJECT, such a PERSON helps nobody by taking part. Take a
+    plan that works and take the PERSON out of every OPTION and every WAY. Everybody else
+    does what they did, at the same times. No LOCK and no must is about the PERSON, so each
+    is honored as before. Each place they took is free, and what
     they paid is not spent, so the rights and the caps hold as before. An OPTION that only
     they were in does not happen, and nothing else needs it: only an OBJECT is moved by an
     OPTION that nobody else is in. So the plan still works, with PERSONs taking part fewer
@@ -6816,6 +6882,12 @@ def stays_out(file: File) -> frozenset[str]:
         return frozenset()
     asked = {person for lock in file.locks for person in lock.persons}
     asked.update(person for want in file.wants for person in want.musts)
+    asked.update(
+        person
+        for want in file.wants
+        if want.together is not None and want.musts
+        for person in want.together.persons
+    )
     return frozenset(person.id for person in file.persons if person.id not in asked)
 
 

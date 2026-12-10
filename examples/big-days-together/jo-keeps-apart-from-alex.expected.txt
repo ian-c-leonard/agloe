@@ -1,0 +1,23 @@
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  10:00 am to 1:00 pm: Boat tour on the lake, Alex
+  2:00 pm to 5:00 pm: Afternoon boat tour, Jo
+
+The plan relies on these FACTs, WANTs and DECISIONs:
+  boat-time: Boat tour on the lake starts at 10:00 am on Saturday 15 May 2027
+  boat-length: Boat tour on the lake takes 3 h
+  boat-boarding: nobody has to be at Navy Pier before Boat tour on the lake starts
+  boat-is-a-big-day-out: Boat tour on the lake SATISFIES a big day out, 9 out of 10
+  boat-is-walk-up: nobody needs a right to take part in Boat tour on the lake
+  afternoon-time: Afternoon boat tour starts at 2:00 pm on Saturday 15 May 2027
+  afternoon-length: Afternoon boat tour takes 3 h
+  afternoon-boarding: nobody has to be at Navy Pier before Afternoon boat tour starts
+  afternoon-is-a-big-day-out: Afternoon boat tour SATISFIES a big day out, 9 out of 10
+  afternoon-is-walk-up: nobody needs a right to take part in Afternoon boat tour
+  big-day-out: a big day out is a must for Jo; Alex likes it
+  apart: apart from Alex on a big day out is a must-not for Jo: to take part in no OPTION that SATISFIES a big day out with Alex
+  lock-boat: Alex takes part in Boat tour on the lake
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a big day out: Boat tour on the lake and Afternoon boat tour. Nobody has said that these are all.

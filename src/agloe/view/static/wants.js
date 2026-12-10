@@ -26,7 +26,10 @@ import { whoIsIn } from "./who.js";
  * end somewhere else. So does a WANT that sets a limit: it says how many OPTIONs at most, and
  * names the WANT that it counts, as the report does. A WANT to
  * share says with whom those for whom it is a must share a place, and with whom those for whom
- * it is a must-not share none, and who would rather share or would rather not. A WANT to spend
+ * it is a must-not share none, and who would rather share or would rather not. A WANT to be
+ * together says with whom those for whom it is a must are together in each OPTION that it is
+ * about, and with whom those for whom it is a must-not take part in none, as the report does.
+ * A WANT to spend
  * less says who would rather spend less, on the whole TRIP or on the OPTIONs that might SATISFY
  * the WANT it names, with what is fine to spend and what is too much where it says. A WANT
  * that counts says who would rather take part in more OPTIONs that SATISFY the WANT it names,
@@ -213,6 +216,37 @@ function holdsOf(want, name, place, called) {
     if (!asks.length) return `To share a place with ${whom}: ${free}`;
     return after(asks.join(" "));
   }
+  if (want.together !== null) {
+    // It can name its own holders, and nobody is apart from themselves. So two or more holders
+    // of one kind whom it names are together with each other, and a holder whom it names alone
+    // is left out.
+    const named = want.together.with;
+    const satisfying = want.together.of === null ? "" : ` that SATISFIES ${called(want.together.of)}`;
+    const scope = want.together.of === null ? "every OPTION" : `each OPTION${satisfying}`;
+    const people = (ids, last) => listed(ids.map(name), last);
+    const withOf = (holders) => {
+      const mutual = named.filter((id) => holders.includes(id));
+      const others = named.filter((id) => !holders.includes(id));
+      if (mutual.length > 1) return [`each other${others.length ? ` and with ${people(others)}` : ""}`, mutual.length + others.length];
+      const whom = others.length ? others : named;
+      return [people(whom), whom.length + 1];
+    };
+    const apartFrom = (holders) => {
+      const mutual = named.filter((id) => holders.includes(id));
+      const others = named.filter((id) => !holders.includes(id));
+      if (mutual.length > 1) return `each other${others.length ? ` or with ${people(others, "or")}` : ""}`;
+      return people(others.length ? others : named, "or");
+    };
+    const asks = [];
+    if (want.musts.length) {
+      const [whom, many] = withOf(want.musts);
+      const either = many === 2 ? "both in it or neither" : "all of them in it or none";
+      asks.push(`${people(want.musts)} must be together with ${whom} in ${scope}, ${either}.`);
+    }
+    if (want.must_nots.length) asks.push(`${people(want.must_nots)} must take part in no OPTION${satisfying} with ${apartFrom(want.must_nots)}.`);
+    if (!asks.length) return `To be together with ${people(named)} in ${scope}: ${free}`;
+    return after(asks.join(" "));
+  }
   const said = [];
   if (want.words !== null) {
     // Nothing checks it: the page shows the words, and who holds it how.
@@ -273,7 +307,7 @@ function ofTheClock(written) {
 
 /** Whether a WANT is about the whole ITINERARY, so that no OPTION delivers it. */
 function aboutTheItinerary(want) {
-  return want.ends_at !== null || want.at_most !== null || want.at_least !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.more_time !== null || want.later !== null || want.earlier !== null || want.over_earlier !== null || want.over_later !== null || want.near !== null || want.near_count !== null || want.words !== null;
+  return want.ends_at !== null || want.at_most !== null || want.at_least !== null || want.starts !== null || want.ends !== null || want.shares_with.length > 0 || want.together !== null || want.spends !== null || want.more !== null || want.fewer !== null || want.less_time !== null || want.more_time !== null || want.later !== null || want.earlier !== null || want.over_earlier !== null || want.over_later !== null || want.near !== null || want.near_count !== null || want.words !== null;
 }
 
 /**
