@@ -548,6 +548,39 @@ def test_the_ranked_plans_score_as_the_vocabulary_defines_score() -> None:
     assert answers.check(with_locks).answer.name == "FEASIBLE"
 
 
+def test_what_people_say_on_the_home_page_is_in_the_files() -> None:
+    """Each thing a traveler says on the home page is a record of a FILE, and theirs.
+
+    Above the day, each line is a WANT of the FILE for three travelers that the PERSON holds as
+    the page says. Under it, each line names a record of an example: a WANT that the PERSON
+    holds, or a DECISION that the PERSON made. Each such example has its expected report.
+    """
+    document = three_travelers()
+    holders = {
+        (want["id"], holder["person"]): holder["degree"]
+        for want in document["wants"]
+        for holder in want["holders"]
+    }
+    voices = re.findall(r'<li data-want="([\w-]+)" data-person="(\w+)" data-degree="(-?\d+)"', HOME)
+    assert len(voices) == 4
+    for want, person, degree in voices:
+        assert holders[want, person] == int(degree), (want, person)
+    said = re.findall(
+        r'<li data-file="(examples/[\w/-]+\.json)" data-record="([\w-]+)" data-by="(\w+)">',
+        HOME,
+    )
+    assert len(said) == 6
+    for name, record, person in said:
+        trip = json.loads((ROOT / name).read_text())
+        assert (ROOT / name.replace(".json", ".expected.json")).is_file()
+        wants = {want["id"]: want for want in trip["wants"]}
+        decisions = {decision["id"]: decision for decision in trip["decisions"]}
+        if record in wants:
+            assert person in {holder["person"] for holder in wants[record]["holders"]}, record
+        else:
+            assert decisions[record]["by"] == person, record
+
+
 def test_the_three_answers_are_the_answers_of_the_examples() -> None:
     """The figure of answers shows three versions of the first story with their expected answers."""
     figures = re.findall(r'<figure class="answer (\w+)">', HOME)

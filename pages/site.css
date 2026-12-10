@@ -417,16 +417,6 @@ figure { margin: 0; }
 .more { display: inline-block; margin-top: 22px; font-size: 0.95rem; color: var(--ink2); }
 .figure-says { margin-top: clamp(36px, 4vw, 52px); color: var(--muted); font-size: 0.95rem; }
 
-/* What the FILE records, in the order it was said. */
-.record { list-style: none; margin: 0; padding: 6px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
-.record li { display: grid; grid-template-columns: 4.2em 4.6em minmax(0, 1fr); gap: 2px 12px; padding: 9px 20px; font-size: 0.95rem; line-height: 1.4; }
-.record li + li { border-top: 1px solid var(--tile); }
-.record time { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; padding-top: 1px; }
-.record .who { font-weight: 600; color: var(--hue, var(--muted)); }
-.record .note { grid-column: 3; font-size: 0.85rem; color: var(--muted); }
-.record .set-aside .what { text-decoration: line-through; text-decoration-color: var(--muted); color: var(--muted); }
-.record .many .what { color: var(--muted); }
-
 /* Three answers, side by side. */
 .answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 14px; }
 .answer-figure { background: var(--surface); }
@@ -470,3 +460,46 @@ figure { margin: 0; }
 .ranking-figure .score { stroke: none; }
 .ranking-figure .value { font-size: 12px; fill: var(--ink2); font-variant-numeric: tabular-nums; }
 .ranking-figure .who { font-weight: 600; }
+
+/* What the three travelers said, above the day that keeps all of it. */
+.saturday { margin-top: clamp(40px, 5vw, 64px); display: grid; gap: 18px; }
+.voices { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.voices li { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--hue); border-radius: 10px; padding: 12px 14px; font-size: 1.02rem; line-height: 1.35; }
+.voices b, .said .quote b { display: block; font-size: 0.8rem; font-weight: 650; color: var(--hue); margin-bottom: 3px; }
+.sub { margin-top: 14px; max-width: 40em; font-size: 1.1rem; color: var(--ink2); }
+
+/* Things people say, each with what the plan does with it. */
+.said { list-style: none; margin: clamp(30px, 4vw, 44px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.said li { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 16px; display: grid; gap: 12px; align-content: start; }
+.said .quote { font-size: 1.2rem; line-height: 1.3; font-weight: 550; letter-spacing: -0.01em; color: var(--ink); min-height: 3.2em; }
+.said .does { font-size: 0.93rem; line-height: 1.45; color: var(--ink2); }
+.said-figure .slot { fill: var(--surface); stroke: var(--rim-deep); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.said-figure .slot.taken { fill: var(--ink); stroke: none; }
+.said-figure .slot-name { font-size: 11.5px; font-weight: 550; fill: var(--muted); }
+.said-figure .slot-name.taken { fill: var(--surface); }
+.said-figure .no-go { fill: rgba(194, 64, 26, 0.12); }
+.said-figure .limit { stroke: var(--stop); stroke-width: 1.6; }
+.said-figure .limit-name { font-size: 11px; font-weight: 600; fill: var(--stop); }
+.said-figure .window { fill: var(--rim); }
+.said-figure .table { fill: var(--surface); stroke: var(--rim-deep); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.said-figure .table.taken { fill: var(--ink); stroke: none; }
+.said-figure .table.gone { fill: var(--tile); stroke: var(--stop); stroke-dasharray: none; }
+.said-figure .table-day { font-size: 11px; fill: var(--muted); }
+.said-figure .table-time { font-size: 17px; font-weight: 650; fill: var(--ink); }
+.said-figure .taken.table-day, .said-figure .taken.table-time { fill: var(--surface); }
+.said-figure .gone.table-time { fill: var(--muted); text-decoration: line-through; }
+.said-figure .table-word { font-size: 11.5px; fill: var(--muted); }
+.said-figure .table-word.taken { fill: var(--ink); font-weight: 600; }
+.said-figure .table-word.gone { fill: var(--stop); }
+.said-figure .then { stroke: var(--rim-deep); stroke-width: 1.5; }
+.said-figure .fine { fill: #cfd9c0; }
+.said-figure .worse { fill: #ead9b8; }
+.said-figure .fare { stroke: var(--ink); stroke-width: 2; fill: var(--surface); }
+.said-figure .fare.taken { fill: var(--ink); }
+.said-figure .fare-name { font-size: 13px; font-weight: 600; fill: var(--muted); text-anchor: middle; }
+.said-figure .fare-name.taken { fill: var(--ink); }
+
+@media (max-width: 900px) {
+  .voices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .said { grid-template-columns: minmax(0, 1fr); }
+}
