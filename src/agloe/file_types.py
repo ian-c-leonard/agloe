@@ -808,6 +808,42 @@ class Cap(TypedDict):
     why: NotRequired[Name]
 
 
+class PersonCap(TypedDict):
+    id: Id
+    person: Id
+    spend_at_most: Money
+    by: Id
+    at: Time
+    replaces: NotRequired[ReplacedDecisions]
+    why: NotRequired[Name]
+
+
+class Part(TypedDict):
+    person: Id
+    parts: int
+
+
+class Split1(TypedDict):
+    of: NotRequired[Id]
+    evenly: Literal[True]
+    parts: NotRequired[list[Part]]
+
+
+class Split2(TypedDict):
+    of: NotRequired[Id]
+    evenly: NotRequired[Literal[True]]
+    parts: list[Part]
+
+
+class Split(TypedDict):
+    id: Id
+    split: Split1 | Split2
+    by: Id
+    at: Time
+    replaces: NotRequired[ReplacedDecisions]
+    why: NotRequired[Name]
+
+
 class Undoing(TypedDict):
     id: Id
     undoes: Id
@@ -1138,4 +1174,15 @@ class File(TypedDict):
         | DurationKnownFrom
         | CutoffKnownFrom
     ]
-    decisions: list[Lock | TripStart | TripEnd | Cap | Ranking | Choice | GoingAhead | Undoing]
+    decisions: list[
+        Lock
+        | TripStart
+        | TripEnd
+        | Cap
+        | PersonCap
+        | Split
+        | Ranking
+        | Choice
+        | GoingAhead
+        | Undoing
+    ]

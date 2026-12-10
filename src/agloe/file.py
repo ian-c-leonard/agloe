@@ -1081,6 +1081,40 @@ class Cap:
 
 
 @dataclass(frozen=True)
+class PersonCap:
+    """A DECISION: at most this much of what the TRIP buys is this PERSON's cost, in the
+    currency of the amount, whichever BUDGET pays.
+
+    The cap is for the whole TRIP, with what is already paid. A ``Split`` says how much of a
+    purchase is each PERSON's cost.
+    """
+
+    id: str
+    person: str
+    limit: Money
+
+
+@dataclass(frozen=True)
+class Split:
+    """A DECISION: how the price of a purchase is shared among PERSONs as their cost.
+
+    ``of`` is the BOOKING or the OFFER it is about, or None for every purchase that no split
+    of its own names. ``parts`` gives each PERSON it names and their parts of the whole, in
+    the order written, and is empty where it shares the price evenly among the PERSONs the
+    purchase is for.
+    """
+
+    id: str
+    of: str | None
+    parts: tuple[tuple[str, int], ...] = ()
+
+    @property
+    def evenly(self) -> bool:
+        """Whether it shares the price evenly among the PERSONs the purchase is for."""
+        return not self.parts
+
+
+@dataclass(frozen=True)
 class StartsFrom:
     """A FACT: where a PERSON starts from. The PERSON's path begins at this PLACE."""
 
@@ -1574,7 +1608,7 @@ type Fact = (
     | KnownFrom
     | Rate
 )
-type Decision = Lock | FirstOf | TripStart | TripEnd | Cap
+type Decision = Lock | FirstOf | TripStart | TripEnd | Cap | PersonCap | Split
 
 
 @dataclass(frozen=True)
@@ -2289,6 +2323,26 @@ class File:
         }
 
     @cached_property
+    def person_caps(self) -> dict[tuple[str, str], PersonCap]:
+        """The cap on each PERSON and currency that has one."""
+        return {
+            (each.person, each.limit.currency): each
+            for each in self.decisions
+            if isinstance(each, PersonCap)
+        }
+
+    @cached_property
+    def splits(self) -> dict[str | None, Split]:
+        """The split that holds about each BOOKING and OFFER that has one, and under None the
+        one that names none."""
+        return {each.of: each for each in self.decisions if isinstance(each, Split)}
+
+    def split_of(self, record: str) -> Split | None:
+        """The split that says how the price of this BOOKING or OFFER is shared: its own, or
+        else the one that names none. None: no split says."""
+        return self.splits.get(record, self.splits.get(None))
+
+    @cached_property
     def in_words(self) -> tuple[Want, ...]:
         """The WANTs in words only, which nothing checks, in the FILE's order."""
         return tuple(want for want in self.wants if want.words is not None)
@@ -2330,14 +2384,17 @@ class File:
     def charge_is_open(self, booking: Booking) -> bool:
         """Whether a cap could turn on what this BOOKING charged, and the FILE does not say.
 
-        That is a BOOKING with no stated payment, in a FILE with a cap. It is also a payment
-        above nothing whose BUDGET nobody knows, in a currency that some cap is in.
+        That is a BOOKING with no stated payment, in a FILE with a cap on a BUDGET or on a
+        PERSON. It is also a payment above nothing whose BUDGET nobody knows, in a currency
+        that some cap is in: it might have come from none of the FILE's BUDGETs, and then it
+        counts toward no cap.
         """
-        if not self.caps:
+        if not self.caps and not self.person_caps:
             return False
         if booking.paid is None:
             return True
-        return any(booking.unnamed(currency) for currency in {key[1] for key in self.caps})
+        capped = {key[1] for key in (*self.caps, *self.person_caps)}
+        return any(booking.unnamed(currency) for currency in capped)
 
     @cached_property
     def expired(self) -> frozenset[str]:
@@ -5319,6 +5376,9 @@ def load(document: object) -> File:
     # The DECISIONs that undo another come first: what the rest is checked for turns on
     # whether a DECISION holds. A DECISION that undoes names one that is none of these.
     decision_ids = {decision["id"] for decision in raw["decisions"]}
+    # What a split can be about: the BOOKINGs and the OFFERs.
+    booking_ids = {fact["id"] for fact in raw["facts"] if "booking" in fact}
+    offer_ids = {fact["id"] for fact in raw["facts"] if "offer" in fact}
     undoing_ids = {decision["id"] for decision in raw["decisions"] if "undoes" in decision}
     undoings: dict[str, Undoing] = {}  # by the id of the DECISION that each one undoes
     # Where the one that undoes or replaces a DECISION states no reason, and which it does.
@@ -5357,7 +5417,7 @@ def load(document: object) -> File:
     # A DECISION can name DECISIONs of its own kind that it replaces, each made no later than
     # it: a LOCK for Alex and Sam in place of a LOCK for Alex alone. Each is undone, and the
     # DECISION that replaces it holds.
-    kinds = ("lock", "trip_starts_at", "trip_ends_at", "spend_at_most", "ranking", "chose")
+    kinds = ("lock", "trip_starts_at", "trip_ends_at", "spend_at_most", "split", "ranking", "chose")
     kind_of = {
         decision["id"]: next((kind for kind in kinds if kind in decision), "going_ahead_without")
         for decision in raw["decisions"]
@@ -5408,6 +5468,8 @@ def load(document: object) -> File:
     chosen_between: set[tuple[str, frozenset[object]]] = set()
     undone: dict[str, Undone] = {}  # by the id of the DECISION that is undone
     capped: set[tuple[str, str]] = set()
+    capped_persons: set[tuple[str, str]] = set()
+    split_about: set[str | None] = set()  # what a split that holds is about
     stated: set[tuple[str, type]] = set()  # what a DECISION that holds states of the TRIP
 
     def decided(record: Decision | Ranking | Choice | GoingAhead) -> None:
@@ -5471,6 +5533,38 @@ def load(document: object) -> File:
                 decided(Lock(decision["id"], named, taking_part))
             else:
                 decided(FirstOf(decision["id"], tuple(named), taking_part))
+            continue
+        if "spend_at_most" in decision and "person" in decision:
+            person = decision["person"]
+            most = decision["spend_at_most"]
+            limit = Money(Decimal(most["amount"]), most["currency"])
+            if known(where, person, "PERSON", person_ids):
+                if holds and (person, limit.currency) in capped_persons:
+                    problems.append(
+                        f"{where}: another DECISION already caps the cost of {person}"
+                        f" in {limit.currency}"
+                    )
+                if holds:
+                    capped_persons.add((person, limit.currency))
+            decided(PersonCap(decision["id"], person, limit))
+            continue
+        if "split" in decision:
+            split = decision["split"]
+            of = split.get("of")
+            if of is not None and of not in booking_ids and of not in offer_ids:
+                problems.append(f"{where}: {of} is no BOOKING or OFFER of this FILE")
+            named = [each["person"] for each in split.get("parts", ())]
+            for person in dict.fromkeys(named):
+                known(where, person, "PERSON", person_ids)
+                if named.count(person) > 1:
+                    problems.append(f"{where}: {person} is named more than once")
+            if holds and of in split_about:
+                about = "the price of " + of if of is not None else "every purchase"
+                problems.append(f"{where}: another DECISION already splits {about}")
+            if holds:
+                split_about.add(of)
+            shares = tuple((each["person"], each["parts"]) for each in split.get("parts", ()))
+            decided(Split(decision["id"], of, shares))
             continue
         if "spend_at_most" in decision:
             source = decision["budget"]

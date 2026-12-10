@@ -15,6 +15,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
+from fractions import Fraction
 from itertools import groupby
 
 from agloe.answers import (
@@ -29,6 +30,7 @@ from agloe.answers import (
     Holding,
     Missing,
     Opening,
+    PersonCapRow,
     Plan,
     Report,
     Supposed,
@@ -83,12 +85,14 @@ from agloe.file import (
     ObjectStarts,
     Offer,
     Payment,
+    PersonCap,
     Ranking,
     Rate,
     RefusesObject,
     Requires,
     RequiresObject,
     Satisfies,
+    Split,
     Start,
     StartPreferred,
     StartsFrom,
@@ -480,6 +484,8 @@ def _said_of_the_answer(
             out["beyond_the_file"] = list(beyond)
     if report.caps:
         out["caps"] = [_cap_as_json(file, row) for row in report.caps]
+    if report.person_caps:
+        out["person_caps"] = [_person_cap_as_json(file, row) for row in report.person_caps]
     if report.plans and listed is None:
         out["plans"] = [_plan_as_json(file, plan) for plan in report.plans]
     if report.conflict and file.caps:
@@ -627,6 +633,18 @@ def _cap_as_json(file: File, row: CapRow) -> dict[str, object]:
             else {}
         ),
     }
+
+
+def share_amount(units: Fraction, places: int) -> str:
+    """An amount of ten-thousandths that can be a fraction, such as a third of a price, as
+    text: as ``amount`` writes it where it is whole, and otherwise as a whole number and a
+    fraction of one of its currency, with nothing rounded: 66 2/3."""
+    if units.denominator == 1:
+        return amount(int(units), places)
+    worth = units / 10_000
+    whole = worth.numerator // worth.denominator
+    rest = worth - whole
+    return f"{whole} {rest.numerator}/{rest.denominator}" if whole else f"{rest}"
 
 
 def amount(units: int, places: int, shift: int = 0) -> str:
@@ -1236,7 +1254,7 @@ def _missing_as_json(file: File, needed: Missing) -> dict[str, object]:
     if unknown.about is not None:
         # What a BOOKING charged, the price of an OFFER or that it is open, or a BUDGET that
         # pays for an OBJECT.
-        kinds = {"charged": "booking", "funding": "object"}
+        kinds = {"charged": "booking", "funding": "object", "split": "of"}
         out[kinds.get(unknown.what, "offer")] = unknown.about
     if unknown.what == "open":
         # Why the FILE cannot tell whether the OFFER has expired.
@@ -1785,7 +1803,7 @@ def _lines_of_the_answer(
                 f"If {_listed(names, 'or')} does need a right, a BOOKING for each PERSON who"
                 " takes part in it is enough instead.",
             ]
-            if file.caps:
+            if file.caps or file.person_caps:
                 lines[-1] = lines[-1][:-1] + ", if what those BOOKINGs paid fits the caps."
         # A BOOKING that covers the OBJECT can stand in for the answer that an OPTION needs
         # no right for it, unless a FACT says that no other right for the OBJECT can be had.
@@ -1798,7 +1816,7 @@ def _lines_of_the_answer(
         might_be_covered = list(dict.fromkeys(about_a_right))  # each OPTION and OBJECT once
         if might_be_covered:
             things = _names(file.objects)
-            fits = ", if what it paid fits the caps" if file.caps else ""
+            fits = ", if what it paid fits the caps" if file.caps or file.person_caps else ""
             lines.append("")
             for unknown in might_be_covered:
                 name, thing = _name(file, unknown.option), things[unknown.about or ""]
@@ -3395,10 +3413,50 @@ def _feasible(
             lines += ["", "What the BOOKINGs state that they paid:", *receipts]
         if money:
             lines += ["", "The money of this plan, by currency:", *_money_in_words(money)]
-    if report.caps:
-        rows = (f"  {_cap_in_words(file, row, report.rights)}" for row in report.caps)
+    if report.caps or report.person_caps:
+        rows = [f"  {_cap_in_words(file, row, report.rights)}" for row in report.caps]
+        rows += [f"  {_person_cap_in_words(file, row)}" for row in report.person_caps]
         lines += ["", "The caps:", *rows]
     return lines
+
+
+def _person_cap_in_words(file: File, row: PersonCapRow) -> str:
+    """One cap on a PERSON of a plan that works: its limit, and what counts toward it."""
+    cap = next(each for each in file.person_caps.values() if each.id == row.cap)
+    places = -int(cap.limit.amount.as_tuple().exponent)
+    paid = f"{share_amount(row.paid, places)} paid" if row.paid else "nothing paid"
+    if row.unsplit:
+        paid += f", counting all of {_listed(list(row.unsplit))}, as nobody has said how"
+        paid += " it splits" if len(row.unsplit) == 1 else " they split"
+    if row.unsourced:
+        which = _listed(list(row.unsourced))
+        paid += f", counting the payments of {which} that name no BUDGET"
+    parts = [paid, f"{share_amount(row.to_buy, places)} still to buy"]
+    if row.if_needed:
+        more = share_amount(row.if_needed, places)
+        parts.append(f"up to {more} more to buy, depending on which OPTIONs need a right")
+    least = "at least " if row.if_needed or row.unsourced else ""
+    parts.append(f"{least}{share_amount(row.left, places)} left")
+    whose = _people(file, (cap.person,))
+    return f"{cap.id}: at most {cap.limit} of what is {whose}'s cost: {'; '.join(parts)}"
+
+
+def _person_cap_as_json(file: File, row: PersonCapRow) -> dict[str, object]:
+    """One cap on a PERSON with the amounts of its sum, each as text in the cap's currency."""
+    cap = next(each for each in file.person_caps.values() if each.id == row.cap)
+    places = -int(cap.limit.amount.as_tuple().exponent)
+    return {
+        "cap": cap.id,
+        "person": cap.person,
+        "currency": cap.limit.currency,
+        "limit": str(cap.limit.amount),
+        "paid": share_amount(row.paid, places),
+        "counted_in_full": list(row.unsplit),
+        "counted_with_no_budget": list(row.unsourced),
+        "to_buy": share_amount(row.to_buy, places),
+        "to_buy_at_most_if_needed": share_amount(row.if_needed, places),
+        "left": share_amount(row.left, places),
+    }
 
 
 def money_by_currency(file: File, report: Report) -> list[str]:
@@ -4099,7 +4157,7 @@ def _wanted(file: File, needed: Missing, alone: bool) -> str:
         if booking.paid is None:
             return _OwnWords(f"the FILE states what {booking.id} paid and from which BUDGET")
         # The payments that name no BUDGET, in a currency that a cap is in.
-        capped = {currency for _, currency in file.caps}
+        capped = {currency for _, currency in (*file.caps, *file.person_caps)}
         unnamed = [
             f"the {part.money}"
             for part in booking.paid
@@ -4110,6 +4168,8 @@ def _wanted(file: File, needed: Missing, alone: bool) -> str:
         ]
         which = "which BUDGET" if len(unnamed) == 1 else "which BUDGETs"
         return _OwnWords(f"the FILE states {which} {_listed(unnamed)} of {booking.id} came from")
+    if unknown.what == "split":
+        return _OwnWords(f"a DECISION says how the price of {unknown.about} is shared")
     if unknown.what == "funding":
         places = [
             f"one from {cover.by} at a price that the FILE has yet to state"
@@ -4263,6 +4323,24 @@ def _record(file: File, clock: Clock, record: str) -> str:
         return f"{ways} that leaves between {span} is listed"
     if isinstance(found, Cap):
         return f"the TRIP spends at most {found.limit} from {_names(file.budgets)[found.budget]}"
+    if isinstance(found, PersonCap):
+        whose = _people(file, (found.person,))
+        return f"at most {found.limit} of what the TRIP buys is {whose}'s cost"
+    if isinstance(found, Split):
+        about = (
+            f"the price of {found.of}"
+            if found.of is not None
+            else "the price of every purchase that no split of its own names"
+        )
+        if found.evenly:
+            return f"{about} is shared evenly among the PERSONs it is for"
+        if len(found.parts) == 1:
+            return f"{about} is {_people(file, (found.parts[0][0],))}'s cost alone"
+        shares = [
+            f"{_people(file, (person,))} {parts} {'part' if parts == 1 else 'parts'}"
+            for person, parts in found.parts
+        ]
+        return f"{about} is shared as their cost: {_listed(shares)}"
     if isinstance(found, Ranking):
         # Each place of the ranking in turn: one WANT, or several that tie there.
         places = [_listed([_want(file, want) for want in rank]) for rank in found.order]
@@ -4401,7 +4479,7 @@ def _record(file: File, clock: Clock, record: str) -> str:
         covered = [shown[person.id] for person in file.persons if person.id in found.covers]
         covered += [shown[thing.id] for thing in file.objects if thing.id in found.objects]
         covers = f"a BOOKING for {_booked(file, found)} covers {_listed(covered)}"
-        if not file.caps:
+        if not file.caps and not file.person_caps:
             return covers
         if found.paid is None:
             return f"{covers}; it states no payment"

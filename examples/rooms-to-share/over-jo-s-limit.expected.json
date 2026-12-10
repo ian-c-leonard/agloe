@@ -1,0 +1,23 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "night-needs-a-room",
+    "rooms",
+    "no-other-room",
+    "lock-night",
+    "jo-limit",
+    "split-evenly"
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "night",
+        "places": 3,
+        "booked": [],
+        "complete": "no-other-room"
+      }
+    ]
+  }
+}

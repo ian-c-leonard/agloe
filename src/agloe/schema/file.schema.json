@@ -115,6 +115,8 @@
           { "$ref": "#/$defs/trip_start" },
           { "$ref": "#/$defs/trip_end" },
           { "$ref": "#/$defs/cap" },
+          { "$ref": "#/$defs/person_cap" },
+          { "$ref": "#/$defs/split" },
           { "$ref": "#/$defs/ranking" },
           { "$ref": "#/$defs/choice" },
           { "$ref": "#/$defs/going_ahead" },
@@ -1947,9 +1949,61 @@
         "why": { "$ref": "#/$defs/name" }
       }
     },
+    "person_cap": {
+      "title": "PersonCap",
+      "description": "A DECISION: a cap on what is one PERSON's cost of what the TRIP buys, in one currency, whichever BUDGET pays, with what is already paid. A split says how much of a purchase is each PERSON's cost. A FILE holds at most one cap for a PERSON and a currency.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "person", "spend_at_most", "by", "at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "person": { "$ref": "#/$defs/id" },
+        "spend_at_most": { "$ref": "#/$defs/money" },
+        "by": { "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/time" },
+        "replaces": { "$ref": "#/$defs/replaced_decisions" },
+        "why": { "$ref": "#/$defs/name" }
+      }
+    },
+    "split": {
+      "title": "Split",
+      "description": "A DECISION: how the price of a purchase is shared among PERSONs as their cost, whichever BUDGET pays. `of` names a BOOKING, or an OFFER, for each place of it that a plan buys. Without `of`, it is about every purchase that no split of its own names. `evenly` shares the price equally among the PERSONs the purchase is for: those a BOOKING covers, or those who share the place of the OFFER. `parts` names PERSONs instead, each with a whole number of parts, and each bears their parts of the whole. A FILE holds at most one split about a record, and at most one that names none.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "split", "by", "at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "split": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "of": { "$ref": "#/$defs/id" },
+            "evenly": { "const": true },
+            "parts": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["person", "parts"],
+                "properties": {
+                  "person": { "$ref": "#/$defs/id" },
+                  "parts": { "type": "integer", "minimum": 1, "maximum": 1000 }
+                }
+              }
+            }
+          },
+          "oneOf": [{ "required": ["evenly"] }, { "required": ["parts"] }]
+        },
+        "by": { "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/time" },
+        "replaces": { "$ref": "#/$defs/replaced_decisions" },
+        "why": { "$ref": "#/$defs/name" }
+      }
+    },
     "undoing": {
       "title": "Undoing",
-      "description": "A DECISION: it undoes another DECISION of the FILE, which stays in the FILE. The COMPILER reads the FILE as if the DECISION that is undone had never been made. `undoes` names a LOCK, a time at which the TRIP starts or ends, a cap, a ranking, a choice or a DECISION to go ahead without a PERSON's input. `why` is the reason, in words: a DECISION that undoes a LOCK states it. A FILE undoes a DECISION at most once.",
+      "description": "A DECISION: it undoes another DECISION of the FILE, which stays in the FILE. The COMPILER reads the FILE as if the DECISION that is undone had never been made. `undoes` names a LOCK, a time at which the TRIP starts or ends, a cap, a split, a ranking, a choice or a DECISION to go ahead without a PERSON's input. `why` is the reason, in words: a DECISION that undoes a LOCK states it. A FILE undoes a DECISION at most once.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "undoes", "by", "at"],

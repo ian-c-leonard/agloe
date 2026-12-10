@@ -23,6 +23,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from enum import Enum
+from fractions import Fraction
 from itertools import combinations, islice
 from typing import cast
 
@@ -52,10 +53,12 @@ from agloe.file import (
     ObjectStarts,
     Offer,
     Payment,
+    PersonCap,
     Rate,
     RefusesObject,
     Requires,
     RequiresObject,
+    Split,
     Start,
     StartsFrom,
     Term,
@@ -75,6 +78,7 @@ from agloe.reference import (
     as_well_as,
     asks_long_enough,
     at_each_length,
+    borne_by_places,
     broken_as_listed,
     brought_in,
     can_work,
@@ -86,12 +90,14 @@ from agloe.reference import (
     in_world,
     just_before,
     longest_case,
+    might_bear,
     no_better_than,
     payments,
     places_taken,
     price_of,
     said_about,
     shared_way_to_pay,
+    shares_of,
     taking_a_place,
     timed_world,
     unknowns,
@@ -286,6 +292,30 @@ class CapRow:
 
 
 @dataclass(frozen=True)
+class PersonCapRow:
+    """What a report says about one cap on a PERSON, so that anybody can check it.
+
+    ``paid`` is the most of what the BOOKINGs paid that might be the PERSON's cost.
+    ``unsplit`` holds the BOOKINGs among them that it counts in full, as nobody has said how
+    they split. ``unsourced`` holds those with a payment in the cap's currency that names no
+    BUDGET: it counts that payment, which might have come from none of the FILE's BUDGETs and
+    then counts for nothing. ``to_buy`` is the PERSON's cost of what the plan buys for sure, and
+    ``if_needed`` the most of what it buys only if OPTIONs turn out to need a right or an
+    OBJECT turns out to be there. ``left`` is what the cap still allows after all of that.
+    The amounts are ten-thousandths of the cap's currency, as exact fractions: a third of a
+    room is a third of its price.
+    """
+
+    cap: str
+    paid: Fraction
+    unsplit: tuple[str, ...]
+    unsourced: tuple[str, ...]
+    to_buy: Fraction
+    if_needed: Fraction
+    left: Fraction
+
+
+@dataclass(frozen=True)
 class Supply:
     """Who meets one requirement of an OPTION in the plan shown.
 
@@ -421,6 +451,7 @@ class Report:
     variants: tuple[Supposed, ...] = ()
     in_no_plan: tuple[str, ...] = ()
     firsts: tuple[tuple[str, str], ...] = ()
+    person_caps: tuple[PersonCapRow, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1214,7 +1245,11 @@ def _on_the_trip(
             want.id for want in file.wants if (want.musts or want.must_nots) and want.words is None
         ]
         # Every LOCK and every cap, and the times of the TRIP where the plan has anything.
-        relies_on += [each.id for each in file.decisions if isinstance(each, Lock | Cap) or chosen]
+        relies_on += [
+            each.id
+            for each in file.decisions
+            if isinstance(each, Lock | Cap | PersonCap | Split) or chosen
+        ]
         at_worst: tuple[Broken, ...] = ()
         if not robust:
             # The steps keep the order the ITINERARY lists them in: that is the plan shown.
@@ -1230,6 +1265,7 @@ def _on_the_trip(
             caps=caps,
             supplies=supplies,
             objects=objects,
+            person_caps=_person_cap_rows(file, worst, rights),
         )
         return
     if sure:
@@ -1382,7 +1418,7 @@ def _relied_on(file: File, itinerary: Itinerary, fact: Fact, used: Set[str]) -> 
         return fact.id in used
     if isinstance(fact, CompleteFor):
         return _settles(file, itinerary, fact)
-    if isinstance(fact, Booking) and (file.caps or fact.id in used):
+    if isinstance(fact, Booking) and (file.caps or file.person_caps or fact.id in used):
         return True
     if isinstance(fact, Booking | Offer):
         return fact.id in used
@@ -2659,6 +2695,81 @@ def _cap_rows(file: File, covers: Sequence[Cover], asked: Sequence[str]) -> tupl
     return tuple(rows)
 
 
+def _person_cap_rows(file: File, world: World, covers: Sequence[Cover]) -> tuple[PersonCapRow, ...]:
+    """A row for each cap on a PERSON, in the FILE's order of DECISIONs, for a plan with these
+    purchases that works in this world.
+
+    The BOOKINGs count as ``World.borne`` counts them. Each place counts for those who share
+    it, as ``reference.borne_by_places`` counts it: those who take it in any of its OPTIONs.
+    """
+    offers = {fact.id: fact for fact in file.facts if isinstance(fact, Offer)}
+    together = {
+        cover.object: [frozenset(each) for each in cover.together]
+        for cover in covers
+        if cover.object is not None and cover.together
+    }
+    sure: list[tuple[str, Offer, list[str]]] = []
+    maybe: list[tuple[str, Offer, list[str]]] = []
+    for cover in one_each(covers):
+        if not cover.to_buy or cover.by not in offers:
+            continue
+        place = (cover.option, cover.by, cover.place)
+        members = (
+            [
+                each.person or each.object or ""
+                for each in covers
+                if (each.again or each.option, each.by, each.place) == place
+            ]
+            if cover.place is not None
+            else [cover.person or cover.object or ""]
+        )
+        bought = (cover.option, offers[cover.by], list(dict.fromkeys(members)))
+        (sure if right_needed(file, cover) is True else maybe).append(bought)
+    for_sure = borne_by_places(file, world, sure, together)
+    at_most = borne_by_places(file, world, maybe, together)
+    bookings = [fact for fact in file.facts if isinstance(fact, Booking)]
+    rows: list[PersonCapRow] = []
+    for each in file.decisions:
+        if not isinstance(each, PersonCap):
+            continue
+        key = (each.person, each.limit.currency)
+        paid, to_buy, if_needed = world.borne.get(key), for_sure[key], at_most[key]
+        if paid is None or to_buy is None or if_needed is None:
+            raise AssertionError("a plan works where nobody knows what a cap on a PERSON counts")
+
+        def counted(booking: Booking, unsourced: bool, currency: str = each.limit.currency) -> bool:
+            """Whether a payment of the BOOKING counts toward the cap, of those that name
+            no BUDGET where ``unsourced`` says so."""
+            return any(
+                part.money is not None
+                and part.money.currency == currency
+                and part.money.amount
+                and not part.outside
+                and (part.unknown_source or not unsourced)
+                for part in booking.paid or ()
+            )
+
+        borne = {
+            fact.id: shares_of(file, fact.id, fact.covers, bool(fact.objects)) for fact in bookings
+        }
+        unsplit = tuple(
+            fact.id
+            for fact in bookings
+            if borne[fact.id] is None
+            and each.person in might_bear(file, fact.covers)
+            and counted(fact, False)
+        )
+        unsourced = tuple(
+            fact.id
+            for fact in bookings
+            if (fact.id in unsplit or (borne[fact.id] or {}).get(each.person))
+            and counted(fact, True)
+        )
+        left = each.limit.units - paid - to_buy - if_needed
+        rows.append(PersonCapRow(each.id, paid, unsplit, unsourced, to_buy, if_needed, left))
+    return tuple(rows)
+
+
 def _each_can_cost(priced: Sequence[Cover], places: Sequence[Cover], left: int) -> int | None:
     """What each place of one OFFER with no price can cost, where a cap leaves more for it
     than an equal share of what it has left.
@@ -2755,6 +2866,12 @@ def right_needed(file: File, cover: Cover) -> bool | None:
     return True if True in needs else None if None in needs else False
 
 
+def _borne(file: File, booking: Booking) -> bool:
+    """Whether a PERSON with a cap bears a part of this BOOKING for sure."""
+    shares = shares_of(file, booking.id, booking.covers, bool(booking.objects))
+    return shares is not None and any(shares.get(person) for person, _ in file.person_caps)
+
+
 def _asked_by_a_lock(file: File) -> tuple[frozenset[Unknown], list[tuple[frozenset[Unknown], int]]]:
     """What the LOCKs ask of every set of unknown FACTs that is enough. It takes no search.
 
@@ -2765,8 +2882,10 @@ def _asked_by_a_lock(file: File) -> tuple[frozenset[Unknown], list[tuple[frozens
     part only if it turns out to need none, once they are more than the places on OFFER: no set
     asks for another right to such an OPTION. Nothing else can stand in for either FACT.
 
-    In a FILE with a cap, every set also holds what each BOOKING with no stated payment
-    charged: at its worst that has no upper bound, and no cap can be shown to hold.
+    In a FILE with a cap on a BUDGET, every set also holds what each BOOKING with no stated
+    payment charged: at its worst that has no upper bound, and no cap can be shown to hold.
+    So does a FILE with a cap on a PERSON who bears a part of such a BOOKING for sure. Where
+    nobody knows how it splits, a set can hold that instead.
 
     A LOCKed OPTION that requires a CAPABILITY of each PERSON asks that each PERSON the LOCK
     names has it. Where the FILE does not say whether one of them has, every set holds that
@@ -2783,7 +2902,7 @@ def _asked_by_a_lock(file: File) -> tuple[frozenset[Unknown], list[tuple[frozens
     at_least: list[tuple[frozenset[Unknown], int]] = []
     locked: dict[str, set[str]] = {}
     for fact in file.facts:
-        if isinstance(fact, Booking) and fact.paid is None and file.caps:
+        if isinstance(fact, Booking) and fact.paid is None and (file.caps or _borne(file, fact)):
             asked.add(Unknown("charged", file.first_option(fact), about=fact.id))
     tied = {each.option for each in file.tied}
     for lock in file.locks:

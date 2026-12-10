@@ -1,0 +1,31 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" },
+    { "id": "jo", "name": "Jo" }
+  ],
+  "places": [
+    { "id": "hotel", "name": "the hotel" }
+  ],
+  "budgets": [
+    { "id": "trip-money", "name": "the trip money", "persons": ["alex", "sam", "jo"], "currencies": ["USD"] }
+  ],
+  "options": [
+    { "id": "night", "name": "Night at the hotel", "place": "hotel" }
+  ],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    { "id": "night-time", "option": "night", "starts_at": "2027-05-14T23:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "night-length", "option": "night", "duration": "PT8H", "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "night-arrival", "option": "night", "arrive_before_start": "PT0S", "at": "2027-05-06T09:02:00-05:00[America/Chicago]" },
+    { "id": "night-needs-a-room", "option": "night", "needs_right": true, "at": "2027-05-06T09:03:00-05:00[America/Chicago]" },
+    { "id": "rooms", "offer": { "options": ["night"], "places": 1, "holds": 3, "prices": [{ "amount": "200.00", "currency": "USD" }] }, "at": "2027-05-06T09:04:00-05:00[America/Chicago]" },
+    { "id": "no-other-room", "complete": { "rights_to": "night", "offers": ["rooms"] }, "at": "2027-05-06T09:05:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-night", "lock": "night", "persons": ["alex", "sam", "jo"], "by": "alex", "at": "2027-05-07T23:05:00-05:00[America/Chicago]" },
+    { "id": "jo-limit", "person": "jo", "spend_at_most": { "amount": "60.00", "currency": "USD" }, "by": "jo", "at": "2027-05-07T23:20:00-05:00[America/Chicago]" },
+    { "id": "split-evenly", "split": { "evenly": true }, "by": "alex", "at": "2027-05-07T23:25:00-05:00[America/Chicago]" }
+  ]
+}

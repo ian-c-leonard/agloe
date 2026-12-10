@@ -1,0 +1,25 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "split",
+        "option": "night",
+        "of": "rooms",
+        "at_most": null
+      }
+    ]
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "night",
+        "places": 3,
+        "booked": [],
+        "complete": "no-other-room"
+      }
+    ]
+  }
+}

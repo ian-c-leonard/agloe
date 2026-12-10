@@ -3666,8 +3666,9 @@ class _Search:
         each a WANT and the PERSON: the solver chooses whether to keep each, and where it
         does, the WANT is a must for them, or a must-not for a dislike.
 
-        The model says what the rules say, with one exception: ``_place_the_objects`` can
-        count less against a cap than the rules do, and then ``counts_less`` says so. A
+        The model says what the rules say, with two exceptions: ``_place_the_objects`` can
+        count less against a cap than the rules do, and the model counts nothing against a
+        cap on a PERSON. Then ``counts_less`` says so. A
         choice of the solver that the rules refuse is then no mistake. It goes into
         ``learned``, and the next model leaves out each choice in there. So where the
         solver finds no choice, none works.
@@ -3685,7 +3686,8 @@ class _Search:
         """
         self.file, self.world, self.plain, self.only = file, world, plain, only
         self.gaining = gaining
-        self.counts_less = False
+        # Whose cost a place is turns on who shares it: the rules count that for each choice.
+        self.counts_less = bool(file.person_caps)
         # The model chooses each purchase where a cap counts some, or a WANT to spend less
         # counts what is bought.
         self.priced = bool(file.caps or file.spending)
