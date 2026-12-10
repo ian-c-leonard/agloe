@@ -1447,18 +1447,13 @@ class _Ranking:
         less in the scope of a WANT to spend less.
 
         ``near`` are plans that work. Where one of them has one PERSON or one OPTION fewer
-        than this plan, that smaller plan is tried first: a plan found next to one set aside
-        is most often that plan with one more bed or seat, and what that plan keeps and
-        spends is known. The answer is the same in any order."""
+        than this plan, that smaller plan is tried first, before what the plans with this
+        plan's PERSONs in its OPTIONs keep and spend at best is worked out: a plan found next
+        to one set aside is most often that plan with one more bed or seat, and what that
+        plan keeps and spends is known. On a test drive's ranking that set aside 314 such
+        plans, the call took 56 s this way, and 73 s where what each of them keeps and
+        spends at best was worked out first. The answer is the same in any order."""
         who, keeps, spends, starts, _ = plan
-        # A plan that counts how long an OPTION takes is one of those learned, which keep and
-        # spend as the plans that hold nothing needless do.
-        measuring = self._measuring(who)
-        if not measuring and not any(
-            set(keeps) == set(kept) and spends == spent
-            for kept, spent in self._frontier(who, starts)
-        ):
-            return True
         mine = self._scored(plan)[1]
 
         def never_lower(other: optimizer.Plan) -> bool:
@@ -1477,32 +1472,41 @@ class _Ranking:
                 for now, then in zip(corners, others, strict=True)
             )
 
-        # A plan delivers no less where it keeps more and spends nothing: try that first. A
-        # smaller plan keeps the starts that it still sets, as ``optimizer._AtTheirStarts``
-        # says.
         nothing = tuple(0 for _ in self.file.spending)
-        smaller = optimizer.smaller(who)
-        ahead = {each[0] for each in near} & set(smaller)
-        for less in [
-            *(each for each in smaller if each in ahead),
-            *(each for each in smaller if each not in ahead),
-        ]:
+
+        def gives_no_less(less: reference.Who) -> bool:
+            """Whether a plan with one PERSON or one OPTION fewer works and gives nobody less.
+
+            It keeps the starts that it still sets, as ``optimizer._AtTheirStarts`` says. A
+            plan delivers no less where it keeps more and spends nothing: that is tried first.
+            """
             if optimizer.counts_worse(self.file, less, who):
-                continue
+                return False
             options = set(optimizer.to_set(self.file, less))
             kept_starts = tuple((option, moment) for option, moment in starts if option in options)
             if self._measuring(less):
                 # Its plans are worked out only where one of them might give nobody less.
                 if not never_lower_at_most((less, self.liked, nothing, kept_starts, ())):
-                    continue
-                if any(never_lower(other) for other in self._plans_at(less, kept_starts)):
-                    return True
-                continue
-            if never_lower((less, self.liked, nothing, kept_starts, ())) and any(
+                    return False
+                return any(never_lower(other) for other in self._plans_at(less, kept_starts))
+            return never_lower((less, self.liked, nothing, kept_starts, ())) and any(
                 never_lower((less, kept, spent, kept_starts, ()))
                 for kept, spent in self._frontier(less, kept_starts)
-            ):
-                return True
+            )
+
+        smaller = optimizer.smaller(who)
+        ahead = {each[0] for each in near} & set(smaller)
+        if any(gives_no_less(less) for less in smaller if less in ahead):
+            return True
+        # A plan that counts how long an OPTION takes is one of those learned, which keep and
+        # spend as the plans that hold nothing needless do.
+        if not self._measuring(who) and not any(
+            set(keeps) == set(kept) and spends == spent
+            for kept, spent in self._frontier(who, starts)
+        ):
+            return True
+        if any(gives_no_less(less) for less in smaller if less not in ahead):
+            return True
         # A plan that sets starts or lengths holds something needless where a plan with the
         # same PERSONs in the same OPTIONs gives nobody less under any weights, and somebody
         # more under some, as ``optimizer.set_needlessly`` says.
@@ -3055,11 +3059,23 @@ class _Ranking:
         higher total, to the millionth, the model is asked again for such a plan, without the
         plans already checked. ``known`` are plans that work and that ``taken`` takes: they
         count as checked before the model is asked anything.
+
+        The same model is asked again with each plan checked or refused left out of it, for as
+        long as nothing that it is built from has changed: see ``_built_from``. Then each
+        question leaves out more plans, so no answer has a higher total than the one before,
+        and the model is first asked for a plan with as high a total, as a plain question. On a
+        test drive's ranking that refused 314 plans of the same total one after another, each
+        with the plan shown first and one more bed or seat, the call took 37 s this way, and
+        56 s with a new model for each question that asked for the highest total.
         """
         refused: list[optimizer.Plan] = []
         checked: list[optimizer.Plan] = []
         highest: Fraction | None = None
         low: int | None = None
+        # The model, its total and what it was built from, and the least that the amount asked
+        # of it can be: its answer before.
+        made: tuple[_Search, cp_model.LinearExprT, tuple[int, ...]] | None = None
+        floor: int | None = None
         for plan in known:
             reached = to_the_millionth(self._total(plan))
             highest = reached if highest is None else max(highest, reached)
@@ -3067,25 +3083,44 @@ class _Ranking:
         if highest is not None:
             low = ceil(self.per_point * (highest + _HALF) - self.total_error)
         while True:
-            search, total = build([*refused, *checked])
-            if low is not None:
-                search.model.add(total >= low)
-            found = search.best(-total)
+            if made is None or made[2] != self._built_from():
+                made, floor = (*build([*refused, *checked]), self._built_from()), None
+                if low is not None:
+                    made[0].model.add(made[1] >= low)
+            search, total, _ = made
+            found = search.best(-total, floor=floor)
             if found is None:
                 return highest, refused
-            choice, most = found
+            choice, floor = found
             if not self._works(search, choice):
+                made = None
                 continue
             plan = self._plan(search, choice)
+            self._leave_out(search, [plan])
             if not taken(plan):
                 refused.append(plan)
                 continue
             reached = to_the_millionth(self._total(plan))
             highest = reached if highest is None else max(highest, reached)
-            if self._comes_to(-most + self.total_error) <= highest:
+            if self._comes_to(-floor + self.total_error) <= highest:
                 return highest, refused
             checked.append(plan)
             low = ceil(self.per_point * (highest + _HALF) - self.total_error)
+            search.model.add(total >= low)
+
+    def _built_from(self) -> tuple[int, ...]:
+        """How much is known of what a model of the plans is built from: what was learned,
+        the rivals, what each choice of who takes part keeps at most and what its plans keep
+        and spend, the starts that its plans set and its plans that count how long an OPTION
+        takes. Each only grows, so the same numbers say that nothing has changed."""
+        return (
+            len(self.learned),
+            len(self.rivals),
+            len(self.maximal),
+            len(self.frontiers),
+            len(self.start_sets),
+            len(self.length_sets),
+        )
 
     def _highest_first(
         self,
