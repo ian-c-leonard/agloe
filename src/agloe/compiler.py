@@ -1172,6 +1172,13 @@ class _Ranking:
         self.frontiers: dict[
             tuple[reference.Who, optimizer.Starts], list[tuple[optimizer.Keeps, reference.Spent]]
         ] = {}
+        # Where what a plan spends delivers nothing of any WANT: each choice of who takes part,
+        # with the likes and dislikes kept and the starts set, whose plans hold something
+        # needless by what they deliver, whatever they spend, once a plan of it is found to.
+        # See ``_needless`` and ``_leave_out``.
+        self.needless_whatever_spent: set[
+            tuple[reference.Who, frozenset[tuple[str, str]], optimizer.Starts]
+        ] = set()
         # For each choice of who takes part whose plans set starts, once a choice of the
         # solver has it: the starts that its plans set, as ``optimizer.start_plans`` gives
         # them, none where it does not work. See ``_set_starts``.
@@ -1497,7 +1504,7 @@ class _Ranking:
         smaller = optimizer.smaller(who)
         ahead = {each[0] for each in near} & set(smaller)
         if any(gives_no_less(less) for less in smaller if less in ahead):
-            return True
+            return self._needless_by_what_it_delivers(plan)
         # A plan that counts how long an OPTION takes is one of those learned, which keep and
         # spend as the plans that hold nothing needless do.
         if not self._measuring(who) and not any(
@@ -1506,15 +1513,28 @@ class _Ranking:
         ):
             return True
         if any(gives_no_less(less) for less in smaller if less not in ahead):
-            return True
+            return self._needless_by_what_it_delivers(plan)
         # A plan that sets starts or lengths holds something needless where a plan with the
         # same PERSONs in the same OPTIONs gives nobody less under any weights, and somebody
         # more under some, as ``optimizer.set_needlessly`` says.
         if starts or optimizer.lengthening(self.file, who):
             for other in self._same_who(who):
                 if never_lower(other) and not self._never_lower(other, plan):
-                    return True
+                    return self._needless_by_what_it_delivers(plan)
         return False
+
+    def _needless_by_what_it_delivers(self, plan: optimizer.Plan) -> bool:
+        """True, for a plan that holds something needless by what it delivers.
+
+        Where what a plan spends delivers nothing of any WANT, every plan with its PERSONs in
+        its OPTIONs, keeping the likes and dislikes that it keeps and setting the starts that
+        it sets, delivers the same, whatever it spends. Each holds something needless too, and
+        ``_leave_out`` leaves it out with this plan.
+        """
+        who, keeps, _, starts, _ = plan
+        if not self.steps:
+            self.needless_whatever_spent.add((who, frozenset(keeps), starts))
+        return True
 
     def _same_who(self, who: reference.Who) -> list[optimizer.Plan]:
         """The plans with these PERSONs in these OPTIONs that hold nothing needless, but for
@@ -2448,7 +2468,10 @@ class _Ranking:
         spends in the scope of each WANT to spend less or more. A plan that spends more than
         one of these, and no less anywhere, is beaten by no plan by less, beats no plan by
         more, has no higher total and does not come first in plan order. It holds something
-        needless, and is left out too."""
+        needless, and is left out too. Where one of these holds something needless whatever it
+        spends, as ``_needless_by_what_it_delivers`` says, each plan with its PERSONs in its
+        OPTIONs that keeps what it keeps and sets its starts is left out, whatever it spends:
+        it delivers the same, and holds something needless too."""
         model = search.model
         planned = dict(search.planned)
         for plan in left_out:
@@ -2468,14 +2491,16 @@ class _Ranking:
                 if setting is None:
                     continue
                 same += setting
-            # Where the model's plan spends less than this one somewhere, it is not left out.
+            # Where the model's plan spends less than this one somewhere, it is not left out,
+            # unless this one holds something needless whatever it spends.
             less: list[cp_model.IntVar] = []
-            for (amount, unknown), most in zip(search.spends, spent, strict=True):
-                cheaper = model.new_bool_var(f"spends less than {most}")
-                model.add_implication(cheaper, unknown.negated())
-                if most is not None:
-                    _when(model.add(amount <= most - 1), cheaper)
-                less.append(cheaper)
+            if (who, frozenset(keeps), starts) not in self.needless_whatever_spent:
+                for (amount, unknown), most in zip(search.spends, spent, strict=True):
+                    cheaper = model.new_bool_var(f"spends less than {most}")
+                    model.add_implication(cheaper, unknown.negated())
+                    if most is not None:
+                        _when(model.add(amount <= most - 1), cheaper)
+                    less.append(cheaper)
             model.add_bool_or([*(each.negated() for each in same), *less])
 
     def _keep_the_most(self, search: _Search) -> None:
@@ -3099,8 +3124,10 @@ class _Ranking:
                 made = None
                 continue
             plan = self._plan(search, choice)
+            # It is left out once it is checked: what makes it refused can leave out more.
+            took = taken(plan)
             self._leave_out(search, [plan])
-            if not taken(plan):
+            if not took:
                 refused.append(plan)
                 continue
             reached = to_the_millionth(self._total(plan))

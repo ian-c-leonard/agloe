@@ -35,6 +35,7 @@ from tests.stories import (
     lasts,
     lock,
     must,
+    needs_no_right,
     needs_right,
     offer,
     ranks,
@@ -256,6 +257,57 @@ def test_an_amount_besides_what_nobody_knows_is_the_same_only_as_such_an_amount(
     assert len({some, Besides(20, ("museum-booking",)), 20}) == 2
     assert pickle.loads(pickle.dumps(some)) == some
     assert some - 1 == 19 and type(some - 1) is int
+
+
+def a_tour_and_a_boat_ride(cheap: Document) -> File:
+    """Sam has to take a tour or a boat ride, and could take both, the ride after the tour,
+    with a seat from the operator at 30 dollars or from a reseller at 20. The ride delivers
+    less than the tour."""
+    options = [stays("tour", "dock"), stays("boat", "dock")]
+    stated = [
+        *(starts_at(option, hour) for option, hour in (("tour", 10), ("boat", 13))),
+        *(lasts(option, "PT1H") for option in ("tour", "boat")),
+        needs_no_right("tour"),
+        needs_right("boat"),
+        offer("boat", 1, id="operator", price="30.00 USD"),
+        offer("boat", 1, id="reseller", price="20.00 USD"),
+        every_right("boat", "operator", "reseller"),
+        satisfies("tour", "tour-it"),
+        satisfies("boat", "tour-it", 7),
+        every("tour-it"),
+    ]
+    wants = [must("tour-it", "sam"), cheap]
+    return trip(["sam"], ["dock"], options, stated, [], wants=wants, rights=True)
+
+
+def rides(ranking: Any, left_out: Any) -> bool:
+    """Whether the solver's model of the plans, without this plan, has a plan with the tour
+    and the ride."""
+    search = ranking._model([left_out])[0]
+    search.model.add(search.takes[0][0] + search.takes[0][1] == 2)
+    return search.any() is not None
+
+
+def test_a_plan_needless_by_what_it_delivers_is_left_out_whatever_it_spends() -> None:
+    """Where what a plan spends weighs nothing, a plan with the tour and the ride holds
+    something needless whatever seat it buys: the plan with the tour alone gives Sam no
+    less. Once the plan with the operator's seat is found to, the solver's model of the plans
+    leaves out the plan with the reseller's seat too. Where what a plan spends weighs
+    something, it does not: there, the cheaper seat could have made the ride worth it."""
+    for cheap, left_out in (
+        (cheaper("cheap", "sam"), True),
+        (spends_less("cheap", "25.00", "45.00", "sam"), False),
+    ):
+        file = a_tour_and_a_boat_ride(cheap)
+        plans = {plan[0]: plan for plan in plans_that_work(file)}
+        alone = plans[("sam",), ()]
+        who, keeps, _, starts, lengths = plans[("sam",), ("sam",)]
+        dear = (who, keeps, (30 * DOLLAR,), starts, lengths)
+        ranking = compiler._Ranking(file)  # pyright: ignore[reportPrivateUsage]
+        assert rides(ranking, dear)
+        assert ranking._needless(dear, [alone])  # pyright: ignore[reportPrivateUsage]
+        assert rides(ranking, dear) is not left_out
+        assert compiler.rank(file) == rank(file)
 
 
 def test_a_want_that_names_another_counts_only_what_is_bought_for_it() -> None:
