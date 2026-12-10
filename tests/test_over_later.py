@@ -35,7 +35,7 @@ from tests.stories import (
     within,
 )
 from tests.test_limits_each_day import on
-from tests.test_more_time import more_time
+from tests.test_more_time import more_time, stops_for_tea
 
 HOUR = 3600
 MINUTE = 60
@@ -110,8 +110,8 @@ def at_the_beach(
 
 
 def ranked(file: File) -> optimizer.Ranked:
-    """The OPTIMIZER's ranking, which the solver hands to the OPTIMIZER that tries every plan
-    where a preference sets how long an OPTION takes, so both give it alike."""
+    """The OPTIMIZER's ranking, which the solver gives alike: it learns the plans of each
+    choice of who takes part where a preference sets how long an OPTION takes."""
     found = optimizer.rank(file, 3)
     assert found is not None
     assert compiler.rank(file, 3) == found
@@ -207,10 +207,8 @@ def test_it_delivers_the_share_of_the_way_from_too_early_to_fine() -> None:
 
 def test_it_counts_the_shortest_value_of_a_contingent_range() -> None:
     """The world chooses how long the day takes, from two hours to six: the plan is sure that
-    it is over at 5:00 pm, and so it delivers nothing. Nothing is set, so the solver ranks
-    the plans itself."""
+    it is over at 5:00 pm, and so it delivers nothing. Nothing is set."""
     file = at_the_beach(LATE, length=lasts_between("day", "PT2H", "PT6H"))
-    assert not optimizer.lengths_counted(file)
     found = ranked(file)
     assert found.lengths == ()
     assert optimizer.delivered(file, *found.plan)["kai"]["late-beach"] == 0
@@ -407,3 +405,25 @@ def test_where_it_names_no_times_the_report_says_what_breaks_ties() -> None:
         " ties: of two plans that come out the same, the one in which time at the beach is over"
         " later comes first."
     ) in text
+
+
+def test_the_solver_ranks_a_trip_with_too_many_plans_to_try_one_by_one() -> None:
+    """Kai can also stop at any of nine tea houses before the soak, more OPTIONs for one PERSON
+    than the OPTIMIZER that tries every plan tries. The solver learns the plans of each choice
+    of who takes part that it meets: the soak is over at 9:00 pm, the latest it can be, and
+    nothing is over later."""
+    over = wanted(
+        {
+            "id": "late-soak",
+            "name": "a late soak",
+            "itinerary": {"more": {"of": "onsen", "ends": {"time_zone": "America/Chicago"}}},
+            "holders": [holding("kai", "like")],
+        }
+    )
+    file = stops_for_tea(over)
+    with pytest.raises(optimizer.TooLarge):
+        optimizer.rank(file)
+    found = compiler.rank(file)
+    assert found is not None
+    assert found.lengths == (("soak", 4 * HOUR),)
+    assert found.who[:2] == (("kai",), ("kai",))

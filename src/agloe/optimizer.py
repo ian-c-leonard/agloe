@@ -1594,7 +1594,7 @@ def plans_that_work(file: File, tries: Tries = Trying) -> list[Plan]:
         if not options:
             found += [
                 (who, keeps, spends, (), lengths)
-                for keeps, spends, lengths in _taken(file, world, who, trying)
+                for keeps, spends, lengths in plans_of(file, world, who, trying)
             ]
             continue
         if not trying.works(file, world, who):
@@ -1607,12 +1607,12 @@ def plans_that_work(file: File, tries: Tries = Trying) -> list[Plan]:
             pinned, there = setting(file, world, starts)
             found += [
                 (who, keeps, spends, starts, lengths)
-                for keeps, spends, lengths in _taken(pinned, there, who, trying)
+                for keeps, spends, lengths in plans_of(pinned, there, who, trying)
             ]
     return sorted(found, key=lambda plan: plan_order(file, *plan))
 
 
-def _taken(
+def plans_of(
     file: File, world: World, who: Who, trying: Trying
 ) -> list[tuple[Keeps, Spent, Lengths]]:
     """What the plans with these PERSONs in these OPTIONs keep and spend in this world, as
@@ -1644,7 +1644,7 @@ def measured(file: File, world: World, who: Who) -> list[str]:
     takes counts for a PERSON in it who likes it: a WANT for more time or for less, or one
     about when an OPTION is over. And either a WANT that is a must might have a plan take it
     longer than its shortest value, as ``Terms.stretch`` says of this world, or a preference
-    that such a PERSON likes sets its length, as ``_sets_length`` says. Every other OPTION
+    that such a PERSON likes sets its length, as ``sets_length`` says. Every other OPTION
     that the planners choose the length of takes its shortest value in each plan that works.
     """
     return [
@@ -1652,12 +1652,12 @@ def measured(file: File, world: World, who: Who) -> list[str]:
         for option, persons in zip(file.options, who, strict=True)
         if persons
         and (terms := world.terms[option.id]).chosen is not None
-        and _reads_length(file, option.id, persons)
-        and (terms.stretch is not None or _sets_length(file, option.id, persons))
+        and reads_length(file, option.id, persons)
+        and (terms.stretch is not None or sets_length(file, option.id, persons))
     ]
 
 
-def _sets_length(file: File, option: str, persons: Iterable[str]) -> bool:
+def sets_length(file: File, option: str, persons: Iterable[str]) -> bool:
     """Whether a preference that one of these PERSONs likes sets the length of this OPTION: a
     WANT for more time, as ``_lengthens`` says, or one that it is over later, as
     ``_ends_later`` says."""
@@ -1707,9 +1707,9 @@ def _ends_later(file: File, preferred: StartPreferred, option: str) -> bool:
 
 def lengths_set(file: File, who: Who, lengths: Lengths) -> list[str]:
     """The OPTIONs of ``lengths`` whose length a plan with these PERSONs in these OPTIONs sets
-    for a preference, as ``_sets_length`` says, in the order of ``lengths``."""
+    for a preference, as ``sets_length`` says, in the order of ``lengths``."""
     taking = dict(zip((option.id for option in file.options), who, strict=True))
-    return [option for option, _ in lengths if _sets_length(file, option, taking[option])]
+    return [option for option, _ in lengths if sets_length(file, option, taking[option])]
 
 
 @dataclass(frozen=True)
@@ -2015,28 +2015,23 @@ def set_at_amounts(file: File, world: World, who: Who, trying: Trying) -> list[F
     return found
 
 
-def lengths_counted(file: File) -> bool:
-    """Whether a plan of the FILE can count the length that it takes of an OPTION, as
-    ``measured`` says, with everybody in every OPTION."""
-    everybody = tuple(person.id for person in file.persons)
-    return bool(measured(file, worst_case(file), tuple(everybody for _ in file.options)))
-
-
-def _reads_length(file: File, option: str, persons: Iterable[str]) -> bool:
+def reads_length(file: File, option: str, persons: Iterable[str]) -> bool:
     """Whether a preference that reads how long this OPTION takes counts it for one of these
-    PERSONs who likes it."""
+    PERSONs who likes it, as ``reads_how_long`` says."""
     taking = set(persons)
-    for want in file.wants:
-        if not taking & set(want.likes):
-            continue
-        counts, preferred = want.counts, want.starts_preferred
-        if counts is not None and any(
-            side.time and counts_option(file, side, option) for side in counts.sides
-        ):
-            return True
-        if preferred is not None and preferred.ends and counts_start(file, preferred, option):
-            return True
-    return False
+    return any(
+        taking & set(want.likes) and reads_how_long(file, want, option) for want in file.wants
+    )
+
+
+def reads_how_long(file: File, want: Want, option: str) -> bool:
+    """Whether a WANT reads how long this OPTION takes, where a PERSON who likes it takes part
+    in it: a WANT for more time or for less that counts it, or a preference about when an
+    OPTION is over that counts it."""
+    counts, preferred = want.counts, want.starts_preferred
+    if counts is not None:
+        return any(side.time and counts_option(file, side, option) for side in counts.sides)
+    return preferred is not None and preferred.ends and counts_start(file, preferred, option)
 
 
 def lengths_taken(
@@ -2494,7 +2489,7 @@ class _AtTheirStarts:
             pinned, there = setting(self.file, self.trying.world, kept)
             self.found[who, kept] = [
                 delivered(self.scoring, who, keeps, spends, kept, lengths)
-                for keeps, spends, lengths in _taken(pinned, there, who, self.trying)
+                for keeps, spends, lengths in plans_of(pinned, there, who, self.trying)
             ]
         return self.found[who, kept]
 

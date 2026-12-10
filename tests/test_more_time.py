@@ -17,6 +17,7 @@ from agloe.file import Counts, File, FileError, length_written, load, read
 from tests.stories import (
     EXAMPLES,
     Document,
+    at,
     cutoff,
     does_not_mind,
     every,
@@ -29,6 +30,8 @@ from tests.stories import (
     stays,
     trip_document,
     wanted,
+    window,
+    within,
 )
 from tests.test_less_time import less_time
 from tests.test_limits_each_day import on
@@ -96,8 +99,8 @@ def at_the_onsen(
 
 
 def ranked(file: File) -> optimizer.Ranked:
-    """The OPTIMIZER's ranking, which the solver hands to the OPTIMIZER that tries every plan
-    where a WANT for more time sets how long an OPTION takes, so both give it alike."""
+    """The OPTIMIZER's ranking, which the solver gives alike: it learns the plans of each
+    choice of who takes part where a WANT for more time sets how long an OPTION takes."""
     found = optimizer.rank(file, 3)
     assert found is not None
     assert compiler.rank(file, 3) == found
@@ -156,9 +159,8 @@ def test_it_delivers_the_share_of_the_way_from_too_little_to_fine() -> None:
 
 def test_it_counts_the_shortest_value_of_a_contingent_range() -> None:
     """The world chooses how long the soak takes, from one hour to four: the plan is sure of
-    one hour. Nothing is set, so the solver ranks the plans itself."""
+    one hour. Nothing is set."""
     file = at_the_onsen(LONG_SOAK, length=lasts_between("soak", "PT1H", "PT4H"))
-    assert not optimizer.lengths_counted(file)
     found = ranked(file)
     assert found.lengths == ()
     assert optimizer.delivered(file, *found.plan)["kai"]["long-soak"] == 0
@@ -341,3 +343,74 @@ def test_the_report_says_what_it_prefers() -> None:
         "long-soak is a like for kai: to spend more time in OPTIONs that SATISFY onsen, where 1 h"
         " is too little and 3 h is fine."
     ) in report.as_text(file, compiler.check(file))
+
+
+def stops_for_tea(*wants: Document) -> File:
+    """The soak from 5:00 pm, LOCKed for Kai, from one hour to four as they choose, and nine
+    tea houses before it, each for half an hour, at 8:00 am, 9:00 am and so on, none LOCKed.
+    Kai would like tea, and these WANTs."""
+    teas = [f"tea-{number}" for number in range(9)]
+    facts: list[Any] = [
+        on("soak", 15, 17),
+        cutoff("soak", "PT0S"),
+        satisfies("soak", "onsen"),
+        every("onsen"),
+        lasts_as_chosen("soak", "PT1H", "PT4H"),
+    ]
+    for number, tea in enumerate(teas):
+        facts += [on(tea, 15, 8 + number), cutoff(tea, "PT0S"), lasts(tea, "PT30M")]
+        facts += [satisfies(tea, "tea"), satisfies(tea, "onsen", 0)]
+    tea = wanted({"id": "tea", "name": "tea", "holders": [holding("kai", "like")]})
+    document = trip_document(
+        ["kai"],
+        ["ryokan"],
+        [stays(name, "ryokan") for name in ("soak", *teas)],
+        facts,
+        [lock("soak", "kai")],
+        wants=[does_not_mind("onsen", "kai"), tea, *wants],
+    )
+    return load(document)
+
+
+def test_the_solver_ranks_a_trip_with_too_many_plans_to_try_one_by_one() -> None:
+    """Kai can stop at ten OPTIONs, more than the OPTIMIZER that tries every plan tries for one
+    PERSON. The solver learns the plans of each choice of who takes part that it meets, and
+    the plan shown first sets the soak at three hours, which is fine, with tea at 8:00 am."""
+    file = stops_for_tea(LONG_SOAK)
+    with pytest.raises(optimizer.TooLarge):
+        optimizer.rank(file)
+    found = compiler.rank(file)
+    assert found is not None
+    assert found.lengths == (("soak", 3 * HOUR),)
+    assert found.who[:2] == (("kai",), ("kai",))
+    assert not any(found.who[2:])
+    assert optimizer.delivered(file, *found.plan)["kai"]["long-soak"] == 10
+
+
+def test_the_solver_times_a_plan_with_the_lengths_that_it_sets() -> None:
+    """Kai and Jo can start the soak at any time from 3:00 pm to 6:00 pm, for half an hour to
+    three hours, and have dinner at 3:30 pm for an hour, both LOCKed. Only half an hour fits
+    before dinner, so a plan that sets the soak longer has dinner first. The solver times the
+    steps of each plan with the lengths that it sets."""
+    persons = ("kai", "jo")
+    document = trip_document(
+        list(persons),
+        ["ryokan"],
+        [stays("soak", "ryokan"), stays("dinner", "ryokan")],
+        [
+            within("soak", window(at(15), at(18))),
+            cutoff("soak", "PT0S"),
+            satisfies("soak", "onsen"),
+            every("onsen"),
+            lasts_as_chosen("soak", "PT30M", "PT3H"),
+            on("dinner", 15, 15, 30),
+            cutoff("dinner", "PT0S"),
+            lasts("dinner", "PT1H"),
+            satisfies("dinner", "onsen", 0),
+        ],
+        [lock("soak", *persons), lock("dinner", *persons)],
+        wants=[does_not_mind("onsen", *persons), LONG_SOAK],
+    )
+    found = ranked(load(document))
+    assert found.lengths == (("soak", 3 * HOUR),)
+    assert [step.option for step in found.report.itinerary] == ["dinner", "soak"]
