@@ -88,6 +88,7 @@ This document states what a TRIP means and what the COMPILER and the OPTIMIZER a
 **C8. Starter WANTs.** Each traveling PERSON starts with a small published set of WANTs for basic needs ([starter WANTs](starters.md)), each DECOMPOSED by its natural rhythm and stored as an ordinary visible WANT that anyone can re-rank or drop:
 
 - a bed each night, as a preference, ranked highest: a night without one counts heavily against the SCORE;
+- sleep each night: more time in a bed each night is better, as a preference;
 - getting home at the end of the TRIP, +10;
 - breakfast, lunch and dinner each day, as preferences;
 - rest, with no day overfull, as a preference;

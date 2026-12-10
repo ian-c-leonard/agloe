@@ -10,7 +10,7 @@ import pytest
 from agloe import compiler, optimizer
 from agloe.cli import main
 from agloe.file import load, read
-from agloe.starters import as_json, fit
+from agloe.starters import as_json, fit, record
 from tests.stories import (
     EXAMPLES,
     at,
@@ -71,22 +71,39 @@ def added(document: dict[str, Any], zone: str = "America/Chicago") -> dict[str, 
     }
 
 
-def test_the_starters_are_a_bed_meals_and_getting_back_with_a_bed_ranked_first() -> None:
+def test_the_starters_are_a_bed_sleep_meals_and_getting_back_with_a_bed_ranked_first() -> None:
     document = weekend(must("museum", likes=("jo",)), ranks("jo", "museum"))
     shape = cast("dict[str, Any]", as_json(fit(load(document), "America/Chicago")))
     assert [(each["id"], each["name"]) for each in shape["wants"]] == [
         ("bed-each-night", "a bed each night"),
+        ("sleep-each-night", "sleep each night"),
         ("breakfast-each-day", "breakfast each day"),
         ("lunch-each-day", "lunch each day"),
         ("dinner-each-day", "dinner each day"),
         ("back-to-home", "getting back to home"),
     ]
-    bed, *_, back = shape["wants"]
+    bed, sleep, *_, back = shape["wants"]
+    night = {"from": "15:00", "until": "06:00", "time_zone": "America/Chicago"}
+    both = [{"person": "kai", "degree": "like"}, {"person": "jo", "degree": "like"}]
     assert bed == {
         "id": "bed-each-night",
         "name": "a bed each night",
-        "each_day": {"from": "15:00", "until": "06:00", "time_zone": "America/Chicago"},
-        "holders": [{"person": "kai", "degree": "like"}, {"person": "jo", "degree": "like"}],
+        "each_day": night,
+        "holders": both,
+    }
+    # More time each night in what SATISFIES a bed is better: six hours are too little, and
+    # eight are fine. Its night is the bed's.
+    assert sleep == {
+        "id": "sleep-each-night",
+        "name": "sleep each night",
+        "itinerary": {
+            "more": {
+                "of": "bed-each-night",
+                "duration": {"fine": "PT8H", "too_little": "PT6H"},
+                "each_day": night,
+            }
+        },
+        "holders": both,
     }
     # Only Kai starts from somewhere, so getting back is for Kai alone, as a must.
     assert back == {
@@ -136,18 +153,19 @@ def test_a_trip_with_no_start_or_end_gets_getting_back_alone() -> None:
     assert [each.id for each in fitted.wants] == ["back-to-home"]
     assert fitted.rankings == ()
     assert fitted.not_yet[0] == (
-        "a bed each night, breakfast each day, lunch each day and dinner each day count the"
-        " days of the TRIP: they need a DECISION about when the TRIP starts and one about when"
-        " it ends"
+        "a bed each night, sleep each night, breakfast each day, lunch each day and dinner each"
+        " day count the days of the TRIP: they need a DECISION about when the TRIP starts and"
+        " one about when it ends"
     )
 
 
 def test_a_starter_the_file_has_is_left_out() -> None:
     """The FILE has a WANT bed-each-night already, so the command leaves it out, and has no
-    ranking to put it first."""
+    ranking to put it first. Sleep counts the time in what SATISFIES the FILE's."""
     bed = {**must("bed-each-night", likes=("kai",)), "name": "a bed"}
     fitted = fit(load(weekend(bed)), "America/Chicago")
     assert [each.id for each in fitted.wants] == [
+        "sleep-each-night",
         "breakfast-each-day",
         "lunch-each-day",
         "dinner-each-day",
@@ -155,13 +173,33 @@ def test_a_starter_the_file_has_is_left_out() -> None:
     ]
     assert fitted.rankings == ()
     assert fitted.not_yet[0] == "a bed each night: the FILE already has a WANT bed-each-night"
+    assert record(fitted.wants[0])["itinerary"] == {
+        "more": {
+            "of": "bed-each-night",
+            "duration": {"fine": "PT8H", "too_little": "PT6H"},
+            "each_day": {"from": "15:00", "until": "06:00", "time_zone": "America/Chicago"},
+        }
+    }
+    sleep = {**must("sleep-each-night", likes=("kai",)), "name": "sleep"}
+    fitted = fit(load(weekend(sleep)), "America/Chicago")
+    assert [each.id for each in fitted.wants][:2] == ["bed-each-night", "breakfast-each-day"]
+    assert fitted.not_yet[0] == "sleep each night: the FILE already has a WANT sleep-each-night"
 
 
 def test_an_id_that_another_record_has_is_not_taken() -> None:
     """A PLACE has the id lunch-each-day, and another kai-ranks."""
     fitted = fit(load(weekend(places=("lunch-each-day", "kai-ranks"))), "America/Chicago")
-    assert [each.id for each in fitted.wants][2] == "lunch-each-day-2"
+    assert [each.id for each in fitted.wants][3] == "lunch-each-day-2"
     assert [each.id for each in fitted.rankings] == ["kai-ranks-2", "jo-ranks"]
+
+
+def test_sleep_counts_the_time_in_the_bed_with_the_id_it_takes() -> None:
+    """A PLACE has the id bed-each-night, so the bed takes bed-each-night-2, and sleep counts
+    the time in what SATISFIES that."""
+    fitted = fit(load(weekend(places=("bed-each-night",))), "America/Chicago")
+    bed, sleep = fitted.wants[:2]
+    assert bed.id == "bed-each-night-2"
+    assert cast("dict[str, Any]", record(sleep)["itinerary"])["more"]["of"] == bed.id
 
 
 def test_a_person_who_says_where_they_end_the_trip_gets_no_getting_back() -> None:
@@ -185,6 +223,11 @@ def test_the_command_prints_the_starters_in_words_and_as_json(
         "a bed each night: each day from 3:00 pm until 6:00 am on the clocks of America/Chicago,"
         " a like for Jo\n"
         '  {"id": "bed-each-night", "name": "a bed each night", "each_day": {"from": "15:00",'
+    ) in printed
+    assert (
+        "sleep each night: to spend more time in OPTIONs that SATISFY bed-each-night, each day"
+        " from 3:00 pm until 6:00 am on the clocks of America/Chicago, where 6 h is too little"
+        " and 8 h is fine, a like for Jo\n"
     ) in printed
     assert "Not yet:\n  getting back: no FACT says where Jo starts from\n" in printed
     assert main(["starters", str(path), "--time-zone", "America/Chicago", "--json"]) == 0

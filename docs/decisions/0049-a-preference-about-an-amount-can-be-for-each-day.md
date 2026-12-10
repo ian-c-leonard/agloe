@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-09
-- **Decided by:** Ian Leonard, that sleep can be said as an amount each night as well as a time on the clock, that a bed each night is a strong like and not a must, that every statement about an amount can be said in both directions, and that a plan sets an amount that the planners choose freely at the amounts that PERSONs named and at amounts in between ([decision 0045](0045-a-want-can-prefer-more-time.md)). How a FILE writes it, which OPTIONs count on which day, what a plan delivers and how a plan is set on each day were settled by Claude, under his rule that a detail is settled by what a person needs to be able to say in a FILE. He can still overrule it.
+- **Decided by:** Ian Leonard, that sleep can be said as an amount each night as well as a time on the clock, that a bed each night is a strong like and not a must, that every statement about an amount can be said in both directions, and that a plan sets an amount that the planners choose freely at the amounts that PERSONs named and at amounts in between ([decision 0045](0045-a-want-can-prefer-more-time.md)). How a FILE writes it, which OPTIONs count on which day, what a plan delivers, how a plan is set on each day and the amounts that the starter WANT for sleep names were settled by Claude, under his rule that a detail is settled by what a person needs to be able to say in a FILE. He can still overrule it.
 
 ## Context
 
@@ -44,5 +44,5 @@ Option 1, with each day at least at the amount, or the most that works there.
 
 - The format gains `each_day` in `more` and `less`.
 - The report and the view name the stretch and say "on each day".
-- A starter WANT for sleep can be a like: more time in bed each night is better.
+- The starter WANTs include sleep each night, a like: more time each night in what SATISFIES a bed each night is better, from 3 pm until 6 am as the bed counts a night, where six hours are too little and eight are fine. The agent asks each PERSON for their own amounts, and writes the stretch that the PERSON means by a night: Agloe gives a day no stretch of its own.
 - A preference near a count for each day is not part of this. It comes where an agent needs it.
