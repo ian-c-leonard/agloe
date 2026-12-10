@@ -519,6 +519,15 @@ def a_trip_with_prices(rng: Random) -> File:
     )
 
 
+def test_a_ranking_ends_with_an_answer_where_the_solver_once_ended_the_process() -> None:
+    """In OR-Tools 9.15, the solver ended the whole process on this TRIP with "Infeasible
+    solution!", where a question of the ranking told it a choice as an assumption. Each
+    question now holds its choices by fixing their values, and the solver ranks as the
+    reference does."""
+    file = a_trip_with_prices(Random(1329))
+    assert compiler.rank(file, 3) == rank(file, 3)
+
+
 def test_both_optimizers_rank_plans_by_what_they_spend_alike() -> None:
     """On random small TRIPs with WANTs to spend less, the solver ranks as the reference does.
 

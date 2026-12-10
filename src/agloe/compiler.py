@@ -6972,6 +6972,52 @@ class _Search:
         )
         return self._found(solver, status)
 
+    def _solve_holding(
+        self,
+        held: Sequence[cp_model.LiteralT],
+        relax: bool = True,
+        probing: bool = True,
+        listed_first: bool = False,
+    ) -> tuple[cp_model.CpSolver, object]:
+        """The solver's answer for the model as it stands, as ``_solve`` gives it with
+        ``relax``, ``probing`` and ``listed_first``, where these choices hold.
+
+        Each choice is held by fixing its value while the question is asked, and then let go.
+        The solver is not told them as assumptions: in OR-Tools 9.15, one question with an
+        assumption about a model that had no answer ended the whole process with "Infeasible
+        solution!", where the same question with the value fixed answered that nothing works.
+        """
+        domains = self.model.proto.variables  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        fixed: dict[int, int] = {}
+        for literal in held:
+            index = cast(int, literal.index)  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
+            number, value = (index, 1) if index >= 0 else (-index - 1, 0)
+            if fixed.setdefault(number, value) != value:
+                # A choice held both ways: nothing works.
+                solver = cp_model.CpSolver()
+                return solver, cp_model.INFEASIBLE
+        before: dict[int, list[int]] = {
+            number: list(domains[number].domain)  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+            for number in fixed
+        }
+        for number, value in fixed.items():
+            bounds = before[number]
+            if not any(
+                low <= value <= high for low, high in zip(bounds[::2], bounds[1::2], strict=True)
+            ):
+                # A choice held at a value that the model rules out: nothing works.
+                return cp_model.CpSolver(), cp_model.INFEASIBLE
+        try:
+            for number, value in fixed.items():
+                domain = domains[number].domain  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+                domain.clear()  # pyright: ignore[reportUnknownMemberType]
+                domain.extend([value, value])  # pyright: ignore[reportUnknownMemberType]
+            return self._solve(relax=relax, probing=probing, listed_first=listed_first)
+        finally:
+            for number, domain in before.items():
+                domains[number].domain.clear()  # pyright: ignore[reportUnknownMemberType]
+                domains[number].domain.extend(domain)  # pyright: ignore[reportUnknownMemberType]
+
     def _solve(
         self,
         relax: bool = True,
@@ -7222,9 +7268,8 @@ class _Search:
         there = self.model.new_bool_var("as little as found")
         _when(self.model.add(amount == found[1]), there)
         self.model.minimize(sum(each for row in self.takes for each in row))
-        self.model.add_assumptions([there, *(each.negated() for each in unknown)])
-        solver, status = self._solve(probing=probing)
-        self.model.clear_assumptions()
+        held = [there, *(each.negated() for each in unknown)]
+        solver, status = self._solve_holding(held, probing=probing)
         self.model.clear_objective()
         return self._found(solver, status), found[1]
 
@@ -7263,15 +7308,11 @@ class _Search:
         if floor is not None:
             there = self.model.new_bool_var("at the floor")
             _when(self.model.add(amount == floor), there)
-            self.model.add_assumptions([*assumed, there])
-            solver, status = self._solve(probing=probing)
-            self.model.clear_assumptions()
+            solver, status = self._solve_holding([*assumed, there], probing=probing)
             if status != cp_model.INFEASIBLE:
                 return self._found(solver, status), floor
         self.model.minimize(amount)
-        self.model.add_assumptions(assumed)
-        solver, status = self._solve(probing=probing)
-        self.model.clear_assumptions()
+        solver, status = self._solve_holding(assumed, probing=probing)
         self.model.clear_objective()
         if status == cp_model.INFEASIBLE:
             return None
@@ -7294,10 +7335,10 @@ class _Search:
         taking = [self.takes[number][index] for number, index in pairs]
         some = model.new_bool_var("at least one of them takes part")
         _when(model.add(sum(taking) >= 1), some)
-        model.add_assumption(some)
         model.add_decision_strategy(taking, cp_model.CHOOSE_FIRST, cp_model.SELECT_MAX_VALUE)
-        solver, status = self._solve(relax=bool(self.file.caps), probing=False, listed_first=True)
-        model.clear_assumptions()
+        solver, status = self._solve_holding(
+            [some], relax=bool(self.file.caps), probing=False, listed_first=True
+        )
         model.proto.search_strategy.clear()  # pyright: ignore[reportUnknownMemberType]
         if status == cp_model.INFEASIBLE:
             return None
