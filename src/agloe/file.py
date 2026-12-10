@@ -1994,6 +1994,20 @@ class File:
     def _option_number(self) -> dict[str, int]:
         return {option.id: number for number, option in enumerate(self.options)}
 
+    @cached_property
+    def complete_about(self) -> Mapping[tuple[str, str], frozenset[str]]:
+        """For two PLACEs, one to go from and one to go to, the COMPLETE FACTs about travel
+        straight between them, by id, where there are some: see ``Complete.covers``."""
+        places = [place.id for place in self.places]
+        found: dict[tuple[str, str], set[str]] = {}
+        for fact in self.facts:
+            if not isinstance(fact, Complete):
+                continue
+            for origin in places if fact.origin is None else [fact.origin]:
+                for destination in places if fact.destination is None else [fact.destination]:
+                    found.setdefault((origin, destination), set()).add(fact.id)
+        return {pair: frozenset(ids) for pair, ids in found.items()}
+
     def way(self, id: str) -> Way:
         return next(way for way in self.ways if way.id == id)
 
