@@ -8,10 +8,16 @@ tell when a figure no longer says what the reports say.
 
 - ``day``: the plan that the OPTIMIZER shows first for ``pages/files/three-travelers.json``, as a
   day on which each PERSON's line moves from PLACE to PLACE.
-- ``record``: what that FILE records, in the order it was said, with who said it.
+- ``said``: things travelers say, each a record of an example, with a small drawing of what the
+  plan does with it.
 - ``answers``: three versions of the first story, ``examples/flight-home``: one that works, one
   that cannot work and one that depends on what nobody has found out yet, each with its answer.
-- ``ranking``: each PERSON's SCORE in the plans that the OPTIMIZER ranks first, second and third.
+- ``search``: every way to choose who takes part in what for the three travelers, the ones that
+  some plan that works makes, and the one shown first.
+- ``ranking``: the plans that the OPTIMIZER ranks first, second and third, with each PERSON's
+  SCORE.
+- ``question``: two plans of ``examples/a-bed-each-night/jazz-on-saturday`` that the OPTIMIZER
+  cannot order, and the question it asks to settle them.
 """
 
 import argparse
@@ -20,9 +26,12 @@ import json
 import re
 import subprocess
 import sys
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from fractions import Fraction
+from itertools import product
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "pages" / "index.html"
@@ -221,21 +230,47 @@ def said_day(steps: list[dict[str, Any]], names: dict[str, str]) -> str:
 # What people say, each as one record of a FILE of the examples: the FILE, the record, who said
 # it, the words, and how to draw what the plan does with it.
 SAID = [
-    ("dinner-not-before-seven/works", "late-dinner", "alex", "Dinner, sure. Just not before 7."),
     (
         "the-first-table-still-free/seven-is-gone",
         "lock-dinner",
         "alex",
         "The 7 o'clock table. If that's gone, 9. If that's gone too, Sunday.",
     ),
-    ("hours-in-museums/works", "four-hours", "jo", "No more than four hours of museums."),
+    (
+        "big-days-together/jo-keeps-apart-from-alex",
+        "apart",
+        "jo",
+        "Big day out, sure. Just not with Alex.",
+    ),
+    ("an-evening-out/blues-first", "sam-ranks", "sam", "Blues first. Then deep-dish. Then a view."),
     (
         "a-cheap-flight/two-fares",
         "cheap-flight",
         "sam",
         "$280 for the flight is fine. $400 is too much.",
     ),
-    ("not-up-before-seven/works", "not-up-before-seven", "jo", "I'm not getting up before 7."),
+    ("a-table-for-two/they-pull-apart", "late-dinner", "alex", "Dinner at 7:30, or later."),
+    (
+        "rooms-to-share/jo-sleeps-apart-from-alex",
+        "jo-and-alex",
+        "jo",
+        "I'm not sharing a room with Alex.",
+    ),
+    (
+        "ending-in-denver/lands-on-denver-time",
+        "trip-end",
+        "alex",
+        "We're done in Denver by 6:30. Their time.",
+    ),
+    ("a-long-soak/more-is-better", "long-soak", "kai", "The longer the soak, the better."),
+    (
+        "eight-hours-each-night/works",
+        "eight-hours",
+        "jo",
+        "Eight hours in bed every night. Yes, even before the sunrise hike.",
+    ),
+    ("hours-in-museums/works", "four-hours", "jo", "No more than four hours of museums."),
+    ("a-gallery-hop/two-give-or-take-one", "galleries", "sam", "Two galleries, give or take one."),
     (
         "the-show-over-by-half-past-ten/works",
         "home-early",
@@ -243,7 +278,14 @@ SAID = [
         "The show has to be over by 10:30.",
     ),
 ]
-SPEAKERS = {"alex": ("Alex", HUES[0]), "sam": ("Sam", HUES[1]), "jo": ("Jo", HUES[2])}
+# How many of them show before a reader asks for more.
+SAID_SHOWN = 6
+SPEAKERS = {
+    "alex": ("Alex", HUES[0]),
+    "sam": ("Sam", HUES[1]),
+    "jo": ("Jo", HUES[2]),
+    "kai": ("Kai", HUES[3]),
+}
 
 
 def example(name: str, ending: str = ".json") -> dict[str, Any]:
@@ -467,22 +509,277 @@ def draw_show(name: str, named: str) -> tuple[list[str], str]:
     return drawing, said
 
 
+def shown(name: str) -> list[dict[str, Any]]:
+    """The steps of the plan that the OPTIMIZER shows first for an example."""
+    return steps_of(example(name, ".optimize.expected.json")["report"])
+
+
+def option_times(trip: dict[str, Any]) -> dict[str, tuple[datetime, datetime]]:
+    """When each OPTION with a fixed start and length happens."""
+    facts = trip["facts"]
+    starts = {f["option"]: moment(f["starts_at"]) for f in facts if "starts_at" in f}
+    takes = {f["option"]: length(f["duration"]) for f in facts if "duration" in f and "option" in f}
+    return {option: (at, at + takes[option]) for option, at in starts.items() if option in takes}
+
+
+def lineup(
+    name: str, named: str, title: str, short: dict[str, str]
+) -> tuple[list[str], set[str], dict[str, tuple[datetime, datetime]]]:
+    """The OPTIONs of an example on one stretch of time: the plan's on top, the rest under them."""
+    trip = example(name)
+    times = option_times(trip)
+    taken = {step["option"] for step in shown(name)}
+    first = min(start for start, _ in times.values())
+    last = max(end for _, end in times.values())
+    axis = Axis([(first - timedelta(minutes=30), last + timedelta(minutes=15))], 10, 300)
+    drawing = small(axis, title, named)
+    for option, (start, end) in sorted(times.items(), key=lambda each: each[1][0]):
+        y = 18 if option in taken else 46
+        drawing += block(
+            axis, start, end, y, "taken" if option in taken else "unused", short[option]
+        )
+    return drawing, taken, times
+
+
+def draw_galleries(name: str, named: str) -> tuple[list[str], str]:
+    trip = example(name)
+    short = {
+        o["id"]: o["name"]
+        .replace("Gallery on ", "")
+        .replace(" Street", "")
+        .replace("Architecture walk", "walk")
+        for o in trip["options"]
+    }
+    drawing, _, _ = lineup(name, named, "Sam's afternoon of galleries.", short)
+    galleries = [
+        short[step["option"]] for step in shown(name) if step["option"].startswith("gallery")
+    ]
+    said = (
+        f"The plan takes {len(galleries)} galleries, {galleries[0]} and {galleries[1]}, "
+        "and fits the walk in between."
+    )
+    return drawing, said
+
+
+def draw_evening(name: str, named: str) -> tuple[list[str], str]:
+    trip = example(name)
+    short = {
+        "dinner-pizzeria": "deep-dish",
+        "rooftop-band": "rooftop band",
+        "blues-bar": "blues bar",
+    }
+    drawing, taken, _ = lineup(name, named, "Sam's evening.", short)
+    [ranks] = [d for d in trip["decisions"] if d["id"] == "sam-ranks"]
+    wanted = {want for tier in ranks["ranking"] for want in tier}
+    met = {
+        fact["satisfies"]["want"]
+        for fact in trip["facts"]
+        if "satisfies" in fact and fact["option"] in taken and fact["satisfies"]["degree"] > 0
+    }
+    assert met == wanted, met
+    said = "The rooftop band plays blues with a view of the skyline, so Sam gets all three."
+    return drawing, said
+
+
+def draw_apart(name: str, named: str) -> tuple[list[str], str]:
+    trip, report = example(name), example(name, ".expected.json")
+    names = {p["id"]: p["name"] for p in trip["persons"]}
+    steps = steps_of(report)
+    first = min(moment(step["start"]) for step in steps)
+    last = max(moment(step["end"]) for step in steps)
+    axis = Axis([(first - timedelta(hours=1), last + timedelta(hours=1))], 44, 266)
+    drawing = small(axis, "Who is on which boat.", named)
+    lines: list[str] = []
+    for index, step in enumerate(steps):
+        [person] = step["persons"]
+        y = 18 + index * 30
+        who, hue = SPEAKERS[person]
+        drawing.append(tag("text", who, class_="lane-name", x=6, y=y + 15, style=f"fill: {hue}"))
+        start, end = moment(step["start"]), moment(step["end"])
+        x1, x2 = axis.x(start), axis.x(end)
+        drawing.append(
+            tag(
+                "rect",
+                class_="slot own",
+                x=x1,
+                y=y,
+                width=x2 - x1,
+                height=22,
+                rx=5,
+                style=f"fill: {hue}",
+            )
+        )
+        drawing.append(tag("text", "boat tour", class_="slot-name taken", x=x1 + 7, y=y + 15))
+        lines.append(f"{names[person]} takes the {clock(start)} boat")
+    return drawing, ". ".join(lines) + ". Both get their big day out."
+
+
+def draw_pull(name: str, named: str) -> tuple[list[str], str]:
+    trip = example(name)
+    first = example(name, ".optimize.expected.json")["first"]
+    [window] = facts_of(trip)["steak-time"]["starts_within"]
+    early, late = moment(window["earliest_start"]), moment(window["latest_start"])
+    [start] = [moment(s["at"]) for s in first["starts"]]
+    end = start + length(facts_of(trip)["steak-length"]["duration"])
+    wants = {w["id"]: w["itinerary"] for w in trip["wants"] if "itinerary" in w}
+    alex_fine = wants["late-dinner"]["more"]["starts"]["fine"]
+    sam_fine = wants["early-dinner"]["less"]["starts"]["fine"]
+    axis = Axis([(early - timedelta(minutes=30), late + timedelta(minutes=30))], 10, 300)
+    drawing = small(axis, "When Alex and Sam would each like dinner.", named)
+    for person, fine in (("sam", sam_fine), ("alex", alex_fine)):
+        who, hue = SPEAKERS[person]
+        hour, minute = (int(part) for part in fine.split(":"))
+        at = axis.x(start.replace(hour=hour, minute=minute))
+        drawing.append(
+            tag("line", class_="wish", x1=at, y1=14, x2=at, y2=72, style=f"stroke: {hue}")
+        )
+        drawing.append(
+            tag(
+                "text",
+                f"{who} {clock(start.replace(hour=hour, minute=minute))}",
+                class_="wish-name",
+                x=at,
+                y=12,
+                style=f"fill: {hue}",
+            )
+        )
+    drawing += block(axis, start, end, 40, "taken", "steakhouse")
+    scores = {s["person"]: s["score"] for s in first["scores"]}
+    assert len(set(scores.values())) == 1, scores
+    said = (
+        f"Sam would rather eat at 6:00. The plan books {clock(start)}, halfway between, "
+        f"and each of them scores {scores['alex']}."
+    )
+    return drawing, said
+
+
+def draw_soak(name: str, named: str) -> tuple[list[str], str]:
+    trip = example(name)
+    first = example(name, ".optimize.expected.json")["first"]
+    facts = facts_of(trip)
+    start = moment(facts["soak-time"]["starts_at"])
+    span = facts["soak-length"]["controllable_duration"]
+    shortest, longest = length(span["shortest"]), length(span["longest"])
+    [takes] = [length(each["takes"]) for each in first["lengths"]]
+    axis = Axis([(start - timedelta(hours=1), start + longest + timedelta(hours=1))], 10, 300)
+    drawing = small(axis, "How long the soak can run, and how long the plan makes it.", named)
+    x1, x2 = axis.x(start + shortest), axis.x(start + longest)
+    drawing.append(tag("rect", class_="window", x=x1, y=70, width=x2 - x1, height=6, rx=3))
+    drawing.append(tag("text", "it can end here", class_="window-name", x=x1, y=88))
+    drawing += block(axis, start, start + takes, 40, "taken", "soak in the onsen")
+    said = (
+        f"The onsen allows {minutes(shortest)} to {minutes(longest)}. "
+        f"The plan gives Kai all {minutes(takes)}."
+    )
+    return drawing, said
+
+
+def draw_denver(name: str, named: str) -> tuple[list[str], str]:
+    trip, report = example(name), example(name, ".expected.json")
+    [end] = [d["trip_ends_at"] for d in trip["decisions"] if d["id"] == "trip-end"]
+    zone = ZoneInfo(end.split("[")[1].rstrip("]"))
+    home = ZoneInfo("America/Chicago")
+    due = moment(end)
+    steps = steps_of(report)
+    flight = next(step for step in steps if step["option"] == "flight")
+    lands = moment(flight["end"])
+    first = min(moment(step["start"]) for step in steps)
+    axis = Axis([(first - timedelta(minutes=30), lands + timedelta(minutes=30))], 62, 250)
+    drawing = svg("said-figure", 320, 120, "The afternoon, on Chicago and Denver clocks.", named)
+    for at in axis.hours():
+        x = axis.x(at)
+        drawing.append(tag("line", class_="grid", x1=x, y1=22, x2=x, y2=78))
+        if axis.left + 12 <= x <= axis.right - 12:
+            drawing.append(tag("text", hour_name(at.astimezone(home)), class_="hour", x=x, y=14))
+            drawing.append(
+                tag("text", hour_name(at.astimezone(zone)), class_="hour zone", x=x, y=94)
+            )
+    drawing.append(tag("text", "Chicago", class_="clock-name", x=4, y=14))
+    drawing.append(tag("text", "Denver", class_="clock-name", x=4, y=94))
+    names = {"museum-visit": "art", "blue-line": "train", "flight": "flight"}
+    for step in steps:
+        drawing += block(
+            axis, moment(step["start"]), moment(step["end"]), 38, "taken", names[step["option"]]
+        )
+    drawing += line_at(axis, due, 26, 72, "")
+    local = lands.astimezone(zone)
+    said = (
+        f"The flight lands at {clock(local)} in Denver, which is "
+        f"{clock(lands.astimezone(home))} back in Chicago."
+    )
+    return drawing, said
+
+
+def draw_room(name: str, named: str) -> tuple[list[str], str]:
+    trip, report = example(name), example(name, ".expected.json")
+    assert report["answer"] == "INFEASIBLE"
+    [offer] = [f["offer"] for f in trip["facts"] if "offer" in f]
+    drawing = svg("said-figure", 320, 120, "The one room left, and who would be in it.", named)
+    drawing.append(tag("rect", class_="room", x=10, y=14, width=190, height=72, rx=10))
+    drawing.append(
+        tag(
+            "text",
+            f"{offer['places']} room left, sleeps {offer['holds']}",
+            class_="room-name",
+            x=22,
+            y=34,
+        )
+    )
+    for index, person in enumerate(("alex", "jo", "sam")):
+        who, hue = SPEAKERS[person]
+        x = 42 + index * 52
+        drawing.append(tag("circle", class_="sleeper", cx=x, cy=60, r=14, style=f"fill: {hue}"))
+        drawing.append(tag("text", who[0], class_="sleeper-name", x=x, y=65))
+    drawing.append(tag("path", class_="clash", d="M58 46 l42 28 M100 46 l-42 28"))
+    drawing.append(tag("text", "cannot work", class_="verdict", x=214, y=56))
+    said = (
+        f"One room is left, for all three. Agloe says no plan works, and names the "
+        f"{len(report['conflict'])} records that say why."
+    )
+    return drawing, said
+
+
+def draw_beds(name: str, named: str) -> tuple[list[str], str]:
+    report = example(name, ".expected.json")
+    steps = steps_of(report)
+    night, hike = steps[0], steps[1]
+    start, end = moment(night["start"]), moment(night["end"])
+    hike_end = moment(hike["end"])
+    axis = Axis([(start - timedelta(hours=1), hike_end + timedelta(minutes=30))], 10, 300)
+    drawing = small(axis, f"Jo's Friday night from {clock(start)} to {clock(end)}.", named)
+    drawing += block(axis, start, end, 40, "taken", f"{minutes(end - start)} in bed")
+    drawing += block(axis, moment(hike["start"]), hike_end, 40, "taken", "hike")
+    said = (
+        f"Jo goes to bed at {clock(start)}, gets {minutes(end - start)}, and is up for the "
+        f"{clock(moment(hike['start']))} hike."
+    )
+    return drawing, said
+
+
 DRAWERS = {
-    "late-dinner": draw_dinner,
-    "lock-dinner": draw_tables,
-    "four-hours": draw_museums,
-    "cheap-flight": draw_fares,
-    "not-up-before-seven": draw_waking,
-    "home-early": draw_show,
+    "dinner-not-before-seven/works": draw_dinner,
+    "the-first-table-still-free/seven-is-gone": draw_tables,
+    "hours-in-museums/works": draw_museums,
+    "a-cheap-flight/two-fares": draw_fares,
+    "not-up-before-seven/works": draw_waking,
+    "the-show-over-by-half-past-ten/works": draw_show,
+    "big-days-together/jo-keeps-apart-from-alex": draw_apart,
+    "an-evening-out/blues-first": draw_evening,
+    "a-table-for-two/they-pull-apart": draw_pull,
+    "rooms-to-share/jo-sleeps-apart-from-alex": draw_room,
+    "ending-in-denver/lands-on-denver-time": draw_denver,
+    "a-long-soak/more-is-better": draw_soak,
+    "eight-hours-each-night/works": draw_beds,
+    "a-gallery-hop/two-give-or-take-one": draw_galleries,
 }
 
 
 def gallery() -> str:
     """What people say, each with a small drawing of what the plan does with it."""
-    out = ['<ul class="said">']
-    for name, record, speaker, words in SAID:
+    out = [f'<div class="said-all" data-shown="{SAID_SHOWN}">', '<ul class="said">']
+    for index, (name, record, speaker, words) in enumerate(SAID):
         who, hue = SPEAKERS[speaker]
-        drawing, said = DRAWERS[record](name, f"said-{record}")
+        drawing, said = DRAWERS[name](name, f"said-{index + 1}")
         drawing.append("</svg>")
         out.append(
             f'<li data-file="examples/{name}.json" data-record="{record}" data-by="{speaker}">'
@@ -492,83 +789,71 @@ def gallery() -> str:
         out.append(f'<p class="does">{e(said)}</p>')
         out.append("</li>")
     out.append("</ul>")
+    out.append('<button class="button quiet more" type="button" hidden>Show more</button>')
+    out.append("</div>")
     return "\n".join(out)
 
 
 def answers() -> str:
     """Three versions of the first story, each drawn with the COMPILER's answer."""
-    out = ['<div class="answers">']
+    out = ['<ul class="said verdicts">']
     for version in VERSIONS:
         path = STORY / f"{version}.json"
         trip = json.loads(path.read_text())
         report = run("check", str(path.relative_to(ROOT)))
         facts = {fact["id"]: fact for fact in trip["facts"]}
-        names = {option["id"]: option["name"] for option in trip["options"]}
         visit = moment(facts["visit-time"]["starts_at"])
         visit_end = visit + length(facts["visit-length"]["duration"])
         flight = moment(facts["flight-time"]["starts_at"])
         due = flight - length(facts["bag-drop"]["arrive_before_start"])
         ride = length(facts["train-length"]["duration"])
-        axis = Axis(
-            [(visit.replace(hour=13, minute=30), flight.replace(hour=18, minute=0))], 18, 322
-        )
-        top, low = 34, 112
+        axis = Axis([(visit.replace(hour=13, minute=30), flight + timedelta(minutes=50))], 10, 300)
         title = (
             f"Museum visit {clock(visit)} to {clock(visit_end)}; the bag drop for the "
             f"{clock(flight)} flight closes at {clock(due)}."
         )
-        drawing = svg("answer-figure", 360, 186, title, f"answer-{version}")
-        drawing += ticks(axis, 14, 160, under=True)
-        # Each PLACE is named at the end of its band where nothing happens.
-        for y, name, x, side in (
-            (top, "the Art Institute", 342, "end"),
-            (low, "O'Hare", 18, "start"),
-        ):
-            drawing.append(tag("rect", class_="band", x=10, y=y - 14, width=340, height=28, rx=7))
-            style = f"text-anchor: {side}"
-            drawing.append(tag("text", e(name), class_="place inside", x=x, y=y + 4, style=style))
-        stays = ((axis.x(visit), top, axis.x(visit_end)), (axis.x(flight), low, 350))
-        for x1, y, x2 in stays:
-            drawing.append(
-                tag("rect", class_="stay ink", x=x1, y=y - 5, width=x2 - x1, height=10, rx=5)
-            )
-        at = axis.x(due)
-        drawing.append(tag("line", class_="due", x1=at, y1=low - 18, x2=at, y2=low + 22))
-        drawing.append(
-            tag("text", f"bags by {clock(due)}", class_="due-name", x=at - 4, y=low + 30)
-        )
+        drawing = small(axis, title, f"answer-{version}")
+        drawing += block(axis, visit, visit_end, 16, "taken", "museum")
+        drawing += block(axis, flight, flight + timedelta(minutes=50), 44, "taken", "flight")
+        drawing += line_at(axis, due, 12, 74, f"bags by {clock(due)}".replace(":00", ""))
         answer = report["answer"]
         if answer == "FEASIBLE":
             step = next(step for step in report["itinerary"] if step.get("option") == "blue-line")
             start, end = moment(step["start"]), moment(step["end"])
-            drawing.append(move(axis.x(start), top, axis.x(end), low, "ok"))
-            head, line = (
-                "Works",
-                f"Leave at {clock(start)} on the Blue Line, at O'Hare by {clock(end)}.",
-            )
+            drawing += block(axis, start, end, 44, "taken", "Blue Line")
+            head = f"Leave at {clock(start)} on the Blue Line."
+            line = f"They reach O'Hare at {clock(end)}, before the bag drop closes at {clock(due)}."
         elif answer == "INFEASIBLE":
-            drawing.append(move(axis.x(visit_end), top, axis.x(visit_end + ride), low, "late"))
-            head = "Cannot work"
+            drawing += block(axis, visit_end, visit_end + ride, 44, "late", "Blue Line")
+            head = "This cannot work."
             line = (
-                f"The report names the {len(report['conflict'])} records that rule out every "
-                "plan together."
+                f"With the museum at {clock(visit)}, the train is too late for the bags. Agloe "
+                f"names the {len(report['conflict'])} records that clash."
             )
         else:
-            drawing.append(move(axis.x(visit_end), top, axis.x(visit_end + ride), low, "late"))
             [[case]] = report["missing"]
+            assert case["option"] == "cab", case
             most = length(case["at_most"])
-            drawing.append(move(axis.x(visit_end), top, axis.x(visit_end + most), low, "open"))
-            head = "Not known yet"
+            drawing += block(axis, visit_end, visit_end + ride, 44, "late", "Blue Line")
+            x1, x2 = axis.x(visit_end), axis.x(visit_end + most)
+            drawing.append(
+                tag("rect", class_="slot open", x=x1, y=72, width=x2 - x1, height=22, rx=5)
+            )
+            drawing.append(tag("text", "cab: how long?", class_="slot-name open", x=x1 + 7, y=87))
+            head = f"It works if the cab takes {minutes(most)} or less."
             line = (
-                f"Works if {names[case['option']]} takes {minutes(most)} or less. "
-                "Nobody has found out."
+                "Nobody has found out yet how long the cab takes. That one fact decides it, "
+                "so Agloe asks for it."
             )
         drawing.append("</svg>")
-        out.append(f'<figure class="answer {answer.lower()}">')
+        kind = answer.lower()
+        word = {"FEASIBLE": "Works", "INFEASIBLE": "Cannot work"}.get(answer, "Not known yet")
+        out.append(f'<li class="verdict {kind}" data-file="examples/flight-home/{version}.json">')
+        out.append(f'<p class="quote"><b>{word}</b> {e(head)}</p>')
         out += drawing
-        out.append(f"<figcaption><strong>{head}</strong> <span>{e(line)}</span></figcaption>")
-        out.append("</figure>")
-    out.append("</div>")
+        out.append(f'<p class="does">{e(line)}</p>')
+        out.append("</li>")
+    out.append("</ul>")
     return "\n".join(out)
 
 
@@ -593,65 +878,229 @@ def minutes(span: timedelta) -> str:
     )
 
 
-def ranking() -> str:
-    """Each PERSON's SCORE in the plans ranked first, second and third."""
-    trip = json.loads(THREE.read_text())
-    persons = [person["id"] for person in trip["persons"]]
-    names = {each["id"]: each["name"] for key in ("persons", "options") for each in trip[key]}
-    ranked = run("optimize", str(THREE.relative_to(ROOT)))
-    first = ranked["first"]
-    shown = [step for step in ranked["report"]["itinerary"] if "option" in step]
-    plans = [(shown, first["scores"], first["total"])] + [
-        (plan["plan"], plan["scores"], plan["total"]) for plan in first["next"]
-    ]
-    width, left, right, height = 1040, 370, 110, 104
-    axis_left, axis_right = left + 10, width - right
-    span = axis_right - axis_left
-    out: list[str] = []
-    titles: list[str] = []
-    for at in range(0, 101, 25):
-        x = axis_left + span * at / 100
-        out.append(tag("line", class_="grid", x1=x, y1=30, x2=x, y2=30 + height * len(plans)))
-        out.append(tag("text", str(at), class_="hour", x=x, y=20))
-    out.append(f'<text class="hour total-head" x="{width - 20}" y="20">in all</text>')
-    for index, (plan, scores, total) in enumerate(plans):
-        y = 30 + height * index + height / 2
-        who: dict[str, list[str]] = {person: [] for person in persons}
-        for step in plan:
-            for person in step["persons"]:
-                who[person].append(names[step["option"]])
-        place = ["First", "Second", "Third"][index]
-        out.append(f'<text class="rank" x="0" y="{y - 20}">{place}</text>')
-        for number, person in enumerate(persons):
-            does = ", ".join(who[person]).lower() or "nothing"
-            who_said = tag("tspan", e(names[person]), class_="who", fill=HUES[number])
-            out.append(
-                tag("text", f"{who_said} {e(does)}", class_="plan", x=0, y=y + 2 + number * 17)
-            )
-        given = {score["person"]: int(score["score"]) for score in scores}
-        values = [(given[person], person) for person in persons]
-        for number, (value, person) in enumerate(values):
-            hue = HUES[persons.index(person)]
-            row = y - 2 + number * 17
-            reach = round(span * value / 100, 1)
-            bar = {"x": axis_left, "y": row - 5, "height": 10, "rx": 5}
-            out.append(tag("rect", class_="track", width=span, **bar))
-            named = tag("title", f"{e(names[person])}: {value}")
-            out.append(tag("rect", named, class_="score", width=reach, fill=hue, **bar))
-            out.append(tag("text", str(value), class_="value", x=axis_left + reach + 8, y=row + 4))
-        out.append(f'<text class="total" x="{width - 20}" y="{y + 20}">{total}</text>')
-        titles.append(
-            f"{place}: "
-            + ", ".join(f"{names[person]} {value}" for value, person in values)
-            + f", {total} in all"
+def choices() -> tuple[int, int, list[int]]:
+    """How many ways there are to choose who takes part in what, and which of them work.
+
+    Each way is one choice of PERSONs for each OPTION that honors the LOCKs, as the OPTIMIZER
+    tries them, in the order it tries them. It gives their number, the place among them of the
+    one shown first, and the places of the choices that some plan that works makes.
+    """
+    sys.path.insert(0, str(ROOT / "src"))
+    from agloe import file, optimizer
+
+    trip = file.read(THREE)
+    every = {who: index for index, who in enumerate(product(*optimizer.Trying(trip).groups()))}
+    working = sorted({every[plan[0]] for plan in optimizer.plans_that_work(trip)})
+    shown = optimizer.rank(trip)
+    assert shown is not None
+    return len(every), every[shown.who], working
+
+
+def search() -> str:
+    """Every way to choose who takes part in what, the ones that work, and the one shown first."""
+    count, first, working = choices()
+    columns = 256
+    rows = -(-count // columns)
+    pitch = 2.5
+    width, top = columns * pitch, 8
+    title = (
+        f"{count:,} ways to choose who takes part in what. {len(working)} of them work, "
+        "and one is shown first."
+    )
+    out = svg("search-figure", width + 300, rows * pitch + top * 2, title, "search-title")
+    out.append(
+        '<defs><pattern id="a-choice" width="2.5" height="2.5" patternUnits="userSpaceOnUse">'
+        '<rect class="choice" width="1.7" height="1.7"/></pattern></defs>'
+    )
+    out.append(tag("rect", x=0, y=top, width=width, height=rows * pitch, fill="url(#a-choice)"))
+
+    def cell(index: int) -> tuple[float, float]:
+        return (
+            round(index % columns * pitch + 0.85, 2),
+            round(top + index // columns * pitch + 0.85, 2),
         )
-    title = "; ".join(titles) + "."
-    out = svg("ranking-figure", width, 46 + height * len(plans), title, "ranking-title") + out
+
+    for index in working:
+        x, y = cell(index)
+        out.append(tag("circle", class_="works", cx=x, cy=y, r=2.6))
+    x, y = cell(first)
+    out.append(tag("circle", class_="first", cx=x, cy=y, r=9))
+    label = width + 36
+    out.append(tag("text", f"{count:,}", class_="count", x=label, y=top + 40))
+    out.append(
+        tag("text", "ways to choose who does what", class_="count-name", x=label, y=top + 62)
+    )
+    out.append(tag("text", str(len(working)), class_="count works", x=label, y=top + 140))
+    out.append(tag("text", "of them work", class_="count-name", x=label, y=top + 162))
+    out.append(tag("text", "1", class_="count first", x=label, y=top + 240))
+    out.append(tag("text", "comes first", class_="count-name", x=label, y=top + 262))
+    out.append(tag("line", class_="pointer", x1=x + 10, y1=y, x2=label - 10, y2=top + 232))
     out.append("</svg>")
     return "\n".join(out)
 
 
-FIGURES = {"day": day, "said": gallery, "answers": answers, "ranking": ranking}
+def ranking() -> str:
+    """The plans ranked first, second and third, each as a day with each PERSON's SCORE."""
+    trip = json.loads(THREE.read_text())
+    persons = [person["id"] for person in trip["persons"]]
+    names = {each["id"]: each["name"] for key in ("persons", "options") for each in trip[key]}
+    times = option_times(trip)
+    ranked = run("optimize", str(THREE.relative_to(ROOT)))
+    first = ranked["first"]
+    shown = steps_of(ranked["report"])
+    plans = [(shown, first["scores"], first["total"])] + [
+        (plan["plan"], plan["scores"], plan["total"]) for plan in first["next"]
+    ]
+    short = {
+        "skydeck": "Skydeck",
+        "dinner-pizzeria": "deep-dish",
+        "dinner-tavern": "tavern",
+        "rooftop-set": "rooftop",
+        "blues-show": "blues club",
+    }
+    took = [
+        {person: [s["option"] for s in plan if person in s["persons"]] for person in persons}
+        for plan, _, _ in plans
+    ]
+    out = ['<ul class="said ranked-plans">']
+    for index, (_, scores, total) in enumerate(plans):
+        place = ["First", "Second", "Third"][index]
+        given = {score["person"]: int(score["score"]) for score in scores}
+        title = (
+            f"{place}: "
+            + ", ".join(f"{names[person]} {given[person]}" for person in persons)
+            + f", {total} in all."
+        )
+        drawing = svg("said-figure", 320, 96, title, f"ranked-{index + 1}")
+        for number, person in enumerate(persons):
+            who, hue = SPEAKERS[person]
+            y = 6 + number * 30
+            drawing.append(
+                tag("text", who, class_="lane-name", x=0, y=y + 15, style=f"fill: {hue}")
+            )
+            x = 40.0
+            for option in sorted(took[index][person], key=lambda o: times[o]):
+                wide = round(len(short[option]) * 6.4 + 14, 1)
+                drawing.append(
+                    tag(
+                        "rect",
+                        class_="slot own",
+                        x=x,
+                        y=y,
+                        width=wide,
+                        height=22,
+                        rx=5,
+                        style=f"fill: {hue}",
+                    )
+                )
+                drawing.append(
+                    tag("text", short[option], class_="slot-name taken", x=x + 7, y=y + 15)
+                )
+                x += wide + 6
+            drawing.append(tag("text", str(given[person]), class_="lane-score", x=316, y=y + 15))
+        drawing.append("</svg>")
+        if index == 0:
+            assert first["sure"]
+            head = f"{place}, for sure."
+            does = "However each of them weighs what they ranked, no other plan comes out ahead."
+        else:
+            head = place + "."
+            changes: list[str] = []
+            before = {score["person"]: int(score["score"]) for score in plans[0][1]}
+            for person in persons:
+                lost = [o for o in took[0][person] if o not in took[index][person]]
+                gained = [o for o in took[index][person] if o not in took[0][person]]
+                if given[person] < before[person]:
+                    instead = " and ".join(short[o] for o in gained) or "nothing"
+                    dropped = " and ".join(short[o] for o in lost)
+                    changes.append(
+                        f"{names[person]} gets the {instead} instead of the {dropped}: "
+                        f"{given[person]}, not {before[person]}."
+                    )
+            does = " ".join(changes)
+        out.append(f'<li class="ranked-plan" data-place="{index + 1}">')
+        out.append(f'<p class="quote"><b>Ranked</b> {e(head)}</p>')
+        out += drawing
+        out.append(f'<p class="does">{e(does)}</p>')
+        out.append("</li>")
+    out.append("</ul>")
+    return "\n".join(out)
+
+
+QUESTION = "a-bed-each-night/jazz-on-saturday"
+
+
+def question() -> str:
+    """Two real plans that the OPTIMIZER cannot order, and the question it asks to settle them."""
+    trip = example(QUESTION)
+    first = example(QUESTION, ".optimize.expected.json")["first"]
+    [asked] = first["rival"]["questions"]
+    [change] = first["questions"]
+    gain = float(Fraction(change["change"]))
+    names = {option["id"]: option["name"] for option in trip["options"]}
+    nights: dict[str, date] = {}
+    for fact in trip["facts"]:
+        if "starts_at" in fact:
+            nights[fact["option"]] = moment(fact["starts_at"]).date()
+        elif "starts_within" in fact:
+            nights[fact["option"]] = moment(fact["starts_within"][0]["earliest_start"]).date()
+    days = sorted(set(nights.values()))
+    short = {
+        "inn-friday": "the inn",
+        "night-boat": "night boat",
+        "cottage-sunday": "cottage",
+        "jazz-until-dawn": "jazz until dawn",
+    }
+    rows = (("this plan", asked["shown"]["options"]), ("the other plan", asked["rival"]["options"]))
+    who, hue = SPEAKERS[asked["person"]]
+    title = "; ".join(
+        f"{label}: " + ", ".join(names[option] for option in options) for label, options in rows
+    )
+    drawing = svg("said-figure question-figure", 640, 140, title + ".", "question-title")
+    for column, day in enumerate(days):
+        x = 120 + column * 172
+        drawing.append(tag("text", day.strftime("%A night"), class_="hour", x=x + 80, y=14))
+    for row, (label, options) in enumerate(rows):
+        y = 26 + row * 60
+        drawing.append(tag("text", label, class_="row-name", x=0, y=y + 27))
+        taken = {nights[option]: option for option in options}
+        for column, day in enumerate(days):
+            x = 120 + column * 172
+            option = taken.get(day)
+            kind = "taken" if option else "unused"
+            drawing.append(
+                tag("rect", class_=f"table {kind}", x=x, y=y, width=160, height=44, rx=8)
+            )
+            drawing.append(
+                tag(
+                    "text",
+                    e(short[option]) if option else "no bed",
+                    class_=f"night-name {kind}",
+                    x=x + 14,
+                    y=y + 27,
+                )
+            )
+    drawing.append("</svg>")
+    out = ['<div class="question">', f'<p class="quote" style="--hue: {hue}">']
+    out.append(f"<b>Agloe asks {who}</b> Jazz until dawn on Saturday, or a bed every night?</p>")
+    out += drawing
+    out.append(
+        f'<p class="does">Both plans are real, and Agloe cannot tell which {who} would rather '
+        f"have. {who}'s answer could change {who}'s score by up to {gain:.1f}, so that is the one "
+        "question it asks.</p>"
+    )
+    out.append("</div>")
+    return "\n".join(out)
+
+
+FIGURES = {
+    "day": day,
+    "said": gallery,
+    "answers": answers,
+    "search": search,
+    "ranking": ranking,
+    "question": question,
+}
 
 
 def drawn(page: str) -> str:

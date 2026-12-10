@@ -538,7 +538,8 @@ def test_the_ranked_plans_score_as_the_vocabulary_defines_score() -> None:
             + ", ".join(f"{name} {given[person]}" for person, name in names.items())
             + f", {total} in all"
         )
-    assert f'<title id="ranking-title">{"; ".join(titles)}.</title>' in HOME
+    for number, title in enumerate(titles, start=1):
+        assert f'<title id="ranked-{number}">{title}.</title>' in HOME
     locked = json.loads(json.dumps(document))
     locked["decisions"] = [
         made({"id": f"lock-{option}", "lock": option, "persons": persons}, persons[0])
@@ -569,7 +570,7 @@ def test_what_people_say_on_the_home_page_is_in_the_files() -> None:
         r'<li data-file="(examples/[\w/-]+\.json)" data-record="([\w-]+)" data-by="(\w+)">',
         HOME,
     )
-    assert len(said) == 6
+    assert len(said) == 12
     for name, record, person in said:
         trip = json.loads((ROOT / name).read_text())
         assert (ROOT / name.replace(".json", ".expected.json")).is_file()
@@ -583,7 +584,7 @@ def test_what_people_say_on_the_home_page_is_in_the_files() -> None:
 
 def test_the_three_answers_are_the_answers_of_the_examples() -> None:
     """The figure of answers shows three versions of the first story with their expected answers."""
-    figures = re.findall(r'<figure class="answer (\w+)">', HOME)
+    figures = re.findall(r'<li class="verdict (\w+)"', HOME)
     expected = [
         json.loads((ROOT / STORY / f"{version}.expected.json").read_text())["answer"].lower()
         for version in ("works", "cannot-work", "depends-on-the-cab")
@@ -844,3 +845,10 @@ def test_the_pages_share_one_style_sheet() -> None:
     for name, page in SITE_PAGES.items():
         sheets = {target_of((PAGES / name).parent, sheet) for sheet in page.sheets}
         assert sheets == {(PAGES / "site.css").resolve()}, name
+
+
+def test_the_ranking_heading_counts_what_the_figure_counts() -> None:
+    """The heading over the ranking names as many ways to choose as the figure under it draws."""
+    [said] = re.findall(r"<h2>([\d,]+) ways to split up Saturday", HOME)
+    [drawn] = re.findall(r'<title id="search-title">([\d,]+) ways to choose', HOME)
+    assert said == drawn

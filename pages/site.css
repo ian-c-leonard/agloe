@@ -394,7 +394,6 @@ figure { margin: 0; }
 
 .drawing { display: block; width: 100%; height: auto; font-family: var(--text); }
 .day-figure { min-width: 760px; }
-.ranking-figure { min-width: 760px; }
 .drawing .grid { stroke: var(--line); stroke-width: 1; }
 .drawing .hour { font-size: 12px; fill: var(--muted); text-anchor: middle; font-variant-numeric: tabular-nums; }
 .drawing .gap { stroke: var(--rim-deep); stroke-width: 1.4; fill: none; }
@@ -418,30 +417,19 @@ figure { margin: 0; }
 .figure-says { margin-top: clamp(36px, 4vw, 52px); color: var(--muted); font-size: 0.95rem; }
 
 /* Three answers, side by side. */
-.answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 14px; }
-.answer-figure { background: var(--surface); }
-.answers .answer { display: grid; gap: 12px; align-content: start; visibility: visible; opacity: 1; font: inherit; grid-area: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 14px 16px; }
-.answers .answer p:first-child::before { content: none; }
-.answers figcaption { display: grid; gap: 4px; font-size: 0.95rem; line-height: 1.45; color: var(--ink2); padding-inline: 4px; }
-.answers figcaption strong { font-size: 1.05rem; color: var(--ink); }
-.answers .infeasible figcaption strong { color: var(--stop); }
-.answers .undetermined figcaption strong { color: var(--brass-ink); }
-.answer-figure .due { stroke: var(--ink); stroke-width: 1.3; stroke-dasharray: 3 3; }
-.answer-figure .due-name { font-size: 11px; fill: var(--ink2); text-anchor: end; }
-.answer-figure .ride line { stroke-width: 3; stroke-linecap: round; }
-.answer-figure .ok line { stroke: var(--ink); } .answer-figure .ok circle { fill: var(--ink); }
-.answer-figure .late line { stroke: var(--stop); } .answer-figure .late circle { fill: var(--stop); }
-.answer-figure .open line { stroke: var(--brass); stroke-dasharray: 2 6; } .answer-figure .open circle { fill: none; stroke: var(--brass); stroke-width: 2; }
+.verdict .quote b { color: var(--ink); }
+.verdict.infeasible .quote b { color: var(--stop); }
+.verdict.undetermined .quote b { color: var(--brass-ink); }
+.said-figure .slot.late { fill: var(--stop); stroke: none; }
+.said-figure .slot-name.late { fill: #fff; }
+.said-figure .slot.open { fill: rgba(214, 168, 76, 0.16); stroke: var(--brass); stroke-dasharray: 3 3; }
+.said-figure .slot-name.open { fill: var(--brass-ink); }
 
 /* Each PERSON's SCORE in the plans ranked first, second and third. */
 .ranked { margin-top: clamp(36px, 4vw, 52px); }
-.ranking-figure .rank { font-size: 15px; font-weight: 650; fill: var(--ink); }
-.ranking-figure .plan { font-size: 12.5px; fill: var(--muted); }
 
 
 
-.ranking-figure .total { font-size: 17px; font-weight: 650; fill: var(--ink); text-anchor: end; font-variant-numeric: tabular-nums; }
-.ranking-figure .total-head { text-anchor: end; }
 
 /* What an agent reads. */
 #agents .terminal { margin: 0; overflow-x: auto; }
@@ -454,12 +442,8 @@ figure { margin: 0; }
 .closing .button:hover { background: var(--tile); }
 
 @media (max-width: 900px) {
-  .wide-says, .answers { grid-template-columns: minmax(0, 1fr); }
+  .wide-says { grid-template-columns: minmax(0, 1fr); }
 }
-.ranking-figure .track { fill: var(--tile); stroke: none; }
-.ranking-figure .score { stroke: none; }
-.ranking-figure .value { font-size: 12px; fill: var(--ink2); font-variant-numeric: tabular-nums; }
-.ranking-figure .who { font-weight: 600; }
 
 /* What the three travelers said, above the day that keeps all of it. */
 .saturday { margin-top: clamp(40px, 5vw, 64px); display: grid; gap: 18px; }
@@ -498,8 +482,51 @@ figure { margin: 0; }
 .said-figure .fare.taken { fill: var(--ink); }
 .said-figure .fare-name { font-size: 13px; font-weight: 600; fill: var(--muted); text-anchor: middle; }
 .said-figure .fare-name.taken { fill: var(--ink); }
+.said-figure .lane-name { font-size: 12px; font-weight: 650; }
+.said-figure .slot.own { stroke: none; }
+.said-figure .wish { stroke-width: 2; stroke-dasharray: 4 3; }
+.said-figure .wish-name { font-size: 11px; font-weight: 650; text-anchor: middle; }
+.said-figure .window-name { font-size: 11px; fill: var(--muted); }
+.said-figure .clock-name { font-size: 11px; font-weight: 650; fill: var(--ink); }
+.said-figure .hour.zone { fill: var(--ink2); }
+.said-figure .room { fill: var(--tile); stroke: var(--rim-deep); stroke-width: 1.2; }
+.said-figure .room-name { font-size: 12px; font-weight: 600; fill: var(--ink2); }
+.said-figure .sleeper-name { font-size: 13px; font-weight: 700; fill: #fff; text-anchor: middle; }
+.said-figure .clash { stroke: var(--stop); stroke-width: 2.4; stroke-linecap: round; }
+.said-figure .verdict { font-size: 15px; font-weight: 650; fill: var(--stop); }
+.said-all { position: relative; }
+.said-all .more { display: block; margin: 22px auto 0; }
+.said-all .more[hidden] { display: none; }
+.said-all.folded .said { max-height: var(--folded-height, 900px); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 220px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 220px), transparent); }
 
 @media (max-width: 900px) {
   .voices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .said { grid-template-columns: minmax(0, 1fr); }
 }
+
+.search-figure { min-width: 760px; }
+.search-figure .choice { fill: #DAD5CA; }
+.search-figure .works { fill: var(--ink); }
+.search-figure .first { fill: none; stroke: var(--stop); stroke-width: 2.4; }
+.search-figure .pointer { stroke: var(--stop); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.search-figure .count { font-size: 44px; font-weight: 650; letter-spacing: -0.02em; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.search-figure .count.works { fill: var(--ink); }
+.search-figure .count.first { fill: var(--stop); }
+.search-figure .count-name { font-size: 15px; fill: var(--ink2); }
+.ranked-plans { margin-top: 18px; }
+.said-figure .lane-score { font-size: 13px; font-weight: 650; fill: var(--ink); text-anchor: end; font-variant-numeric: tabular-nums; }
+.asks { margin: clamp(40px, 5vw, 60px) 0 0; font-size: 1.35rem; font-weight: 650; letter-spacing: -0.01em; }
+.question { margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; display: grid; gap: 14px; max-width: 760px; }
+.question .quote { font-size: 1.35rem; line-height: 1.3; font-weight: 550; letter-spacing: -0.01em; }
+.question .quote b { display: block; font-size: 0.85rem; font-weight: 650; color: var(--hue); margin-bottom: 3px; }
+.question .does { font-size: 0.98rem; line-height: 1.5; color: var(--ink2); }
+.question-figure .row-name { font-size: 13px; font-weight: 600; fill: var(--ink2); }
+.question-figure .hour { font-size: 12px; text-anchor: middle; }
+.question-figure .night-name { font-size: 14px; font-weight: 600; fill: var(--muted); }
+.question-figure .night-name.taken { fill: var(--surface); }
+.agents { background: var(--tile); }
+.agents h2 { font-size: clamp(2rem, 4vw, 3rem); }
+.agent-steps { list-style: none; counter-reset: step; margin: 22px 0 18px; padding: 0; display: grid; gap: 14px; }
+.agent-steps li { counter-increment: step; position: relative; padding-left: 44px; font-size: 1.12rem; line-height: 1.45; color: var(--ink); }
+.agent-steps li::before { content: counter(step); position: absolute; left: 0; top: -1px; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 0.9rem; font-weight: 650; display: grid; place-items: center; }
+#agents .terminal pre { white-space: pre-wrap; }
