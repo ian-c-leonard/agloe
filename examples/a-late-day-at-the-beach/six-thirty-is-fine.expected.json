@@ -1,0 +1,30 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "day",
+      "persons": [
+        "kai"
+      ],
+      "start": "2027-06-19T15:00:00-05:00[America/Chicago]",
+      "end": "2027-06-19T17:00:00-05:00[America/Chicago]"
+    }
+  ],
+  "relies_on": [
+    "beach-time",
+    "beach-length",
+    "day-is-the-beach",
+    "beach-entry",
+    "beach-is-free",
+    "lock-day"
+  ],
+  "robust": true,
+  "controllable": [
+    "day"
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": []
+  }
+}

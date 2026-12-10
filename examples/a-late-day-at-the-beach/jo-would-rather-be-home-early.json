@@ -1,0 +1,29 @@
+{
+  "persons": [
+    { "id": "kai", "name": "Kai" },
+    { "id": "jo", "name": "Jo" }
+  ],
+  "places": [
+    { "id": "lakeshore", "name": "the lakeshore" }
+  ],
+  "ways": [],
+  "options": [
+    { "id": "day", "name": "The day at the beach", "place": "lakeshore" }
+  ],
+  "wants": [
+    { "id": "beach", "name": "time at the beach", "holders": [{ "person": "kai", "degree": 0, "by": "kai", "at": "2027-06-01T09:00:00-05:00[America/Chicago]" }, { "person": "jo", "degree": 0, "by": "jo", "at": "2027-06-01T09:00:00-05:00[America/Chicago]" }], "by": "kai", "at": "2027-06-01T09:00:00-05:00[America/Chicago]" },
+    { "id": "late-beach", "name": "a late day at the beach", "itinerary": { "more": { "of": "beach", "ends": { "time_zone": "America/Chicago", "fine": "18:30", "too_little": "17:00" } } }, "holders": [{ "person": "kai", "degree": "like", "by": "kai", "at": "2027-06-01T09:01:00-05:00[America/Chicago]" }], "by": "kai", "at": "2027-06-01T09:01:00-05:00[America/Chicago]" },
+    { "id": "home-early", "name": "home early from the beach", "itinerary": { "less": { "of": "beach", "ends": { "time_zone": "America/Chicago", "fine": "17:00", "too_much": "19:00" } } }, "holders": [{ "person": "jo", "degree": "like", "by": "jo", "at": "2027-06-01T09:02:00-05:00[America/Chicago]" }], "by": "jo", "at": "2027-06-01T09:02:00-05:00[America/Chicago]" }
+  ],
+  "facts": [
+    { "id": "beach-time", "option": "day", "starts_at": "2027-06-19T15:00:00-05:00[America/Chicago]", "at": "2027-06-05T09:00:00-05:00[America/Chicago]" },
+    { "id": "beach-length", "option": "day", "controllable_duration": { "shortest": "PT2H", "longest": "PT6H" }, "at": "2027-06-05T09:01:00-05:00[America/Chicago]" },
+    { "id": "day-is-the-beach", "option": "day", "satisfies": { "want": "beach", "degree": 10 }, "at": "2027-06-05T09:02:00-05:00[America/Chicago]" },
+    { "id": "beach-entry", "option": "day", "arrive_before_start": "PT0S", "at": "2027-06-05T09:03:00-05:00[America/Chicago]" },
+    { "id": "beach-is-free", "option": "day", "needs_right": false, "at": "2027-06-05T09:04:00-05:00[America/Chicago]" },
+    { "id": "every-beach-time", "complete": { "satisfies": "beach" }, "at": "2027-06-05T09:10:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-day", "lock": "day", "persons": ["kai", "jo"], "by": "kai", "at": "2027-06-07T00:05:00-05:00[America/Chicago]" }
+  ]
+}

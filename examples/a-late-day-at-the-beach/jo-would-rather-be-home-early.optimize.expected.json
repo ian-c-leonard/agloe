@@ -1,0 +1,192 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "alone": false,
+    "shortfall": "0",
+    "keeps": [],
+    "spends": [],
+    "starts": [],
+    "lengths": [
+      {
+        "option": "day",
+        "takes": "PT3H30M"
+      }
+    ],
+    "rival": null,
+    "scores": [
+      {
+        "person": "kai",
+        "score": "100"
+      },
+      {
+        "person": "jo",
+        "score": "25"
+      }
+    ],
+    "total": "125",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "left_out": [],
+    "best": "125",
+    "unknowns": [],
+    "questions": [],
+    "far_behind": [
+      "jo"
+    ],
+    "next": [
+      {
+        "plan": [
+          {
+            "option": "day",
+            "persons": [
+              "kai",
+              "jo"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "starts": [],
+        "lengths": [
+          {
+            "option": "day",
+            "takes": "PT2H45M"
+          }
+        ],
+        "shortfall": "25/2",
+        "scores": [
+          {
+            "person": "kai",
+            "score": "50"
+          },
+          {
+            "person": "jo",
+            "score": "125/2"
+          }
+        ],
+        "total": "225/2",
+        "far_behind": []
+      },
+      {
+        "plan": [
+          {
+            "option": "day",
+            "persons": [
+              "kai",
+              "jo"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "starts": [],
+        "lengths": [
+          {
+            "option": "day",
+            "takes": "PT2H"
+          }
+        ],
+        "shortfall": "25",
+        "scores": [
+          {
+            "person": "kai",
+            "score": "0"
+          },
+          {
+            "person": "jo",
+            "score": "100"
+          }
+        ],
+        "total": "100",
+        "far_behind": [
+          "kai"
+        ]
+      }
+    ],
+    "raising_the_lowest": [
+      {
+        "plan": [
+          {
+            "option": "day",
+            "persons": [
+              "kai",
+              "jo"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "starts": [],
+        "lengths": [
+          {
+            "option": "day",
+            "takes": "PT2H45M"
+          }
+        ],
+        "shortfall": "25/2",
+        "scores": [
+          {
+            "person": "kai",
+            "score": "50"
+          },
+          {
+            "person": "jo",
+            "score": "125/2"
+          }
+        ],
+        "total": "225/2",
+        "far_behind": []
+      }
+    ],
+    "unranked": [
+      {
+        "person": "kai",
+        "wants": [
+          "late-beach"
+        ]
+      },
+      {
+        "person": "jo",
+        "wants": [
+          "home-early"
+        ]
+      }
+    ],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [],
+    "not_counted": [],
+    "weighs_nothing": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "day",
+        "persons": [
+          "kai",
+          "jo"
+        ],
+        "start": "2027-06-19T15:00:00-05:00[America/Chicago]",
+        "end": "2027-06-19T18:30:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "beach-time",
+      "beach-length",
+      "day-is-the-beach",
+      "beach-entry",
+      "beach-is-free",
+      "lock-day"
+    ],
+    "robust": true,
+    "ways_left": {
+      "wants": [],
+      "travel": [],
+      "rights": []
+    }
+  }
+}

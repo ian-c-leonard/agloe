@@ -1,0 +1,44 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "day",
+      "persons": [
+        "kai"
+      ],
+      "start": "2027-06-19T15:00:00-05:00[America/Chicago]",
+      "end": "2027-06-19T17:00:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "dinner",
+      "persons": [
+        "kai"
+      ],
+      "start": "2027-06-19T18:00:00-05:00[America/Chicago]",
+      "end": "2027-06-19T19:00:00-05:00[America/Chicago]"
+    }
+  ],
+  "relies_on": [
+    "beach-time",
+    "beach-length",
+    "day-is-the-beach",
+    "beach-entry",
+    "beach-is-free",
+    "dinner-time",
+    "dinner-length",
+    "dinner-is-not-the-beach",
+    "dinner-entry",
+    "dinner-is-free",
+    "lock-day",
+    "lock-dinner"
+  ],
+  "robust": true,
+  "controllable": [
+    "day"
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": []
+  }
+}

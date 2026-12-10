@@ -547,11 +547,12 @@ class StartPreferred:
     breaks ties. ``of`` is a WANT that an OPTION can deliver. It is a like or at 0 for each
     holder.
 
-    With ``ends``, it is about when such an OPTION is over, and prefers earlier: ``later`` is
-    False. An OPTION is over by a time as for a WANT about when it is over: the time that is
-    too late is the first time at or after its start at which the clocks show ``too``, and the
-    time that is fine is ``fine`` on that date. An OPTION that takes a day or more, or that
-    nobody knows the length of, delivers nothing.
+    With ``ends``, it is about when such an OPTION is over, and prefers it later, where
+    ``later``, or earlier, where not. Each time is read as a WANT about when an OPTION is over
+    reads its own: the time that is too early, or too late, is the first time at or after the
+    OPTION's start at which the clocks show ``too``, and the time that is fine is ``fine`` on
+    that date. An OPTION that takes a day or more, or that nobody knows the length of,
+    delivers nothing.
     """
 
     of: str
@@ -582,8 +583,10 @@ class StartPreferred:
                 return 0
             too = at_or_after(self.zone, start, self.too)
             fine = on_its_date(self.zone, too, self.fine)
-            steps = too - fine
-            return Fraction(10 * min(max(too - (start + length), 0), steps), steps)
+            end = start + length
+            gone = end - too if self.later else too - end
+            steps = abs(fine - too)
+            return Fraction(10 * min(max(gone, 0), steps), steps)
         if self.later is None and self.spread is not None:
             early = self._toward(start, True, self.fine, self.fine - self.spread)
             late = self._toward(start, False, self.fine, self.fine + self.spread)
@@ -4461,10 +4464,11 @@ def load(document: object) -> File:
         # the zone, what is fine and what is too early or too late, where it names them, and
         # whether it is about when an OPTION is over. The schema holds both times or neither.
         timed: tuple[str, bool, str, str | None, str | None, bool] | None = None
-        if more_of is not None and "starts" in more_of:
-            later_start = more_of["starts"]
-            fine_at, too_at = later_start.get("fine"), later_start.get("too_little")
-            timed = (more_of["of"], True, later_start["time_zone"], fine_at, too_at, False)
+        if more_of is not None and ("starts" in more_of or "ends" in more_of):
+            ending = "ends" in more_of
+            later_on = more_of["ends"] if "ends" in more_of else more_of["starts"]
+            fine_at, too_at = later_on.get("fine"), later_on.get("too_little")
+            timed = (more_of["of"], True, later_on["time_zone"], fine_at, too_at, ending)
         elif less_of is not None and ("starts" in less_of or "ends" in less_of):
             ending = "ends" in less_of
             earlier = less_of["ends"] if "ends" in less_of else less_of["starts"]

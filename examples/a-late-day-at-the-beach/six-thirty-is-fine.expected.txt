@@ -1,0 +1,15 @@
+FEASIBLE: this trip works.
+
+Saturday 19 June 2027 (times in America/Chicago)
+  3:00 pm to 5:00 pm: The day at the beach, Kai
+
+The planners choose this length. The plan shows the shortest with which it works:
+  2 h for The day at the beach
+
+The plan relies on these FACTs and DECISIONs:
+  beach-time: The day at the beach starts at 3:00 pm on Saturday 19 June 2027
+  beach-length: The day at the beach takes between 2 h and 6 h, as the planners choose
+  day-is-the-beach: The day at the beach SATISFIES time at the beach, 10 out of 10
+  beach-entry: nobody has to be at the lakeshore before The day at the beach starts
+  beach-is-free: nobody needs a right to take part in The day at the beach
+  lock-day: Kai takes part in The day at the beach

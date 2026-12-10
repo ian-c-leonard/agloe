@@ -51,5 +51,5 @@ Option 1.
 - The report asks a PERSON to choose between two plans only where the choice can go either way for them, and says so where no such question settles a close call.
 - The report says that a WANT is open where a PERSON's choices leave it weighing nothing.
 - The straight line between a PERSON's two times is the first pass at how much a time delivers. It is one function, so a different shape is one change.
-- The same way of setting a plan serves every amount that a plan sets freely, such as the length of an OPTION whose length the planners choose ("more time at the onsen", [decision 0045](0045-a-want-can-prefer-more-time.md)) and the time getting around.
+- The same way of setting a plan serves every amount that a plan sets freely, such as the length of an OPTION whose length the planners choose ("more time at the onsen", [decision 0045](0045-a-want-can-prefer-more-time.md), and "a late day at the beach", [decision 0046](0046-a-preference-can-be-that-an-option-is-over-later.md)) and the time getting around.
 - A preference about when an OPTION is over, and one that runs past midnight, come later.

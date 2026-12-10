@@ -43,3 +43,4 @@ Option 1.
 - A plan lists the length that it takes of each OPTION whose length a WANT counts. The report on the plan shown first says which lengths the plan sets, each plan ranked next says how long its OPTIONs take, and the JSON lists them under `lengths`.
 - Of two plans that come out the same in every other way, the one that takes the shorter length comes first.
 - A TRIP with such a WANT is ranked only where it is small enough for the OPTIMIZER that tries every plan.
+- A preference that an OPTION is over later sets a plan in the same way, at times at which each OPTION is over: [decision 0046](0046-a-preference-can-be-that-an-option-is-over-later.md).

@@ -765,7 +765,8 @@ def test_what_a_preference_about_when_an_option_is_over_can_say() -> None:
         itinerary = file["wants"][2]["itinerary"]
         itinerary["more"] = itinerary.pop("less")
 
-    # It names both times or neither, it prefers earlier only, and it is a like or at 0.
+    # It names both times or neither, each under the name for its direction, and it is a like
+    # or at 0.
     for change in (without("too_much"), without("time_zone"), ends(too_little="20:00"), more):
         problems = refused_here(change)
         assert problems and all(problem.startswith("/wants/2") for problem in problems)

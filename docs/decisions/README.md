@@ -49,3 +49,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0043](0043-a-want-can-ask-that-an-option-is-not-over-before-a-time.md) | A WANT can ask that an OPTION is not over before a time | Accepted |
 | [0044](0044-a-limit-from-below-can-be-on-the-time-spent.md) | A limit from below can be on the time spent | Accepted |
 | [0045](0045-a-want-can-prefer-more-time.md) | A WANT can prefer more time | Accepted |
+| [0046](0046-a-preference-can-be-that-an-option-is-over-later.md) | A preference can be that an OPTION is over later | Accepted |

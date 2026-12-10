@@ -290,7 +290,7 @@ def _without_amounts(
         unsaid = f"what time is fine and what is {too}"
         first = f"the one in which {of} starts {'later' if timed.later else 'earlier'}"
         if timed.ends:
-            first = f"the one in which {of} is over earlier"
+            first = f"the one in which {of} is over {'later' if timed.later else 'earlier'}"
     elif counts is None:
         unsaid = "what is fine to spend and what is too much"
         first = "the one that spends less"

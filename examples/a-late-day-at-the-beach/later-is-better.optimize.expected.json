@@ -1,0 +1,118 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "alone": false,
+    "shortfall": "0",
+    "keeps": [],
+    "spends": [],
+    "starts": [],
+    "lengths": [
+      {
+        "option": "day",
+        "takes": "PT6H"
+      }
+    ],
+    "rival": null,
+    "scores": [],
+    "total": "0",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "left_out": [],
+    "best": "0",
+    "unknowns": [],
+    "questions": [],
+    "far_behind": [],
+    "next": [
+      {
+        "plan": [
+          {
+            "option": "day",
+            "persons": [
+              "kai"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "starts": [],
+        "lengths": [
+          {
+            "option": "day",
+            "takes": "PT4H"
+          }
+        ],
+        "shortfall": "0",
+        "scores": [],
+        "total": "0",
+        "far_behind": []
+      },
+      {
+        "plan": [
+          {
+            "option": "day",
+            "persons": [
+              "kai"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "starts": [],
+        "lengths": [
+          {
+            "option": "day",
+            "takes": "PT2H"
+          }
+        ],
+        "shortfall": "0",
+        "scores": [],
+        "total": "0",
+        "far_behind": []
+      }
+    ],
+    "raising_the_lowest": [],
+    "unranked": [],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [
+      {
+        "want": "late-beach",
+        "persons": [
+          "kai"
+        ]
+      }
+    ],
+    "not_counted": [],
+    "weighs_nothing": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "day",
+        "persons": [
+          "kai"
+        ],
+        "start": "2027-06-19T15:00:00-05:00[America/Chicago]",
+        "end": "2027-06-19T21:00:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "beach-time",
+      "beach-length",
+      "day-is-the-beach",
+      "beach-entry",
+      "beach-is-free",
+      "lock-day"
+    ],
+    "robust": true,
+    "ways_left": {
+      "wants": [],
+      "travel": [],
+      "rights": []
+    }
+  }
+}
