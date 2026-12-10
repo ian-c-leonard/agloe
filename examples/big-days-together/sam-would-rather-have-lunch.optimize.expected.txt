@@ -1,36 +1,56 @@
-Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
+Of the plans that work, this one comes first, though not for sure: under some sets of weights that agree with every PERSON's ranking and choices, another plan has a higher total, by 30 at most. Each other plan can fall at least as far behind.
 
-OPEN: Alex has not ranked a big day out. Until Alex does, the OPTIMIZER assumes nothing about how much it weighs for Alex beyond what Alex's choices between two plans say.
+OPEN: Alex has not ranked a big day out and the big days out together. Until Alex does, the OPTIMIZER assumes nothing about how much they weigh for Alex beyond what Alex's choices between two plans say.
 
-OPEN: Sam has not ranked a good lunch. Until Sam does, the OPTIMIZER assumes nothing about how much it weighs for Sam beyond what Sam's choices between two plans say.
+OPEN: Jo has not ranked the big days out together. Until Jo does, the OPTIMIZER assumes nothing about how much it weighs for Jo beyond what Jo's choices between two plans say.
+
+The question that could change a SCORE the most: which of the two plans below Sam would rather have. Sam's SCORE could be up to 80 higher with the other one.
 
 SCOREs under the middle weights of each PERSON's ranking and choices:
-  Alex: 90
-  Sam: 80
-  in all: 170
+  Alex: 95
+  Sam: 25
+  Jo: 100
+  in all: 220
 
-How often this plan has each PERSON who likes a WANT to be together apart from the PERSONs it names, each OPTION once for each of them:
-  the big days out together: 1 for Alex, 2 for Sam and 1 for Jo
+How often this plan has each PERSON who likes a WANT to be together apart from the PERSONs it names, each OPTION once for each of them, with the fewest times that a plan that works can, where that is more than none:
+  the big days out together: 0 for Alex, 0 for Sam and 0 for Jo
 
-Ranked 2nd: no set of weights that agrees with every PERSON's ranking and choices puts another above it.
+What this plan leaves out of what each PERSON likes and dislikes, and why: the COMPILER's answer for the TRIP with each as a must for that PERSON alone, or a must-not for a dislike. A WANT for each day is asked of each day that the plan leaves out.
+
+  Sam likes a good lunch: FEASIBLE. Some plan that works has it for Sam, and the OPTIMIZER puts this plan ahead of each such plan.
+
+This plan leaves Sam far behind: Sam's SCORE is less than half the average of the others' SCOREs.
+
+The plan that can beat it by 30:
+  Boat tour on the lake: Alex and Jo
+  Lunch in the Loop: Sam
+  the big days out together: apart 1 for Alex, 2 for Sam and 1 for Jo
+
+One question would settle the two plans for Sam: which would Sam rather have?
+  - this plan: Boat tour on the lake, with a good lunch at 0 and the big days out together at 10
+  - the other plan: Lunch in the Loop, with a good lunch at 8 and the big days out together at 0
+
+Ranked 2nd: another plan can have a higher total, by 110 at most.
+  Boat tour on the lake: Alex and Jo
+  Lunch in the Loop: Sam
+  the big days out together: apart 1 for Alex, 2 for Sam and 1 for Jo
+  SCOREs: Alex 70; Sam 60; Jo 50; in all 180
+
+Ranked 3rd: another plan can have a higher total, by 135 at most.
   Boat tour on the lake: Alex
   Lunch in the Loop: Sam
   the big days out together: apart 2 for Alex, 1 for Sam and 1 for Jo
-  SCOREs: Alex 90; Sam 80; in all 170
+  SCOREs: Alex 45; Sam 72.5; Jo 50; in all 167.5
 
-Ranked 3rd: another plan can have a higher total, by 80 at most.
-  Boat tour on the lake: Alex, Sam and Jo
-  the big days out together: apart 0 for Alex, 0 for Sam and 0 for Jo
-  SCOREs: Alex 90; Sam 0; in all 90
-  It leaves Sam far behind: Sam's SCORE is less than half the average of the others' SCOREs.
+Plans that raise the lowest SCORE, from 25 in this plan. Each has the highest total of the plans that give every PERSON who holds a WANT more than the lowest SCORE before it:
+To 50: the plan ranked 2nd.
 
 The plan shown first:
 
 FEASIBLE: this trip works.
 
 Saturday 15 May 2027 (times in America/Chicago)
-  10:00 am to 1:00 pm: Boat tour on the lake, Alex and Jo
-  12:00 pm to 1:00 pm: Lunch in the Loop, Sam
+  10:00 am to 1:00 pm: Boat tour on the lake, Alex, Sam and Jo
 
 The plan relies on these FACTs and DECISIONs:
   boat-time: Boat tour on the lake starts at 10:00 am on Saturday 15 May 2027
@@ -38,12 +58,6 @@ The plan relies on these FACTs and DECISIONs:
   boat-boarding: nobody has to be at Navy Pier before Boat tour on the lake starts
   boat-is-a-big-day-out: Boat tour on the lake SATISFIES a big day out, 9 out of 10
   boat-is-walk-up: nobody needs a right to take part in Boat tour on the lake
-  lunch-time: Lunch in the Loop starts at 12:00 pm on Saturday 15 May 2027
-  lunch-length: Lunch in the Loop takes 1 h
-  lunch-table: nobody has to be at the Loop before Lunch in the Loop starts
-  lunch-is-no-big-day-out: Lunch in the Loop does not SATISFY a big day out
-  lunch-is-walk-up: nobody needs a right to take part in Lunch in the Loop
-  lunch-is-a-good-lunch: Lunch in the Loop SATISFIES a good lunch, 8 out of 10
   boat-has-no-lunch: Boat tour on the lake does not SATISFY a good lunch
   lock-boat: Alex takes part in Boat tour on the lake
 

@@ -1,23 +1,30 @@
 Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
 
-OPEN: Alex has not ranked a big day out. Until Alex does, the OPTIMIZER assumes nothing about how much it weighs for Alex beyond what Alex's choices between two plans say.
+OPEN: Alex has not ranked a big day out and the big days out together. Until Alex does, the OPTIMIZER assumes nothing about how much they weigh for Alex beyond what Alex's choices between two plans say.
+
+OPEN: Sam has not ranked the big days out together. Until Sam does, the OPTIMIZER assumes nothing about how much it weighs for Sam beyond what Sam's choices between two plans say.
+
+OPEN: Jo has not ranked the big days out together. Until Jo does, the OPTIMIZER assumes nothing about how much it weighs for Jo beyond what Jo's choices between two plans say.
 
 SCOREs under the middle weights of each PERSON's ranking and choices:
-  Alex: 90
-  in all: 90
+  Alex: 95
+  Sam: 100
+  Jo: 100
+  in all: 295
 
-How often this plan has each PERSON who likes a WANT to be together apart from the PERSONs it names, each OPTION once for each of them:
+How often this plan has each PERSON who likes a WANT to be together apart from the PERSONs it names, each OPTION once for each of them, with the fewest times that a plan that works can, where that is more than none:
   the big days out together: 0 for Alex, 0 for Sam and 0 for Jo
 
-Ranked 2nd: no set of weights that agrees with every PERSON's ranking and choices puts another above it.
+Ranked 2nd: another plan can have a higher total, by 200 at most.
+  Boat tour on the lake: Alex
+  the big days out together: apart 2 for Alex, 1 for Sam and 1 for Jo
+  SCOREs: Alex 45; Sam 50; Jo 50; in all 145
+
+Ranked 3rd: another plan can have a higher total, by 200 at most.
   Boat tour on the lake: Alex and Sam
   the big days out together: apart 1 for Alex, 1 for Sam and 2 for Jo
-  SCOREs: Alex 90; in all 90
-
-Ranked 3rd: no set of weights that agrees with every PERSON's ranking and choices puts another above it.
-  Boat tour on the lake: Alex and Jo
-  the big days out together: apart 1 for Alex, 2 for Sam and 1 for Jo
-  SCOREs: Alex 90; in all 90
+  SCOREs: Alex 70; Sam 50; Jo 0; in all 120
+  It leaves Jo far behind: Jo's SCORE is less than half the average of the others' SCOREs.
 
 The plan shown first:
 

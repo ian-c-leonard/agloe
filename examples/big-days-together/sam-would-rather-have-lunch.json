@@ -33,6 +33,7 @@
     { "id": "boat-has-no-lunch", "option": "boat-tour", "satisfies": { "want": "a-good-lunch", "degree": 0}, "at": "2027-05-07T09:11:00-05:00[America/Chicago]" }
   ],
   "decisions": [
-    { "id": "lock-boat", "lock": "boat-tour", "persons": ["alex"], "by": "alex", "at": "2027-05-08T10:05:00-05:00[America/Chicago]" }
+    { "id": "lock-boat", "lock": "boat-tour", "persons": ["alex"], "by": "alex", "at": "2027-05-08T10:05:00-05:00[America/Chicago]" },
+    { "id": "sam-ranks", "person": "sam", "ranking": [["a-good-lunch"], ["together"]], "by": "sam", "at": "2027-05-08T10:06:00-05:00[America/Chicago]" }
   ]
 }

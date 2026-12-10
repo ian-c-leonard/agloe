@@ -657,19 +657,28 @@ class Together:
     A holder is apart from them in such an OPTION where the holder takes part and one of them
     does not, or one of them takes part and the holder does not. Each PERSON for whom the WANT
     is a must is apart from them in none, and each for whom it is a must-not takes part in
-    none of these OPTIONs with any of them. For each PERSON who likes it, the fewer such
-    OPTIONs they are apart from them in, the better: such a like weighs nothing, and breaks
-    ties. Nobody is apart from themselves: a holder whom it names is left out of the PERSONs it
-    asks of that holder. ``of`` is a WANT that an OPTION can deliver.
+    none of these OPTIONs with any of them. A PERSON who likes it would rather be apart from
+    them no more often than a plan that works needs: ``fewest`` gives that, for each PERSON
+    who likes it, once the OPTIMIZER has worked it out, and is None before. Nobody is apart
+    from themselves: a holder whom it names is left out of the PERSONs it asks of that holder.
+    ``of`` is a WANT that an OPTION can deliver.
     """
 
     persons: tuple[str, ...]
     of: str | None = None
+    fewest: tuple[tuple[str, int], ...] | None = None
 
     def others(self, holder: str) -> tuple[str, ...]:
         """The PERSONs whom it asks this holder to be with, or to keep apart from: all that it
         names but the holder."""
         return tuple(person for person in self.persons if person != holder)
+
+    def fewest_for(self, holder: str) -> int | None:
+        """How few times a plan that works can have this holder apart from them, or None where
+        that is not worked out."""
+        if self.fewest is None:
+            return None
+        return next((times for person, times in self.fewest if person == holder), None)
 
 
 def _counts(

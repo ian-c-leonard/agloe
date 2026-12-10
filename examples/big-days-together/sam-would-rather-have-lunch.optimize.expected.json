@@ -1,50 +1,241 @@
 {
   "answer": "FEASIBLE",
   "first": {
-    "sure": true,
+    "sure": false,
     "alone": false,
-    "shortfall": "0",
+    "shortfall": "30",
     "keeps": [],
     "spends": [],
     "apart": [
       {
         "want": "together",
         "person": "alex",
-        "times": 1
+        "times": 0,
+        "fewest": 0
       },
       {
         "want": "together",
         "person": "sam",
-        "times": 2
+        "times": 0,
+        "fewest": 0
       },
       {
         "want": "together",
         "person": "jo",
-        "times": 1
+        "times": 0,
+        "fewest": 0
       }
     ],
     "starts": [],
-    "rival": null,
+    "rival": {
+      "plan": [
+        {
+          "option": "boat-tour",
+          "persons": [
+            "alex",
+            "jo"
+          ]
+        },
+        {
+          "option": "lunch",
+          "persons": [
+            "sam"
+          ]
+        }
+      ],
+      "keeps": [],
+      "spends": [],
+      "apart": [
+        {
+          "want": "together",
+          "person": "alex",
+          "times": 1,
+          "fewest": 0
+        },
+        {
+          "want": "together",
+          "person": "sam",
+          "times": 2,
+          "fewest": 0
+        },
+        {
+          "want": "together",
+          "person": "jo",
+          "times": 1,
+          "fewest": 0
+        }
+      ],
+      "starts": [],
+      "questions": [
+        {
+          "person": "sam",
+          "shown": {
+            "options": [
+              "boat-tour"
+            ],
+            "delivers": [
+              {
+                "want": "a-good-lunch",
+                "degree": 0
+              },
+              {
+                "want": "together",
+                "degree": 10
+              }
+            ]
+          },
+          "rival": {
+            "options": [
+              "lunch"
+            ],
+            "delivers": [
+              {
+                "want": "a-good-lunch",
+                "degree": 8
+              },
+              {
+                "want": "together",
+                "degree": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
     "scores": [
       {
         "person": "alex",
-        "score": "90"
+        "score": "95"
       },
       {
         "person": "sam",
-        "score": "80"
+        "score": "25"
+      },
+      {
+        "person": "jo",
+        "score": "100"
       }
     ],
-    "total": "170",
+    "total": "220",
     "could_gain": [],
     "could_reach": [],
     "days_without": [],
-    "left_out": [],
-    "best": "170",
+    "left_out": [
+      {
+        "person": "sam",
+        "want": "a-good-lunch",
+        "dislike": false,
+        "days": [],
+        "report": {
+          "answer": "FEASIBLE",
+          "itinerary": [
+            {
+              "option": "boat-tour",
+              "persons": [
+                "alex"
+              ],
+              "start": "2027-05-15T10:00:00-05:00[America/Chicago]",
+              "end": "2027-05-15T13:00:00-05:00[America/Chicago]"
+            },
+            {
+              "option": "lunch",
+              "persons": [
+                "sam"
+              ],
+              "start": "2027-05-15T12:00:00-05:00[America/Chicago]",
+              "end": "2027-05-15T13:00:00-05:00[America/Chicago]"
+            }
+          ],
+          "relies_on": [
+            "boat-time",
+            "boat-length",
+            "boat-boarding",
+            "boat-is-a-big-day-out",
+            "boat-is-walk-up",
+            "lunch-time",
+            "lunch-length",
+            "lunch-table",
+            "lunch-is-no-big-day-out",
+            "lunch-is-walk-up",
+            "lunch-is-a-good-lunch",
+            "boat-has-no-lunch",
+            "a-good-lunch",
+            "lock-boat"
+          ],
+          "robust": true
+        }
+      }
+    ],
+    "best": "220",
     "unknowns": [],
-    "questions": [],
-    "far_behind": [],
+    "questions": [
+      {
+        "kind": "choose",
+        "person": "sam",
+        "change": "80"
+      }
+    ],
+    "far_behind": [
+      "sam"
+    ],
     "next": [
+      {
+        "plan": [
+          {
+            "option": "boat-tour",
+            "persons": [
+              "alex",
+              "jo"
+            ]
+          },
+          {
+            "option": "lunch",
+            "persons": [
+              "sam"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "apart": [
+          {
+            "want": "together",
+            "person": "alex",
+            "times": 1,
+            "fewest": 0
+          },
+          {
+            "want": "together",
+            "person": "sam",
+            "times": 2,
+            "fewest": 0
+          },
+          {
+            "want": "together",
+            "person": "jo",
+            "times": 1,
+            "fewest": 0
+          }
+        ],
+        "starts": [],
+        "shortfall": "110",
+        "scores": [
+          {
+            "person": "alex",
+            "score": "70"
+          },
+          {
+            "person": "sam",
+            "score": "60"
+          },
+          {
+            "person": "jo",
+            "score": "50"
+          }
+        ],
+        "total": "180",
+        "far_behind": []
+      },
       {
         "plan": [
           {
@@ -66,42 +257,56 @@
           {
             "want": "together",
             "person": "alex",
-            "times": 2
+            "times": 2,
+            "fewest": 0
           },
           {
             "want": "together",
             "person": "sam",
-            "times": 1
+            "times": 1,
+            "fewest": 0
           },
           {
             "want": "together",
             "person": "jo",
-            "times": 1
+            "times": 1,
+            "fewest": 0
           }
         ],
         "starts": [],
-        "shortfall": "0",
+        "shortfall": "135",
         "scores": [
           {
             "person": "alex",
-            "score": "90"
+            "score": "45"
           },
           {
             "person": "sam",
-            "score": "80"
+            "score": "145/2"
+          },
+          {
+            "person": "jo",
+            "score": "50"
           }
         ],
-        "total": "170",
+        "total": "335/2",
         "far_behind": []
-      },
+      }
+    ],
+    "raising_the_lowest": [
       {
         "plan": [
           {
             "option": "boat-tour",
             "persons": [
               "alex",
-              "sam",
               "jo"
+            ]
+          },
+          {
+            "option": "lunch",
+            "persons": [
+              "sam"
             ]
           }
         ],
@@ -111,49 +316,54 @@
           {
             "want": "together",
             "person": "alex",
-            "times": 0
+            "times": 1,
+            "fewest": 0
           },
           {
             "want": "together",
             "person": "sam",
-            "times": 0
+            "times": 2,
+            "fewest": 0
           },
           {
             "want": "together",
             "person": "jo",
-            "times": 0
+            "times": 1,
+            "fewest": 0
           }
         ],
         "starts": [],
-        "shortfall": "80",
+        "shortfall": "110",
         "scores": [
           {
             "person": "alex",
-            "score": "90"
+            "score": "70"
           },
           {
             "person": "sam",
-            "score": "0"
+            "score": "60"
+          },
+          {
+            "person": "jo",
+            "score": "50"
           }
         ],
-        "total": "90",
-        "far_behind": [
-          "sam"
-        ]
+        "total": "180",
+        "far_behind": []
       }
     ],
-    "raising_the_lowest": [],
     "unranked": [
       {
         "person": "alex",
         "wants": [
-          "big-day-out"
+          "big-day-out",
+          "together"
         ]
       },
       {
-        "person": "sam",
+        "person": "jo",
         "wants": [
-          "a-good-lunch"
+          "together"
         ]
       }
     ],
@@ -171,17 +381,10 @@
         "option": "boat-tour",
         "persons": [
           "alex",
+          "sam",
           "jo"
         ],
         "start": "2027-05-15T10:00:00-05:00[America/Chicago]",
-        "end": "2027-05-15T13:00:00-05:00[America/Chicago]"
-      },
-      {
-        "option": "lunch",
-        "persons": [
-          "sam"
-        ],
-        "start": "2027-05-15T12:00:00-05:00[America/Chicago]",
         "end": "2027-05-15T13:00:00-05:00[America/Chicago]"
       }
     ],
@@ -191,12 +394,6 @@
       "boat-boarding",
       "boat-is-a-big-day-out",
       "boat-is-walk-up",
-      "lunch-time",
-      "lunch-length",
-      "lunch-table",
-      "lunch-is-no-big-day-out",
-      "lunch-is-walk-up",
-      "lunch-is-a-good-lunch",
       "boat-has-no-lunch",
       "lock-boat"
     ],

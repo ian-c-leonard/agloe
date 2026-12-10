@@ -398,14 +398,13 @@ def _unranked(file: File, person: str) -> tuple[str, ...]:
 
 def _sign(want: Want, person: str) -> int:
     """1 for a must or a like, -1 for a must-not or a dislike, and 0 for anything else, and
-    for a WANT that weighs nothing. A like of a WANT to be together weighs nothing: it breaks
-    ties, as ``tie_together`` says."""
+    for a WANT that weighs nothing."""
     if not want.weighs:
         return 0
     if person in want.musts:
         return 1
     if person in want.likes:
-        return 0 if want.together is not None else 1
+        return 1
     if person in want.must_nots or person in want.dislikes:
         return -1
     return 0
@@ -538,7 +537,9 @@ def delivered(
     and nothing to one for whom it is a must-not. Of such a WANT that a PERSON likes, it
     delivers 10 where that like is one of ``keeps``, and nothing where it is not. Of one that
     a PERSON dislikes, it delivers nothing where that dislike is one of ``keeps``, and 10
-    where it is not. Of a WANT to spend less, it delivers by what ``spends`` says the plan
+    where it is not. Of a WANT to be together that a PERSON likes, it delivers by how many
+    times it has them apart, as ``by_apart`` gives it. Of a WANT to spend less, it delivers by
+    what ``spends`` says the plan
     spends in its scope, as ``by_spending`` gives it. Of a WANT that counts, it delivers by
     how many OPTIONs of theirs it counts, as ``counted`` gives them. Of a preference about the
     time of day, it delivers by when the OPTIONs of theirs that it counts start, with the
@@ -571,6 +572,9 @@ def delivered(
                     if person.id in persons
                 ]
                 got[want.id] = by_start(file, want.starts_preferred, theirs, starts, lengths)
+                continue
+            if want.together is not None and person.id in want.likes:
+                got[want.id] = by_apart(file, want, who, person.id)
                 continue
             if not want.delivered:
                 preferred = person.id in want.likes or person.id in want.dislikes
@@ -1347,7 +1351,20 @@ def best_of(file: File, tries: Tries = Trying) -> Fraction | None:
     works in the worst case and holds nothing needless, to the millionth, or None where no
     plan works. ``tries`` is how plans are tried, as for ``plans_that_work``."""
     every = plans_that_work(file, tries)
+    file = _with_fewest_of(file, every, tries)
     return best_score(file, ranked_plans(file, every, tries=tries)) if every else None
+
+
+def _with_fewest_of(file: File, every: Sequence[Plan], tries: Tries = Trying) -> File:
+    """The FILE with the fewest times apart worked out from these plans of it that work,
+    where it does not say them yet, as ``apart_least`` works them out from the plans of the
+    TRIP: the FILE is the TRIP, with each LOCK that lists OPTIONs on the first that is still
+    possible. Otherwise it works them out as ``apart_least`` does, with ``tries``."""
+    if not to_work_out(file):
+        return file
+    if file.firsts:
+        return apart_least(file, tries)
+    return with_fewest(file, fewest_of(file, [who for who, *_ in every]))
 
 
 def taking_part(file: File) -> frozenset[tuple[str, str]]:
@@ -1364,8 +1381,9 @@ def taking_part(file: File) -> frozenset[tuple[str, str]]:
 
 def weigh(file: File, options: Sequence[str] | None = None) -> measures.Weighed:
     """What each PIN rules out, and what hangs on the ways, by trying every plan, as
-    ``measures.weigh`` says."""
-    return measures.weigh(file, best_of, taking_part, answers.taking_firsts, options)
+    ``measures.weigh`` says. A PIN has the TRIP's fewest times apart, as ``apart_least``
+    says."""
+    return measures.weigh(apart_least(file), best_of, taking_part, answers.taking_firsts, options)
 
 
 def unknowns(
@@ -2551,11 +2569,129 @@ def tie_counts(file: File, who: Who, lengths: Lengths = ()) -> list[tuple[bool |
     return found
 
 
+def by_apart(file: File, want: Want, who: Who, person: str) -> Degree:
+    """What a plan with these PERSONs in these OPTIONs delivers of a WANT to be together to a
+    PERSON who likes it.
+
+    It counts how many times the plan has them apart from one of the PERSONs it names, as
+    ``apart_in`` counts them, more than the fewest that a plan of the TRIP that works can, as
+    ``fewest_apart`` gives it. Each such time takes a share of the 10 that it delivers, one
+    for each of those PERSONs, down to nothing. Where it names three PERSONs besides the
+    holder, a plan that has them apart once more than the fewest delivers 20/3. Where it names
+    nobody besides the holder, it delivers 10.
+    """
+    together = want.together
+    if together is None:
+        raise AssertionError("a WANT to be together without what it asks")
+    named = len(together.others(person))
+    if not named:
+        return 10
+    more = max(0, apart_in(file, together, who, person) - fewest_apart(file, want, person))
+    degree = Fraction(10 * max(0, named - more), named)
+    return degree.numerator if degree.denominator == 1 else degree
+
+
+def fewest_apart(file: File, want: Want, person: str) -> int:
+    """How few times a plan of the TRIP that works can have a PERSON who likes this WANT to be
+    together apart from the PERSONs it names, as ``apart_least`` works it out. The FILE says,
+    once that is worked out. Otherwise it is worked out here, by trying every plan."""
+    together = want.together
+    if together is None:
+        raise AssertionError("a WANT to be together without what it asks")
+    found = together.fewest_for(person)
+    if found is not None:
+        return found
+    worked = _worked_out(file)
+    return next(
+        times
+        for each in worked.wants
+        if each.id == want.id and each.together is not None
+        for times in (each.together.fewest_for(person),)
+        if times is not None
+    )
+
+
+# The FILEs whose fewest times apart ``fewest_apart`` worked out last, each by the identity
+# of the FILE that it was asked about, which it keeps, so that the identity stays its own.
+_WORKED_OUT: dict[int, tuple[File, File]] = {}
+
+
+def _worked_out(file: File) -> File:
+    """The FILE with the fewest times apart worked out, by trying every plan, as
+    ``apart_least`` does: the same FILE asked about again is not worked out again."""
+    kept = _WORKED_OUT.get(id(file))
+    if kept is not None and kept[0] is file:
+        return kept[1]
+    found = apart_least(file)
+    if len(_WORKED_OUT) >= 8:
+        _WORKED_OUT.clear()
+    _WORKED_OUT[id(file)] = (file, found)
+    return found
+
+
+def to_work_out(file: File) -> bool:
+    """Whether a WANT to be together that somebody likes does not yet say how few times a plan
+    of the TRIP that works can have them apart."""
+    return any(
+        want.together is not None and want.likes and want.together.fewest is None
+        for want in file.wants
+    )
+
+
+def apart_least(file: File, tries: Tries = Trying) -> File:
+    """The FILE with each WANT to be together that somebody likes saying, for each PERSON who
+    likes it, how few times a plan of the TRIP that works can have them apart from the PERSONs
+    it names, as ``apart_in`` counts them: 0 where no plan works.
+
+    The plans are those of the TRIP without its VARIANTs, with each LOCK that lists OPTIONs on
+    the first that is still possible, that work in the worst case. A VARIANT, a PIN, a FACT
+    supposed and a fix that takes PERSONs out of LOCKs have the TRIP's fewest: being apart
+    that one of them makes the plan need costs what it costs. Where the FILE says it already,
+    it is the same FILE. It tries every plan, as ``plans_that_work`` does with ``tries``.
+    """
+    if not to_work_out(file):
+        return file
+    taken = answers.taking_firsts(file.without_variants())
+    every = [] if taken is None else [who for who, *_ in plans_that_work(taken, tries)]
+    return with_fewest(file, fewest_of(file if taken is None else taken, every))
+
+
+def fewest_of(file: File, every: Sequence[Who]) -> dict[str, tuple[tuple[str, int], ...]]:
+    """For each WANT to be together that somebody likes, by its id, and each PERSON who likes
+    it, in the FILE's order: the fewest times that one of these plans has them apart from the
+    PERSONs it names, as ``apart_in`` counts them, or 0 where there is no plan."""
+    found: dict[str, tuple[tuple[str, int], ...]] = {}
+    for want in file.wants:
+        together = want.together
+        if together is None or not want.likes:
+            continue
+        found[want.id] = tuple(
+            (person.id, min((apart_in(file, together, who, person.id) for who in every), default=0))
+            for person in file.persons
+            if person.id in want.likes
+        )
+    return found
+
+
+def with_fewest(file: File, fewest: Mapping[str, tuple[tuple[str, int], ...]]) -> File:
+    """The FILE with each WANT to be together that ``fewest`` names saying how few times a
+    plan of the TRIP that works can have each PERSON who likes it apart, as it gives them."""
+    wants = tuple(
+        replace(want, together=replace(want.together, fewest=fewest[want.id]))
+        if want.together is not None and want.id in fewest
+        else want
+        for want in file.wants
+    )
+    return replace(file, wants=wants)
+
+
 def tie_together(file: File, who: Who) -> list[int]:
     """For each WANT to be together that somebody likes, in the FILE's order, and each PERSON
     who likes it, in the FILE's order of PERSONs: how many times a plan with these PERSONs in
     these OPTIONs has them apart from one of the PERSONs it names, as ``apart_in`` counts
-    them. Such a like weighs nothing, and these break ties: the fewer, the better."""
+    them. Of two plans with the same SCOREs, these break ties: the fewer, the better. A plan
+    that has them apart more often than another can deliver the same of the WANT, once it
+    delivers nothing of it."""
     return [
         apart_in(file, want.together, who, person.id)
         for want in file.wants
@@ -2784,6 +2920,7 @@ def rank(file: File, plans: int = 3, tries: Tries = Trying) -> Ranked | None:
     if taken is not file:
         return with_firsts(rank(taken, plans, tries), file, taken)
     every = plans_that_work(file, tries)
+    file = _with_fewest_of(file, every, tries)
     ranked = ranked_plans(file, every, tries=tries)
     if not ranked:
         return None
@@ -2856,13 +2993,16 @@ def side_by_side(
     file: File,
     ranked: Callable[[File, int], Ranked | None] = lambda file, plans: rank(file, plans),
     check: Callable[[File], Report] = answers.check,
+    least: Callable[[File], File] = apart_least,
 ) -> tuple[Supposed, ...]:
     """Each VARIANT asked about, in the order asked, with the plan that comes first for it.
 
-    ``ranked`` and ``check`` are how the OPTIMIZER and the COMPILER find it: by trying every
-    plan, or with the solver. A VARIANT has the WANTs, rankings and choices of the TRIP, so
-    its SCOREs are under the same weights, and they compare with the TRIP's.
+    ``ranked``, ``check`` and ``least`` are how the OPTIMIZER, the COMPILER and
+    ``apart_least`` find it: by trying every plan, or with the solver. A VARIANT has the
+    WANTs, rankings and choices of the TRIP, and its fewest times apart, so its SCOREs are
+    under the same weights, and they compare with the TRIP's.
     """
+    file = least(file)
     found: list[Supposed] = []
     for variant in file.variants:
         supposing = file.supposing(variant)
@@ -3053,12 +3193,15 @@ def repair(
     works: Callable[[File], bool] = _works_for_sure,
     ranked: Callable[[File, int], Ranked | None] = lambda file, plans: rank(file, plans),
     answer: Callable[[File], Answer] = _answer,
+    least: Callable[[File], File] = apart_least,
 ) -> Repair:
     """The fixes of an INFEASIBLE TRIP that come first, ``fixes`` at most.
 
     ``works`` says whether some plan of a TRIP works in the worst case, ``ranked`` gives the
-    OPTIMIZER's ranking and ``answer`` the COMPILER's answer: by trying everything, or with the
-    solver. A fix works where a plan of the TRIP with it works. The smallest sets are tried
+    OPTIMIZER's ranking, ``answer`` the COMPILER's answer and ``least`` the TRIP's fewest
+    times apart, as ``apart_least`` says: by trying everything, or with the solver. Each fix
+    has the TRIP's fewest times apart. A fix works where a plan of the TRIP with it works. The
+    smallest sets are tried
     first, and a set that holds a fix is not tried: it holds something needless.
     Nor is a set that counts more than the fixes found so far, once there are enough of them.
     It raises ``TooLarge`` where it checks more than ``MOST_FIXES_TO_TRY`` sets.
@@ -3068,6 +3211,7 @@ def repair(
         return Repair((), None)
     if not works(taken_out(file, pairs)):
         return Repair((), answer(taken_out(file, pairs)))
+    file = least(file)
     found: list[tuple[tuple[int, int], tuple[int, ...]]] = []
     alive: list[tuple[int, ...]] = [()]
     tried = 0

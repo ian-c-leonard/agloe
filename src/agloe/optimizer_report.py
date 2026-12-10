@@ -47,6 +47,7 @@ from agloe.optimizer import (
     counts_start,
     days_without,
     delivered,
+    fewest_apart,
     holders,
     lengths_set,
     lowest,
@@ -115,7 +116,8 @@ def as_text(
         lines += [
             "",
             "How often this plan has each PERSON who likes a WANT to be together apart from the"
-            " PERSONs it names, each OPTION once for each of them:",
+            " PERSONs it names, each OPTION once for each of them, with the fewest times that a"
+            " plan that works can, where that is more than none:",
             *apart,
         ]
     if ranked.gains:
@@ -941,10 +943,16 @@ def _spent_as_json(file: File, spent: Spent) -> list[dict[str, object]]:
 def _apart_as_json(file: File, who: Who) -> dict[str, list[dict[str, object]]]:
     """How often a plan has each PERSON who likes a WANT to be together apart from the
     PERSONs it names, as ``apart_in`` counts it, as JSON: under ``apart``, the WANT, the
-    PERSON and the ``times``, for each such WANT in the FILE's order and each PERSON who likes
-    it in theirs. Nothing where no PERSON likes such a WANT."""
+    PERSON, the ``times`` and the ``fewest`` times that a plan that works can, as
+    ``fewest_apart`` gives them, for each such WANT in the FILE's order and each PERSON who
+    likes it in theirs. Nothing where no PERSON likes such a WANT."""
     apart: list[dict[str, object]] = [
-        {"want": want.id, "person": person.id, "times": apart_in(file, together, who, person.id)}
+        {
+            "want": want.id,
+            "person": person.id,
+            "times": apart_in(file, together, who, person.id),
+            "fewest": fewest_apart(file, want, person.id),
+        }
         for want in file.wants
         if (together := want.together) is not None
         for person in file.persons
@@ -955,7 +963,9 @@ def _apart_as_json(file: File, who: Who) -> dict[str, list[dict[str, object]]]:
 
 def _apart(file: File, who: Who, before: str = "apart ") -> list[str]:
     """How often a plan has each PERSON who likes a WANT to be together apart from the
-    PERSONs it names, as ``apart_in`` counts it, one WANT to a line."""
+    PERSONs it names, as ``apart_in`` counts it, one WANT to a line, with the fewest times
+    that a plan that works can, as ``fewest_apart`` gives them, where that is more than
+    none."""
     wants = to_show(file.wants)
     names = to_show(file.persons, "and")
     lines: list[str] = []
@@ -964,8 +974,10 @@ def _apart(file: File, who: Who, before: str = "apart ") -> list[str]:
             continue
         times = [
             f"{apart_in(file, want.together, who, person.id)} for {names[person.id]}"
+            + (f" ({fewest} at the fewest)" if fewest else "")
             for person in file.persons
             if person.id in want.likes
+            for fewest in (fewest_apart(file, want, person.id),)
         ]
         if times:
             lines.append(f"  {wants[want.id]}: {before}{_listed(times)}")
