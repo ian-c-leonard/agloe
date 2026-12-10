@@ -315,6 +315,45 @@ def test_a_least_value_at_its_floor_is_asked_for_as_a_plain_question(
         assert again is not None and again[1] == fewest
 
 
+def test_of_the_choices_that_make_an_amount_least_the_one_with_fewest_options_is_asked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sam is LOCKed into dinner and can go to a talk at noon as well. Sam's dinners come to
+    one in every plan, with the talk or without it. Asked for the fewest OPTIONs too, the
+    model is asked once more, for the choice with the fewest OPTIONs that makes the dinners
+    as few, and it has Sam at dinner alone. Without, the least is asked for once."""
+    options = [stays("talk", "hall"), stays("dinner", "hall")]
+    facts = [
+        starts_at("talk", 12),
+        lasts("talk", "PT1H"),
+        starts_at("dinner", 19),
+        lasts("dinner", "PT1H"),
+    ]
+    made: list[bool] = []
+    its_own = compiler._solver  # pyright: ignore[reportPrivateUsage]
+
+    def counted(
+        relax: bool = True,
+        least: bool = False,
+        cuts: bool = True,
+        probing: bool = True,
+        listed_first: bool = False,
+    ) -> Any:
+        made.append(least)
+        return its_own(relax, least, cuts, probing, listed_first)
+
+    monkeypatch.setattr(compiler, "_solver", counted)
+    for fewest in (False, True):
+        file = trip(["sam"], ["hall"], options, facts, [lock("dinner", "sam")])
+        search = compiler._Search(file, worst_case(file))  # pyright: ignore[reportPrivateUsage]
+        made.clear()
+        found = search.best(search.takes[0][1], fewest=fewest)
+        assert found is not None and found[1] == 1
+        assert len(made) == (2 if fewest else 1)
+        if fewest:
+            assert found[0][0] == ((), ("sam",))
+
+
 def test_a_choice_that_worked_is_tried_again_by_its_own_ways(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

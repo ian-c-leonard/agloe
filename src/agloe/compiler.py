@@ -2935,10 +2935,17 @@ class _Ranking:
         that shortfall.
 
         It is neither left out nor asked about. None where no such plan works.
+
+        Of the plans with that shortfall, one in which PERSONs take part in the fewest OPTIONs
+        is asked for. A plan with one more bed or seat that adds nothing holds something
+        needless. Where the candidate holds nothing needless, the search for the first plan
+        within the least shortfall starts from it, and is short. On a test drive's weekend for
+        three, the candidate held one bed too many, and that search went through 52 such plans
+        before it found one, for 22 s, instead of 6 s.
         """
         while True:
             search, sums, _ = self._model([*left_out, *asked])
-            found = search.best(self._behind(search, sums, self.rivals), floor=0)
+            found = search.best(self._behind(search, sums, self.rivals), floor=0, fewest=True)
             if found is None:
                 return None
             choice, behind = found
@@ -7115,7 +7122,11 @@ class _Search:
         return True
 
     def best(
-        self, amount: cp_model.LinearExprT, floor: int | None = None, probing: bool = True
+        self,
+        amount: cp_model.LinearExprT,
+        floor: int | None = None,
+        probing: bool = True,
+        fewest: bool = False,
     ) -> tuple[_Choice, int] | None:
         """A choice that makes this amount least, with the amount, or None where none works.
 
@@ -7138,14 +7149,19 @@ class _Search:
         Of the choices whose plans are not known yet that make it as little, the one in which
         PERSONs take part in the fewest OPTIONs is asked for: a choice with one more OPTION
         that adds nothing holds something needless, and is set aside once it is learned.
+        With ``fewest``, where the choice found is known, the same is asked of the known
+        choices.
         """
         found = self._known_first(amount, floor, probing)
-        if found is None or not self.unknown_lengths:
+        if found is None or not (self.unknown_lengths or (fewest and not self.unknown_starts)):
             return found
+        unknown: list[cp_model.IntVar] = []
+        if not self.unknown_lengths:
+            unknown = [*self.unsettled, *([] if self.unmeasured is None else [self.unmeasured])]
         there = self.model.new_bool_var("as little as found")
         _when(self.model.add(amount == found[1]), there)
         self.model.minimize(sum(each for row in self.takes for each in row))
-        self.model.add_assumptions([there])
+        self.model.add_assumptions([there, *(each.negated() for each in unknown)])
         solver, status = self._solve(probing=probing)
         self.model.clear_assumptions()
         self.model.clear_objective()
