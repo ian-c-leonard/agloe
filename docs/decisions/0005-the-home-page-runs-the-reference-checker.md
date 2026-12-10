@@ -6,7 +6,7 @@
 
 ## Context
 
-The home page shows one trip, and a reader can change it: move an OPTION, make it longer, add one. The page must then say whether the changed trip is FEASIBLE, INFEASIBLE or UNDETERMINED, with the evidence. That answer has to be Agloe's own. A page that answered by some other means could disagree with the COMPILER, and nobody would know.
+The home page, `pages/index.html`, opens with one trip, and a reader can change it: move an OPTION, make it longer, add one. The page must then say whether the changed trip is FEASIBLE, INFEASIBLE or UNDETERMINED, with the evidence. That answer has to be Agloe's own. A page that answered by some other means could disagree with the COMPILER, and nobody would know.
 
 The COMPILER uses the CP-SAT solver. The solver's Python library is published for macOS, Linux and Windows. It has no build for browsers.
 
@@ -19,7 +19,7 @@ The COMPILER uses the CP-SAT solver. The solver's Python library is published fo
 
 ## Decision
 
-The home page runs the reference checker of this repository in the reader's browser.
+That page runs the reference checker of this repository in the reader's browser.
 
 - [`pages/checker.py`](../../pages/checker.py) is the whole of what the page adds: it reads one FILE, calls the reference checker and returns its report. Where the solver is missing, it puts a stand-in under the solver's name, so that `import agloe` succeeds. Nothing calls the stand-in.
 - The checker runs in a worker of its own. A check that runs long gives way to a newer FILE. Loading has a limit of 45 seconds and a check has a limit of 30 seconds. Past a limit the page says that it has no answer, in its own words, and never shows an answer the checker did not give.
