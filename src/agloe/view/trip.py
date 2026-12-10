@@ -104,8 +104,10 @@ from agloe.file import (
     Money,
     NeedsRight,
     Offer,
+    PersonCap,
     Ranking,
     Spends,
+    Split,
     Start,
     StartPreferred,
     TimeOfDay,
@@ -1877,6 +1879,9 @@ def _undone(file: File) -> list[Trip]:
             said["lock"] = {"option": option, "persons": named, "listed": listed}
         elif isinstance(made, Cap):
             said["cap"] = {"budget": made.budget, "limit": _money(made.limit)}
+        elif isinstance(made, PersonCap | Split):
+            # The page draws no cap on a PERSON and no split.
+            continue
         elif isinstance(made, Ranking):
             order = [list(rank) for rank in made.order]
             said["ranking"] = {"person": made.person, "order": order}

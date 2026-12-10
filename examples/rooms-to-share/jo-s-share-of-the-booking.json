@@ -1,0 +1,34 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" },
+    { "id": "jo", "name": "Jo" }
+  ],
+  "places": [
+    { "id": "hotel", "name": "the hotel" }
+  ],
+  "budgets": [
+    { "id": "alex-card", "name": "Alex's card", "persons": ["alex"], "currencies": ["USD"] },
+    { "id": "sam-card", "name": "Sam's card", "persons": ["sam"], "currencies": ["USD"] },
+    { "id": "jo-money", "name": "Jo's money", "persons": ["jo"], "currencies": ["EUR"] }
+  ],
+  "options": [
+    { "id": "night", "name": "Night at the hotel", "place": "hotel" }
+  ],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    { "id": "night-time", "option": "night", "starts_at": "2027-05-14T23:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "night-length", "option": "night", "duration": "PT8H", "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "night-arrival", "option": "night", "arrive_before_start": "PT0S", "at": "2027-05-06T09:02:00-05:00[America/Chicago]" },
+    { "id": "night-needs-a-room", "option": "night", "needs_right": true, "at": "2027-05-06T09:03:00-05:00[America/Chicago]" },
+    { "id": "the-room", "booking": { "options": ["night"], "covers": ["alex", "sam", "jo"], "paid": [{ "amount": "150.00", "currency": "USD", "budget": "alex-card" }, { "amount": "50.00", "currency": "USD", "budget": "sam-card" }] }, "at": "2027-05-06T09:06:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-night", "lock": "night", "persons": ["alex", "sam", "jo"], "by": "alex", "at": "2027-05-07T23:05:00-05:00[America/Chicago]" },
+    { "id": "alex-card-cap", "budget": "alex-card", "spend_at_most": { "amount": "150.00", "currency": "USD" }, "by": "alex", "at": "2027-05-07T23:10:00-05:00[America/Chicago]" },
+    { "id": "sam-card-cap", "budget": "sam-card", "spend_at_most": { "amount": "150.00", "currency": "USD" }, "by": "sam", "at": "2027-05-07T23:15:00-05:00[America/Chicago]" },
+    { "id": "jo-limit", "person": "jo", "spend_at_most": { "amount": "70.00", "currency": "USD" }, "by": "jo", "at": "2027-05-07T23:20:00-05:00[America/Chicago]" },
+    { "id": "split-the-room", "split": { "of": "the-room", "evenly": true }, "by": "alex", "at": "2027-05-07T23:25:00-05:00[America/Chicago]" }
+  ]
+}

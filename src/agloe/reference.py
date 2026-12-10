@@ -29,6 +29,7 @@ from collections.abc import (
 )
 from dataclasses import dataclass, field, replace
 from enum import Enum
+from fractions import Fraction
 from functools import cache, lru_cache, partial
 from heapq import heapify, heappop, heappush
 from itertools import (
@@ -273,6 +274,12 @@ class World:
     have charged to it in ten-thousandths. None: no upper bound. Each cap has its own sum, so
     the sums of the worst case need not be true together.
 
+    ``borne`` says, for each cap on a PERSON by the PERSON and the currency, the most of what
+    the BOOKINGs paid that might be that PERSON's cost, in ten-thousandths: an exact fraction.
+    None: no upper bound. ``free`` holds each OFFER that states no price and quotes nothing
+    here. ``borne_by_nobody`` holds each OFFER of which nobody knows how it splits, and no
+    PERSON bears any of it here.
+
     ``requires`` says what an OPTION requires of a CAPABILITY: "one" where a PERSON who takes
     part has to have it, and "each" where every PERSON who takes part has to. A pair that is
     not in it requires nothing. ``has`` holds each PERSON and CAPABILITY where the PERSON has it.
@@ -347,6 +354,11 @@ class World:
     spent: Mapping[tuple[str, str], int | None] = field(
         default_factory=dict[tuple[str, str], int | None]
     )
+    borne: Mapping[tuple[str, str], Fraction | None] = field(
+        default_factory=dict[tuple[str, str], Fraction | None]
+    )
+    free: frozenset[str] = frozenset()
+    borne_by_nobody: frozenset[str] = frozenset()
     requires: Mapping[tuple[str, str], str] = field(default_factory=dict[tuple[str, str], str])
     has: frozenset[tuple[str, str]] = frozenset()
     needs: frozenset[tuple[str, str]] = frozenset()
@@ -508,6 +520,11 @@ def unknowns(file: File) -> tuple[Unknown, ...]:
         for booking in file.bookings(option.id):
             if file.charge_is_open(booking):
                 out.append(Unknown("charged", option.id, about=booking.id))
+        # How a purchase splits, where a cap on a PERSON might turn on it: a BOOKING and an
+        # OFFER for several OPTIONs are asked about with the first of them.
+        for record in (*file.bookings(option.id), *file.every_offer(option.id)):
+            if file.first_option(record) == option.id and split_is_open(file, record):
+                out.append(Unknown("split", option.id, about=record.id))
         for want in file.wants:
             if file.says(option.id, want.id) is None:
                 if file.needed_by(want.id):
@@ -1267,6 +1284,56 @@ def _world(
                     anywhere[currency] = anywhere.get(currency, 0) + part.money.units
         for key, known in stated.items():
             spent[key] = None if no_bound else known + anywhere.get(key[1], 0)
+    # What the BOOKINGs might be each PERSON's cost, for each cap on a PERSON, as "Whose cost
+    # a purchase is" says. A payment from none of the FILE's BUDGETs counts for nothing. So
+    # does one whose BUDGET nobody knows, and a BOOKING that states no payment, where its
+    # unknown FACT turns out well: it charged nothing to the BUDGETs of the FILE. Where a
+    # BOOKING's split is unknown, each PERSON who might bear it bears all of it at worst, and
+    # none where that turns out well.
+    borne: dict[tuple[str, str], Fraction | None] = dict.fromkeys(file.person_caps, Fraction(0))
+    for fact in file.facts if file.person_caps else ():
+        if not isinstance(fact, Booking):
+            continue
+        charged_nothing = well(Unknown("charged", file.first_option(fact), about=fact.id))
+        amounts: dict[str, int] | None = None
+        if fact.paid is not None:
+            amounts = {}
+            for part in fact.paid:
+                if part.outside or part.money is None or (part.unknown_source and charged_nothing):
+                    continue
+                amounts[part.money.currency] = (
+                    amounts.get(part.money.currency, 0) + part.money.units
+                )
+        elif charged_nothing:
+            continue
+        shares = shares_of(file, fact.id, fact.covers, bool(fact.objects))
+        if shares is None:
+            if well(Unknown("split", file.first_option(fact), about=fact.id)):
+                continue
+            shares = dict.fromkeys(might_bear(file, fact.covers), Fraction(1))
+        for key in borne:
+            person, currency = key
+            part = shares.get(person)
+            so_far = borne[key]
+            if not part or so_far is None:
+                continue
+            borne[key] = None if amounts is None else so_far + part * amounts.get(currency, 0)
+    # The OFFERs that quote nothing where they state no price, and those whose split is
+    # unknown and that no PERSON bears any of.
+    free = frozenset(
+        fact.id
+        for fact in file.facts
+        if isinstance(fact, Offer)
+        and fact.price is None
+        and well(Unknown("price", file.first_option(fact), about=fact.id))
+    )
+    borne_by_nobody = frozenset(
+        fact.id
+        for fact in file.facts
+        if isinstance(fact, Offer)
+        and file.person_caps
+        and well(Unknown("split", file.first_option(fact), about=fact.id))
+    )
     # What each OPTION requires of each CAPABILITY, and who has it. A FACT settles either, and
     # a COMPLETE set settles what an OPTION with no FACT requires: nothing. Otherwise the FILE
     # does not say. At best the OPTION requires nothing and the PERSON has the CAPABILITY. At
@@ -1415,6 +1482,9 @@ def _world(
         frozenset(payable),
         shut,
         spent,
+        borne,
+        free,
+        borne_by_nobody,
         requires,
         frozenset(has),
         frozenset(needs),
@@ -1776,7 +1846,7 @@ def _rights(
         Broken(Constraint.CAP, None, (), cap=cap) for cap in passed_by_the_bookings(file, world)
     ]
     places = {option: [thing for _, thing, _, _ in theirs] for option, theirs in things.items()}
-    capped = file.caps or file.spending_limited
+    capped = file.caps or file.person_caps or file.spending_limited
     paying = way_to_pay(file, world, taking_part, places, together) if capped and not out else {}
     if paying is None:
         out.append(Broken(Constraint.CAP, None, ()))
@@ -2261,12 +2331,156 @@ def _with_no_place(
 
 
 def passed_by_the_bookings(file: File, world: World) -> list[str]:
-    """Each cap that what the BOOKINGs charged passes in this world, or might, by itself."""
+    """Each cap that what the BOOKINGs charged passes in this world, or might, by itself: on
+    a BUDGET, and then on a PERSON by what is their cost."""
     return [
         cap.id
         for key, cap in file.caps.items()
         if (charged := world.spent.get(key, 0)) is None or charged > cap.limit.units
+    ] + [
+        cap.id
+        for key, cap in file.person_caps.items()
+        if (borne := world.borne.get(key, 0)) is None or borne > cap.limit.units
     ]
+
+
+def shares_of(
+    file: File, record: str, persons: Sequence[str], for_object: bool
+) -> dict[str, Fraction] | None:
+    """How much of the price of a purchase is each PERSON's cost, as "Whose cost a purchase
+    is" says: each PERSON who bears any, with their part of the whole. None: nobody knows.
+
+    ``record`` is the BOOKING or the OFFER, ``persons`` the PERSONs the purchase is for, and
+    ``for_object`` says that it is for an OBJECT as well. A split about the record says,
+    and otherwise the split that names none. Without a split, a purchase for one PERSON
+    alone is all theirs.
+    """
+    split = file.split_of(record)
+    if split is not None and split.parts:
+        whole = sum(parts for _, parts in split.parts)
+        return {person: Fraction(parts, whole) for person, parts in split.parts}
+    if split is not None:
+        return dict.fromkeys(persons, Fraction(1, len(persons))) if persons else None
+    if len(persons) == 1 and not for_object:
+        return {persons[0]: Fraction(1)}
+    return None
+
+
+def might_bear(file: File, persons: Sequence[str]) -> tuple[str, ...]:
+    """The PERSONs who might bear a purchase of which nobody knows how it splits: those it is
+    for, or every PERSON where it is for none."""
+    return tuple(persons) if persons else tuple(person.id for person in file.persons)
+
+
+def split_is_open(file: File, record: Booking | Offer) -> bool:
+    """Whether nobody knows how the price of this BOOKING or OFFER splits, where a cap on a
+    PERSON might turn on it.
+
+    A BOOKING that paid nothing that counts, and an OFFER that quotes nothing, cost nobody
+    anything. Only an OFFER for a PERSON can be for one PERSON alone: a place that several
+    share, or one for an OBJECT, has no split where none is stated.
+    """
+    if not file.person_caps:
+        return False
+    if isinstance(record, Booking):
+        if record.paid is not None and not any(
+            part.money is not None and part.money.amount and not part.outside
+            for part in record.paid
+        ):
+            return False
+        return shares_of(file, record.id, record.covers, bool(record.objects)) is None
+    if record.price is not None and not record.price.amount:
+        return False
+    if record.objects:
+        return shares_of(file, record.id, (), True) is None
+    # A place for one PERSON is all theirs. One that several can share has no split.
+    return file.split_of(record.id) is None and record.holds > 1
+
+
+def borne_by_places(
+    file: File,
+    world: World,
+    places: Iterable[tuple[str, Offer, Sequence[str]]],
+    together: Mapping[str, Collection[frozenset[str]]] | None = None,
+) -> dict[tuple[str, str], Fraction | None]:
+    """What the places a way to pay buys add to each PERSON's cost, for each cap on a PERSON
+    and in its currency, in ten-thousandths: an exact fraction. None: no upper bound.
+
+    Each place is the OPTION it is bought for, its OFFER and those who share it: PERSONs, or
+    the OBJECT it covers. Where nobody knows how a place splits, each PERSON who might bear
+    it bears all of it at worst, and nobody bears any where that turns out well. Where
+    nobody knows its price, a PERSON who bears any of it has no upper bound, unless it
+    quotes nothing. ``together`` is for an OBJECT that takes places together, as for
+    ``shared_way_to_pay``: what it adds is the most that one of its sets adds.
+    """
+    things = {thing.id for thing in file.objects}
+    keys = tuple(file.person_caps)
+    out: dict[tuple[str, str], Fraction | None] = dict.fromkeys(keys, Fraction(0))
+    # For an OBJECT that takes places together: what each of its places adds, by its OPTION.
+    in_sets: dict[str, list[tuple[str, dict[tuple[str, str], Fraction | None]]]] = {}
+
+    def add(
+        to: dict[tuple[str, str], Fraction | None], more: Mapping[tuple[str, str], Fraction | None]
+    ) -> None:
+        for key, units in more.items():
+            so_far = to[key]
+            to[key] = None if so_far is None or units is None else so_far + units
+
+    for option, offer, members in places:
+        if offer.id in world.free or (offer.price is not None and not offer.price.amount):
+            continue
+        persons = [member for member in members if member not in things]
+        shares = shares_of(file, offer.id, persons, bool(offer.objects))
+        if shares is None:
+            if offer.id in world.borne_by_nobody:
+                continue
+            shares = dict.fromkeys(might_bear(file, persons), Fraction(1))
+        adds: dict[tuple[str, str], Fraction | None] = {}
+        for key in keys:
+            person, currency = key
+            part = shares.get(person)
+            if not part:
+                continue
+            if offer.price is None:
+                adds[key] = None
+            elif offer.price.currency == currency:
+                adds[key] = part * offer.price.units
+        thing = next((member for member in members if member in things), None)
+        sets = (together or {}).get(thing or "", ())
+        if thing is not None and any(option in each for each in sets):
+            in_sets.setdefault(thing, []).append((option, adds))
+        else:
+            add(out, adds)
+    for thing, bought in in_sets.items():
+        most: dict[tuple[str, str], Fraction | None] = dict.fromkeys(keys, Fraction(0))
+        for each in (together or {})[thing]:
+            of_set: dict[tuple[str, str], Fraction | None] = dict.fromkeys(keys, Fraction(0))
+            for option, adds in bought:
+                if option in each:
+                    add(of_set, adds)
+            for key in keys:
+                now, then = most[key], of_set[key]
+                most[key] = None if now is None or then is None else max(now, then)
+        add(out, most)
+    return out
+
+
+def persons_within(
+    file: File,
+    world: World,
+    places: Iterable[tuple[str, Offer, Sequence[str]]],
+    together: Mapping[str, Collection[frozenset[str]]] | None = None,
+) -> bool:
+    """Whether each cap on a PERSON holds in this world, with what the BOOKINGs are their cost
+    and what these places add, as ``borne_by_places`` counts them."""
+    if not file.person_caps:
+        return True
+    added = borne_by_places(file, world, places, together)
+    for key, cap in file.person_caps.items():
+        booked, bought = world.borne.get(key, Fraction(0)), added[key]
+        if booked is None or bought is None or booked + bought > cap.limit.units:
+            return False
+    return True
 
 
 # The key of the room for spending of a WANT to spend less, beside the caps: the WANT's id
@@ -2632,9 +2846,9 @@ def shared_way_to_pay(
     offered = {offer.id: offer for _, _, offers in groups for offer in offers}
     multi = {id for id, offer in offered.items() if len(offer.options) > 1 and not offer.objects}
     limited = room_to_spend(file, world)
-    if limited is None:
+    if limited is None or not persons_within(file, world, ()):
         return None
-    if not file.caps and not limited and not any(sharing) and not multi:
+    if not file.caps and not file.person_caps and not limited and not any(sharing) and not multi:
         chosen: dict[tuple[str, str], tuple[str, Paid, int | None]] = {}
         for option, group, offers in groups:
             taken = placed(file, world, option, group, offers)
@@ -2832,7 +3046,23 @@ def shared_way_to_pay(
             if named
             else ()
         )
-        return (purchase, _tried(left, caps), seen, taking)
+        # Whose cost a place is turns on who shares it, and a cap on a PERSON counts every
+        # place: so where there is one, every place bought so far matters.
+        bought = (
+            tuple((place.pair[0], tuple(place.members)) for place in places)
+            if file.person_caps
+            else ()
+        )
+        return (purchase, _tried(left, caps), seen, taking, bought)
+
+    def within(purchase: int) -> bool:
+        """Whether each cap on a PERSON holds, once the last purchase is made."""
+        return purchase + 1 < len(buyers) or persons_within(
+            file,
+            world,
+            [(place.option, offered[place.pair[0]], place.members) for place in places],
+            together,
+        )
 
     while len(picked) < len(buyers):
         purchase = len(picked)
@@ -2888,18 +3118,22 @@ def shared_way_to_pay(
                 for place in places
                 if place.pair[0] in widely and last_of[place.pair[0]] <= purchase
             )
-            if settled and (
-                not looks_ahead
-                or (
-                    state(purchase + 1) not in no_way
-                    and _can_follow(
-                        pairs,
-                        purchase + 1,
-                        left,
-                        caps,
-                        group_of,
-                        multi,
-                        _covered(places, offered, buyers, purchase + 1),
+            if (
+                settled
+                and within(purchase)
+                and (
+                    not looks_ahead
+                    or (
+                        state(purchase + 1) not in no_way
+                        and _can_follow(
+                            pairs,
+                            purchase + 1,
+                            left,
+                            caps,
+                            group_of,
+                            multi,
+                            _covered(places, offered, buyers, purchase + 1),
+                        )
                     )
                 )
             ):
@@ -3201,11 +3435,18 @@ def _with_shared_prices(
             if here is not None
             else ()
         )
-        return (purchase, tuple(left.values()), caps.so_far(), tuple(done), seen, taking)
+        # A cap on a PERSON counts every place, as for ``shared_way_to_pay``.
+        bought = (
+            tuple((spot.offer.id, tuple(spot.members)) for spot in spots)
+            if file.person_caps
+            else ()
+        )
+        return (purchase, tuple(left.values()), caps.so_far(), tuple(done), seen, taking, bought)
 
     def search(purchase: int) -> bool:
         if purchase == len(purchases):
-            return True
+            bought = [(spot.option, spot.offer, spot.members) for spot in spots]
+            return persons_within(file, world, bought, together)
         tried = state(purchase)
         if tried in no_way:
             return False
