@@ -354,6 +354,85 @@ def test_of_the_choices_that_make_an_amount_least_the_one_with_fewest_options_is
             assert found[0][0] == ((), ("sam",))
 
 
+def _three_talks() -> File:
+    """Sam likes a talk, and three talks, at 9:00 am, noon and 3:00 pm, each deliver it."""
+    options = [stays(f"talk{number}", "hall") for number in (1, 2, 3)]
+    facts = [
+        each
+        for number, hour in ((1, 9), (2, 12), (3, 15))
+        for each in (
+            starts_at(f"talk{number}", hour),
+            lasts(f"talk{number}", "PT1H"),
+            satisfies(f"talk{number}", "talk"),
+        )
+    ]
+    wants = [wanted(must("talk", likes=["sam"]))]
+    return trip(["sam"], ["hall"], options, facts, [], wants=wants)
+
+
+def test_one_model_is_asked_for_the_highest_total_while_plans_are_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The three plans with one talk each have the highest total. Asked for the highest
+    total of the plans that a rule takes, where the rule refuses the first two plans it is
+    shown, the ranking builds its model once: each plan refused is left out of the same
+    model, as nothing that the model is built from has changed. Each question after the
+    first asks first for a plan with as high a total as the answer before."""
+    ranking = compiler._Ranking(_three_talks())  # pyright: ignore[reportPrivateUsage]
+    built: list[int] = []
+
+    def build(without: Sequence[Any]) -> Any:
+        built.append(len(without))
+        search, _, middle = ranking._model(without)  # pyright: ignore[reportPrivateUsage]
+        return search, sum(middle.values())
+
+    shown: list[Any] = []
+
+    def taken(plan: Any) -> bool:
+        shown.append(plan)
+        return len(shown) > 2
+
+    floors: list[int | None] = []
+    its_own = compiler._Search.best  # pyright: ignore[reportPrivateUsage]
+
+    def best(self: Any, amount: Any, floor: int | None = None, *rest: Any) -> Any:
+        floors.append(floor)
+        return its_own(self, amount, floor, *rest)
+
+    monkeypatch.setattr(compiler._Search, "best", best)  # pyright: ignore[reportPrivateUsage]
+    highest, refused = ranking._highest(build, taken)  # pyright: ignore[reportPrivateUsage]
+    assert highest is not None
+    assert refused == shown[:2]
+    assert len(set(shown)) == 3
+    assert built == [0]
+    assert floors[0] is None
+    assert floors[1:] == [floors[1]] * 2
+    assert floors[1] is not None
+
+
+def test_a_plan_next_to_one_set_aside_is_needless_before_its_own_best_is_worked_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A plan with the first two talks holds something needless: the plan with the first
+    talk alone works and gives Sam no less. Where that plan is near, it is tried first, and
+    what the plans with Sam at both talks keep and spend at best is never worked out."""
+    ranking = compiler._Ranking(_three_talks())  # pyright: ignore[reportPrivateUsage]
+    worked_out: list[Any] = []
+    its_own = compiler._Ranking._frontier  # pyright: ignore[reportPrivateUsage]
+
+    def frontier(self: Any, who: Any, *rest: Any) -> Any:
+        worked_out.append(who)
+        return its_own(self, who, *rest)
+
+    monkeypatch.setattr(compiler._Ranking, "_frontier", frontier)  # pyright: ignore[reportPrivateUsage]
+    alone = ((("sam",), (), ()), (), (), (), ())
+    both = ((("sam",), ("sam",), ()), (), (), (), ())
+    assert ranking._needless(both, [alone])  # pyright: ignore[reportPrivateUsage]
+    assert both[0] not in worked_out
+    assert ranking._needless(both)  # pyright: ignore[reportPrivateUsage]
+    assert both[0] in worked_out
+
+
 def test_a_choice_that_worked_is_tried_again_by_its_own_ways(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
