@@ -1710,7 +1710,7 @@ class _Ranking:
         got: dict[tuple[int, str], cp_model.LinearExprT] = {}
         # The most that a plan whose lengths are not known yet could deliver of each WANT for
         # more time, as ``_got_as_planned`` bounds it.
-        reach: dict[tuple[int, str], cp_model.IntVar] = {}
+        reach: dict[tuple[int, str], cp_model.LinearExprT] = {}
         counting = {
             want.id: want.counts
             for want in self.file.wants
@@ -1807,7 +1807,7 @@ class _Ranking:
         got: dict[tuple[int, str], cp_model.LinearExprT],
         supposed: Sequence[tuple[str, str, int]],
         chosen: Sequence[cp_model.IntVar],
-        reach: Mapping[tuple[int, str], cp_model.IntVar],
+        reach: Mapping[tuple[int, str], cp_model.LinearExprT],
     ) -> None:
         """What a plan of the model delivers of each WANT that reads how long an OPTION takes,
         where the plan counts such a length, as ``_set_lengths`` says: what a plan whose
