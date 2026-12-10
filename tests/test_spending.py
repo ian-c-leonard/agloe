@@ -280,13 +280,21 @@ def a_tour_and_a_boat_ride(cheap: Document) -> File:
     return trip(["sam"], ["dock"], options, stated, [], wants=wants, rights=True)
 
 
+def rides(ranking: Any, left_out: Any) -> bool:
+    """Whether the solver's model of the plans, without this plan, has a plan with the tour
+    and the ride."""
+    search = ranking._model([left_out])[0]
+    search.model.add(search.takes[0][0] + search.takes[0][1] == 2)
+    return search.any() is not None
+
+
 def test_a_plan_needless_by_what_it_delivers_is_left_out_whatever_it_spends() -> None:
     """Where what a plan spends weighs nothing, a plan with the tour and the ride holds
-    something needless whatever seat it buys: the plan with the tour alone gives Sam no less. Once the plan with
-    the operator's seat is found to, the solver's model of the plans leaves out the plan with
-    the reseller's seat too. Where what a plan spends weighs something, it does not: there,
-    the cheaper seat could have made the ride worth it."""
-    for cheap, either in (
+    something needless whatever seat it buys: the plan with the tour alone gives Sam no
+    less. Once the plan with the operator's seat is found to, the solver's model of the plans
+    leaves out the plan with the reseller's seat too. Where what a plan spends weighs
+    something, it does not: there, the cheaper seat could have made the ride worth it."""
+    for cheap, left_out in (
         (cheaper("cheap", "sam"), True),
         (spends_less("cheap", "25.00", "45.00", "sam"), False),
     ):
@@ -296,17 +304,9 @@ def test_a_plan_needless_by_what_it_delivers_is_left_out_whatever_it_spends() ->
         who, keeps, _, starts, lengths = plans[("sam",), ("sam",)]
         dear = (who, keeps, (30 * DOLLAR,), starts, lengths)
         ranking = compiler._Ranking(file)  # pyright: ignore[reportPrivateUsage]
-
-        def rides() -> bool:
-            # Whether the model without the plan with the operator's seat still has the tour
-            # and the ride.
-            search = ranking._model([dear])[0]  # pyright: ignore[reportPrivateUsage]
-            search.model.add(search.takes[0][0] + search.takes[0][1] == 2)
-            return search.any() is not None
-
-        assert rides()
+        assert rides(ranking, dear)
         assert ranking._needless(dear, [alone])  # pyright: ignore[reportPrivateUsage]
-        assert rides() is not either
+        assert rides(ranking, dear) is not left_out
         assert compiler.rank(file) == rank(file)
 
 
