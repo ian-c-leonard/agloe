@@ -2837,7 +2837,7 @@ def test_a_set_that_says_more_than_one_that_is_enough_needs_no_question(
     does not carry it, and the three that say more than that: that it keeps it, that it
     neither keeps nor carries it, and that it hands it over. Of the 64 sets that are enough,
     the report names the one with the three FACTs that say least. A set that says more than
-    one found to be enough is not asked about, so the search asks about 52 sets where asking
+    one found to be enough is not asked about, so the search asks about 50 sets where asking
     about each would take 68."""
     things = ["bag", "pram", "kite"]
     options = [moves("ferry", "quay", "island"), stays("kiosk", "quay")]
@@ -2855,7 +2855,7 @@ def test_a_set_that_says_more_than_one_that_is_enough_needs_no_question(
     assert asked(found) == [
         tuple(Unknown("does not carry", "ferry", about=thing) for thing in things)
     ]
-    assert len(tried) == 52
+    assert len(tried) == 50
 
 
 def test_each_choice_of_new_things_has_its_own_facts_that_no_set_can_do_without(

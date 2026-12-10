@@ -1,7 +1,7 @@
 """OFFERs: a right that can still be bought counts, and a plan that takes one gets a WARNING."""
 
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from decimal import Decimal
 from itertools import combinations
 from pathlib import Path
@@ -567,7 +567,12 @@ def test_sets_tried_a_few_at_a_time_are_each_found_once(monkeypatch: pytest.Monk
         ]
         enough = {each for each in every if rng.random() < 0.6}
 
-        def learn(chosen: frozenset[int], grow: bool, search: answers._EnoughSets = search) -> None:  # pyright: ignore[reportPrivateUsage]
+        def learn(
+            chosen: frozenset[int],
+            grow: bool,
+            first: Collection[int] = frozenset(),
+            search: answers._EnoughSets = search,  # pyright: ignore[reportPrivateUsage]
+        ) -> None:
             search._add_core(everything - chosen)  # pyright: ignore[reportPrivateUsage]
 
         monkeypatch.setattr(search, "_enough", enough.__contains__)
@@ -620,6 +625,60 @@ def test_the_facts_a_grown_set_left_out_are_tried_last(monkeypatch: pytest.Monke
     search._learn(frozenset({20}), grow=True)  # pyright: ignore[reportPrivateUsage]
     assert search.cores == [frozenset({0, 63})] * 2
     assert search.asked - first < first
+
+
+def test_a_set_grown_takes_first_the_facts_that_the_sets_left_to_try_hold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Of four FACTs, the first two together make something work, and so do the last two.
+    A set grown from nothing, in the order of the FACTs, takes the first and the third, and
+    leaves out the second and the fourth. Where the sets left to try hold the second and the
+    fourth, it takes those two first, and leaves out the first and the third. No set of
+    the second and the fourth alone holds one of those, so none of them is left to try.
+    """
+    facts = [right("tour", f"person-{number}") for number in range(4)]
+
+    def bound_works(chosen: Iterable[int]) -> bool:
+        return {0, 1} <= set(chosen) or {2, 3} <= set(chosen)
+
+    search = sets_of(facts)
+    monkeypatch.setattr(search, "_bound_works", bound_works)
+    search._learn(frozenset(), grow=True)  # pyright: ignore[reportPrivateUsage]
+    assert search.cores == [frozenset({1, 3})]
+    search = sets_of(facts)
+    monkeypatch.setattr(search, "_bound_works", bound_works)
+    search._learn(frozenset(), grow=True, first=frozenset({1, 3}))  # pyright: ignore[reportPrivateUsage]
+    assert search.cores == [frozenset({0, 2})]
+
+
+def test_the_sets_left_to_try_say_which_facts_a_set_grown_takes_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Of four FACTs, the first two together make something work, and so do the last two.
+    Every set that is enough holds the second or the fourth, so the sets of one FACT left
+    to try hold one of those two. The second alone is not enough. The set grown from it
+    takes the fourth first, and leaves out the first and the third: then no set of one
+    FACT is left to try. Taken in their order, the FACTs would leave out the first and the
+    fourth, and the fourth alone would be tried next.
+    """
+    facts = [right("tour", f"person-{number}") for number in range(4)]
+    search = sets_of(facts)
+    search._add_core(frozenset({1, 3}))  # pyright: ignore[reportPrivateUsage]
+    tried: list[frozenset[int]] = []
+
+    def works(chosen: Iterable[int]) -> bool:
+        return {0, 1} <= set(chosen) or {2, 3} <= set(chosen)
+
+    def enough(chosen: frozenset[int]) -> bool:
+        tried.append(chosen)
+        return works(chosen)
+
+    monkeypatch.setattr(search, "_asked_whether_enough", enough)
+    monkeypatch.setattr(search, "_bound_works", works)
+    search.grown, search.asked = 1, 1
+    assert list(search._enough_sets(1)) == []  # pyright: ignore[reportPrivateUsage]
+    assert len(tried) == 1
+    assert search.cores[-1] == frozenset({0, 2})
 
 
 def test_facts_that_say_the_same_thing_are_tried_side_by_side(

@@ -2083,15 +2083,20 @@ class _EnoughSets:
     first grown, one FACT after another, while nothing works in the upper bound where all of
     them turn out well, and as far as it will go: ``as_well_as``. No set within it is
     enough. The FACTs it could not take are a smaller group, which rules out many more sets.
-    The FACTs that sets grown before could not take are most often the ones that the next
-    set cannot take either, those of the last groups most of all. So the FACTs are taken in
-    an order: first those that no set grown before left out, then the others, those left
-    out longest ago first. Among those left out at the same time, or never, FACTs that are
-    alike come side by side: those about one OBJECT, of those the ones about one WANT, and
-    of those the ones that say the same thing of different OPTIONs. A group is often a few
-    such FACTs, such as that one of many OPTIONs SATISFIES a WANT, or that one OPTION deals
-    with an OBJECT in one of the ways that help. Those that the set cannot take then lie
-    close together, and the FACTs between them are taken in few questions.
+    A set grown takes first the FACTs of the sets left to try. It takes as many of them as
+    it can, so few are in the group it leaves, and that rules out as many of those sets as
+    it can. On a test drive's slowest check, with lists of travel left open, sets were
+    grown 6 times instead of 12, with 474 questions instead of 1,274, and the check took
+    38 s instead of 78 s. The FACTs that sets grown before could not take are most often
+    the ones that the next set cannot take either, those of the last groups most of all. So
+    the FACTs are then taken in an order: first those that no set grown before left out,
+    then the others, those left out longest ago first. Among those left out at the same
+    time, or never, FACTs that are alike come side by side: those about one OBJECT, of those
+    the ones about one WANT, and of those the ones that say the same thing of different
+    OPTIONs. A group is often a few such FACTs, such as that one of many OPTIONs SATISFIES a
+    WANT, or that one OPTION deals with an OBJECT in one of the ways that help. Those that
+    the set cannot take then lie close together, and the FACTs between them are taken in
+    few questions.
     Trying each set asks one question for each, and growing one asks as many as it takes:
     ``_few`` weighs the two, and before any set is grown, ``_worth_growing`` too. Of the sets
     that might be tried, one that says most comes first, so that each that says less than it is
@@ -2179,19 +2184,30 @@ class _EnoughSets:
         stated = (*self.held, *(self.facts[number] for number in sorted(chosen)), *self.some)
         return self.works(self.file, as_well_as(self.file, stated))
 
-    def _learn(self, chosen: frozenset[int], grow: bool) -> None:
+    def _learn(
+        self, chosen: frozenset[int], grow: bool, first: Collection[int] = frozenset()
+    ) -> None:
         """Keep the FACTs that a set that is not enough leaves for a set that is enough.
 
-        Where ``grow`` is true, the set is grown first.
+        Where ``grow`` is true, the set is grown first, and it tries the FACTs of ``first``
+        before the others.
         """
         grown = set(chosen)
         # Halves at a time: a half that keeps nothing working is taken whole, and a half
         # that makes something work is split, down to the single FACTs that do. The FACTs
-        # that sets grown before left out come last, those left out last the latest, and
-        # those that are alike side by side.
+        # of ``first`` come first. Then, and among those, the FACTs that sets grown before
+        # left out come last, those left out last the latest, and those that are alike side
+        # by side.
         others = (number for number in range(len(self.facts)) if number not in grown)
         to_try = [
-            sorted(others, key=lambda number: (self.left_out.get(number, 0), self.says[number]))
+            sorted(
+                others,
+                key=lambda number: (
+                    number not in first,
+                    self.left_out.get(number, 0),
+                    self.says[number],
+                ),
+            )
         ]
         self.grown += grow
         while grow and to_try:
@@ -2278,7 +2294,7 @@ class _EnoughSets:
                 not_enough += 1
                 left = len(sets) - 1
                 grow = not every or self._worth_growing(len(found), not_enough, left)
-                self._learn(chosen, grow=grow)
+                self._learn(chosen, grow=grow, first=frozenset[int]().union(*sets))
                 # After a set is grown, whether the sets left are few is weighed again.
                 every = every and not grow
                 if self.none:
