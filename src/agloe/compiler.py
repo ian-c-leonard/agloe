@@ -1148,6 +1148,25 @@ class _Ranking:
                 if person.id in want.likes:
                     self.counted_more |= {(number, index) for index in counted}
                     gaining |= {(number, index) for index in counted}
+        # A like of a WANT to be together weighs nothing too, but where the PERSON who likes it,
+        # or one of the PERSONs it names, takes part in an OPTION that it counts, another
+        # coming along has them apart fewer times, and that breaks ties.
+        positions = {person.id: number for number, person in enumerate(file.persons)}
+        # Each PERSON and OPTION where taking part can split fewer, as above.
+        self.joining_up: set[tuple[int, int]] = set()
+        for want in file.wants:
+            together = want.together
+            if together is None or not want.likes:
+                continue
+            counted = [
+                index
+                for index, option in enumerate(file.options)
+                if optimizer.together_counts(file, together, option.id)
+            ]
+            for person in want.likes:
+                for each in (person, *together.others(person)):
+                    self.joining_up |= {(positions[each], index) for index in counted}
+        gaining |= self.joining_up
         self.gaining = frozenset(gaining)
         # For each WANT for each day, the day on which each OPTION counts, by position.
         self.on_day = {
@@ -1487,7 +1506,7 @@ class _Ranking:
             It keeps the starts that it still sets, as ``optimizer._AtTheirStarts`` says. A
             plan delivers no less where it keeps more and spends nothing: that is tried first.
             """
-            if optimizer.counts_worse(self.file, less, who):
+            if optimizer.ties_worse(self.file, less, who):
                 return False
             options = set(optimizer.to_set(self.file, less))
             kept_starts = tuple((option, moment) for option, moment in starts if option in options)
@@ -2192,7 +2211,7 @@ class _Ranking:
                 for kept, spent in self._frontier(less, kept_starts)
             ]
         if optimizer.needless(
-            asked, who, smaller, gives, lambda less: optimizer.counts_worse(scoring, less, who)
+            asked, who, smaller, gives, lambda less: optimizer.ties_worse(scoring, less, who)
         ):
             return True
         others = [optimizer.delivered(scoring, *other) for other in self._same_who(who)]
@@ -2543,8 +2562,9 @@ class _Ranking:
         """
         model, takes = search.model, search.takes
         for number, index in search.for_what_it_delivers:
-            if (number, index) in self.counted_more:
-                # It raises how many OPTIONs a WANT that prefers more counts for them.
+            if (number, index) in self.counted_more or (number, index) in self.joining_up:
+                # It raises how many OPTIONs a WANT that prefers more counts for them, or it
+                # can keep them together with others.
                 continue
             signs = self.holders[number].signs
             reasons: list[cp_model.LiteralT] = [takes[number][index].negated()]
@@ -7421,6 +7441,8 @@ class _Search:
         counts as many as it can where it prefers more, and as few where it prefers fewer, in
         turn, as ``count_as_preferred`` fixes it. Then each preference about the time of day
         that names no times comes by what it prefers, in turn, as ``tie_starts`` says. Then
+        each PERSON who likes a WANT to be together is apart from the PERSONs it names as few
+        times as can be, in turn, as ``optimizer.tie_together`` counts them. Then
         PERSONs take part fewer times first, then fewer OPTIONs have somebody in them, then the
         OPTIONs listed first in the FILE, and then, going through those OPTIONs in the FILE's
         order, the PERSONs listed first in it. Each is made least in turn, and fixed. That
@@ -7447,6 +7469,11 @@ class _Search:
                 if least is None:
                     return None
                 model.add(amount == least)
+        for apart in self._apart():
+            least = self._least(apart)
+            if least is None:
+                return None
+            model.add(apart == least)
         columns = [[row[index] for row in self.takes] for index in range(len(file.options))]
         someone: list[cp_model.IntVar] = []
         for option, column in zip(file.options, columns, strict=True):
@@ -7486,6 +7513,42 @@ class _Search:
                 raise AssertionError("a model that had an answer has none now")
             model.add(self.length_order == least)
         return self.any()
+
+    def _apart(self) -> list[cp_model.LinearExprT]:
+        """For each WANT to be together that somebody likes, in the FILE's order, and each
+        PERSON who likes it, in the FILE's order of PERSONs: how many times a plan of the model
+        has them apart from one of the PERSONs it names, as ``optimizer.apart_in`` counts them.
+        Each OPTION that it counts counts once for each of them where the model says so, and
+        at least where one of the two takes part and the other does not: made least, it is
+        just that."""
+        model, file, takes = self.model, self.file, self.takes
+        positions = {person.id: number for number, person in enumerate(file.persons)}
+        found: list[cp_model.LinearExprT] = []
+        for want in file.wants:
+            together = want.together
+            if together is None or not want.likes:
+                continue
+            counted = [
+                index
+                for index, option in enumerate(file.options)
+                if optimizer.together_counts(file, together, option.id)
+            ]
+            for number, person in enumerate(file.persons):
+                if person.id not in want.likes:
+                    continue
+                others = [positions[other] for other in together.others(person.id)]
+                split: list[cp_model.IntVar] = []
+                for index in counted:
+                    mine = takes[number][index]
+                    for other in others:
+                        apart = model.new_bool_var(f"{number} apart from {other} in {index}")
+                        theirs = takes[other][index]
+                        model.add(apart >= mine - theirs)
+                        model.add(apart >= theirs - mine)
+                        split.append(apart)
+                if split:
+                    found.append(sum(split))
+        return found
 
     def _start_early(self) -> None:
         """Fix when each OPTION whose start the plan sets starts, in the FILE's order: as

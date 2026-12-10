@@ -2937,10 +2937,10 @@ def _are_wants(
     must-not or a dislike for nobody. A limit, from above or from below, is of one time or more, and
     it counts another WANT of the TRIP, one that an OPTION can deliver. A WANT to share names
     PERSONs of the TRIP. A WANT to be together names PERSONs of the TRIP too, and where it names a
-    WANT, one that an OPTION can deliver. It is a must, a must-not or at 0 for each holder. A WANT
-    to spend less is a like or at 0 for each holder. It names a currency, what is fine to spend in
-    it and a larger amount that is too much, and where it names a WANT, one that an OPTION can
-    deliver. A WANT that counts is a like or at 0 for each holder too. It names a WANT that an
+    WANT, one that an OPTION can deliver. It is a must, a like, a must-not or at 0 for each holder.
+    A WANT to spend less is a like or at 0 for each holder. It names a currency, what is fine to
+    spend in it and a larger amount that is too much, and where it names a WANT, one that an OPTION
+    can deliver. A WANT that counts is a like or at 0 for each holder too. It names a WANT that an
     OPTION can deliver, how many OPTIONs that SATISFY it are fine, and how many are too few, fewer,
     or too many, more. A WANT for each day is one that an OPTION can deliver, with a stretch from
     one time on the clock until another in a time zone, and it is a must and a must-not for nobody.
@@ -3068,8 +3068,8 @@ def _are_wants(
         ):
             return False
         # A WANT to be together names PERSONs of the TRIP, each once, and where it names a
-        # WANT, one that an OPTION can deliver. It is a must, a must-not or at 0 for each
-        # holder, and about the whole ITINERARY.
+        # WANT, one that an OPTION can deliver. It is a must, a like, a must-not or at 0 for
+        # each holder, and about the whole ITINERARY.
         together = said["together"]
         if together is not None:
             asks = cast("dict[str, object]", together)
@@ -3079,7 +3079,6 @@ def _are_wants(
                 or not named
                 or not named <= persons
                 or not (asks["of"] is None or asks["of"] in delivered_wants)
-                or said["likes"]
                 or said["dislikes"]
                 or sharing
                 or ends_at is not None

@@ -1,0 +1,38 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" },
+    { "id": "jo", "name": "Jo" }
+  ],
+  "places": [
+    { "id": "pier", "name": "Navy Pier" },
+    { "id": "loop", "name": "the Loop" }
+  ],
+  "options": [
+    { "id": "boat-tour", "name": "Boat tour on the lake", "place": "pier" },
+    { "id": "lunch", "name": "Lunch in the Loop", "place": "loop" }
+  ],
+  "ways": [],
+  "wants": [
+    { "id": "big-day-out", "name": "a big day out", "holders": [{ "person": "alex", "degree": "like", "by": "alex", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" },
+    { "id": "a-good-lunch", "name": "a good lunch", "holders": [{ "person": "sam", "degree": "like", "by": "sam", "at": "2027-04-29T09:02:00-05:00[America/Chicago]" }], "by": "sam", "at": "2027-04-29T09:02:00-05:00[America/Chicago]" },
+    { "id": "together", "name": "the big days out together", "itinerary": { "together": { "with": ["alex", "sam", "jo"], "of": "big-day-out" }}, "holders": [{ "person": "alex", "degree": "like", "by": "alex", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }, { "person": "sam", "degree": "like", "by": "sam", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }, { "person": "jo", "degree": "like", "by": "jo", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-04-29T09:00:00-05:00[America/Chicago]" }
+  ],
+  "facts": [
+    { "id": "boat-time", "option": "boat-tour", "starts_at": "2027-05-15T10:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },
+    { "id": "boat-length", "option": "boat-tour", "duration": "PT3H", "at": "2027-05-07T09:01:00-05:00[America/Chicago]" },
+    { "id": "boat-boarding", "option": "boat-tour", "arrive_before_start": "PT0S", "at": "2027-05-07T09:02:00-05:00[America/Chicago]" },
+    { "id": "boat-is-a-big-day-out", "option": "boat-tour", "satisfies": { "want": "big-day-out", "degree": 9}, "at": "2027-05-07T09:03:00-05:00[America/Chicago]" },
+    { "id": "boat-is-walk-up", "option": "boat-tour", "needs_right": false, "at": "2027-05-07T09:04:00-05:00[America/Chicago]" },
+    { "id": "lunch-time", "option": "lunch", "starts_at": "2027-05-15T12:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:05:00-05:00[America/Chicago]" },
+    { "id": "lunch-length", "option": "lunch", "duration": "PT1H", "at": "2027-05-07T09:06:00-05:00[America/Chicago]" },
+    { "id": "lunch-table", "option": "lunch", "arrive_before_start": "PT0S", "at": "2027-05-07T09:07:00-05:00[America/Chicago]" },
+    { "id": "lunch-is-no-big-day-out", "option": "lunch", "satisfies": { "want": "big-day-out", "degree": 0}, "at": "2027-05-07T09:08:00-05:00[America/Chicago]" },
+    { "id": "lunch-is-walk-up", "option": "lunch", "needs_right": false, "at": "2027-05-07T09:09:00-05:00[America/Chicago]" },
+    { "id": "lunch-is-a-good-lunch", "option": "lunch", "satisfies": { "want": "a-good-lunch", "degree": 8}, "at": "2027-05-07T09:10:00-05:00[America/Chicago]" },
+    { "id": "boat-has-no-lunch", "option": "boat-tour", "satisfies": { "want": "a-good-lunch", "degree": 0}, "at": "2027-05-07T09:11:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-boat", "lock": "boat-tour", "persons": ["alex"], "by": "alex", "at": "2027-05-08T10:05:00-05:00[America/Chicago]" }
+  ]
+}

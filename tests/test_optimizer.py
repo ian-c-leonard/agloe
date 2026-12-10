@@ -826,10 +826,10 @@ def test_the_solver_finds_the_plan_the_reference_shows_first() -> None:
         asked = holders(file)
         gives = {plan: delivered(file, *plan) for plan in plans_that_work(file)}
         every = list(gives.values())
-        same = optimizer.plan_order(file, expected.who, expected.keeps)[:5]
+        same = optimizer.plan_order(file, expected.who, expected.keeps)[:6]
         tied = sum(
             to_the_millionth(shortfall(asked, given, every)) == expected.shortfall
-            and optimizer.plan_order(file, *plan)[:5] == same
+            and optimizer.plan_order(file, *plan)[:6] == same
             for plan, given in gives.items()
         )
         alike += tied > 1
