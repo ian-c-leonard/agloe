@@ -1,4 +1,5 @@
-"""A check can work in several processes at once, and its report is the same as with one.
+"""A check can work in several processes at once, and its report is the same as with one. So
+can the checks that the OPTIMIZER's report holds.
 
 Only how soon the report comes changes. The processes start when the check first needs them
 and stop when it is done.
@@ -58,6 +59,42 @@ def test_random_trips_give_the_same_report_in_three_processes() -> None:
         assert answers.check(file, jobs=3) == answers.check(file)
 
 
+def leaves_something_out(expected: Path) -> bool:
+    """Whether the OPTIMIZER's expected report on an example names something that the plan
+    shown first leaves out."""
+    first: dict[str, object] | None = json.loads(expected.read_text())["first"]
+    return bool(first and first["left_out"])
+
+
+LEAVES_OUT = sorted(
+    path.with_name(path.name.removesuffix(".optimize.expected.json") + ".json")
+    for path in EXAMPLES.rglob("*.optimize.expected.json")
+    if leaves_something_out(path)
+)
+
+
+def test_the_ranking_says_the_same_of_what_it_leaves_out_in_two_processes() -> None:
+    assert len(LEAVES_OUT) > 5
+    for path in LEAVES_OUT:
+        file = read(path)
+        ranked = compiler.rank(file, 1)
+        assert ranked is not None, path
+        alone = compiler.left_out(file, ranked)
+        assert alone, path
+        assert compiler.left_out(file, ranked, jobs=2) == alone, path
+
+
+@pytest.mark.parametrize("words", [[], ["--json"]])
+def test_the_ranking_prints_the_same_report_with_jobs(
+    words: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    for path in (LEAVES_OUT[0], EXAMPLES / "a-must" / "depends-on-the-menu.json"):
+        ended = main(["optimize", str(path), *words])
+        alone = capsys.readouterr().out
+        assert main(["optimize", str(path), *words, "--jobs", "2"]) == ended
+        assert capsys.readouterr().out == alone
+
+
 def test_the_answer_first_and_then_the_same_report() -> None:
     file = read(EXAMPLES / "a-must" / "depends-on-two-menus.json")
     assert list(compiler.reports(file, jobs=2)) == list(compiler.reports(file))
@@ -96,7 +133,8 @@ def test_the_command_refuses_a_number_of_processes_that_is_not_one_or_more(
     jobs: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     path = Path(EXAMPLES / "a-must" / "depends-on-the-menu.json")
-    with pytest.raises(SystemExit) as ended:
-        main(["check", str(path), "--jobs", jobs])
-    assert ended.value.code == 2
-    assert "is not a whole number of processes, 1 or more" in capsys.readouterr().err
+    for command in ("check", "optimize"):
+        with pytest.raises(SystemExit) as ended:
+            main([command, str(path), "--jobs", jobs])
+        assert ended.value.code == 2
+        assert "is not a whole number of processes, 1 or more" in capsys.readouterr().err
