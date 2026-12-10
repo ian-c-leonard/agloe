@@ -773,8 +773,11 @@ def _limit(file: File, limit: AtMost) -> str:
     """What a limit allows, in words: at most 2 OPTIONs that SATISFY a museum visit, or, on
     the time spent, at most 4 h of OPTIONs that SATISFY a museum visit.
 
-    A limit for each day says so, and names its clocks: at most 1 OPTION that SATISFIES
-    dinner on any one day, by the clocks of America/Chicago.
+    A limit for each day says so, and names its stretch and its clocks: at most 1 OPTION that
+    SATISFIES dinner on any one day, from 5:00 pm until 2:00 am the next day by the clocks of
+    America/Chicago. With the first or the last of its days, it names them: on any one day
+    from Friday 2 April 2027 up to Sunday 4 April 2027, from 5:00 pm until 2:00 am the next
+    day by the clocks of America/Chicago.
     """
     if limit.seconds is not None:
         options = f"{_span(limit.seconds)} of OPTIONs that SATISFY"
@@ -782,8 +785,19 @@ def _limit(file: File, limit: AtMost) -> str:
         options = "1 OPTION that SATISFIES"
     else:
         options = f"{limit.times} OPTIONs that SATISFY"
-    each_day = "" if limit.zone is None else f" on any one day, by the clocks of {limit.zone}"
-    return f"at most {options} {_want(file, limit.of)}{each_day}"
+    each = limit.stretch
+    if each is None:
+        return f"at most {options} {_want(file, limit.of)}"
+    first, last = (
+        None if day is None else date_name(date.fromordinal(day)) for day in (each.first, each.last)
+    )
+    days = ("" if first is None else f" from {first}") + ("" if last is None else f" up to {last}")
+    later = " the next day" if each.ends <= each.starts else ""
+    stretch = f"from {of_the_clock(each.starts)} until {of_the_clock(each.ends)}{later}"
+    return (
+        f"at most {options} {_want(file, limit.of)} on any one day{days}, {stretch} by the clocks"
+        f" of {each.zone}"
+    )
 
 
 def _at_least(file: File, limit: AtLeast) -> str:

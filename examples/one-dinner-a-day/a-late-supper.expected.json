@@ -1,0 +1,17 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "pizza-time",
+    "pizza-is-dinner",
+    "diner-time",
+    "diner-is-dinner",
+    "one-a-day",
+    "lock-pizza",
+    "lock-diner"
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": []
+  }
+}

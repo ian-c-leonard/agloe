@@ -233,20 +233,20 @@ class AtMost:
 
     Each PERSON for whom the WANT is a must takes part in no more of them, or spends no more
     time in them, each from its start to its end. A limit states one of the two, and the
-    other is None. ``of`` is a WANT that an OPTION can deliver. With a ``zone``, the limit is
-    for each day: it counts the OPTIONs that start on any one day, by the clocks of that time
-    zone.
+    other is None. ``of`` is a WANT that an OPTION can deliver. With a ``stretch``, the limit
+    is for each day: it counts the OPTIONs that start within any one day's stretch. Every date
+    has a day, within the TRIP or not, from the first and up to the last that it names.
     """
 
     times: int | None
     of: str
-    zone: str | None = None
+    stretch: EachDay | None = None
     seconds: int | None = None
 
     @property
     def each_day(self) -> bool:
         """Whether the limit is for each day, and not for the whole TRIP."""
-        return self.zone is not None
+        return self.stretch is not None
 
     def over(self, lengths: Iterable[int | None]) -> bool:
         """Whether OPTIONs that take these lengths of time, in seconds, put a PERSON over the
@@ -3250,6 +3250,31 @@ def _on_the_clock(text: str) -> int:
     return int(hours) * 3600 + int(minutes) * 60
 
 
+def _stretch(
+    where: str, written: shape.EachDay, problems: list[str]
+) -> tuple[EachDay | None, tuple[int | None, int | None]]:
+    """The stretch of each day that a WANT for each day or a limit for each day names, and
+    the first and the last of its days that it names, as ``day_of`` numbers them. The
+    stretch is None where it is refused, which is noted."""
+    zone = written["time_zone"]
+    bounds: list[int | None] = []
+    for end in ("first_day", "last_day"):
+        day = cast("dict[str, str]", written).get(end)
+        try:
+            bounds.append(None if day is None else date.fromisoformat(day).toordinal())
+        except ValueError:
+            problems.append(f"{where}/each_day/{end}: {day} is not a real date")
+            bounds.append(None)
+    first, last = bounds
+    if first is not None and last is not None and last < first:
+        problems.append(f"{where}/each_day: the last day is before the first day")
+    if not is_a_time_zone(zone):
+        problems.append(f"{where}: {zone} is not a time zone in the time-zone database")
+        return None, (first, last)
+    starts, ends = _on_the_clock(written["from"]), _on_the_clock(written["until"])
+    return EachDay(starts, ends, zone, first, last), (first, last)
+
+
 def _degree_seen(
     where: str, each: shape.Delivered, in_parts: set[str], problems: list[str]
 ) -> Degree:
@@ -4365,10 +4390,12 @@ def load(document: object) -> File:
         # A whole number can come as 2.0 from a document that is no text: it is the number 2.
         at_most = None
         if limit is not None:
-            zone = limit.get("time_zone")
-            if zone is not None and not is_a_time_zone(zone):
-                problems.append(f"{where}: {zone} is not a time zone in the time-zone database")
-                zone = None
+            daily = limit.get("each_day")
+            stretch = (
+                None
+                if daily is None
+                else _stretch(f"{where}/itinerary/at_most", daily, problems)[0]
+            )
             times = limit.get("times")
             spent = limit.get("duration")
             seconds = None if spent is None else length(spent)
@@ -4377,7 +4404,7 @@ def load(document: object) -> File:
                     f"{where}: a limit of no time at all is a must-not, so its duration is above"
                     " nothing"
                 )
-            at_most = AtMost(None if times is None else int(times), limit["of"], zone, seconds)
+            at_most = AtMost(None if times is None else int(times), limit["of"], stretch, seconds)
         least = asks.get("at_least")
         at_least = None
         if least is not None:
@@ -4531,31 +4558,9 @@ def load(document: object) -> File:
                 decimals = max(-int(Decimal(each).as_tuple().exponent) for each in ends)
             spends = Spends(currency, less_of.get("of"), fine, too_much, None, decimals)
         each_day = None
-        stretch = want.get("each_day")
-        if stretch is not None:
-            zone = stretch["time_zone"]
-            bounds: list[int | None] = []
-            for end in ("first_day", "last_day"):
-                written = cast("dict[str, str]", stretch).get(end)
-                try:
-                    bounds.append(
-                        None if written is None else date.fromisoformat(written).toordinal()
-                    )
-                except ValueError:
-                    problems.append(f"{where}/each_day/{end}: {written} is not a real date")
-                    bounds.append(None)
-            if bounds[0] is not None and bounds[1] is not None and bounds[1] < bounds[0]:
-                problems.append(f"{where}/each_day: the last day is before the first day")
-            if is_a_time_zone(zone):
-                each_day = EachDay(
-                    _on_the_clock(stretch["from"]),
-                    _on_the_clock(stretch["until"]),
-                    zone,
-                    bounds[0],
-                    bounds[1],
-                )
-            else:
-                problems.append(f"{where}: {zone} is not a time zone in the time-zone database")
+        daily = want.get("each_day")
+        if daily is not None:
+            each_day, bounds = _stretch(where, daily, problems)
             each_day_at.append((where, bounds[0] is not None, bounds[1] is not None))
         wants.append(
             Want(

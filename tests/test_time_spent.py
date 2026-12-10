@@ -7,7 +7,7 @@ import pytest
 
 from agloe import answers, compiler, report
 from agloe.answers import Answer, Report
-from agloe.file import AtMost, File, FileError, instant, load
+from agloe.file import AtMost, EachDay, File, FileError, instant, load
 from agloe.optimizer import keeping, rank, whole_preferences
 from agloe.reference import broken, worst_case
 from tests.stories import (
@@ -84,7 +84,8 @@ def test_a_limit_can_state_a_duration() -> None:
     file = a_day(*EVERY)
     assert file.wants[1].at_most == AtMost(None, "museum", None, 4 * 3600)
     each_day = a_day(*EVERY, wants=(NOBODY_MUST, at_most("PT2H", "museum", "sam", each_day=True)))
-    assert each_day.wants[1].at_most == AtMost(None, "museum", "America/Chicago", 2 * 3600)
+    midnights = EachDay(0, 0, "America/Chicago")
+    assert each_day.wants[1].at_most == AtMost(None, "museum", midnights, 2 * 3600)
 
 
 def refused(limit: dict[str, Any]) -> tuple[str, ...]:
@@ -241,7 +242,7 @@ def test_the_report_and_the_page_say_how_long_in_all() -> None:
     sent = sent_for(file, found)
     assert holds(sent)
     limit = sent["wants"][1]["at_most"]
-    assert limit == {"times": None, "duration": 4 * 3600, "of": "museum", "time_zone": None}
+    assert limit == {"times": None, "duration": 4 * 3600, "of": "museum", "each_day": None}
     (shown,) = all_wants([sent])
     assert shown["wants"][1]["holds"] == (
         "sam must take part in at most 4 h of OPTIONs that SATISFY museum."

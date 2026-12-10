@@ -20,7 +20,7 @@ The plan relies on these FACTs, WANTs and DECISIONs:
   steak-entry: nobody has to be at River North before Dinner at the steakhouse starts
   steak-is-dinner: Dinner at the steakhouse SATISFIES a restaurant dinner, 8 out of 10
   steak-is-walk-up: nobody needs a right to take part in Dinner at the steakhouse
-  one-a-day: one restaurant dinner a day is a must for Alex: to take part in at most 1 OPTION that SATISFIES a restaurant dinner on any one day, by the clocks of America/Chicago
+  one-a-day: one restaurant dinner a day is a must for Alex: to take part in at most 1 OPTION that SATISFIES a restaurant dinner on any one day, from 12:00 am until 12:00 am the next day by the clocks of America/Chicago
   late-dinner: dinner not before 7 pm is a must for Alex: to take part in no OPTION that SATISFIES a restaurant dinner and starts before 7:00 pm, by the clocks of America/Chicago
   lock-pizza: Alex and Sam take part in Dinner at the deep-dish place
   lock-steak: Alex and Sam take part in Dinner at the steakhouse

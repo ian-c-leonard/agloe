@@ -44,5 +44,5 @@ Option 1.
 - The format gains `duration` in `at_least`.
 - The reference checker gains an exact method for whole numbers, `agloe.whole_numbers`, and its own tests.
 - The tests check that both checkers agree on random FILEs, and that no length can be shorter without one before it in the FILE being longer.
-- "At least eight hours in bed each night", a limit from below for each day, waits on which days it counts.
+- "At least eight hours in bed each night", a limit from below for each day, comes later, by a change to the rules of its own. It names its night as a limit for each day names its stretch ([decision 0047](0047-a-limit-for-each-day-names-its-stretch.md)).
 - A plan set at an amount of a preference for more time asks for that amount as such a must, so it takes its lengths in the same way: [decision 0045](0045-a-want-can-prefer-more-time.md).

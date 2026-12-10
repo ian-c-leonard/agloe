@@ -56,8 +56,11 @@
         "at_most": {
           "times": 1,
           "of": "dinner",
-          "per": "day",
-          "time_zone": "America/Chicago"
+          "each_day": {
+            "from": "00:00",
+            "until": "00:00",
+            "time_zone": "America/Chicago"
+          }
         }
       },
       "holders": [

@@ -59,7 +59,7 @@ function holdsOf(want, name, place, called) {
     let options = want.at_most.times === 1 ? "1 OPTION that SATISFIES" : `${want.at_most.times} OPTIONs that SATISFY`;
     // A limit on the time spent says how long in all, as the report writes a length of time.
     if (want.at_most.duration !== null) options = `${span(want.at_most.duration)} of OPTIONs that SATISFY`;
-    const most = `take part in at most ${options} ${called(want.at_most.of)}${want.at_most.time_zone === null ? "" : ` on any one day, by the clocks of ${want.at_most.time_zone}`}`;
+    const most = `take part in at most ${options} ${called(want.at_most.of)}${want.at_most.each_day === null ? "" : onAnyOneDay(want.at_most.each_day)}`;
     const asks = [
       ...(want.musts.length ? [`${listed(want.musts.map(name))} must ${want.musts.length > 1 ? "each " : ""}${most}.`] : []),
       ...(want.likes.length ? [`${listed(want.likes.map(name))} would rather ${want.likes.length > 1 ? "each " : ""}${most}.`] : []),
@@ -231,6 +231,19 @@ function holdsOf(want, name, place, called) {
   if (want.dislikes.length) said.push(`A dislike for ${listed(want.dislikes.map(name))}.`);
   if (free !== null) said.push(free);
   return said.join(" ");
+}
+
+/**
+ * The stretch of each day of a limit for each day, as the report writes it: on any one day,
+ * from 5:00 pm until 2:00 am the next day by the clocks of America/Chicago. A stretch that
+ * ends no later on the clock than it starts ends on the next day. It names the first and the
+ * last of its days where the limit names them.
+ */
+function onAnyOneDay(each) {
+  const { from, until, time_zone: zone, first_day: first, last_day: last } = each;
+  const days = (first === null ? "" : ` from ${dateName(first)}`) + (last === null ? "" : ` up to ${dateName(last)}`);
+  const next = until <= from ? " the next day" : "";
+  return ` on any one day${days}, from ${ofTheClock(from)} until ${ofTheClock(until)}${next} by the clocks of ${zone}`;
 }
 
 /** A time of day as the FILE writes it, 19:00, as the report writes it: 7:00 pm. */

@@ -78,7 +78,7 @@ from agloe.reference import (
     broken_as_listed,
     brought_in,
     can_work,
-    day_in,
+    day_of_stretch,
     first_shown,
     goes_along,
     has_to_end_at,
@@ -1811,14 +1811,15 @@ def _settles(file: File, itinerary: Itinerary, whole: CompleteFor) -> bool:
             continue
         for person in limit.musts:
             theirs = [step for step in taken if person in step.persons]
-            # A limit for each day counts the OPTIONs that start on one day.
-            zone = at_most.zone
-            days = {day_in(zone, step.start) for step in theirs}
-            for day in days if at_most.each_day else [None]:
+            # A limit for each day counts the OPTIONs that start within one day's stretch.
+            each = at_most.stretch
+            on = [None if each is None else day_of_stretch(each, step.start) for step in theirs]
+            days = {day for day in on if day is not None}
+            for day in days if each is not None else [None]:
                 counted = [
                     (stated[step.option], None if step.end is None else step.end - step.start)
-                    for step in theirs
-                    if day is None or day_in(zone, step.start) == day
+                    for step, its in zip(theirs, on, strict=True)
+                    if day is None or its == day
                 ]
                 unsaid = any(fact is None for fact, _ in counted)
                 if unsaid and at_most.over(
