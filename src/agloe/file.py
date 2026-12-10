@@ -648,6 +648,29 @@ class AtLeast:
     stretch: EachDay | None = None
 
 
+@dataclass(frozen=True)
+class Together:
+    """What a WANT to be together asks: that its holders do things together with the PERSONs
+    ``persons``, in each OPTION that SATISFIES the WANT ``of``, or in every OPTION where it is
+    None.
+
+    A holder is apart from them in such an OPTION where the holder takes part and one of them
+    does not, or one of them takes part and the holder does not. Each PERSON for whom the WANT
+    is a must is apart from them in none, and each for whom it is a must-not takes part in
+    none of these OPTIONs with any of them. Nobody is apart from themselves: a holder whom it
+    names is left out of the PERSONs it asks of that holder. ``of`` is a WANT that an OPTION
+    can deliver.
+    """
+
+    persons: tuple[str, ...]
+    of: str | None = None
+
+    def others(self, holder: str) -> tuple[str, ...]:
+        """The PERSONs whom it asks this holder to be with, or to keep apart from: all that it
+        names but the holder."""
+        return tuple(person for person in self.persons if person != holder)
+
+
 def _counts(
     where: str, problems: list[str], of: str, more: bool, fine: float | None, too: float | None
 ) -> Counts | None:
@@ -731,15 +754,18 @@ class Want:
     # that SATISFY another WANT. It is about the whole ITINERARY too, and a must, a like or at
     # 0 for each holder.
     at_least: AtLeast | None = None
+    # What a WANT to be together asks. It is about the whole ITINERARY too, and a must, a
+    # must-not or at 0 for each holder.
+    together: Together | None = None
 
     @property
     def delivered(self) -> bool:
         """Whether this is a WANT about something an OPTION can deliver.
 
         The other WANTs are about the whole ITINERARY: where the TRIP ends, a limit from above
-        or from below, the time of day, with whom a PERSON shares a place, what the TRIP spends
-        or how many OPTIONs that SATISFY another WANT a PERSON takes part in, or are in words
-        only.
+        or from below, the time of day, with whom a PERSON shares a place or does things
+        together, what the TRIP spends or how many OPTIONs that SATISFY another WANT a PERSON
+        takes part in, or are in words only.
         """
         return (
             self.ends_at is None
@@ -751,6 +777,7 @@ class Want:
             and self.counts is None
             and self.starts_preferred is None
             and self.at_least is None
+            and self.together is None
         )
 
     @property
@@ -2623,6 +2650,22 @@ class File:
         """The WANTs with a limit from below that names this WANT and is a must for somebody,
         in the FILE's order."""
         return self._at_least_on.get(want, ())
+
+    def together_on(self, want: str) -> tuple[Want, ...]:
+        """The WANTs to be together that name this WANT and are a must or a must-not for
+        somebody, in the FILE's order."""
+        return self._together_on.get(want, ())
+
+    @cached_property
+    def _together_on(self) -> dict[str, tuple[Want, ...]]:
+        """The WANTs to be together that are a must or a must-not for somebody, by the WANT
+        that each names, looked up once."""
+        named: dict[str, tuple[Want, ...]] = {}
+        for want in self.wants:
+            asks = want.together
+            if asks is not None and asks.of is not None and (want.musts or want.must_nots):
+                named[asks.of] = (*named.get(asks.of, ()), want)
+        return named
 
     def needed_by(self, want: str) -> tuple[str, ...]:
         """The PERSONs who need an OPTION that SATISFIES this WANT, in the FILE's order of
@@ -4580,6 +4623,12 @@ def load(document: object) -> File:
         shares_with = tuple(asks.get("shares_with", ()))
         for person in shares_with:
             known(where, person, "PERSON", person_ids)
+        with_whom = asks.get("together")
+        together = None
+        if with_whom is not None:
+            for person in with_whom["with"]:
+                known(where, person, "PERSON", person_ids)
+            together = Together(tuple(with_whom["with"]), with_whom.get("of"))
         more_of, less_of = asks.get("more"), asks.get("less")
         counts = None
         # A preference about an amount for each day names its stretch.
@@ -4728,6 +4777,7 @@ def load(document: object) -> File:
                 counts,
                 starts_preferred,
                 at_least,
+                together,
             )
         )
     want_ids = {want.id for want in wants}
@@ -4767,6 +4817,15 @@ def load(document: object) -> File:
         named = timing.of
         if known(where, named, "WANT", want_ids) and named in not_delivered:
             problems.append(f"{where}: no OPTION delivers {named}")
+    # A WANT to be together names a WANT of the FILE that an OPTION can deliver, where it names
+    # one.
+    for index, want in enumerate(wants):
+        if want.together is None or want.together.of is None:
+            continue
+        where = f"/wants/{index}"
+        of = want.together.of
+        if known(where, of, "WANT", want_ids) and of in not_delivered:
+            problems.append(f"{where}: no OPTION delivers {of}")
     # A WANT to spend less names a WANT of the FILE that an OPTION can deliver, where it names one.
     for index, want in enumerate(wants):
         if want.spends is None or want.spends.on is None:
@@ -4806,8 +4865,8 @@ def load(document: object) -> File:
     replaced_at = {
         target: min(stated_at.get(each, 0) for each in by) for target, by in replaced_by.items()
     }
-    # The WANTs with a limit, about the time of day, to spend less or that count that name a
-    # WANT that another replaces.
+    # The WANTs with a limit, about the time of day, to spend less, that count or to be together
+    # that name a WANT that another replaces.
     naming: dict[str, list[str]] = {}
     for want in wants:
         named = want.at_most.of if want.at_most is not None else None
@@ -4816,6 +4875,7 @@ def load(document: object) -> File:
         named = want.time_of_day.of if want.time_of_day is not None else named
         named = want.counts.of if want.counts is not None else named
         named = want.starts_preferred.of if want.starts_preferred is not None else named
+        named = want.together.of if want.together is not None else named
         if named in replaced_by and want.id not in replaced_by:
             naming.setdefault(named, []).append(want.id)
     set_aside = {*replaced_by, *(each for ids in naming.values() for each in ids)}

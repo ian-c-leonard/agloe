@@ -1,0 +1,52 @@
+{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "boat-tour",
+      "persons": [
+        "alex"
+      ],
+      "start": "2027-05-15T10:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T13:00:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "afternoon-tour",
+      "persons": [
+        "jo"
+      ],
+      "start": "2027-05-15T14:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T17:00:00-05:00[America/Chicago]"
+    }
+  ],
+  "relies_on": [
+    "boat-time",
+    "boat-length",
+    "boat-boarding",
+    "boat-is-a-big-day-out",
+    "boat-is-walk-up",
+    "afternoon-time",
+    "afternoon-length",
+    "afternoon-boarding",
+    "afternoon-is-a-big-day-out",
+    "afternoon-is-walk-up",
+    "big-day-out",
+    "apart",
+    "lock-boat"
+  ],
+  "robust": true,
+  "ways_left": {
+    "wants": [
+      {
+        "want": "big-day-out",
+        "options": [
+          "boat-tour",
+          "afternoon-tour"
+        ],
+        "might": [],
+        "complete": null
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
+}

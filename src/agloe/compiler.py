@@ -4125,9 +4125,10 @@ class _Search:
                 # requires of one PERSON, they can have an OBJECT that the stay requires,
                 # hands over, keeps or carries: they can bring it, take it or leave it there,
                 # or they can pay for a place there that others share, or the start of another
-                # OPTION or a time of its window counts from the stay's: the stay gives it.
-                # Without the stay they are in the same PLACE at the same times, and every
-                # CONSTRAINT is as easy to meet or easier. So the model leaves such stays out.
+                # OPTION or a time of its window counts from the stay's: the stay gives it, or
+                # a WANT to be together that is a must can ask them to be there. Without the
+                # stay they are in the same PLACE at the same times, and every CONSTRAINT is
+                # as easy to meet or easier. So the model leaves such stays out.
                 if self.only is not None:
                     # The plan is given. An OPTION that cannot happen leaves it no answer.
                     if person.id not in self.only[index]:
@@ -4139,7 +4140,7 @@ class _Search:
                     continue
                 wanted = index in meets[number] or (number, index) in supplies
                 wanted = wanted or (number, index) in carries or self._could_pay(number, index)
-                wanted = wanted or option.id in anchors
+                wanted = wanted or option.id in anchors or (number, index) in self.joining
                 left = not self.moves[index] and not asked and not wanted
                 if self.usable[index] and left and (number, index) in self.gaining:
                     self.for_what_it_delivers.add((number, index))
@@ -5777,7 +5778,46 @@ class _Search:
         self._keep_to_the_limits_from_below(meets)
         self._keep_to_the_limits()
         self._keep_to_the_times_of_day()
+        self._keep_together()
         return meets
+
+    def _keep_together(self) -> None:
+        """Every WANT to be together is kept, as ``reference._together`` says. In each OPTION
+        that might SATISFY the WANT it names, or in every OPTION where it names none, each
+        PERSON for whom it is a must takes part where each PERSON whom it names does, and none
+        of them takes part where the PERSON does not. Each PERSON for whom it is a must-not
+        takes part with none of them. An OPTION of an open pair counts only where the solver
+        chooses that it SATISFIES the WANT.
+
+        ``self.joining`` keeps each PERSON and OPTION, by position, where a must of these can
+        ask the PERSON to take part: leaving them out of the OPTION can break it.
+        """
+        model, file, world = self.model, self.file, self.world
+        position = {person.id: number for number, person in enumerate(file.persons)}
+        self.joining: set[tuple[int, int]] = set()
+        for want in file.wants:
+            asks = want.together
+            if asks is None or not (want.musts or want.must_nots):
+                continue
+            for index, option in enumerate(file.options):
+                when: list[cp_model.IntVar] = []
+                if asks.of is not None and (option.id, asks.of) not in world.might_satisfy:
+                    if (option.id, asks.of) not in self.does:
+                        continue
+                    when = [self.does[option.id, asks.of]]
+                for holder in want.musts:
+                    mine = self.takes[position[holder]][index]
+                    for other in asks.others(holder):
+                        theirs = self.takes[position[other]][index]
+                        _when(model.add(mine == theirs), *when)
+                        self.joining |= {(position[holder], index), (position[other], index)}
+                for holder in want.must_nots:
+                    mine = self.takes[position[holder]][index]
+                    for other in asks.others(holder):
+                        theirs = self.takes[position[other]][index]
+                        model.add_bool_or(
+                            [mine.negated(), theirs.negated(), *(each.negated() for each in when)]
+                        )
 
     def _keep_to_the_limits_from_below(self, meets: list[set[int]]) -> None:
         """Every limit from below is kept: each PERSON for whom it is a must takes part in at

@@ -92,6 +92,7 @@ from agloe.reference import (
     longest_case,
     might_bear,
     no_better_than,
+    not_together,
     payments,
     places_taken,
     price_of,
@@ -1828,7 +1829,8 @@ def _settles(file: File, itinerary: Itinerary, whole: CompleteFor) -> bool:
     would put the PERSON over the limit if they SATISFIED the WANT, by their number or by
     the time they take: on the whole TRIP, or on one day where the limit is for each day. And
     it does where a PERSON for whom a WANT about the time of day that names it is a must takes
-    part in such an OPTION, outside its times or past its time.
+    part in such an OPTION, outside its times or past its time, and where a WANT to be
+    together that names it is not kept in such an OPTION.
     """
     held_back = next(set(want.must_nots) for want in file.wants if want.id == whole.want)
     taken = [step for step in itinerary if step.option is not None]
@@ -1841,6 +1843,12 @@ def _settles(file: File, itinerary: Itinerary, whole: CompleteFor) -> bool:
             stated[step.option] is None
             and not set(timed.musts).isdisjoint(step.persons)
             and not timing.keeps(step.start, step.end)
+            for step in taken
+        ):
+            return True
+    for asking in file.together_on(whole.want):
+        if any(
+            stated[step.option] is None and any(not_together(asking, step.persons))
             for step in taken
         ):
             return True

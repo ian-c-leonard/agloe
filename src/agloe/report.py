@@ -2618,6 +2618,8 @@ def _clash(file: File, bet: Bet) -> str:
             does = f"take part in {_times_of_day(file, want.time_of_day)}"
         elif want.shares_with:
             does = f"share a place with {_sharing_with(file, want)}"
+        elif want.together is not None:
+            does = _being_together(file, want, want.musts)
         elif want.ends_at is None:
             does = f"take part in an OPTION that SATISFIES {_want(file, want.id)}"
         else:
@@ -4292,6 +4294,8 @@ def _record(file: File, clock: Clock, record: str) -> str:
             asked = f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"
         elif found.shares_with:
             asked = f"{asked}: to share a place with {_sharing_with(file, found)}"
+        elif found.together is not None:
+            asked = f"{asked}: {_together_asked(file, found, kinds)}"
         elif found.words is not None:
             asked = f"{asked}, in words only: {json.dumps(found.words, ensure_ascii=False)}"
         for persons, verb in ((found.likes, "like"), (found.dislikes, "dislike")):
@@ -4882,6 +4886,49 @@ def _sharing_with(file: File, want: Want) -> str:
     if len(mutual) < 2:
         return _people(file, others or want.shares_with)
     return "each other" + (f" and with {_people(file, others)}" if others else "")
+
+
+def _together_asked(file: File, want: Want, kinds: Sequence[tuple[str, tuple[str, ...]]]) -> str:
+    """What a WANT to be together asks of its holders, in words, after the kinds of holders
+    that a record names: of a must or a like, to be together, and of a must-not or a dislike,
+    to keep apart. Where it names both, each comes with the PERSONs it is for."""
+    asked = [
+        (persons, _being_together(file, want, persons, kind in ("must-not", "dislike")))
+        for kind, persons in kinds
+        if persons
+    ]
+    if len(asked) == 1:
+        return asked[0][1]
+    return "; ".join(f"for {_people(file, persons)}, {words}" for persons, words in asked)
+
+
+def _being_together(file: File, want: Want, holders: Sequence[str], apart: bool = False) -> str:
+    """What a WANT to be together asks of these holders, in words: to be together with Sam in
+    each OPTION that SATISFIES a day out, both in it or neither, or, with ``apart``, to take
+    part in no OPTION that SATISFIES a day out with Sam or Jo. Where it names several of the
+    holders, they are together with each other."""
+    asks = want.together
+    if asks is None:
+        raise ValueError(f"{want.id} is no WANT to be together")
+    mutual = tuple(person for person in asks.persons if person in holders)
+    others = tuple(person for person in asks.persons if person not in holders)
+    satisfying = "" if asks.of is None else f" that SATISFIES {_want(file, asks.of)}"
+    if apart:
+        names = _names(file.persons, "or")
+        named = others or asks.persons
+        whom = _listed([names[each.id] for each in file.persons if each.id in named], "or")
+        if len(mutual) > 1:
+            whom = "each other" + (f" or with {whom}" if others else "")
+        return f"to take part in no OPTION{satisfying} with {whom}"
+    if len(mutual) < 2:
+        whom = _people(file, others or asks.persons)
+        many = 1 + len(others or asks.persons)
+    else:
+        whom = "each other" + (f" and with {_people(file, others)}" if others else "")
+        many = len(asks.persons)
+    scope = "every OPTION" if asks.of is None else f"each OPTION{satisfying}"
+    either = "both in it or neither" if many == 2 else "all of them in it or none"
+    return f"to be together with {whom} in {scope}, {either}"
 
 
 def _sharing_in_words(file: File, shares: Sequence[Sequence[str]]) -> str:

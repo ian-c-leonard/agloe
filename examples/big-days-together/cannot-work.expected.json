@@ -1,0 +1,26 @@
+{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "boat-time",
+    "boat-length",
+    "boat-is-a-big-day-out",
+    "lunch-time",
+    "together",
+    "lock-boat",
+    "lock-lunch"
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "big-day-out",
+        "options": [
+          "boat-tour"
+        ],
+        "might": [],
+        "complete": null
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "does not satisfy",
+        "option": "harbour-walk",
+        "want": "big-day-out",
+        "at_most": null
+      }
+    ]
+  ],
+  "beyond_the_file": [
+    "other ways"
+  ],
+  "ways_left": {
+    "wants": [
+      {
+        "want": "big-day-out",
+        "options": [
+          "boat-tour"
+        ],
+        "might": [
+          "harbour-walk"
+        ],
+        "complete": null
+      }
+    ],
+    "travel": [],
+    "rights": []
+  }
+}
