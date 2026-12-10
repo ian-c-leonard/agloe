@@ -14,7 +14,6 @@ from fractions import Fraction
 from agloe import report
 from agloe.answers import Answer, Report
 from agloe.file import (
-    Booking,
     Counts,
     Degree,
     File,
@@ -1150,8 +1149,6 @@ def _fact(file: File, unknown: Unknown | UnknownPrice) -> str:
         record = next(fact for fact in file.facts if fact.id == unknown.price_of)
         if isinstance(record, Offer):
             return f"a place of {record.id} costs nothing"
-        if isinstance(record, Booking) and record.paid:
-            return f"each payment of {record.id} whose amount nobody knows was nothing"
         return f"{record.id} paid nothing"
     option = to_show(file.options)[unknown.option]
     want = to_show(file.wants)[unknown.want]

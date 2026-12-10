@@ -1404,13 +1404,14 @@ def unknowns(
 
 
 def supposable_prices(file: File) -> list[Priced]:
-    """Each OFFER that states no price and each BOOKING that states no payment or a payment
-    with no amount, as "What any plan that works could gain" says, in the FILE's order of
-    FACTs, and then each rate that no FACT states: where somebody likes a WANT to spend less
-    that names its amounts, finding it out could raise the best SCORE.
+    """Each OFFER that states no price and each BOOKING that states no payment, as "What any
+    plan that works could gain" says, in the FILE's order of FACTs, and then each rate that no
+    FACT states: where somebody likes a WANT to spend less that names its amounts, finding it
+    out could raise the best SCORE.
 
     A rate is from the currency of a price or a payment of the FILE into the currency of such a
-    WANT, where the price or payment is more than nothing. The rates come in the FILE's order
+    WANT, where the price or payment is more than nothing, and the payment came from a BUDGET
+    of the FILE or one that nobody knows. The rates come in the FILE's order
     of those WANTs, and for each, of the FACTs that first state an amount in each currency.
     """
     weighing = [want.spends for want in file.spending if want.weighs and want.likes]
@@ -1420,17 +1421,18 @@ def supposable_prices(file: File) -> list[Priced]:
         fact.id
         for fact in file.facts
         if (isinstance(fact, Offer) and fact.price is None)
-        or (
-            isinstance(fact, Booking)
-            and (fact.paid is None or any(part.money is None for part in fact.paid))
-        )
+        or (isinstance(fact, Booking) and fact.paid is None)
     ]
     amounts: list[Money] = []
     for fact in file.facts:
         if isinstance(fact, Offer) and fact.price is not None:
             amounts.append(fact.price)
         elif isinstance(fact, Booking):
-            amounts += [part.money for part in fact.paid or () if part.money is not None]
+            amounts += [
+                part.money
+                for part in fact.paid or ()
+                if part.money is not None and not part.outside
+            ]
     for spends in weighing:
         if spends is None:
             continue
@@ -1443,8 +1445,7 @@ def supposable_prices(file: File) -> list[Priced]:
 
 def supposing_price(file: File, record: Priced) -> File:
     """The FILE where a price that nobody knows turns out as well as it can, not written in it:
-    a place of the OFFER costs nothing, or each payment of the BOOKING whose amount nobody
-    knows was nothing, and it paid nothing where it states no payment. For a rate, each WANT to
+    a place of the OFFER costs nothing, or the BOOKING paid nothing. For a rate, each WANT to
     spend less in the second currency counts a price in the first for nothing."""
     if isinstance(record, tuple):
         source, into = record
@@ -1463,8 +1464,7 @@ def supposing_price(file: File, record: Priced) -> File:
         if fact.id == record and isinstance(fact, Offer):
             fact = replace(fact, price=Money(Decimal(0), currency))
         elif fact.id == record and isinstance(fact, Booking):
-            paid = fact.paid or ()
-            fact = replace(fact, paid=tuple(part for part in paid if part.money is not None))
+            fact = replace(fact, paid=())
         facts.append(fact)
     return replace(file, facts=tuple(facts))
 

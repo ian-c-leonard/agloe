@@ -1753,7 +1753,10 @@ def _settling_what_is_spent(file: File, worst: World, rights: Sequence[Cover]) -
         booked = [each for each in bookings if in_scope(worst, spends, each.options)]
         found.update(each.id for each in booked)
         amounts = [
-            part.money for each in booked for part in each.paid or () if part.money is not None
+            part.money
+            for each in booked
+            for part in each.paid or ()
+            if part.money is not None and not part.outside
         ]
         amounts += [
             offer.price
