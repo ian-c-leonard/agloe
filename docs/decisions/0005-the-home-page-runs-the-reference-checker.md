@@ -1,4 +1,4 @@
-# 0005. The page for trying a trip runs the reference checker in the reader's browser
+# 0005. The home page runs the reference checker in the reader's browser
 
 - **Status:** Accepted
 - **Date:** 2026-11-19
@@ -6,7 +6,7 @@
 
 ## Context
 
-The page for trying a trip, `pages/check-a-trip/`, shows one trip, and a reader can change it: move an OPTION, make it longer, add one. The page must then say whether the changed trip is FEASIBLE, INFEASIBLE or UNDETERMINED, with the evidence. That answer has to be Agloe's own. A page that answered by some other means could disagree with the COMPILER, and nobody would know.
+The home page, `pages/index.html`, opens with one trip, and a reader can change it: move an OPTION, make it longer, add one. The page must then say whether the changed trip is FEASIBLE, INFEASIBLE or UNDETERMINED, with the evidence. That answer has to be Agloe's own. A page that answered by some other means could disagree with the COMPILER, and nobody would know.
 
 The COMPILER uses the CP-SAT solver. The solver's Python library is published for macOS, Linux and Windows. It has no build for browsers.
 

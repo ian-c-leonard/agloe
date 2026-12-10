@@ -39,7 +39,7 @@
       <a href="/#say">What you can say</a>
       <a href="/#checker">Checker</a>
       <a href="/#ranking">Ranking</a>
-      <a href="/check-a-trip/">Try it</a>
+      <a href="/#try">Try it</a>
       <a href="/examples/">Examples</a>
       <a href="https://github.com/ian-c-leonard/agloe">GitHub</a>
     </nav>
@@ -47,14 +47,736 @@
 </header>
 
 <main id="main">
-  <section class="opening">
+  <section class="opening hero built" id="try">
     <div class="wrap">
-      <h1>Alex has to see the skyline. Jo won’t go anywhere high.</h1>
-      <p class="lead">Agloe is the planning tool your AI agent uses for group trips. Your agent writes down what everyone says. Agloe finds the plans that keep all of it, ranks them, or says exactly why none can.</p>
-      <div class="actions">
-        <a class="button" href="/check-a-trip/">Try it in your browser</a>
-        <a class="button quiet" href="https://github.com/ian-c-leonard/agloe">Read the code</a>
+      <h1 id="trip-title">Can Alex and Sam make their flight?</h1>
+      <p class="lead">Agloe is the planning tool your AI agent uses for trips. Here is one trip file. Drag the museum visit, add a cab, and Agloe checks the file again, right in your browser.</p>
+      <p class="story" data-from="spec/rules.md">Alex and Sam spend their last afternoon in Chicago at the Art Institute, then fly home from O'Hare. The flight leaves at 5:00 pm, and bag drop closes 45 minutes earlier. The Blue Line takes an hour from the museum to the terminal.</p>
+    </div>
+    <div class="wrap">
+      <section class="trip card" id="trip" aria-labelledby="trip-title">
+        <div class="trip-head">
+          <span class="story-word">Four versions of the afternoon. Pick one, or drag the day.</span>
+          <button class="button quiet" id="playing" type="button" aria-pressed="false">Play the story</button>
+        </div>
+        <fieldset class="versions" aria-labelledby="trip-title">
+          <label><input type="radio" name="version" value="works" checked><span data-from="spec/rules.md">They leave the museum at 3:00 pm.</span></label>
+          <div class="answers-now" aria-live="polite">
+            <div class="answer feasible" data-version="works"><p data-lines-from="examples/flight-home/works.expected.txt">FEASIBLE: this trip works.</p></div>
+            <div class="answer infeasible" data-version="cannot-work"><p data-lines-from="examples/flight-home/cannot-work.expected.txt">INFEASIBLE: this trip cannot work.</p><p class="page-words">They reach O'Hare at 4:30 pm. Bag drop closes at 4:15 pm.</p></div>
+            <div class="answer undetermined" data-version="depends-on-the-cab"><p data-lines-from="examples/flight-home/depends-on-the-cab.expected.txt">UNDETERMINED: the FILE does not say enough to tell.</p><p data-lines-from="examples/flight-home/depends-on-the-cab.expected.txt">The trip works if Cab to O'Hare takes 45 min or less.</p></div>
+            <div class="answer risky" data-version="works-but-risky"><p data-lines-from="examples/flight-home/works-but-risky.expected.txt">FEASIBLE, with a WARNING: this trip can work, but no plan is sure to hold.</p><p data-lines-from="examples/flight-home/works-but-risky.expected.txt">5:00 pm to 7:30 pm: Flight home, Alex and Sam</p><p class="inset" data-lines-from="examples/flight-home/works-but-risky.expected.txt">! Alex and Sam would be 5 min too late for this.</p></div>
+            <div class="answer live" id="answer-live"><p></p></div>
+          </div>
+          <label><input type="radio" name="version" value="cannot-work"><span data-from="spec/rules.md">They leave at 3:30 pm, and a FACT says the Blue Line is the only way to O'Hare.</span></label>
+          <label><input type="radio" name="version" value="depends-on-the-cab"><span data-from="spec/rules.md">They leave at 3:30 pm. A cab is listed, but nobody has recorded how long it takes.</span></label>
+          <label><input type="radio" name="version" value="works-but-risky"><span data-from="spec/rules.md">They leave at 3:00 pm, and the Blue Line can take up to 80 minutes.</span></label>
+        </fieldset>
+        <div class="day" id="day"><noscript><p class="small">The drawing of the day needs JavaScript. Choose a version above to read its FILE and report.</p></noscript></div>
+        <div class="tools" id="tools" hidden>
+          <p class="hint">Drag a block, a road, or the time to be there. The file changes with each move, and the checker runs again in your browser.</p>
+          <div class="add" role="group" aria-label="Add to the day">
+            <span class="add-word">Add</span>
+            <button type="button" data-add="lunch" aria-pressed="false">Lunch at the museum</button>
+            <button type="button" data-add="coffee" aria-pressed="false">Coffee at the gate</button>
+            <button type="button" data-add="cab" aria-pressed="false">A cab to O'Hare</button>
+            <label class="switch"><input type="checkbox" id="complete"><span>The file says every way to O'Hare from noon to 6 pm is listed</span></label>
+          </div>
+        </div>
+        <details class="under">
+          <summary>See the file and what the agent reads</summary>
+        <div class="panes">
+          <section class="pane" aria-labelledby="pane-file">
+            <h3 id="pane-file">The file</h3>
+            <p>Every change you make to the day is written here.</p>
+          <pre class="file-text" tabindex="0" aria-label="The FILE for this version of the trip" data-version="works" data-from="examples/flight-home/works.json">{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "art-institute", "name": "the Art Institute" },
+    { "id": "ohare", "name": "O'Hare" },
+    { "id": "home", "name": "home" }
+  ],
+  "options": [
+    { "id": "museum-visit", "name": "Museum visit", "place": "art-institute" },
+    { "id": "blue-line", "name": "Blue Line to O'Hare", "from": "art-institute", "to": "ohare" },
+    { "id": "flight", "name": "Flight home", "from": "ohare", "to": "home" }
+  ],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    { "id": "visit-time", "option": "museum-visit", "starts_at": "2027-05-15T14:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },
+    { "id": "visit-length", "option": "museum-visit", "duration": "PT1H", "at": "2027-05-07T09:01:00-05:00[America/Chicago]" },
+    { "id": "visit-needs-a-ticket", "option": "museum-visit", "needs_right": true, "at": "2027-05-07T09:02:00-05:00[America/Chicago]" },
+    { "id": "museum-tickets", "booking": { "options": ["museum-visit"], "covers": ["alex", "sam"] }, "at": "2027-05-07T09:03:00-05:00[America/Chicago]" },
+    { "id": "train-time", "option": "blue-line", "starts_any_time": true, "at": "2027-05-07T09:04:00-05:00[America/Chicago]" },
+    { "id": "train-length", "option": "blue-line", "duration": "PT1H", "at": "2027-05-07T09:05:00-05:00[America/Chicago]" },
+    { "id": "train-is-walk-up", "option": "blue-line", "needs_right": false, "at": "2027-05-07T09:06:00-05:00[America/Chicago]" },
+    { "id": "flight-time", "option": "flight", "starts_at": "2027-05-15T17:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:07:00-05:00[America/Chicago]" },
+    { "id": "flight-length", "option": "flight", "duration": "PT2H30M", "at": "2027-05-07T09:08:00-05:00[America/Chicago]" },
+    { "id": "bag-drop", "option": "flight", "arrive_before_start": "PT45M", "at": "2027-05-07T09:09:00-05:00[America/Chicago]" },
+    { "id": "flight-needs-a-ticket", "option": "flight", "needs_right": true, "at": "2027-05-07T09:10:00-05:00[America/Chicago]" },
+    { "id": "flight-tickets", "booking": { "options": ["flight"], "covers": ["alex", "sam"] }, "at": "2027-05-07T09:11:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T14:05:00-05:00[America/Chicago]" },
+    { "id": "lock-flight", "lock": "flight", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T14:10:00-05:00[America/Chicago]" }
+  ]
+}</pre>
+          <pre class="file-text" tabindex="0" aria-label="The FILE for this version of the trip" data-version="cannot-work" data-from="examples/flight-home/cannot-work.json">{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "art-institute", "name": "the Art Institute" },
+    { "id": "ohare", "name": "O'Hare" },
+    { "id": "home", "name": "home" }
+  ],
+  "options": [
+    { "id": "museum-visit", "name": "Museum visit", "place": "art-institute" },
+    { "id": "blue-line", "name": "Blue Line to O'Hare", "from": "art-institute", "to": "ohare" },
+    { "id": "flight", "name": "Flight home", "from": "ohare", "to": "home" }
+  ],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    { "id": "visit-time", "option": "museum-visit", "starts_at": "2027-05-15T14:30:00-05:00[America/Chicago]", "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },
+    { "id": "visit-length", "option": "museum-visit", "duration": "PT1H", "at": "2027-05-07T09:01:00-05:00[America/Chicago]" },
+    { "id": "visit-needs-a-ticket", "option": "museum-visit", "needs_right": true, "at": "2027-05-07T09:02:00-05:00[America/Chicago]" },
+    { "id": "museum-tickets", "booking": { "options": ["museum-visit"], "covers": ["alex", "sam"] }, "at": "2027-05-07T09:03:00-05:00[America/Chicago]" },
+    { "id": "train-time", "option": "blue-line", "starts_any_time": true, "at": "2027-05-07T09:04:00-05:00[America/Chicago]" },
+    { "id": "train-length", "option": "blue-line", "duration": "PT1H", "at": "2027-05-07T09:05:00-05:00[America/Chicago]" },
+    { "id": "train-is-walk-up", "option": "blue-line", "needs_right": false, "at": "2027-05-07T09:06:00-05:00[America/Chicago]" },
+    { "id": "flight-time", "option": "flight", "starts_at": "2027-05-15T17:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:07:00-05:00[America/Chicago]" },
+    { "id": "flight-length", "option": "flight", "duration": "PT2H30M", "at": "2027-05-07T09:08:00-05:00[America/Chicago]" },
+    { "id": "bag-drop", "option": "flight", "arrive_before_start": "PT45M", "at": "2027-05-07T09:09:00-05:00[America/Chicago]" },
+    { "id": "flight-needs-a-ticket", "option": "flight", "needs_right": true, "at": "2027-05-07T09:10:00-05:00[America/Chicago]" },
+    { "id": "flight-tickets", "booking": { "options": ["flight"], "covers": ["alex", "sam"] }, "at": "2027-05-07T09:11:00-05:00[America/Chicago]" },
+    {
+      "id": "ways-to-ohare",
+      "complete": {
+        "to": "ohare",
+        "leaving": {
+          "earliest": "2027-05-15T12:00:00-05:00[America/Chicago]",
+          "latest": "2027-05-15T18:00:00-05:00[America/Chicago]"
+        }
+      },
+      "at": "2027-05-07T09:12:00-05:00[America/Chicago]"
+    }
+  ],
+  "decisions": [
+    { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T12:05:00-05:00[America/Chicago]" },
+    { "id": "lock-flight", "lock": "flight", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T12:10:00-05:00[America/Chicago]" }
+  ]
+}</pre>
+          <pre class="file-text" tabindex="0" aria-label="The FILE for this version of the trip" data-version="depends-on-the-cab" data-from="examples/flight-home/depends-on-the-cab.json">{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "art-institute", "name": "the Art Institute" },
+    { "id": "ohare", "name": "O'Hare" },
+    { "id": "home", "name": "home" }
+  ],
+  "options": [
+    { "id": "museum-visit", "name": "Museum visit", "place": "art-institute" },
+    { "id": "blue-line", "name": "Blue Line to O'Hare", "from": "art-institute", "to": "ohare" },
+    { "id": "flight", "name": "Flight home", "from": "ohare", "to": "home" },
+    { "id": "cab", "name": "Cab to O'Hare", "from": "art-institute", "to": "ohare" }
+  ],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    { "id": "visit-time", "option": "museum-visit", "starts_at": "2027-05-15T14:30:00-05:00[America/Chicago]", "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },
+    { "id": "visit-length", "option": "museum-visit", "duration": "PT1H", "at": "2027-05-07T09:01:00-05:00[America/Chicago]" },
+    { "id": "visit-needs-a-ticket", "option": "museum-visit", "needs_right": true, "at": "2027-05-07T09:02:00-05:00[America/Chicago]" },
+    { "id": "museum-tickets", "booking": { "options": ["museum-visit"], "covers": ["alex", "sam"] }, "at": "2027-05-07T09:03:00-05:00[America/Chicago]" },
+    { "id": "train-time", "option": "blue-line", "starts_any_time": true, "at": "2027-05-07T09:04:00-05:00[America/Chicago]" },
+    { "id": "train-length", "option": "blue-line", "duration": "PT1H", "at": "2027-05-07T09:05:00-05:00[America/Chicago]" },
+    { "id": "train-is-walk-up", "option": "blue-line", "needs_right": false, "at": "2027-05-07T09:06:00-05:00[America/Chicago]" },
+    { "id": "cab-time", "option": "cab", "starts_any_time": true, "at": "2027-05-07T09:13:00-05:00[America/Chicago]" },
+    { "id": "cab-is-walk-up", "option": "cab", "needs_right": false, "at": "2027-05-07T09:14:00-05:00[America/Chicago]" },
+    { "id": "flight-time", "option": "flight", "starts_at": "2027-05-15T17:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:07:00-05:00[America/Chicago]" },
+    { "id": "flight-length", "option": "flight", "duration": "PT2H30M", "at": "2027-05-07T09:08:00-05:00[America/Chicago]" },
+    { "id": "bag-drop", "option": "flight", "arrive_before_start": "PT45M", "at": "2027-05-07T09:09:00-05:00[America/Chicago]" },
+    { "id": "flight-needs-a-ticket", "option": "flight", "needs_right": true, "at": "2027-05-07T09:10:00-05:00[America/Chicago]" },
+    { "id": "flight-tickets", "booking": { "options": ["flight"], "covers": ["alex", "sam"] }, "at": "2027-05-07T09:11:00-05:00[America/Chicago]" },
+    {
+      "id": "ways-to-ohare",
+      "complete": {
+        "to": "ohare",
+        "leaving": {
+          "earliest": "2027-05-15T12:00:00-05:00[America/Chicago]",
+          "latest": "2027-05-15T18:00:00-05:00[America/Chicago]"
+        }
+      },
+      "at": "2027-05-07T09:12:00-05:00[America/Chicago]"
+    }
+  ],
+  "decisions": [
+    { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T12:05:00-05:00[America/Chicago]" },
+    { "id": "lock-flight", "lock": "flight", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T12:10:00-05:00[America/Chicago]" }
+  ]
+}</pre>
+          <pre class="file-text" tabindex="0" aria-label="The FILE for this version of the trip" data-version="works-but-risky" data-from="examples/flight-home/works-but-risky.json">{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "art-institute", "name": "the Art Institute" },
+    { "id": "ohare", "name": "O'Hare" },
+    { "id": "home", "name": "home" }
+  ],
+  "options": [
+    { "id": "museum-visit", "name": "Museum visit", "place": "art-institute" },
+    { "id": "blue-line", "name": "Blue Line to O'Hare", "from": "art-institute", "to": "ohare" },
+    { "id": "flight", "name": "Flight home", "from": "ohare", "to": "home" }
+  ],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    { "id": "visit-time", "option": "museum-visit", "starts_at": "2027-05-15T14:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:00:00-05:00[America/Chicago]" },
+    { "id": "visit-length", "option": "museum-visit", "duration": "PT1H", "at": "2027-05-07T09:01:00-05:00[America/Chicago]" },
+    { "id": "visit-needs-a-ticket", "option": "museum-visit", "needs_right": true, "at": "2027-05-07T09:02:00-05:00[America/Chicago]" },
+    { "id": "museum-tickets", "booking": { "options": ["museum-visit"], "covers": ["alex", "sam"] }, "at": "2027-05-07T09:03:00-05:00[America/Chicago]" },
+    { "id": "train-time", "option": "blue-line", "starts_any_time": true, "at": "2027-05-07T09:04:00-05:00[America/Chicago]" },
+    { "id": "train-is-walk-up", "option": "blue-line", "needs_right": false, "at": "2027-05-07T09:06:00-05:00[America/Chicago]" },
+    {
+      "id": "train-length",
+      "option": "blue-line",
+      "contingent_duration": { "shortest": "PT1H", "longest": "PT1H20M" },
+      "at": "2027-05-07T09:05:00-05:00[America/Chicago]"
+    },
+    { "id": "flight-time", "option": "flight", "starts_at": "2027-05-15T17:00:00-05:00[America/Chicago]", "at": "2027-05-07T09:07:00-05:00[America/Chicago]" },
+    { "id": "flight-length", "option": "flight", "duration": "PT2H30M", "at": "2027-05-07T09:08:00-05:00[America/Chicago]" },
+    { "id": "bag-drop", "option": "flight", "arrive_before_start": "PT45M", "at": "2027-05-07T09:09:00-05:00[America/Chicago]" },
+    { "id": "flight-needs-a-ticket", "option": "flight", "needs_right": true, "at": "2027-05-07T09:10:00-05:00[America/Chicago]" },
+    { "id": "flight-tickets", "booking": { "options": ["flight"], "covers": ["alex", "sam"] }, "at": "2027-05-07T09:11:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "lock-visit", "lock": "museum-visit", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T14:05:00-05:00[America/Chicago]" },
+    { "id": "lock-flight", "lock": "flight", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-08T14:10:00-05:00[America/Chicago]" }
+  ]
+}</pre>
+            <pre class="file-text live" id="file-live" tabindex="0" aria-label="The FILE for your version of the trip"></pre>
+            <p class="small marks-key">Tinted lines differ from the first version. Red lines are the records that rule out every plan.</p>
+          </section>
+          <section class="pane" aria-labelledby="pane-compiler">
+            <h3 id="pane-compiler">The report</h3>
+            <p>A plan, the records that rule out every plan, or what to find out.</p>
+            <div class="forms" role="radiogroup" aria-labelledby="forms-title">
+              <span class="label" id="forms-title">What the agent reads</span>
+              <label><input type="radio" name="form" value="words" checked><span>In words</span></label>
+              <label><input type="radio" name="form" value="data"><span>As data</span></label>
+            </div>
+            <div class="terminal">
+          <div class="report feasible" data-version="works">
+            <p class="command"><span aria-hidden="true">$ </span>uv run agloe check examples/flight-home/works.json</p>
+            <pre data-from="examples/flight-home/works.expected.txt">FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  2:00 pm to 3:00 pm: Museum visit, Alex and Sam
+  3:00 pm to 4:00 pm: Blue Line to O'Hare, Alex and Sam
+  5:00 pm to 7:30 pm: Flight home, Alex and Sam
+
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  Blue Line to O'Hare
+
+The plan relies on these FACTs and DECISIONs:
+  visit-time: Museum visit starts at 2:00 pm on Saturday 15 May 2027
+  visit-length: Museum visit takes 1 h
+  visit-needs-a-ticket: people need a right to take part in Museum visit
+  museum-tickets: a BOOKING for Museum visit covers Alex and Sam
+  train-time: Blue Line to O'Hare can start at any time
+  train-length: Blue Line to O'Hare takes 1 h
+  train-is-walk-up: nobody needs a right to take part in Blue Line to O'Hare
+  flight-time: Flight home starts at 5:00 pm on Saturday 15 May 2027
+  flight-length: Flight home takes 2 h 30 min
+  bag-drop: people must be at O'Hare 45 min before Flight home starts
+  flight-needs-a-ticket: people need a right to take part in Flight home
+  flight-tickets: a BOOKING for Flight home covers Alex and Sam
+  lock-visit: Alex and Sam take part in Museum visit
+  lock-flight: Alex and Sam take part in Flight home
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to O'Hare: Blue Line to O'Hare. Nobody has said that these are all.
+  From O'Hare to home: Flight home. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.</pre>
+          </div>
+          <div class="report infeasible" data-version="cannot-work">
+            <p class="command"><span aria-hidden="true">$ </span>uv run agloe check examples/flight-home/cannot-work.json</p>
+            <pre data-from="examples/flight-home/cannot-work.expected.txt">INFEASIBLE: this trip cannot work.
+
+These FACTs and DECISIONs rule out every plan by themselves. Take any one away and they no longer do. A FACT that is taken away leaves what it said unknown. Times are in America/Chicago.
+  visit-time: Museum visit starts at 2:30 pm on Saturday 15 May 2027
+  visit-length: Museum visit takes 1 h
+  train-length: Blue Line to O'Hare takes 1 h
+  flight-time: Flight home starts at 5:00 pm on Saturday 15 May 2027
+  bag-drop: people must be at O'Hare 45 min before Flight home starts
+  ways-to-ohare: every way straight to O'Hare that leaves between 12:00 pm on Saturday 15 May 2027 and 6:00 pm is listed
+  lock-visit: Alex and Sam take part in Museum visit
+  lock-flight: Alex and Sam take part in Flight home
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to O'Hare: Blue Line to O'Hare. The FILE says that these are all, for the starting times that ways-to-ohare covers.
+  From O'Hare to home: Flight home. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.</pre>
+          </div>
+          <div class="report undetermined" data-version="depends-on-the-cab">
+            <p class="command"><span aria-hidden="true">$ </span>uv run agloe check examples/flight-home/depends-on-the-cab.json</p>
+            <pre data-from="examples/flight-home/depends-on-the-cab.expected.txt">UNDETERMINED: the FILE does not say enough to tell.
+
+The trip works if Cab to O'Hare takes 45 min or less.
+
+Each case asks only about what the FILE lists. Something that nobody has said about may make the trip work too: a WAY that the FILE does not list. The ways left below name what is still open.
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to O'Hare: Blue Line to O'Hare and Cab to O'Hare. The FILE says that these are all, for the starting times that ways-to-ohare covers.
+  From O'Hare to home: Flight home. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.</pre>
+          </div>
+          <div class="report risky" data-version="works-but-risky">
+            <p class="command"><span aria-hidden="true">$ </span>uv run agloe check examples/flight-home/works-but-risky.json</p>
+            <pre data-from="examples/flight-home/works-but-risky.expected.txt">FEASIBLE, with a WARNING: this trip can work, but no plan is sure to hold.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  2:00 pm to 3:00 pm: Museum visit, Alex and Sam
+  3:00 pm to 4:00 pm: Blue Line to O'Hare, Alex and Sam
+  5:00 pm to 7:30 pm: Flight home, Alex and Sam
+    ! Alex and Sam would be 5 min too late for this.
+
+The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
+  Blue Line to O'Hare
+
+WARNING: no plan is sure to hold if the uncertain parts take their longest. Each line marked "!" says what would go wrong at the step above it.
+
+The plan relies on these FACTs and DECISIONs:
+  visit-time: Museum visit starts at 2:00 pm on Saturday 15 May 2027
+  visit-length: Museum visit takes 1 h
+  visit-needs-a-ticket: people need a right to take part in Museum visit
+  museum-tickets: a BOOKING for Museum visit covers Alex and Sam
+  train-time: Blue Line to O'Hare can start at any time
+  train-is-walk-up: nobody needs a right to take part in Blue Line to O'Hare
+  train-length: Blue Line to O'Hare takes between 1 h and 1 h 20 min
+  flight-time: Flight home starts at 5:00 pm on Saturday 15 May 2027
+  flight-length: Flight home takes 2 h 30 min
+  bag-drop: people must be at O'Hare 45 min before Flight home starts
+  flight-needs-a-ticket: people need a right to take part in Flight home
+  flight-tickets: a BOOKING for Flight home covers Alex and Sam
+  lock-visit: Alex and Sam take part in Museum visit
+  lock-flight: Alex and Sam take part in Flight home
+
+Ways left to travel straight from one PLACE to another:
+  From the Art Institute to O'Hare: Blue Line to O'Hare. Nobody has said that these are all.
+  From O'Hare to home: Flight home. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Museum visit: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.
+  Flight home: 0 places on offer, and a BOOKING for Alex and Sam. Nobody has said that there is no other right.</pre>
+          </div>
+              <div class="as-data" data-version="works">
+                <p class="command"><span aria-hidden="true">$ </span>uv run agloe check examples/flight-home/works.json --json</p>
+                <pre class="report-data" data-version="works" data-from="examples/flight-home/works.expected.json">{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "museum-visit",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-15T14:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T15:00:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "museum-tickets",
+        "sam": "museum-tickets"
+      }
+    },
+    {
+      "option": "blue-line",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-15T15:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T16:00:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "flight",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-15T17:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T19:30:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "flight-tickets",
+        "sam": "flight-tickets"
+      }
+    }
+  ],
+  "relies_on": [
+    "visit-time",
+    "visit-length",
+    "visit-needs-a-ticket",
+    "museum-tickets",
+    "train-time",
+    "train-length",
+    "train-is-walk-up",
+    "flight-time",
+    "flight-length",
+    "bag-drop",
+    "flight-needs-a-ticket",
+    "flight-tickets",
+    "lock-visit",
+    "lock-flight"
+  ],
+  "robust": true,
+  "starts_to_choose": [
+    "blue-line"
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "art-institute",
+        "destination": "ohare",
+        "options": [
+          "blue-line"
+        ],
+        "ways": [],
+        "complete": []
+      },
+      {
+        "origin": "ohare",
+        "destination": "home",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "museum-visit",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      },
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
+}</pre>
+              </div>
+              <div class="as-data" data-version="cannot-work">
+                <p class="command"><span aria-hidden="true">$ </span>uv run agloe check examples/flight-home/cannot-work.json --json</p>
+                <pre class="report-data" data-version="cannot-work" data-from="examples/flight-home/cannot-work.expected.json">{
+  "answer": "INFEASIBLE",
+  "conflict": [
+    "visit-time",
+    "visit-length",
+    "train-length",
+    "flight-time",
+    "bag-drop",
+    "ways-to-ohare",
+    "lock-visit",
+    "lock-flight"
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "art-institute",
+        "destination": "ohare",
+        "options": [
+          "blue-line"
+        ],
+        "ways": [],
+        "complete": [
+          "ways-to-ohare"
+        ]
+      },
+      {
+        "origin": "ohare",
+        "destination": "home",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "museum-visit",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      },
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
+}</pre>
+              </div>
+              <div class="as-data" data-version="depends-on-the-cab">
+                <p class="command"><span aria-hidden="true">$ </span>uv run agloe check examples/flight-home/depends-on-the-cab.json --json</p>
+                <pre class="report-data" data-version="depends-on-the-cab" data-from="examples/flight-home/depends-on-the-cab.expected.json">{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "duration",
+        "option": "cab",
+        "at_most": "PT45M"
+      }
+    ]
+  ],
+  "beyond_the_file": [
+    "other ways"
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "art-institute",
+        "destination": "ohare",
+        "options": [
+          "blue-line",
+          "cab"
+        ],
+        "ways": [],
+        "complete": [
+          "ways-to-ohare"
+        ]
+      },
+      {
+        "origin": "ohare",
+        "destination": "home",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "museum-visit",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      },
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
+}</pre>
+              </div>
+              <div class="as-data" data-version="works-but-risky">
+                <p class="command"><span aria-hidden="true">$ </span>uv run agloe check examples/flight-home/works-but-risky.json --json</p>
+                <pre class="report-data" data-version="works-but-risky" data-from="examples/flight-home/works-but-risky.expected.json">{
+  "answer": "FEASIBLE",
+  "itinerary": [
+    {
+      "option": "museum-visit",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-15T14:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T15:00:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "museum-tickets",
+        "sam": "museum-tickets"
+      }
+    },
+    {
+      "option": "blue-line",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-15T15:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T16:00:00-05:00[America/Chicago]"
+    },
+    {
+      "option": "flight",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "start": "2027-05-15T17:00:00-05:00[America/Chicago]",
+      "end": "2027-05-15T19:30:00-05:00[America/Chicago]",
+      "rights": {
+        "alex": "flight-tickets",
+        "sam": "flight-tickets"
+      }
+    }
+  ],
+  "relies_on": [
+    "visit-time",
+    "visit-length",
+    "visit-needs-a-ticket",
+    "museum-tickets",
+    "train-time",
+    "train-is-walk-up",
+    "train-length",
+    "flight-time",
+    "flight-length",
+    "bag-drop",
+    "flight-needs-a-ticket",
+    "flight-tickets",
+    "lock-visit",
+    "lock-flight"
+  ],
+  "robust": false,
+  "starts_to_choose": [
+    "blue-line"
+  ],
+  "at_worst": [
+    {
+      "constraint": "Each PERSON arrives in time",
+      "option": "flight",
+      "persons": [
+        "alex",
+        "sam"
+      ],
+      "late": "PT5M"
+    }
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [
+      {
+        "origin": "art-institute",
+        "destination": "ohare",
+        "options": [
+          "blue-line"
+        ],
+        "ways": [],
+        "complete": []
+      },
+      {
+        "origin": "ohare",
+        "destination": "home",
+        "options": [
+          "flight"
+        ],
+        "ways": [],
+        "complete": []
+      }
+    ],
+    "rights": [
+      {
+        "option": "museum-visit",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      },
+      {
+        "option": "flight",
+        "places": 0,
+        "booked": [
+          "alex",
+          "sam"
+        ],
+        "complete": null
+      }
+    ]
+  }
+}</pre>
+              </div>
+              <div class="report live" id="report-live">
+                <p class="command" id="report-note"></p>
+                <pre id="report-text"></pre>
+                <pre id="report-json"></pre>
+              </div>
+            </div>
+          </section>
+        </div>
+        </details>
+      </section>
+    </div>
+  </section>
+  <section class="about agents" id="agents">
+    <div class="wrap two">
+      <div class="says">
+        <h2>Made for your AI agent.</h2>
+        <ul class="agent-steps">
+          <li>You tell your agent what everyone wants, in plain words.</li>
+          <li>It writes each thing down in one trip file, with who said it and when.</li>
+          <li>It runs Agloe from the command line or over MCP, and gets back what works, what ranks first, and what to ask you next.</li>
+        </ul>
+        <p class="sub">You never edit the file. Open it in a page on your own machine whenever you want to see the plan.</p>
       </div>
+      <figure class="shows terminal" aria-label="What an agent reads">
+        <pre><span class="prompt">$ agloe check trip.json</span>
+<span data-lines-from="examples/flight-home/works.expected.txt">FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  2:00 pm to 3:00 pm: Museum visit, Alex and Sam
+  3:00 pm to 4:00 pm: Blue Line to O'Hare, Alex and Sam
+  5:00 pm to 7:30 pm: Flight home, Alex and Sam</span>
+
+<span class="prompt">$ agloe optimize trip.json</span>
+<span data-lines-from="examples/a-bed-each-night/jazz-on-saturday.optimize.expected.txt">The question that could change a SCORE the most: which of the two plans below Jo would rather have. Jo's SCORE could be up to 21.7 higher with the other one.</span></pre>
+      </figure>
+    </div>
+  </section>
+  <section class="about" id="saturday">
+    <div class="wrap">
+      <h2>Alex has to see the skyline. Jo won’t go anywhere high.</h2>
+      <p class="sub">Three friends, one Saturday. Agloe finds a day that keeps everything each of them said.</p>
     </div>
     <div class="wrap saturday">
       <ul class="voices" aria-label="What the three travelers said">
@@ -112,31 +834,6 @@
           <span>The Saturday Agloe ranks first: who is where, and when.</span>
           <span class="people"><i style="--hue: #284ba4">Alex</i><i style="--hue: #5f8f22">Sam</i><i style="--hue: #84266c">Jo</i></span>
         </figcaption>
-      </figure>
-    </div>
-  </section>
-  <section class="about agents" id="agents">
-    <div class="wrap two">
-      <div class="says">
-        <h2>Made for your AI agent.</h2>
-        <ul class="agent-steps">
-          <li>You tell your agent what everyone wants, in plain words.</li>
-          <li>It writes each thing down in one trip file, with who said it and when.</li>
-          <li>It runs Agloe from the command line or over MCP, and gets back what works, what ranks first, and what to ask you next.</li>
-        </ul>
-        <p class="sub">You never edit the file. Open it in a page on your own machine whenever you want to see the plan.</p>
-      </div>
-      <figure class="shows terminal" aria-label="What an agent reads">
-        <pre><span class="prompt">$ agloe check trip.json</span>
-<span data-lines-from="examples/flight-home/works.expected.txt">FEASIBLE: this trip works.
-
-Saturday 15 May 2027 (times in America/Chicago)
-  2:00 pm to 3:00 pm: Museum visit, Alex and Sam
-  3:00 pm to 4:00 pm: Blue Line to O'Hare, Alex and Sam
-  5:00 pm to 7:30 pm: Flight home, Alex and Sam</span>
-
-<span class="prompt">$ agloe optimize trip.json</span>
-<span data-lines-from="examples/a-bed-each-night/jazz-on-saturday.optimize.expected.txt">The question that could change a SCORE the most: which of the two plans below Jo would rather have. Jo's SCORE could be up to 21.7 higher with the other one.</span></pre>
       </figure>
     </div>
   </section>
@@ -704,8 +1401,8 @@ Saturday 15 May 2027 (times in America/Chicago)
 
   <section class="closing">
     <div class="wrap">
-      <h2>Move the museum visit. Watch the answer change.</h2>
-      <a class="button" href="/check-a-trip/">Try it in your browser</a>
+      <h2>Give your agent Agloe.</h2>
+      <a class="button" href="https://github.com/ian-c-leonard/agloe#readme">Set it up</a>
     </div>
   </section>
 </main>
@@ -739,5 +1436,6 @@ for (const all of document.querySelectorAll(".said-all")) {
   });
 }
 </script>
+<script type="module" src="trip.js"></script>
 </body>
 </html>

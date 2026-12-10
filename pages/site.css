@@ -530,3 +530,16 @@ figure { margin: 0; }
 .agent-steps li { counter-increment: step; position: relative; padding-left: 44px; font-size: 1.12rem; line-height: 1.45; color: var(--ink); }
 .agent-steps li::before { content: counter(step); position: absolute; left: 0; top: -1px; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 0.9rem; font-weight: 650; display: grid; place-items: center; }
 #agents .terminal pre { white-space: pre-wrap; }
+.opening .story { max-width: 62ch; margin-top: 10px; color: var(--muted); font-size: 0.98rem; line-height: 1.5; }
+.opening .trip { margin-top: clamp(22px, 3vw, 34px); }
+.story-word { font: 600 0.95rem/1.4 var(--text); letter-spacing: 0; text-transform: none; color: var(--ink); }
+.under { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 16px; }
+.under summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.under[open] summary { margin-bottom: 14px; }
+/* The playable day on the home page speaks in the page's own type, not a terminal's. */
+.opening .day .hour-name, .opening .day .cutoff-name { font: 500 0.72rem var(--text); letter-spacing: 0; }
+.opening .day .lane-name { font: 600 0.8rem var(--text); text-transform: none; letter-spacing: 0; }
+.opening .day .block-time { font: 400 0.68rem var(--text); }
+.opening .add-word { font: 600 0.9rem var(--text); letter-spacing: 0; text-transform: none; color: var(--ink); }
+.opening .answer { font: 600 1.05rem/1.45 var(--text); }
+.opening .answer p + p { font-size: 0.95rem; }

@@ -142,7 +142,7 @@ SITE_TEXT = {
 } | {"examples/index.html": built_examples()}
 SITE_PAGES = {name: read_page(name, written) for name, written in SITE_TEXT.items()}
 # The page with the trip that a reader can change.
-TRIP = "check-a-trip/index.html"
+TRIP = "index.html"
 PAGE = SITE_PAGES[TRIP]
 # The home page.
 HOME = SITE_TEXT["index.html"]
