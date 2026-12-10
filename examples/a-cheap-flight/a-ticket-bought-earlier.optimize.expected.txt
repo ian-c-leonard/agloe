@@ -1,0 +1,45 @@
+This is the only plan that works and holds nothing needless, so it comes first for sure.
+
+OPEN: Sam has not said, for a cheap trip, what is fine to spend and what is too much. Until Sam does, it weighs nothing against Sam's other WANTs, and only breaks ties: of two plans that come out the same, the one that spends less comes first.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Sam: 100
+  in all: 100
+
+What this plan spends, for each WANT to spend less:
+  a cheap trip: 260.00 USD, besides what museum-ticket paid, which nobody knows
+
+The plan shown first:
+
+FEASIBLE, with a WARNING: this trip works, but not everything is booked yet.
+
+Sunday 16 May 2027 (times in America/Chicago)
+  7:00 pm to 9:30 pm: Flight home, Sam
+    ! Sam still has to buy a right to this, from travel-site-fare, for 260.00 USD from the trip money.
+
+WARNING: not everything is booked yet. A line marked "!" that names an OFFER says who still has to buy a right. Only a BOOKING secures one.
+
+The plan relies on these FACTs and WANTs:
+  flight-time: Flight home starts at 7:00 pm on Sunday 16 May 2027
+  flight-length: Flight home takes 2 h 30 min
+  flight-needs-a-ticket: people need a right to take part in Flight home
+  flight-gets-sam-home: Flight home SATISFIES to fly home, 10 out of 10
+  travel-site-fare: an OFFER has 2 places for Flight home that can still be bought, for 260.00 USD each
+  museum-ticket: a BOOKING for Art museum covers Sam; this plan counts what it paid, and nobody uses its right
+  fly-home: to fly home is a must for Sam
+
+What the BOOKINGs state that they paid:
+  No payment is stated for museum-ticket.
+
+The money of this plan, by currency:
+  USD: 260.00 still to buy (travel-site-fare)
+
+Ways left to deliver each WANT that somebody must have or likes:
+  to fly home: Flight home. The FILE says that these are all (every-flight-home).
+
+Ways left to travel straight from one PLACE to another:
+  From O'Hare to home: Flight home. Nobody has said that these are all.
+
+Rights left to each OPTION that needs one:
+  Flight home: 6 places on offer. Nobody has said that there is no other right.
+  Art museum: 0 places on offer, and a BOOKING for Sam. Nobody has said that there is no other right.

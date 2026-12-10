@@ -11,7 +11,8 @@
         "amount": {
           "amount": "260.208",
           "currency": "USD"
-        }
+        },
+        "besides": []
       }
     ],
     "starts": [],

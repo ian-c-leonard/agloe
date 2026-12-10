@@ -688,4 +688,4 @@ def test_every_example_shows_its_wants() -> None:
                 fact = file.satisfies(option["option"], want["id"])
                 assert fact is not None
                 assert option["says"].startswith("SATISFIES") is (fact.degree > 0), name
-    assert with_wants == 98
+    assert with_wants == 99

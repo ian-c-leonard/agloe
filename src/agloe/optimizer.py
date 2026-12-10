@@ -49,6 +49,7 @@ from agloe.file import (
     on_its_date,
 )
 from agloe.reference import (
+    Besides,
     Itinerary,
     Routes,
     Spent,
@@ -1511,11 +1512,14 @@ def by_spending(spends: Spends, amount: int | None) -> Degree:
     """What a plan that spends this much in the scope of a WANT to spend less delivers of it.
 
     10 where that is what is fine or less, nothing where it is too much or more, or where
-    nobody knows it (None), and in between the share of the way from too much down to fine,
-    times 10. A WANT that names no amounts weighs nothing, and delivers nothing.
+    nobody knows it (None, or a ``Besides``: nobody knows what some BOOKINGs paid), and in
+    between the share of the way from too much down to fine, times 10. A WANT that names no
+    amounts weighs nothing, and delivers nothing.
     """
     fine, too_much = spends.fine, spends.too_much
-    if amount is None or fine is None or too_much is None or amount >= too_much:
+    if amount is None or isinstance(amount, Besides):
+        return 0
+    if fine is None or too_much is None or amount >= too_much:
         return 0
     if amount <= fine:
         return 10
@@ -1525,11 +1529,15 @@ def by_spending(spends: Spends, amount: int | None) -> Degree:
 
 def spending(file: File, spends: Spent) -> File:
     """The FILE with what a plan spends as the most it spends in the scope of each WANT to
-    spend less: a way to pay keeps to it. Where nobody knows what the plan spends in a scope,
-    nothing limits it there."""
+    spend less: a way to pay keeps to it. Where the plan spends an amount besides what some
+    BOOKINGs paid that nobody knows, the most is besides that too. Where nobody knows what the
+    plan spends in a scope, nothing limits it there."""
     if not file.spending:
         return file
-    most = {want.id: amount for want, amount in zip(file.spending, spends, strict=True)}
+    most = {
+        want.id: None if amount is None else int(amount)
+        for want, amount in zip(file.spending, spends, strict=True)
+    }
     return replace(
         file,
         wants=tuple(
