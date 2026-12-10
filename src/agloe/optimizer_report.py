@@ -43,6 +43,7 @@ from agloe.optimizer import (
     Unknown,
     UnknownPrice,
     Without,
+    apart_in,
     counts_start,
     days_without,
     delivered,
@@ -110,6 +111,13 @@ def as_text(
     if ranked.spent:
         lines += ["", "What this plan spends, for each WANT to spend less:"]
         lines += _spent(file, ranked.spent, "")
+    if apart := _apart(file, ranked.who, ""):
+        lines += [
+            "",
+            "How often this plan has each PERSON who likes a WANT to be together apart from the"
+            " PERSONs it names, each OPTION once for each of them:",
+            *apart,
+        ]
     if ranked.gains:
         reach = "; ".join(
             f"{names[person]} {points(score)}" for person, score in ranked.could_reach
@@ -654,6 +662,7 @@ def as_json(
             "shortfall": str(ranked.shortfall),
             "keeps": _keeps_as_json(ranked.keeps),
             "spends": _spent_as_json(file, ranked.spent),
+            **_apart_as_json(file, ranked.who),
             "starts": _starts_as_json(file, ranked.starts),
             **_lengths_as_json(ranked.lengths),
             "rival": None if ranked.rival is None else _rival_as_json(file, ranked),
@@ -859,6 +868,7 @@ def _rival_as_json(file: File, ranked: Ranked) -> dict[str, object]:
         "plan": plan,
         "keeps": _keeps_as_json(ranked.rival.keeps),
         "spends": _spent_as_json(file, ranked.rival.spent),
+        **_apart_as_json(file, ranked.rival.who),
         "starts": _starts_as_json(file, ranked.rival.starts),
         **_lengths_as_json(ranked.rival.lengths),
         "questions": questions,
@@ -871,6 +881,7 @@ def _placed_as_json(file: File, plan: Placed) -> dict[str, object]:
         "plan": _plan_as_json(file, plan.who),
         "keeps": _keeps_as_json(plan.keeps),
         "spends": _spent_as_json(file, plan.spent),
+        **_apart_as_json(file, plan.who),
         "starts": _starts_as_json(file, plan.starts),
         **_lengths_as_json(plan.lengths),
         "shortfall": str(plan.shortfall),
@@ -925,6 +936,40 @@ def _spent_as_json(file: File, spent: Spent) -> list[dict[str, object]]:
         for want, amount in zip(file.spending, spent, strict=True)
         if want.spends is not None
     ]
+
+
+def _apart_as_json(file: File, who: Who) -> dict[str, list[dict[str, object]]]:
+    """How often a plan has each PERSON who likes a WANT to be together apart from the
+    PERSONs it names, as ``apart_in`` counts it, as JSON: under ``apart``, the WANT, the
+    PERSON and the ``times``, for each such WANT in the FILE's order and each PERSON who likes
+    it in theirs. Nothing where no PERSON likes such a WANT."""
+    apart: list[dict[str, object]] = [
+        {"want": want.id, "person": person.id, "times": apart_in(file, together, who, person.id)}
+        for want in file.wants
+        if (together := want.together) is not None
+        for person in file.persons
+        if person.id in want.likes
+    ]
+    return {"apart": apart} if apart else {}
+
+
+def _apart(file: File, who: Who, before: str = "apart ") -> list[str]:
+    """How often a plan has each PERSON who likes a WANT to be together apart from the
+    PERSONs it names, as ``apart_in`` counts it, one WANT to a line."""
+    wants = to_show(file.wants)
+    names = to_show(file.persons, "and")
+    lines: list[str] = []
+    for want in file.wants:
+        if want.together is None:
+            continue
+        times = [
+            f"{apart_in(file, want.together, who, person.id)} for {names[person.id]}"
+            for person in file.persons
+            if person.id in want.likes
+        ]
+        if times:
+            lines.append(f"  {wants[want.id]}: {before}{_listed(times)}")
+    return lines
 
 
 def _spent_amount(want: Want, amount: int) -> str:
@@ -1016,7 +1061,7 @@ def _plan(
         if persons
     ]
     lines = lines or ["  nobody takes part in any OPTION"]
-    return lines + _kept(file, keeps) + _spent(file, spent)
+    return lines + _kept(file, keeps) + _spent(file, spent) + _apart(file, who)
 
 
 def _taking(option: str, lengths: Lengths) -> str:

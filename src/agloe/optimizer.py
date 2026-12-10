@@ -40,6 +40,7 @@ from agloe.file import (
     Spends,
     StartPreferred,
     TimeOfDay,
+    Together,
     Want,
     Window,
     at_or_after,
@@ -397,11 +398,14 @@ def _unranked(file: File, person: str) -> tuple[str, ...]:
 
 def _sign(want: Want, person: str) -> int:
     """1 for a must or a like, -1 for a must-not or a dislike, and 0 for anything else, and
-    for a WANT that weighs nothing."""
+    for a WANT that weighs nothing. A like of a WANT to be together weighs nothing: it breaks
+    ties, as ``tie_together`` says."""
     if not want.weighs:
         return 0
-    if person in want.musts or person in want.likes:
+    if person in want.musts:
         return 1
+    if person in want.likes:
+        return 0 if want.together is not None else 1
     if person in want.must_nots or person in want.dislikes:
         return -1
     return 0
@@ -1559,9 +1563,10 @@ def whole_preferences(file: File) -> Keeps:
     """Each like and dislike of a WANT about the whole ITINERARY: the WANT and the PERSON, in
     the FILE's order of WANTs, and for one WANT in the FILE's order of PERSONs. A WANT about
     where the TRIP ends and one with a limit can be a like, and one to share a like or a
-    dislike. A WANT to spend less, one that counts, a preference about the time of day and one
-    in words only are none of these: a plan delivers part of the first three, and nothing says
-    whether it keeps the last."""
+    dislike. A WANT to spend less, one that counts, a preference about the time of day, one to
+    be together and one in words only are none of these: a plan delivers part of the first
+    three, the fourth breaks ties by how often it splits its PERSONs, and nothing says whether
+    it keeps the last."""
     return tuple(
         (want.id, person.id)
         for want in file.wants
@@ -1570,6 +1575,7 @@ def whole_preferences(file: File) -> Keeps:
         and want.counts is None
         and want.words is None
         and want.starts_preferred is None
+        and want.together is None
         for person in file.persons
         if person.id in want.likes or person.id in want.dislikes
     )
@@ -2408,6 +2414,7 @@ def plan_order(
     list[tuple[int, int]],
     list[tuple[int, int]],
     list[tuple[int, int]],
+    list[int],
     int,
     int,
     list[int],
@@ -2422,7 +2429,9 @@ def plan_order(
     comes first. An amount comes before what nobody knows. Then the plan with the count that
     each WANT that counts and names no counts prefers, in the order of ``tie_counts``. Then
     the plan with the start that each preference about the time of day that names no times
-    prefers, in the order of ``tie_starts``. Then PERSONs take part fewer times first, then
+    prefers, in the order of ``tie_starts``. Then the plan that has each PERSON who likes a
+    WANT to be together apart from the PERSONs it names fewer times, in the order of
+    ``tie_together``. Then PERSONs take part fewer times first, then
     fewer OPTIONs, then the OPTIONs listed first in the FILE, and then, going through those
     OPTIONs in the FILE's order, the PERSONs in each, as lists in the FILE's order of
     PERSONs. Python compares lists as the rules do: one PERSON
@@ -2450,6 +2459,7 @@ def plan_order(
         amounts,
         counted,
         tie_starts(file, who, starts, lengths),
+        tie_together(file, who),
         taking_part,
         len(used),
         used,
@@ -2539,6 +2549,58 @@ def tie_counts(file: File, who: Who, lengths: Lengths = ()) -> list[tuple[bool |
                 each = [counted(file, side, theirs, lengths=lengths) or 0 for side in counts.sides]
                 found.append((None, max(counts.off(count) for count in each)))
     return found
+
+
+def tie_together(file: File, who: Who) -> list[int]:
+    """For each WANT to be together that somebody likes, in the FILE's order, and each PERSON
+    who likes it, in the FILE's order of PERSONs: how many times a plan with these PERSONs in
+    these OPTIONs has them apart from one of the PERSONs it names, as ``apart_in`` counts
+    them. Such a like weighs nothing, and these break ties: the fewer, the better."""
+    return [
+        apart_in(file, want.together, who, person.id)
+        for want in file.wants
+        if want.together is not None
+        for person in file.persons
+        if person.id in want.likes
+    ]
+
+
+def apart_in(file: File, together: Together, who: Who, person: str) -> int:
+    """How many times a plan with these PERSONs in these OPTIONs has this PERSON apart from
+    one of the PERSONs that a WANT to be together names, in the OPTIONs that it counts, as
+    ``together_counts`` says which: each such OPTION counts once for each of them where the
+    PERSON takes part and they do not, or they take part and the PERSON does not. So where
+    Sam has lunch instead of the boat tour, Jo coming along on the tour with Alex has Alex
+    apart from one PERSON fewer."""
+    others = together.others(person)
+    return sum(
+        (person in persons) != (other in persons)
+        for option, persons in zip(file.options, who, strict=True)
+        if together_counts(file, together, option.id)
+        for other in others
+    )
+
+
+def together_counts(file: File, together: Together, option: str) -> bool:
+    """Whether a like of a WANT to be together counts this OPTION: every OPTION where it names
+    no WANT, and otherwise each OPTION that SATISFIES that WANT, or might. The plan counts what
+    it is sure of, so one where they might be apart counts: fewer times is better."""
+    if together.of is None:
+        return True
+    unknown = 10 if file.complete_for(together.of) is None else 0
+    return _degree(file, option, together.of, unknown) > 0
+
+
+def ties_worse(file: File, less: Who, who: Who) -> bool:
+    """Whether the plan with the PERSONs of ``less`` does worse than the plan with those of
+    ``who`` by a WANT that weighs nothing and breaks ties, for a PERSON who likes it: a WANT
+    that counts and names no counts counts worse, as ``counts_worse`` says, or a WANT to be
+    together has them apart more often. A plan is not needless for a smaller plan that does
+    worse so."""
+    return counts_worse(file, less, who) or any(
+        then > now
+        for now, then in zip(tie_together(file, who), tie_together(file, less), strict=True)
+    )
 
 
 def counts_worse(file: File, less: Who, who: Who) -> bool:
@@ -2640,7 +2702,7 @@ def ranked_plans(
             plan[0],
             at_starts.smaller(plan) if plan[3] else by_who,
             delivers[plan],
-            lambda less, who=plan[0]: counts_worse(scoring, less, who),
+            lambda less, who=plan[0]: ties_worse(scoring, less, who),
         )
         and not (
             (plan[3] or lengthening(file, plan[0]))
@@ -2840,8 +2902,9 @@ def left_out(
     A like is left out where the plan delivers nothing of it to the PERSON, and a dislike where
     the plan does not keep them clear of it, as the plan counts what it is sure of: for a WANT
     for each day, on each day in turn, and for a WANT about the whole ITINERARY, where the plan
-    does not keep it. A WANT to spend less, that counts, that prefers a time of day or in words
-    only is about an amount or checks nothing, and is never left out. ``check`` is how the
+    does not keep it. A WANT to spend less, that counts, that prefers a time of day or to be
+    together, or in words only, is about an amount or checks nothing, and is never left out:
+    the report gives what the plan has of each amount. ``check`` is how the
     COMPILER answers for the TRIP with each asked of it, given all of them at once, in that
     order: by the rules, or with the solver, in one process or in several.
     """
@@ -2853,7 +2916,7 @@ def left_out(
             liked = person.id in want.likes
             if not liked and person.id not in want.dislikes:
                 continue
-            if any((want.spends, want.counts, want.starts_preferred, want.words)):
+            if any((want.spends, want.counts, want.starts_preferred, want.together, want.words)):
                 continue
             days: tuple[int, ...] = ()
             if want.each_day is not None:

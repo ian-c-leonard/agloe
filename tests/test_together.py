@@ -1,20 +1,22 @@
 """A WANT to be together, as the seventh and the eighth CONSTRAINT say: in each OPTION that
 SATISFIES the WANT it names, or in every OPTION, each PERSON for whom it is a must takes part
 where each PERSON whom it names does, and none of them where the PERSON does not. Each PERSON
-for whom it is a must-not takes part in none of them with any PERSON whom it names."""
+for whom it is a must-not takes part in none of them with any PERSON whom it names. For each
+PERSON who likes it, the fewer times apart from one of them, the better: a like that weighs
+nothing, and breaks ties."""
 
 import json
 from collections.abc import Sequence
 from dataclasses import replace
 from random import Random
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
-from agloe import answers, compiler, report
+from agloe import answers, compiler, optimizer_report, report
 from agloe.answers import Answer, Report
 from agloe.file import File, FileError, Together, Want, load
-from agloe.optimizer import rank
+from agloe.optimizer import apart_in, holders, left_out, rank, tie_together
 from agloe.reference import (
     Broken,
     Constraint,
@@ -57,7 +59,7 @@ def story(name: str) -> dict[str, Any]:
 
 
 def together(
-    id: str, holders: dict[str, int], persons: list[str], of: str | None = None
+    id: str, holders: dict[str, int | str], persons: list[str], of: str | None = None
 ) -> Document:
     """A WANT to be together with ``persons``, held at the DEGREE OF WANT given for each."""
     asks: dict[str, Any] = {"with": persons}
@@ -255,22 +257,102 @@ def test_the_file_refuses_what_it_cannot_mean() -> None:
         together("t", {"alex": 10}, ["sam"], "other"),
         together("other", {"jo": 10}, ["sam"]),
     )
-    # A preference to be together is no part of the format.
-    assert refused(together("t", {"alex": "like"}, ["sam"]))  # type: ignore[dict-item]
+    # A dislike of being together is no part of the format: a must-not keeps apart.
+    assert refused(together("t", {"alex": "dislike"}, ["sam"]))
 
 
-def a_together_want(rng: Random, file: File, id: str = "together") -> File:
-    """The same FILE with a WANT to be together: a must for some PERSONs and a must-not for
-    others, naming some PERSONs and a WANT that an OPTION can deliver, or none."""
+def test_a_like_counts_each_time_the_holder_is_apart_from_one_of_them() -> None:
+    wants = [together("like", {"alex": "like", "jo": "like"}, EVERYONE, "day-out")]
+    file = a_morning(wants=wants)
+    asks = file.wants[-1].together
+    assert asks is not None
+    # The boat tour, the café and the walk, in the FILE's order. The café asks nothing, and the
+    # walk counts: it might SATISFY a day out.
+    alone = (("alex",), ("sam", "jo"), ())
+    assert apart_in(file, asks, alone, "alex") == 2
+    assert apart_in(file, asks, alone, "jo") == 1
+    walked = (("alex", "jo"), (), ("sam",))
+    assert apart_in(file, asks, walked, "alex") == 2
+    assert apart_in(file, asks, walked, "jo") == 2
+    assert tie_together(file, walked) == [2, 2]
+    assert apart_in(file, asks, ((*EVERYONE,), (), ()), "alex") == 0
+
+
+def test_a_like_weighs_nothing_and_brings_the_others_along() -> None:
+    wants = [DAY_OUT, together("like", {"alex": "like"}, ["sam", "jo"], "day-out")]
+    file = a_morning(wants=wants, locks=[lock("boat", "alex")])
+    assert "like" not in holders(file)[0].signs
+    shown = rank(file, 3)
+    assert shown is not None
+    assert compiler.rank(file, 3) == shown
+    assert shown.who == (("alex", "sam", "jo"), (), ())
+    # Without the like, nobody comes along: a PERSON who gains nothing there is needless.
+    alone = rank(replace(file, wants=file.wants[:-1]), 3)
+    assert alone is not None
+    assert alone.who == (("alex",), (), ())
+
+
+def test_a_like_gives_way_to_anything_that_weighs() -> None:
+    """Sam likes coffee at the café, at the time of the boat tour: Sam goes, and Jo still
+    comes along with Alex, who is then apart from Sam alone."""
+    wants = [
+        DAY_OUT,
+        together("like", {"alex": "like", "sam": "like", "jo": "like"}, EVERYONE, "day-out"),
+        wanted({"id": "coffee", "name": "coffee", "holders": [holding("sam", "like")]}),
+    ]
+    file = a_morning(satisfies("cafe", "coffee", 7), wants=wants, locks=[lock("boat", "alex")])
+    shown = rank(file, 3)
+    assert shown is not None
+    assert compiler.rank(file, 3) == shown
+    assert shown.who == (("alex", "jo"), ("sam",), ())
+    # A like of being together is about an amount: never left out, and the report gives it.
+    assert left_out(file, shown) == ()
+    words = optimizer_report.as_text(file, shown)
+    assert (
+        "How often this plan has each PERSON who likes a WANT to be together apart from the"
+        " PERSONs it names, each OPTION once for each of them:\n  like: 1 for alex, 2 for sam"
+        " and 1 for jo\n" in words
+    )
+    first = cast("dict[str, Any]", optimizer_report.as_json(file, shown)["first"])
+    assert first["apart"] == [
+        {"want": "like", "person": "alex", "times": 1},
+        {"want": "like", "person": "sam", "times": 2},
+        {"want": "like", "person": "jo", "times": 1},
+    ]
+
+
+def test_the_examples_of_a_like_say_what_the_rules_page_says() -> None:
+    along = load(story("they-come-along"))
+    shown = rank(along, 3)
+    assert shown is not None and shown.sure
+    assert shown.who == (("alex", "sam", "jo"), ())
+    lunch = load(story("sam-would-rather-have-lunch"))
+    shown = rank(lunch, 3)
+    assert shown is not None and shown.sure
+    assert shown.who == (("alex", "jo"), ("sam",))
+    assert left_out(lunch, shown) == ()
+    assert [
+        apart_in(lunch, want.together, shown.who, person)
+        for want in lunch.wants
+        if want.together
+        for person in ("alex", "sam", "jo")
+    ] == [1, 2, 1]
+
+
+def a_together_want(rng: Random, file: File, id: str = "together", likes: float = 0) -> File:
+    """The same FILE with a WANT to be together: a must for some PERSONs, a must-not for
+    others and, about ``likes`` of the time, a like, naming some PERSONs and a WANT that an
+    OPTION can deliver, or none."""
     persons = [person.id for person in file.persons]
-    holders = rng.sample(persons, rng.randrange(1, len(persons) + 1))
-    must_nots = tuple(person for person in holders if rng.random() < 0.3)
-    musts = tuple(person for person in holders if person not in must_nots)
+    holding = rng.sample(persons, rng.randrange(1, len(persons) + 1))
+    liked = tuple(person for person in holding if rng.random() < likes)
+    must_nots = tuple(person for person in holding if person not in liked and rng.random() < 0.3)
+    musts = tuple(person for person in holding if person not in (*liked, *must_nots))
     named = set(rng.sample(persons, rng.randrange(1, len(persons) + 1)))
     delivered = [want.id for want in file.wants if want.delivered]
     of = rng.choice([None, *delivered, *delivered])
     asks = Together(tuple(person for person in persons if person in named), of)
-    want = Want(id, id, musts, must_nots, together=asks)
+    want = Want(id, id, musts, must_nots, likes=liked, together=asks)
     return replace(file, wants=(*file.wants, want))
 
 
@@ -296,11 +378,13 @@ def test_the_solver_finds_what_the_reference_checker_finds() -> None:
 
 def test_the_solver_ranks_the_plans_as_trying_every_plan_does() -> None:
     rng = Random(7070)
-    ranked = 0
-    for _ in range(60):
+    ranked = liked = 0
+    for _ in range(80):
         file = random_trip(rng, 0, EVERYONE, count=2, with_wants=1)
-        file = with_preferences(rng, a_together_want(rng, file))
+        file = with_preferences(rng, a_together_want(rng, file, likes=0.5))
         expected = rank(file, 3)
         assert compiler.rank(file, 3) == expected
         ranked += expected is not None
+        liked += expected is not None and bool(file.wants[-1].likes)
     assert ranked > 20
+    assert liked > 10

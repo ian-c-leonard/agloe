@@ -1,0 +1,38 @@
+Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
+
+OPEN: Alex has not ranked a big day out. Until Alex does, the OPTIMIZER assumes nothing about how much it weighs for Alex beyond what Alex's choices between two plans say.
+
+SCOREs under the middle weights of each PERSON's ranking and choices:
+  Alex: 90
+  in all: 90
+
+How often this plan has each PERSON who likes a WANT to be together apart from the PERSONs it names, each OPTION once for each of them:
+  the big days out together: 0 for Alex, 0 for Sam and 0 for Jo
+
+Ranked 2nd: no set of weights that agrees with every PERSON's ranking and choices puts another above it.
+  Boat tour on the lake: Alex and Sam
+  the big days out together: apart 1 for Alex, 1 for Sam and 2 for Jo
+  SCOREs: Alex 90; in all 90
+
+Ranked 3rd: no set of weights that agrees with every PERSON's ranking and choices puts another above it.
+  Boat tour on the lake: Alex and Jo
+  the big days out together: apart 1 for Alex, 2 for Sam and 1 for Jo
+  SCOREs: Alex 90; in all 90
+
+The plan shown first:
+
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  10:00 am to 1:00 pm: Boat tour on the lake, Alex, Sam and Jo
+
+The plan relies on these FACTs and DECISIONs:
+  boat-time: Boat tour on the lake starts at 10:00 am on Saturday 15 May 2027
+  boat-length: Boat tour on the lake takes 3 h
+  boat-boarding: nobody has to be at Navy Pier before Boat tour on the lake starts
+  boat-is-a-big-day-out: Boat tour on the lake SATISFIES a big day out, 9 out of 10
+  boat-is-walk-up: nobody needs a right to take part in Boat tour on the lake
+  lock-boat: Alex takes part in Boat tour on the lake
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a big day out: Boat tour on the lake. Nobody has said that these are all.

@@ -28,7 +28,8 @@ import { whoIsIn } from "./who.js";
  * share says with whom those for whom it is a must share a place, and with whom those for whom
  * it is a must-not share none, and who would rather share or would rather not. A WANT to be
  * together says with whom those for whom it is a must are together in each OPTION that it is
- * about, and with whom those for whom it is a must-not take part in none, as the report does.
+ * about, who would rather be, and with whom those for whom it is a must-not take part in none,
+ * as the report does.
  * A WANT to spend
  * less says who would rather spend less, on the whole TRIP or on the OPTIONs that might SATISFY
  * the WANT it names, with what is fine to spend and what is too much where it says. A WANT
@@ -242,6 +243,10 @@ function holdsOf(want, name, place, called) {
       const [whom, many] = withOf(want.musts);
       const either = many === 2 ? "both in it or neither" : "all of them in it or none";
       asks.push(`${people(want.musts)} must be together with ${whom} in ${scope}, ${either}.`);
+    }
+    if (want.likes.length) {
+      const [whom] = withOf(want.likes);
+      asks.push(`${people(want.likes)} would rather be together with ${whom} in ${scope}, apart in as few of them as can be. It weighs nothing against other WANTs, and only breaks ties.`);
     }
     if (want.must_nots.length) asks.push(`${people(want.must_nots)} must take part in no OPTION${satisfying} with ${apartFrom(want.must_nots)}.`);
     if (!asks.length) return `To be together with ${people(named)} in ${scope}: ${free}`;

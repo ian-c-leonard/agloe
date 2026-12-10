@@ -1,0 +1,179 @@
+{
+  "answer": "FEASIBLE",
+  "first": {
+    "sure": true,
+    "alone": false,
+    "shortfall": "0",
+    "keeps": [],
+    "spends": [],
+    "apart": [
+      {
+        "want": "together",
+        "person": "alex",
+        "times": 0
+      },
+      {
+        "want": "together",
+        "person": "sam",
+        "times": 0
+      },
+      {
+        "want": "together",
+        "person": "jo",
+        "times": 0
+      }
+    ],
+    "starts": [],
+    "rival": null,
+    "scores": [
+      {
+        "person": "alex",
+        "score": "90"
+      }
+    ],
+    "total": "90",
+    "could_gain": [],
+    "could_reach": [],
+    "days_without": [],
+    "left_out": [],
+    "best": "90",
+    "unknowns": [],
+    "questions": [],
+    "far_behind": [],
+    "next": [
+      {
+        "plan": [
+          {
+            "option": "boat-tour",
+            "persons": [
+              "alex",
+              "sam"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "apart": [
+          {
+            "want": "together",
+            "person": "alex",
+            "times": 1
+          },
+          {
+            "want": "together",
+            "person": "sam",
+            "times": 1
+          },
+          {
+            "want": "together",
+            "person": "jo",
+            "times": 2
+          }
+        ],
+        "starts": [],
+        "shortfall": "0",
+        "scores": [
+          {
+            "person": "alex",
+            "score": "90"
+          }
+        ],
+        "total": "90",
+        "far_behind": []
+      },
+      {
+        "plan": [
+          {
+            "option": "boat-tour",
+            "persons": [
+              "alex",
+              "jo"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "apart": [
+          {
+            "want": "together",
+            "person": "alex",
+            "times": 1
+          },
+          {
+            "want": "together",
+            "person": "sam",
+            "times": 2
+          },
+          {
+            "want": "together",
+            "person": "jo",
+            "times": 1
+          }
+        ],
+        "starts": [],
+        "shortfall": "0",
+        "scores": [
+          {
+            "person": "alex",
+            "score": "90"
+          }
+        ],
+        "total": "90",
+        "far_behind": []
+      }
+    ],
+    "raising_the_lowest": [],
+    "unranked": [
+      {
+        "person": "alex",
+        "wants": [
+          "big-day-out"
+        ]
+      }
+    ],
+    "no_wants_yet": [],
+    "gone_ahead": [],
+    "set_aside": [],
+    "no_amounts": [],
+    "not_counted": [],
+    "weighs_nothing": []
+  },
+  "report": {
+    "answer": "FEASIBLE",
+    "itinerary": [
+      {
+        "option": "boat-tour",
+        "persons": [
+          "alex",
+          "sam",
+          "jo"
+        ],
+        "start": "2027-05-15T10:00:00-05:00[America/Chicago]",
+        "end": "2027-05-15T13:00:00-05:00[America/Chicago]"
+      }
+    ],
+    "relies_on": [
+      "boat-time",
+      "boat-length",
+      "boat-boarding",
+      "boat-is-a-big-day-out",
+      "boat-is-walk-up",
+      "lock-boat"
+    ],
+    "robust": true,
+    "ways_left": {
+      "wants": [
+        {
+          "want": "big-day-out",
+          "options": [
+            "boat-tour"
+          ],
+          "might": [],
+          "complete": null
+        }
+      ],
+      "travel": [],
+      "rights": []
+    }
+  }
+}

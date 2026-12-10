@@ -1,0 +1,17 @@
+FEASIBLE: this trip works.
+
+Saturday 15 May 2027 (times in America/Chicago)
+  10:00 am to 1:00 pm: Boat tour on the lake, Alex
+
+The plan relies on these FACTs and DECISIONs:
+  boat-time: Boat tour on the lake starts at 10:00 am on Saturday 15 May 2027
+  boat-length: Boat tour on the lake takes 3 h
+  boat-boarding: nobody has to be at Navy Pier before Boat tour on the lake starts
+  boat-is-a-big-day-out: Boat tour on the lake SATISFIES a big day out, 9 out of 10
+  boat-is-walk-up: nobody needs a right to take part in Boat tour on the lake
+  boat-has-no-lunch: Boat tour on the lake does not SATISFY a good lunch
+  lock-boat: Alex takes part in Boat tour on the lake
+
+Ways left to deliver each WANT that somebody must have or likes:
+  a big day out: Boat tour on the lake. Nobody has said that these are all.
+  a good lunch: Lunch in the Loop. Nobody has said that these are all.

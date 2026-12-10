@@ -657,9 +657,10 @@ class Together:
     A holder is apart from them in such an OPTION where the holder takes part and one of them
     does not, or one of them takes part and the holder does not. Each PERSON for whom the WANT
     is a must is apart from them in none, and each for whom it is a must-not takes part in
-    none of these OPTIONs with any of them. Nobody is apart from themselves: a holder whom it
-    names is left out of the PERSONs it asks of that holder. ``of`` is a WANT that an OPTION
-    can deliver.
+    none of these OPTIONs with any of them. For each PERSON who likes it, the fewer such
+    OPTIONs they are apart from them in, the better: such a like weighs nothing, and breaks
+    ties. Nobody is apart from themselves: a holder whom it names is left out of the PERSONs it
+    asks of that holder. ``of`` is a WANT that an OPTION can deliver.
     """
 
     persons: tuple[str, ...]
@@ -727,8 +728,8 @@ class Want:
     shares_with: tuple[str, ...] = ()
     # The holders for whom it is a like, and those for whom it is a dislike: preferences. The
     # WANT asks nothing of the COMPILER for them, and the OPTIMIZER counts it. Of the WANTs
-    # about the whole ITINERARY, one about where the TRIP ends and one with a limit can be a
-    # like and no dislike, and one to share can be either.
+    # about the whole ITINERARY, one about where the TRIP ends, one with a limit and one to be
+    # together can be a like and no dislike, and one to share can be either.
     likes: tuple[str, ...] = ()
     dislikes: tuple[str, ...] = ()
     # For a WANT for each day, its stretch of each day. Such a WANT is one that an OPTION can
@@ -754,8 +755,8 @@ class Want:
     # that SATISFY another WANT. It is about the whole ITINERARY too, and a must, a like or at
     # 0 for each holder.
     at_least: AtLeast | None = None
-    # What a WANT to be together asks. It is about the whole ITINERARY too, and a must, a
-    # must-not or at 0 for each holder.
+    # What a WANT to be together asks. It is about the whole ITINERARY too, and a must, a like,
+    # a must-not or at 0 for each holder.
     together: Together | None = None
 
     @property
