@@ -2,12 +2,13 @@
 SATISFIES the WANT it names, or in every OPTION, each PERSON for whom it is a must takes part
 where each PERSON whom it names does, and none of them where the PERSON does not. Each PERSON
 for whom it is a must-not takes part in none of them with any PERSON whom it names. For each
-PERSON who likes it, the fewer times apart from one of them, the better: a like that weighs
-nothing, and breaks ties."""
+PERSON who likes it, the fewer times apart from one of them, the better: each time more than
+the fewest that a plan that works can takes a share of it, one for each of them."""
 
 import json
 from collections.abc import Sequence
 from dataclasses import replace
+from fractions import Fraction
 from random import Random
 from typing import Any, cast
 
@@ -16,7 +17,17 @@ import pytest
 from agloe import answers, compiler, optimizer_report, report
 from agloe.answers import Answer, Report
 from agloe.file import File, FileError, Together, Want, load
-from agloe.optimizer import apart_in, holders, left_out, rank, tie_together
+from agloe.optimizer import (
+    apart_in,
+    apart_least,
+    by_apart,
+    delivered,
+    fewest_apart,
+    holders,
+    left_out,
+    rank,
+    tie_together,
+)
 from agloe.reference import (
     Broken,
     Constraint,
@@ -37,6 +48,7 @@ from tests.stories import (
     lasts,
     lock,
     must,
+    ranks,
     satisfies,
     seconds,
     starts_at,
@@ -278,10 +290,10 @@ def test_a_like_counts_each_time_the_holder_is_apart_from_one_of_them() -> None:
     assert apart_in(file, asks, ((*EVERYONE,), (), ()), "alex") == 0
 
 
-def test_a_like_weighs_nothing_and_brings_the_others_along() -> None:
+def test_a_like_brings_the_others_along() -> None:
     wants = [DAY_OUT, together("like", {"alex": "like"}, ["sam", "jo"], "day-out")]
     file = a_morning(wants=wants, locks=[lock("boat", "alex")])
-    assert "like" not in holders(file)[0].signs
+    assert holders(file)[0].signs["like"] == 1
     shown = rank(file, 3)
     assert shown is not None
     assert compiler.rank(file, 3) == shown
@@ -292,33 +304,84 @@ def test_a_like_weighs_nothing_and_brings_the_others_along() -> None:
     assert alone.who == (("alex",), (), ())
 
 
-def test_a_like_gives_way_to_anything_that_weighs() -> None:
-    """Sam likes coffee at the café, at the time of the boat tour: Sam goes, and Jo still
-    comes along with Alex, who is then apart from Sam alone."""
+def test_a_like_outweighs_a_like_ranked_below_it() -> None:
+    """Sam likes coffee at the café, at the time of the boat tour, and being together more:
+    Sam comes along on the boat tour with Alex and Jo."""
     wants = [
         DAY_OUT,
         together("like", {"alex": "like", "sam": "like", "jo": "like"}, EVERYONE, "day-out"),
         wanted({"id": "coffee", "name": "coffee", "holders": [holding("sam", "like")]}),
     ]
-    file = a_morning(satisfies("cafe", "coffee", 7), wants=wants, locks=[lock("boat", "alex")])
+    decided = [lock("boat", "alex"), ranks("sam", "like", "coffee")]
+    ranked = a_morning(satisfies("cafe", "coffee", 7), wants=wants, locks=decided)
+    shown = rank(ranked, 3)
+    assert shown is not None
+    assert compiler.rank(ranked, 3) == shown
+    assert shown.who == ((*EVERYONE,), (), ())
+    # A like of being together is about an amount: never left out, and the report gives it.
+    assert [(each.person, each.want) for each in left_out(ranked, shown)] == [("sam", "coffee")]
+    words = optimizer_report.as_text(ranked, shown)
+    assert (
+        "How often this plan has each PERSON who likes a WANT to be together apart from the"
+        " PERSONs it names, each OPTION once for each of them, with the fewest times that a"
+        " plan that works can, where that is more than none:\n  like: 0 for alex, 0 for sam"
+        " and 0 for jo\n" in words
+    )
+    first = cast("dict[str, Any]", optimizer_report.as_json(ranked, shown)["first"])
+    assert first["apart"] == [
+        {"want": "like", "person": person, "times": 0, "fewest": 0} for person in EVERYONE
+    ]
+
+
+def test_each_time_apart_takes_a_share_for_each_person_it_names() -> None:
+    """Alex, Sam, Jo and Kai like doing the big things together. Alex is afraid of heights,
+    and the others would like the view from the top of the tower: they go up without Alex,
+    and all four have lunch together. Alex is apart from three PERSONs there, and loses all of
+    it. Each of the others is apart from Alex alone, and loses a third."""
+    four = ["alex", "sam", "jo", "kai"]
+    options = [stays("tower", "loop"), stays("lunch", "loop")]
+    facts = [*at_ten("tower"), starts_at("lunch", 12), lasts("lunch", "PT1H")]
+    facts += [cutoff("lunch", "PT0S"), satisfies("tower", "view"), satisfies("lunch", "view", 0)]
+    facts += [satisfies("tower", "big"), satisfies("lunch", "big")]
+    wants = [
+        must("view", never=["alex"], likes=["sam", "jo", "kai"]),
+        must("big", likes=four),
+        together("together", {person: "like" for person in four}, four, "big"),
+    ]
+    file = trip(four, ["loop"], options, facts, [], wants=wants)
     shown = rank(file, 3)
     assert shown is not None
     assert compiler.rank(file, 3) == shown
-    assert shown.who == (("alex", "jo"), ("sam",), ())
-    # A like of being together is about an amount: never left out, and the report gives it.
-    assert left_out(file, shown) == ()
-    words = optimizer_report.as_text(file, shown)
-    assert (
-        "How often this plan has each PERSON who likes a WANT to be together apart from the"
-        " PERSONs it names, each OPTION once for each of them:\n  like: 1 for alex, 2 for sam"
-        " and 1 for jo\n" in words
-    )
-    first = cast("dict[str, Any]", optimizer_report.as_json(file, shown)["first"])
-    assert first["apart"] == [
-        {"want": "like", "person": "alex", "times": 1},
-        {"want": "like", "person": "sam", "times": 2},
-        {"want": "like", "person": "jo", "times": 1},
-    ]
+    assert shown.who == (("sam", "jo", "kai"), (*four,))
+    worked = apart_least(file)
+    assert compiler.apart_least(file) == worked
+    liked = worked.wants[-1]
+    assert [fewest_apart(worked, liked, person) for person in four] == [0, 0, 0, 0]
+    gives = delivered(worked, *shown.plan)
+    assert [gives[person]["together"] for person in four] == [0, *[Fraction(20, 3)] * 3]
+    # Nobody up the tower keeps them all together.
+    stayed = delivered(worked, ((), (*four,)))
+    assert [stayed[person]["together"] for person in four] == [10, 10, 10, 10]
+
+
+def test_being_apart_that_no_plan_can_help_costs_nothing() -> None:
+    """Jo is booked into the café at the time of the boat tour, which Alex takes: Alex is
+    apart from Jo there in every plan that works, so that costs Alex nothing. Sam coming along
+    keeps the rest of it."""
+    wants = [DAY_OUT, together("like", {"alex": "like"}, ["sam", "jo"], "day-out")]
+    file = a_morning(wants=wants, locks=[lock("boat", "alex"), lock("cafe", "jo")])
+    worked = apart_least(file)
+    assert compiler.apart_least(file) == worked
+    liked = worked.wants[-1]
+    assert fewest_apart(worked, liked, "alex") == 1
+    assert by_apart(worked, liked, (("alex", "sam"), ("jo",), ()), "alex") == 10
+    assert by_apart(worked, liked, (("alex",), ("jo",), ()), "alex") == 5
+    shown = rank(file, 3)
+    assert shown is not None
+    assert compiler.rank(file, 3) == shown
+    assert shown.who == (("alex", "sam"), ("jo",), ())
+    words = optimizer_report.as_text(worked, shown)
+    assert "  like: 1 for alex (1 at the fewest)\n" in words
 
 
 def test_the_examples_of_a_like_say_what_the_rules_page_says() -> None:
@@ -328,15 +391,20 @@ def test_the_examples_of_a_like_say_what_the_rules_page_says() -> None:
     assert shown.who == (("alex", "sam", "jo"), ())
     lunch = load(story("sam-would-rather-have-lunch"))
     shown = rank(lunch, 3)
-    assert shown is not None and shown.sure
-    assert shown.who == (("alex", "jo"), ("sam",))
-    assert left_out(lunch, shown) == ()
+    assert shown is not None and not shown.sure
+    assert shown.shortfall == 30
+    assert shown.who == (("alex", "sam", "jo"), ())
+    assert shown.rival is not None and shown.rival.who == (("alex", "jo"), ("sam",))
+    assert [(each.person, each.want) for each in left_out(lunch, shown)] == [
+        ("sam", "a-good-lunch")
+    ]
     assert [
-        apart_in(lunch, want.together, shown.who, person)
+        apart_in(lunch, want.together, who, person)
+        for who in (shown.who, shown.rival.who)
         for want in lunch.wants
         if want.together
         for person in ("alex", "sam", "jo")
-    ] == [1, 2, 1]
+    ] == [0, 0, 0, 1, 2, 1]
 
 
 def a_together_want(rng: Random, file: File, id: str = "together", likes: float = 0) -> File:

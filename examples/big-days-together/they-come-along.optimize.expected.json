@@ -10,17 +10,20 @@
       {
         "want": "together",
         "person": "alex",
-        "times": 0
+        "times": 0,
+        "fewest": 0
       },
       {
         "want": "together",
         "person": "sam",
-        "times": 0
+        "times": 0,
+        "fewest": 0
       },
       {
         "want": "together",
         "person": "jo",
-        "times": 0
+        "times": 0,
+        "fewest": 0
       }
     ],
     "starts": [],
@@ -28,19 +31,77 @@
     "scores": [
       {
         "person": "alex",
-        "score": "90"
+        "score": "95"
+      },
+      {
+        "person": "sam",
+        "score": "100"
+      },
+      {
+        "person": "jo",
+        "score": "100"
       }
     ],
-    "total": "90",
+    "total": "295",
     "could_gain": [],
     "could_reach": [],
     "days_without": [],
     "left_out": [],
-    "best": "90",
+    "best": "295",
     "unknowns": [],
     "questions": [],
     "far_behind": [],
     "next": [
+      {
+        "plan": [
+          {
+            "option": "boat-tour",
+            "persons": [
+              "alex"
+            ]
+          }
+        ],
+        "keeps": [],
+        "spends": [],
+        "apart": [
+          {
+            "want": "together",
+            "person": "alex",
+            "times": 2,
+            "fewest": 0
+          },
+          {
+            "want": "together",
+            "person": "sam",
+            "times": 1,
+            "fewest": 0
+          },
+          {
+            "want": "together",
+            "person": "jo",
+            "times": 1,
+            "fewest": 0
+          }
+        ],
+        "starts": [],
+        "shortfall": "200",
+        "scores": [
+          {
+            "person": "alex",
+            "score": "45"
+          },
+          {
+            "person": "sam",
+            "score": "50"
+          },
+          {
+            "person": "jo",
+            "score": "50"
+          }
+        ],
+        "total": "145",
+        "far_behind": []
+      },
       {
         "plan": [
           {
@@ -57,69 +118,42 @@
           {
             "want": "together",
             "person": "alex",
-            "times": 1
+            "times": 1,
+            "fewest": 0
           },
           {
             "want": "together",
             "person": "sam",
-            "times": 1
+            "times": 1,
+            "fewest": 0
           },
           {
             "want": "together",
             "person": "jo",
-            "times": 2
+            "times": 2,
+            "fewest": 0
           }
         ],
         "starts": [],
-        "shortfall": "0",
+        "shortfall": "200",
         "scores": [
           {
             "person": "alex",
-            "score": "90"
-          }
-        ],
-        "total": "90",
-        "far_behind": []
-      },
-      {
-        "plan": [
-          {
-            "option": "boat-tour",
-            "persons": [
-              "alex",
-              "jo"
-            ]
-          }
-        ],
-        "keeps": [],
-        "spends": [],
-        "apart": [
-          {
-            "want": "together",
-            "person": "alex",
-            "times": 1
+            "score": "70"
           },
           {
-            "want": "together",
             "person": "sam",
-            "times": 2
+            "score": "50"
           },
           {
-            "want": "together",
             "person": "jo",
-            "times": 1
+            "score": "0"
           }
         ],
-        "starts": [],
-        "shortfall": "0",
-        "scores": [
-          {
-            "person": "alex",
-            "score": "90"
-          }
-        ],
-        "total": "90",
-        "far_behind": []
+        "total": "120",
+        "far_behind": [
+          "jo"
+        ]
       }
     ],
     "raising_the_lowest": [],
@@ -127,7 +161,20 @@
       {
         "person": "alex",
         "wants": [
-          "big-day-out"
+          "big-day-out",
+          "together"
+        ]
+      },
+      {
+        "person": "sam",
+        "wants": [
+          "together"
+        ]
+      },
+      {
+        "person": "jo",
+        "wants": [
+          "together"
         ]
       }
     ],

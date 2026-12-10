@@ -429,6 +429,7 @@ def rank(file: File, plans: int = 3) -> optimizer.Ranked | None:
     It raises ``optimizer.TooLarge`` where there are too many.
     """
     try:
+        file = apart_least(file)
         taken = taking_firsts(file)
         if taken is None:
             return None
@@ -482,7 +483,7 @@ def _cheapest(
 def side_by_side(file: File) -> tuple[optimizer.Supposed, ...]:
     """Each VARIANT with the plan that comes first for it, as ``optimizer.side_by_side``
     finds it by trying every plan, found with the solver instead."""
-    return optimizer.side_by_side(file, rank, check)
+    return optimizer.side_by_side(file, rank, check, apart_least)
 
 
 def left_out(file: File, ranked: optimizer.Ranked, jobs: int = 1) -> tuple[optimizer.LeftOut, ...]:
@@ -499,7 +500,7 @@ def repair(file: File, fixes: int = 3) -> optimizer.Repair:
     """The fixes of an INFEASIBLE TRIP that come first, as ``optimizer.repair`` finds them by
     trying every plan, found with the solver instead: it checks each set of PERSONs taken out
     of LOCKs, and ranks the plans of each fix."""
-    return optimizer.repair(file, fixes, _works_for_sure, rank, _answer)
+    return optimizer.repair(file, fixes, _works_for_sure, rank, _answer, apart_least)
 
 
 def weigh(file: File, options: Sequence[str] | None = None) -> measures.Weighed:
@@ -513,8 +514,13 @@ def weigh(file: File, options: Sequence[str] | None = None) -> measures.Weighed:
     16.5 s with each best SCORE asked from nothing.
     """
     worked: dict[optimizer.Plan, _Accepted] = {}
+    # A PIN has the TRIP's fewest times apart, as ``apart_least`` says.
     return measures.weigh(
-        file, lambda each: _best_of(each, worked), taking_part, _taking_firsts_somehow, options
+        apart_least(file),
+        lambda each: _best_of(each, worked),
+        taking_part,
+        _taking_firsts_somehow,
+        options,
     )
 
 
@@ -604,6 +610,68 @@ def taking_part(file: File) -> frozenset[tuple[str, str]]:
     except DoesNotFit:
         return optimizer.taking_part(file)
     return frozenset((file.options[index].id, file.persons[number].id) for number, index in found)
+
+
+def apart_least(file: File) -> File:
+    """The FILE with each WANT to be together that somebody likes saying how few times a plan
+    of the TRIP that works can have each PERSON who likes it apart, as
+    ``optimizer.apart_least`` works it out by trying every plan, found with the solver
+    instead. Where the FILE says it already, it is the same FILE.
+
+    For each such PERSON, the model of the TRIP in its worst case is asked for the plan that
+    has them apart least. It keeps each stay of theirs, and of each PERSON the WANT names, in
+    an OPTION that it counts: coming along can keep them together. The reference checker
+    checks that plan. Where the rules refuse it, the next model leaves it out, as for
+    ``works``. Where the numbers of a FILE do not fit the solver, it tries every plan.
+    """
+    if not optimizer.to_work_out(file):
+        return file
+    try:
+        taken = taking_firsts(file.without_variants())
+        if taken is None:
+            return optimizer.with_fewest(file, optimizer.fewest_of(file, []))
+        world = _with_the_ways_that_can_start(taken, reference.worst_case(taken))
+        if _ruled_out(taken, world):
+            return optimizer.with_fewest(file, optimizer.fewest_of(taken, []))
+        found = {
+            want.id: tuple(
+                (person.id, _apart_least(taken, world, want, number))
+                for number, person in enumerate(taken.persons)
+                if person.id in want.likes
+            )
+            for want in taken.wants
+            if want.together is not None and want.likes
+        }
+    except DoesNotFit:
+        return optimizer.apart_least(file)
+    return optimizer.with_fewest(file, found)
+
+
+def _apart_least(file: File, world: World, want: Want, number: int) -> int:
+    """How few times a plan that works in this world can have the PERSON at this position,
+    who likes this WANT to be together, apart from the PERSONs it names, as ``apart_least``
+    finds it: 0 where no plan works."""
+    together = want.together
+    if together is None:
+        raise AssertionError("a WANT to be together without what it asks")
+    person = file.persons[number].id
+    positions = {each.id: place for place, each in enumerate(file.persons)}
+    gaining = frozenset(
+        (positions[each], index)
+        for index, option in enumerate(file.options)
+        if optimizer.together_counts(file, together, option.id)
+        for each in (person, *together.others(person))
+    )
+    refused: list[_Learned] = []
+    while True:
+        search = _Search(file, world, plain=True, learned=refused, gaining=gaining)
+        choice = search.least_apart(want, number)
+        if choice is None:
+            return 0
+        loose = search.counts_less
+        if _checked(file, world, choice, any_will_do=True, counts_less=loose) is not None:
+            return optimizer.apart_in(file, together, choice[0], person)
+        refused.append((choice[1], choice[5], search.turned_out, None, frozenset(), (), (), ()))
 
 
 def _works_for_sure(file: File) -> bool:
@@ -866,6 +934,9 @@ class _Ranking:
     """
 
     def __init__(self, file: File) -> None:
+        # Each WANT to be together that somebody likes says how few times a plan can have
+        # them apart: see ``apart_least``.
+        file = apart_least(file)
         self.file = file
         self.world = _with_the_ways_that_can_start(file, reference.worst_case(file))
         # For each OPTION, by position, whose length a plan can count as it takes it, as
@@ -1033,6 +1104,23 @@ class _Ranking:
             for want in file.wants
             if want.starts_preferred is not None and want.starts_preferred.named
         }
+        # For each PERSON, by position, who likes a WANT to be together that names somebody
+        # besides them, how many PERSONs it names besides them: each time apart more than the
+        # fewest takes that share of what it delivers, as ``optimizer.by_apart`` says. And for
+        # each such WANT, how many steps there are from nothing to 10: the least number that
+        # each of those shares is a whole number of.
+        self.named_besides: dict[tuple[int, str], int] = {}
+        for want in file.wants:
+            if want.together is None:
+                continue
+            for number, holder in enumerate(self.holders):
+                liked = holder.signs.get(want.id, 0) > 0 and holder.person in want.likes
+                if liked and (named := len(want.together.others(holder.person))):
+                    self.named_besides[number, want.id] = named
+        self.together_steps = {
+            want: lcm(*(named for (_, each), named in self.named_besides.items() if each == want))
+            for want in {each for _, each in self.named_besides}
+        }
         shares = [
             size / 100 / self._per(want)
             for corners, middle in zip(self.sizes, middles, strict=True)
@@ -1113,6 +1201,15 @@ class _Ranking:
                     # A preference about the time of day delivers by when the OPTIONs it
                     # counts start: the model says so.
                     self.delivers[number, want.id] = 0
+                    continue
+                if want.together is not None:
+                    # A like of a WANT to be together delivers by how many times the plan has
+                    # them apart: the model says so. Where it names nobody besides them, it
+                    # delivers 10, all of its steps, and so does a must in every plan that
+                    # works. A must-not delivers nothing.
+                    named = (number, want.id) in self.named_besides
+                    whole = int(10 * self._per(want.id)) if sign > 0 else 0
+                    self.delivers[number, want.id] = 0 if named else whole
                     continue
                 if not want.delivered:
                     # A like or a dislike of a WANT about the whole ITINERARY delivers what
@@ -1215,7 +1312,10 @@ class _Ranking:
     def _per(self, want: str) -> Fraction:
         """How many of the model's counts of a WANT one DEGREE OF SATISFACTION of what a plan
         delivers of it makes: one for each of its days, for a WANT for each day, and a tenth
-        of its steps for a WANT to spend less, that counts or that prefers a time of day."""
+        of its steps for a WANT to spend less, that counts, that prefers a time of day or to
+        be together."""
+        if want in self.together_steps:
+            return Fraction(self.together_steps[want], 10)
         if want in self.steps:
             return Fraction(self.steps[want][0], 10)
         if want in self.count_steps:
@@ -1746,6 +1846,10 @@ class _Ranking:
                         search, number, want, counts, supposing, at_nothing, free=True
                     )
                 continue
+            named = self.named_besides.get((number, want))
+            if named is not None:
+                got[number, want] = self._kept_together(search, number, want, named)
+                continue
             keep = search.keep.get((want, self.holders[number].person))
             if keep is not None:
                 # A like kept delivers 10, and a dislike kept delivers nothing.
@@ -1800,6 +1904,32 @@ class _Ranking:
         if search.measuring is not None:
             self._got_as_planned(search, got, supposed, chosen, reach)
         return got
+
+    def _kept_together(
+        self, search: _Search, number: int, want: str, named: int
+    ) -> cp_model.LinearExprT:
+        """What a plan of the model delivers of a WANT to be together to the PERSON at this
+        position, who likes it and for whom it names ``named`` PERSONs besides them, in its
+        steps, as ``optimizer.by_apart`` gives it: each time apart more than the fewest takes
+        a share of the steps, down to none. It is no more than that, and the questions that
+        count it make it as much as can be."""
+        model = search.model
+        liked = next(each for each in self.file.wants if each.id == want)
+        together = liked.together
+        if together is None:
+            raise AssertionError("a WANT to be together without what it asks")
+        fewest = together.fewest_for(self.holders[number].person)
+        if fewest is None:
+            raise AssertionError("a WANT to be together whose fewest times apart are not known")
+        steps = self.together_steps[want]
+        apart = search.apart_of(liked, number)
+        # How many more times than the fewest the plan could have them apart and still keep
+        # some of it: none where it has them apart that many more times or more.
+        room = model.new_int_var(0, named + fewest, f"{number} could be apart for {want}")
+        model.add_max_equality(room, [0, named + fewest - apart])
+        kept = model.new_int_var(0, steps, f"{number} kept together for {want}")
+        model.add(named * kept <= steps * room)
+        return kept
 
     def _got_as_planned(
         self,
@@ -3747,6 +3877,10 @@ class _Search:
         """
         self.file, self.world, self.plain, self.only = file, world, plain, only
         self.gaining = gaining
+        # For each WANT to be together, by its id, and each PERSON who likes it, by position,
+        # once it is asked for: how many times a plan of the model has them apart, as
+        # ``apart_of`` gives it.
+        self.split: dict[tuple[str, int], cp_model.LinearExprT] = {}
         # Whose cost a place is turns on who shares it: the rules count that for each choice.
         self.counts_less = bool(file.person_caps)
         # The model chooses each purchase where a cap counts some, or a WANT to spend less
@@ -7563,38 +7697,55 @@ class _Search:
     def _apart(self) -> list[cp_model.LinearExprT]:
         """For each WANT to be together that somebody likes, in the FILE's order, and each
         PERSON who likes it, in the FILE's order of PERSONs: how many times a plan of the model
-        has them apart from one of the PERSONs it names, as ``optimizer.apart_in`` counts them.
-        Each OPTION that it counts counts once for each of them where the model says so, and
-        at least where one of the two takes part and the other does not: made least, it is
-        just that."""
+        has them apart from one of the PERSONs it names, as ``apart_of`` gives it."""
+        return [
+            apart
+            for want in self.file.wants
+            if want.together is not None
+            for number, person in enumerate(self.file.persons)
+            if person.id in want.likes
+            for apart in (self.apart_of(want, number),)
+            if not isinstance(apart, int)  # it counts no OPTION
+        ]
+
+    def apart_of(self, want: Want, number: int) -> cp_model.LinearExprT:
+        """How many times a plan of the model has the PERSON at this position, who likes this
+        WANT to be together, apart from one of the PERSONs it names, as
+        ``optimizer.apart_in`` counts them. Each OPTION that it counts counts once for each
+        of them where the model says so, and at least where one of the two takes part and the
+        other does not: made least, or bounded from above, it is just that."""
+        if (want.id, number) in self.split:
+            return self.split[want.id, number]
         model, file, takes = self.model, self.file, self.takes
+        together = want.together
+        if together is None:
+            raise AssertionError("a WANT to be together without what it asks")
         positions = {person.id: number for number, person in enumerate(file.persons)}
-        found: list[cp_model.LinearExprT] = []
-        for want in file.wants:
-            together = want.together
-            if together is None or not want.likes:
+        others = [positions[other] for other in together.others(file.persons[number].id)]
+        split: list[cp_model.IntVar] = []
+        for index, option in enumerate(file.options):
+            if not optimizer.together_counts(file, together, option.id):
                 continue
-            counted = [
-                index
-                for index, option in enumerate(file.options)
-                if optimizer.together_counts(file, together, option.id)
-            ]
-            for number, person in enumerate(file.persons):
-                if person.id not in want.likes:
-                    continue
-                others = [positions[other] for other in together.others(person.id)]
-                split: list[cp_model.IntVar] = []
-                for index in counted:
-                    mine = takes[number][index]
-                    for other in others:
-                        apart = model.new_bool_var(f"{number} apart from {other} in {index}")
-                        theirs = takes[other][index]
-                        model.add(apart >= mine - theirs)
-                        model.add(apart >= theirs - mine)
-                        split.append(apart)
-                if split:
-                    found.append(sum(split))
+            mine = takes[number][index]
+            for other in others:
+                apart = model.new_bool_var(f"{number} apart from {other} in {index}")
+                theirs = takes[other][index]
+                model.add(apart >= mine - theirs)
+                model.add(apart >= theirs - mine)
+                split.append(apart)
+        found: cp_model.LinearExprT = sum(split)
+        self.split[want.id, number] = found
         return found
+
+    def least_apart(self, want: Want, number: int) -> _Choice | None:
+        """A choice of the model that has the PERSON at this position, who likes this WANT to
+        be together, apart from the PERSONs it names as few times as can be, as ``apart_of``
+        counts them, or None where the model has no answer."""
+        if self._least(self.apart_of(want, number)) is None:
+            return None
+        if self.answered is None:
+            raise AssertionError("a question with an answer left none")
+        return self.read(self.answered, cp_model.OPTIMAL)
 
     def _start_early(self) -> None:
         """Fix when each OPTION whose start the plan sets starts, in the FILE's order: as

@@ -246,7 +246,7 @@ function holdsOf(want, name, place, called) {
     }
     if (want.likes.length) {
       const [whom] = withOf(want.likes);
-      asks.push(`${people(want.likes)} would rather be together with ${whom} in ${scope}, apart in as few of them as can be. It weighs nothing against other WANTs, and only breaks ties.`);
+      asks.push(`${people(want.likes)} would rather be together with ${whom} in ${scope}, apart in as few of them as can be. Being apart where no plan that works can keep them together costs nothing.`);
     }
     if (want.must_nots.length) asks.push(`${people(want.must_nots)} must take part in no OPTION${satisfying} with ${apartFrom(want.must_nots)}.`);
     if (!asks.length) return `To be together with ${people(named)} in ${scope}: ${free}`;

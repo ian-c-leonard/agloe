@@ -368,8 +368,11 @@ def _optimize(file: File, name: str, as_json: bool, plans: int, jobs: int = 1) -
 
     Returns how the command ends.
     """
-    the_trip = file.without_variants()
     try:
+        # Each WANT to be together that somebody likes says how few times a plan of the TRIP
+        # can have them apart, for the ranking, each VARIANT and the report alike.
+        file = compiler.apart_least(file)
+        the_trip = file.without_variants()
         ranked = compiler.rank(the_trip, plans)
         # A PIN only adds a LOCK: where no plan of the TRIP works, none of a VARIANT does.
         beside = () if ranked is None else compiler.side_by_side(file)
