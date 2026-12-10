@@ -248,10 +248,15 @@ def test_every_example_is_sent_as_a_trip_that_a_page_can_draw(path: Path) -> Non
                         "budget": part.budget,
                         "by": part.by,
                         "outside_budgets": part.outside,
+                        # When it is due, in the words of a report: see the test of that.
+                        "due": given["due"],
                     }
-                    for part in fact.paid
+                    for part, given in zip(fact.paid, booking["paid"], strict=True)
                 ]
             )
+            for part, given in zip(fact.paid or (), booking["paid"] or (), strict=True):
+                # A payment says when it is due where it is still to pay, and only there.
+                assert isinstance(given["due"], str) == part.still_to_pay
         assert [(offer["id"], offer["places"]) for offer in rights["offers"]] == [
             (fact.id, fact.places) for fact in offers
         ]
@@ -748,6 +753,7 @@ def test_the_rights_to_each_option_are_sent_as_far_as_the_file_says() -> None:
                         "budget": "trip-money",
                         "by": "alex",
                         "outside_budgets": False,
+                        "due": None,
                     }
                 ],
                 # Its terms for cancelling and for changing: it states none.
@@ -820,12 +826,20 @@ def test_the_budgets_of_the_file_are_sent_with_their_caps() -> None:
             "budget": None,
             "by": "alex",
             "outside_budgets": False,
+            "due": None,
         }
     ]
     # One that came from none of the BUDGETs, with no amount.
     (skydeck, *_) = drawn(EXAMPLES / "a-ticket" / "paid-from-elsewhere.json")["rights"]
     assert skydeck["bookings"][0]["paid"] == [
-        {"amount": None, "currency": None, "budget": None, "by": "alex", "outside_budgets": True}
+        {
+            "amount": None,
+            "currency": None,
+            "budget": None,
+            "by": "alex",
+            "outside_budgets": True,
+            "due": None,
+        }
     ]
 
 
@@ -2497,6 +2511,7 @@ PAID: dict[str, Any] = {
     "budget": "pot",
     "by": "alex",
     "outside_budgets": False,
+    "due": None,
 }
 
 
@@ -2562,6 +2577,9 @@ def test_a_trip_with_a_budget_and_a_payment_is_a_trip() -> None:
     _paid(budget=None, outside_budgets=True)(sent)
     assert holds(sent)
     _paid(budget=None, outside_budgets=True, amount=None, currency=None)(sent)
+    assert holds(sent)
+    # A payment still to pay, with when it is due in the words of a report.
+    _paid(due="at 11:30 pm on Friday 14 May 2027 (when Night at the hotel starts)")(sent)
     assert holds(sent)
 
 
@@ -3316,6 +3334,7 @@ BROKEN: dict[str, Callable[[Trip], None]] = {
     "a payment that is no amount": _paid(amount="-1"),
     "a payment from a budget the trip does not have": _paid(budget="purse"),
     "a payment by a person the trip does not have": _paid(by="jo"),
+    "a payment due at a time that is not words": _paid(due=1810333800),
     "a payment from a budget and from none of them": _paid(outside_budgets=True),
     "a payment from a budget with no amount": _paid(amount=None, currency=None),
     "a payment from none of the budgets with no currency": _paid(

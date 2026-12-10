@@ -451,7 +451,7 @@ def _said_of_the_answer(
                 "paid": [
                     {
                         "booking": fact.id,
-                        **_payment_as_json(part),
+                        **_payment_as_json(file, part),
                     }
                     for fact in file.facts
                     if isinstance(fact, Booking)
@@ -502,7 +502,7 @@ def _said_of_the_answer(
         out["payments"] = [
             {
                 "booking": fact.id,
-                **_payment_as_json(part),
+                **_payment_as_json(file, part),
             }
             for fact in file.facts
             if isinstance(fact, Booking) and fact.id in report.conflict
@@ -609,12 +609,14 @@ def _cap_as_json(file: File, row: CapRow) -> dict[str, object]:
     """One cap with the amounts of its sum, each as text in the cap's currency."""
     cap = next(each for each in file.caps.values() if each.id == row.cap)
     places = -int(cap.limit.amount.as_tuple().exponent)
+    owed = _still_to_pay(file, cap)
     return {
         "cap": cap.id,
         "budget": cap.budget,
         "currency": cap.limit.currency,
         "limit": str(cap.limit.amount),
-        "paid": amount(row.paid, places),
+        "paid": amount(row.paid - owed, places),
+        "to_pay": amount(owed, places),
         "might_be_paid": [
             {"booking": booking, "amount": None if units is None else amount(units, places)}
             for booking, units in row.might
@@ -633,6 +635,21 @@ def _cap_as_json(file: File, row: CapRow) -> dict[str, object]:
             else {}
         ),
     }
+
+
+def _still_to_pay(file: File, cap: Cap) -> int:
+    """What the BOOKINGs charge to a cap for sure that is still to pay, in ten-thousandths. It is
+    charged all the same: a cap's row gives it apart from what is paid."""
+    return sum(
+        part.money.units
+        for fact in file.facts
+        if isinstance(fact, Booking)
+        for part in fact.paid or ()
+        if part.still_to_pay
+        and part.budget == cap.budget
+        and part.money is not None
+        and part.money.currency == cap.limit.currency
+    )
 
 
 def share_amount(units: Fraction, places: int) -> str:
@@ -671,7 +688,8 @@ def _turns_on_who_pays(report: Report) -> bool:
 
 @dataclass
 class _Sums:
-    """The money of one currency: what BOOKINGs state they paid, and what the plan shown buys.
+    """The money of one currency: what BOOKINGs state they paid, what they state is still to
+    pay, with the ids of those BOOKINGs, and what the plan shown buys.
 
     ``if_needed`` holds the prices of the places it buys only if an OPTION turns out to need
     a right, or an OBJECT turns out to be there: those that ``bought_if_needed`` counts, so
@@ -680,6 +698,8 @@ class _Sums:
     """
 
     paid: list[Decimal] = field(default_factory=list[Decimal])
+    to_pay: list[Decimal] = field(default_factory=list[Decimal])
+    owed: dict[str, None] = field(default_factory=dict[str, None])
     to_buy: list[Decimal] = field(default_factory=list[Decimal])
     if_needed: list[Decimal] = field(default_factory=list[Decimal])
     offers: dict[str, None] = field(default_factory=dict[str, None])
@@ -701,8 +721,14 @@ def _money(file: File, report: Report) -> dict[str, _Sums] | None:
         if isinstance(fact, Booking) and fact.paid is not None:
             stated = True
             for part in fact.paid:
-                if part.money is not None and part.money.amount:
-                    money.setdefault(part.money.currency, _Sums()).paid.append(part.money.amount)
+                if part.money is None or not part.money.amount:
+                    continue
+                sums = money.setdefault(part.money.currency, _Sums())
+                if part.still_to_pay:
+                    sums.to_pay.append(part.money.amount)
+                    sums.owed[fact.id] = None
+                else:
+                    sums.paid.append(part.money.amount)
     bought = one_each(
         cover
         for cover in report.rights
@@ -1114,15 +1140,24 @@ def _money_as_json(price: Money | None) -> dict[str, str] | None:
     return None if price is None else {"amount": str(price.amount), "currency": price.currency}
 
 
-def _payment_as_json(part: Payment) -> dict[str, object]:
+def _payment_as_json(file: File, part: Payment) -> dict[str, object]:
     """One payment of a BOOKING: its amount and currency, null where the FILE does not state
-    them, the BUDGET and the PERSON who paid, null where it names none, and whether the money
-    came from none of the FILE's BUDGETs."""
+    them, the BUDGET and the PERSON who paid, null where it names none, whether the money
+    came from none of the FILE's BUDGETs, and when it is due, null where it is paid already:
+    the time ``at`` which it is, null where nobody knows it yet, and how the FILE ``stated``
+    it where it counts from another moment."""
+    due: dict[str, object] | None = None
+    if part.still_to_pay:
+        due = {
+            "at": None if part.due is None else written(part.due, file.zone),
+            **({} if part.due_counted is None else {"stated": _counted_as_json(part.due_counted)}),
+        }
     return {
         **(_money_as_json(part.money) or {"amount": None, "currency": None}),
         "budget": part.budget,
         "by": part.by,
         "outside_budgets": part.outside,
+        "due": due,
     }
 
 
@@ -3404,7 +3439,7 @@ def _feasible(
     if money is not None:
         people, pots = _names(file.persons, "and"), _names(file.budgets)
         receipts = [
-            f"  {fact.id}: {_payments(fact.paid, people, pots)}"
+            f"  {fact.id}: {_payments(file, clock, fact, people, pots)}"
             for fact in file.facts
             if isinstance(fact, Booking) and fact.paid is not None
         ]
@@ -3427,6 +3462,14 @@ def _person_cap_in_words(file: File, row: PersonCapRow) -> str:
     cap = next(each for each in file.person_caps.values() if each.id == row.cap)
     places = -int(cap.limit.amount.as_tuple().exponent)
     paid = f"{share_amount(row.paid, places)} paid" if row.paid else "nothing paid"
+    # A share of what is still to pay counts all the same.
+    if row.paid and any(
+        part.still_to_pay and part.money is not None and part.money.currency == cap.limit.currency
+        for fact in file.facts
+        if isinstance(fact, Booking)
+        for part in fact.paid or ()
+    ):
+        paid += " or still to pay"
     if row.unsplit:
         paid += f", counting all of {_listed(list(row.unsplit))}, as nobody has said how"
         paid += " it splits" if len(row.unsplit) == 1 else " they split"
@@ -3474,6 +3517,7 @@ def money_totals(file: File, report: Report) -> list[dict[str, str]]:
         {
             "currency": currency,
             "paid": _added(sums.paid),
+            "to_pay": _added(sums.to_pay),
             "to_buy": _added(sums.to_buy),
             "to_buy_at_most_if_needed": _added(sums.if_needed),
         }
@@ -3486,6 +3530,8 @@ def _money_in_words(money: dict[str, _Sums]) -> list[str]:
     lines: list[str] = []
     for currency, sums in money.items():
         parts = [f"{_added(sums.paid)} paid"] if sums.paid else []
+        if sums.to_pay:
+            parts.append(f"{_added(sums.to_pay)} still to pay ({_listed(list(sums.owed))})")
         if sums.to_buy:
             parts.append(f"{_added(sums.to_buy)} still to buy ({_listed(list(sums.offers))})")
         if sums.if_needed:
@@ -4489,7 +4535,7 @@ def _record(file: File, clock: Clock, record: str) -> str:
             return f"{covers}; it states no payment"
         people, pots = _names(file.persons, "and"), _names(file.budgets)
         payment = "its payment" if len(found.paid) == 1 else "its payments"
-        return f"{covers}; {payment}: {_payments(found.paid, people, pots)}"
+        return f"{covers}; {payment}: {_payments(file, clock, found, people, pots)}"
     if isinstance(found, Offer):
         each = " each" if found.places > 1 else ""
         price = "; nobody knows the price" if found.price is None else f", for {found.price}{each}"
@@ -4653,7 +4699,10 @@ def _cap_in_words(file: File, row: CapRow, rights: Sequence[Cover] = ()) -> str:
     """
     cap = next(each for each in file.caps.values() if each.id == row.cap)
     places = -int(cap.limit.amount.as_tuple().exponent)
-    parts = [f"{amount(row.paid, places)} paid"]
+    owed = _still_to_pay(file, cap)
+    parts = [f"{amount(row.paid - owed, places)} paid"]
+    if owed:
+        parts.append(f"{amount(owed, places)} still to pay")
     known = [(booking, units) for booking, units in row.might if units is not None]
     if known:
         most = amount(sum(units for _, units in known), places)
@@ -4764,26 +4813,46 @@ def _plan_in_words(file: File, plan: Plan, settled: bool = True) -> list[str]:
     return lines
 
 
-def _payments(paid: Sequence[Payment], people: dict[str, str], pots: dict[str, str]) -> str:
+def _payments(
+    file: File, clock: Clock, booking: Booking, people: dict[str, str], pots: dict[str, str]
+) -> str:
     """What a BOOKING paid, in words: each of its payments, as ``_paid`` gives it.
 
     A semicolon keeps the payments apart, since commas keep the parts of each apart.
     """
-    return "; ".join(_paid(part, people, pots) for part in paid)
+    return "; ".join(
+        _paid(part, people, pots, payment_due(file, clock, booking, part))
+        for part in booking.paid or ()
+    )
 
 
-def _paid(paid: Payment, people: dict[str, str], pots: dict[str, str]) -> str:
+def payment_due(file: File, clock: Clock, booking: Booking, paid: Payment) -> str | None:
+    """When a payment of a BOOKING that is still to pay is due, in words, or None where it is
+    paid already: at its time, with how the FILE counts it where it does, or that nobody
+    knows the time yet."""
+    if not paid.still_to_pay:
+        return None
+    when = as_stated(file, clock.of(booking.id), paid.due, paid.due_counted, booking)
+    return when if paid.due is None else f"at {when}"
+
+
+def _paid(
+    paid: Payment, people: dict[str, str], pots: dict[str, str], due: str | None = None
+) -> str:
     """What a BOOKING paid, in words: the amount, then who paid and the BUDGET, where stated.
 
     ``people`` and ``pots`` are the names to show for the PERSONs and the BUDGETs. Commas
-    keep the parts apart, and a name that holds a comma is shown in quotes.
+    keep the parts apart, and a name that holds a comma is shown in quotes. ``due`` is when a
+    payment that is still to pay is due, in words: it is still to pay, by whom it names.
     """
     if paid.money is None:
         parts = ["an amount that the FILE does not state"]
     else:
         parts = [str(paid.money) if paid.money.amount else "nothing"]
+    if due is not None:
+        parts.append(f"still to pay {due}")
     if paid.by is not None:
-        parts.append(f"paid by {people[paid.by]}")
+        parts.append(f"{'paid ' if due is None else ''}by {people[paid.by]}")
     if paid.budget is not None:
         parts.append(f"from {pots[paid.budget]}")
     if paid.outside:

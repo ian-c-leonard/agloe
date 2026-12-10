@@ -91,7 +91,8 @@
         "currency": "USD",
         "budget": null,
         "by": "alex",
-        "outside_budgets": false
+        "outside_budgets": false,
+        "due": null
       },
       {
         "booking": "sam-skydeck-ticket",
@@ -99,7 +100,8 @@
         "currency": "USD",
         "budget": null,
         "by": "sam",
-        "outside_budgets": false
+        "outside_budgets": false,
+        "due": null
       }
     ],
     "not_stated": [],
@@ -107,6 +109,7 @@
       {
         "currency": "USD",
         "paid": "64.00",
+        "to_pay": "0",
         "to_buy": "0",
         "to_buy_at_most_if_needed": "0"
       }

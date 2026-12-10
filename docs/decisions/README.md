@@ -55,3 +55,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0049](0049-a-preference-about-an-amount-can-be-for-each-day.md) | A preference about an amount can be for each day | Accepted |
 | [0050](0050-a-purchase-says-whose-cost-it-is.md) | A purchase says whose cost it is | Accepted |
 | [0051](0051-people-can-want-to-do-things-together.md) | People can want to do things together | Accepted |
+| [0052](0052-a-payment-can-be-still-to-pay.md) | A payment can be still to pay | Accepted |

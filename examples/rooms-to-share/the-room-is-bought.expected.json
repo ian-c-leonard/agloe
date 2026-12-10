@@ -36,7 +36,8 @@
         "currency": "USD",
         "budget": "alex-card",
         "by": null,
-        "outside_budgets": false
+        "outside_budgets": false,
+        "due": null
       },
       {
         "booking": "the-room",
@@ -44,7 +45,8 @@
         "currency": "USD",
         "budget": "sam-card",
         "by": null,
-        "outside_budgets": false
+        "outside_budgets": false,
+        "due": null
       }
     ],
     "not_stated": [],
@@ -52,6 +54,7 @@
       {
         "currency": "USD",
         "paid": "200.00",
+        "to_pay": "0",
         "to_buy": "0",
         "to_buy_at_most_if_needed": "0"
       }
@@ -64,6 +67,7 @@
       "currency": "USD",
       "limit": "150.00",
       "paid": "150.00",
+      "to_pay": "0.00",
       "might_be_paid": [],
       "asked": [],
       "to_buy": "0.00",
@@ -76,6 +80,7 @@
       "currency": "USD",
       "limit": "150.00",
       "paid": "50.00",
+      "to_pay": "0.00",
       "might_be_paid": [],
       "asked": [],
       "to_buy": "0.00",

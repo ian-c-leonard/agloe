@@ -76,6 +76,7 @@ class Payment1(TypedDict):
     budget: NotRequired[Id]
     outside_budgets: NotRequired[Literal[True]]
     by: NotRequired[Id]
+    due: NotRequired[Time | CountedTime]
 
 
 class Payment2(TypedDict):
@@ -84,6 +85,7 @@ class Payment2(TypedDict):
     budget: NotRequired[Id]
     outside_budgets: Literal[True]
     by: NotRequired[Id]
+    due: NotRequired[Time | CountedTime]
 
 
 type Payment = Payment1 | Payment2

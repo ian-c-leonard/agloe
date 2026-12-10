@@ -259,7 +259,7 @@
     },
     "payment": {
       "title": "Payment",
-      "description": "One payment of a BOOKING: its whole price, or one of the parts that add up to it. It can name the BUDGET the money came from and the PERSON who paid. Or it can say that the money came from none of the FILE's BUDGETs: then no cap counts it, and it can leave out its amount and currency. Without either, nobody knows which BUDGET it came from, so it might count against any cap in its currency.",
+      "description": "One payment of a BOOKING: its whole price, or one of the parts that add up to it, paid already or still to pay. It can name the BUDGET the money came from and the PERSON who paid. Or it can say that the money came from none of the FILE's BUDGETs: then no cap counts it, and it can leave out its amount and currency. Without either, nobody knows which BUDGET it came from, so it might count against any cap in its currency.",
       "type": "object",
       "additionalProperties": false,
       "dependentRequired": { "amount": ["currency"], "currency": ["amount"] },
@@ -273,7 +273,11 @@
           "description": "Stated as true: the money came from none of the BUDGETs of the FILE, such as money of a PERSON's own for a ticket bought long before the TRIP.",
           "const": true
         },
-        "by": { "$ref": "#/$defs/id" }
+        "by": { "$ref": "#/$defs/id" },
+        "due": {
+          "description": "When the payment is due: it is still to pay, and is paid at this time, such as a room paid for at the hotel when the stay starts. A time, or a length of time before or after the start or the end of an OPTION. It counts as every payment does. Left out: it is paid already.",
+          "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }]
+        }
       }
     },
     "budget": {
@@ -1403,7 +1407,7 @@
               "$ref": "#/$defs/time"
             },
             "paid": {
-              "description": "What the BOOKING paid: its whole price, with nothing left to pay. The payments that add up to it: one, or several, such as one from each of two BUDGETs.",
+              "description": "What the BOOKING costs: its whole price, paid already or still to pay. The payments that add up to it: one, or several, such as one from each of two BUDGETs, or a deposit paid already and the rest still to pay at the hotel.",
               "type": "array",
               "minItems": 1,
               "items": { "$ref": "#/$defs/payment" }

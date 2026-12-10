@@ -154,6 +154,7 @@ def test_two_bookings_that_nobody_uses_can_pass_a_cap_together() -> None:
             "budget": "trip-money",
             "by": None,
             "outside_budgets": False,
+            "due": None,
         },
         {
             "booking": "second",
@@ -162,6 +163,7 @@ def test_two_bookings_that_nobody_uses_can_pass_a_cap_together() -> None:
             "budget": "trip-money",
             "by": None,
             "outside_budgets": False,
+            "due": None,
         },
     ]
     assert in_words(file)[3:6] == [
@@ -590,6 +592,7 @@ def test_a_receipt_that_no_set_asks_about_is_still_in_the_sum() -> None:
                     "currency": "USD",
                     "limit": "10",
                     "paid": "0",
+                    "to_pay": "0",
                     "might_be_paid": [
                         {"booking": "unstated", "amount": None},
                         {"booking": "loose", "amount": "3"},

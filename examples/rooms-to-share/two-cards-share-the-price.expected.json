@@ -71,6 +71,7 @@
       {
         "currency": "USD",
         "paid": "0",
+        "to_pay": "0",
         "to_buy": "200.00",
         "to_buy_at_most_if_needed": "0"
       }
@@ -83,6 +84,7 @@
       "currency": "USD",
       "limit": "150.00",
       "paid": "0.00",
+      "to_pay": "0.00",
       "might_be_paid": [],
       "asked": [],
       "to_buy": "150.00",
@@ -95,6 +97,7 @@
       "currency": "USD",
       "limit": "150.00",
       "paid": "0.00",
+      "to_pay": "0.00",
       "might_be_paid": [],
       "asked": [],
       "to_buy": "50.00",

@@ -25,7 +25,8 @@
       "currency": "USD",
       "budget": "trip-money",
       "by": null,
-      "outside_budgets": false
+      "outside_budgets": false,
+      "due": null
     }
   ],
   "not_stated": [],

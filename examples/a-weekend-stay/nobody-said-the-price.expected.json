@@ -40,6 +40,7 @@
           "currency": "USD",
           "limit": "300.00",
           "paid": "0.00",
+          "to_pay": "0.00",
           "might_be_paid": [],
           "asked": [],
           "to_buy": "0.00",
