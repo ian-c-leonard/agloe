@@ -178,20 +178,29 @@ def test_every_booking_counts() -> None:
     assert plan[2] == (Besides(0, ("tour-booking",)),)
     assert delivered(unknown, *plan)["sam"]["cheap"] == 0
     assert compiler.rank(unknown) == rank(unknown)
-    # A payment from none of the FILE's BUDGETs counts like any other where it states its
-    # amount. Where it states none, nobody knows what it paid.
+    # A payment from none of the FILE's BUDGETs counts for nothing, as it counts toward no
+    # cap, whether it states its amount or not: the plan spends nothing, and delivers all of
+    # the WANT.
     own = booking("tour", "sam", paid="12.00 USD", budget=OUTSIDE)
     paid_own = a_tour(own, *rides, satisfies("tour", "tour-it"), wants=wants)
-    assert plans_that_work(paid_own)[0][2] == (12 * DOLLAR,)
+    assert plans_that_work(paid_own)[0][2] == (0,)
     hidden = booking("tour", "sam", budget=OUTSIDE)
     hidden_own = a_tour(hidden, satisfies("tour", "tour-it"), wants=wants)
-    assert plans_that_work(hidden_own)[0][2] == (Besides(0, ("tour-booking",)),)
+    (plan,) = plans_that_work(hidden_own)
+    assert plan[2] == (0,)
+    assert delivered(hidden_own, *plan)["sam"]["cheap"] == 10
     assert compiler.rank(hidden_own) == rank(hidden_own)
+    # Where one part of a BOOKING came from none of the FILE's BUDGETs and the other from a
+    # BUDGET, only the second counts.
+    split = booking("tour", "sam", payments=[("5.00 USD", OUTSIDE), ("7.00 USD", None)])
+    paid_split = a_tour(split, *rides, satisfies("tour", "tour-it"), wants=wants)
+    assert plans_that_work(paid_split)[0][2] == (7 * DOLLAR,)
+    assert compiler.rank(paid_split) == rank(paid_split)
 
 
 def a_seat_and_a_museum(*facts: Document, wants: Sequence[Document]) -> File:
     """Sam has to take a tour, with a seat from the operator at 30 dollars, listed first, or
-    from a reseller at 20. Sam booked a museum earlier, paid from none of the FILE's BUDGETs."""
+    from a reseller at 20. Sam booked a museum earlier."""
     options = [stays("tour", "dock"), stays("museum", "dock")]
     stated = [
         *(starts_at(option, hour) for option, hour in (("tour", 10), ("museum", 13))),
@@ -210,8 +219,8 @@ def a_seat_and_a_museum(*facts: Document, wants: Sequence[Document]) -> File:
 def test_plans_compare_by_what_they_spend_besides_what_nobody_knows_a_booking_paid() -> None:
     """Every plan spends what a BOOKING paid, so where nobody knows what it paid, plans are
     compared by what else they spend: the same amount in both cancels, whatever it is."""
-    hidden = booking("museum", "sam", budget=OUTSIDE)
-    stated = booking("museum", "sam", paid="12.00 USD", budget=OUTSIDE)
+    hidden = booking("museum", "sam")
+    stated = booking("museum", "sam", paid="12.00 USD")
     for wants in ([cheaper("cheap", "sam")], [spends_less("cheap", "25.00", "45.00", "sam")]):
         known = rank(a_seat_and_a_museum(stated, wants=wants))
         assert known is not None
@@ -621,8 +630,9 @@ def test_both_optimizers_rank_plans_by_what_they_spend_alike() -> None:
     assert priced > 10
     assert rated > 5
     assert converted > 30
-    # Some spend an amount besides what a BOOKING paid that nobody knows.
-    assert besides > 10
+    # Some spend an amount besides what a BOOKING paid that nobody knows: one that states no
+    # payment, since a payment from none of the FILE's BUDGETs counts for nothing.
+    assert besides > 4
 
 
 def test_both_checkers_keep_to_the_most_a_plan_spends_alike() -> None:
@@ -800,14 +810,14 @@ def test_what_a_booking_paid_could_raise_the_best_score() -> None:
     words = optimizer_report.as_text(file, found)
     assert ", if tour-booking paid nothing\n" in words
     assert "what tour-booking paid. The best SCORE could rise by up to" in words
-    # A payment that states no amount: only what nobody knows is supposed to be nothing.
+    # A payment from none of the FILE's BUDGETs counts for nothing, with no amount stated
+    # too, so nothing is left that could raise the best SCORE.
     hidden = booking("tour", "sam", budget=OUTSIDE)
     own = a_tour(hidden, satisfies("tour", "tour-it"), wants=wants)
     found = rank(own)
     assert found is not None
     assert compiler.rank(own) == found
-    words = optimizer_report.as_text(own, found)
-    assert ", if each payment of tour-booking whose amount nobody knows was nothing\n" in words
+    assert found.unknowns == ()
     # A WANT to spend less with no amounts weighs nothing, so no price could raise it.
     plain = cheaper("cheap", "sam")
     without = a_tour(booking("tour", "sam"), satisfies("tour", "tour-it"), wants=[wants[0], plain])

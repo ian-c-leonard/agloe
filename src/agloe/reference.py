@@ -2291,13 +2291,15 @@ def in_scope(world: World, spends: Spends, options: Iterable[str]) -> bool:
 
 def payments(spends: Spends, booking: Booking) -> int | None:
     """What a BOOKING paid counts for in the scope of a WANT to spend less, in its own unit:
-    each payment in its currency, or in another at the rate that a FACT states. None: it
-    states no payment, a payment with no amount, or one in a currency into which no FACT
-    states a rate."""
+    each payment in its currency, or in another at the rate that a FACT states. A payment from
+    none of the FILE's BUDGETs counts for nothing, as it counts toward no cap. None: it states
+    no payment, or one that counts in a currency into which no FACT states a rate."""
     if booking.paid is None:
         return None
     total = 0
     for part in booking.paid:
+        if part.outside:
+            continue
         worth = None if part.money is None else spends.worth(part.money)
         if worth is None:
             return None

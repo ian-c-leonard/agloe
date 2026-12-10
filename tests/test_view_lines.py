@@ -159,7 +159,12 @@ def test_the_lines_are_the_report_and_each_is_tied_to_what_it_is_about() -> None
         trip = cast("dict[str, Any]", each["trip"])
         # Each record that the report names has a line that starts with its id. A report can
         # say more of a record further down, such as what a BOOKING paid: that line is its too.
-        ids = [*said.get("relies_on", []), *said.get("conflict", [])]
+        # It says what every BOOKING that states a payment paid, whether the plan relies on it
+        # or not, with one line for one that paid in parts.
+        money = cast("dict[str, Any]", said.get("money") or {})
+        paid = [each["booking"] for each in money.get("paid", [])]
+        paid = [id for at, id in enumerate(paid) if at == 0 or id != paid[at - 1]]
+        ids = [*said.get("relies_on", []), *said.get("conflict", []), *paid]
         records = [line["record"] for line in found if line["record"] is not None]
         assert set(records) == set(ids), name
         assert len(records) >= len(ids), name
