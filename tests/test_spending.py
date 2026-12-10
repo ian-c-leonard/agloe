@@ -1,6 +1,7 @@
 """WANTs to spend less: what a plan spends, what that delivers, and how plans are ranked by it."""
 
 import json
+import pickle
 from collections.abc import Sequence
 from fractions import Fraction
 from random import Random
@@ -21,7 +22,7 @@ from agloe.optimizer import (
     ranked_plans,
     spending,
 )
-from agloe.reference import spent, worst_case
+from agloe.reference import Besides, spent, worst_case
 from tests.stories import (
     OUTSIDE,
     Document,
@@ -169,19 +170,92 @@ def test_every_booking_counts() -> None:
     (plan,) = plans_that_work(file)
     # The BOOKING gives Sam the right: only it counts.
     assert plan[2] == (12 * DOLLAR,)
-    # A BOOKING that states no payment: nobody knows what is spent.
+    # A BOOKING that states no payment: nobody knows what it paid, and the plan spends
+    # nothing besides it. Nobody knows what it spends in all, so it delivers nothing.
     unknown = a_tour(booking("tour", "sam"), satisfies("tour", "tour-it"), wants=wants)
-    assert plans_that_work(unknown)[0][2] == (None,)
+    (plan,) = plans_that_work(unknown)
+    assert plan[2] == (Besides(0, ("tour-booking",)),)
+    assert delivered(unknown, *plan)["sam"]["cheap"] == 0
     assert compiler.rank(unknown) == rank(unknown)
     # A payment from none of the FILE's BUDGETs counts like any other where it states its
-    # amount. Where it states none, nobody knows what is spent.
+    # amount. Where it states none, nobody knows what it paid.
     own = booking("tour", "sam", paid="12.00 USD", budget=OUTSIDE)
     paid_own = a_tour(own, *rides, satisfies("tour", "tour-it"), wants=wants)
     assert plans_that_work(paid_own)[0][2] == (12 * DOLLAR,)
     hidden = booking("tour", "sam", budget=OUTSIDE)
     hidden_own = a_tour(hidden, satisfies("tour", "tour-it"), wants=wants)
-    assert plans_that_work(hidden_own)[0][2] == (None,)
+    assert plans_that_work(hidden_own)[0][2] == (Besides(0, ("tour-booking",)),)
     assert compiler.rank(hidden_own) == rank(hidden_own)
+
+
+def a_seat_and_a_museum(*facts: Document, wants: Sequence[Document]) -> File:
+    """Sam has to take a tour, with a seat from the operator at 30 dollars, listed first, or
+    from a reseller at 20. Sam booked a museum earlier, paid from none of the FILE's BUDGETs."""
+    options = [stays("tour", "dock"), stays("museum", "dock")]
+    stated = [
+        *(starts_at(option, hour) for option, hour in (("tour", 10), ("museum", 13))),
+        *(lasts(option, "PT1H") for option in ("tour", "museum")),
+        *(needs_right(option) for option in ("tour", "museum")),
+        offer("tour", 1, id="operator", price="30.00 USD"),
+        offer("tour", 1, id="reseller", price="20.00 USD"),
+        satisfies("tour", "tour-it"),
+        *facts,
+    ]
+    return trip(
+        ["sam"], ["dock"], options, stated, [], wants=[must("tour-it", "sam"), *wants], rights=True
+    )
+
+
+def test_plans_compare_by_what_they_spend_besides_what_nobody_knows_a_booking_paid() -> None:
+    """Every plan spends what a BOOKING paid, so where nobody knows what it paid, plans are
+    compared by what else they spend: the same amount in both cancels, whatever it is."""
+    hidden = booking("museum", "sam", budget=OUTSIDE)
+    stated = booking("museum", "sam", paid="12.00 USD", budget=OUTSIDE)
+    for wants in ([cheaper("cheap", "sam")], [spends_less("cheap", "25.00", "45.00", "sam")]):
+        known = rank(a_seat_and_a_museum(stated, wants=wants))
+        assert known is not None
+        assert known.spent == (32 * DOLLAR,)
+        file = a_seat_and_a_museum(hidden, wants=wants)
+        found = rank(file)
+        assert found is not None
+        # It buys the reseller's seat, as where the museum's price is stated.
+        assert found.spent == (Besides(20 * DOLLAR, ("museum-booking",)),)
+        assert found.report.itinerary == known.report.itinerary
+        assert compiler.rank(file) == found
+    # Nobody knows what the plan spends in all, so it delivers nothing of a WANT that names
+    # amounts, and the report says that finding out what the museum cost could raise it.
+    assert delivered(file, *found.plan)["sam"]["cheap"] == 0
+    assert any(isinstance(each, UnknownPrice) for each in found.unknowns)
+    text = optimizer_report.as_text(file, found, None, ())
+    assert "  cheap: 20.00 USD, besides what museum-booking paid, which nobody knows" in text
+    shape = cast("dict[str, Any]", optimizer_report.as_json(file, found, None, ()))
+    assert shape["first"]["spends"] == [
+        {
+            "want": "cheap",
+            "amount": {"amount": "20.00", "currency": "USD"},
+            "besides": ["museum-booking"],
+        }
+    ]
+    # A seat whose price nobody knows is in one plan and not in the other: nobody knows which
+    # spends less, and an amount comes before what nobody knows.
+    unpriced = a_seat_and_a_museum(hidden, offer("tour", 1, id="friend", price=None), wants=wants)
+    assert {plan[2] for plan in plans_that_work(unpriced)} == {
+        (Besides(20 * DOLLAR, ("museum-booking",)),)
+    }
+
+
+def test_an_amount_besides_what_nobody_knows_is_the_same_only_as_such_an_amount() -> None:
+    """It is less or more than another amount as the amount alone, and the same only as an
+    amount besides what the same BOOKINGs paid."""
+    some = Besides(20, ("museum-booking",))
+    assert some < 21 and some > 19 and some <= 20
+    assert some != 20
+    assert [20].count(some) == 0  # 20 is not the same as it either
+    assert some == Besides(20, ("museum-booking",))
+    assert some != Besides(20, ("hotel-booking",))
+    assert len({some, Besides(20, ("museum-booking",)), 20}) == 2
+    assert pickle.loads(pickle.dumps(some)) == some
+    assert some - 1 == 19 and type(some - 1) is int
 
 
 def test_a_want_that_names_another_counts_only_what_is_bought_for_it() -> None:
@@ -451,7 +525,7 @@ def test_both_optimizers_rank_plans_by_what_they_spend_alike() -> None:
     What the plan shown first spends is what its ITINERARY spends, with that as the most.
     """
     rng = Random(20261205)
-    ranked = differ = without = priced = rated = converted = 0
+    ranked = differ = without = priced = rated = converted = besides = 0
     for _ in range(120):
         file = a_trip_with_prices(rng)
         try:
@@ -474,6 +548,7 @@ def test_both_optimizers_rank_plans_by_what_they_spend_alike() -> None:
             *(each.plan for each in found.next),
         ]
         differ += len({(who, keeps) for who, keeps, *_ in plans}) < len(plans)
+        besides += any(isinstance(each, Besides) for plan in plans for each in plan[2])
         limited = spending(keeping(file, found.keeps), found.spent)
         itinerary = found.report.itinerary
         assert spent(limited, worst_case(limited), itinerary) == found.spent
@@ -485,6 +560,8 @@ def test_both_optimizers_rank_plans_by_what_they_spend_alike() -> None:
     assert priced > 10
     assert rated > 5
     assert converted > 30
+    # Some spend an amount besides what a BOOKING paid that nobody knows.
+    assert besides > 10
 
 
 def test_both_checkers_keep_to_the_most_a_plan_spends_alike() -> None:
@@ -690,7 +767,8 @@ def test_a_variant_and_a_fix_say_what_their_plans_spend() -> None:
     beside = compiler.side_by_side(file)
     shape = optimizer_report.as_json(file, ranked, None, beside)
     (supposed,) = cast("list[dict[str, Any]]", shape["variants"])
-    thirty = [{"want": "cheap", "amount": {"amount": "30", "currency": "USD"}}]
+    none: list[str] = []
+    thirty = [{"want": "cheap", "amount": {"amount": "30", "currency": "USD"}, "besides": none}]
     assert supposed["first"]["spends"] == thirty
     text = optimizer_report.as_text(file, ranked, None, beside)
     assert "VARIANT early-tour: the early tour" in text
@@ -702,6 +780,6 @@ def test_a_variant_and_a_fix_say_what_their_plans_spend() -> None:
     assert found.answer is answers.Answer.INFEASIBLE
     mended = compiler.repair(both)
     fixes = cast("dict[str, Any]", optimizer_report.as_json(both, found, mended, ())["repair"])
-    twenty = [{"want": "cheap", "amount": {"amount": "20", "currency": "USD"}}]
+    twenty = [{"want": "cheap", "amount": {"amount": "20", "currency": "USD"}, "besides": none}]
     assert [fix["first"]["spends"] for fix in fixes["fixes"]] == [twenty, thirty]
     assert "  cheap: spends 20 USD" in optimizer_report.as_text(both, found, mended, ())

@@ -54,7 +54,7 @@ from agloe.optimizer import (
     questions,
     weighs_nothing,
 )
-from agloe.reference import Spent, Who
+from agloe.reference import Besides, Spent, Who
 
 
 def as_text(
@@ -912,14 +912,16 @@ def _keeps_as_json(keeps: Keeps) -> list[dict[str, str]]:
 
 
 def _spent_as_json(file: File, spent: Spent) -> list[dict[str, object]]:
-    """What a plan spends in the scope of each WANT to spend less, as JSON: the WANT and the
-    amount as money, or None where nobody knows it."""
+    """What a plan spends in the scope of each WANT to spend less, as JSON: the WANT, the
+    amount as money, or None where nobody knows it, and the BOOKINGs whose payments nobody
+    knows, which it spends besides that amount."""
     return [
         {
             "want": want.id,
             "amount": None
             if amount is None
             else {"amount": _spent_amount(want, amount), "currency": want.spends.currency},
+            "besides": list(amount.bookings) if isinstance(amount, Besides) else [],
         }
         for want, amount in zip(file.spending, spent, strict=True)
         if want.spends is not None
@@ -947,6 +949,8 @@ def _spent(file: File, spent: Spent, before: str = "spends ") -> list[str]:
             if amount is None
             else f"{_spent_amount(want, amount)} {want.spends.currency}"
         )
+        if isinstance(amount, Besides):
+            said += f", besides what {_listed(list(amount.bookings))} paid, which nobody knows"
         lines.append(f"  {wants[want.id]}: {before}{said}")
     return lines
 

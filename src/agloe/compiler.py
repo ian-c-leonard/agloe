@@ -1652,16 +1652,19 @@ class _Ranking:
             else:
                 at_nothing[positions[option], want] = choice
         # What a plan delivers of each WANT to spend less: as many steps as what it spends is
-        # below too much, up to all of them, and none where nobody knows what it spends.
+        # below too much, up to all of them, and none where nobody knows what it spends, or
+        # what a BOOKING there paid.
         saved: dict[str, cp_model.IntVar] = {}
-        for want, (amount, unknown) in zip(self.file.spending, search.spends, strict=True):
+        for want, (amount, unknown), unstated in zip(
+            self.file.spending, search.spends, search.unstated, strict=True
+        ):
             if want.spends is None or want.spends.too_much is None:
                 continue
             steps, step = self.steps[want.id]
             too_much = want.spends.too_much
             below = model.new_int_var(0, too_much, f"spent below too much for {want.id}")
             model.add_max_equality(below, [0, too_much - amount])
-            each = model.new_int_var(0, steps, f"steps saved for {want.id}")
+            each = model.new_int_var(0, 0 if unstated else steps, f"steps saved for {want.id}")
             model.add(step * each <= below)
             model.add(each <= steps - steps * unknown)
             saved[want.id] = each
@@ -5255,7 +5258,7 @@ class _Search:
             if spends is None or spends.most is None:
                 continue
             paid = reference.booked(file, world, spends)
-            if paid is None or paid > spends.most:
+            if paid > spends.most:
                 raise AssertionError("a model was built where the BOOKINGs pass a most")
             key = _spending_key(want)
             for bought in self.unpriced.get(key, []):
@@ -5654,7 +5657,7 @@ class _Search:
 
     def _book_in_open_scopes(self) -> None:
         """Count each BOOKING that is in the scope of a WANT to spend less only where an open
-        pair turns out to SATISFY the WANT it names: what it paid, or that nobody knows."""
+        pair turns out to SATISFY the WANT it names: what it paid, where anybody knows it."""
         for want in self.file.spending:
             spends = want.spends
             if spends is None:
@@ -5668,10 +5671,9 @@ class _Search:
                 when = self._open_scope(spends, fact.options)
                 if when is None:
                     continue
+                # What a plan spends is besides what a BOOKING paid of which nobody knows it.
                 paid = reference.payments(spends, fact)
-                if paid is None:
-                    self.unpriced.setdefault(key, []).append(when)
-                elif paid:
+                if paid:
                     self.drawn[key].append((paid, when))
 
     def _count_spending(self) -> None:
@@ -5679,11 +5681,13 @@ class _Search:
         FILE's order of WANTs, as ``reference.spent`` counts it: what the BOOKINGs there
         paid, plus the price of each place bought there, with the most that an OBJECT that
         might take places in one set of OPTIONs or another pays for them. Each comes with
-        the choice that nobody knows it: a BOOKING there states no payment, or a place
-        bought there has no price.
+        the choice that nobody knows it: a place bought there has no price. A BOOKING there of
+        which nobody knows what it paid is in every plan of the model, so what a plan spends
+        is besides it, as ``reference.Besides`` says, and ``unstated`` holds those BOOKINGs.
         """
         model, file = self.model, self.file
         self.spends: list[tuple[cp_model.LinearExprT, cp_model.IntVar]] = []
+        self.unstated: list[tuple[str, ...]] = []
         for want in file.spending:
             if want.spends is None:
                 continue
@@ -5691,17 +5695,15 @@ class _Search:
             paid = reference.booked(file, self.world, want.spends)
             drawn = self.drawn.get(key, [])
             besides = self.at_most.get(key, []) if self.world.offered else []
-            highest = (paid or 0) + sum(units for units, _ in drawn)
+            highest = paid + sum(units for units, _ in drawn)
             if highest + sum(most for _, most in besides) >= 2**62:
                 raise DoesNotFit("the amounts of this TRIP are too large to add up")
-            amount = (paid or 0) + sum(units * pick for units, pick in drawn)
+            amount = paid + sum(units * pick for units, pick in drawn)
             amount += sum(most for most, _ in besides)
             unknown = model.new_bool_var(f"nobody knows what is spent for {want.id}")
-            if paid is None:
-                model.add(unknown == 1)
-            else:
-                model.add_max_equality(unknown, [0, *self.unpriced.get(key, [])])
+            model.add_max_equality(unknown, [0, *self.unpriced.get(key, [])])
             self.spends.append((amount, unknown))
+            self.unstated.append(reference.unstated(file, self.world, want.spends))
 
     def _hold_to_the_wants(self) -> list[set[int]]:
         """Every must is met and every must-not is kept. Returns what could meet a must.
@@ -7001,8 +7003,10 @@ class _Search:
             raise AssertionError("the solver stopped early")
         self.kept = frozenset(pair for pair, yes in self.keep.items() if solver.boolean_value(yes))
         self.spent = tuple(
-            None if solver.boolean_value(unknown) else int(solver.value(amount))
-            for amount, unknown in self.spends
+            None
+            if solver.boolean_value(unknown)
+            else reference.besides(int(solver.value(amount)), bookings)
+            for (amount, unknown), bookings in zip(self.spends, self.unstated, strict=True)
         )
         self.started = next(
             (starts for starts, chosen in self.starting if solver.boolean_value(chosen)), ()

@@ -2305,17 +2305,30 @@ def payments(spends: Spends, booking: Booking) -> int | None:
     return total
 
 
-def booked(file: File, world: World, spends: Spends) -> int | None:
+def booked(file: File, world: World, spends: Spends) -> int:
     """What the BOOKINGs in the scope of a WANT to spend less paid in this world, in its own
-    unit. Every BOOKING counts, whoever it covers. None: nobody knows what one of them paid."""
-    total = 0
-    for fact in file.facts:
-        if isinstance(fact, Booking) and in_scope(world, spends, fact.options):
-            paid = payments(spends, fact)
-            if paid is None:
-                return None
-            total += paid
-    return total
+    unit, besides those of which nobody knows what they paid, as ``unstated`` gives them.
+    Every BOOKING counts, whoever it covers."""
+    return sum(
+        paid
+        for fact in file.facts
+        if isinstance(fact, Booking)
+        and in_scope(world, spends, fact.options)
+        and (paid := payments(spends, fact)) is not None
+    )
+
+
+def unstated(file: File, world: World, spends: Spends) -> tuple[str, ...]:
+    """The BOOKINGs in the scope of a WANT to spend less in this world of which nobody knows
+    what they paid there, as ``payments`` says: the ids, in the FILE's order. Every plan in
+    this world spends what they paid, whatever it buys."""
+    return tuple(
+        fact.id
+        for fact in file.facts
+        if isinstance(fact, Booking)
+        and in_scope(world, spends, fact.options)
+        and payments(spends, fact) is None
+    )
 
 
 def price_of(spends: Spends, offer: Offer) -> int | None:
@@ -2336,9 +2349,10 @@ def room_to_spend(file: File, world: World) -> dict[tuple[str, str], int] | None
     """What each WANT to spend less with a most leaves for the places still to buy in this
     world.
 
-    It is that most, less what the BOOKINGs in the WANT's scope paid. The key is the WANT's
-    id with ``_SPENDING``. None: the BOOKINGs pass a most by themselves, or one of them in a
-    scope states no payment, so no way to pay keeps to it.
+    It is that most, less what the BOOKINGs in the WANT's scope paid. A most is besides what
+    the BOOKINGs paid of which nobody knows what they paid, as a plan's amount is: see
+    ``Besides``. The key is the WANT's id with ``_SPENDING``. None: the BOOKINGs pass a most
+    by themselves, so no way to pay keeps to it.
     """
     room: dict[tuple[str, str], int] = {}
     for want in file.spending_limited:
@@ -2346,7 +2360,7 @@ def room_to_spend(file: File, world: World) -> dict[tuple[str, str], int] | None
         if spends is None or spends.most is None:
             continue
         paid = booked(file, world, spends)
-        if paid is None or paid > spends.most:
+        if paid > spends.most:
             return None
         room[want.id, _SPENDING] = spends.most - paid
     return room
@@ -2365,9 +2379,54 @@ def drawn_to_spend(
     )
 
 
+class Besides(int):
+    """An amount that a plan spends in the scope of a WANT to spend less besides what some
+    BOOKINGs there paid, of which nobody knows what they paid: ``bookings`` holds their ids.
+
+    Every plan in a world spends what those BOOKINGs paid, whatever it buys, so two plans
+    compare by what they spend besides it: a Besides is less or more than another amount as
+    the amount alone. It is the same only as a Besides with the same amount and the same
+    BOOKINGs: a plain amount says that nobody else paid anything that nobody knows. Nobody
+    knows what such a plan spends in all, so it delivers nothing of a WANT that names amounts.
+    """
+
+    bookings: tuple[str, ...]
+
+    def __new__(cls, amount: int, bookings: tuple[str, ...]) -> Besides:
+        made = super().__new__(cls, amount)
+        made.bookings = bookings
+        return made
+
+    def __eq__(self, other: object) -> bool:
+        return (
+            isinstance(other, Besides)
+            and int(self) == int(other)
+            and self.bookings == other.bookings
+        )
+
+    def __ne__(self, other: object) -> bool:
+        return not self == other
+
+    def __hash__(self) -> int:
+        return hash((int(self), self.bookings))
+
+    def __reduce__(self) -> tuple[type[Besides], tuple[int, tuple[str, ...]]]:
+        return (Besides, (int(self), self.bookings))
+
+    def __repr__(self) -> str:
+        return f"Besides({int(self)}, {self.bookings!r})"
+
+
+def besides(amount: int, bookings: tuple[str, ...]) -> int:
+    """What a plan spends in a scope, as ``Spent`` holds it: the amount, besides what these
+    BOOKINGs paid where there are any, as ``unstated`` gives them."""
+    return Besides(amount, bookings) if bookings else amount
+
+
 type Spent = tuple[int | None, ...]
 """What a plan spends in the scope of each WANT to spend less, in the FILE's order of WANTs,
-in the WANT's own unit. None: nobody knows what it spends there."""
+in the WANT's own unit. A ``Besides`` is that amount besides what some BOOKINGs paid that
+nobody knows. None: nobody knows what it spends there besides that."""
 
 
 def spent_paying(
@@ -2379,7 +2438,8 @@ def spent_paying(
     """What a way to pay spends in the scope of each WANT to spend less, in this world.
 
     ``paying`` is the way, as ``shared_way_to_pay`` gives it, and ``together`` says where an
-    OBJECT takes places together, as for it. Each BOOKING in a scope counts. A place counts
+    OBJECT takes places together, as for it. Each BOOKING in a scope counts, and where nobody
+    knows what one of them paid, the amount is besides that: see ``Besides``. A place counts
     once: one that holds several PERSONs by its number, one of an OFFER for several OPTIONs
     for its PERSON in all of them. An OBJECT that takes places in one set of OPTIONs or in
     another adds the most that one of the sets costs, as a cap counts it.
@@ -2391,7 +2451,7 @@ def spent_paying(
         spends = want.spends
         if spends is None:
             continue
-        total = booked(file, world, spends)
+        total: int | None = booked(file, world, spends)
         seen: set[tuple[str, ...]] = set()
         # For each OBJECT that takes places together: what each of its sets costs.
         sets: dict[str, list[int]] = {}
@@ -2418,7 +2478,11 @@ def spent_paying(
                     cost[index] += units
             else:
                 total += units
-        found.append(None if total is None else total + sum(max(each) for each in sets.values()))
+        if total is None:
+            found.append(None)
+            continue
+        total += sum(max(each) for each in sets.values())
+        found.append(besides(total, unstated(file, world, spends)))
     return tuple(found)
 
 
