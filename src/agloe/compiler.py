@@ -2995,9 +2995,9 @@ def _has_to_take_two_apart(
 ) -> bool:
     """Whether some PERSON has to take part in two OPTIONs that nobody can take part in both.
 
-    ``reference.NoTimeBetween`` says which two OPTIONs those are in this world: both start at
-    fixed times, and neither leaves the time to do the other after it. ``_have_to_take`` says
-    which OPTIONs a PERSON has to take part in.
+    ``reference.NoTimeBetween`` says which two OPTIONs those are in this world: neither
+    leaves the time to do the other after it, by their fixed starts or their windows.
+    ``_have_to_take`` says which OPTIONs a PERSON has to take part in.
 
     Where a PERSON has to take part in two such OPTIONs, nothing works in this world, and no
     model is needed to see it.
@@ -6023,11 +6023,40 @@ class _Search:
                 arcs.append((before, after, next_))
                 _when(model.add(self.turn[after] >= self.turn[before] + 1), next_)
         model.add_circuit(arcs)
+        self._hold_to_the_last(number, follows)
         if self.plain:
             self._keep_apart(number)
         self.nothing.append(nothing)
         self.follows.append(follows)
         self.routes.append(between)
+
+    def _hold_to_the_last(
+        self, number: int, follows: Mapping[tuple[int, int], cp_model.IntVar]
+    ) -> None:
+        """Every OPTION on this PERSON's path but the last ends no later than the last one
+        starts.
+
+        Each OPTION on the path ends before the one after it starts, so the circuit holds this
+        one step at a time, and this rules out nothing more. Said at once, the solver sees
+        without searching the order of the rest that an OPTION which cannot end before the
+        last one starts is not on the path. Where the last OPTION is a flight home that nothing
+        can follow, a night in a hotel after it is one. Without this, one question about such
+        a night took the solver eight minutes.
+
+        The same holds at the other end: every OPTION but the first starts no earlier than the
+        first one ends. Said as well, that made the search for a plan that works go through
+        twice as many conflicts on one TRIP, and no question has needed it.
+        """
+        model, options = self.model, self.file.options
+        person, takes = self.file.persons[number], self.takes[number]
+        ends = len(options)
+        last_starts = model.new_int_var(self.earliest, self.latest, f"{person.id} last starts")
+        for index in range(len(options)):
+            last = follows[index, ends]
+            _when(model.add(last_starts == self.start[index]), last)
+            if not self.endless[index]:
+                done = self.start[index] + self.length[index]
+                _when(model.add(done <= last_starts), takes[index], last.negated())
 
     def _start_bounds(self, index: int) -> tuple[int | None, int | None]:
         """The earliest and the latest that an OPTION can start where it happens, in the
@@ -6124,13 +6153,19 @@ class _Search:
     def _take_one_of_two_apart(self, number: int) -> None:
         """This PERSON takes part in no OPTION that is apart from one they have to take part in.
 
-        ``reference.NoTimeBetween`` says which two OPTIONs are apart: both start at fixed
-        times in this world, and neither leaves the time to do the other after it, with the
-        travel between them. ``_have_to_take`` says which OPTIONs the PERSON has to take
+        ``reference.NoTimeBetween`` says which two OPTIONs are apart in this world: neither
+        leaves the time to do the other after it, with the travel between them, by their fixed
+        starts or their windows. ``_have_to_take`` says which OPTIONs the PERSON has to take
         part in. The path would rule the other OPTION out too, but only route by route. Ruled
         out before the path is laid out, the solver sees at once that the PERSON is in no plan
         with it, however many OPTIONs with no fixed time could lie between the two on a path,
         and no travel is built for the PERSON to it or from it.
+
+        The other OPTION can be any that starts at a fixed time or inside its windows. Where a
+        PERSON has to take a flight that lands after every dinner on that day could start, and
+        no WAY leads to its airport in time, a must of theirs to eat that night has no dinner
+        left to meet it, and the solver sees that before it lays out any path. Without the
+        windows, one question about such a dinner took the solver more than forty seconds.
 
         Only the pairs with an OPTION that the PERSON has to take part in are looked at.
         Stating every pair made a day of many rides slower to check, and gained nothing there.
@@ -6138,13 +6173,13 @@ class _Search:
         Like ``_keep_apart``, this is only in the model of a plain question.
         """
         theirs = self.have_to.get(self.file.persons[number].id, ())
-        fixed = [
+        timed = [
             index
             for index, terms in enumerate(self.terms)
-            if terms.fixed_start is not None and (number, index) not in self.left_out
+            if None not in reference.start_range(terms) and (number, index) not in self.left_out
         ]
         for one in sorted(theirs):
-            for other in fixed:
+            for other in timed:
                 if (number, other) not in self.left_out and self.no_time.apart(one, other):
                     self._rule_out(number, other)
 

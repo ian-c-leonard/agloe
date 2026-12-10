@@ -6665,10 +6665,10 @@ class Routes:
 class NoTimeBetween:
     """Which two OPTIONs no PERSON takes part in both, in one world, for lack of time.
 
-    Both OPTIONs start at fixed times. A PERSON does their OPTIONs one after another, so one of
-    the two comes first, and the other has to be able to follow it. ``apart`` says that
-    neither can follow the other. Then no ITINERARY that works in this world has a PERSON in
-    both, whatever else is in it.
+    Each OPTION starts at a fixed time or inside its windows. A PERSON does their OPTIONs one
+    after another, so one of the two comes first, and the other has to be able to follow it.
+    ``apart`` says that neither can follow the other. Then no ITINERARY that works in this
+    world has a PERSON in both, whatever else is in it.
 
     One OPTION cannot follow another:
 
@@ -6727,18 +6727,21 @@ class NoTimeBetween:
         return self._apart[pair]
 
     def _cannot_follow(self, first: int, then: int) -> bool:
-        """Whether no PERSON does the second OPTION after the first. Both start at fixed times."""
+        """Whether no PERSON does the second OPTION after the first. The first is over no
+        sooner than its earliest start and its shortest length, and the second starts no
+        later than its latest start, as ``start_range`` gives them."""
         options, terms = self._file.options, self._world.terms
         before, after = terms[options[first].id], terms[options[then].id]
-        if before.fixed_start is None or after.fixed_start is None:
+        soonest, latest = start_range(before)[0], start_range(after)[1]
+        if soonest is None or latest is None:
             return False
-        over = before.fixed_start + before.shortest
-        if before.longest is None or over > after.fixed_start:
+        over = soonest + before.shortest
+        if before.longest is None or over > latest:
             return True
         here, there = options[first].destination, options[then].origin
         if here == there or after.margin is None:
             return False
-        there_by = after.fixed_start - after.margin
+        there_by = latest - after.margin
         if over > there_by:
             return True
         ruling = tuple(
@@ -8270,6 +8273,33 @@ def choices_of_windows[W](
                 yield from after((*chosen, limits))
 
     return after(())
+
+
+def start_range(terms: Terms) -> tuple[int | None, int | None]:
+    """The earliest and the latest that an OPTION can start in a world, as its FACTs bound
+    them: a fixed start, or the windows that it starts inside, by ``start_limits``. None: no
+    such limit, or nobody knows.
+
+    A start tied to another OPTION's start, a start that nobody knows, and a time of a window
+    that moves with the plan bound nothing here. A window that cannot hold the OPTION adds
+    nothing.
+    """
+    if terms.fixed_start is not None:
+        return terms.fixed_start, terms.fixed_start
+    if terms.tied is not None or not terms.free_start or not terms.windows:
+        return None, None
+    lasts = None if terms.longest is None else terms.shortest
+    held = [
+        limits for window in terms.windows if (limits := start_limits(window, lasts)) is not None
+    ]
+    if not held:
+        return None, None
+    lows = [low for low, _ in held]
+    highs = [high for _, high in held]
+    return (
+        None if None in lows else min(low for low in lows if low is not None),
+        None if None in highs else max(high for high in highs if high is not None),
+    )
 
 
 def start_limits(window: Window, lasts: int | None) -> _Limits | None:

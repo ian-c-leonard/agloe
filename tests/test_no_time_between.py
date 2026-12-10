@@ -1,4 +1,5 @@
-"""Two OPTIONs at fixed times with no time to get from one to the other: nobody takes both."""
+"""Two OPTIONs at fixed times or inside windows with no time to get from one to the other:
+nobody takes both."""
 
 from collections import Counter
 from collections.abc import Callable
@@ -18,6 +19,7 @@ from tests.stories import (
     at,
     complete,
     cutoff,
+    ends_at,
     every,
     lasts,
     lasts_between,
@@ -35,6 +37,8 @@ from tests.stories import (
     trip_starts,
     way,
     way_between,
+    window,
+    within,
 )
 from tests.test_conflict import searched, solves_counted
 from tests.test_cross_check import possible_world, random_trip, two_places_with_no_listed_way
@@ -43,8 +47,10 @@ PLACES = ["hotel", "museum", "dock", "pier"]
 
 
 def a_day_of_stops(rng: Random) -> File:
-    """Three or four stops at fixed times in four PLACEs, with WAYs of many lengths between them.
+    """Three or four stops in four PLACEs, with WAYs of many lengths between them.
 
+    Most stops start at fixed times, and some start inside a window that the planners choose
+    a time in.
     Some stops are rides. Some WAYs can run long, and some have no stated length. Half the
     time a FACT says the FILE lists every way, for the whole day or for part of it, between
     all PLACEs or from one of them. Sam is LOCKed into some stops, and must have a view that
@@ -61,8 +67,20 @@ def a_day_of_stops(rng: Random) -> File:
             )
         else:
             options.append(stays(id, here))
-        if rng.random() < 0.9:
+        start = rng.random()
+        if start < 0.7:
             facts.append(starts_at(id, 9 + rng.randrange(4), rng.choice([0, 15, 30, 45])))
+        elif start < 0.9:
+            hour = 9 + rng.randrange(4)
+            opens = at(hour, rng.choice([0, 15, 30]))
+            closes = rng.choice(
+                [
+                    window(opens, at(hour, 45)),
+                    window(opens, at(hour + 1)),
+                    window(opens, None, at(hour + 1)),
+                ]
+            )
+            facts.append(within(id, closes))
         kind = rng.random()
         if kind < 0.7:
             facts.append(lasts(id, rng.choice(["PT0S", "PT15M", "PT30M", "PT1H"])))
@@ -129,14 +147,18 @@ def with_other_ways(rng: Random, file: File, world: World) -> World:
 
 
 def kind_of(file: File, world: World, one: int, other: int) -> str:
-    """Why two OPTIONs are apart: their times overlap, or the travel between them takes too long."""
+    """Why two OPTIONs are apart: their times overlap, or the travel between them takes too long.
+
+    The one that can start sooner is the one that would come first.
+    """
     first, then = sorted(
         (world.terms[file.options[index].id] for index in (one, other)),
-        key=lambda terms: terms.fixed_start or 0,
+        key=lambda terms: reference.start_range(terms)[0] or 0,
     )
-    assert first.fixed_start is not None
-    assert then.fixed_start is not None
-    if first.longest is None or first.fixed_start + first.shortest > then.fixed_start:
+    soonest, latest = reference.start_range(first)[0], reference.start_range(then)[1]
+    assert soonest is not None
+    assert latest is not None
+    if first.longest is None or soonest + first.shortest > latest:
         return "at once"
     return "too far"
 
@@ -161,6 +183,8 @@ def test_no_itinerary_has_a_person_in_two_options_that_are_apart() -> None:
                     continue
                 kind = kind_of(file, world, one, other)
                 seen[kind] += 1
+                if any(world.terms[file.options[index].id].windows for index in (one, other)):
+                    seen[f"{kind}, with a window"] += 1
                 if any(option.origin != option.destination for option in file.options):
                     seen[f"{kind}, with a ride in the FILE"] += 1
                 if world.unlisted:
@@ -178,13 +202,18 @@ def test_no_itinerary_has_a_person_in_two_options_that_are_apart() -> None:
     assert seen["too far, with a ride in the FILE"] > 20
     assert seen["too far, in a world with unlisted WAYs"] > 20
     assert seen["too far, where a COMPLETE FACT is about one of them"] > 20
+    assert seen["at once, with a window"] > 20
+    assert seen["too far, with a window"] > 20
 
 
-def lunch_and_a_boat(*more: Document, walk: str = "PT20M", others: int = 0) -> File:
+def lunch_and_a_boat(
+    *more: Document, walk: str = "PT20M", others: int = 0, leaves: Document | None = None
+) -> File:
     """Sam is LOCKed into lunch until 2:00 pm and must go on the river. One boat leaves at 2:15.
 
     The dock is a walk away, boarding closes 15 minutes before the boat leaves, and a FACT
-    says the FILE lists every way. ``others`` adds stops that nobody has to make.
+    says the FILE lists every way. ``others`` adds stops that nobody has to make. ``leaves``
+    is another FACT about when the boat leaves.
     """
     stops = [stays(f"stop-{number}", "museum") for number in range(others)]
     extra = [
@@ -202,7 +231,7 @@ def lunch_and_a_boat(*more: Document, walk: str = "PT20M", others: int = 0) -> F
         [
             starts_at("lunch", 12, 30),
             lasts("lunch", "PT1H30M"),
-            starts_at("boat", 14, 15),
+            starts_at("boat", 14, 15) if leaves is None else leaves,
             lasts("boat", "PT1H"),
             cutoff("boat", "PT15M"),
             satisfies("boat", "the-river"),
@@ -243,6 +272,21 @@ def test_lunch_until_two_and_a_boat_that_boards_at_two_are_apart() -> None:
     assert report == answers.check(file)
     assert report.answer is Answer.INFEASIBLE
     assert set(report.conflict) >= {"lunch-time", "boat-time", "walk-length", "lock-lunch"}
+
+
+def test_a_boat_that_leaves_inside_a_window_is_apart_where_every_time_in_it_is_too_soon() -> None:
+    """The planners choose when the boat leaves, from 2:15 to 2:30 pm. Sam can be at the dock
+    by 2:20 at the soonest, and boarding closes 15 minutes before the boat leaves. Where it
+    can leave as late as 2:40, Sam can board it."""
+    file = lunch_and_a_boat(leaves=within("boat", window(at(14, 15), at(14, 30))))
+    assert apart(file, worst_case(file), "lunch", "boat")
+    report = compiler.check(file)
+    assert report == answers.check(file)
+    assert report.answer is Answer.INFEASIBLE
+    assert set(report.conflict) >= {"lunch-time", "boat-time", "walk-length", "lock-lunch"}
+    later = lunch_and_a_boat(leaves=within("boat", window(at(14, 15), at(14, 40))))
+    assert not apart(later, worst_case(later), "lunch", "boat")
+    assert compiler.check(later).answer is Answer.FEASIBLE
 
 
 def test_a_walk_that_takes_no_time_leaves_them_together() -> None:
@@ -313,7 +357,8 @@ def test_a_person_who_has_to_take_two_options_apart_needs_no_model(
 
 
 def test_the_looks_change_no_report(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The same Reports with the two looks and without them, and the reference checker's."""
+    """The same Reports with the two looks and the bound from the end of each path, and
+    without them, and the reference checker's."""
     rng = Random(75)
     trips = [GENERATORS[number % len(GENERATORS)](rng) for number in range(400)]
     trips += [lunch_and_a_boat(), lunch_and_a_boat(walk="PT10M", others=2)]
@@ -327,6 +372,7 @@ def test_the_looks_change_no_report(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(compiler, "_has_to_take_two_apart", never)
     monkeypatch.setattr(compiler._Search, "_take_one_of_two_apart", nothing)  # pyright: ignore[reportPrivateUsage]
     monkeypatch.setattr(compiler, "_with_the_ways_that_can_start", as_it_is)
+    monkeypatch.setattr(compiler._Search, "_hold_to_the_last", nothing)  # pyright: ignore[reportPrivateUsage]
     assert [compiler.check(file) for file in trips] == with_them
 
 
@@ -433,13 +479,21 @@ def test_a_way_that_opens_after_ten_is_there_for_noon_and_not_for_ten() -> None:
         assert said == {("morning", "back"): True, ("morning", "noon"): False}
 
 
-def lunch_and_two_boats(stops: int) -> File:
+def lunch_and_two_boats(stops: int, chosen: bool = False) -> File:
     """Sam is LOCKed into lunch until 2:00 pm and must go on the river. Two boats would do.
 
     They leave at 2:15 pm and 2:16 pm from a dock that is a walk away, so lunch rules both
-    out. Sam is also LOCKed into ``stops`` stops at no stated time.
+    out. Where they are ``chosen``, each leaves at a time that the planners choose, up to a
+    quarter of an hour later, and lunch still rules both out. Sam is also LOCKed into
+    ``stops`` stops at no stated time.
     """
     boats = {"boat": 15, "later-boat": 16}
+
+    def leaves(boat: str, minute: int) -> Document:
+        if chosen:
+            return within(boat, window(at(14, minute), at(14, minute + 15)))
+        return starts_at(boat, 14, minute)
+
     names = [f"stop-{number}" for number in range(stops)]
     return trip(
         ["sam"],
@@ -456,7 +510,7 @@ def lunch_and_two_boats(stops: int) -> File:
                 fact
                 for boat, minute in boats.items()
                 for fact in (
-                    starts_at(boat, 14, minute),
+                    leaves(boat, minute),
                     lasts(boat, "PT1H"),
                     cutoff(boat, "PT15M"),
                     satisfies(boat, "the-river"),
@@ -479,22 +533,82 @@ def lunch_and_two_boats(stops: int) -> File:
     )
 
 
+@pytest.mark.parametrize("chosen", [False, True])
 def test_the_model_rules_out_what_is_apart_from_what_a_person_has_to_take(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, chosen: bool
 ) -> None:
     """Two boats can meet the must, so Sam has to take neither, and a model is built.
 
-    The model says outright that Sam takes no boat: each is apart from the lunch. Without
-    that, the solver tries the stops with no stated time in every order between the lunch
-    and a boat.
+    The model says outright that Sam takes no boat: each is apart from the lunch, whether it
+    leaves at a fixed time or inside a window. Without that, the solver tries the stops with
+    no stated time in every order between the lunch and a boat.
     """
-    file = lunch_and_two_boats(5)
+    file = lunch_and_two_boats(5, chosen)
     solves = solves_counted(monkeypatch)
     assert not compiler.can_work(Remaining(file))
     assert len(solves) == 1
     assert searched(solves) < 10
     solves.clear()
     monkeypatch.setattr(compiler._Search, "_take_one_of_two_apart", nothing)  # pyright: ignore[reportPrivateUsage]
+    assert not compiler.can_work(Remaining(file))
+    assert searched(solves) > 1000
+
+
+def a_flight_home(stops: int) -> File:
+    """Sam must end the TRIP at home, and the one way there is a flight at 6:00 pm.
+
+    Sam must also have a bed that night, and the one bed starts at a time that the planners
+    choose from 7:00 pm to 11:00 pm, at the hotel. Nobody knows how long it takes. A FACT
+    says the FILE lists every way, and none leads from home. Sam is also LOCKed into
+    ``stops`` stops at no stated time.
+    """
+    names = [f"stop-{number}" for number in range(stops)]
+    return trip(
+        ["sam"],
+        PLACES,
+        [
+            moves("flight", "hotel", "pier"),
+            stays("night", "hotel"),
+            *(stays(name, PLACES[number % 3]) for number, name in enumerate(names)),
+        ],
+        [
+            starts_at("flight", 18),
+            lasts("flight", "PT2H"),
+            cutoff("flight", "PT30M"),
+            within("night", window(at(19), at(23))),
+            satisfies("night", "a-bed"),
+            every("a-bed"),
+            takes("stroll", "PT10M"),
+            takes("walk", "PT20M"),
+            complete(None, None),
+            *(lasts(name, "PT30M") for name in names),
+        ],
+        [*(lock(name, "sam") for name in names), trip_ends(23, 59)],
+        ways=[way_between("stroll", "hotel", "museum"), way_between("walk", "hotel", "dock")],
+        wants=[must("a-bed", "sam"), ends_at("pier", "sam")],
+    )
+
+
+def test_an_option_that_starts_after_the_last_one_on_the_path_is_not_on_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The flight has to be the last OPTION on Sam's path, and the night starts after it.
+
+    Sam has to take neither: the must to end at home asks for no OPTION. The model says that
+    every OPTION on a path but the last ends before the last one starts, so the solver sees
+    at once that the night is not on the path. Without that, it tries the stops with no
+    stated time in every order between the flight and the night.
+    """
+    small = a_flight_home(1)
+    assert compiler.check(small) == answers.check(small)
+    assert answers.check(small).answer is Answer.INFEASIBLE
+    file = a_flight_home(6)
+    solves = solves_counted(monkeypatch)
+    assert not compiler.can_work(Remaining(file))
+    assert len(solves) == 1
+    assert searched(solves) < 10
+    solves.clear()
+    monkeypatch.setattr(compiler._Search, "_hold_to_the_last", nothing)  # pyright: ignore[reportPrivateUsage]
     assert not compiler.can_work(Remaining(file))
     assert searched(solves) > 1000
 
