@@ -269,7 +269,9 @@ def main(arguments: Sequence[str] | None = None) -> int:
     )
     chosen = parser.parse_args(arguments)
     if chosen.command == "schema":
-        print(the_schema(), end="", flush=True)
+        # At a terminal, the file as Agloe ships it, which is laid out over many lines.
+        text = the_schema()
+        print(text if sys.stdout.isatty() else _as_json(json.loads(text)), end="", flush=True)
         return 0
     if chosen.command == "mcp":
         # The server needs the MCP library, so it is loaded only where it is asked for.
@@ -385,7 +387,7 @@ def _optimize(file: File, name: str, as_json: bool, plans: int, jobs: int = 1) -
     try:
         if as_json:
             shape = optimizer_report.as_json(file, found, mended, beside, left)
-            printed = json.dumps(shape, indent=2, ensure_ascii=False) + "\n"
+            printed = _as_json(shape)
         else:
             printed = optimizer_report.as_text(file, found, mended, beside, left)
     except Unwritable:
@@ -435,7 +437,7 @@ def _weigh(file: File, name: str, as_json: bool, options: Sequence[str] | None) 
         return 2
     if as_json:
         shape = optimizer_report.weighed_as_json(file, weighed)
-        printed = json.dumps(shape, indent=2, ensure_ascii=False) + "\n"
+        printed = _as_json(shape)
     else:
         printed = optimizer_report.weighed_as_text(file, weighed)
     try:
@@ -455,10 +457,7 @@ def _starters(file: File, name: str, as_json: bool, zone: str) -> int:
     Returns how the command ends.
     """
     fitted = starters.fit(file, zone)
-    if as_json:
-        printed = json.dumps(starters.as_json(fitted), indent=2, ensure_ascii=False) + "\n"
-    else:
-        printed = starters.as_text(file, fitted)
+    printed = _as_json(starters.as_json(fitted)) if as_json else starters.as_text(file, fitted)
     try:
         print(printed, end="", flush=True)
     except BrokenPipeError:
@@ -516,6 +515,18 @@ def _view(path: Path, port: int, in_a_browser: bool, allowed_host: str | None = 
     return 0
 
 
+def _as_json(shape: object) -> str:
+    """JSON as a command prints a report or a schema, with a line ending.
+
+    A person who reads it at a terminal gets it laid out over many lines. A program that
+    reads it, such as an agent, gets it on one line, with no spaces between the parts: the
+    same JSON in fewer characters.
+    """
+    if not sys.stdout.isatty():
+        return json.dumps(shape, separators=(",", ":"), ensure_ascii=False) + "\n"
+    return json.dumps(shape, indent=2, ensure_ascii=False) + "\n"
+
+
 def _from_input() -> File:
     """Read a FILE from standard input, as ``read`` reads one from disk."""
     try:
@@ -537,7 +548,9 @@ def _in_print(file: File, found: Answer | Report, as_json: bool, on_one_line: bo
     if as_json:
         ahead = isinstance(found, Answer)
         shape = report.answer_as_json(found) if ahead else report.as_json(file, found)
-        return json.dumps(shape, indent=None if on_one_line else 2, ensure_ascii=False) + "\n"
+        if on_one_line:
+            return json.dumps(shape, ensure_ascii=False) + "\n"
+        return _as_json(shape)
     if isinstance(found, Answer):
         # An empty line parts the answer from the report that follows.
         return report.answer_as_text(found) + "\n"
