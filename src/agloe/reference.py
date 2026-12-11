@@ -7097,7 +7097,8 @@ def routes(
                         arrived.append(time)
                     else:
                         following.append(((*passed, step[1]), longer, time))
-            best = min((*arrived, *(() if best is None else (best,))), default=None)
+            if arrived:  # each is quicker than ``best`` was
+                best = min(arrived)
             layer = following
         ordered = sorted(found, key=lambda route: (len(route), _legs_in_file_order(file, route)))
         return quickest_of(world, ordered)
