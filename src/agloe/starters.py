@@ -60,6 +60,21 @@ class Sleep:
     holders: tuple[str, ...]
 
 
+# The starter WANT for staying together: each PERSON would rather be apart from the others as
+# seldom as can be, in every OPTION. Each PERSON ranks it above what they only mildly like. It is
+# printed after the WANTs for each day.
+STAYING_TOGETHER = ("staying-together", "staying together")
+
+
+@dataclass(frozen=True)
+class Together:
+    """The starter WANT for staying together, fitted: its id in the FILE, and the PERSONs who
+    like it, each together with all the others."""
+
+    id: str
+    holders: tuple[str, ...]
+
+
 @dataclass(frozen=True)
 class BackTo:
     """A starter WANT for getting back to a PLACE: its id, its name, the PLACE where the TRIP
@@ -85,7 +100,7 @@ class Fitted:
     """The starter WANTs fitted to a TRIP, in the order they are printed, with the rankings
     that put a bed each night first. ``not_yet`` says, in words, what is left out and why."""
 
-    wants: tuple[EachDay | Sleep | BackTo, ...]
+    wants: tuple[EachDay | Sleep | Together | BackTo, ...]
     rankings: tuple[Ranked, ...]
     not_yet: tuple[str, ...]
 
@@ -106,7 +121,7 @@ def fit(file: File, zone: str) -> Fitted:
 
     had = {want.id for want in file.wants}
     persons = tuple(person.id for person in file.persons)
-    wants: list[EachDay | Sleep | BackTo] = []
+    wants: list[EachDay | Sleep | Together | BackTo] = []
     not_yet: list[str] = []
     daily_names = _listed([DAILY[0].name, SLEEP.name, *(each.name for each in DAILY[1:])])
     if file.trip_start() is None or file.trip_end() is None:
@@ -135,6 +150,13 @@ def fit(file: File, zone: str) -> Fitted:
                 not_yet.append(f"{SLEEP.name}: the FILE already has a WANT {SLEEP.id}")
             else:
                 wants.append(Sleep(free(SLEEP.id), given, zone, persons))
+
+    # Staying together asks something only of two PERSONs or more.
+    together, named = STAYING_TOGETHER
+    if together in had:
+        not_yet.append(f"{named}: the FILE already has a WANT {together}")
+    elif len(persons) > 1:
+        wants.append(Together(free(together), persons))
 
     # A PERSON who holds a WANT about where the TRIP ends already says where they end it.
     ending = {
@@ -178,7 +200,7 @@ def fit(file: File, zone: str) -> Fitted:
     return Fitted(tuple(wants), tuple(rankings), tuple(not_yet))
 
 
-def record(starter: EachDay | Sleep | BackTo | Ranked) -> dict[str, object]:
+def record(starter: EachDay | Sleep | Together | BackTo | Ranked) -> dict[str, object]:
     """A starter WANT or a ranking, as the FILE would hold it."""
     if isinstance(starter, Ranked):
         order = [list(rank) for rank in starter.order]
@@ -192,6 +214,14 @@ def record(starter: EachDay | Sleep | BackTo | Ranked) -> dict[str, object]:
             "id": starter.id,
             "name": SLEEP.name,
             "itinerary": {"more": more},
+            "holders": holders,
+        }
+    if isinstance(starter, Together):
+        holders = [{"person": person, "degree": "like"} for person in starter.holders]
+        return {
+            "id": starter.id,
+            "name": STAYING_TOGETHER[1],
+            "itinerary": {"together": {"with": list(starter.holders)}},
             "holders": holders,
         }
     if isinstance(starter, EachDay):
@@ -231,6 +261,12 @@ def as_text(file: File, fitted: Fitted) -> str:
                 f" from {_clock(SLEEP.starts)} until {_clock(SLEEP.until)} on the clocks of"
                 f" {want.zone}, where {_hours(SLEEP_TOO_LITTLE)} is too little and"
                 f" {_hours(SLEEP_FINE)} is fine, a like for {who}"
+            )
+        elif isinstance(want, Together):
+            asks = (
+                f"{STAYING_TOGETHER[1]}: to be apart from each other as few times as can be, in"
+                f" every OPTION, a like for {who}. Each ranks it above what they only mildly like"
+                " and below what they care about a lot"
             )
         else:
             asks = f"{want.name}: the TRIP ends at {places[want.place]}, a must for {who}"

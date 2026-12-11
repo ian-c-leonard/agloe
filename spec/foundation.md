@@ -92,7 +92,7 @@ This document states what a TRIP means and what the COMPILER and the OPTIMIZER a
 - getting home at the end of the TRIP, +10;
 - breakfast, lunch and dinner each day, as preferences;
 - rest, with no day overfull, as a preference;
-- staying together: a weak dislike of splitting up from the group, ranked lowest.
+- staying together: a preference to be apart from the group as seldom as can be, ranked above mild likes.
 
 Starter WANTs are never hidden rules; they sit in the FILE like any other WANT. They use the TRIP's SCOPE to know which nights and days to cover, and the WANT to get home names the PLACE where the PERSON ends the TRIP.
 *Serves:* compiler, multiplayer, intuitive. *Source:* Hägerstrand (1970, pages 19 to 20) sketched a list of basic needs, each with its own rhythm (to be verified).
