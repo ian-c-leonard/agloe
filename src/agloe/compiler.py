@@ -78,6 +78,9 @@ _LONGEST_RUN = 16
 # On a fortnight's trip with many unknowns, four answered two thirds of the questions to which
 # the answer was yes.
 _MOST_KEPT = 4
+# The conflicts that the solver meets with its linear relaxation, and then without it, before
+# it tries each way again with four times as many: see ``_Search._either_way``.
+_FIRST_TRY = 1000
 _FURTHEST = 2**62  # a time further than this from the first fixed time does not fit in 64 bits
 # The most that the OPTIMIZER's SCOREs for a plan, in the model's whole numbers, can differ by,
 # added up over its PERSONs: below this, each is exact as a floating-point number too.
@@ -3724,10 +3727,8 @@ def _solver(
     ``relax`` keeps its linear relaxation, which it needs to prove a best value in good
     time. The plain questions, with nothing to make smaller, are asked without it. On the
     trips measured that is as quick or quicker, with a model that says outright that no two
-    OPTIONs of a PERSON overlap. A FILE with a cap is the exception: the solver needs the
-    relaxation to see that what is paid cannot fit the caps. Without it, one plain question
-    about a model of a few hundred choices with two caps took up to a minute, and a
-    hundred thousand conflicts.
+    OPTIONs of a PERSON overlap. A FILE with a cap is different: neither way is quick for
+    every such question, so ``_Search._either_way`` asks it both ways in turn.
 
     ``least`` is for a question with something to make least. Its relaxation is the fullest
     the solver has, with the cuts it can add. A best value then needs the relaxation's bound
@@ -7301,9 +7302,37 @@ class _Search:
     def ask(self) -> tuple[cp_model.CpSolver, object]:
         """The solver's answer to the plain question: does anything work?
 
-        In a FILE with a cap, the solver keeps its linear relaxation for it: see ``_solver``.
+        In a FILE with a cap, the solver asks it with its linear relaxation and without it in
+        turn: see ``_either_way``.
         """
-        return self._solve(relax=bool(self.file.caps or self.file.spending_limited))
+        if self.file.caps or self.file.spending_limited:
+            return self._either_way()
+        return self._solve(relax=False)
+
+    def _either_way(self) -> tuple[cp_model.CpSolver, object]:
+        """The plain question in a FILE with a cap, asked with the solver's linear relaxation
+        and without it in turn, until one of them answers.
+
+        Each asks the same question, so the answer is the same whichever gives it. Neither
+        is quick on every such model. The relaxation lets the solver see that what is paid
+        cannot fit the caps: without it, a question about a model of a few hundred choices
+        with two caps took up to a minute, and a hundred thousand conflicts. Yet it can lead
+        the search astray. On a FILE from a test drive for three PERSONs with fifty OPTIONs,
+        one cap and nearly every FACT taken out, the question took 83 s and 113,664 conflicts
+        with the relaxation, and 0.8 s and 2,739 conflicts without it.
+
+        So the solver meets at most ``_FIRST_TRY`` conflicts with the relaxation, then as
+        many without it, then four times as many each way, and so on. A question that the
+        relaxation answers within the first try is asked as it would be with the relaxation
+        alone. Where the solver has a limit of its own, as in a test, it keeps to it.
+        """
+        limit = _FIRST_TRY
+        while True:
+            for relax in (True, False):
+                solver, status = self._solve(relax=relax, conflicts=limit)
+                if status != cp_model.UNKNOWN or solver.num_conflicts < limit:
+                    return solver, status
+            limit *= 4
 
     def read(self, solver: cp_model.CpSolver, status: object) -> _Choice | None:
         """The choice in an answer to the plain question, or None where nothing works.
@@ -7370,12 +7399,17 @@ class _Search:
         probing: bool = True,
         least: bool = False,
         listed_first: bool = False,
+        conflicts: int | None = None,
     ) -> tuple[cp_model.CpSolver, object]:
         """The solver's answer for the model as it stands. ``cuts``, ``probing`` and
         ``listed_first`` are as ``_solver`` has them. ``least`` sets the solver up as for a
-        question with something to make least, which a question with an objective always is."""
+        question with something to make least, which a question with an objective always is.
+        With ``conflicts``, the solver stops after it has met that many, unless it has a lower
+        limit of its own, and then it answers that it does not know."""
         least = least or self.model.has_objective()
         solver = _solver(relax, least=least, cuts=cuts, probing=probing, listed_first=listed_first)
+        if conflicts is not None and conflicts < solver.parameters.max_number_of_conflicts:
+            solver.parameters.max_number_of_conflicts = conflicts
         status = solver.solve(self.model)
         if status == cp_model.MODEL_INVALID:
             why = self.model.validate()
