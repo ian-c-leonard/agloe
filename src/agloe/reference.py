@@ -7078,24 +7078,25 @@ def routes(
     if quickest and thin:
         # The routes with one WAY, then those with two, and so on. ``best`` is the least time of
         # a route found with fewer WAYs than those tried now, where there is one.
+        # Each route of a layer comes with how long it takes so far.
         best: float | None = None
-        layer: list[tuple[tuple[str, ...], Route]] = [((here,), ())]
+        layer: list[tuple[tuple[str, ...], Route, float]] = [((here,), (), 0)]
         while layer:
-            following: list[tuple[tuple[str, ...], Route]] = []
+            following: list[tuple[tuple[str, ...], Route, float]] = []
             arrived: list[float] = []
-            for passed, legs in layer:
+            for passed, legs, so_far in layer:
                 for step in onward(passed):
+                    time = so_far + _quick_time(world, ((step[0], passed[-1], step[1]),))
+                    if best is not None and time >= best:
+                        continue
                     longer = worth(passed, legs, step)
                     if longer is None:
-                        continue
-                    time = _quick_time(world, longer)
-                    if best is not None and time >= best:
                         continue
                     if step[1] == there:
                         found.append(longer)
                         arrived.append(time)
                     else:
-                        following.append(((*passed, step[1]), longer))
+                        following.append(((*passed, step[1]), longer, time))
             best = min((*arrived, *(() if best is None else (best,))), default=None)
             layer = following
         ordered = sorted(found, key=lambda route: (len(route), _legs_in_file_order(file, route)))
