@@ -6921,7 +6921,13 @@ type Route = tuple[Leg, ...]
 
 
 def routes(
-    file: File, world: World, here: str, there: str, last: bool = False, thin: bool = True
+    file: File,
+    world: World,
+    here: str,
+    there: str,
+    last: bool = False,
+    thin: bool = True,
+    quickest: bool = False,
 ) -> list[Route]:
     """Every route from one PLACE to another by WAYs alone that is worth trying, shortest first.
 
@@ -6957,6 +6963,11 @@ def routes(
 
     The search does not walk into a PLACE from which no WAY of this world leads on to the
     destination: no route goes that way.
+
+    With ``quickest`` and ``thin``, only the routes that ``quickest_of`` keeps are returned:
+    where only the time of a route and its number of WAYs matter. The search then tries the
+    routes with fewer WAYs first, and stops following a route once a route with fewer WAYs
+    than it arrives no later: so does a route with fewer WAYs than any that goes on from it.
     """
     places = [place.id for place in file.places]
     unlisted, about, nothing = world.unlisted, file.complete_about, frozenset[str]()
@@ -7053,7 +7064,42 @@ def routes(
             if other not in passed and joined(place, other):
                 yield None, other
 
+    def worth(passed: tuple[str, ...], legs: Route, step: tuple[str | None, str]) -> Route | None:
+        """The route one WAY longer, or None where it is left out."""
+        way, place = step
+        if leads_there is not None and place not in leads_there:
+            return None
+        longer = (*legs, (way, passed[-1], place))
+        if stood_in(passed, longer) or (thin and as_quick(passed, longer)):
+            return None
+        return longer
+
     found: list[Route] = []
+    if quickest and thin:
+        # The routes with one WAY, then those with two, and so on. ``best`` is the least time of
+        # a route found with fewer WAYs than those tried now, where there is one.
+        best: float | None = None
+        layer: list[tuple[tuple[str, ...], Route]] = [((here,), ())]
+        while layer:
+            following: list[tuple[tuple[str, ...], Route]] = []
+            arrived: list[float] = []
+            for passed, legs in layer:
+                for step in onward(passed):
+                    longer = worth(passed, legs, step)
+                    if longer is None:
+                        continue
+                    time = _quick_time(world, longer)
+                    if best is not None and time >= best:
+                        continue
+                    if step[1] == there:
+                        found.append(longer)
+                        arrived.append(time)
+                    else:
+                        following.append(((*passed, step[1]), longer))
+            best = min((*arrived, *(() if best is None else (best,))), default=None)
+            layer = following
+        ordered = sorted(found, key=lambda route: (len(route), _legs_in_file_order(file, route)))
+        return quickest_of(world, ordered)
     # The PLACEs passed so far, the WAYs taken, and what is still to try from there. A list, and
     # no call inside a call: a route through very many PLACEs needs no deep stack.
     begun: list[tuple[tuple[str, ...], Route, Iterator[tuple[str | None, str]]]] = [
@@ -7065,19 +7111,43 @@ def routes(
         if step is None:
             begun.pop()
             continue
-        way, place = step
-        if leads_there is not None and place not in leads_there:
+        longer = worth(passed, legs, step)
+        if longer is None:
             continue
-        longer = (*legs, (way, passed[-1], place))
-        if stood_in(passed, longer):
-            continue
-        if thin and as_quick(passed, longer):
-            continue
-        if place == there:
+        if step[1] == there:
             found.append(longer)
         else:
-            begun.append(((*passed, place), longer, onward((*passed, place))))
+            begun.append(((*passed, step[1]), longer, onward((*passed, step[1]))))
     return sorted(found, key=lambda route: (len(route), _legs_in_file_order(file, route)))
+
+
+def quickest_of(world: World, routes: Sequence[Route]) -> list[Route]:
+    """The routes worth choosing between when only their time and their number of WAYs matter.
+
+    For each number of WAYs the quickest route is kept, unless a route with fewer WAYs is at
+    least as quick. Of two that are as quick with as many WAYs, the one that comes first is
+    kept. A WAY SATISFIES no WANT, so nothing else about a route can matter where nothing
+    rules out a WAY at some times. A route with a WAY that has no limit to how long it takes
+    is slower than any other.
+    """
+    kept: list[Route] = []
+    for route in sorted(routes, key=lambda route: (len(route), _quick_time(world, route))):
+        if not kept or _quick_time(world, route) < _quick_time(world, kept[-1]):
+            kept.append(route)
+    return kept
+
+
+def _quick_time(world: World, route: Route) -> float:
+    """How long a route takes when each of its WAYs runs shortest. A WAY with no limit to how
+    long it takes makes it endless."""
+    time: float = 0
+    for way, _, _ in route:
+        if way is None:
+            time += world.unlisted_takes
+            continue
+        shortest, longest = world.takes[way]
+        time += inf if longest is None else shortest
+    return time
 
 
 # The routes worked out lately, for every world. A check asks about many worlds with the same
@@ -7100,18 +7170,21 @@ class Routes:
         That is right where each WAY takes as long as this world says.
         """
         self._file, self._world, self._thin = file, world, thin
-        self._found: dict[tuple[str, str, bool], list[Route]] = {}
+        self._found: dict[tuple[str, str, bool, bool], list[Route]] = {}
         self._fitting: dict[tuple[int, int], list[Route]] = {}
         self._at_the_ends: dict[tuple[str, str, int | None, int | None], list[Route]] = {}
         self._lengths: dict[tuple[str, str, bool], list[int | None]] = {}
         self._longest: dict[tuple[str, str, bool], int] = {}
 
-    def between(self, here: str, there: str, last: bool = False) -> list[Route]:
+    def between(
+        self, here: str, there: str, last: bool = False, quickest: bool = False
+    ) -> list[Route]:
         """Every route from one PLACE to another that is worth trying, shortest first.
 
-        ``last`` says that the PERSON does nothing after the route.
+        ``last`` says that the PERSON does nothing after the route. With ``quickest``, only
+        those that ``quickest_of`` keeps.
         """
-        if (here, there, last) not in self._found:
+        if (here, there, last, quickest) not in self._found:
             world = self._world
             # Only the WAYs of a world and how long they take matter here.
             key = (
@@ -7123,15 +7196,16 @@ class Routes:
                 there,
                 last,
                 self._thin,
+                quickest,
             )
             seen = _ROUTES_SEEN.get(key)
             if seen is None or seen[0] is not self._file:
                 if len(_ROUTES_SEEN) >= _ROUTES_KEPT:
                     _ROUTES_SEEN.clear()
-                found = routes(self._file, world, here, there, last, self._thin)
+                found = routes(self._file, world, here, there, last, self._thin, quickest)
                 seen = _ROUTES_SEEN[key] = (self._file, found)
-            self._found[here, there, last] = seen[1]
-        return self._found[here, there, last]
+            self._found[here, there, last, quickest] = seen[1]
+        return self._found[here, there, last, quickest]
 
     def _within(
         self, here: str, there: str, last: bool, leaves: int | None, there_by: int | None

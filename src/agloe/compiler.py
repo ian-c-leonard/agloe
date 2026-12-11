@@ -3777,31 +3777,6 @@ def _solver(
     return solver
 
 
-def _quickest(world: World, routes: Sequence[reference.Route]) -> list[reference.Route]:
-    """The routes worth choosing between when only their time and their number of WAYs matter.
-
-    For each number of WAYs the quickest route is kept, unless a route with fewer WAYs is at
-    least as quick. A WAY SATISFIES no WANT, so nothing else about a route can matter. A route
-    with a WAY that has no limit to how long it takes is slower than any other. The reference
-    checker still names the WAYs of the ITINERARY shown.
-    """
-
-    def takes(way: str | None) -> float:
-        if way is None:
-            return world.unlisted_takes
-        shortest, longest = world.takes[way]
-        return inf if longest is None else shortest
-
-    def time(route: reference.Route) -> float:
-        return sum(takes(way) for way, _, _ in route)
-
-    kept: list[reference.Route] = []
-    for route in sorted(routes, key=lambda route: (len(route), time(route))):
-        if not kept or time(route) < time(kept[-1]):
-            kept.append(route)
-    return kept
-
-
 def _spending_key(want: Want) -> tuple[str, str]:
     """The key of a WANT to spend less among the caps of a model: its id, and no currency."""
     return (want.id, "")
@@ -7289,9 +7264,7 @@ class _Search:
         of each length is enough.
         """
         if (here, there, last) not in self._worth_trying:
-            possible = self.known.between(here, there, last)
-            if not self.facts:
-                possible = _quickest(self.world, possible)
+            possible = self.known.between(here, there, last, quickest=not self.facts)
             self._worth_trying[here, there, last] = possible
         return self._worth_trying[here, there, last]
 
