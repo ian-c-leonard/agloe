@@ -14,24 +14,19 @@ from the examples section of ``spec/rules.md`` when the site is published. The t
 script and read what it writes as one more page of the site. It must show every example FILE
 with its report.
 
-The home page also draws the first story as a day that a reader can change. It draws the day from a
-FILE, and it carries each version of the story whole: its FILE, and the report the example
-expects, in words and as data. When a reader changes the trip, the page runs the reference
-checker in the reader's browser, through ``pages/checker.py``. That program must give the
-examples their expected reports where the solver is missing, as it is in a browser.
+The page for trying a trip draws the first story as a day that a reader can change. It draws the
+day from a FILE, and it carries each version of the story whole: its FILE, and the report the
+example expects, in words and as data. When a reader changes the trip, the page runs the
+reference checker in the reader's browser, through ``pages/checker.py``. That program must give
+the examples their expected reports where the solver is missing, as it is in a browser.
 
 ``pages/trip-file.js`` is the page's own code for reading and changing a FILE. Node runs it here,
 through ``website_gestures.mjs``: each change a reader can make must write a FILE that the format
 accepts, and the page must be able to read the report on it.
 
-The page on how an answer is decided shows four FILEs in the worst case and in the best case.
-Both checkers must find a plan where the page says one works, and none where it says none does.
-
-The page on how a rule is built has two figures. One shows the eight choices of who is in a
-drive, with those the reference checker tries and what each breaks: the reference checker must
-say the same. The other shows variables of the COMPILER and statements about them: Node runs its
-code through ``website_statements.mjs``, and what it shows must agree with the expected report of
-each example.
+The home page has figures that ``tools/build_site_figures.py`` draws from FILEs and the reports
+on them. The script must draw each one as it stands. The SCOREs of the ranking figure must be
+the ones the vocabulary defines.
 """
 
 import html
@@ -42,21 +37,20 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from dataclasses import replace
 from fractions import Fraction
 from functools import cache
 from html.parser import HTMLParser
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
-from agloe import answers, compiler, reference
+from agloe import answers
 from agloe import report as reports_in
 from agloe.file import FileError, load, parse, read
-from agloe.reference import Constraint, best_case, worst_case
-from tests.stories import FOUND, made
+from agloe.reference import Constraint
+from tests.stories import made
 
 ROOT = Path(__file__).parent.parent
 PAGES = ROOT / "pages"
@@ -125,6 +119,7 @@ def read_page(name: str, written: str) -> Page:
 
 
 EXAMPLES_TOOL = ROOT / "tools" / "build_site_examples.py"
+FIGURES_TOOL = ROOT / "tools" / "build_site_figures.py"
 
 
 def built_examples() -> str:
@@ -147,12 +142,10 @@ SITE_TEXT = {
 } | {"examples/index.html": built_examples()}
 SITE_PAGES = {name: read_page(name, written) for name, written in SITE_TEXT.items()}
 # The page with the trip that a reader can change.
-TRIP = "check-a-trip/index.html"
+TRIP = "index.html"
 PAGE = SITE_PAGES[TRIP]
-# The home page, and the pages of the FILE and of the COMPILER.
+# The home page.
 HOME = SITE_TEXT["index.html"]
-FILE_PAGE = SITE_TEXT["file/index.html"]
-COMPILER_PAGE = SITE_TEXT["compiler/index.html"]
 # The FILE that the figures of the home page are drawn from.
 THREE = "pages/files/three-travelers.json"
 PASSAGES = [
@@ -450,379 +443,9 @@ def test_the_day_shows_what_the_report_says() -> None:
     }
 
 
-RULE_PAGE = (PAGES / "how-a-rule-is-built" / "index.html").read_text()
-
-
-def test_the_choices_are_marked_as_the_reference_checker_marks_them() -> None:
-    """The figure of eight choices says which the reference checker tries, and what each breaks.
-
-    A choice has some of the three PERSONs in both drives of the example, at the times of the
-    plan that the report shows. The reference checker tries only the choices that honor the
-    LOCKs, so the figure marks the others as not tried. For each one that is tried, the
-    reference checker says whether it breaks the CONSTRAINT that the page is about.
-    """
-    file = read(ROOT / "examples" / "a-driver" / "the-driver-comes-along.json")
-    shown = answers.check(file).itinerary
-    locked = {person for lock in file.locks for person in lock.persons}
-    cards = re.findall(
-        r'<li class="plan( skipped| works)?" data-in="([^"]*)" data-breaks="([^"]*)">', RULE_PAGE
-    )
-    people = [person.id for person in file.persons]
-    assert len({who for _, who, _ in cards}) == len(cards) == 2 ** len(people)
-    for kind, who, breaks in cards:
-        persons = tuple(person for person in people if person in who.split())
-        assert len(persons) == len(who.split()), who
-        plan = tuple(replace(step, persons=persons) for step in shown) if persons else ()
-        found = {each.constraint for each in reference.broken(file, worst_case(file), plan)}
-        words = {Constraint.LOCK: "lock", Constraint.REQUIRED: "required"}
-        assert {words[constraint] for constraint in found} == set(breaks.split()), who
-        tried = locked <= set(persons)
-        assert tried == (Constraint.LOCK not in found), who
-        assert kind.strip() == ("skipped" if not tried else "" if found else "works"), who
-    # The plan that the report shows is the first of the choices that work.
-    working = [who for kind, who, _ in cards if kind.strip() == "works"]
-    assert [" ".join(step.persons) for step in shown] == [working[0]] * len(shown)
-
-
-def test_the_two_cases_of_each_file_are_what_both_checkers_find() -> None:
-    """The page on how an answer is decided says, for four FILEs, whether a plan works in each case.
-
-    Both checkers are asked about the worst case and the best case of each FILE. The answer that
-    the two cases give, by the small table on the page, is the answer of the expected report.
-    """
-    page = SITE_TEXT["how-an-answer-is-decided/index.html"]
-    boards = re.findall(
-        r'<div class="worlds" data-file="([^"]+)" data-worst="(\w+)" data-best="(\w+)">', page
-    )
-    assert {name for name, _, _ in boards} == set(re.findall(r'name="case" value="([^"]+)"', page))
-    rows = re.findall(
-        r"<tr><td>([a-z ]+)</td><td>([a-z ]+)</td><td class=\"\w+\">(\w+)</td></tr>", page
-    )
-    said = {"a plan works": "plan", "no plan works": "none"}
-    table = {(said[worst], said[best]): answer for worst, best, answer in rows}
-    assert len(table) == 3
-    seen: set[str] = set()
-    for name, worst, best in boards:
-        file = read(ROOT / "examples" / f"{name}.json")
-        for case, plan in ((worst_case(file), worst), (best_case(file), best)):
-            works = bool(reference.itineraries(file, case))
-            assert compiler.works(file, case) == works, name
-            assert plan == ("plan" if works else "none"), name
-        expected = json.loads((ROOT / "examples" / f"{name}.expected.json").read_text())["answer"]
-        assert table[worst, best] == expected, name
-        seen.add(expected)
-    assert seen == {"FEASIBLE", "INFEASIBLE", "UNDETERMINED"}
-
-
-def says_at_least(later: Any, earlier: Any) -> bool:
-    """Whether a record says everything an earlier form of it said, and maybe more."""
-    if isinstance(earlier, dict) and isinstance(later, dict):
-        before, after = cast("dict[str, Any]", earlier), cast("dict[str, Any]", later)
-        return all(key in after and says_at_least(after[key], said) for key, said in before.items())
-    return later == earlier
-
-
-def test_the_file_that_grows_is_one_file_with_records_added() -> None:
-    """The page of the FILE shows one FILE at three moments, with the COMPILER's answer to each.
-
-    The first two are FILEs of the examples. The second holds every record of the first, and
-    each still says what it said. In the third a PERSON has bought a place of an OFFER: the
-    FILE has their BOOKING, and the OFFER has one place fewer, as the rules page asks of
-    whoever writes a FILE. Both checkers are asked, and the first line of each report on it
-    is the line the page gives.
-    """
-    figure = re.search(r'<figure class="grows" id="file-grows">(.*?)</figure>', FILE_PAGE, re.S)
-    assert figure is not None
-    steps = re.findall(r"<li ([^>]+)>(.*?)</li>", figure.group(1), re.S)
-    named = [dict(re.findall(r'data-([a-z-]+)="([^"]+)"', given)) for given, _ in steps]
-    assert [sorted(each) for each in named] == [["file"], ["file"], ["buyer", "buys-from", "offer"]]
-    first, second, last = named
-    assert last["buys-from"] == second["file"]
-    before = json.loads((ROOT / "examples" / f"{first['file']}.json").read_text())
-    after = json.loads((ROOT / "examples" / f"{second['file']}.json").read_text())
-    for kind, records in before.items():
-        later = {record["id"]: record for record in after[kind]}
-        for record in records:
-            assert says_at_least(later[record["id"]], record), record["id"]
-    offer = next(fact["offer"] for fact in after["facts"] if fact["id"] == last["offer"])
-    budget = next(each["id"] for each in after["budgets"] if last["buyer"] in each["persons"])
-    price = offer["prices"][0]
-    after["facts"].append(
-        {
-            "id": f"a-right-for-{last['buyer']}",
-            "booking": {
-                "options": offer["options"],
-                "covers": [last["buyer"]],
-                "paid": [{**price, "budget": budget, "by": last["buyer"]}],
-            },
-            "at": FOUND,
-        }
-    )
-    offer["places"] -= 1
-    assert offer["places"] == 1 and "lowers the OFFER to one place" in steps[2][1]
-    said = re.search(r'<p class="answer-line">(.*?)</p>', steps[2][1], re.S)
-    assert said is not None
-    file = load(after)
-    for found in (answers.check(file), compiler.check(file)):
-        assert reports_in.as_text(file, found).splitlines()[0] == html.unescape(said.group(1))
-
-
-def test_one_turn_of_an_agent_ends_as_the_page_says() -> None:
-    """The page of the COMPILER shows one turn of an agent: a report, one FACT added, a new answer.
-
-    The report is the expected report of an example, and the command above it names that
-    example. With the FACT that the page shows, both checkers give the lines that follow.
-    """
-    figure = re.search(
-        r'<figure class="grows" id="one-turn" data-file="([^"]+)">(.*?)</figure>',
-        COMPILER_PAGE,
-        re.S,
-    )
-    assert figure is not None
-    name, body = figure.groups()
-    assert f"uv run agloe check examples/{name}.json --json</p>" in body
-    assert f'data-from="examples/{name}.expected.json"' in body
-    added = re.search(r'<p class="record added">(.*?)</p>', body, re.S)
-    assert added is not None
-    document = json.loads((ROOT / "examples" / f"{name}.json").read_text())
-    fact = json.loads(html.unescape(added.group(1)))
-    # The FACT is the one the report asks for: the length of that OPTION, within what it allows.
-    (need,) = json.loads((ROOT / "examples" / f"{name}.expected.json").read_text())["missing"][0]
-    assert (need["what"], need["option"]) == ("duration", fact["option"])
-    document["facts"].append(fact)
-    file = load(document)
-    last = body[body.rindex("<li>") :]
-    wanted = [
-        html.unescape(line)
-        for line in re.findall(r'<p class="(?:answer-line|plan-line)">(.*?)</p>', last)
-    ]
-    assert len(wanted) == 2
-    for found in (answers.check(file), compiler.check(file)):
-        report = [line.strip() for line in reports_in.as_text(file, found).split("\n")]
-        assert report[0] == wanted[0]
-        assert wanted[1] in report
-    assert "The traveler says the cab takes 40 minutes." in body and fact["duration"] == "PT40M"
-
-
 def three_travelers() -> dict[str, Any]:
     """The FILE for three travelers, as JSON."""
     return json.loads((ROOT / THREE).read_text())
-
-
-def named(records: list[dict[str, Any]]) -> dict[str, str]:
-    """The name of each record, by its id."""
-    return {record["id"]: record["name"] for record in records}
-
-
-def test_the_table_of_wants_is_what_the_file_holds() -> None:
-    """The page of the FILE shows who wants what among three travelers, and what delivers it.
-
-    Each WANT has a column. Each PERSON has a row that says must or must not under the WANTs
-    they hold. Each OPTION has a row with its DEGREE OF SATISFACTION under each WANT. The FILE
-    has a FACT for every pair of an OPTION and a WANT, so no cell is left to a guess.
-    """
-    figure = re.search(
-        r'<figure class="holds" id="who-wants-what" data-file="([^"]+)">(.*?)</figure>',
-        FILE_PAGE,
-        re.S,
-    )
-    assert figure is not None and figure.group(1) == THREE
-    document, body = three_travelers(), figure.group(2)
-    columns = re.findall(r'<th scope="col" data-want="([\w-]+)">(.*?)</th>', body)
-    assert [(each["id"], each["name"]) for each in document["wants"]] == columns
-    said = {10: '<td class="must">must</td>', -10: '<td class="must-not">must not</td>'}
-    persons = re.findall(r'<tr data-person="([\w-]+)"><th scope="row">(.*?)</th>(.*?)</tr>', body)
-    assert [(person, name) for person, name, _ in persons] == list(
-        named(document["persons"]).items()
-    )
-    for person, _, cells in persons:
-        held = [
-            {holder["person"]: holder["degree"] for holder in want["holders"]}.get(person)
-            for want in document["wants"]
-        ]
-        # The figure has a mark for a must and one for a must-not. A holder at 0 would need
-        # a mark too: an empty cell says that the PERSON does not hold the WANT.
-        assert 0 not in held, person
-        assert cells == "".join(
-            "<td></td>" if degree is None else said[degree] for degree in held
-        ), person
-    options = re.findall(r'<tr data-option="([\w-]+)"><th scope="row">(.*?)</th>(.*?)</tr>', body)
-    assert [(option, name) for option, name, _ in options] == list(
-        named(document["options"]).items()
-    )
-    delivered = {
-        (fact["option"], fact["satisfies"]["want"]): fact["satisfies"]["degree"]
-        for fact in document["facts"]
-        if "satisfies" in fact
-    }
-    assert len(delivered) == len(document["options"]) * len(document["wants"])
-    assert not [fact for fact in document["facts"] if "complete" in fact]
-    for option, _, cells in options:
-        row = [delivered[option, want["id"]] for want in document["wants"]]
-        assert cells == "".join(
-            f"<td>{degree}</td>" if degree else '<td class="none">0</td>' for degree in row
-        ), option
-    assert document["decisions"] == [] and "five OPTIONs and no DECISION" in FILE_PAGE
-
-
-def test_the_plan_for_three_travelers_is_what_both_checkers_show() -> None:
-    """The page of the COMPILER shows the first lines of the report on the three travelers."""
-    shown = re.search(
-        r'<div class="terminal" id="plan-for-three">.*?'
-        r"uv run agloe check ([\w/.-]+)</p>\s*<pre>(.*?)</pre>",
-        COMPILER_PAGE,
-        re.S,
-    )
-    assert shown is not None and shown.group(1) == THREE
-    wanted = html.unescape(shown.group(2)).rstrip("\n").split("\n")
-    file = read(ROOT / THREE)
-    for found in (answers.check(file), compiler.check(file)):
-        report = reports_in.as_text(file, found).split("\n")
-        assert report[: len(wanted)] == wanted
-        # The lines shown are the whole plan: the next line of the report is empty.
-        assert report[len(wanted)] == ""
-
-
-def test_the_choices_are_counted_as_the_page_says() -> None:
-    """Each PERSON is in an OPTION or out of it: two choices for each pair of the two."""
-    figure = re.search(r'<figure class="counts" id="choices">(.*?)</figure>', COMPILER_PAGE, re.S)
-    assert figure is not None
-    rows = re.findall(
-        r'<tr data-travelers="(\d+)" data-options="(\d+)"(?: class="this")?>'
-        r"<td>(\d+)</td><td>(\d+)</td><td>([\d,]+)</td></tr>",
-        figure.group(1),
-    )
-    assert len(rows) == 4
-    for travelers, options, first, second, choices in rows:
-        assert (travelers, options) == (first, second)
-        assert f"{2 ** (int(travelers) * int(options)):,}" == choices
-    marked = re.search(
-        r'data-travelers="(\d+)" data-options="(\d+)" class="this">'
-        r"<td>\d+</td><td>\d+</td><td>([\d,]+)",
-        figure.group(1),
-    )
-    document = three_travelers()
-    assert marked is not None and figure.group(1).count('class="this"') == 1
-    assert (int(marked.group(1)), int(marked.group(2))) == (
-        len(document["persons"]),
-        len(document["options"]),
-    )
-    pairs = int(marked.group(1)) * int(marked.group(2))
-    assert (
-        f"That makes {pairs} yes-or-no choices, and {marked.group(3)} ways to answer them."
-        in COMPILER_PAGE
-    )
-
-
-def test_the_two_shows_of_the_home_page_are_as_the_file_holds_them() -> None:
-    """The home page shows two OPTIONs, two WANTs and two PERSONs of the three travelers."""
-    figure = re.search(
-        r'<figure class="holds" id="two-shows" data-file="([^"]+)">(.*?)</figure>', HOME, re.S
-    )
-    assert figure is not None and figure.group(1) == THREE
-    document, body = three_travelers(), figure.group(2)
-    wants = {want["id"]: want for want in document["wants"]}
-    columns = re.findall(r'<th scope="col" data-want="([\w-]+)">(.*?)</th>', body)
-    assert [want for want, _ in columns] == ["view", "blues"]
-    assert all(wants[want]["name"] == name for want, name in columns)
-    said = {10: '<td class="must">must</td>', -10: '<td class="must-not">must not</td>'}
-    persons = re.findall(r'<tr data-person="([\w-]+)"><th scope="row">(.*?)</th>(.*?)</tr>', body)
-    names = named(document["persons"])
-    assert [person for person, _, _ in persons] == ["sam", "jo"]
-    for person, name, cells in persons:
-        assert names[person] == name
-        held = [
-            {holder["person"]: holder["degree"] for holder in wants[want]["holders"]}.get(person)
-            for want, _ in columns
-        ]
-        # The figure has a mark for a must and one for a must-not. A holder at 0 would need
-        # a mark too: an empty cell says that the PERSON does not hold the WANT.
-        assert 0 not in held, person
-        assert cells == "".join(
-            "<td></td>" if degree is None else said[degree] for degree in held
-        ), person
-    delivered = {
-        (fact["option"], fact["satisfies"]["want"]): fact["satisfies"]["degree"]
-        for fact in document["facts"]
-        if "satisfies" in fact
-    }
-    options = re.findall(r'<tr data-option="([\w-]+)"><th scope="row">(.*?)</th>(.*?)</tr>', body)
-    assert [option for option, _, _ in options] == ["rooftop-set", "blues-show"]
-    for option, name, cells in options:
-        assert named(document["options"])[option] == name
-        row = [delivered[option, want] for want, _ in columns]
-        assert cells == "".join(
-            f"<td>{degree}</td>" if degree else '<td class="none">0</td>' for degree in row
-        ), option
-    # What the words beside the figure say: nobody has chosen, and Jo cannot go to the rooftop.
-    assert document["decisions"] == [] and "Nobody has chosen yet." in HOME
-    jo = {holder["person"]: holder["degree"] for holder in wants["view"]["holders"]}["jo"]
-    assert jo == -10 and delivered["rooftop-set", "view"] > 0
-    assert "why Jo cannot go to the rooftop" in HOME
-
-
-def clock(moment: str) -> str:
-    """A time of the report as data, as the report in words writes it: 7:00 pm."""
-    hour, minute = int(moment[11:13]), moment[14:16]
-    return f"{(hour - 1) % 12 + 1}:{minute} {'am' if hour < 12 else 'pm'}"
-
-
-def test_the_evening_is_drawn_as_the_report_plans_it() -> None:
-    """The home page draws the plan for three travelers with a line for each PERSON.
-
-    Each step of the plan that both checkers show is a bar on the line of each PERSON in it.
-    The bar starts and ends where the step does, on a line from 6 pm to 11 pm, and the words
-    under the line give its times and its OPTION.
-    """
-    figure = re.search(
-        r'<figure class="evening" id="the-evening" data-file="([^"]+)" '
-        r'data-from-hour="(\d+)" data-to-hour="(\d+)">(.*?)</figure>',
-        HOME,
-        re.S,
-    )
-    assert figure is not None and figure.group(1) == THREE
-    first, last, body = int(figure.group(2)), int(figure.group(3)), figure.group(4)
-    document = three_travelers()
-    file = read(ROOT / THREE)
-    found = compiler.check(file)
-    steps = cast("list[dict[str, Any]]", reports_in.as_json(file, found)["itinerary"])
-    assert steps == reports_in.as_json(file, answers.check(file))["itinerary"]
-    options = named(document["options"])
-
-    def place(moment: str) -> str:
-        minutes = (int(moment[11:13]) - first) * 60 + int(moment[14:16])
-        return f"{minutes * 100 / ((last - first) * 60):g}"
-
-    lanes = re.findall(
-        r'<div class="lane" data-person="([\w-]+)"><span class="who">(.*?)</span>'
-        r'<span class="track">(.*?)</span><span class="does">(.*?)</span></div>',
-        body,
-    )
-    assert [(person, name) for person, name, _, _ in lanes] == list(
-        named(document["persons"]).items()
-    )
-    for person, _, track, does in lanes:
-        mine = [step for step in steps if "option" in step and person in step["persons"]]
-        assert mine
-        bars = re.findall(
-            r'<b style="--from: ([\d.]+); --to: ([\d.]+)" data-option="([\w-]+)"></b>', track
-        )
-        assert bars == [(place(step["start"]), place(step["end"]), step["option"]) for step in mine]
-        words = " ".join(
-            f"{clock(step['start'])} to {clock(step['end'])}, "
-            f"{options[step['option']][0].lower()}{options[step['option']][1:]}."
-            for step in mine
-        )
-        assert does == words, person
-    hours = re.findall(r'<i style="--at: ([\d.]+)">(\d+) pm</i>', body)
-    assert hours == [
-        (place(f"2027-05-15T{hour}:00"), str(hour - 12)) for hour in range(first, last + 1)
-    ]
-    ways = 2 ** (len(document["persons"]) * len(document["options"]))
-    assert (
-        f"Three travelers and five OPTIONs give {ways:,} ways to choose who takes part in what."
-        in HOME
-    )
 
 
 def score(document: dict[str, Any], plan: dict[str, list[str]]) -> dict[str, Fraction]:
@@ -861,129 +484,112 @@ def score(document: dict[str, Any], plan: dict[str, list[str]]) -> dict[str, Fra
     return scores | {"total": sum(scores.values(), Fraction(0))}
 
 
-def plan_of(file: Any, found: Any) -> dict[str, list[str]]:
-    """Who takes part in each OPTION of the plan that a report shows."""
-    steps = cast("list[dict[str, Any]]", reports_in.as_json(file, found)["itinerary"])
-    return {step["option"]: step["persons"] for step in steps if "option" in step}
-
-
-def test_the_two_plans_work_and_score_as_the_page_says() -> None:
-    """The home page gives each PERSON's SCORE for two plans of the FILE for three travelers.
-
-    The first is the plan that the COMPILER shows. The second is named on the page. With a
-    LOCK for each of its OPTIONs, both checkers say that the TRIP works and show that plan.
-    The SCOREs are worked out here from the FILE, by the vocabulary's definition.
-    """
-    figure = re.search(
-        r'<figure class="scores" id="two-plans" data-file="([^"]+)">(.*?)</figure>', HOME, re.S
+def test_the_figures_of_the_home_page_are_drawn_from_the_reports() -> None:
+    """The script that draws the figures of the home page would draw each of them as it stands."""
+    ran = subprocess.run(
+        [sys.executable, str(FIGURES_TOOL), "--check"], capture_output=True, text=True, cwd=ROOT
     )
-    assert figure is not None and figure.group(1) == THREE
-    document, body = three_travelers(), figure.group(2)
-    file = read(ROOT / THREE)
-    first = plan_of(file, compiler.check(file))
-    assert first == plan_of(file, answers.check(file))
-    other = re.search(r"data-plan='([^']+)'", body)
-    assert other is not None
-    second: dict[str, list[str]] = json.loads(other.group(1))
+    assert ran.returncode == 0, "run tools/build_site_figures.py: " + ran.stderr
+
+
+def test_the_ranked_plans_score_as_the_vocabulary_defines_score() -> None:
+    """Each PERSON's SCORE in the plans of the ranking figure is the one the definition gives.
+
+    The figure shows the plan that the OPTIMIZER shows first and the two ranked after it. Their
+    SCOREs are worked out here from the FILE alone, and the figure says them in its title. The
+    plan shown first is also a plan that the reference checker finds works.
+    """
+    document = three_travelers()
+    ranked = json.loads(
+        subprocess.run(
+            [sys.executable, "-m", "agloe", "optimize", THREE, "--json"],
+            capture_output=True,
+            text=True,
+            cwd=ROOT,
+            check=True,
+        ).stdout
+    )
+    first = ranked["first"]
+    shown = {
+        step["option"]: step["persons"]
+        for step in ranked["report"]["itinerary"]
+        if "option" in step
+    }
+    plans = [(shown, first["scores"], first["total"])] + [
+        (
+            {step["option"]: step["persons"] for step in plan["plan"]},
+            plan["scores"],
+            plan["total"],
+        )
+        for plan in first["next"]
+    ]
+    assert len(plans) == 3
+    names = {person["id"]: person["name"] for person in document["persons"]}
+    titles: list[str] = []
+    for place, (plan, scores, total) in zip(("First", "Second", "Third"), plans, strict=True):
+        worked = score(document, plan)
+        assert {each["person"]: Fraction(each["score"]) for each in scores} == {
+            person: points for person, points in worked.items() if person != "total"
+        }
+        assert Fraction(total) == worked["total"]
+        given = {each["person"]: int(each["score"]) for each in scores}
+        titles.append(
+            f"{place}: "
+            + ", ".join(f"{name} {given[person]}" for person, name in names.items())
+            + f", {total} in all"
+        )
+    for number, title in enumerate(titles, start=1):
+        assert f'<title id="ranked-{number}">{title}.</title>' in HOME
     locked = json.loads(json.dumps(document))
     locked["decisions"] = [
         made({"id": f"lock-{option}", "lock": option, "persons": persons}, persons[0])
-        for option, persons in second.items()
+        for option, persons in shown.items()
     ]
     with_locks = load(locked)
-    for found in (answers.check(with_locks), compiler.check(with_locks)):
-        assert reports_in.as_text(with_locks, found).startswith("FEASIBLE: this trip works.")
-        assert plan_of(with_locks, found) == second
-    rows = {
-        name: (first_plan, second_plan)
-        for name, first_plan, second_plan in re.findall(
-            r'<th scope="row">(\w+)</th><td>(\d+)</td><td>(\d+)</td>', body
-        )
-    }
-    names = named(document["persons"]) | {"total": "Total"}
-    for plan, column in ((first, 0), (second, 1)):
-        for person, points in score(document, plan).items():
-            assert int(rows[names[person]][column]) == points, (person, column)
-    # What the page says of Jo: no view in either plan, and blues at the tavern or at the club.
-    delivered = {
-        (fact["option"], fact["satisfies"]["want"]): fact["satisfies"]["degree"]
-        for fact in document["facts"]
-        if "satisfies" in fact
-    }
-    for plan, place, option in ((first, "tavern", "dinner-tavern"), (second, "club", "blues-show")):
-        taken = [each for each, persons in plan.items() if "jo" in persons]
-        assert taken == [option]
-        assert delivered[option, "view"] == 0
-        assert f"at the {place}, {delivered[option, 'blues']} out of 10" in HOME
-    assert "Jo keeps away from heights in both." in HOME
+    assert answers.check(with_locks).answer.name == "FEASIBLE"
 
 
-def test_the_page_gives_the_constraint_its_number_on_the_rules_page() -> None:
-    rules = (ROOT / "spec" / "rules.md").read_text()
-    number = re.search(r"^(\d+)\. \*\*Each requirement of an OPTION is met\.\*\*", rules, re.M)
-    assert number is not None
-    named = set(re.findall(r"(?:CONSTRAINT|[Rr]ule) (\d+)", RULE_PAGE))
-    assert named == {number.group(1)}
+def test_what_people_say_on_the_home_page_is_in_the_files() -> None:
+    """Each thing a traveler says on the home page is a record of a FILE, and theirs.
 
-
-def boards() -> list[dict[str, Any]]:
-    """Each board of the figure of variables and statements, as the page states it."""
-    found: list[dict[str, Any]] = []
-    for part in RULE_PAGE.split('<div class="board" ')[1:]:
-        file, solver = re.match(r'data-file="([^"]+)" data-solver="([^"]*)"', part).groups()  # type: ignore[union-attr]
-        found.append(
-            {
-                "file": file,
-                "solver": set(solver.split()),
-                "statements": re.findall(r'<li(?: class="false")? data-says="([^"]+)">', part),
-                "false": [
-                    bool(marked) for marked in re.findall(r'<li( class="false")? data-says=', part)
-                ],
-                "lamps": re.findall(r'<span class="lamp">(\w+)</span>', part),
-                "variables": re.findall(r'data-switch="(\w+)"', part),
-                "yes": re.findall(r'aria-checked="true" data-switch="(\w+)"', part),
-            }
-        )
-    return found
-
-
-def test_the_variables_and_statements_agree_with_the_reports_of_the_examples() -> None:
-    """A setting that makes every statement of a board true is a plan.
-
-    Where the example is FEASIBLE, the setting that the board calls the solver's is such a
-    setting, and it has in the drive the PERSONs that the expected report has there. Where the
-    example is INFEASIBLE, there is no such setting. Before a reader sets anything, each
-    statement is marked true or false as it is with the variables as the board shows them.
+    Above the day, each line is a WANT of the FILE for three travelers that the PERSON holds as
+    the page says. Under it, each line names a record of an example: a WANT that the PERSON
+    holds, or a DECISION that the PERSON made. Each such example has its expected report.
     """
-    shown = boards()
-    assert {board["file"] for board in shown} == set(
-        re.findall(r'name="file" value="([^"]+)"', RULE_PAGE)
+    document = three_travelers()
+    holders = {
+        (want["id"], holder["person"]): holder["degree"]
+        for want in document["wants"]
+        for holder in want["holders"]
+    }
+    voices = re.findall(r'<li data-want="([\w-]+)" data-person="(\w+)" data-degree="(-?\d+)"', HOME)
+    assert len(voices) == 4
+    for want, person, degree in voices:
+        assert holders[want, person] == int(degree), (want, person)
+    said = re.findall(
+        r'<li data-file="(examples/[\w/-]+\.json)" data-record="([\w-]+)" data-by="(\w+)">',
+        HOME,
     )
-    worked = page_code("", shown_as_given(shown), "website_statements.mjs")
-    answers_seen: set[str] = set()
-    for board, found in zip(shown, worked, strict=True):
-        expected = json.loads((ROOT / "examples" / f"{board['file']}.expected.json").read_text())
-        settings = [set(setting) for setting in found["settings"]]
-        answers_seen.add(expected["answer"])
-        if expected["answer"] == "FEASIBLE":
-            drive = next(step for step in expected["itinerary"] if step["option"] == "drive-out")
-            assert board["solver"] == {"used", *drive["persons"]}, board["file"]
-            assert board["solver"] in settings, board["file"]
-            assert set(board["yes"]) == board["solver"], board["file"]
+    assert len(said) == 12
+    for name, record, person in said:
+        trip = json.loads((ROOT / name).read_text())
+        assert (ROOT / name.replace(".json", ".expected.json")).is_file()
+        wants = {want["id"]: want for want in trip["wants"]}
+        decisions = {decision["id"]: decision for decision in trip["decisions"]}
+        if record in wants:
+            assert person in {holder["person"] for holder in wants[record]["holders"]}, record
         else:
-            assert expected["answer"] == "INFEASIBLE", board["file"]
-            assert settings == [] and not board["solver"], board["file"]
-        assert found["holds"] == [not false for false in board["false"]], board["file"]
-        assert board["lamps"] == ["true" if true else "false" for true in found["holds"]]
-    assert answers_seen == {"FEASIBLE", "INFEASIBLE"}
+            assert decisions[record]["by"] == person, record
 
 
-def shown_as_given(shown: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """What the Node script needs of each board."""
-    return [
-        {"statements": board["statements"], "variables": board["variables"], "yes": board["yes"]}
-        for board in shown
+def test_the_three_answers_are_the_answers_of_the_examples() -> None:
+    """The figure of answers shows three versions of the first story with their expected answers."""
+    figures = re.findall(r'<li class="verdict (\w+)"', HOME)
+    expected = [
+        json.loads((ROOT / STORY / f"{version}.expected.json").read_text())["answer"].lower()
+        for version in ("works", "cannot-work", "depends-on-the-cab")
     ]
+    assert figures == expected == ["feasible", "infeasible", "undetermined"]
 
 
 def test_the_pages_have_the_same_header_and_footer() -> None:
@@ -1239,3 +845,10 @@ def test_the_pages_share_one_style_sheet() -> None:
     for name, page in SITE_PAGES.items():
         sheets = {target_of((PAGES / name).parent, sheet) for sheet in page.sheets}
         assert sheets == {(PAGES / "site.css").resolve()}, name
+
+
+def test_the_ranking_heading_counts_what_the_figure_counts() -> None:
+    """The heading over the ranking names as many ways to choose as the figure under it draws."""
+    [said] = re.findall(r"<h2>([\d,]+) ways to split up Saturday", HOME)
+    [drawn] = re.findall(r'<title id="search-title">([\d,]+) ways to choose', HOME)
+    assert said == drawn

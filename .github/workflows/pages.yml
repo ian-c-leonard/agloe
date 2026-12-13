@@ -17,6 +17,7 @@ on:
       - examples/**
       - tools/build_site_checker.py
       - tools/build_site_examples.py
+      - tools/build_site_figures.py
       - tools/site_examples.html
       - .github/workflows/pages.yml
   workflow_dispatch:
