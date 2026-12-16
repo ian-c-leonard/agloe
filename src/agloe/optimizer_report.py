@@ -472,11 +472,16 @@ def _repair(file: File, repair: Repair) -> list[str]:
                 " UNDETERMINED. No plan works for sure until more is found out."
             ]
         return [f"{nothing} helps: with every LOCK undone, the TRIP is still {answer}."]
+    release = (
+        " Check the TRIP again before undoing a whole LOCK. A different OPTION may be taken."
+        if file.firsts
+        else " Where a fix leaves PERSONs in a LOCK, undoing that LOCK whole works too."
+    )
     lines = [
         "No plan of the TRIP works. Each fix below takes PERSONs out of LOCKs so that one does,"
         " the fewest changes first, and then the fewest PERSONs affected. Each LOCK that a fix"
-        " touches is a change, and so is each BOOKING that it leaves unused. Where a fix leaves"
-        " PERSONs in a LOCK, undoing that LOCK whole works too. The PERSONs of each LOCK accept a"
+        " touches is a change, and so is each BOOKING that it leaves unused."
+        f"{release} The PERSONs of each LOCK accept a"
         " fix or decline it. SCOREs are under the middle weights of each PERSON's ranking and"
         " choices."
     ]

@@ -18,10 +18,12 @@ from tests.stories import (
     booking,
     cutoff,
     every,
+    every_right,
     lasts,
     lock,
     made,
     must,
+    needs_right,
     ranks,
     satisfies,
     starts_at,
@@ -419,3 +421,38 @@ def _counted(file: File, pairs: list[tuple[str, str]]) -> tuple[int, int]:
         and any(options[lock] in fact.options and person in fact.covers for lock, person in pairs)
     }
     return len({lock for lock, _ in pairs}) + len(unused), len({person for _, person in pairs})
+
+
+def test_leaving_a_group_lock_can_keep_both_reservations() -> None:
+    facts: list[Any] = []
+    wants: list[Any] = []
+    for hour, dinner, person in [(19, "early", "alex"), (21, "late", "sam")]:
+        facts += [
+            starts_at(dinner, hour),
+            lasts(dinner, "PT1H"),
+            cutoff(dinner, "PT0S"),
+            needs_right(dinner),
+            every_right(dinner),
+            booking(dinner, person, id=f"table-{person}"),
+            satisfies(dinner, f"meal-{person}"),
+            every(f"meal-{person}"),
+        ]
+        wants.append(must(f"meal-{person}", person))
+    together = {"id": "together", "lock": ["early", "late"], "persons": ["alex", "sam"]}
+    options = [stays(dinner, "cafe") for dinner in ("early", "late")]
+    file = load(
+        trip_document(
+            ["alex", "sam"], ["cafe"], options, facts, [together], wants=wants, rights=True
+        )
+    )
+    found = compiler.check(file)
+    assert found.answer is Answer.INFEASIBLE
+    fixes = repaired(file)
+    assert len(fixes.fixes) == 2
+    for fix in fixes.fixes:
+        assert fix.first.who == (("alex",), ("sam",))
+        assert fix.unused == ()
+        assert fix.changes == 1
+    words = optimizer_report.as_text(file, found, fixes)
+    assert "leaves table-" not in words
+    assert "undoing that LOCK whole works too" not in words
