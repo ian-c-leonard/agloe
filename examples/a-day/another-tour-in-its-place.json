@@ -54,7 +54,7 @@
     { "id": "history-length", "option": "history-tour", "duration": "PT1H30M", "at": "2027-05-11T10:00:00-05:00[America/Chicago]", "source": { "url": "https://example.com/architecture-boat-tours", "text": "the tour company's email to Alex" } },
     { "id": "history-boarding", "option": "history-tour", "arrive_before_start": "PT15M", "at": "2027-05-11T10:00:00-05:00[America/Chicago]", "source": { "url": "https://example.com/architecture-boat-tours", "text": "the tour company's email to Alex" } },
     { "id": "history-needs-a-ticket", "option": "history-tour", "needs_right": true, "at": "2027-05-11T10:00:00-05:00[America/Chicago]", "source": { "url": "https://example.com/architecture-boat-tours", "text": "the tour company's email to Alex" } },
-    { "id": "history-ticket", "booking": { "options": ["history-tour"], "covers": ["alex"] }, "at": "2027-05-11T10:00:00-05:00[America/Chicago]", "source": { "url": "https://example.com/architecture-boat-tours", "text": "the tour company's email to Alex" } }
+    { "id": "history-ticket", "replaces": ["tour-ticket"], "booking": { "options": ["history-tour"], "covers": ["alex"] }, "at": "2027-05-11T10:00:00-05:00[America/Chicago]", "source": { "url": "https://example.com/architecture-boat-tours", "text": "the tour company's email to Alex" } }
   ],
   "decisions": [
     { "id": "lock-breakfast", "lock": "breakfast", "persons": ["alex"], "by": "alex", "at": "2027-05-07T08:05:00-05:00[America/Chicago]" },
@@ -62,6 +62,6 @@
     { "id": "lock-lunch", "lock": "lunch", "persons": ["alex"], "by": "alex", "at": "2027-05-07T08:15:00-05:00[America/Chicago]" },
     { "id": "lock-boat-tour", "lock": "boat-tour", "persons": ["alex"], "by": "alex", "at": "2027-05-07T08:20:00-05:00[America/Chicago]" },
     { "id": "lock-dinner", "lock": "dinner", "persons": ["alex"], "by": "alex", "at": "2027-05-07T08:25:00-05:00[America/Chicago]" },
-    { "id": "lock-history-tour", "lock": "history-tour", "persons": ["alex"], "by": "alex", "at": "2027-05-11T10:30:00-05:00[America/Chicago]" }
+    { "id": "lock-history-tour", "replaces": ["lock-boat-tour"], "why": "I agree to switch tours.", "lock": "history-tour", "persons": ["alex"], "by": "alex", "at": "2027-05-11T10:30:00-05:00[America/Chicago]" }
   ]
 }

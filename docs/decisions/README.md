@@ -56,3 +56,4 @@ Each significant or hard-to-reverse decision gets a short record here before cod
 | [0050](0050-a-purchase-says-whose-cost-it-is.md) | A purchase says whose cost it is | Accepted |
 | [0051](0051-people-can-want-to-do-things-together.md) | People can want to do things together | Accepted |
 | [0052](0052-a-payment-can-be-still-to-pay.md) | A payment can be still to pay | Accepted |
+| [0053](0053-preview-and-apply-a-change.md) | Preview and apply a change against the FILE that was checked | Accepted |

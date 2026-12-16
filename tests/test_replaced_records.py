@@ -87,10 +87,19 @@ def test_what_names_a_record_read_without_is_read_without_too() -> None:
     file = load(document)
     dock, tour = file.replaced_records
     assert (dock.record, dock.kind, dock.by) == ("dock", "place", ("navy-pier",))
-    assert dock.records[:4] == ("history-tour", "walk-to-dock", "walk-to-dinner", "boat-time")
-    assert {"history-ticket", "lock-history-tour", "walk-to-dock-length"} <= set(dock.records)
+    assert {"walk-to-dock", "walk-to-dinner", "boat-time", "walk-to-dock-length"} <= set(
+        dock.records
+    )
+    assert file.unavailable == {"history-tour"}
+    assert checked(file).answer.value == "INFEASIBLE"
     assert tour == ReplacedRecord("boat-tour", "option", ("history-tour",), ())
-    assert {each.id for each in file.options} == {"breakfast", "museum", "lunch", "dinner"}
+    assert {each.id for each in file.options} == {
+        "breakfast",
+        "museum",
+        "lunch",
+        "dinner",
+        "history-tour",
+    }
     assert {each.id for each in file.ways} == {"walk-to-museum", "walk-to-park"}
 
 
@@ -128,3 +137,36 @@ def test_a_record_read_without_is_still_checked() -> None:
     old = next(each for each in document["facts"] if each["id"] == "boat-time")
     old["source"] = {"person": "kim"}
     assert "kim is not a PERSON in this FILE" in refused(document)
+
+
+def test_replacing_a_visit_neither_refunds_the_ticket_nor_releases_the_lock() -> None:
+    doc = json.loads((EXAMPLES / "a-ticket" / "already-overspent.json").read_bytes())
+    doc["options"].append(
+        {"id": "new-visit", "place": "willis-tower", "name": "New visit", "replaces": ["skydeck"]}
+    )
+    file = load(doc)
+    found = checked(file)
+    assert found.answer.value == "INFEASIBLE"
+    assert "skydeck" in file.unavailable
+    assert "lock-skydeck" in [lock.id for lock in file.locks]
+    assert report.as_json(file, found)["reconcile"] == ["alex-skydeck-ticket", "lock-skydeck"]
+    assert "alex-skydeck-ticket" in report.as_text(file, found)
+    doc["decisions"].append(
+        {
+            "id": "release",
+            "undoes": "lock-skydeck",
+            "by": "alex",
+            "why": "Visit cancelled",
+            "at": TUESDAY,
+        }
+    )
+    released = load(doc)
+    still_over = checked(released)
+    assert set(still_over.conflict) == {"alex-skydeck-ticket", "jo-talk-ticket", "trip-cap"}
+    assert report.as_json(released, still_over)["reconcile"] == ["alex-skydeck-ticket"]
+    doc["decisions"] = [d for d in doc["decisions"] if d["id"] != "trip-cap"]
+    no_cap = load(doc)
+    answer = checked(no_cap)
+    assert answer.answer.value == "FEASIBLE"
+    assert report.money_totals(no_cap, answer)[0]["paid"] == "57.00"
+    assert "32.00 USD" in report.as_text(file, found)

@@ -8,6 +8,10 @@ AI agents are starting to plan trips. They need three things: a lasting place to
 
 The home page is [agloe.ai](https://agloe.ai).
 
+## Check a change
+
+[An airline moves a flight](docs/walkthrough/README.md). See what happens to the connection before writing a single FACT. The [agent workflow](skills/check-a-change/SKILL.md) covers the source, what to ask the traveler and how to apply the approved proposal.
+
 ## Status
 
 Agloe is being built in public, and nothing is published to install yet. The first release, the COMPILER, is being built in steps.

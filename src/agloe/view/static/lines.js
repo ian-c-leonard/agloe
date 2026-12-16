@@ -185,7 +185,7 @@ const IN_WORDS = "WANTs in words only, which nothing checks. Whoever holds one j
 const REPLACED = /^WANTs that another replaces\. This report reads the FILE without them, and without what is about them alone \((?:times in .+, each with its offset from UTC|each time with its time zone and its offset from UTC)\):$/;
 
 /** The line above the PERSONs, PLACEs, OPTIONs and other records that another replaces. */
-const REPLACED_RECORDS = /^PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another replaces\. This report reads the FILE without them, and without what names them \((?:times in .+, each with its offset from UTC|each time with its time zone and its offset from UTC)\):$/;
+const REPLACED_RECORDS = /^(?:Replacements with obligations still in force|PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another replaces\. This report reads the FILE without them, and without what names them) \((?:times in .+, each with its offset from UTC|each time with its time zone and its offset from UTC)\):$/;
 
 /** The line above the FACTs that count a time from a moment that nobody knows yet. */
 const UNTIMED = /^FACTs that count a time from a moment that nobody knows yet\. This report reads the FILE without them:$/;

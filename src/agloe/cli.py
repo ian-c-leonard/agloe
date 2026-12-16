@@ -267,7 +267,37 @@ def main(arguments: Sequence[str] | None = None) -> int:
             "the gateway needs one"
         ),
     )
+    for verb, help_text in (
+        ("preview", "check a proposal without changing the FILE"),
+        ("apply", "append the exact proposal approved after preview"),
+    ):
+        change = commands.add_parser(verb, help=help_text, description=help_text)
+        change.add_argument("file", type=Path, help="local TRIP FILE")
+        change.add_argument("proposal", type=Path, help="JSON lists of records to append")
+        change.add_argument("--json", action="store_true", help="print both reports as JSON")
+        if verb == "apply":
+            change.add_argument("--expect", required=True, help="digest printed by preview")
     chosen = parser.parse_args(arguments)
+    if chosen.command in ("preview", "apply"):
+        from agloe.changes import review
+
+        try:
+            result = review(
+                chosen.file, chosen.proposal, getattr(chosen, "expect", None), chosen.json
+            )
+        except (FileError, OSError, Unwritable) as problem:
+            problems = (
+                problem.problems
+                if isinstance(problem, FileError)
+                else (str(problem) or "The report cannot be written.",)
+            )
+            if chosen.json:
+                print(_as_json({"refused": problems}), end="")
+            else:
+                print(*problems, sep="\n", file=sys.stderr)
+            return 2
+        print(result, end="")
+        return 0
     if chosen.command == "schema":
         # At a terminal, the file as Agloe ships it, which is laid out over many lines.
         text = the_schema()
