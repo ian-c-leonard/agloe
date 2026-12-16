@@ -1,4 +1,4 @@
-# 0005. The home page runs the reference checker in the reader's browser
+# 0005. The interactive trip runs the reference checker in the reader's browser
 
 - **Status:** Accepted
 - **Date:** 2026-11-19
@@ -6,7 +6,7 @@
 
 ## Context
 
-The home page shows one trip, and a reader can change it: move an OPTION, make it longer, add one. The page must then say whether the changed trip is FEASIBLE, INFEASIBLE or UNDETERMINED, with the evidence. That answer has to be Agloe's own. A page that answered by some other means could disagree with the COMPILER, and nobody would know.
+The page at `/check-a-trip/` shows one trip, and a reader can change it: move an OPTION, make it longer, add one. The page must then say whether the changed trip is FEASIBLE, INFEASIBLE or UNDETERMINED, with the evidence. That answer has to be Agloe's own. A page that answered by some other means could disagree with the COMPILER, and nobody would know.
 
 The COMPILER uses the CP-SAT solver. The solver's Python library is published for macOS, Linux and Windows. It has no build for browsers.
 
@@ -19,13 +19,15 @@ The COMPILER uses the CP-SAT solver. The solver's Python library is published fo
 
 ## Decision
 
-The home page runs the reference checker of this repository in the reader's browser.
+The interactive trip runs the reference checker of this repository in the reader's browser.
 
 - [`pages/checker.py`](../../pages/checker.py) is the whole of what the page adds: it reads one FILE, calls the reference checker and returns its report. Where the solver is missing, it puts a stand-in under the solver's name, so that `import agloe` succeeds. Nothing calls the stand-in.
 - The checker runs in a worker of its own. A check that runs long gives way to a newer FILE. Loading has a limit of 45 seconds and a check has a limit of 30 seconds. Past a limit the page says that it has no answer, in its own words, and never shows an answer the checker did not give.
 - After a change the page shows no answer until the checker has answered on the changed FILE.
 - [`tools/build_site_checker.py`](../../tools/build_site_checker.py) gathers what the page loads: Agloe built from `src/`, Pyodide and the packages Agloe needs, and the time zone data that `uv.lock` names. Each download is checked against a recorded checksum. agloe.ai serves these files itself, so the page asks no other host for anything.
 - The page says that the reference checker gave the answer, and how long it took.
+
+The home page compares three fixed versions of the flight story. The tests check each answer, time and margin against its FILE and report. When the reader wants to make a different change, the interactive page checks it in the browser.
 
 ## Consequences
 

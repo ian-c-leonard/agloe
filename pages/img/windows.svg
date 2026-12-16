@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 358">
+  <defs>
+    <g id="floor">
+      <rect x="0" y="0" width="7" height="8" fill="#407798"/>
+      <rect x="12" y="0" width="7" height="8" fill="#407798"/>
+      <rect x="24" y="0" width="7" height="8" fill="#407798"/>
+      <rect x="36" y="0" width="7" height="8" fill="#407798"/>
+      <rect x="48" y="0" width="7" height="8" fill="#407798"/>
+      <rect x="60" y="0" width="7" height="8" fill="#407798"/>
+      <rect x="72" y="0" width="7" height="8" fill="#407798"/>
+      <rect x="84" y="0" width="7" height="8" fill="#407798"/>
+    </g>
+  </defs>
+  <defs>
+    <clipPath id="frame">
+      <rect width="500" height="358" rx="14"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect x="0" y="0" width="500" height="358" fill="#173e60"/>
+    <circle cx="7" cy="9" r="1.1" fill="#fffae9"/>
+    <circle cx="90" cy="52" r="1.6" fill="#fffae9"/>
+    <circle cx="173" cy="95" r="1.2" fill="#fffae9"/>
+    <circle cx="256" cy="10" r="1.1" fill="#fffae9"/>
+    <circle cx="339" cy="53" r="1.6" fill="#fffae9"/>
+    <circle cx="422" cy="96" r="1.2" fill="#fffae9"/>
+    <circle cx="12" cy="11" r="1.1" fill="#fffae9"/>
+    <circle cx="95" cy="54" r="1.6" fill="#fffae9"/>
+    <circle cx="178" cy="97" r="1.2" fill="#fffae9"/>
+    <circle cx="261" cy="12" r="1.1" fill="#fffae9"/>
+    <circle cx="344" cy="55" r="1.6" fill="#fffae9"/>
+    <circle cx="427" cy="98" r="1.2" fill="#fffae9"/>
+    <circle cx="17" cy="13" r="1.1" fill="#fffae9"/>
+    <circle cx="100" cy="56" r="1.6" fill="#fffae9"/>
+    <circle cx="183" cy="99" r="1.2" fill="#fffae9"/>
+    <circle cx="266" cy="14" r="1.1" fill="#fffae9"/>
+    <circle cx="349" cy="57" r="1.6" fill="#fffae9"/>
+    <circle cx="432" cy="100" r="1.2" fill="#fffae9"/>
+    <circle cx="22" cy="15" r="1.1" fill="#fffae9"/>
+    <circle cx="105" cy="58" r="1.6" fill="#fffae9"/>
+    <circle cx="188" cy="101" r="1.2" fill="#fffae9"/>
+    <circle cx="271" cy="16" r="1.1" fill="#fffae9"/>
+    <circle cx="354" cy="59" r="1.6" fill="#fffae9"/>
+    <circle cx="437" cy="102" r="1.2" fill="#fffae9"/>
+    <circle cx="74" cy="70" r="34" fill="#fffae9"/>
+    <circle cx="89" cy="56" r="32" fill="#173e60"/>
+    <path d="M0 216V145H40V181H87V154H176V132H200V163H293V113H367V135H418V165H492V93H500V300H0Z" fill="#216896"/>
+    <path d="M0 233V183H67V215H231V109H268V149H440V189H500V310H0Z" fill="#168481"/>
+    <path d="M160 60V42H209V60ZM393 142L445 85 490 142Z" fill="#132f49"/>
+    <path d="M171 50V14M197 50V14M445 90V55" fill="none" stroke="#132f49" stroke-width="4"/>
+    <circle cx="445" cy="54" r="3" fill="#dc5029"/>
+    <path d="M275 85V69H358V85M288 73V60H345V73M54 158V141H81V158" fill="#132f49"/>
+    <rect x="17" y="151" width="106" height="156" fill="#132f49"/>
+    <rect x="14" y="148" width="112" height="4" fill="#0a263e"/>
+    <g transform="translate(25 160)">
+      <use href="#floor" y="0"/>
+      <use href="#floor" y="12"/>
+      <use href="#floor" y="24"/>
+      <use href="#floor" y="36"/>
+      <use href="#floor" y="48"/>
+      <use href="#floor" y="60"/>
+      <use href="#floor" y="72"/>
+      <use href="#floor" y="84"/>
+      <use href="#floor" y="96"/>
+      <use href="#floor" y="108"/>
+      <use href="#floor" y="120"/>
+      <use href="#floor" y="132"/>
+    </g>
+    <rect x="137" y="55" width="106" height="252" fill="#132f49"/>
+    <rect x="134" y="52" width="112" height="4" fill="#0a263e"/>
+    <g transform="translate(145 64)">
+      <use href="#floor" y="0"/>
+      <use href="#floor" y="12"/>
+      <use href="#floor" y="24"/>
+      <use href="#floor" y="36"/>
+      <use href="#floor" y="48"/>
+      <use href="#floor" y="60"/>
+      <use href="#floor" y="72"/>
+      <use href="#floor" y="84"/>
+      <use href="#floor" y="96"/>
+      <use href="#floor" y="108"/>
+      <use href="#floor" y="120"/>
+      <use href="#floor" y="132"/>
+      <use href="#floor" y="144"/>
+      <use href="#floor" y="156"/>
+      <use href="#floor" y="168"/>
+      <use href="#floor" y="180"/>
+      <use href="#floor" y="192"/>
+      <use href="#floor" y="204"/>
+      <use href="#floor" y="216"/>
+      <use href="#floor" y="228"/>
+    </g>
+    <rect x="257" y="79" width="106" height="228" fill="#132f49"/>
+    <rect x="254" y="76" width="112" height="4" fill="#0a263e"/>
+    <g transform="translate(265 88)">
+      <use href="#floor" y="0"/>
+      <use href="#floor" y="12"/>
+      <use href="#floor" y="24"/>
+      <use href="#floor" y="36"/>
+      <use href="#floor" y="48"/>
+      <use href="#floor" y="60"/>
+      <use href="#floor" y="72"/>
+      <use href="#floor" y="84"/>
+      <use href="#floor" y="96"/>
+      <use href="#floor" y="108"/>
+      <use href="#floor" y="120"/>
+      <use href="#floor" y="132"/>
+      <use href="#floor" y="144"/>
+      <use href="#floor" y="156"/>
+      <use href="#floor" y="168"/>
+      <use href="#floor" y="180"/>
+      <use href="#floor" y="192"/>
+      <use href="#floor" y="204"/>
+    </g>
+    <rect x="377" y="127" width="106" height="180" fill="#132f49"/>
+    <rect x="374" y="124" width="112" height="4" fill="#0a263e"/>
+    <g transform="translate(385 136)">
+      <use href="#floor" y="0"/>
+      <use href="#floor" y="12"/>
+      <use href="#floor" y="24"/>
+      <use href="#floor" y="36"/>
+      <use href="#floor" y="48"/>
+      <use href="#floor" y="60"/>
+      <use href="#floor" y="72"/>
+      <use href="#floor" y="84"/>
+      <use href="#floor" y="96"/>
+      <use href="#floor" y="108"/>
+      <use href="#floor" y="120"/>
+      <use href="#floor" y="132"/>
+      <use href="#floor" y="144"/>
+      <use href="#floor" y="156"/>
+    </g>
+    <g transform="translate(316 152)">
+      <circle cx="0" cy="0" r="28" fill="#ffbf4922"/>
+      <circle cx="0" cy="0" r="15" fill="#ffbf4966"/>
+      <rect id="lit" x="-3" y="-4" width="7" height="8" fill="#ffdf64"/>
+      <path d="M-14-14l-9-9m37 9 9-9m-9 37 9 9m-37-9-9 9M0-18V-30M0 18V30M18 0H30M-18 0H-30" fill="none" stroke="#ffbf49" stroke-width="2.5"/>
+    </g>
+    <rect x="0" y="306" width="500" height="10" fill="#132f49"/>
+    <rect x="0" y="316" width="500" height="42" fill="#168481"/>
+    <rect x="0" y="312" width="500" height="4" fill="#dc5029"/>
+    <path d="M6 326h26m-10 10h34m-30 11h18" fill="none" stroke="#5fb9a6" stroke-width="3"/>
+    <path d="M70 326h26m-10 10h34m-30 11h18" fill="none" stroke="#5fb9a6" stroke-width="3"/>
+    <path d="M134 326h26m-10 10h34m-30 11h18" fill="none" stroke="#5fb9a6" stroke-width="3"/>
+    <path d="M198 326h26m-10 10h34m-30 11h18" fill="none" stroke="#5fb9a6" stroke-width="3"/>
+    <path d="M262 326h26m-10 10h34m-30 11h18" fill="none" stroke="#5fb9a6" stroke-width="3"/>
+    <path d="M326 326h26m-10 10h34m-30 11h18" fill="none" stroke="#5fb9a6" stroke-width="3"/>
+    <path d="M390 326h26m-10 10h34m-30 11h18" fill="none" stroke="#5fb9a6" stroke-width="3"/>
+    <path d="M454 326h26m-10 10h34m-30 11h18" fill="none" stroke="#5fb9a6" stroke-width="3"/>
+    <path d="M280 321h66m-42 11h28m-45 10h35m-17 10h18" fill="none" stroke="#ffbf49" stroke-width="3"/>
+  </g>
+</svg>

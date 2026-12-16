@@ -21,7 +21,7 @@
 <meta property="og:image" content="https://agloe.ai/img/social-preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Agloe icon and name, the line Itineraries that compile, and the home page in a browser window">
+<meta property="og:image:alt" content="Agloe. Itineraries that compile. The Blue Line crosses Chicago from the museum to the airport.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="../site.css">
 </head>
@@ -50,7 +50,166 @@
     <div class="wrap">
       <div class="stack">
         <h1>The FILE</h1>
-        <p class="lead">People have started to plan trips with AI agents, and the agent has to keep each trip somewhere. It could keep notes in a document. With the Agloe format, it knows what is worth recording and how each record relates to the rest.</p>
+        <p class="lead">The FILE keeps what each traveler wants alongside what the group has agreed, what it has paid and what it still needs to find out.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="requests" aria-labelledby="requests-title">
+    <div class="wrap">
+      <h2 id="requests-title">What travelers ask for</h2>
+      <p class="lead">Four different trips. Open a record to see how an agent can keep the distinction between a preference, a promise and a firm limit.</p>
+      <div class="gallery">
+        <article class="request" data-story="the-first-table-still-free/seven-is-gone">
+          <h3>“Seven if we can. Otherwise nine. Sunday if we have to.”</h3>
+          <img src="/img/supper.svg" alt="Three tables in order. The first is taken, the second is free, and the third is a fallback." width="460" height="190">
+          <p>Alex and Sam agree on a LOCK with alternatives. Saturday at 7 pm sells out, so the plan takes 9 pm. They still have to pay $20 each.</p>
+          <details>
+            <summary>See the record in the FILE</summary>
+            <pre><code>[
+  {
+    "id": "lock-dinner",
+    "lock": [
+      "steak-early",
+      "steak-late",
+      "steak-sunday"
+    ],
+    "persons": [
+      "alex",
+      "sam"
+    ],
+    "by": "alex",
+    "at": "2027-05-08T10:00:00-05:00[America/Chicago]"
+  }
+]</code></pre>
+            <p><a href="https://github.com/ian-c-leonard/agloe/blob/main/examples/the-first-table-still-free/seven-is-gone.json">Whole FILE</a> · <a href="https://github.com/ian-c-leonard/agloe/blob/main/examples/the-first-table-still-free/seven-is-gone.expected.txt">Read the report</a></p>
+          </details>
+        </article>
+        <article class="request" data-story="a-table-for-two/they-pull-apart">
+          <h3>“I’d like dinner at six. Alex would rather eat at half past seven.”</h3>
+          <img src="/img/dinner-clocks.svg" alt="Sam prefers 6 pm. The suggested time is 6:45 pm. Alex prefers 7:30 pm." width="460" height="190">
+          <p>Two preferences leave room to choose. Of the times it tried, the OPTIMIZER puts 6:45 pm first. Another choice could win once Sam and Alex rank what matters.</p>
+          <details>
+            <summary>See the records in the FILE</summary>
+            <pre><code>[
+  {
+    "id": "early-dinner",
+    "name": "an early dinner",
+    "itinerary": {
+      "less": {
+        "of": "dinner",
+        "starts": {
+          "time_zone": "America/Chicago",
+          "fine": "18:00",
+          "too_much": "19:30"
+        }
+      }
+    },
+    "holders": [
+      {
+        "person": "sam",
+        "degree": "like",
+        "by": "sam",
+        "at": "2027-04-28T09:02:00-05:00[America/Chicago]"
+      }
+    ],
+    "by": "sam",
+    "at": "2027-04-28T09:02:00-05:00[America/Chicago]"
+  },
+  {
+    "id": "late-dinner",
+    "name": "a late dinner",
+    "itinerary": {
+      "more": {
+        "of": "dinner",
+        "starts": {
+          "time_zone": "America/Chicago",
+          "fine": "19:30",
+          "too_little": "18:00"
+        }
+      }
+    },
+    "holders": [
+      {
+        "person": "alex",
+        "degree": "like",
+        "by": "alex",
+        "at": "2027-04-28T09:01:00-05:00[America/Chicago]"
+      }
+    ],
+    "by": "alex",
+    "at": "2027-04-28T09:01:00-05:00[America/Chicago]"
+  }
+]</code></pre>
+            <p><a href="https://github.com/ian-c-leonard/agloe/blob/main/examples/a-table-for-two/they-pull-apart.json">Whole FILE</a> · <a href="https://github.com/ian-c-leonard/agloe/blob/main/examples/a-table-for-two/they-pull-apart.optimize.expected.txt">Read the report</a></p>
+          </details>
+        </article>
+        <article class="request" data-story="rooms-to-share/jo-sleeps-apart-from-alex">
+          <h3>“I’ll stay at the hotel. I won’t share a room with Alex.”</h3>
+          <img src="/img/hotel.svg" alt="Three suitcases outside one room. Jo and Alex can’t share it." width="460" height="190">
+          <p>The room holds three. Everyone has agreed to stay, but Jo won’t share with Alex. With only one room on offer, the plan can’t work.</p>
+          <details>
+            <summary>See the record in the FILE</summary>
+            <pre><code>[
+  {
+    "id": "jo-and-alex",
+    "name": "sharing a place",
+    "itinerary": {
+      "shares_with": [
+        "alex"
+      ]
+    },
+    "holders": [
+      {
+        "person": "jo",
+        "degree": -10,
+        "by": "jo",
+        "at": "2027-04-28T09:01:00-05:00[America/Chicago]"
+      }
+    ],
+    "by": "jo",
+    "at": "2027-04-28T09:01:00-05:00[America/Chicago]"
+  }
+]</code></pre>
+            <p><a href="https://github.com/ian-c-leonard/agloe/blob/main/examples/rooms-to-share/jo-sleeps-apart-from-alex.json">Whole FILE</a> · <a href="https://github.com/ian-c-leonard/agloe/blob/main/examples/rooms-to-share/jo-sleeps-apart-from-alex.expected.txt">Read the report</a></p>
+          </details>
+        </article>
+        <article class="request" data-story="eight-hours-each-night/works">
+          <h3>“I need eight hours in bed, even the night before the hike.”</h3>
+          <img src="/img/night.svg" alt="An inn at night and the trail at dawn. Jo has eight hours from 10:30 pm to 6:30 am." width="460" height="190">
+          <p>Jo’s Friday night runs from 10:30 pm to 6:30 am. The hike starts just as those eight hours end. The FILE also says which stretch of each day Jo counts as a night.</p>
+          <details>
+            <summary>See the record in the FILE</summary>
+            <pre><code>[
+  {
+    "id": "eight-hours",
+    "name": "eight hours in bed each night",
+    "itinerary": {
+      "at_least": {
+        "duration": "PT8H",
+        "of": "bed",
+        "each_day": {
+          "from": "15:00",
+          "until": "06:00",
+          "time_zone": "America/Chicago"
+        }
+      }
+    },
+    "holders": [
+      {
+        "person": "jo",
+        "degree": 10,
+        "by": "jo",
+        "at": "2027-04-28T09:01:00-05:00[America/Chicago]"
+      }
+    ],
+    "by": "jo",
+    "at": "2027-04-28T09:01:00-05:00[America/Chicago]"
+  }
+]</code></pre>
+            <p><a href="https://github.com/ian-c-leonard/agloe/blob/main/examples/eight-hours-each-night/works.json">Whole FILE</a> · <a href="https://github.com/ian-c-leonard/agloe/blob/main/examples/eight-hours-each-night/works.expected.txt">Read the report</a></p>
+          </details>
+        </article>
       </div>
     </div>
   </section>
@@ -112,7 +271,7 @@
             <h3>What each person wants, and what delivers it</h3>
             <p>An agent records what each PERSON wants apart from the OPTIONs that could deliver it. A WANT can be a must for one PERSON and a must-not for another. In this FILE, the agent has recorded how well each OPTION delivers each WANT, from 0 to 10.</p>
             <p>The agent can list each restaurant and show it finds, and choose none. This FILE has five OPTIONs and no DECISION.</p>
-            <p class="small">Today a WANT is a must or a must-not for each PERSON who holds it, or the PERSON has said that they do not mind. Preferences in between are not in the format yet.</p>
+            <p class="small">A like or dislike affects the ranking. A must or must-not decides which plans can work.</p>
           </div>
           <figure class="holds" id="who-wants-what" data-file="pages/files/three-travelers.json">
             <figcaption>Three travelers, three WANTs and five OPTIONs</figcaption>

@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 230">
+  <defs>
+    <clipPath id="frame">
+      <rect width="460" height="230" rx="12"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect x="0" y="0" width="460" height="230" fill="#b3e0e5"/>
+    <circle cx="351" cy="68" r="49" fill="#ffbf49"/>
+    <g transform="translate(-9 50) scale(0.94)">
+      <path d="M0 0q2-12 23-10C28-31 60-36 71-13Q93-19 99 0Z" fill="#fffae9"/>
+    </g>
+    <g transform="translate(132 36) scale(0.65)">
+      <path d="M0 0q2-12 23-10C28-31 60-36 71-13Q93-19 99 0Z" fill="#fffae9"/>
+    </g>
+    <g transform="translate(368 89) scale(1.3)">
+      <path d="M0 0q2-12 23-10C28-31 60-36 71-13Q93-19 99 0Z" fill="#fffae9"/>
+    </g>
+    <g transform="translate(345 49) scale(0.71)">
+      <g transform="rotate(-18)">
+        <path d="M-60-6h34l-22-34 12 0L-1-6h38q16-1 24 6-5 6-23 7H0l-40 33h-11l23-33h-29l-13-22h8Z" fill="#132f49"/>
+        <path d="M-11-5h45q12 0 15 3H-12Z" fill="#fffae9"/>
+        <path d="M-64-5l-6-13h9l15 13Z" fill="#dc5029"/>
+        <rect x="-20" y="-24" width="12" height="4" fill="#132f49" rx="1"/>
+        <rect x="-24" y="17" width="12" height="4" fill="#132f49" rx="1"/>
+      </g>
+    </g>
+    <g transform="translate(88 24) scale(0.78)">
+      <path d="M0 0Q10-2 15 7Q20-3 30-4" fill="none" stroke="#132f49" stroke-width="2.4"/>
+    </g>
+    <g transform="translate(119 45) scale(0.5)">
+      <path d="M0 0Q10-2 15 7Q20-3 30-4" fill="none" stroke="#132f49" stroke-width="2.4"/>
+    </g>
+    <path d="M0 130V92H43V75H72V108H91V63H117V52H138V120H244V88H294V74H309V90H360V118H460V132Z" fill="#7abac5"/>
+    <path d="M0 130V107H47V92H68V131M102 130V110H171V131M304 130V115H362V97H388V70H392V97H402V132Z" fill="#216896"/>
+    <g transform="translate(403 60)">
+      <path d="M-9 75H9V25L22 7H-22L-9 25Z" fill="#132f49"/>
+      <rect x="-14" y="10" width="28" height="6" fill="#fffae9"/>
+      <path d="M0 8V-12M9 8V0" fill="none" stroke="#132f49" stroke-width="3"/>
+    </g>
+    <rect x="0" y="122" width="460" height="108" fill="#132f49"/>
+    <rect x="0" y="125" width="460" height="4" fill="#dc5029"/>
+    <path d="M34 151H426" fill="none" stroke="#fffae9" stroke-width="2"/>
+    <rect x="76.5" y="146" width="2" height="10" fill="#b3e0e5"/>
+    <rect x="120.0" y="146" width="2" height="10" fill="#b3e0e5"/>
+    <rect x="163.5" y="146" width="2" height="10" fill="#b3e0e5"/>
+    <rect x="207.0" y="146" width="2" height="10" fill="#b3e0e5"/>
+    <rect x="250.5" y="146" width="2" height="10" fill="#b3e0e5"/>
+    <rect x="294.0" y="146" width="2" height="10" fill="#b3e0e5"/>
+    <rect x="337.5" y="146" width="2" height="10" fill="#b3e0e5"/>
+    <rect x="381.0" y="146" width="2" height="10" fill="#b3e0e5"/>
+    <circle cx="34" cy="151" r="9" fill="#fffae9"/>
+    <circle cx="34" cy="151" r="5" fill="#ffbf49"/>
+    <circle cx="426" cy="151" r="9" fill="#fffae9"/>
+    <circle cx="426" cy="151" r="5" fill="#ffbf49"/>
+    <g transform="translate(162 75) scale(1.17)">
+      <path d="M0 27L6 19 23 16 36 1 75 1 94 16 113 20 117 33 0 33Z" fill="#ffbf49" stroke="#132f49" stroke-width="2.5"/>
+      <path d="M30 16L40 4H53V16ZM57 4H73L88 16H57Z" fill="#132f49"/>
+      <rect x="45" y="-5" width="15" height="6" fill="#132f49"/>
+      <rect x="107" y="23" width="8" height="4" fill="#fffae9"/>
+      <path d="M5 25H103" fill="none" stroke="#132f49" stroke-width="2"/>
+      <circle cx="22" cy="33" r="8" fill="#132f49"/>
+      <circle cx="22" cy="33" r="3" fill="#fffae9"/>
+      <circle cx="95" cy="33" r="8" fill="#132f49"/>
+      <circle cx="95" cy="33" r="3" fill="#fffae9"/>
+    </g>
+    <text x="55" y="181" fill="#b3e0e5" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="14">Leave</text>
+    <text x="55" y="207" fill="#fffae9" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="19">3:30 pm</text>
+    <text x="230" y="196" fill="#ffbf49" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="21">45 minutes</text>
+    <text x="405" y="181" fill="#b3e0e5" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="14">Bag drop</text>
+    <text x="405" y="207" fill="#fffae9" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="19">4:15 pm</text>
+  </g>
+</svg>
