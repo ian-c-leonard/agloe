@@ -72,10 +72,10 @@ class WaysLeft:
 def out_of_reach(file: File, option: str) -> bool:
     """Whether the FILE leaves nobody a way to take part in this OPTION.
 
-    A FACT says that it needs a right, the FILE states every right to it, no BOOKING covers
+    The OPTION is UNAVAILABLE, or it needs a right, the FILE lists all of them, no BOOKING covers
     anybody for it, and no OFFER for it that has not expired has a place.
     """
-    return (
+    return option in file.unavailable or (
         file.needs_right(option) is True
         and file.rights_complete(option) is not None
         and all(file.booking(option, person.id) is None for person in file.persons)
@@ -164,7 +164,7 @@ def _rights(file: File) -> tuple[RightsLeft, ...]:
         found.append(
             RightsLeft(
                 option.id,
-                file.places_on_offer(option.id),
+                0 if option.id in file.unavailable else file.places_on_offer(option.id),
                 booked,
                 None if closed is None else closed.id,
             )

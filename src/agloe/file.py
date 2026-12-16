@@ -1161,6 +1161,15 @@ class StartsFrom:
 
 
 @dataclass(frozen=True)
+class Availability:
+    """A FACT about whether the OPTION can still happen on this TRIP."""
+
+    id: str
+    option: str
+    unavailable: bool
+
+
+@dataclass(frozen=True)
 class NeedsRight:
     """A FACT: whether a PERSON needs a right to take part in an OPTION."""
 
@@ -1636,6 +1645,7 @@ type Fact = (
     | Satisfies
     | CompleteFor
     | StartsFrom
+    | Availability
     | NeedsRight
     | Booking
     | Offer
@@ -1915,7 +1925,7 @@ class File:
     # Obligations still in force after their OPTION or another record was replaced.
     reconcile: tuple[str, ...] = ()
     # A replaced OPTION kept for an obligation, or one supposed UNAVAILABLE.
-    unavailable: frozenset[str] = frozenset()
+    excluded: frozenset[str] = frozenset()
     # The DECISIONs to go ahead without a PERSON's input that hold, in the FILE's order, kept
     # apart as the rankings are.
     going_ahead: tuple[GoingAhead, ...] = ()
@@ -2027,6 +2037,14 @@ class File:
         """The TRIP alone: the FILE without its VARIANTs."""
         return replace(self, variants=()) if self.variants else self
 
+    @cached_property
+    def unavailable(self) -> frozenset[str]:
+        """Keep notices separate from exclusions so that removing a FACT for a
+        conflict check also removes its effect."""
+        return self.excluded.union(
+            f.option for f in self.facts if isinstance(f, Availability) and f.unavailable
+        )
+
     def supposing_unavailable(
         self, ids: Iterable[str], between: tuple[str, str] | None = None
     ) -> File:
@@ -2058,7 +2076,7 @@ class File:
                 for fact in self.facts
                 if not (isinstance(fact, Duration) and fact.option in gone - options - kept)
             ),
-            unavailable=self.unavailable | options,
+            excluded=self.excluded | options,
             variants=(),
             undone=(),
             outranked=(),
@@ -3753,6 +3771,7 @@ def _about(fact: object, moment: Callable[[str], int | None]) -> tuple[object, .
         "duration": "duration",
         "contingent_duration": "duration",
         "controllable_duration": "duration",
+        "unavailable": "unavailable",
         "needs_right": "needs_right",
         "arrive_before_start": "cutoff",
     }
@@ -5440,6 +5459,8 @@ def load(document: object) -> File:
             made = Duration(
                 fact["id"], fact["option"], least, most, contingent=False, controllable=True
             )
+        elif "unavailable" in fact:
+            made = Availability(fact["id"], fact["option"], fact["unavailable"])
         elif "needs_right" in fact:
             made = NeedsRight(fact["id"], fact["option"], fact["needs_right"])
         else:
@@ -6045,7 +6066,7 @@ def _read_without(
         ids=whole.ids,
         replaced_records=tuple(replaced),
         as_written=whole,
-        unavailable=retired,
+        excluded=retired,
         reconcile=reconcile,
     )
 

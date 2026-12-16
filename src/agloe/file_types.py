@@ -556,6 +556,15 @@ class CompleteForAWant(TypedDict):
     replaces: NotRequired[ReplacedFacts]
 
 
+class Availability(TypedDict):
+    id: Id
+    option: Id
+    unavailable: bool
+    at: Time
+    source: NotRequired[Source]
+    replaces: NotRequired[ReplacedFacts]
+
+
 class NeedsRight(TypedDict):
     id: Id
     option: Id
@@ -1185,6 +1194,7 @@ class File(TypedDict):
         | Satisfies
         | CompleteForAWant
         | StartsFrom
+        | Availability
         | NeedsRight
         | BookingFact
         | OfferFact

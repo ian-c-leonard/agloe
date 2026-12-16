@@ -40,3 +40,7 @@ agloe preview "$work/trip.json" "$story/price.json"
 With the arrival rules unknown, the answer is UNDETERMINED. Once Alex supplies them, the trip is FEASIBLE. The walk back from the pier can end at 12:05. Only Jo and Lee risk missing lunch, by five minutes. At 12:05 everyone can make it even at the longest walking times. The COMPILER still cannot judge step-free access. Confirm that with the travelers and providers.
 
 Two rooms cost $440. With $160 paid, that uses the entire budget. At $230 per room the group is $20 short for this offer. The rail tickets are still paid. Ask about a cheaper arrangement before changing the budget or dropping a traveler.
+
+## If the railway cancels the Friday train
+
+Start from the same copy after the change to lunch. The railway [cancels the Friday train](cancelled.json). Preview the notice with `agloe preview "$work/trip.json" "$story/cancelled.json"`. The answer is INFEASIBLE. The group still has a LOCK on that departure. The $160 paid for the round trip still counts. Ask what service the railway will honor and what happens to the return tickets. Get the travelers’ agreement before moving them to a different train.
