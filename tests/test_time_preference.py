@@ -294,9 +294,8 @@ def test_a_plan_starts_nearest_to_a_named_time_that_works() -> None:
 
 def test_each_start_is_set_with_those_before_it_set() -> None:
     # The jazz takes walk-ups from 5:00 pm to 11:00 pm, and Alex would rather hear it late:
-    # 9:00 pm is fine, and 7:00 pm too early. Dinner comes first in the FILE, so it is set
-    # first, at 7:30 pm, and the jazz then at the start nearest to 9:00 pm that works with
-    # dinner until 9:30 pm.
+    # 9:00 pm is fine, and 7:00 pm too early. Setting jazz first leaves dinner at
+    # 7 pm. Setting dinner first leaves jazz at 9:30 pm. Both are candidates.
     def change(file: Document) -> None:
         for fact in file["facts"]:
             if fact["id"] == "jazz-time":
@@ -329,7 +328,10 @@ def test_each_start_is_set_with_those_before_it_set() -> None:
 
     file = changed("jazz-at-nine", change)
     found = [plan[3] for plan in optimizer.plans_that_work(file) if plan[0] == (BOTH, ("alex",))]
-    assert found == [(("steak", at(19, 30)), ("jazz", at(21, 30)))]
+    assert found == [
+        (("steak", at(19)), ("jazz", at(21))),
+        (("steak", at(19, 30)), ("jazz", at(21, 30))),
+    ]
 
 
 def test_the_nearest_start_that_works() -> None:
@@ -903,3 +905,35 @@ def test_the_report_words_a_preference_about_the_time_of_day() -> None:
         " dinner over earlier, where 8:30 pm is fine and 9:30 pm is too late, by the clocks of"
         " America/Chicago"
     )
+
+
+def test_dinner_before_jazz_scores_one_hundred_in_either_option_order() -> None:
+    doc = document("both-rank-it")
+    doc["persons"] = doc["persons"][:1]
+    meal, late, early = doc["wants"]
+    meal["holders"] = meal["holders"][:1]
+    early["holders"] = copy.deepcopy(late["holders"])
+    early["by"] = "alex"
+    early["itinerary"]["less"]["starts"].update(fine="19:00", too_much="20:00")
+    late["id"] = "late-jazz"
+    late["itinerary"]["more"]["of"] = "music"
+    late["itinerary"]["more"]["starts"]["fine"] = "19:00"
+    doc["wants"].append({**meal, "id": "music", "name": "Music"})
+    doc["options"].append({**doc["options"][0], "id": "jazz", "name": "Jazz"})
+    doc["facts"][1]["duration"] = "PT1H"
+    doc["facts"][3]["satisfies"]["degree"] = 10
+    doc["facts"] += json.loads(
+        json.dumps(doc["facts"]).replace("steak", "jazz").replace("dinner", "music")
+    )
+    doc["decisions"] = doc["decisions"][:1]
+    doc["decisions"][0]["ranking"] = [["dinner", "music", "early-dinner", "late-jazz"]]
+    for _ in range(2):
+        file = load(doc)
+        first = ranked_alike(file)
+        assert first.total == 100
+        times = dict(first.starts)
+        assert times["steak"] <= at(19) <= times["jazz"]
+        assert times["steak"] + 3600 <= times["jazz"]
+        assert "schedules considered" in optimizer_report.as_text(file, first).splitlines()[0]
+        assert optimizer_report.as_json(file, first)["schedule_search"] == "sampled"
+        doc["options"].reverse()

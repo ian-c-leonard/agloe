@@ -21,7 +21,7 @@ What a fix may take back:
 
 How fixes are counted, in this order, as F4 has it:
 
-- **Changes to LOCKs and BOOKINGs:** each LOCK that the fix touches counts once, and so does each BOOKING that covers a PERSON whom the fix takes out of a LOCK and the OPTION of that LOCK: the fix leaves it unused for them there. Taking Alex out of the boat tour counts the boat LOCK and Alex's ticket: two changes.
+- **Changes to LOCKs and BOOKINGs:** each LOCK that the fix touches counts once, and so does each BOOKING left unused for a PERSON taken out of a LOCK. The plan shown first decides whether they still use it for any OPTION of that LOCK. Taking Alex out of the boat tour counts the boat LOCK and Alex's ticket: two changes.
 - **PERSONs affected:** each PERSON that the fix takes out of a LOCK.
 - **Then SCORE:** of the fixes that are equal on both, the OPTIMIZER ranks their plans as it ranks the TRIP's, and the plan that comes first for a fix stands for it.
 

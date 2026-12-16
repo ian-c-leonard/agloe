@@ -1,4 +1,4 @@
-This is the only plan that works and holds nothing needless, so it comes first for sure.
+Of the schedules considered, only this plan works and holds nothing needless. Other start times may score higher.
 
 OPEN: Alex has not ranked a restaurant dinner. Until Alex does, the OPTIMIZER assumes nothing about how much it weighs for Alex beyond what Alex's choices between two plans say.
 

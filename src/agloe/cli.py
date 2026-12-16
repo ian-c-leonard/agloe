@@ -374,8 +374,8 @@ def _optimize(file: File, name: str, as_json: bool, plans: int, jobs: int = 1) -
         file = compiler.apart_least(file)
         the_trip = file.without_variants()
         ranked = compiler.rank(the_trip, plans)
-        # A PIN only adds a LOCK: where no plan of the TRIP works, none of a VARIANT does.
-        beside = () if ranked is None else compiler.side_by_side(file)
+        # A PIN may move an ordered LOCK past an uncertain first choice.
+        beside = compiler.side_by_side(file) if file.variants else ()
         left = () if ranked is None else compiler.left_out(the_trip, ranked, jobs)
         found = ranked if ranked is not None else compiler.check(the_trip, jobs)
         # An INFEASIBLE TRIP gets the fixes that take PERSONs out of LOCKs.

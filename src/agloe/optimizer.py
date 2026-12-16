@@ -983,22 +983,27 @@ def starts_for(file: File, who: Who, option: str, works: Callable[[File], bool])
     if bounds is None or not preferred:
         return []
 
-    def nearest(time: int, within: Sequence[tuple[int, int]] = bounds) -> int | None:
-        return nearest_start(
-            lambda earliest, latest: works(keeping_start(file, option, earliest, latest)),
-            within,
-            time,
-        )
+    def nearest(time: int, within: Sequence[tuple[int, int]] = bounds) -> list[int]:
+        def fits(earliest: int, latest: int) -> bool:
+            return works(keeping_start(file, option, earliest, latest))
+
+        start = nearest_start(fits, within, time)
+        if start is None:
+            return []
+        other = 2 * time - start
+        if start < time and any(lo <= other <= hi for lo, hi in within) and fits(other, other):
+            return [start, other]
+        return [start]
 
     times = [time for each in preferred for time in named_times(file, each, option, bounds)]
-    found = sorted({start for time, there in times if (start := nearest(time, there)) is not None})
+    found = sorted({start for time, there in times for start in nearest(time, there)})
     zone = preferred[0].zone
     middles: list[int] = []
     for one, other in pairwise(found):
         if day_of(one, zone) == day_of(other, zone):
             middle = (one + other) // 2
             middles.append(middle - middle % 60)
-    more = {start for time in middles if (start := nearest(time)) is not None}
+    more = {start for time in middles for start in nearest(time)}
     return sorted({*found, *more})
 
 
@@ -1006,8 +1011,8 @@ def start_plans(file: File, who: Who, works: Callable[[File], bool]) -> list[Sta
     """The starts that the plans with these PERSONs in these OPTIONs set, as "The times a plan
     is set at" says.
 
-    They set the start of each OPTION that ``to_set`` gives, one after another in the FILE's
-    order: each at every start that ``starts_for`` gives it, with those before it set. So
+    They set the start of each OPTION that ``to_set`` gives, in id order and its reverse,
+    each at every start that ``starts_for`` gives it, with those before it set. So
     each set of starts is one plan. ``works`` says whether those PERSONs in those OPTIONs work
     in a FILE. Where they do not work in this one, there is none.
     """
@@ -1021,7 +1026,18 @@ def start_plans(file: File, who: Who, works: Callable[[File], bool]) -> list[Sta
             found += from_here(here, options[1:], (*before, (options[0], moment)))
         return found
 
-    return from_here(file, to_set(file, who), ())
+    # Choosing a time for one OPTION can preclude a better start for another.
+    # Search from both ends of a stable order, then report in the FILE's order.
+    listed = to_set(file, who)
+    if len(listed) < 2:
+        return from_here(file, listed, ())
+    ordered = sorted(listed)
+    schedules: set[Starts] = set()
+    for order in (ordered, ordered[::-1]):
+        for starts in from_here(file, order, ()):
+            by_option = dict(starts)
+            schedules.add(tuple((option, by_option[option]) for option in listed))
+    return sorted(schedules)
 
 
 def _each_day(file: File, want: str, degrees: Mapping[str, int], sign: int) -> Degree:
@@ -3147,7 +3163,7 @@ class Fix:
 
     ``out`` holds each LOCK that it touches, by id, with the PERSONs it takes out of it, in
     the FILE's order of LOCKs and of PERSONs. ``unused`` names the BOOKINGs that it leaves
-    unused: each covers a PERSON whom it takes out of a LOCK, and the OPTION of that LOCK. They
+    unused for a PERSON taken out of a LOCK, in the plan shown first with the fix. They
     come in the FILE's order. ``affected`` names the PERSONs it takes out, in the FILE's order.
     ``first`` is what the OPTIMIZER shows first for the TRIP with the fix.
     """
@@ -3212,6 +3228,9 @@ def repair(
     if not works(taken_out(file, pairs)):
         return Repair((), answer(taken_out(file, pairs)))
     file = least(file)
+    # A list can change which OPTION is taken. Count its unused BOOKINGs only once
+    # we know the plan, and keep that ranking for the report.
+    plans: dict[tuple[int, ...], Ranked] = {}
     found: list[tuple[tuple[int, int], tuple[int, ...]]] = []
     alive: list[tuple[int, ...]] = [()]
     tried = 0
@@ -3222,7 +3241,8 @@ def repair(
                 chosen = (*smaller_set, index)
                 if any(set(fix) <= set(chosen) for _, fix in found):
                     continue
-                count = _count(file, [pairs[each] for each in chosen])
+                removed = [pairs[each] for each in chosen]
+                count = _count(file, removed)
                 if len(found) >= fixes and count > sorted(each for each, _ in found)[fixes - 1]:
                     continue
                 tried += 1
@@ -3231,7 +3251,14 @@ def repair(
                         "this TRIP has too many sets of PERSONs in LOCKs for the OPTIMIZER to"
                         " try one by one"
                     )
-                if works(taken_out(file, [pairs[each] for each in chosen])):
+                changed = taken_out(file, removed)
+                if works(changed):
+                    if file.firsts:
+                        plan = ranked(changed, 1)
+                        if plan is None:
+                            raise AssertionError("no plan ranked for a working fix")
+                        plans[chosen] = plan
+                        count = _count(file, removed, plan.who)
                     found.append((count, chosen))
                 else:
                     bigger.append(chosen)
@@ -3242,7 +3269,7 @@ def repair(
     asked = holders(file)
     shown: list[tuple[tuple[int, int], tuple[int, ...], Ranked]] = []
     for count, chosen in found:
-        first = ranked(taken_out(file, [pairs[each] for each in chosen]), 1)
+        first = plans.get(chosen) or ranked(taken_out(file, [pairs[each] for each in chosen]), 1)
         if first is None:
             raise AssertionError("a fix works, and the OPTIMIZER ranks no plan for it")
         shown.append((count, chosen, first))
@@ -3297,25 +3324,35 @@ def taken_out(file: File, pairs: Iterable[Pair]) -> File:
     return replace(file, decisions=tuple(decisions))
 
 
-def _unused(file: File, pairs: Sequence[Pair]) -> tuple[str, ...]:
-    """The BOOKINGs that a fix leaves unused, in the FILE's order: each covers a PERSON whom it
-    takes out of a LOCK, and the OPTION of that LOCK, or one of the OPTIONs that it lists."""
-    options: dict[str, tuple[str, ...]] = {lock.id: (lock.option,) for lock in file.locks}
-    options.update((lock.id, lock.options) for lock in file.firsts)
+def _unused(file: File, pairs: Sequence[Pair], who: Who | None) -> tuple[str, ...]:
+    """BOOKINGs left unused for someone released, once each. With ordinary LOCKs
+    a minimal fix cannot put a released PERSON back in that OPTION. With lists,
+    before ranking, zero is a lower bound safe for pruning supersets."""
+    if who is None and file.firsts:
+        return ()
+    attending = (
+        {}
+        if who is None
+        else {option.id: persons for option, persons in zip(file.options, who, strict=True)}
+    )
+    options = {lock.id: {lock.option} for lock in file.locks}
+    options.update((lock.id, set(lock.options)) for lock in file.firsts)
     return tuple(
         fact.id
         for fact in file.facts
         if isinstance(fact, Booking)
         and any(
-            set(options[lock]) & set(fact.options) and person in fact.covers
+            person in fact.covers
+            and (covered := options[lock].intersection(fact.options))
+            and all(person not in attending.get(option, ()) for option in covered)
             for lock, person in pairs
         )
     )
 
 
-def _count(file: File, pairs: Sequence[Pair]) -> tuple[int, int]:
+def _count(file: File, pairs: Sequence[Pair], who: Who | None = None) -> tuple[int, int]:
     """What a fix counts: its changes, and then the PERSONs it affects."""
-    changes = len({lock for lock, _ in pairs}) + len(_unused(file, pairs))
+    changes = len({lock for lock, _ in pairs}) + len(_unused(file, pairs, who))
     return changes, len({person for _, person in pairs})
 
 
@@ -3328,7 +3365,7 @@ def _fix(file: File, pairs: Sequence[Pair], first: Ranked) -> Fix:
     affected = tuple(person.id for person in file.persons if person.id in taken)
     return Fix(
         tuple((lock, tuple(persons)) for lock, persons in out.items()),
-        _unused(file, pairs),
+        _unused(file, pairs, first.who),
         affected,
         first,
     )

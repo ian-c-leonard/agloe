@@ -1,4 +1,4 @@
-Of the plans that work, this one comes first, though not for sure: under some sets of weights that agree with every PERSON's ranking and choices, another plan has a higher total, by 75 at most. Each other plan can fall at least as far behind.
+Of the schedules considered, this one comes first, though not for sure: under some sets of weights that agree with every PERSON's ranking and choices, another plan has a higher total, by 75 at most. Each other plan can fall at least as far behind. Other start times may score higher.
 
 OPEN: Alex has not ranked a restaurant dinner and "dinner at 7:30, give or take an hour". Until Alex does, the OPTIMIZER assumes nothing about how much they weigh for Alex beyond what Alex's choices between two plans say.
 
