@@ -58,6 +58,10 @@ from agloe.optimizer import (
 from agloe.reference import Besides, Spent, Who
 
 
+def _samples_times(file: File) -> bool:
+    return any(want.starts_preferred is not None for want in file.wants)
+
+
 def as_text(
     file: File,
     ranked: Ranked | Report,
@@ -99,6 +103,19 @@ def as_text(
             " least as far behind."
         )
     names = to_show(file.persons, "and")
+    if _samples_times(file):
+        if ranked.alone:
+            heading = (
+                "Of the schedules considered, only this plan works and holds nothing needless."
+            )
+        elif ranked.sure:
+            heading = (
+                "Of the schedules considered, this plan ranks first for every set of weights"
+                " that agrees with the travelers' choices."
+            )
+        else:
+            heading = heading.replace("Of the plans that work", "Of the schedules considered")
+        heading += " Other start times may score higher."
     lines = [heading]
     lines += _open(file, ranked)
     if asked := questions(file, ranked):
@@ -670,6 +687,7 @@ def as_json(
         return {"answer": found["answer"], "first": None, **mended, **side, "report": found}
     return {
         "answer": ranked.report.answer.value,
+        **({"schedule_search": "sampled"} if _samples_times(file) else {}),
         "first": {
             "sure": ranked.sure,
             "alone": ranked.alone,

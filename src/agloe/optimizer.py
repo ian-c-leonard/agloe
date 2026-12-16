@@ -983,22 +983,27 @@ def starts_for(file: File, who: Who, option: str, works: Callable[[File], bool])
     if bounds is None or not preferred:
         return []
 
-    def nearest(time: int, within: Sequence[tuple[int, int]] = bounds) -> int | None:
-        return nearest_start(
-            lambda earliest, latest: works(keeping_start(file, option, earliest, latest)),
-            within,
-            time,
-        )
+    def nearest(time: int, within: Sequence[tuple[int, int]] = bounds) -> list[int]:
+        def fits(earliest: int, latest: int) -> bool:
+            return works(keeping_start(file, option, earliest, latest))
+
+        start = nearest_start(fits, within, time)
+        if start is None:
+            return []
+        other = 2 * time - start
+        if start < time and any(lo <= other <= hi for lo, hi in within) and fits(other, other):
+            return [start, other]
+        return [start]
 
     times = [time for each in preferred for time in named_times(file, each, option, bounds)]
-    found = sorted({start for time, there in times if (start := nearest(time, there)) is not None})
+    found = sorted({start for time, there in times for start in nearest(time, there)})
     zone = preferred[0].zone
     middles: list[int] = []
     for one, other in pairwise(found):
         if day_of(one, zone) == day_of(other, zone):
             middle = (one + other) // 2
             middles.append(middle - middle % 60)
-    more = {start for time in middles if (start := nearest(time)) is not None}
+    more = {start for time in middles for start in nearest(time)}
     return sorted({*found, *more})
 
 
@@ -1006,8 +1011,8 @@ def start_plans(file: File, who: Who, works: Callable[[File], bool]) -> list[Sta
     """The starts that the plans with these PERSONs in these OPTIONs set, as "The times a plan
     is set at" says.
 
-    They set the start of each OPTION that ``to_set`` gives, one after another in the FILE's
-    order: each at every start that ``starts_for`` gives it, with those before it set. So
+    They set the start of each OPTION that ``to_set`` gives, in id order and its reverse,
+    each at every start that ``starts_for`` gives it, with those before it set. So
     each set of starts is one plan. ``works`` says whether those PERSONs in those OPTIONs work
     in a FILE. Where they do not work in this one, there is none.
     """
@@ -1021,7 +1026,18 @@ def start_plans(file: File, who: Who, works: Callable[[File], bool]) -> list[Sta
             found += from_here(here, options[1:], (*before, (options[0], moment)))
         return found
 
-    return from_here(file, to_set(file, who), ())
+    # Choosing a time for one OPTION can preclude a better start for another.
+    # Search from both ends of a stable order, then report in the FILE's order.
+    listed = to_set(file, who)
+    if len(listed) < 2:
+        return from_here(file, listed, ())
+    ordered = sorted(listed)
+    schedules: set[Starts] = set()
+    for order in (ordered, ordered[::-1]):
+        for starts in from_here(file, order, ()):
+            by_option = dict(starts)
+            schedules.add(tuple((option, by_option[option]) for option in listed))
+    return sorted(schedules)
 
 
 def _each_day(file: File, want: str, degrees: Mapping[str, int], sign: int) -> Degree:
