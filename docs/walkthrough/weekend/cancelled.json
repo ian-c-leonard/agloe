@@ -1,0 +1,11 @@
+{
+  "facts": [
+    {
+      "id": "train-cancelled",
+      "option": "out",
+      "unavailable": true,
+      "at": "2027-05-10T11:00:00-05:00[America/Chicago]",
+      "source": {"evidence": "confirmed", "text": "Railway notice. The Friday 4 pm departure on May 14 is cancelled."}
+    }
+  ]
+}

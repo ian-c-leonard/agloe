@@ -55,6 +55,7 @@ from agloe.answers import (
 from agloe.file import (
     AtLeast,
     AtMost,
+    Availability,
     Booking,
     Cap,
     Choice,
@@ -205,6 +206,8 @@ def _sources(file: File) -> list[dict[str, str]]:
 
 def _verify(file: File, report: Report) -> list[str]:
     used = set(report.relies_on) | set(report.conflict)
+    # An estimate can rule out a preferred appointment without appearing in the plan.
+    used.update(f.id for f in file.facts if isinstance(f, Availability) and f.unavailable)
     return [f.fact for f in file.found if f.fact in used and f.evidence in ("estimated", "assumed")]
 
 
@@ -242,8 +245,29 @@ def _day_coverage(file: File) -> list[_DayCoverage]:
     return coverage
 
 
-def _scope_in_words(file: File, report: Report) -> list[str]:
+def _bookings_to_check(file: File) -> list[Booking]:
+    """BOOKINGs to check after a notice, even when only one part is affected."""
+    if not file.unavailable:
+        return []
+    return [
+        f
+        for f in file.facts
+        if isinstance(f, Booking)
+        and f.id not in file.reconcile
+        and not file.unavailable.isdisjoint(f.options)
+    ]
+
+
+def _scope_in_words(file: File, report: Report, clock: Clock) -> list[str]:
     lines: list[str] = []
+    for fact in file.facts:
+        if isinstance(fact, Availability) and fact.unavailable:
+            lines.append(f"  {fact.id} — {file.option(fact.option).name} is UNAVAILABLE.")
+    for booking in _bookings_to_check(file):
+        lines.append(f"  Check BOOKING {booking.id}. The notice settles no payment.")
+        if booking.paid:
+            paid = _payments(file, clock, booking, _names(file.persons), _names(file.budgets))
+            lines.append(f"    Payments for {booking.id}: {paid}.")
     verify = set(_verify(file, report))
     for row in _sources(file):
         citation = ", ".join(
@@ -298,10 +322,11 @@ def as_json(
     if report.variants:
         # The report on each VARIANT, in the order asked, after everything about the TRIP.
         out["variants"] = [_variant_as_json(file, each) for each in report.variants]
-    if file.reconcile:
-        out["reconcile"] = list(file.reconcile)
+    if file.unavailable:
         out["unavailable"] = sorted(file.unavailable)
-        out["commitments"] = money_totals(file, report)
+    if pending := [*file.reconcile, *(booking.id for booking in _bookings_to_check(file))]:
+        out["reconcile"] = pending
+        out["commitments"] = known_money(file, report)
     if file.replaced_records:
         # The PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another
         # replaces, in the order of the FILE's lists, each with the records read without it.
@@ -1738,7 +1763,7 @@ def as_text(
     lines += _ways_left_in_words(file)
     lines += _offer_terms_in_words(file, clock)
     lines += _variants_in_words(file, report)
-    lines += _scope_in_words(file, report)
+    lines += _scope_in_words(file, report, clock)
     lines += _untimed_in_words(file, clock)
     lines += _trip_not_known_in_words(file, clock)
     lines += _replaced_records_in_words(file, clock)
@@ -2332,7 +2357,7 @@ def _replaced_records_in_words(file: File, clock: Clock) -> list[str]:
         lines.append(f"  {each.record}, the {kind} {name}: {replacers}.")
         lines += [f"    {said(record)}" for record in each.records]
     if file.reconcile:
-        for option in sorted(file.unavailable):
+        for option in sorted(file.excluded):
             lines.append(f"  {option} is UNAVAILABLE. Nothing transfers to its replacement.")
         lines.append("  Reconcile these records. Payments and DECISIONs still count.")
         bookings = {f.id: f for f in file.facts if isinstance(f, Booking)}
@@ -3641,6 +3666,14 @@ def money_totals(file: File, report: Report) -> list[dict[str, str]]:
     ]
 
 
+def known_money(file: File, report: Report) -> list[dict[str, str]]:
+    """Keep existing payments visible without pricing an itinerary that has no plan."""
+    totals = money_totals(file, report)
+    if report.answer is Answer.FEASIBLE:
+        return totals
+    return [{k: row[k] for k in ("currency", "paid", "to_pay")} for row in totals]
+
+
 def _money_in_words(money: dict[str, _Sums]) -> list[str]:
     """What is paid and what is still to buy in each currency, one currency to a line."""
     lines: list[str] = []
@@ -4723,6 +4756,8 @@ def _record(file: File, clock: Clock, record: str) -> str:
         if not found.degree:
             return f"{name} does not SATISFY {_want(file, found.want)}"
         return f"{name} SATISFIES {_want(file, found.want)}, {found.degree} out of 10"
+    if isinstance(found, Availability):
+        return f"{name} is UNAVAILABLE" if found.unavailable else f"{name} is no longer UNAVAILABLE"
     if isinstance(found, NeedsRight):
         who = "people need" if found.needed else "nobody needs"
         return f"{who} a right to take part in {name}"

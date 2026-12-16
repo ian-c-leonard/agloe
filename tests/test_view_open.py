@@ -13,15 +13,17 @@ import json
 from pathlib import Path
 from typing import Any, cast
 
+from agloe import compiler
 from agloe import report as reports
 from agloe.answers import Answer, Report
-from agloe.file import File, read
+from agloe.file import File, load, read
 from agloe.reference import Step
 from agloe.view.trip import shown
 from tests.stories import (
     EXAMPLES,
     FOUND,
     before_ways_left,
+    flight_home,
     lock,
     made,
     moves,
@@ -930,3 +932,33 @@ def test_an_empty_plan_is_identified_and_an_estimate_calls_for_verification() ->
     assert "no steps" in open_of("a-bed-each-night/three-nights")["says"]
     listed = open_of("flight-home/works-on-an-estimate")
     assert any("Usual time" in row["says"] for group in listed["groups"] for row in group["items"])
+
+
+def test_a_cancellation_names_the_conflict_and_leaves_tickets_to_check_after_release() -> None:
+    doc = flight_home()
+    doc["facts"].append(
+        {
+            "id": "cancelled",
+            "option": "flight",
+            "unavailable": True,
+            "at": "2027-05-09T11:00:00-05:00[America/Chicago]",
+        }
+    )
+    file = load(doc)
+    blocked = said(open_in(file, compiler.check(file)))
+    assert ("cancelled", "Flight home is UNAVAILABLE") in blocked[0][1]
+    doc["decisions"].append(
+        {
+            "id": "release",
+            "undoes": "lock-flight",
+            "by": "alex",
+            "why": "Flight cancelled",
+            "at": "2027-05-09T11:05:00-05:00[America/Chicago]",
+        }
+    )
+    file = load(doc)
+    left = said(open_in(file, compiler.check(file)))
+    assert (
+        "flight-tickets",
+        "Check this commitment. Confirm any refund or new arrangement separately.",
+    ) in left[0][1]

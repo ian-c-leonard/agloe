@@ -43,9 +43,7 @@ def _proposed(text: str, proposal: object) -> tuple[File, File, bytes]:
 
 def _impact(file: File, result: Report) -> dict[str, object]:
     """The amounts known even when no itinerary is shown. No plan gives no purchase total."""
-    known = report.money_totals(file, result)
-    if result.answer is not Answer.FEASIBLE:
-        known = [{k: row[k] for k in ("currency", "paid", "to_pay")} for row in known]
+    known = report.known_money(file, result)
     return {"answer": result.answer.value, "robust": result.robust, "known_money": known}
 
 

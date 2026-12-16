@@ -164,7 +164,7 @@ export function open(trip, report = null, stated = null) {
     const source = report.sources.find((row) => row.fact === id);
     review.push(check(id, id, `Verify this ${source.evidence} FACT — ${source.text ?? source.url ?? person.get(source.person)}`));
   }
-  for (const id of report.reconcile ?? []) review.push(check(id, id, "Check this commitment before relying on its replacement."));
+  for (const id of report.reconcile ?? []) review.push(check(id, id, "Check this commitment. Confirm any refund or new arrangement separately."));
   const groups = [
     ...(warnings.length ? [group("warnings", stated.explains.join("\n"), warnings)] : []),
     ...(review.length ? [group("review", "Check with the travelers or the source", review)] : []),

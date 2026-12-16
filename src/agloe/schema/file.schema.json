@@ -81,6 +81,7 @@
           { "$ref": "#/$defs/satisfies" },
           { "$ref": "#/$defs/complete_for_a_want" },
           { "$ref": "#/$defs/starts_from" },
+          { "$ref": "#/$defs/unavailable" },
           { "$ref": "#/$defs/needs_right" },
           { "$ref": "#/$defs/booking" },
           { "$ref": "#/$defs/offer" },
@@ -1360,6 +1361,21 @@
             "satisfies": { "$ref": "#/$defs/id" }
           }
         },
+        "at": { "$ref": "#/$defs/time" },
+        "source": { "$ref": "#/$defs/source" },
+        "replaces": { "$ref": "#/$defs/replaced_facts" }
+      }
+    },
+    "unavailable": {
+      "title": "Availability",
+      "description": "A FACT: whether the OPTION is UNAVAILABLE for the whole TRIP. The notice changes no BOOKING or DECISION.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "option", "unavailable", "at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "option": { "$ref": "#/$defs/id" },
+        "unavailable": { "type": "boolean" },
         "at": { "$ref": "#/$defs/time" },
         "source": { "$ref": "#/$defs/source" },
         "replaces": { "$ref": "#/$defs/replaced_facts" }

@@ -1123,7 +1123,7 @@ def _world(
         chosen = None
         loose = False
         if option.id in file.unavailable:
-            # An OPTION supposed UNAVAILABLE can take no start, so nobody takes part in it.
+            # An UNAVAILABLE OPTION can take no start, so nobody takes part in it.
             fixed, free = None, False
         elif start is not None:
             fixed, free, windows = start.at, start.at is None, start.windows
