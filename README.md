@@ -10,15 +10,15 @@ The home page is [agloe.ai](https://agloe.ai).
 
 ## Check a change
 
-[An airline moves a flight](docs/walkthrough/README.md). See what happens to the connection before writing a single FACT. The [agent workflow](skills/check-a-change/SKILL.md) covers the source, what to ask the traveler and how to apply the approved proposal.
+[An airline moves a flight](docs/walkthrough/README.md). See what happens to the connection before writing a single FACT. The [agent workflow](skills/check-a-change/SKILL.md) covers the source, what to ask the traveler and how to apply the approved proposal. In [a weekend for four](docs/walkthrough/weekend/README.md), a five-minute walk delay puts lunch at risk and a new room price puts the group over budget.
 
 ## Status
 
-Agloe is being built in public, and nothing is published to install yet. The first release, the COMPILER, is being built in steps.
+Agloe is being built in public, and nothing is published to install yet. The first release, the COMPILER, is being built in steps. The FILE format can [change freely before 1.0](docs/PRINCIPLES.md#7-free-to-change-until-10).
 
 Today the COMPILER reads a trip file and gives one of three answers, each with its evidence:
 
-- **FEASIBLE:** the trip works. The report shows a plan, and warns when the plan holds only if uncertain durations stay short, or takes a place that is not bought yet.
+- **FEASIBLE:** a plan meets the requirements the COMPILER can check. It can be empty. Look for requests in words, uncertain timings and places still to buy.
 - **INFEASIBLE:** the trip cannot work. The report names the FACTs, WANTs and DECISIONs that clash.
 - **UNDETERMINED:** the file does not say enough to tell. The report names what it would have to say for the trip to work.
 
@@ -31,9 +31,9 @@ uv run agloe check examples/flight-home/works.json
 uv run agloe check examples/a-must/cannot-work.json
 ```
 
-With `--answer-first`, the command prints the answer as soon as it is proved, and the report when the check is done. With `--json`, it prints the report as JSON, and a FILE that does not follow the format as `{"refused": [...]}`. A report as JSON, and the schema, are laid out over many lines for a person at a terminal, and on one line, with no spaces between the parts, where another program reads them, such as an agent: the same JSON in fewer characters. Give `-` in place of a path, and it reads the FILE from standard input. With `--jobs N`, the check works in N processes at once: the report is the same as with one, and it can come sooner. `agloe schema` prints the JSON Schema that every FILE follows.
+With `--answer-first`, the command prints the answer as soon as it is proved, and the report when the check is done. Wait for that report before acting. An interrupted check can leave you without the evidence. With `--json`, it prints the report as JSON, and a FILE that does not follow the format as `{"refused": [...]}`. A report as JSON, and the schema, are laid out over many lines for a person at a terminal, and on one line, with no spaces between the parts, where another program reads them, such as an agent: the same JSON in fewer characters. Give `-` in place of a path, and it reads the FILE from standard input. With `--jobs N`, the check works in N processes at once: the report is the same as with one, and it can come sooner. `agloe schema` prints the JSON Schema that every FILE follows.
 
-The OPTIMIZER says which of the plans that work comes first. Each person ranks the WANTs they hold, and can say which of two plans they chose, as a DECISION in the FILE. A FILE can state likes and dislikes beside musts. `agloe optimize` finds that plan with the solver, and prints it, whether it comes first for sure, and each person's SCORE for it. It leads with the question whose answer could change a SCORE the most. It says how much each SCORE could rise where an OPTION that nobody has said about turns out well. Where another plan could beat it, it names that plan and the question that would settle the two for each person. Their answer goes into the FILE as their choice. Then it gives the plans ranked next, says whom a plan leaves far behind, and lists the plans that raise the lowest SCORE: each gives whoever gets least more, with the highest total that does, so the group sees what that costs and chooses. For each like and dislike that the plan leaves out, it gives the COMPILER's answer with it as a must, or a must-not, which says why. With `--jobs N`, those checks work in N processes at once, and the report is the same. `--plans` sets how many plans it gives:
+The OPTIMIZER ranks the plans it finds. For flexible times it can sample schedules. When the report says so, a different time could give a better SCORE. Each person ranks the WANTs they hold, and can say which of two plans they chose, as a DECISION in the FILE. A FILE can state likes and dislikes beside musts. `agloe optimize` finds that plan with the solver, and prints it, whether it comes first for sure, and each person's SCORE for it. It leads with the question whose answer could change a SCORE the most. It says how much each SCORE could rise where an OPTION that nobody has said about turns out well. Where another plan could beat it, it names that plan and the question that would settle the two for each person. Their answer goes into the FILE as their choice. Then it gives the plans ranked next, says whom a plan leaves far behind, and lists the plans that raise the lowest SCORE: each gives whoever gets least more, with the highest total that does, so the group sees what that costs and chooses. For each like and dislike that the plan leaves out, it gives the COMPILER's answer with it as a must, or a must-not, which says why. With `--jobs N`, those checks work in N processes at once, and the report is the same. `--plans` sets how many plans it gives:
 
 ```
 uv run agloe optimize pages/files/three-travelers.json
@@ -53,7 +53,7 @@ uv run agloe starters examples/a-bed-each-night/three-nights.json --time-zone Am
 
 `agloe mcp` serves the check, the OPTIMIZER, the weighing, the starter WANTs and the schema to an AI agent as MCP tools.
 
-Agloe never chooses what to do next. A skill does: a method of planning that an agent reads. The first, [keep it open](skills/keep-it-open/SKILL.md), keeps every choice open, finds things out, and locks or buys only when a date or scarcity forces it.
+Agloe never chooses what to do next. A skill does: a method of planning that an agent reads. [Keep it open](skills/keep-it-open/SKILL.md) asks which choices the travelers want to keep open, what waiting costs and when they need to decide. [Check a change](skills/check-a-change/SKILL.md) takes a new piece of information through a preview and asks for approval before writing to the FILE.
 
 The view is a page for a person. It shows the COMPILER's answer and report on a FILE, with a calendar of the TRIP, and keeps them up to date while the FILE changes:
 

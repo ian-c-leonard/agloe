@@ -1,0 +1,14 @@
+{
+  "facts": [
+    {"id": "out-arrival", "option": "out", "arrive_before_start": "PT15M", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Rail operator requires arrival 15 minutes before departure", "evidence": "confirmed"}},
+    {"id": "dinner-arrival", "option": "dinner", "arrive_before_start": "PT0S", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Alex checked the calendar and providers. No early arrival required.", "evidence": "confirmed"}},
+    {"id": "friday-arrival", "option": "friday", "arrive_before_start": "PT0S", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Alex checked the calendar and providers. No early arrival required.", "evidence": "confirmed"}},
+    {"id": "art-arrival", "option": "art", "arrive_before_start": "PT0S", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Alex checked the calendar and providers. No early arrival required.", "evidence": "confirmed"}},
+    {"id": "fishing-arrival", "option": "fishing", "arrive_before_start": "PT0S", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Alex checked the calendar and providers. No early arrival required.", "evidence": "confirmed"}},
+    {"id": "lunch-arrival", "option": "lunch", "arrive_before_start": "PT0S", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Alex checked the calendar and providers. No early arrival required.", "evidence": "confirmed"}},
+    {"id": "saturday-arrival", "option": "saturday", "arrive_before_start": "PT0S", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Alex checked the calendar and providers. No early arrival required.", "evidence": "confirmed"}},
+    {"id": "breakfast-arrival", "option": "breakfast", "arrive_before_start": "PT0S", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Alex checked the calendar and providers. No early arrival required.", "evidence": "confirmed"}},
+    {"id": "return-arrival", "option": "return", "arrive_before_start": "PT15M", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Rail operator requires arrival 15 minutes before departure", "evidence": "confirmed"}},
+    {"id": "call-arrival", "option": "call", "arrive_before_start": "PT0S", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Alex checked the calendar and providers. No early arrival required.", "evidence": "confirmed"}}
+  ]
+}

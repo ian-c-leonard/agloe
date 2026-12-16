@@ -238,17 +238,15 @@ def test_the_command_prints_the_starters_in_words_and_as_json(
     assert main(["starters", str(path), "--time-zone", "America/Chicago"]) == 0
     printed = capsys.readouterr().out
     assert printed.startswith("Starter WANTs for this TRIP.")
+    assert '"id": "bed-each-night"' not in printed
+    assert "a bed each night matches WANT bed" in printed
+    assert not fit(read(path), "America/Chicago").rankings
     assert (
-        "a bed each night: each day from 3:00 pm until 6:00 am on the clocks of America/Chicago,"
-        " a like for Jo\n"
-        '  {"id": "bed-each-night", "name": "a bed each night", "each_day": {"from": "15:00",'
-    ) in printed
-    assert (
-        "sleep each night: to spend more time in OPTIONs that SATISFY bed-each-night, each day"
+        "sleep each night: to spend more time in OPTIONs that SATISFY bed, each day"
         " from 3:00 pm until 6:00 am on the clocks of America/Chicago, where 6 h is too little"
         " and 8 h is fine, a like for Jo\n"
     ) in printed
-    assert "Not yet:\n  getting back: no FACT says where Jo starts from\n" in printed
+    assert "  getting back: no FACT says where Jo starts from\n" in printed
     # Jo is alone on this TRIP: staying together asks nothing.
     assert "staying together" not in printed
     assert main(["starters", str(path), "--time-zone", "America/Chicago", "--json"]) == 0
@@ -267,3 +265,14 @@ def test_the_command_refuses_a_time_zone_it_does_not_know_and_a_file_it_cannot_r
     broken.write_text("{")
     assert main(["starters", str(broken), "--time-zone", "UTC", "--json"]) == 2
     assert json.loads(capsys.readouterr().out)["refused"][0].startswith("not readable as JSON")
+
+
+def test_the_same_hours_alone_do_not_identify_a_starter() -> None:
+    doc = json.loads((NIGHTS / "three-nights.json").read_bytes())
+    assert fit(load(doc), "America/New_York").wants[0].id == "bed-each-night"
+    doc["wants"][0]["name"] = "a quiet evening"
+    assert fit(load(doc), "America/Chicago").wants[0].id == "bed-each-night"
+    doc["wants"][0]["name"] = "a bed each night"
+    doc["decisions"] = [each for each in doc["decisions"] if "ranking" not in each]
+    doc["wants"][0]["holders"][0]["degree"] = 0
+    assert fit(load(doc), "America/Chicago").wants[0].id == "bed-each-night"

@@ -8,7 +8,7 @@ An airline moves the flight. A traveler needs to know whether the connection sti
 
 Ian chose a preview followed by an explicit apply. Rewriting the entire FILE makes a small change hard to review. A VARIANT can add a PIN but cannot correct a departure time. A proposal therefore contains only the records to append, grouped as they are in a FILE. It lives outside the FILE.
 
-The command checks both versions. It gives the contents of the proposal, the two reports, the evidence behind them and a digest of the FILE and proposal. The person reviews the change. Only an explicit apply with that digest can write it. The digest detects stale input, as a conditional write does. It does not establish consent. The agent must obtain that separately.
+The command checks both versions. It identifies the records displaced by this proposal and compares the timing risk and the known money on each side. Money paid or owed stays visible even where the COMPILER cannot show a new plan. A missing plan gives no price for outstanding purchases. It gives the contents of the proposal, the two reports, the evidence behind them and a digest of the FILE and proposal. The person reviews the change. Only an explicit apply with that digest can write it. The digest detects stale input, as a conditional write does. It does not establish consent. The agent must obtain that separately.
 
 ## Consequences
 

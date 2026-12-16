@@ -7,7 +7,7 @@ description: Help a traveler plan a TRIP with Agloe when they want flexibility. 
 
 Use this method when the travelers value flexibility. Ask which arrangements they want settled now, how much time they want to spend researching, and which days they want to leave free.
 
-Each command below is also an MCP tool of the same name, which `agloe mcp` serves.
+`agloe mcp` serves check, optimize, weigh, starters and schema as tools. The commands below show how to use the CLI.
 
 ## The idea
 
@@ -20,7 +20,7 @@ A LOCK can rule out plans. Waiting can also cost money, lose a place or keep a g
 
 ## The loop
 
-Repeat until the traveler is happy and nothing is forced:
+Repeat while the traveler wants to plan or a decision needs attention.
 
 1. **Write down what the traveler said.** Each person, place, option, want and fact goes into the FILE as the format says (`agloe schema`). Add the starter WANTs that fit the trip (`agloe starters FILE --time-zone ZONE`), with the traveler: read them out in one question, such as "a bed each night, and dinner each evening, for both of you? And how much sleep is enough?", and write each in the name of the traveler who says yes, at the time they say it. Sleep each night names six hours as too little and eight as fine: write the traveler's own amounts. A WANT that nobody has said is never written, and you never write one in a traveler's name for them. Flag any unconfirmed need. Ask when the answer will affect a choice. A FACT is different: Agloe knows nothing about the world but what the FILE says, and you need a source for what you assert. As you write:
    - **Check the source before recording a FACT.** A hotel's usual hours may be wrong for this stay. Leave guesses out of the FILE. Use them only in a separate preview, labelled as assumptions. Record the evidence in `source.evidence` as confirmed, estimated or assumed when known. An explicit confirmation outranks an estimate. Resolve contradictions with the source before applying a change.
@@ -61,11 +61,12 @@ Repeat until the traveler is happy and nothing is forced:
    - `no_amounts`: a traveler who said that spending less is better, but not what is fine to spend and what is too much, or that more of something is better, or fewer, but not how many are fine and how many too few or too many, or that less time is better, but not how much is fine and how much too much, or that later or earlier is better, but not what time is fine and what is too early or too late, or a time or a number, but not how far from it is too far. Until they say, it only breaks ties. Ask for the two amounts in their own words, or offer two real plans that differ in it and ask which they would rather have.
    - `weighs_nothing`: a traveler whose choices between two plans leave a WANT they hold weighing nothing, such as choosing dinner at 6:45 over dinner at 7:30 after saying that 7:30 is fine and 6 too early. A choice weighs the traveler's WANTs and never moves the amounts in them, so ask the traveler again for the amounts in their own words, or whether the WANT still holds.
    - `set_aside`: a traveler whose ranking and choices do not fit together. Their latest ones count, and the ones listed are set aside. Ask the traveler whether those still hold, and undo whichever one they no longer stand by.
-4. **Choose the next action**, in this order:
+4. **Choose the next action.** Check urgent decisions first. Then weigh the value of another answer against the effort and the cost of waiting.
    1. **Something forced, soon.** A DEADLINE or a BET that falls before you can learn more. Weigh it (below), tell the traveler what it rules out and what undoing it costs, and lock or buy only with their yes.
    2. **Something to find out.** Look at `missing`, `missing_in_lists`, `unknowns` and `ways_left`. Choose the question with the greatest consequence for the next decision. A shortlist is not evidence that a set is COMPLETE. Record completeness only when the source establishes the whole set for the specified scope. An agent knowing two restaurants says nothing about whether a third could serve dinner.
    3. **Something to ask.** The first of `questions`, or a WANT the traveler has not ranked.
-   4. **Nothing.** Leave the trip open. Say what will force the next decision, and when.
+   4. **Something the travelers want settled.** If they ask to settle the hotel so they can arrange the rest of the weekend, compare the terms and show what the choice makes possible. Ask for their DECISION and separate approval for any purchase.
+   5. **Stop.** Leave the choices they want open. Say what could change, when to check again and which days they have deliberately left free.
 5. **Write the result into the FILE**, and check again.
 
 ## Weighing a LOCK
@@ -77,19 +78,19 @@ Repeat until the traveler is happy and nothing is forced:
 
 `agloe weigh FILE --json` weighs every OPTION, every WANT's ways and every route. It can take half a minute on a trip with forty options. Read it across the options of one open part, such as the flights home: the option that rules out the most narrows the trip the most, and the one on which the most hangs is the one to protect.
 
-Both measures need a plan that works in the worst case. While the trip is UNDETERMINED, find out what `missing` or `missing_in_lists` asks first.
+Both measures need a plan that works in the worst case. Even if the TRIP is UNDETERMINED, use `agloe check FILE --variant VARIANT --json` to try a proposed LOCK. Read both complete reports. Compare what each depends on and what each rules out. A LOCK can rule out an uncertain first choice and leave a known alternative. If both answers still depend on a missing FACT, ask about it before drawing a conclusion.
 
-To show the traveler a LOCK before they say yes, ask `agloe optimize FILE --variant VARIANT`: it shows the plan with the LOCK beside the plan without it. A VARIANT comes with the question and is never written in the FILE.
+Use `agloe optimize FILE --variant VARIANT` to compare plans where they exist. Give a SCORE only where the OPTIMIZER supplies one. When it samples schedules, explain that another time could do better. The VARIANT belongs to the question and is never written in the FILE.
 
 ## Talking with the traveler
 
-- A LOCK is the traveler's DECISION. Ask before writing one, and say what it rules out, what undoing it costs, and what forces it now.
+- A LOCK is the traveler's DECISION. Ask before writing one, and say what it rules out, what undoing it costs and what the travelers gain or risk by waiting.
 - Every DECISION says who made it, `by`, and when, `at`: the traveler who said it and the time they said it, not the time you write it down. A later ranking or choice of theirs outranks an earlier one by that time. When a traveler changes a DECISION, such as a LOCK for one person in place of a LOCK for two, or a new cap, write the new one naming the one it replaces, with the reason where it replaces a LOCK. Undo a DECISION only where nothing takes its place.
 - Where the traveler gives a choice in order, such as "the 7 pm table, or else the 9 pm one, or else Sunday", write one LOCK whose `lock` lists the OPTIONs in that order. The TRIP then includes the first of them that is still possible, and the report says under `firsts` which one each such LOCK `takes`. When the one it takes sells out, write that as a FACT and check again: the LOCK moves on to the next by itself.
 - Keep questions to one at a time, with the options and what each means for them.
 - Where there are fewer places than travelers who want them, who goes is the travelers' choice. Put it to them, with what each way means, and never leave someone out yourself.
 - Ask the travelers how early they want to be at the airport or the station. Where it is earlier than the seller asks, write it as the access cutoff of the flight or train, with the travelers as its source. One cutoff holds for everyone on it, so agree it with them. Never pick a margin for them.
 - Say what you left open and why: "I have not booked the Kyoto hotel. Three are still free to cancel until 1 March, and nothing forces a choice before then."
-- Before you say that a choice is still open, look again at what keeps it open. A booking for one order of the cities may leave the other order needing a place that is running out. When that place is gone, write it as UNAVAILABLE and check: if it settles the choice, tell the traveler so. To keep both orders open, hold both while both can still be cancelled for free.
+- Before you say that a choice is still open, look again at what keeps it open. A booking for one order of the cities may leave the other order needing a place that is running out. When that place is gone, write it as UNAVAILABLE and check: if it settles the choice, tell the traveler so. Before holding both, check the terms, fees and available money. Ask for explicit approval for each hold.
 - The plan that a report shows is a plan that works, with each step at a time that a fixed rule gives. Where nothing in the FILE fixes when something happens, the rule puts it as early or as late as it can be: a day can look crammed, and a walk can start at 4 am. The report names each OPTION whose start nobody has chosen under `starts_to_choose`. Nobody chose those days and hours, so never hand them to the traveler as their days. Lay out the days with the traveler, from the steps of the plan and the times that their FACTs allow.
 - Agloe judges nothing. When the measures disagree, such as a cheap fare that cannot be undone and a dearer one that can, put both in front of the traveler.

@@ -7,6 +7,7 @@ are for an agent to add, where they fit.
 import json
 from dataclasses import dataclass
 
+from agloe.file import EachDay as Stretch
 from agloe.file import File
 
 
@@ -121,6 +122,24 @@ def fit(file: File, zone: str) -> Fitted:
 
     had = {want.id for want in file.wants}
     persons = tuple(person.id for person in file.persons)
+
+    def match(daily: Daily) -> str | None:
+        """Recognize the same suggested daily record under a different id."""
+
+        def seconds(clock: str) -> int:
+            hours, minutes = map(int, clock.split(":"))
+            return 3600 * hours + 60 * minutes
+
+        stretch = Stretch(seconds(daily.starts), seconds(daily.until), zone)
+        found = [
+            want.id
+            for want in file.wants
+            if want.name == daily.name
+            and want.each_day == stretch
+            and set(want.likes) == set(persons)
+        ]
+        return found[0] if len(found) == 1 else None
+
     wants: list[EachDay | Sleep | Together | BackTo] = []
     not_yet: list[str] = []
     daily_names = _listed([DAILY[0].name, SLEEP.name, *(each.name for each in DAILY[1:])])
@@ -139,6 +158,9 @@ def fit(file: File, zone: str) -> Fitted:
             if daily.id in had:
                 not_yet.append(f"{daily.name}: the FILE already has a WANT {daily.id}")
                 given = daily.id
+            elif (existing := match(daily)) is not None:
+                given = existing
+                not_yet.append(f"{daily.name} matches WANT {existing}. Check with the travelers.")
             else:
                 given = free(daily.id)
                 wants.append(EachDay(given, daily, zone, persons))

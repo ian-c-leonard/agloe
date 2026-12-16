@@ -1,0 +1,58 @@
+"""A traveler brief and receipts give the expected answers, independently of the checker."""
+
+import json
+from pathlib import Path
+
+from agloe.changes import review
+from tests.test_changes import STORY
+
+WEEKEND = STORY / "weekend"
+
+
+def test_the_weekend_stays_within_budget_but_two_people_risk_missing_lunch(tmp_path: Path) -> None:
+    path = tmp_path / "trip.json"
+    original = (WEEKEND / "trip.json").read_bytes()
+    path.write_bytes(original)
+    entry = WEEKEND / "arrival.json"
+    initial = json.loads(review(path, entry, None, True))
+    assert initial["before"]["answer"] == "UNDETERMINED"
+    assert path.read_bytes() == original
+    review(path, entry, initial["expect"], True)
+    current = path.read_bytes()
+    later = WEEKEND / "later.json"
+    shown = json.loads(review(path, later, None, True))
+    before, after = shown["before"], shown["after"]
+    assert path.read_bytes() == current
+    assert initial["after"] == before
+    assert before["answer"] == after["answer"] == "FEASIBLE"
+    assert not before["robust"] and after["robust"]
+    # The same five minutes violate both travel and arrival constraints.
+    assert {(row["option"], tuple(row["persons"]), row["late"]) for row in before["at_worst"]} == {
+        ("lunch", ("jo", "lee"), "PT5M")
+    }
+    assert "at_worst" not in after
+    assert shown["impact"]["superseded"] == ["lunch-time"]
+    assert shown["impact"]["before"]["robust"] is False
+    assert shown["impact"]["after"]["robust"] is True
+    assert not any(d.get("lock") == "return" for d in json.loads(original)["decisions"])
+    for result in (before, after):
+        (money,) = result["money"]["totals"]
+        assert (money["paid"], money["to_buy"]) == ("160.00", "440.00")
+        assert result["caps"][0]["left"] == "0.00"
+        (rooms,) = result["to_buy"]
+        assert len(rooms["places"]) == 2 and rooms["also_for"] == ["saturday"]
+        assert result["in_words"][0]["words"] == "A step-free route throughout"
+        (home,) = [step for step in result["itinerary"] if step.get("option") == "return"]
+        assert home["persons"] == ["alex", "sam", "jo", "lee"]
+    review(path, later, shown["expect"], True)
+    quote = json.loads(review(path, WEEKEND / "price.json", None, True))
+    assert quote["before"] == after
+    assert quote["after"]["answer"] == "UNDETERMINED"
+    assert quote["after"]["outranked"][-1]["fact"] == "rooms"
+    assert quote["impact"]["superseded"] == ["rooms"]
+    assert quote["impact"]["after"]["known_money"] == [
+        {"currency": "USD", "paid": "160.00", "to_pay": "0"}
+    ]
+    overview = review(path, WEEKEND / "price.json", None, False).split("Records to append")[0]
+    assert "160.00 paid" in overview and "440.00 still to buy" in overview
+    assert "no plan to price" in overview and "rooms" in overview
