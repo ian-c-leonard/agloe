@@ -21,7 +21,7 @@
 <meta property="og:image" content="https://agloe.ai/img/social-preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Agloe icon and name, the line Itineraries that compile, and the home page in a browser window">
+<meta property="og:image:alt" content="Agloe. Itineraries that compile. The Blue Line crosses Chicago from the museum to the airport.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="site.css">
 </head>
@@ -46,34 +46,60 @@
 </header>
 
 <main id="main">
-  <section class="hero">
-    <svg class="contours northwest" viewBox="0 0 680 480" aria-hidden="true"><path d="M43 158C136 97 166 96 218 104S310 110 348 7M9 256C105 220 124 193 165 179C224 159 253 194 300 177C337 164 345 129 394 117C463 101 467 97 505 4M7 313C56 272 99 320 148 277C185 243 205 203 288 227C343 242 358 229 380 200C423 143 464 181 498 149C520 129 516 99 536 71C551 50 579 34 605 8M4 365C75 309 113 379 178 309C229 252 282 261 322 277C349 288 370 303 399 294C432 284 423 250 461 234C493 220 530 239 554 207C574 180 559 151 580 114C602 76 645 85 670 8M7 412C81 357 118 425 183 365C210 340 221 314 267 310C324 305 356 352 412 339Q419 338 425 335M9 474C69 470 94 437 156 434C202 432 216 429 246 396C280 359 310 358 351 369C402 384 451 395 485 348C505 320 514 302 552 294C599 283 618 253 609 204"/></svg>
-    <svg class="contours southeast" viewBox="430 700 824 554" aria-hidden="true"><path d="M469 1250C500 1159 520 1182 549 1124C573 1075 602 1075 632 1059C662 1044 678 1026 683 989C687 959 699 947 723 933C767 908 771 878 801 855C852 816 906 868 946 817C973 781 985 790 1014 785C1044 779 1055 758 1075 733C1123 673 1180 666 1244 675M532 1251C542 1187 562 1176 584 1158C613 1134 611 1109 661 1089C701 1074 721 1060 739 1012C757 962 781 936 822 913C900 870 963 907 1010 884C1055 863 1077 805 1114 768C1157 724 1193 716 1245 722M584 1250C590 1195 614 1189 638 1160C674 1112 702 1120 729 1114C762 1107 773 1086 781 1053C796 993 835 957 885 944C968 922 1025 969 1077 911C1093 893 1098 868 1120 841C1156 796 1199 784 1247 792M638 1250C659 1186 692 1158 747 1152C800 1148 815 1128 827 1081C841 1034 870 1006 908 992C958 973 1001 995 1051 977C1091 963 1110 940 1126 904C1150 852 1193 836 1243 841M708 1250C726 1196 758 1182 800 1178C842 1175 858 1157 872 1117C891 1062 937 1026 989 1023C1030 1020 1061 1028 1098 1011C1125 998 1139 977 1151 950C1169 910 1200 893 1244 891M856 1250C871 1195 907 1209 919 1155C926 1120 947 1099 982 1080C1034 1053 1071 1072 1110 1057C1135 1048 1148 1033 1161 1010C1183 974 1209 961 1241 956"/></svg>
+  <section class="connection" aria-labelledby="flight-heading">
     <div class="wrap">
-<div class="hero-text">
-        <h1>Compile your trips.</h1>
-        <p class="lead">You or your agent can keep a trip in one FILE and check whether it works.</p>
-        <div class="actions">
-          <a class="button" href="/check-a-trip/">Try the Chicago trip</a>
-          <a class="button quiet" href="https://github.com/ian-c-leonard/agloe">See the code on GitHub</a>
+      <div class="question">
+        <h1 id="flight-heading">Can we still make our flight?</h1>
+        <p class="lead">Alex and Sam fly out of Chicago at 5 pm. Bag drop closes at 4:15. How late can they stay at the Art Institute?</p>
+        <fieldset>
+          <legend>Try a different plan</legend>
+          <label><input type="radio" name="ride" value="works" checked><span>3 pm train</span></label>
+          <label><input type="radio" name="ride" value="cannot-work"><span>3:30 train</span></label>
+          <label><input type="radio" name="ride" value="depends-on-the-cab"><span>3:30 cab</span></label>
+        </fieldset>
+      </div>
+      <div class="connection-art">
+        <div class="city" aria-hidden="true">
+          <img src="/img/chicago.svg" width="640" height="350" alt="">
+          <img class="rail" src="/img/blue-line.svg" width="260" height="40" alt="">
+          <img class="taxi" src="/img/cab.svg" width="120" height="44" alt="">
         </div>
+        <div class="connection-result" role="status" aria-live="polite" aria-atomic="true">
+          <div class="journey" data-case="works">
+            <p class="stops"><span>Museum<b>3:00 pm</b></span><span>Blue Line<b>1 hour</b></span><span>O’Hare<b>4:00 pm</b></span></p>
+            <p class="margin"><strong>15 minutes to spare.</strong> The train gets them there in time. <a href="/examples/#flight-home-works">FEASIBLE</a></p>
+          </div>
+          <div class="journey" data-case="cannot-work">
+            <p class="stops"><span>Museum<b>3:30 pm</b></span><span>Blue Line<b>1 hour</b></span><span>O’Hare<b>4:30 pm</b></span></p>
+            <p class="margin"><strong>15 minutes late.</strong> The train is their only route in this example. <a href="/examples/#flight-home-cannot-work">INFEASIBLE</a></p>
+          </div>
+          <div class="journey" data-case="depends-on-the-cab">
+            <p class="stops"><span>Museum<b>3:30 pm</b></span><span>Cab<b>How long?</b></span><span>O’Hare<b>By 4:15 pm</b></span></p>
+            <p class="margin"><strong>45 minutes at most.</strong> Can a cab make the whole journey in time? <a href="/examples/#flight-home-depends-on-the-cab">UNDETERMINED</a></p>
+          </div>
+        </div>
+      </div>
+      <div class="follow">
+        <p>Agloe keeps your trip in one FILE. You or your agent can check whether the plan still works after each change.</p>
+        <a class="button" href="/check-a-trip/">Change the trip yourself</a>
       </div>
     </div>
   </section>
 
   <section class="band tint part" id="file" aria-labelledby="file-title">
     <div class="wrap">
-      <div class="stack" id="why">
+      <div class="stack illustrated" id="why">
+        <img class="scene" src="/img/blues.svg" width="460" height="190" alt="A rooftop set above the city and a blues club at street level.">
         <h2 id="file-title">The FILE</h2>
         <p class="lead">Sam and Jo want live blues on Saturday night, and Jo keeps away from heights. Their agent has found a set on a rooftop and a show at a club. Nobody has chosen yet.</p>
       </div>
       <ol class="whys">
         <li class="why" id="file-evening">
           <div class="stack">
-            <h3>An evening that nobody has settled</h3>
+            <h3>Blues on a rooftop or at a club?</h3>
             <p>The agent records both shows in a FILE, with what each traveler wants and how well each show delivers it. Tomorrow another agent, or Sam, can open the FILE and see why Jo cannot go to the rooftop.</p>
             <p>A document could hold the same notes. With the Agloe format, the agent knows what is worth recording and how each record relates to the rest.</p>
-            <p class="actions"><a class="button" href="/file/">What an agent can record</a></p>
+            <p class="actions"><a class="button" href="/file/#requests-title">See what travelers can ask for</a></p>
           </div>
           <figure class="holds" id="two-shows" data-file="pages/files/three-travelers.json">
             <figcaption>Two shows and two WANTs, from the FILE for three travelers</figcaption>
@@ -101,16 +127,17 @@
 
   <section class="band part" id="compiler" aria-labelledby="compiler-title">
     <div class="wrap">
-      <div class="stack">
+      <div class="stack illustrated">
+        <img class="scene towers" loading="lazy" src="/img/windows.svg" width="500" height="358" alt="One window in 512 is lit. Only 64 of 32,768 choices of who goes where work.">
         <h2 id="compiler-title">The COMPILER</h2>
-        <p class="lead">The agent has to find out whether Saturday works for Sam, Jo and Alex, the third traveler. Each added traveler and OPTION multiplies the choices, so the agent hands the checking to the COMPILER.</p>
+        <p class="lead">Three travelers and five OPTIONs give 32,768 ways to choose who takes part in what. Only 64 work. That’s one lit window in 512.</p>
       </div>
       <ol class="whys">
         <li class="why" id="compiler-evening">
           <div class="stack" id="run">
             <h3>A plan that works for all three</h3>
             <p>The COMPILER reads the FILE for the three travelers and shows a plan that works. Alex and Sam eat at the deep-dish place while Jo hears live blues over dinner at the tavern. Then Alex and Sam go to the blues set on the rooftop.</p>
-            <p>Three travelers and five OPTIONs give 32,768 ways to choose who takes part in what. The COMPILER gives the same answer for the same FILE each time.</p>
+            <p>The COMPILER can show a plan that works even while the travelers are still deciding. The FILE keeps their choices open.</p>
             <p class="actions" id="how"><a class="button" href="/compiler/" id="what">What the COMPILER answers</a><a class="button quiet" href="/check-a-trip/" id="trip">Try the Chicago trip</a></p>
           </div>
           <figure class="evening" id="the-evening" data-file="pages/files/three-travelers.json" data-from-hour="18" data-to-hour="23">
@@ -127,9 +154,10 @@
 
   <section class="band tint part" id="optimizer" aria-labelledby="optimizer-title">
     <div class="wrap">
-      <div class="stack">
+      <div class="stack illustrated">
+        <img class="scene" loading="lazy" src="/img/records.svg" width="460" height="216" alt="Live blues for Jo. The tavern delivers 3 out of 10, the club 9 out of 10.">
         <h2 id="optimizer-title">The OPTIMIZER</h2>
-        <p class="lead">The OPTIMIZER ranks the plans that work by how well they deliver what each PERSON wants. The command <code>agloe optimize</code> shows the plan that comes first, and says whether it comes first for sure.</p>
+        <p class="lead">Jo wants live blues. A little music over dinner would do. A whole set at the club would be better. The OPTIMIZER ranks the plans that work by how well they deliver what each PERSON wants.</p>
       </div>
       <ol class="whys">
         <li class="why" id="optimizer-scores">
@@ -137,7 +165,8 @@
             <h3>Two plans that both work</h3>
             <p>In the plan that the COMPILER shows, Jo hears blues at the tavern, 3 out of 10. In another plan that works, Jo hears blues at the club, 9 out of 10. Jo keeps away from heights in both.</p>
             <p>The OPTIMIZER shows each PERSON's SCORE beside the total, so nobody's loss hides in a sum.</p>
-            <p>Nobody types a number for how much they want something. Each PERSON ranks their own WANTs, and nobody in this FILE has yet, so the OPTIMIZER assumes nothing about how much each WANT weighs. A SCORE is worked out with the middle of every set of weights, where each PERSON's two WANTs count the same, 50 out of 100 each. The blues club gives Jo 9 tenths of 50, and keeping away from heights gives Jo all of the other 50.</p>
+            <p>Nobody has ranked their WANTs yet. The middle of the possible weights gives Jo’s two WANTs 50 points each. The club earns 45 for music and all 50 for staying off the roof. That gives Jo 95.</p>
+            <p>Run <code>agloe optimize</code> to see which plan comes first and whether it comes first for sure.</p>
             <p class="small" data-from="README.md">See the <a href="https://github.com/ian-c-leonard/agloe/blob/main/docs/ROADMAP.md">roadmap</a> for what each release contains.</p>
           </div>
           <figure class="scores" id="two-plans" data-file="pages/files/three-travelers.json">

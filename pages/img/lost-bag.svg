@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 234">
+  <rect x="0" y="0" width="460" height="234" fill="#b3e0e5" rx="10"/>
+  <circle cx="353" cy="90" r="66" fill="#ffbf49"/>
+  <g transform="translate(4 63) scale(1.3)">
+    <path d="M0 0q2-12 23-10C28-31 60-36 71-13Q93-19 99 0Z" fill="#fffae9"/>
+  </g>
+  <g transform="translate(170 44) scale(0.75)">
+    <path d="M0 0q2-12 23-10C28-31 60-36 71-13Q93-19 99 0Z" fill="#fffae9"/>
+  </g>
+  <g transform="translate(373 81) scale(0.8)">
+    <path d="M0 0q2-12 23-10C28-31 60-36 71-13Q93-19 99 0Z" fill="#fffae9"/>
+  </g>
+  <rect x="0" y="160" width="460" height="45" fill="#216896"/>
+  <rect x="0" y="199" width="460" height="35" fill="#132f49"/>
+  <path d="M0 196H460" fill="none" stroke="#fffae9" stroke-width="3"/>
+  <g transform="translate(10 73)">
+    <path d="M45 96V20Q45 4 62 4H90Q102 4 102 24V98" fill="none" stroke="#132f49" stroke-width="6"/>
+    <rect x="8" y="97" width="115" height="26" fill="#168481" rx="9"/>
+    <rect x="38" y="56" width="102" height="43" fill="#dc5029" rx="7"/>
+    <rect x="25" y="13" width="99" height="46" fill="#132f49" rx="8"/>
+  </g>
+  <g transform="translate(305 118)">
+    <path d="M45 80V20Q45 4 62 4H90Q102 4 102 24V80" fill="none" stroke="#132f49" stroke-width="6"/>
+    <rect x="5" y="20" width="129" height="58" fill="#216896" rx="10"/>
+    <rect x="28" y="19" width="9" height="60" fill="#132f49"/>
+    <rect x="109" y="19" width="9" height="60" fill="#132f49"/>
+  </g>
+  <g transform="translate(222 97) scale(1.58)">
+    <g transform="rotate(-8)">
+      <g transform="translate(0 0)">
+        <path d="M-13 0V-6Q-13-11-8-11H8Q13-11 13-6V0" fill="none" stroke="#132f49" stroke-width="4"/>
+        <rect x="-44" y="0" width="88" height="60" fill="#ffbf49" rx="8"/>
+        <rect x="-44" y="37" width="88" height="14" fill="#f68959"/>
+        <rect x="-31" y="0" width="8" height="60" fill="#132f49"/>
+        <rect x="-33" y="18" width="12" height="11" fill="#ffbf49" rx="2"/>
+        <rect x="-30" y="20" width="6" height="6" fill="#132f49"/>
+        <rect x="23" y="0" width="8" height="60" fill="#132f49"/>
+        <rect x="21" y="18" width="12" height="11" fill="#ffbf49" rx="2"/>
+        <rect x="24" y="20" width="6" height="6" fill="#132f49"/>
+        <path d="M-44 23H44" fill="none" stroke="#132f49" stroke-width="2"/>
+        <rect x="-22" y="12" width="44" height="22" fill="#fffae9" rx="3"/>
+        <text x="0" y="28" fill="#132f49" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="15">404</text>
+      </g>
+    </g>
+  </g>
+  <path d="M6 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M29 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M52 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M75 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M98 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M121 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M144 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M167 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M190 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M213 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M236 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M259 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M282 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M305 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M328 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M351 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M374 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M397 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M420 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+  <path d="M443 202l-8 29" fill="none" stroke="#216896" stroke-width="3"/>
+</svg>

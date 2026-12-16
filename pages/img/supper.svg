@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+  <rect x="0" y="0" width="460" height="190" fill="#f9e6c9" rx="9"/>
+  <g transform="translate(76 0)">
+    <path d="M-53 145V65a53 53 0 01106 0v80" fill="#f68959"/>
+    <text x="0" y="35" fill="#132f49" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="13">Saturday</text>
+    <text x="0" y="56" fill="#132f49" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="20">7 pm</text>
+    <g transform="scale(-1 1)">
+      <path d="M31 139V118H48V139M48 118V91Q48 84 43 88V106H48" fill="none" stroke="#132f49" stroke-width="3"/>
+      <rect x="27" y="113" width="20" height="6" fill="#dc5029" rx="3"/>
+    </g>
+    <g transform="scale(1 1)">
+      <path d="M31 139V118H48V139M48 118V91Q48 84 43 88V106H48" fill="none" stroke="#132f49" stroke-width="3"/>
+      <rect x="27" y="113" width="20" height="6" fill="#dc5029" rx="3"/>
+    </g>
+    <rect x="-3" y="108" width="6" height="31" fill="#132f49"/>
+    <rect x="-12" y="138" width="24" height="4" fill="#132f49"/>
+    <path d="M-26 97L-34 121H34L26 97Z" fill="#fffae9"/>
+    <path d="M-31 115H31" fill="none" stroke="#dc5029" stroke-width="2"/>
+    <g transform="translate(-16 82)">
+      <path d="M-5 0H5L4 6Q0 12-4 6Z" fill="#168481"/>
+      <path d="M0 6v8m-5 0h10" fill="none" stroke="#132f49" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(16 82)">
+      <path d="M-5 0H5L4 6Q0 12-4 6Z" fill="#168481"/>
+      <path d="M0 6v8m-5 0h10" fill="none" stroke="#132f49" stroke-width="1.5"/>
+    </g>
+    <rect x="-4" y="79" width="8" height="19" fill="#dc5029"/>
+    <path d="M0 78Q-6 76 0 66Q7 75 0 78" fill="#ffbf49"/>
+    <path d="M-58 145H58" fill="none" stroke="#132f49" stroke-width="2"/>
+    <text x="0" y="172" fill="#ae3419" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="15">Sold out</text>
+    <path d="M-29 46L29 39" fill="none" stroke="#132f49" stroke-width="2.6"/>
+    <path d="M58 88H92M86 82l6 6-6 6" fill="none" stroke="#132f49" stroke-width="2"/>
+  </g>
+  <g transform="translate(230 0)">
+    <path d="M-53 145V65a53 53 0 01106 0v80" fill="#132f49"/>
+    <text x="0" y="35" fill="#fffae9" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="13">Saturday</text>
+    <text x="0" y="56" fill="#fffae9" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="20">9 pm</text>
+    <g transform="scale(-1 1)">
+      <path d="M31 139V118H48V139M48 118V91Q48 84 43 88V106H48" fill="none" stroke="#fffae9" stroke-width="3"/>
+      <rect x="27" y="113" width="20" height="6" fill="#dc5029" rx="3"/>
+    </g>
+    <g transform="scale(1 1)">
+      <path d="M31 139V118H48V139M48 118V91Q48 84 43 88V106H48" fill="none" stroke="#fffae9" stroke-width="3"/>
+      <rect x="27" y="113" width="20" height="6" fill="#dc5029" rx="3"/>
+    </g>
+    <rect x="-3" y="108" width="6" height="31" fill="#ffbf49"/>
+    <rect x="-12" y="138" width="24" height="4" fill="#ffbf49"/>
+    <path d="M-26 97L-34 121H34L26 97Z" fill="#fffae9"/>
+    <path d="M-31 115H31" fill="none" stroke="#dc5029" stroke-width="2"/>
+    <g transform="translate(-16 82)">
+      <path d="M-5 0H5L4 6Q0 12-4 6Z" fill="#5fb9a6"/>
+      <path d="M0 6v8m-5 0h10" fill="none" stroke="#fffae9" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(16 82)">
+      <path d="M-5 0H5L4 6Q0 12-4 6Z" fill="#5fb9a6"/>
+      <path d="M0 6v8m-5 0h10" fill="none" stroke="#fffae9" stroke-width="1.5"/>
+    </g>
+    <rect x="-4" y="79" width="8" height="19" fill="#dc5029"/>
+    <path d="M0 78Q-6 76 0 66Q7 75 0 78" fill="#ffbf49"/>
+    <path d="M-58 145H58" fill="none" stroke="#132f49" stroke-width="2"/>
+    <text x="0" y="172" fill="#132f49" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="15">In the plan</text>
+    <circle cx="0" cy="111" r="8" fill="#168481"/>
+    <path d="M-4 111l3 3 5-7" fill="none" stroke="#fffae9" stroke-width="2"/>
+    <path d="M58 88H92M86 82l6 6-6 6" fill="none" stroke="#132f49" stroke-width="2"/>
+  </g>
+  <g transform="translate(384 0)">
+    <path d="M-53 145V65a53 53 0 01106 0v80" fill="#ecd1a8"/>
+    <text x="0" y="35" fill="#132f49" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="13">Sunday</text>
+    <text x="0" y="56" fill="#132f49" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="20">7 pm</text>
+    <g transform="scale(-1 1)">
+      <path d="M31 139V118H48V139M48 118V91Q48 84 43 88V106H48" fill="none" stroke="#132f49" stroke-width="3"/>
+      <rect x="27" y="113" width="20" height="6" fill="#dc5029" rx="3"/>
+    </g>
+    <g transform="scale(1 1)">
+      <path d="M31 139V118H48V139M48 118V91Q48 84 43 88V106H48" fill="none" stroke="#132f49" stroke-width="3"/>
+      <rect x="27" y="113" width="20" height="6" fill="#dc5029" rx="3"/>
+    </g>
+    <rect x="-3" y="108" width="6" height="31" fill="#132f49"/>
+    <rect x="-12" y="138" width="24" height="4" fill="#132f49"/>
+    <path d="M-26 97L-34 121H34L26 97Z" fill="#fffae9"/>
+    <path d="M-31 115H31" fill="none" stroke="#dc5029" stroke-width="2"/>
+    <g transform="translate(-16 82)">
+      <path d="M-5 0H5L4 6Q0 12-4 6Z" fill="#168481"/>
+      <path d="M0 6v8m-5 0h10" fill="none" stroke="#132f49" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(16 82)">
+      <path d="M-5 0H5L4 6Q0 12-4 6Z" fill="#168481"/>
+      <path d="M0 6v8m-5 0h10" fill="none" stroke="#132f49" stroke-width="1.5"/>
+    </g>
+    <rect x="-4" y="79" width="8" height="19" fill="#dc5029"/>
+    <path d="M0 78Q-6 76 0 66Q7 75 0 78" fill="#ffbf49"/>
+    <path d="M-58 145H58" fill="none" stroke="#132f49" stroke-width="2"/>
+    <text x="0" y="172" fill="#805633" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="15">Next choice</text>
+  </g>
+</svg>

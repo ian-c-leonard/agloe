@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+  <rect x="0" y="0" width="460" height="190" fill="#f6d49b" rx="9"/>
+  <rect x="19" y="10" width="422" height="160" fill="#fffae9" rx="3"/>
+  <rect x="19" y="54" width="422" height="116" fill="#ead5b4"/>
+  <path d="M20 170V11H440V170ZM20 170H440" fill="none" stroke="#132f49" stroke-width="4"/>
+  <text x="230" y="39" fill="#132f49" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="18">One room left</text>
+  <rect x="145" y="135" width="28" height="33" fill="#132f49"/>
+  <circle cx="159" cy="143" r="2" fill="#fffae9"/>
+  <rect x="157" y="98" width="4" height="37" fill="#132f49"/>
+  <path d="M149 95h20l7 19h-34Z" fill="#dc5029"/>
+  <rect x="287" y="135" width="28" height="33" fill="#132f49"/>
+  <circle cx="301" cy="143" r="2" fill="#fffae9"/>
+  <rect x="299" y="98" width="4" height="37" fill="#132f49"/>
+  <path d="M291 95h20l7 19h-34Z" fill="#dc5029"/>
+  <g transform="translate(89 106)">
+    <path d="M-13 0V-6Q-13-11-8-11H8Q13-11 13-6V0" fill="none" stroke="#132f49" stroke-width="4"/>
+    <rect x="-44" y="0" width="88" height="60" fill="#dc5029" rx="8"/>
+    <rect x="-44" y="37" width="88" height="14" fill="#f68959"/>
+    <rect x="-31" y="0" width="8" height="60" fill="#132f49"/>
+    <rect x="-33" y="18" width="12" height="11" fill="#ffbf49" rx="2"/>
+    <rect x="-30" y="20" width="6" height="6" fill="#132f49"/>
+    <rect x="23" y="0" width="8" height="60" fill="#132f49"/>
+    <rect x="21" y="18" width="12" height="11" fill="#ffbf49" rx="2"/>
+    <rect x="24" y="20" width="6" height="6" fill="#132f49"/>
+    <path d="M-44 23H44" fill="none" stroke="#132f49" stroke-width="2"/>
+    <rect x="-22" y="12" width="44" height="22" fill="#fffae9" rx="3"/>
+    <text x="0" y="28" fill="#132f49" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="15">Jo</text>
+  </g>
+  <g transform="translate(230 106)">
+    <path d="M-13 0V-6Q-13-11-8-11H8Q13-11 13-6V0" fill="none" stroke="#132f49" stroke-width="4"/>
+    <rect x="-44" y="0" width="88" height="60" fill="#216896" rx="8"/>
+    <rect x="-44" y="37" width="88" height="14" fill="#b3e0e5"/>
+    <rect x="-31" y="0" width="8" height="60" fill="#132f49"/>
+    <rect x="-33" y="18" width="12" height="11" fill="#ffbf49" rx="2"/>
+    <rect x="-30" y="20" width="6" height="6" fill="#132f49"/>
+    <rect x="23" y="0" width="8" height="60" fill="#132f49"/>
+    <rect x="21" y="18" width="12" height="11" fill="#ffbf49" rx="2"/>
+    <rect x="24" y="20" width="6" height="6" fill="#132f49"/>
+    <path d="M-44 23H44" fill="none" stroke="#132f49" stroke-width="2"/>
+    <rect x="-22" y="12" width="44" height="22" fill="#fffae9" rx="3"/>
+    <text x="0" y="28" fill="#132f49" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="15">Sam</text>
+  </g>
+  <g transform="translate(371 106)">
+    <path d="M-13 0V-6Q-13-11-8-11H8Q13-11 13-6V0" fill="none" stroke="#132f49" stroke-width="4"/>
+    <rect x="-44" y="0" width="88" height="60" fill="#168481" rx="8"/>
+    <rect x="-44" y="37" width="88" height="14" fill="#5fb9a6"/>
+    <rect x="-31" y="0" width="8" height="60" fill="#132f49"/>
+    <rect x="-33" y="18" width="12" height="11" fill="#ffbf49" rx="2"/>
+    <rect x="-30" y="20" width="6" height="6" fill="#132f49"/>
+    <rect x="23" y="0" width="8" height="60" fill="#132f49"/>
+    <rect x="21" y="18" width="12" height="11" fill="#ffbf49" rx="2"/>
+    <rect x="24" y="20" width="6" height="6" fill="#132f49"/>
+    <path d="M-44 23H44" fill="none" stroke="#132f49" stroke-width="2"/>
+    <rect x="-22" y="12" width="44" height="22" fill="#fffae9" rx="3"/>
+    <text x="0" y="28" fill="#132f49" font-family="Arial, sans-serif" font-weight="650" text-anchor="middle" font-size="15">Alex</text>
+  </g>
+  <path d="M89 88v-14H371v14" fill="none" stroke="#dc5029" stroke-width="3"/>
+  <circle cx="230" cy="74" r="14" fill="#dc5029"/>
+  <path d="M224 68l12 12m0-12l-12 12" fill="none" stroke="#fffae9" stroke-width="3"/>
+</svg>
