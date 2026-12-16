@@ -50,6 +50,13 @@
       }
     ]
   },
+  "sources": [
+    {
+      "fact": "euro-in-dollars",
+      "at": "2027-05-08T09:07:00-05:00[America/Chicago]",
+      "url": "https://rates.example.com/eur-usd"
+    }
+  ],
   "ways_left": {
     "wants": [
       {

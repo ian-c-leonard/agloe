@@ -61,6 +61,13 @@
       ]
     }
   ],
+  "sources": [
+    {
+      "fact": "early-sold-out",
+      "at": "2027-05-08T10:30:00-05:00[America/Chicago]",
+      "text": "the steakhouse's booking page: no table left at 7 pm"
+    }
+  ],
   "ways_left": {
     "wants": [],
     "travel": [],

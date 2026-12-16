@@ -121,6 +121,38 @@
     "lock-history-tour"
   ],
   "robust": true,
+  "sources": [
+    {
+      "fact": "history-time",
+      "at": "2027-05-11T10:00:00-05:00[America/Chicago]",
+      "url": "https://example.com/architecture-boat-tours",
+      "text": "the tour company's email to Alex"
+    },
+    {
+      "fact": "history-length",
+      "at": "2027-05-11T10:00:00-05:00[America/Chicago]",
+      "url": "https://example.com/architecture-boat-tours",
+      "text": "the tour company's email to Alex"
+    },
+    {
+      "fact": "history-boarding",
+      "at": "2027-05-11T10:00:00-05:00[America/Chicago]",
+      "url": "https://example.com/architecture-boat-tours",
+      "text": "the tour company's email to Alex"
+    },
+    {
+      "fact": "history-needs-a-ticket",
+      "at": "2027-05-11T10:00:00-05:00[America/Chicago]",
+      "url": "https://example.com/architecture-boat-tours",
+      "text": "the tour company's email to Alex"
+    },
+    {
+      "fact": "history-ticket",
+      "at": "2027-05-11T10:00:00-05:00[America/Chicago]",
+      "url": "https://example.com/architecture-boat-tours",
+      "text": "the tour company's email to Alex"
+    }
+  ],
   "ways_left": {
     "wants": [],
     "travel": [

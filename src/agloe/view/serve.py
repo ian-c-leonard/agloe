@@ -577,6 +577,9 @@ class View:
 
 
 class _Server(ThreadingHTTPServer):
+    # A browser loads the modules together, with an event stream already open.
+    # Allow the requests for a whole page to arrive before the first is accepted.
+    request_queue_size = len(PAGE) + 1
     daemon_threads = True
     view: View
 

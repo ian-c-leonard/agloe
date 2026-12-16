@@ -17,6 +17,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from fractions import Fraction
 from itertools import groupby
+from typing import TypedDict
 
 from agloe.answers import (
     KINDS_OF_TERMS,
@@ -180,6 +181,92 @@ def answer_as_json(answer: Answer) -> dict[str, object]:
     return {"answer": answer.value, "unfinished": True}
 
 
+def _sources(file: File) -> list[dict[str, str]]:
+    """The sources, including those of FACTs that another outranks."""
+    return [
+        {
+            "fact": f.fact,
+            "at": written(f.at, file.zone),
+            **{
+                key: value
+                for key, value in (
+                    ("url", f.url),
+                    ("person", f.person),
+                    ("text", f.text),
+                    ("evidence", f.evidence),
+                )
+                if value is not None
+            },
+        }
+        for f in file.found
+        if f.url or f.person or f.text
+    ]
+
+
+def _verify(file: File, report: Report) -> list[str]:
+    used = set(report.relies_on) | set(report.conflict)
+    return [f.fact for f in file.found if f.fact in used and f.evidence in ("estimated", "assumed")]
+
+
+class _DayCoverage(TypedDict):
+    want: str
+    zone: str
+    count: int
+    first: str | None
+    last: str | None
+    partial: list[str]
+
+
+def _day_coverage(file: File) -> list[_DayCoverage]:
+    """Even for a very long TRIP, the dates that count make one range."""
+
+    def iso(day: int) -> str:
+        return date.fromordinal(day).isoformat()
+
+    coverage: list[_DayCoverage] = []
+    for want in file.wants:
+        if want.at_least is None or want.at_least.stretch is None:
+            continue
+        each = want.at_least.stretch
+        days = file.days_from_below(each)
+        coverage.append(
+            {
+                "want": want.id,
+                "zone": each.zone,
+                "count": len(days),
+                "first": iso(days[0]) if days else None,
+                "last": iso(days[-1]) if days else None,
+                "partial": [iso(day) for day in file.partial_days(each)],
+            }
+        )
+    return coverage
+
+
+def _scope_in_words(file: File, report: Report) -> list[str]:
+    lines: list[str] = []
+    verify = set(_verify(file, report))
+    for row in _sources(file):
+        citation = ", ".join(
+            json.dumps(row[k], ensure_ascii=False) for k in ("text", "person", "url") if k in row
+        )
+        action = "Verify " if row["fact"] in verify else ""
+        lines.append(
+            f"  {action}{row['fact']} ({row.get('evidence', 'unmarked')}, found {row['at']})"
+            f" — {citation}"
+        )
+    for day in _day_coverage(file):
+        dates = "no full stretches"
+        if day["count"]:
+            dates = (
+                str(day["first"]) if day["count"] == 1 else f"{day['first']} through {day['last']}"
+            )
+        excluded = ""
+        if day["partial"]:
+            excluded = " Excluded partial stretches on " + ", ".join(day["partial"]) + "."
+        lines.append(f"  {day['want']} ({day['zone']}) covers {dates}.{excluded}")
+    return ["", "Sources and dates covered", *lines] if lines else []
+
+
 def as_json(
     file: File,
     report: Report,
@@ -198,6 +285,12 @@ def as_json(
             {"want": want.id, "words": want.words, "holders": _holders_as_json(file, want)}
             for want in file.in_words
         ]
+    if sources := _sources(file):
+        out["sources"] = sources
+        if verify := _verify(file, report):
+            out["verify"] = verify
+    if days := _day_coverage(file):
+        out["day_coverage"] = days
     out.update(_terms_as_json(file, report.in_no_plan))
     out["ways_left"] = _ways_left_as_json(file)
     if _offers_state_terms(file):
@@ -1645,6 +1738,7 @@ def as_text(
     lines += _ways_left_in_words(file)
     lines += _offer_terms_in_words(file, clock)
     lines += _variants_in_words(file, report)
+    lines += _scope_in_words(file, report)
     lines += _untimed_in_words(file, clock)
     lines += _trip_not_known_in_words(file, clock)
     lines += _replaced_records_in_words(file, clock)
@@ -2399,6 +2493,8 @@ def _outranked_in_words(file: File, clock: Clock) -> list[str]:
     if not file.outranked:
         return []
     heading = "FACTs that a FACT found out later outranks. This report reads the FILE without them"
+    if any(f.evidence for f in file.found):
+        heading = "FACTs another outranks. This report reads the FILE without them"
     lines = ["", f"{heading}{_own_times(clock)}:"]
     own = replace(clock, offsets=True)
     found = {each.fact: own.moment(each.at) for each in file.found}
@@ -3298,6 +3394,8 @@ def _feasible(
         ]
     else:
         lines = [f"FEASIBLE: this trip works{checked}."]
+    if verify := _verify(file, report):
+        lines[0] += f" Verify the estimates or assumptions behind {_listed(verify)}."
     marks = _marks(file, clock, report)
     carried = _carried_in(report)
     zones = step_zones(file, report.itinerary)
@@ -3322,7 +3420,7 @@ def _feasible(
         for thing in carried.get(step.option, []):
             lines.append(f"    This carries {_names(file.objects)[thing]}.")
     if not report.itinerary:
-        lines += ["", "Nobody has to do anything."]
+        lines += ["", "The plan has no steps. Check that the FILE covers the trip you want."]
     if to_choose := _to_choose(file, report, set_starts):
         these, shows = ("these start", "each") if len(to_choose) > 1 else ("this starts", "it")
         lines += [

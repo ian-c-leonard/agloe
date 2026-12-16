@@ -30,6 +30,9 @@ Ways left to travel straight from one PLACE to another:
 Rights left to each OPTION that needs one:
   Blues show: 0 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.
 
+Sources and dates covered
+  tavern-serves-pizza (unmarked, found 2027-05-10T18:40:00-05:00[America/Chicago]) — "the tavern's menu"
+
 WANTs that another replaces. This report reads the FILE without them, and without what is about them alone (times in America/Chicago, each with its offset from UTC):
   deep-dish, stated by Alex at 9:00 am (UTC-5) on Wednesday 28 April 2027: deep-dish pizza is a must for Alex. pizza, stated by Alex at 6:30 pm (UTC-5) on Monday 10 May 2027, replaces it.
     pizzeria-serves-it, found out at 9:03 am (UTC-5) on Thursday 6 May 2027: Dinner at the deep-dish place SATISFIES deep-dish pizza, 9 out of 10.

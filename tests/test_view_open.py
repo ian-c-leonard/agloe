@@ -90,10 +90,7 @@ NOT_BOOKED = (
 
 
 CHOICES = "No LOCK names these PERSONs for these OPTIONs of the plan:"
-NOTHING = (
-    "Nothing is open. The report gives no warnings, and a LOCK names each PERSON for every"
-    " OPTION they take part in."
-)
+NOTHING = "No outstanding warnings or choices for the steps shown."
 BUDGETS = (
     "A place with a price above nothing is paid from a BUDGET that lists the PERSON who takes"
     " it and holds the currency of the price. The BUDGETs of this FILE:"
@@ -116,7 +113,8 @@ def test_a_plan_lists_the_steps_that_no_lock_decides() -> None:
         [],
         "",
     )
-    assert (train["more"], group["also"]) == ([], [])
+    assert further(train["more"]) == [("Choose a start.", ["1"])]
+    assert group["also"] == []
     assert (listed["count"], listed["clash"], listed["asked"]) == (1, False, False)
     # The LOCK that would decide it: this OPTION, with the PERSONs whom no LOCK names.
     assert train["decide"] == {"lock": "blue-line", "persons": ["alex", "sam"]}
@@ -317,7 +315,7 @@ def test_a_plan_that_holds_however_long_things_take_warns_of_nothing(tmp_path: P
         document["decisions"].append(lock("blue-line", "alex", "sam"))
 
     listed, _ = changed(tmp_path, "flight-home/works-but-risky", decided)
-    assert (listed["says"], listed["groups"]) == (NOTHING, [])
+    assert listed["groups"][0]["items"][0]["says"] == "Choose a start."
 
 
 def test_a_trip_that_depends_on_something_lists_each_case() -> None:
@@ -653,7 +651,7 @@ def test_a_decision_that_is_undone_is_no_part_of_a_case(tmp_path: Path) -> None:
 def test_a_decision_that_is_undone_is_nothing_to_do(tmp_path: Path) -> None:
     """Sam skips the visit, and every step of the plan is decided: nothing is open."""
     listed = open_of("a-ticket/sam-skips-the-visit")
-    assert listed["says"].startswith("Nothing is open.")
+    assert listed["says"] == NOTHING
     assert (listed["count"], listed["groups"]) == (0, [])
     # A plan with something open has the same open with a DECISION that is undone.
     before = open_of("a-ticket/not-bought-yet")
@@ -907,4 +905,28 @@ def test_every_example_lists_what_its_report_says() -> None:
         if last_part:
             said_of_plans = said_of_plans[: last_part[0]]
         assert held == [line.strip() for line in said_of_plans if line.strip()], name
-    assert kinds == {"conflict", "cases", "warnings", "choices", "deadlines"}
+    assert kinds == {"conflict", "cases", "warnings", "choices", "deadlines", "timing", "review"}
+
+
+def test_a_lock_settles_attendance_but_not_the_train_time_or_access() -> None:
+    from agloe import answers
+    from agloe.file import load
+    from tests.stories import flight_home
+    from tests.test_in_words import in_words as wanted_in_words
+
+    doc = flight_home()
+    doc["decisions"].append(made(lock("blue-line", "alex", "sam"), "alex"))
+    doc["wants"] = [wanted_in_words(("sam", 10), words="Step-free access")]
+    file = load(doc)
+    listed = open_in(file, answers.check(file))
+    assert listed["count"] == 2 and listed["asked"]
+    items = [entry for group in listed["groups"] for entry in group["items"]]
+    assert all(entry["decide"] is None for entry in items)
+    assert any("Choose a start" in row["says"] for row in items)
+    assert any("Step-free access" in row["says"] and "Sam" in row["name"] for row in items)
+
+
+def test_an_empty_plan_is_identified_and_an_estimate_calls_for_verification() -> None:
+    assert "no steps" in open_of("a-bed-each-night/three-nights")["says"]
+    listed = open_of("flight-home/works-on-an-estimate")
+    assert any("Usual time" in row["says"] for group in listed["groups"] for row in group["items"])

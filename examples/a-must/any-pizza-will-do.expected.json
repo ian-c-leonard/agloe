@@ -47,6 +47,13 @@
     "lock-show"
   ],
   "robust": true,
+  "sources": [
+    {
+      "fact": "tavern-serves-pizza",
+      "at": "2027-05-10T18:40:00-05:00[America/Chicago]",
+      "text": "the tavern's menu"
+    }
+  ],
   "ways_left": {
     "wants": [
       {

@@ -14,10 +14,28 @@ type Name = str
 type Time = str
 
 
-class Source(TypedDict):
-    url: NotRequired[str]
+class Source1(TypedDict):
+    evidence: NotRequired[Literal["confirmed", "estimated", "assumed"]]
+    url: str
     person: NotRequired[Id]
     text: NotRequired[Name]
+
+
+class Source2(TypedDict):
+    evidence: NotRequired[Literal["confirmed", "estimated", "assumed"]]
+    url: NotRequired[str]
+    person: Id
+    text: NotRequired[Name]
+
+
+class Source3(TypedDict):
+    evidence: NotRequired[Literal["confirmed", "estimated", "assumed"]]
+    url: NotRequired[str]
+    person: NotRequired[Id]
+    text: Name
+
+
+type Source = Source1 | Source2 | Source3
 
 
 type ReplacedDecisions = list[Id]

@@ -121,6 +121,14 @@
     "lock-dinner"
   ],
   "robust": true,
+  "sources": [
+    {
+      "fact": "boat-time-later",
+      "at": "2027-05-10T09:30:00-05:00[America/Chicago]",
+      "url": "https://example.com/architecture-boat-tours",
+      "text": "the tour company's timetable"
+    }
+  ],
   "ways_left": {
     "wants": [],
     "travel": [

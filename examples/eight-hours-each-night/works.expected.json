@@ -57,6 +57,16 @@
     "inn-friday",
     "inn-saturday"
   ],
+  "day_coverage": [
+    {
+      "want": "eight-hours",
+      "zone": "America/Chicago",
+      "count": 2,
+      "first": "2027-05-14",
+      "last": "2027-05-15",
+      "partial": []
+    }
+  ],
   "ways_left": {
     "wants": [
       {

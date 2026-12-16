@@ -112,7 +112,9 @@ function saidOf(state, checking) {
 /** How a report is marked: by its answer, or as a warning where its plan comes with one. */
 function markOf(json) {
   if (json.answer !== "FEASIBLE") return json.answer.toLowerCase();
-  return json.robust === false || json.to_buy ? "warning" : "feasible";
+  const unchecked = json.in_words?.some((want) => want.holders.some((each) => each.degree !== 0));
+  const partial = json.day_coverage?.some((day) => day.partial.length);
+  return json.robust === false || json.to_buy || unchecked || partial || json.verify?.length || json.reconcile?.length ? "warning" : "feasible";
 }
 
 /**

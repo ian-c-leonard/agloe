@@ -1350,7 +1350,7 @@ def test_the_page_shows_a_decision_that_is_undone_and_ties_its_line(chromium: Br
             "In the plan: Alex takes part.",
         ]
         # A DECISION that is undone is nothing to do or to decide.
-        assert (page.text_content("#open-says") or "").startswith("Nothing is open.")
+        assert (page.text_content("#open-says") or "").startswith("No outstanding warnings")
         # The report lists it last. Its line is a line of the visit.
         last = page.locator("#report .row", has_text="sam-skips-skydeck undoes it.")
         assert (last.text_content() or "").strip() == (
@@ -3110,7 +3110,7 @@ def test_the_page_sends_nothing_until_it_knows_who_is_deciding(
         page.locator("#decided", has_text=WRITTEN.format("lock-blue-line")).wait_for()
         assert decisions_in(path)[-1] == {**THE_TRAIN, "by": "sam"}
         # Sam stays chosen while the page draws the FILE as it is now.
-        page.locator("#open-says", has_text="Nothing is open.").wait_for()
+        page.locator("#open", has_text="The times shown are suggestions").wait_for()
         assert deciding.input_value() == "sam"
 
 
@@ -3151,7 +3151,7 @@ def test_a_person_adds_a_lock_on_the_page_and_takes_it_back(
         said.filter(has_text=WRITTEN.format("lock-blue-line")).wait_for()
         assert said.text_content() == WRITTEN.format("lock-blue-line")
         # The FILE has one record more, and the page draws the FILE as it is now.
-        page.locator("#open-says", has_text="Nothing is open.").wait_for()
+        page.locator("#open", has_text="The times shown are suggestions").wait_for()
         assert decisions_in(path) == [*before, THE_TRAIN]
         assert page.locator("#open .decide").count() == 0
         # The page still says "Editing": the person turned it on, and only the person turns it off.
@@ -3222,7 +3222,7 @@ def test_a_person_adds_a_lock_on_the_page_and_takes_it_back(
         take.click()
         assert box.is_hidden()
         said.filter(has_text=WRITTEN.format("undo-lock-blue-line")).wait_for()
-        page.locator("#open-says", has_text="1 thing is open.").wait_for()
+        page.locator("#open .decide button").wait_for()
         undoing = {
             "id": "undo-lock-blue-line",
             "undoes": "lock-blue-line",
@@ -3240,7 +3240,7 @@ def test_a_person_adds_a_lock_on_the_page_and_takes_it_back(
         # The step is open again, and can be decided again: with a new LOCK.
         page.locator("#open .decide button").click()
         said.filter(has_text=WRITTEN.format("lock-blue-line-2")).wait_for()
-        page.locator("#open-says", has_text="Nothing is open.").wait_for()
+        page.locator("#open", has_text="The times shown are suggestions").wait_for()
         assert decisions_in(path)[-1] == {**THE_TRAIN, "id": "lock-blue-line-2"}
         # Turning the page back to "Viewing" takes the buttons away, and what the page said.
         page.get_by_label("Viewing").check()
@@ -3355,7 +3355,7 @@ def test_a_decision_goes_with_the_view_and_the_state_that_the_page_draws(
         assert decisions_in(path)[-1] == THE_TRAIN
         # The agent leaves the FILE half written. The page draws the FILE as it was, and
         # offers nothing: each button says why.
-        page.locator("#open-says", has_text="Nothing is open.").wait_for()
+        page.locator("#open", has_text="The times shown are suggestions").wait_for()
         whole = path.read_bytes()
         put(path, whole[: len(whole) // 2])
         page.locator("#options-part.old").wait_for()
@@ -3432,7 +3432,7 @@ def test_the_keyboard_goes_to_the_option_when_its_button_leaves_the_page(
         page.locator("#open .decide button").focus()
         page.keyboard.press("Enter")
         said.filter(has_text=WRITTEN.format("lock-blue-line")).wait_for()
-        page.locator("#open-says", has_text="Nothing is open.").wait_for()
+        page.locator("#open", has_text="The times shown are suggestions").wait_for()
         back = page.get_by_role("button", name="Take it back: lock-blue-line")
         back.wait_for()
         page.wait_for_function("() => document.activeElement !== document.body")
@@ -3765,17 +3765,17 @@ def test_the_switch_and_the_buttons_work_with_the_keyboard_in_a_narrow_window(
         assert page.evaluate(on) == "editing"
         assert page.evaluate(ring) != "none"
         assert page.locator(".decide:visible").count() == 3
-        # The next stop says who is deciding, and an arrow chooses Alex.
+        # Type the first letter to choose Alex in the native list on either system.
         page.keyboard.press("Tab")
         assert page.evaluate("() => document.activeElement.id") == "deciding"
-        page.keyboard.press("ArrowDown")
+        page.keyboard.press("a")
         assert page.get_by_label("Deciding").input_value() == "alex"
         # Tab reaches the button of the step, and Enter presses it.
         # The name of the button says what it decides.
         tab_to(page, "Add this LOCK: Blue Line to O'Hare, Alex and Sam")
         page.keyboard.press("Enter")
         page.locator("#decided", has_text=WRITTEN.format("lock-blue-line")).wait_for()
-        page.locator("#open-says", has_text="Nothing is open.").wait_for()
+        page.locator("#open", has_text="The times shown are suggestions").wait_for()
         assert decisions_in(path) == [*before, THE_TRAIN]
         # Taking a LOCK back: Tab reaches its button, Enter opens the field, the reason is
         # typed, and the page is no wider than its window.
@@ -3827,7 +3827,7 @@ def test_a_page_without_its_style_sheet_sends_nothing_while_it_says_viewing(
         page.locator("#open .decide button").click()
         page.locator("#decided", has_text=WRITTEN.format("lock-blue-line")).wait_for()
         assert len(sent) == 1
-        page.locator("#open-says", has_text="Nothing is open.").wait_for()
+        page.locator("#open", has_text="The times shown are suggestions").wait_for()
         page.get_by_label("Viewing").check()
         assert page.locator(".decide").count() == 3
         assert page.locator(".decide:visible").count() == 0
@@ -3973,7 +3973,7 @@ def test_what_the_page_says_of_a_decision_takes_no_room_from_the_drawings(
             links, drawings, report = page.evaluate(rooms)
             page.locator("#open .decide button").click()
             page.locator("#decided", has_text=WRITTEN.format("lock-blue-line")).wait_for()
-            page.locator("#open-says", has_text="Nothing is open.").wait_for()
+            page.locator("#open", has_text="The times shown are suggestions").wait_for()
             after = page.evaluate(rooms)
             # The row of links is as tall as it was, and each pane has lost a line at most.
             assert after[0] == links, tall

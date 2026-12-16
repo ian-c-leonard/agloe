@@ -14,6 +14,11 @@ Rights left to each OPTION that needs one:
   Dinner at 9 pm on Saturday: 0 places on offer. The FILE says that there is no other right (late-sold-out).
   Dinner at 7 pm on Sunday: 0 places on offer. The FILE says that there is no other right (sunday-sold-out).
 
+Sources and dates covered
+  early-sold-out (unmarked, found 2027-05-08T10:30:00-05:00[America/Chicago]) — "the steakhouse's booking page: no table left at 7 pm"
+  late-sold-out (unmarked, found 2027-05-08T10:31:00-05:00[America/Chicago]) — "the steakhouse's booking page: no table left at 9 pm"
+  sunday-sold-out (unmarked, found 2027-05-08T10:32:00-05:00[America/Chicago]) — "the steakhouse's booking page: no table left on Sunday"
+
 FACTs that a FACT found out later outranks. This report reads the FILE without them (times in America/Chicago, each with its offset from UTC):
   early-tables, found out at 9:03 am (UTC-5) on Thursday 6 May 2027: an OFFER has 2 places for Dinner at 7 pm on Saturday that can still be bought, for 20.00 USD each. early-sold-out, found out at 10:30 am (UTC-5) on Saturday 8 May 2027, replaces it.
   late-tables, found out at 9:07 am (UTC-5) on Thursday 6 May 2027: an OFFER has 2 places for Dinner at 9 pm on Saturday that can still be bought, for 20.00 USD each. late-sold-out, found out at 10:31 am (UTC-5) on Saturday 8 May 2027, replaces it.

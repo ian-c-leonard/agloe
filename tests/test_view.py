@@ -1251,7 +1251,14 @@ def kind_of(report: dict[str, Any]) -> str:
     """How the page marks a report: the answer, or a warning where the plan has one."""
     if report["answer"] != "FEASIBLE":
         return str(report["answer"]).lower()
-    return "warning" if report["robust"] is False or "to_buy" in report else "feasible"
+    if not report["robust"] or any(report.get(k) for k in ("to_buy", "verify", "reconcile")):
+        return "warning"
+    if any(day["partial"] for day in report.get("day_coverage", [])):
+        return "warning"
+    for wanted in report.get("in_words", []):
+        if any(person["degree"] != 0 for person in wanted["holders"]):
+            return "warning"
+    return "feasible"
 
 
 def test_the_page_says_what_the_report_says() -> None:
@@ -1650,3 +1657,25 @@ def test_the_page_knows_every_event_it_is_sent() -> None:
     )
     assert done.returncode != 0
     assert "something else" in done.stderr
+
+
+def test_the_view_can_queue_the_requests_for_one_page() -> None:
+    """The browser can connect for the page's modules before the view accepts the first."""
+    view = View(STORY / "works.json", port=0)
+    thread = threading.Thread(target=view.serve, daemon=True)
+    readers: list[http.client.HTTPConnection] = []
+    try:
+        for name in PAGE:
+            reader = http.client.HTTPConnection("127.0.0.1", port_of(view), timeout=3)
+            readers.append(reader)
+            reader.request("GET", "/" if name == "index.html" else f"/{name}")
+        thread.start()
+        for name, reader in zip(PAGE, readers, strict=True):
+            response = reader.getresponse()
+            assert response.status == 200 and response.read() == (STATIC / name).read_bytes()
+    finally:
+        for reader in readers:
+            reader.close()
+        view.close()
+        if thread.is_alive():
+            thread.join(timeout=20)

@@ -64,7 +64,7 @@
     },
     "facts": {
       "type": "array",
-      "description": "The FACTs. Each one says when it was found out, `at`, and it can say where it came from, `source`. A new one goes after those already there. Two FACTs can be about the same thing, such as when one OPTION starts: then the one found out later outranks the other, and of two found out at one instant, the one that comes later in this list. The COMPILER reads the FILE as if a FACT that another outranks had never been stated, and its report names it. An OFFER and a BOOKING are each about themselves, and none outranks another.",
+      "description": "The FACTs. Each one says when it was found out, `at`, and it can say where it came from, `source`. A new one goes after those already there. Two FACTs can be about the same thing, such as when one OPTION starts: first compare evidence, then time found, then position in this list, latest first. The COMPILER reads the FILE as if a FACT that another outranks had never been stated, and its report names it. An OFFER and a BOOKING are each about themselves, and none outranks another.",
       "items": {
         "oneOf": [
           { "$ref": "#/$defs/fixed_start" },
@@ -149,7 +149,12 @@
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
+      "anyOf": [{"required": ["url"]}, {"required": ["person"]}, {"required": ["text"]}],
       "properties": {
+        "evidence": {
+          "description": "The author’s assessment. Confirmed observations outrank unmarked statements, then estimates, then assumptions.",
+          "enum": ["confirmed", "estimated", "assumed"]
+        },
         "url": {
           "description": "A web address, starting with http:// or https://. It holds no space and no control character. The pattern lists those characters one by one, as for a name.",
           "type": "string",

@@ -11,3 +11,6 @@ These FACTs, WANTs and DECISIONs rule out every plan by themselves. Take any one
 
 Ways left to deliver each WANT that somebody must have or likes:
   a bed: Friday night at the inn and Saturday night at the inn. The FILE says that these are all (every-bed).
+
+Sources and dates covered
+  eight-hours (America/Chicago) covers 2027-05-14 through 2027-05-15.
