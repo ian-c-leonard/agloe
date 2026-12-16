@@ -12,6 +12,8 @@ The home page is [agloe.ai](https://agloe.ai).
 
 [An airline moves a flight](docs/walkthrough/README.md). See what happens to the connection before writing a single FACT. The [agent workflow](skills/check-a-change/SKILL.md) covers the source, what to ask the traveler and how to apply the approved proposal. In [a weekend for four](docs/walkthrough/weekend/README.md), a five-minute walk delay puts lunch at risk and a new room price puts the group over budget.
 
+Keep identity documents and medical records outside the FILE. Agloe can track who carries a passport without its number. Use a short source label for private papers. Check text and links before sharing a FILE, proposal or report. See the [privacy principle](spec/foundation.md#a-the-file).
+
 ## Status
 
 Agloe is being built in public, and nothing is published to install yet. The first release, the COMPILER, is being built in steps. The FILE format can [change freely before 1.0](docs/PRINCIPLES.md#7-free-to-change-until-10).
@@ -79,7 +81,7 @@ See the [roadmap](docs/ROADMAP.md) for what each release contains.
 
 ## How it is built
 
-Ian Leonard designs Agloe and makes its product decisions. AI agents do much of the building: Claude Code writes the code, and Codex reviews each step and each release. The principles and decisions are public, so anyone can see why Agloe works the way it does.
+Ian Leonard designs Agloe and makes its product and architecture decisions. Codex is the lead agent for implementation and review. The principles and decisions are public, so anyone can see why Agloe works the way it does.
 
 ## The name
 

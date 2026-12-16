@@ -8,6 +8,7 @@ Record a fictional case identifier, workflow, software revision, reviewer, first
 | Actual answer and traveler-facing explanation | | |
 | Requirements preserved, grouped by traveler | | |
 | Requirements omitted, weakened or still unchecked | | |
+| Private details copied or planning needs lost when summarizing a source | | |
 | Claims lacking evidence, including COMPLETE sets | | |
 | Commitments, charges, refunds, deadlines and gaps | | |
 | Consequential errors and who bears the risk | | |

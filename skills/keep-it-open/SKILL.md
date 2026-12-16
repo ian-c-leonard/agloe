@@ -9,6 +9,8 @@ Use this method when the travelers value flexibility. Ask which arrangements the
 
 `agloe mcp` serves check, optimize, weigh, starters and schema as tools. The commands below show how to use the CLI.
 
+Keep identity documents and medical records outside the FILE. Preserve each planning need and its priority. Sam can require a step-free route without giving a diagnosis. Cite a private source with a short label. Leave out private links, booking codes, account numbers and credentials. Reports can repeat names, words and sources. Check the whole record before handing it over, including statements that no longer hold.
+
 ## The idea
 
 A LOCK can rule out plans. Waiting can also cost money, lose a place or keep a group from arranging the rest of the trip.

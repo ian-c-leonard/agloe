@@ -22,7 +22,11 @@ from pydantic import Field
 from agloe.file import the_schema
 
 INSTRUCTIONS = (
-    "Agloe checks a TRIP written as one JSON FILE. The tool schema gives the format, and "
+    "Agloe checks a TRIP written as one JSON FILE. "
+    "Keep identity documents and medical records outside the FILE. "
+    "Preserve the planning need and its priority. Cite private records by a short label. "
+    "Leave out booking codes, credentials and private links. Reports can repeat text and links. "
+    "The tool schema gives the format, and "
     "check says whether the TRIP is FEASIBLE, INFEASIBLE or UNDETERMINED, with the evidence: "
     "the plan, the records that conflict, or what is still to be found out. optimize says "
     "which plan ranks first by what each PERSON wants. When schedule_search is sampled, "

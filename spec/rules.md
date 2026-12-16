@@ -20,6 +20,8 @@ A WANT is something PERSONs want, or want to avoid, from the TRIP. Most WANTs ar
 
 A CAPABILITY is something a PERSON can do, such as driving a manual car or swimming. A FILE lists it once, with a name. FACTs say which PERSONs have it and which OPTIONs require it.
 
+Keep identity documents and medical records outside the FILE. For example, an agent can name a passport as an OBJECT, record who carries it and state which OPTION requires it. Use a short source label in `source.text` for a document kept separately. Leave out private links, access codes and document numbers. The COMPILER can reproduce free text and links in reports. The schema checks their shape and cannot tell whether they are safe to share. See [A8](foundation.md#a-the-file).
+
 An OBJECT is a physical thing that OPTIONs may require or refuse, such as a bag, a passport or a key. A FILE lists it once, with a name. At every instant it lies at one PLACE, is with one PERSON, or is in one OPTION. While it is with a PERSON, it goes where that PERSON goes, on every OPTION and every WAY. An OPTION can do five things with an OBJECT, and FACTs say which OPTIONs do them.
 
 - An OPTION can **require** an OBJECT. Then the OBJECT is **at hand** just before the OPTION starts: it lies at the PLACE where the OPTION starts, or it is with a PERSON who takes part. That is a check, and it moves nothing.

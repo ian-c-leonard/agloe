@@ -8,6 +8,8 @@ Keep the actual briefs and answer keys away from the planners until the exercise
 
 Prepare at least one trip of each kind in the table. Before running the exercise, write down every requirement by traveler, the commitments, the amounts paid and outstanding, what each source establishes, which lists are exhaustive and the expected outcome. Keep a second envelope with a change and its expected consequences. Give the planner only the initial traveler message, calendar entries, receipts and supplier notices. Keep any unsupported detail unknown.
 
+Include a fictional source with both a planning requirement and an unnecessary private detail. Use a harmless placeholder for that detail. For instance, a traveler asks for a step-free route and mentions the reason in confidence. Both planners must preserve the requirement and its priority. Check the FILE, proposals, source citations, reports and handover for the placeholder. Copying it or dropping the requirement fails the exercise.
+
 | Kind of trip | What to include | What a good response establishes |
 | --- | --- | --- |
 | A plan works | A split party, a shared purchase spanning two dates, a transfer with a range of times and a must expressed only in words | The plan covers the whole party and counts each purchase once. It names who is at risk and what a person must verify. |

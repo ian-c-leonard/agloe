@@ -45,6 +45,18 @@ def words(result: CallToolResult) -> str:
     return "".join(block.text for block in result.content if isinstance(block, TextContent))
 
 
+def test_agents_see_the_privacy_instruction_before_sending_a_trip() -> None:
+    async def instructions(client: Client) -> str | None:
+        return client.instructions
+
+    guidance = talk(server, instructions)
+    assert guidance is not None
+    warning = "Keep identity documents and medical records outside the FILE."
+    assert warning in (EXAMPLES.parent / "spec" / "foundation.md").read_text()
+    assert warning in guidance
+    assert warning in json.loads(the_schema())["description"]
+
+
 def test_the_tools_are_check_optimize_weigh_starters_and_schema() -> None:
     listed = talk(server, lambda client: client.list_tools())
     names = sorted(tool.name for tool in listed.tools)
