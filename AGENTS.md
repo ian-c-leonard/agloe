@@ -19,7 +19,7 @@ This file is for the AI agents and people who build Agloe. Read it before changi
 ## Roles
 
 - Ian Leonard owns the product. Product and architecture decisions are his. Present the options, the trade-offs and a recommendation, one decision at a time, and wait for his answer.
-- Claude Code builds, and merges its own pull requests once the checks pass. Codex reviews each release, and any decision Ian asks it to check.
+- Codex is the lead agent. It builds and reviews Agloe, checks each release and merges its pull requests after the required checks pass. Ian makes the product and architecture decisions.
 - Never file a GitHub issue or post an issue comment without Ian's approval of that specific text. The repository is public.
 
 ## How to work
