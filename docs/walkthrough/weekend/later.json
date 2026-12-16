@@ -1,0 +1,5 @@
+{
+  "facts": [
+    {"id": "lunch-later", "option": "lunch", "starts_at": "2027-05-15T12:05:00-05:00[America/Chicago]", "at": "2027-05-08T09:00:00-05:00[America/Chicago]", "source": {"text": "Hotel confirms lunch for four at 12:05 pm on May 15", "evidence": "confirmed"}}
+  ]
+}

@@ -23,4 +23,6 @@ agloe check "$work/trip.json"
 
 A proposal is a JSON object with one or more nonempty lists of new records. Each list has the name it has in the FILE. A proposal may introduce a PLACE, an OPTION there and its FACTs together. Every id, time and attribution follows the FILE format. A change to either input, even to whitespace, needs a fresh preview.
 
-Both commands take `--json`. A successful preview or write exits with 0, including when the TRIP needs attention. A refusal exits with 2. The JSON includes the proposal, the FILE revision, the digest to give to apply, both reports and whether anything was written. Keep these private. They can contain any detail in the FILE.
+Both commands take `--json`. A successful preview or write exits with 0, including when the TRIP needs attention. A refusal exits with 2. The `impact` section compares timing and known amounts and lists newly superseded FACTs. When no plan is shown, known payments remain visible and there is no total for purchases. Read both full reports before deciding. The JSON includes the proposal, the FILE revision, the digest to give to apply, both reports and whether anything was written. Keep these private. They can contain any detail in the FILE.
+
+For a longer exercise, [follow four travelers through a change of lunch time and a higher hotel price](weekend/README.md).

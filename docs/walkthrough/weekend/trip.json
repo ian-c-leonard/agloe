@@ -1,0 +1,87 @@
+{
+  "persons": [
+    {"id": "alex", "name": "Alex"},
+    {"id": "sam", "name": "Sam"},
+    {"id": "jo", "name": "Jo"},
+    {"id": "lee", "name": "Lee"}
+  ],
+  "places": [
+    {"id": "home", "name": "Home"},
+    {"id": "station", "name": "Station"},
+    {"id": "hotel", "name": "Hotel"},
+    {"id": "gallery", "name": "Gallery"},
+    {"id": "pier", "name": "Pier"}
+  ],
+  "budgets": [
+    {"id": "fund", "name": "Rail and accommodation", "persons": ["alex", "sam", "jo", "lee"], "currencies": ["USD"]}
+  ],
+  "options": [
+    {"id": "out", "name": "Friday train", "from": "home", "to": "station"},
+    {"id": "dinner", "name": "Welcome dinner", "place": "hotel"},
+    {"id": "friday", "name": "Friday night", "place": "hotel"},
+    {"id": "art", "name": "Gallery visit", "place": "gallery"},
+    {"id": "fishing", "name": "Fishing on the pier", "place": "pier"},
+    {"id": "lunch", "name": "Lunch together", "place": "hotel"},
+    {"id": "saturday", "name": "Saturday night", "place": "hotel"},
+    {"id": "breakfast", "name": "Sunday breakfast", "place": "hotel"},
+    {"id": "return", "name": "Train home", "from": "station", "to": "home"},
+    {"id": "call", "name": "Family call from home", "place": "home"}
+  ],
+  "ways": [
+    {"id": "to-station", "name": "Walk between the hotel and the station", "between": ["hotel", "station"]},
+    {"id": "to-pier", "name": "Walk between the hotel and the pier", "between": ["hotel", "pier"]},
+    {"id": "to-gallery", "name": "Walk between the hotel and the gallery", "between": ["hotel", "gallery"]}
+  ],
+  "wants": [
+    {"id": "access", "name": "Step-free access", "itinerary": {"words": "A step-free route throughout"}, "holders": [{"person": "sam", "degree": 10, "by": "sam", "at": "2027-05-05T12:00:00-05:00[America/Chicago]"}], "by": "sam", "at": "2027-05-05T12:00:00-05:00[America/Chicago]"}
+  ],
+  "facts": [
+    {"id": "to-station-length", "way": "to-station", "duration": "PT15M", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Hotel walking guide, both directions", "evidence": "confirmed"}},
+    {"id": "to-pier-length", "way": "to-pier", "contingent_duration": {"shortest": "PT15M", "longest": "PT25M"}, "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Hotel walking guide, both directions", "evidence": "confirmed"}},
+    {"id": "to-gallery-length", "way": "to-gallery", "duration": "PT10M", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Hotel walking guide, both directions", "evidence": "confirmed"}},
+    {"id": "out-time", "option": "out", "starts_at": "2027-05-14T16:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Rail timetable and receipt", "evidence": "confirmed"}},
+    {"id": "out-length", "option": "out", "duration": "PT2H", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Rail timetable and receipt", "evidence": "confirmed"}},
+    {"id": "out-admission", "option": "out", "needs_right": true, "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Rail timetable and receipt", "evidence": "confirmed"}},
+    {"id": "dinner-time", "option": "dinner", "starts_at": "2027-05-14T19:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "dinner-length", "option": "dinner", "duration": "PT1H", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "dinner-admission", "option": "dinner", "needs_right": false, "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "friday-time", "option": "friday", "starts_at": "2027-05-14T22:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "friday-length", "option": "friday", "duration": "PT9H", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "friday-admission", "option": "friday", "needs_right": true, "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Hotel quotation", "evidence": "confirmed"}},
+    {"id": "art-time", "option": "art", "starts_at": "2027-05-15T10:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "art-length", "option": "art", "duration": "PT1H40M", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "art-admission", "option": "art", "needs_right": false, "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "fishing-time", "option": "fishing", "starts_at": "2027-05-15T10:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "fishing-length", "option": "fishing", "duration": "PT1H40M", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "fishing-admission", "option": "fishing", "needs_right": false, "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "lunch-time", "option": "lunch", "starts_at": "2027-05-15T12:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "lunch-length", "option": "lunch", "duration": "PT1H", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "lunch-admission", "option": "lunch", "needs_right": false, "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "saturday-time", "option": "saturday", "starts_at": "2027-05-15T22:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "saturday-length", "option": "saturday", "duration": "PT9H", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "saturday-admission", "option": "saturday", "needs_right": true, "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Hotel quotation", "evidence": "confirmed"}},
+    {"id": "breakfast-time", "option": "breakfast", "starts_at": "2027-05-16T08:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "breakfast-length", "option": "breakfast", "duration": "PT1H", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "breakfast-admission", "option": "breakfast", "needs_right": false, "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "return-time", "option": "return", "starts_at": "2027-05-16T14:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Rail timetable and receipt", "evidence": "confirmed"}},
+    {"id": "return-length", "option": "return", "duration": "PT2H", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Rail timetable and receipt", "evidence": "confirmed"}},
+    {"id": "return-admission", "option": "return", "needs_right": true, "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Rail timetable and receipt", "evidence": "confirmed"}},
+    {"id": "call-time", "option": "call", "starts_at": "2027-05-16T17:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "call-length", "option": "call", "duration": "PT1H", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "call-admission", "option": "call", "needs_right": false, "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Alex’s weekend calendar and notes", "evidence": "confirmed"}},
+    {"id": "tickets", "booking": {"options": ["out", "return"], "covers": ["alex", "sam", "jo", "lee"], "paid": [{"amount": "160.00", "currency": "USD", "budget": "fund"}]}, "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Rail receipt for four people, both journeys", "evidence": "confirmed"}},
+    {"id": "rooms", "offer": {"options": ["friday", "saturday"], "places": 2, "holds": 2, "prices": [{"amount": "220.00", "currency": "USD"}]}, "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Hotel quotation for two nights per room, two guests per room", "evidence": "confirmed"}}
+  ],
+  "decisions": [
+    {"id": "lock-out", "lock": "out", "persons": ["alex", "sam", "jo", "lee"], "by": "alex", "at": "2027-05-07T09:00:00-05:00[America/Chicago]"},
+    {"id": "lock-dinner", "lock": "dinner", "persons": ["alex", "sam", "jo", "lee"], "by": "alex", "at": "2027-05-07T09:00:00-05:00[America/Chicago]"},
+    {"id": "lock-friday", "lock": "friday", "persons": ["alex", "sam", "jo", "lee"], "by": "alex", "at": "2027-05-07T09:00:00-05:00[America/Chicago]"},
+    {"id": "lock-art", "lock": "art", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-07T09:00:00-05:00[America/Chicago]"},
+    {"id": "lock-fishing", "lock": "fishing", "persons": ["jo", "lee"], "by": "alex", "at": "2027-05-07T09:00:00-05:00[America/Chicago]"},
+    {"id": "lock-lunch", "lock": "lunch", "persons": ["alex", "sam", "jo", "lee"], "by": "alex", "at": "2027-05-07T09:00:00-05:00[America/Chicago]"},
+    {"id": "lock-saturday", "lock": "saturday", "persons": ["alex", "sam", "jo", "lee"], "by": "alex", "at": "2027-05-07T09:00:00-05:00[America/Chicago]"},
+    {"id": "lock-breakfast", "lock": "breakfast", "persons": ["alex", "sam", "jo", "lee"], "by": "alex", "at": "2027-05-07T09:00:00-05:00[America/Chicago]"},
+    {"id": "lock-call", "lock": "call", "persons": ["alex", "sam", "jo", "lee"], "by": "alex", "at": "2027-05-07T09:00:00-05:00[America/Chicago]"},
+    {"id": "fund-cap", "budget": "fund", "spend_at_most": {"amount": "600.00", "currency": "USD"}, "by": "alex", "at": "2027-05-07T09:00:00-05:00[America/Chicago]"}
+  ]
+}

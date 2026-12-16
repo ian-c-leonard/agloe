@@ -10,7 +10,7 @@ Agloe grows in releases, each built on one that already works. Before 1.0, anyth
 
 0.1 is built in steps along one fictional trip to Chicago: one connection, a full day, a group, several days, musts and must-nots, OFFERs, BOOKINGs and BUDGETs, OBJECTs and CAPABILITIES, DEADLINEs and BETs, and the tools for an AI agent.
 
-0.1 is done when the COMPILER gives the right answer at every step of that trip, and an AI agent plans the trip with it. The agent gets a one-page description of the trip and of Agloe. It writes the FILE, reads the COMPILER's reports, and ends with a FEASIBLE TRIP, with no other help.
+0.1 is done when the COMPILER gives the right answer at every step of that trip, and an AI agent plans the trip with it. The agent gets a one-page description of the trip and of Agloe. It writes the FILE, reads the COMPILER's reports, and ends with a FEASIBLE TRIP, with no other help. A second planner must also pass the [independent trip exercise](acceptance/README.md) on unseen briefs. A correct result can be a specific question or evidence that no plan works. Reviewers check the travelers’ requirements, sources, commitments and money against the original briefs, including after a change and a handover.
 
 ## 0.2: the OPTIMIZER
 
@@ -18,7 +18,7 @@ Agloe grows in releases, each built on one that already works. Before 1.0, anyth
 - Comparing VARIANTs side by side, fairness reporting, and repair when the agreed ITINERARY stops working.
 - WANTs that measure an amount of the whole ITINERARY, in the PERSON's own amounts for what is fine and what is too much, starting with spending less: on the whole TRIP, or on what might SATISFY one WANT, such as the flight home. How many OPTIONs SATISFY a WANT, more or fewer, less time in them or more, such as less driving or more time at the onsen, when they start, later or earlier, and when they are over, earlier or later, take the same shape. Where the planners choose when an OPTION starts, or how long it takes, the plans set it at the amounts that PERSONs named and at amounts in between, and the PERSONs choose between them.
 - Starter WANTs for basic needs, such as a bed each night, which an agent adds to a FILE where they fit, and the OPTIMIZER counts.
-- Measures that an agent can plan by, each standing alone: in every report, the ways left and whether the FILE says that those are all, and what a place of an OFFER costs to take back; on demand, what a PIN rules out and what hangs on the ways. A first skill turns them into one method of planning, which an agent reads: keep every choice open, and lock only when a date or scarcity forces it.
+- Measures that an agent can plan by, each standing alone: in every report, the ways left and whether the FILE says that those are all, and what a place of an OFFER costs to take back; on demand, what a PIN rules out and what hangs on the ways. A first skill turns them into one method of planning, which an agent reads: keep useful alternatives open and settle choices when the travelers want certainty or when waiting has a cost.
 
 Later releases are planned once 0.2 works.
 

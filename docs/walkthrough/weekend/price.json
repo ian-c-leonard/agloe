@@ -1,0 +1,5 @@
+{
+  "facts": [
+    {"id": "revised-rooms", "offer": {"options": ["friday", "saturday"], "places": 2, "holds": 2, "prices": [{"amount": "230.00", "currency": "USD"}]}, "at": "2027-05-09T09:00:00-05:00[America/Chicago]", "replaces": ["rooms"], "source": {"text": "The hotel withdraws the old quote. Each room now costs $230 for both nights.", "evidence": "confirmed"}}
+  ]
+}

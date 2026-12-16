@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from agloe import compiler, report
+from agloe.answers import Answer, Report
 from agloe.file import File, FileError, json_document, load, parse, the_schema
 from agloe.view.write import Changed, put_into, with_records
 
@@ -40,6 +41,26 @@ def _proposed(text: str, proposal: object) -> tuple[File, File, bytes]:
     return original, changed, text.encode("utf-8")
 
 
+def _impact(file: File, result: Report) -> dict[str, object]:
+    """The amounts known even when no itinerary is shown. No plan gives no purchase total."""
+    known = report.money_totals(file, result)
+    if result.answer is not Answer.FEASIBLE:
+        known = [{k: row[k] for k in ("currency", "paid", "to_pay")} for row in known]
+    return {"answer": result.answer.value, "robust": result.robust, "known_money": known}
+
+
+def _summary(which: str, file: File, result: Report) -> list[str]:
+    if result.answer is not Answer.FEASIBLE:
+        timing = "no plan to price"
+    elif not result.itinerary:
+        timing = "no steps"
+    elif result.robust:
+        timing = "holds at the longest durations"
+    else:
+        timing = "timing at risk"
+    return [f"{which} — {timing}", *report.money_by_currency(file, result)]
+
+
 def review(path: Path, change: Path, expect: str | None, as_json: bool) -> str:
     """No write unless the caller supplies the digest of both inputs and both reports print."""
     was, more = _read(path), _read(change)
@@ -53,8 +74,15 @@ def review(path: Path, change: Path, expect: str | None, as_json: bool) -> str:
     except UnicodeError as problem:
         raise FileError([f"The FILE and proposal must be UTF-8. {problem}"]) from problem
     old, new = compiler.check(before), compiler.check(after)
+    already = {each.fact.id for each in before.outranked}
+    displaced = [each.fact.id for each in after.outranked if each.fact.id not in already]
     if as_json:
         shape = {
+            "impact": {
+                "before": _impact(before, old),
+                "after": _impact(after, new),
+                "superseded": displaced,
+            },
             "revision": revision,
             "expect": digest,
             "written": expect is not None,
@@ -67,6 +95,10 @@ def review(path: Path, change: Path, expect: str | None, as_json: bool) -> str:
         status = "Preview only. Nothing written." if expect is None else "Applied."
         lines = [
             f"{old.answer.value} → {new.answer.value}. {status}",
+            "",
+            *_summary("Before", before, old),
+            *_summary("After", after, new),
+            *(["FACTs set aside — " + ", ".join(displaced)] if displaced else []),
             "",
             "Records to append" if expect is None else "Records added",
             json.dumps(proposal, ensure_ascii=False, indent=2),
