@@ -121,6 +121,13 @@
       }
     ]
   },
+  "sources": [
+    {
+      "fact": "skydeck-tickets-by-email",
+      "at": "2027-05-06T14:00:00-05:00[America/Chicago]",
+      "text": "the seller's email to Alex"
+    }
+  ],
   "ways_left": {
     "wants": [],
     "travel": [

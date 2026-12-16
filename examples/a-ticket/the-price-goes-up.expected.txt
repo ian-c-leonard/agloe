@@ -44,5 +44,8 @@ Ways left to travel straight from one PLACE to another:
 Rights left to each OPTION that needs one:
   Skydeck visit: 2 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.
 
+Sources and dates covered
+  skydeck-tickets-by-email (unmarked, found 2027-05-06T14:00:00-05:00[America/Chicago]) — "the seller's email to Alex"
+
 FACTs that a FACT found out later outranks. This report reads the FILE without them (times in America/Chicago, each with its offset from UTC):
   skydeck-tickets, found out at 9:04 am (UTC-5) on Sunday 2 May 2027: an OFFER has 2 places for Skydeck visit that can still be bought, for 32.00 USD each. skydeck-tickets-by-email, found out at 2:00 pm (UTC-5) on Thursday 6 May 2027, replaces it.

@@ -38,7 +38,7 @@ A FILE changes only by adding records of three kinds: FACTs, WANTs and DECISIONs
 
 ### FACT
 
-A record about the world: an OPTION's time, a price, a travel time, an OPTION being UNAVAILABLE, a set of OPTIONs being COMPLETE. It states when it was found out, and it can say where it came from: a web address, a PERSON, or words. The FACTs that no later FACT outranks describe the world as currently understood. An earlier FACT about the same thing stays in the FILE.
+A record about the world: an OPTION's time, a price, a travel time, an OPTION being UNAVAILABLE, a set of OPTIONs being COMPLETE. It states when it was found out, and it can say where it came from: a web address, a PERSON, or words. The FACTs that no other FACT outranks describe the world as currently understood. An earlier FACT about the same thing stays in the FILE.
 
 *Uses:* FILE, → OPTION, → UNAVAILABLE, → COMPLETE.
 
@@ -50,7 +50,7 @@ Describes a FACT older than its stated or default freshness limit. A STALE FACT 
 
 ### DRIFT
 
-A FACT found out later about the same thing as an earlier one: the 15:55 sailing now leaves at 16:10. The later FACT outranks the earlier one, which stays in the FILE, and every report names it.
+A FACT found out later about the same thing as an earlier one: the 15:55 sailing now leaves at 16:10. At equal standing the later FACT outranks the earlier one. A confirmed time still outranks an estimate. The FILE keeps both and every report names the one set aside.
 
 *Uses:* FACT.
 

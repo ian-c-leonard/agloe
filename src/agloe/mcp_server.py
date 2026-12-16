@@ -25,12 +25,15 @@ INSTRUCTIONS = (
     "Agloe checks a TRIP written as one JSON FILE. The tool schema gives the format, and "
     "check says whether the TRIP is FEASIBLE, INFEASIBLE or UNDETERMINED, with the evidence: "
     "the plan, the records that conflict, or what is still to be found out. optimize says "
-    "which of the plans that work comes first, by what each PERSON wants and how they rank it. "
+    "which plan ranks first by what each PERSON wants. When schedule_search is sampled, "
+    "other start times may score higher. "
     "weigh says what each PIN would rule out and what hangs on each OPTION, WANT and route. "
     "starters gives the WANTs for basic needs that fit the TRIP, such as a bed each night, for "
     "the agent to add to the FILE where they fit. Agloe knows nothing about the world but what "
-    "the FILE says. Cite the source and retrieval time of each FACT. Leave guesses out of "
-    "the FILE. A newer estimate could outrank a confirmation. Claim a COMPLETE set only "
+    "the FILE says. Cite each source and retrieval time. "
+    "Mark source.evidence as confirmed, estimated or assumed when known. Leave guesses out of "
+    "the FILE. Explicit confirmations outrank estimates. Review unchecked requests, excluded "
+    "days and assumptions before acting. Claim a COMPLETE set only "
     "when a source establishes its scope and exhaustiveness. A shortlist is insufficient."
 )
 

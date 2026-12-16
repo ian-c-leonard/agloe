@@ -240,7 +240,8 @@ def test_a_way_nobody_timed_is_named_in_what_is_missing() -> None:
 def test_a_trip_with_nothing_to_do_says_so() -> None:
     file = trip([], [], [], [], [])
     assert report.as_text(file, compiler.check(file)) == (
-        "FEASIBLE: this trip works.\n\nNobody has to do anything.\n"
+        "FEASIBLE: this trip works.\n\nThe plan has no steps. "
+        "Check that the FILE covers the trip you want.\n"
     )
 
 

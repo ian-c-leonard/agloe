@@ -14,7 +14,7 @@
 // condition that the report states on another line. Which PERSON a LOCK names for an OPTION
 // is in the FILE, and the view sends it with each step.
 
-import { casesIn, listed, listsIn, ruledOut, someone, termsIn, toBuyIn } from "./named.js";
+import { casesIn, chosenIn, listed, startsToChooseIn, listsIn, ruledOut, someone, termsIn, toBuyIn } from "./named.js";
 import { clocksOf, dateName, fromTo, onItsClocks } from "./times.js";
 
 /**
@@ -133,13 +133,47 @@ export function open(trip, report = null, stated = null) {
   // cannot say what the report warns of.
   const warns = report.robust === false || toBuyIn(report).length > 0;
   if (warns !== warnings.length > 0 || warns !== stated.explains.length > 0) return none;
+  // A LOCK settles attendance. The times on the drawing can still be suggestions.
+  const starts = new Set(startsToChooseIn(report));
+  const lengths = new Set(chosenIn(report));
+  const timing = [];
   const choices = steps.flatMap((step) => {
-    const free = step.option === null ? [] : step.persons.filter((id) => !step.locked.includes(id));
-    // The LOCK that would decide it, as a page sends one: this OPTION, with those PERSONs.
-    return free.length ? [item(step.name, listed(free.map((id) => person.get(id))), { when: whenOf(step, trip.zone), of: [String(step.n)], decide: { lock: step.option, persons: free } })] : [];
+    if (step.option === null) return [];
+    const free = step.persons.filter((id) => !step.locked.includes(id));
+    const start = starts.has(step.option);
+    const length = lengths.has(step.option);
+    const choose = start && length ? "Choose a start and duration." : start ? "Choose a start." : length ? "Choose a duration." : "";
+    const at = { when: whenOf(step, trip.zone), of: [String(step.n)] };
+    if (!free.length) {
+      if (choose) timing.push(item(step.name, choose, at));
+      return [];
+    }
+    const more = choose ? [{ says: choose, of: at.of, inset: true }] : [];
+    return [item(step.name, listed(free.map((id) => person.get(id))), { ...at, more, decide: { lock: step.option, persons: free } })];
   });
-  const groups = [...(warnings.length ? [group("warnings", stated.explains.join("\n"), warnings)] : []), ...(choices.length ? [group("choices", "No LOCK names these PERSONs for these OPTIONs of the plan:", choices)] : []), ...due];
-  const count = warnings.length + choices.length;
-  const says = count ? `${count === 1 ? "1 thing is" : `${count} things are`} open.${clocks}` : "Nothing is open. The report gives no warnings, and a LOCK names each PERSON for every OPTION they take part in.";
-  return { says, count, clash: false, asked: warnings.length > 0, groups };
+  const check = (id, name, says) => item(name, says, { records: [id], mark: "asked" });
+  const review = [];
+  for (const want of report.in_words ?? []) {
+    const names = want.holders.filter((holder) => holder.degree !== 0).map((holder) => person.get(holder.person));
+    if (names.length) review.push(check(want.want, listed(names), `Unchecked request — ${want.words}`));
+  }
+  for (const row of report.day_coverage ?? []) {
+    if (row.partial.length) review.push(check(row.want, row.want, `Partial stretches excluded on ${listed(row.partial)} (${row.zone}).`));
+  }
+  for (const id of report.verify ?? []) {
+    const source = report.sources.find((row) => row.fact === id);
+    review.push(check(id, id, `Verify this ${source.evidence} FACT — ${source.text ?? source.url ?? person.get(source.person)}`));
+  }
+  for (const id of report.reconcile ?? []) review.push(check(id, id, "Check this commitment before relying on its replacement."));
+  const groups = [
+    ...(warnings.length ? [group("warnings", stated.explains.join("\n"), warnings)] : []),
+    ...(review.length ? [group("review", "Check with the travelers or the source", review)] : []),
+    ...(timing.length ? [group("timing", "The times shown are suggestions", timing)] : []),
+    ...(choices.length ? [group("choices", "No LOCK names these PERSONs for these OPTIONs of the plan:", choices)] : []),
+    ...due,
+  ];
+  const count = warnings.length + review.length + timing.length + choices.length;
+  const summary = count ? `${count === 1 ? "1 thing is" : `${count} things are`} open.${clocks}` : "No outstanding warnings or choices for the steps shown.";
+  const says = steps.length ? summary : "The plan has no steps. Check that the FILE covers the trip you want." + (count ? ` ${summary}` : "");
+  return { says, count, clash: false, asked: warnings.length + review.length > 0, groups };
 }

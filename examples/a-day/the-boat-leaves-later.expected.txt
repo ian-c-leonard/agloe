@@ -57,5 +57,8 @@ Rights left to each OPTION that needs one:
   Museum visit: 0 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.
   Architecture boat tour: 0 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.
 
+Sources and dates covered
+  boat-time-later (unmarked, found 2027-05-10T09:30:00-05:00[America/Chicago]) — "the tour company's timetable", "https://example.com/architecture-boat-tours"
+
 FACTs that a FACT found out later outranks. This report reads the FILE without them (times in America/Chicago, each with its offset from UTC):
   boat-time, found out at 9:12 am (UTC-5) on Thursday 6 May 2027: Architecture boat tour starts at 2:00 pm (UTC-5) on Friday 14 May 2027. boat-time-later, found out at 9:30 am (UTC-5) on Monday 10 May 2027, outranks it.

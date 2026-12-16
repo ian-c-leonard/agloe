@@ -12,7 +12,7 @@ A FILE is a dated record ([0018](0018-a-later-statement-outranks-an-earlier-one.
 
 ## Options considered
 
-1. **Every FACT says when it was found out, and can say where from.** Of two FACTs about the same thing, the one found out later outranks the other, which stays in the FILE.
+1. **Every FACT says when it was found out, and can say where from.** The source can say how well established a FACT is. The FILE keeps conflicting statements.
 2. **Only a FACT that changes an earlier one is dated.** Then "later" means a time for some FACTs and a place in the list for others.
 3. **Edit a FACT in place.** The FILE loses what it said before, and a report cannot say what changed.
 
@@ -24,8 +24,9 @@ Option 1.
 
 - **When it was found out.** Each FACT has `at`, the time at which it was found out, in the shape of any time in the FILE. An agent writes the time at which the FACT was read or heard, not the time at which the agent writes it down.
 - **Where from.** A FACT can have `source`: a web address (`url`), a PERSON of the FILE (`person`), or words (`text`), such as "the timetable at the pier". A source can give more than one of these. A FACT without one says nothing of where it came from.
-- **A FACT found out later outranks an earlier one about the same thing.** Two FACTs are about the same thing where both state one thing of the same records: when one OPTION starts, how long one WAY takes, how much one OPTION SATISFIES one WANT, whether one PERSON has one CAPABILITY, which OPTIONs one COMPLETE set holds, the time now. `spec/rules.md` lists each. Of two such FACTs, the later is the one found out at the later time, and of two found out at one instant, the one that comes later in the FILE. A FILE is read as if a FACT that a later one outranks had never been stated, just as a DECISION that is undone. It stays in the FILE, and the format still checks it.
-- **A report names each FACT that a later one outranks**, with the FACT that outranks it, after everything else. Nothing is settled silently.
+- **Evidence is explicit.** Give a source `evidence` of `confirmed`, `estimated` or `assumed` where known. A source still needs a web address, PERSON or words. Of statements about the same thing that nobody explicitly replaces, prefer a confirmation to an unmarked statement, that to an estimate and that to an assumption. This keeps a guess from silently displacing an established time. The report shows sources and flags dependencies to verify. A label expresses the author’s assessment. The COMPILER does no outside lookup.
+- **At equal standing the later FACT holds.** Two FACTs are about the same thing where both state one thing of the same records: when one OPTION starts, how long one WAY takes, how much one OPTION SATISFIES one WANT, whether one PERSON has one CAPABILITY, which OPTIONs one COMPLETE set holds, the time now. `spec/rules.md` lists each. Of two such FACTs, the later is the one found out at the later time, and of two found out at one instant, the one that comes later in the FILE. A FILE is read as if a FACT that another outranks had never been stated, just as a DECISION that is undone. It stays in the FILE, and the format still checks it.
+- **A report names each FACT that another outranks**, with the FACT that outranks it, after everything else. Nothing is settled silently.
 - **When a FACT was found out never chooses the time zone of a report.** That zone is about the TRIP.
 
 An OFFER and a BOOKING are about themselves: two OFFERs for one OPTION are two OFFERs, and neither outranks the other.

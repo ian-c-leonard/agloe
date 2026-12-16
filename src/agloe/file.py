@@ -1672,6 +1672,7 @@ class Found:
     url: str | None = None
     person: str | None = None
     text: str | None = None
+    evidence: str | None = None
 
 
 @dataclass(frozen=True)
@@ -2295,6 +2296,27 @@ class File:
             days = _days_of(self, each)
             found = range(days.first, days.first + days.count)
         return found
+
+    def partial_days(self, each: EachDay) -> list[int]:
+        """Dates whose stretch the TRIP cuts short. Only a boundary can cut a stretch."""
+        opens, closes = self.trip_opens(), self.trip_closes()
+        if opens is None or closes is None or opens >= closes:
+            return []
+        nearby: set[int] = set()
+        for moment in (opens, closes):
+            try:
+                day = day_of(moment, each.zone)
+            except Unwritable:
+                day = day_of(moment, "UTC")
+            nearby.update(range(day - 2, day + 2))
+        return [
+            day
+            for day in sorted(nearby)
+            if (each.first is None or day >= each.first)
+            and (each.last is None or day <= each.last)
+            and (span := _stretch_or_none(each, day)) is not None
+            and (span[0] < opens < span[1] or span[0] < closes < span[1])
+        ]
 
     @cached_property
     def _days_from_below(self) -> dict[EachDay, range]:
@@ -4938,7 +4960,7 @@ def load(document: object) -> File:
     # instant, the one later in the FILE. The FILE is read as if a FACT that another outranks
     # had never been stated. It is checked like any FACT, and its times choose no zone.
     found: list[Found] = []
-    standing: dict[tuple[object, ...], tuple[tuple[int, int], str]] = {}  # by what it is about
+    standing: dict[tuple[object, ...], tuple[tuple[int, int, int], str]] = {}  # by what it is about
     alike: dict[tuple[object, ...], list[str]] = {}  # the FACTs about each thing
     # A FACT can name the FACTs that it replaces, whatever they are about: the lodge's email
     # restates the offer on its page. It outranks each of them, and the FILE is read as if they
@@ -4983,7 +5005,12 @@ def load(document: object) -> File:
         if moment is not None:
             found.append(
                 Found(
-                    fact["id"], moment, source.get("url"), source.get("person"), source.get("text")
+                    fact["id"],
+                    moment,
+                    source.get("url"),
+                    source.get("person"),
+                    source.get("text"),
+                    source.get("evidence"),
                 )
             )
         about = _about(fact, quietly)
@@ -4992,8 +5019,10 @@ def load(document: object) -> File:
         alike.setdefault(about, []).append(fact["id"])
         if fact["id"] in facts_replaced:
             continue
-        if about not in standing or standing[about][0] < (moment or 0, index):
-            standing[about] = ((moment or 0, index), fact["id"])
+        strength = {"assumed": 0, "estimated": 1, "confirmed": 3}.get(source.get("evidence", ""), 2)
+        priority = (strength, moment or 0, index)
+        if about not in standing or standing[about][0] < priority:
+            standing[about] = (priority, fact["id"])
     # A FACT replaces only FACTs found out no later than it.
     found_at = {each.fact: each.at for each in found}
     for index, fact in enumerate(raw["facts"]):

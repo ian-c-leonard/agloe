@@ -57,6 +57,13 @@ Rights left to each OPTION that needs one:
   Museum visit: 0 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.
   River history tour: 0 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.
 
+Sources and dates covered
+  history-time (unmarked, found 2027-05-11T10:00:00-05:00[America/Chicago]) — "the tour company's email to Alex", "https://example.com/architecture-boat-tours"
+  history-length (unmarked, found 2027-05-11T10:00:00-05:00[America/Chicago]) — "the tour company's email to Alex", "https://example.com/architecture-boat-tours"
+  history-boarding (unmarked, found 2027-05-11T10:00:00-05:00[America/Chicago]) — "the tour company's email to Alex", "https://example.com/architecture-boat-tours"
+  history-needs-a-ticket (unmarked, found 2027-05-11T10:00:00-05:00[America/Chicago]) — "the tour company's email to Alex", "https://example.com/architecture-boat-tours"
+  history-ticket (unmarked, found 2027-05-11T10:00:00-05:00[America/Chicago]) — "the tour company's email to Alex", "https://example.com/architecture-boat-tours"
+
 PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another replaces. This report reads the FILE without them, and without what names them (times in America/Chicago, each with its offset from UTC):
   boat-tour, the OPTION Architecture boat tour: history-tour, River history tour, replaces it.
     boat-time, found out at 9:12 am (UTC-5) on Thursday 6 May 2027: Architecture boat tour starts at 3:00 pm (UTC-5) on Friday 14 May 2027.

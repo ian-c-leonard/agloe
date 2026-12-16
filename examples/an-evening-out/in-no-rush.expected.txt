@@ -1,6 +1,6 @@
 FEASIBLE: this trip works by everything that can be checked.
 
-Nobody has to do anything.
+The plan has no steps. Check that the FILE covers the trip you want.
 
 WANTs in words only, which nothing checks. Whoever holds one judges a plan by it:
   no-rush: no rushing from one thing to the next is a must for Sam, in words only: "I don't want to rush from one thing to the next."

@@ -177,7 +177,7 @@ const undoneFrom = (texts) => {
 };
 
 /** The line above the FACTs that a FACT found out later outranks. */
-const OUTRANKED = /^FACTs that a FACT found out later outranks\. This report reads the FILE without them \((?:times in .+, each with its offset from UTC|each time with its time zone and its offset from UTC)\):$/;
+const OUTRANKED = /^FACTs (?:that a FACT found out later|another) outranks\. This report reads the FILE without them \((?:times in .+, each with its offset from UTC|each time with its time zone and its offset from UTC)\):$/;
 
 /** The line above the WANTs in words only, right after what the report says of the answer. */
 const IN_WORDS = "WANTs in words only, which nothing checks. Whoever holds one judges a plan by it:";
@@ -217,7 +217,7 @@ const listFrom = (texts, end, heading) => {
  * DECISIONs that are undone, in that order, each where the report has it. Where it has none of
  * them, how many lines there are.
  */
-const apartFrom = (texts) => [OUTRANKED, RESTATED, REPLACED, REPLACED_RECORDS, TRIP_NOT_KNOWN, UNTIMED].reduce((end, heading) => listFrom(texts, end, heading), undoneFrom(texts));
+const apartFrom = (texts) => [OUTRANKED, RESTATED, REPLACED, REPLACED_RECORDS, TRIP_NOT_KNOWN, UNTIMED, /^Sources and dates covered$/].reduce((end, heading) => listFrom(texts, end, heading), undoneFrom(texts));
 
 /**
  * How the heading over each list of the ways left reads, in the order in which a report gives
