@@ -52,7 +52,7 @@ Option 1, with the same `replaces` as a WANT, for FACTs, for DECISIONs and for e
 }
 ```
 
-- **A PERSON, PLACE, OPTION, WAY, BUDGET, CAPABILITY or OBJECT** names records of its own kind that it replaces, because the thing itself changed. Nothing carries over: the FILE is read as if the old one had never been stated, nor any record that names it, or names a record read without it. The FACTs about the old tour, its LOCK and an OPTION at the old pier are read without it, and the report lists each under the record replaced. The other way, carrying each record over to the new one, would say on the travelers' behalf that the old tour's time, ticket and LOCK hold for the new tour. A record that names one read without only among those it replaces is read as if it did not name it.
+- **A PERSON, PLACE, OPTION, WAY, BUDGET, CAPABILITY or OBJECT** names records of its own kind that it replaces, because the thing itself changed. Nothing transfers to the new record. The old record and those that depend on it are set aside, except that a BOOKING, LOCK, split or cap still in force keeps the records it needs. An OPTION kept this way is UNAVAILABLE. A replaced tour leaves its ticket charged and its LOCK unresolved until the seller and traveler settle them separately. A replacement BOOKING accounts for any payment that still stands. The report names what remains to reconcile. The other way, carrying each record over to the new one, would say on the travelers' behalf that the old tour's time, ticket and LOCK hold for the new tour. A record that names one read without only among those it replaces is read as if it did not name it.
 
 ```json
 {"id": "history-tour", "name": "River history tour", "place": "dock", "replaces": ["boat-tour"]}

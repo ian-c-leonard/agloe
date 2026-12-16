@@ -205,6 +205,10 @@ def as_json(
     if report.variants:
         # The report on each VARIANT, in the order asked, after everything about the TRIP.
         out["variants"] = [_variant_as_json(file, each) for each in report.variants]
+    if file.reconcile:
+        out["reconcile"] = list(file.reconcile)
+        out["unavailable"] = sorted(file.unavailable)
+        out["commitments"] = money_totals(file, report)
     if file.replaced_records:
         # The PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another
         # replaces, in the order of the FILE's lists, each with the records read without it.
@@ -2190,6 +2194,8 @@ def _replaced_records_in_words(file: File, clock: Clock) -> list[str]:
         "PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another replaces."
         " This report reads the FILE without them, and without what names them"
     )
+    if file.reconcile:
+        heading = "Replacements with obligations still in force"
     lines = ["", f"{heading}{_own_times(clock)}:"]
     own = replace(clock, offsets=True)
     kinds = {
@@ -2231,6 +2237,18 @@ def _replaced_records_in_words(file: File, clock: Clock) -> list[str]:
             replacers = f"{', '.join(replacing[:-1])}, and {replacing[-1]}, replace it"
         lines.append(f"  {each.record}, the {kind} {name}: {replacers}.")
         lines += [f"    {said(record)}" for record in each.records]
+    if file.reconcile:
+        for option in sorted(file.unavailable):
+            lines.append(f"  {option} is UNAVAILABLE. Nothing transfers to its replacement.")
+        lines.append("  Reconcile these records. Payments and DECISIONs still count.")
+        bookings = {f.id: f for f in file.facts if isinstance(f, Booking)}
+        for record in file.reconcile:
+            lines.append(f"    {said(record)}")
+            if record in bookings and bookings[record].paid:
+                paid = _payments(
+                    file, own, bookings[record], _names(file.persons), _names(file.budgets)
+                )
+                lines.append(f"      Payments for {record}: {paid}.")
     return lines
 
 
@@ -4309,6 +4327,10 @@ def _record(file: File, clock: Clock, record: str) -> str:
         *file.decisions,
         *(each.decision for each in file.undone),
     )
+    for undone in file.undone:
+        if undone.by.id == record and not undone.by.replaces:
+            why = f" because {undone.by.why}" if undone.by.why else ""
+            return f"undoes {undone.decision.id}{why}"
     found = next(each for each in records if each.id == record)
     clock = clock.of(record)
     if isinstance(found, Want):

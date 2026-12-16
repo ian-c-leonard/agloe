@@ -1911,8 +1911,9 @@ class File:
     # The VARIANTs asked about with the FILE, in the order asked, as ``asking`` gives them. The
     # FILE holds none: they come with the question, and a PIN asks nothing of the TRIP.
     variants: tuple[Variant, ...] = ()
-    # The OPTIONs supposed UNAVAILABLE, as ``supposing_unavailable`` gives them: in no
-    # ITINERARY. The FILE holds none. They come with a question, as a VARIANT does.
+    # Obligations still in force after their OPTION or another record was replaced.
+    reconcile: tuple[str, ...] = ()
+    # A replaced OPTION kept for an obligation, or one supposed UNAVAILABLE.
     unavailable: frozenset[str] = frozenset()
     # The DECISIONs to go ahead without a PERSON's input that hold, in the FILE's order, kept
     # apart as the rankings are.
@@ -3539,6 +3540,11 @@ def _amounts_in(found: object, currency: str) -> list[str]:
 
 def parse(text: str) -> File:
     """Read a FILE from its text. Raises FileError as ``read`` does for the same text."""
+    return load(json_document(text))
+
+
+def json_document(text: str) -> object:
+    """Read a FILE or a proposal with the same checks on keys, depth and exact numbers."""
 
     def no_constants(name: str) -> object:
         raise ValueError(f"{name} is not a JSON value")
@@ -3560,7 +3566,7 @@ def parse(text: str) -> File:
     document = _stated_once(written, "", repeats)
     if repeats:
         raise FileError(repeats)
-    return load(document)
+    return document
 
 
 def asking(file: File, texts: Sequence[str]) -> File:
@@ -5949,6 +5955,25 @@ def _read_without(
             if found - back.get(record["id"], set()):
                 back[record["id"]] = back.get(record["id"], set()) | found
                 grew = True
+    # A replacement says nothing about consent or money. Keep each effective
+    # obligation, and follow its references back to the records it needs. Other
+    # records naming a retained OPTION (such as an OFFER) still fall away.
+    obligations = {
+        each.id
+        for each in (*whole.facts, *whole.decisions)
+        if isinstance(each, Booking | Lock | FirstOf | Cap | PersonCap | Split)
+    }
+    affected = obligations.intersection(back)
+    reconcile = tuple(record["id"] for _, record in order if record["id"] in affected)
+    retain: set[str] = set()
+    pending = list(reconcile)
+    while pending:
+        current = pending.pop()
+        if current in retain:
+            continue
+        retain.add(current)
+        pending.extend(names[current].intersection(back))
+    retired = frozenset(option.id for option in whole.options if option.id in retain)
     place = {record["id"]: number for number, (_, record) in enumerate(order)}
     kept: dict[str, object] = {}
     for kind in lists:
@@ -5956,7 +5981,7 @@ def _read_without(
             continue
         records: list[Mapping[str, Any]] = []
         for record in document[kind]:
-            if record["id"] in back:
+            if record["id"] in back and record["id"] not in retain:
                 continue
             said = dict(record)
             if "replaces" in said:
@@ -5978,6 +6003,7 @@ def _read_without(
                 each["id"]
                 for _, each in order
                 if each["id"] not in replaced_by
+                and each["id"] not in retain
                 and each["id"] in back
                 and min(back[each["id"]], key=place.__getitem__) == record["id"]
             ),
@@ -5985,7 +6011,14 @@ def _read_without(
         for kind, record in order
         if record["id"] in replaced_by
     ]
-    return replace(read, ids=whole.ids, replaced_records=tuple(replaced), as_written=whole)
+    return replace(
+        read,
+        ids=whole.ids,
+        replaced_records=tuple(replaced),
+        as_written=whole,
+        unavailable=retired,
+        reconcile=reconcile,
+    )
 
 
 def _ids_named(

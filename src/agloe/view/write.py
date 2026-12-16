@@ -185,7 +185,25 @@ def _to_add(text: str, record: str) -> tuple[int, str]:
     line of its own, set in one step further than the line of the list. A FILE that is all on
     one line stays on one line. The FILE's own line ending is used.
     """
-    opens, closes = _the_list(text)
+    return _in_list(text, record, *_the_list(text))
+
+
+def with_records(text: str, kind: str, records: list[object]) -> str:
+    """Append records to a validated FILE, preserving its text and number spellings."""
+    encoded = [json.dumps(record, ensure_ascii=False) for record in records]
+    if kind not in _document(text):
+        # Optional lists such as BUDGETs need not be there yet.
+        end = len(text.rstrip(_BLANK)) - 1
+        at = len(text[:end].rstrip(_BLANK))
+        field = f', "{kind}": [{", ".join(encoded)}]'
+        return text[:at] + field + text[at:]
+    for record in encoded:
+        at, more = _in_list(text, record, *_the_list(text, kind))
+        text = text[:at] + more + text[at:]
+    return text
+
+
+def _in_list(text: str, record: str, opens: int, closes: int) -> tuple[int, str]:
     # A line break after the last brace ends the FILE, and no line of it.
     inside = text.rstrip(_BLANK)
     line = next((ending for ending in ("\r\n", "\n", "\r") if ending in inside), "")
@@ -208,10 +226,10 @@ def _to_add(text: str, record: str) -> tuple[int, str]:
     return closes, f"{line}{inset}{step}{record}{line}{inset}"
 
 
-def _the_list(text: str) -> tuple[int, int]:
-    """Where the list of DECISIONs opens and where it closes, in the text of a FILE.
+def _the_list(text: str, kind: str = "decisions") -> tuple[int, int]:
+    """Where a given list opens and where it closes, in the text of a FILE.
 
-    The reader has taken the text: it is one JSON object that names ``decisions`` once, and
+    The reader has taken the text: it is one JSON object that names this field once, and
     the value is a list. A name or a text can hold a bracket, a comma or the word itself, so
     the text is walked part by part, and never searched.
     """
@@ -222,7 +240,7 @@ def _the_list(text: str) -> tuple[int, int]:
         name: object = json.loads(text[at:end])
         at = _past_blanks(text, _past_blanks(text, end) + 1)  # past the colon
         end = _past_a_value(text, at)
-        if name == "decisions":
+        if name == kind:
             return at, end - 1
         at = _past_blanks(text, end) + 1  # past the comma
 
@@ -308,7 +326,14 @@ def put_into(path: Path, was: bytes, after: bytes) -> None:
             raise Changed from None
         raise
     try:
-        if not stat.S_ISREG(os.fstat(opened).st_mode) or _held_by(opened) != was:
+        if not stat.S_ISREG(os.fstat(opened).st_mode):
+            raise Changed
+        if os.name == "posix":
+            # Serialize the view and apply from the final revision check through rollback.
+            import fcntl
+
+            fcntl.flock(opened, fcntl.LOCK_EX)
+        if _held_by(opened) != was:
             raise Changed
         try:
             _write(opened, len(was), end)

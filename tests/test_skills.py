@@ -45,7 +45,7 @@ def keys_of_reports() -> set[str]:
 
 
 def test_there_is_a_skill() -> None:
-    assert [path.parent.name for path in SKILLS] == ["keep-it-open"]
+    assert [path.parent.name for path in SKILLS] == ["check-a-change", "keep-it-open"]
 
 
 @pytest.mark.parametrize("path", SKILLS, ids=lambda path: path.parent.name)
