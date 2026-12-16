@@ -5,13 +5,14 @@ it, the price is for the place, and a BUDGET that lists one of them pays for it.
 says who shares a place with whom, or who shares none with whom.
 """
 
+import json
 from collections.abc import Sequence
 from decimal import Decimal
 from itertools import combinations, product
 
 import pytest
 
-from agloe import answers, compiler
+from agloe import answers, compiler, reference, report
 from agloe.answers import Answer, Report
 from agloe.file import File, FileError, Money, Offer, load
 from agloe.reference import (
@@ -23,6 +24,7 @@ from agloe.reference import (
     worst_case,
 )
 from tests.stories import (
+    EXAMPLES,
     FOUND,
     Document,
     booking,
@@ -525,3 +527,32 @@ def test_the_reference_checker_finds_a_way_to_share_as_the_wants_ask_whenever_on
                 assert len({seat[person] for person in pair}) == 1
             for pair in apart:
                 assert len({seat[person] for person in pair}) == 2
+
+
+def test_an_extra_right_cannot_force_jo_over_her_share_of_the_room() -> None:
+    story = EXAMPLES / "rooms-to-share" / "a-third-of-the-room.json"
+    doc = json.loads(story.read_bytes())
+    doc["facts"] = [fact for fact in doc["facts"] if fact["id"] != "no-other-room"]
+    file = load(doc)
+    assert checked(file).answer is Answer.FEASIBLE
+    for count in range(4):
+        for additional in combinations(("alex", "sam", "jo"), count):
+            extras = [reference.Unknown("another right", "night", person=p) for p in additional]
+            world = with_these_at_best(file, extras)
+            assert reference.any_works(file, world), additional
+            assert compiler.works(file, world), additional
+
+    doc["facts"].extend(
+        [
+            booking("night", "alex", id="other", paid="10.00 USD", budget="trip-money"),
+            every_right("night", "rooms"),
+        ]
+    )
+    booked = load(doc)
+    found = checked(booked)
+    assert found.answer is Answer.FEASIBLE
+    assert [(right.person, right.by) for right in found.rights] == [
+        (person, "rooms") for person in ("alex", "sam", "jo")
+    ]
+    text = report.as_text(booked, found)
+    assert "10.00 USD" in text and "200.00 USD" in text

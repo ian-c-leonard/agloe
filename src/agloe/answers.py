@@ -1391,18 +1391,11 @@ def _relied_on(file: File, itinerary: Itinerary, fact: Fact, used: Set[str]) -> 
     ``used`` holds those. In a FILE with a cap it relies on every BOOKING: each says what it
     charged, and that is how each cap is known to hold. It relies on no FACT that the rights
     to an OPTION are COMPLETE. ``used`` also holds the FACTs about CAPABILITIES and about
-    OBJECTs that it relies on. It relies on the time now where it takes a place of an OFFER
-    that states when it expires: the place can be bought only before that time. So it does
-    where the expiry moves with the plan and the plan has the OPTION it counts from: the
-    time now is why that OPTION starts late enough.
+    OBJECTs that it relies on. A purchase has to be possible by first use.
+    Where a place must still be bought, the plan relies on the stated time now.
     """
     if isinstance(fact, Now):
-        options = {step.option for step in itinerary}
-        return any(offer.id in used for offer in file.dated_offers()) or any(
-            offer.id in used and moves[0] in options
-            for offer in file.moving_offers
-            if (moves := offer.expires_moves) is not None
-        )
+        return any(offer.id in used for offer in file.purchase_times)
     if isinstance(fact, KnownFrom):
         # It asks nothing of a plan: it says when something else can be known.
         return False
@@ -1480,7 +1473,7 @@ def _covers(file: File, world: World, itinerary: Itinerary) -> tuple[Cover, ...]
         needed = step.option in world.needs_right
         for person in sorted(step.persons, key=order.__getitem__) if needed else ():
             booked = file.booking(step.option, person)
-            if booked is not None:
+            if booked is not None and (step.option, person) not in paying:
                 covers.append(Cover(step.option, person, booked.id, False))
             elif (step.option, person) in paying:
                 offer, paid, place = paying[step.option, person]

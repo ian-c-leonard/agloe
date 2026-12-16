@@ -25,7 +25,7 @@ Kai visits the Ghibli Museum on 12 April. Tickets for April go on sale at 10:00 
 
 Option 1. The Ghibli OFFER states `"opens": "2027-03-10T10:00:00+09:00[Asia/Tokyo]"`. An OFFER that states both times goes on sale before it expires.
 
-- **It changes no answer.** A place that goes on sale later can be bought later, so a plan counts on it as it counts on a place of any OFFER: with the WARNING that the place is not bought yet. Where the FILE states no time now, or one before the OFFER goes on sale, the WARNING says from which time the place can be bought, as it says before which time.
+- **Purchase by first use.** The right must be obtainable by the start of the first OPTION that uses it. Buying at that instant is possible if the sale is open and has not expired. Use the time now where the FILE states it. The due date of a payment is separate. Where the FILE states no time now, or one before the OFFER goes on sale, the WARNING says from which time the place can be bought, as it says before which time.
 - **It is listed with the DEADLINEs.** Where the FILE states the time now, an OFFER that goes on sale later is listed at that time. Where it states none, every OFFER that states when it goes on sale is listed: nobody knows whether it has. Once the time now has reached it, it is not listed. The report as JSON gives it as a DEADLINE of the kind `opening`.
 - **It is a time like any other.** `opens` takes every form that a time in the FILE takes, as `expires` does.
 
@@ -33,5 +33,5 @@ Option 1. The Ghibli OFFER states `"opens": "2027-03-10T10:00:00+09:00[Asia/Toky
 
 - The format gains `opens` on an OFFER, a time as `expires` is.
 - The COMPILER's report lists each OFFER that goes on sale later among the DEADLINEs, in words and as JSON, with what begins: the chance to buy its places, at its price. The words of the OFFER say from when its places can be bought.
-- Neither checker reads it to decide an answer.
+- Both checkers test purchase timing. A Saturday visit cannot use a ticket first sold on Sunday.
 - The planning skill points at it: the time an OFFER goes on sale is a time when a scarce place forces a choice.

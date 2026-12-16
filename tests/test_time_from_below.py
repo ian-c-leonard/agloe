@@ -25,10 +25,13 @@ from tests.stories import (
     lasts_as_chosen,
     lasts_between,
     lock,
+    made,
     requires,
     satisfies,
     stays,
     trip_document,
+    trip_ends,
+    trip_starts,
     wanted,
     window,
     within,
@@ -347,3 +350,15 @@ def test_no_length_is_shorter_without_one_before_it_longer(seed: int) -> None:
             shorter = fixed_visits(Random(seed), {**fixed, option.id: (False, length - 1)})
             assert answers.check(shorter).answer is not Answer.FEASIBLE
         fixed[option.id] = (True, length)
+
+
+@pytest.mark.parametrize("end,answer", [(10, Answer.INFEASIBLE), (13, Answer.UNDETERMINED)])
+def test_an_unlisted_visit_cannot_take_more_time_than_the_entire_trip(
+    end: int, answer: Answer
+) -> None:
+    document = beach_document(complete=False)
+    document["decisions"] = [made(trip_starts(9), "sam"), made(trip_ends(end), "sam")]
+    found = checked(load(document))
+    assert found.answer is answer
+    if answer is Answer.INFEASIBLE:
+        assert {"long-beach", "trip-start", "trip-end"} <= set(found.conflict)
