@@ -73,10 +73,13 @@ def as_text(
     ``left_out`` gives what the plan shown first leaves out, with why.
     """
     if isinstance(ranked, Report):
-        if repair is None:
-            return report.as_text(file, ranked)
-        lines = [*_repair(file, repair), "", "The COMPILER's report on the TRIP:", ""]
-        return "\n".join(lines) + "\n" + report.as_text(file, ranked)
+        text = report.as_text(file, ranked)
+        if repair is not None:
+            lines = [*_repair(file, repair), "", "The COMPILER's report on the TRIP:", ""]
+            text = "\n".join(lines) + "\n" + text
+        if variants:
+            text += "\n".join(_side_by_side(file, None, variants)) + "\n"
+        return text
     weights = "no set of weights that agrees with every PERSON's ranking and choices"
     if ranked.alone:
         heading = (
@@ -368,7 +371,7 @@ def _not_fitting(file: File, name: str, ids: Sequence[str]) -> str:
     )
 
 
-def _side_by_side(file: File, trip: Who, variants: Sequence[Supposed]) -> list[str]:
+def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) -> list[str]:
     """Each VARIANT asked about by the plan that comes first for it: first how it differs from
     ``trip``, the TRIP's plan shown first, then the plan with its SCOREs and its money. Where
     no plan of it works, its answer."""
@@ -381,18 +384,23 @@ def _side_by_side(file: File, trip: Who, variants: Sequence[Supposed]) -> list[s
         " of the VARIANT as one more LOCK. Its SCOREs are under the same middle weights as those"
         " above. agloe check with the same VARIANTs gives the COMPILER's whole report on each.",
     ]
+    if trip is None:
+        lines[1] = "Each VARIANT has its own answer. The TRIP has no plan to compare it with."
     names, options = to_show(file.persons, "and"), to_show(file.options, "and")
     for supposed in variants:
         variant = next(each for each in file.variants if each.id == supposed.variant)
         lines += ["", f"VARIANT {variant.id}: {shown[variant.id]}"]
         found = supposed.found
         if isinstance(found, Report):
-            lines.append(f"  {found.answer.value}: no plan of it works.")
+            if found.answer is Answer.UNDETERMINED:
+                lines.append("  UNDETERMINED. The FILE does not say enough to tell.")
+            else:
+                lines.append(f"  {found.answer.value}: no plan of it works.")
             continue
-        differs = _differs(file, trip, found.who)
+        differs = [] if trip is None else _differs(file, trip, found.who)
         if differs:
             lines.append("  Beside the TRIP's plan shown first:")
-        else:
+        elif trip is not None:
             lines.append(
                 "  It has the same PERSONs in the same OPTIONs as the TRIP's plan shown first."
             )
@@ -652,15 +660,14 @@ def as_json(
     first for sure; and under ``unlocked`` the answer for the TRIP with every LOCK undone, or None
     where it has no LOCK.
     """
+    trip = None if isinstance(ranked, Report) else ranked.who
+    side = (
+        {"variants": [_supposed_as_json(file, trip, each) for each in variants]} if variants else {}
+    )
     if isinstance(ranked, Report):
         found = report.as_json(file, ranked)
         mended = {} if repair is None else {"repair": _repair_as_json(file, repair)}
-        return {"answer": found["answer"], "first": None, **mended, "report": found}
-    side = (
-        {"variants": [_supposed_as_json(file, ranked.who, each) for each in variants]}
-        if variants
-        else {}
-    )
+        return {"answer": found["answer"], "first": None, **mended, **side, "report": found}
     return {
         "answer": ranked.report.answer.value,
         "first": {
@@ -781,12 +788,12 @@ def _question_as_json(question: Question) -> dict[str, object]:
     return {"kind": "days", **shape}
 
 
-def _supposed_as_json(file: File, trip: Who, supposed: Supposed) -> dict[str, object]:
+def _supposed_as_json(file: File, trip: Who | None, supposed: Supposed) -> dict[str, object]:
     """One VARIANT by the plan that comes first for it, as JSON. ``trip`` is the TRIP's plan
     shown first."""
     variant = next(each for each in file.variants if each.id == supposed.variant)
     found = supposed.found
-    first = None
+    first: dict[str, object] | None = None
     checked = found if isinstance(found, Report) else found.report
     setting = [] if isinstance(found, Report) else [option for option, _ in found.starts]
     lengthened = [] if isinstance(found, Report) else lengths_set(file, found.who, found.lengths)
@@ -802,11 +809,13 @@ def _supposed_as_json(file: File, trip: Who, supposed: Supposed) -> dict[str, ob
             found.lengths,
         )
         money = report.money_totals(file, found.report)
-        differs = [
-            {"person": person, "joins": joins, "leaves": leaves}
-            for person, joins, leaves in _differs(file, trip, found.who)
-        ]
-        first = {"differs": differs, "sure": found.sure, **_placed_as_json(file, placed)}
+        first = {}
+        if trip is not None:
+            first["differs"] = [
+                {"person": person, "joins": joins, "leaves": leaves}
+                for person, joins, leaves in _differs(file, trip, found.who)
+            ]
+        first.update({"sure": found.sure, **_placed_as_json(file, placed)})
         first["money"] = money
     return {
         "id": variant.id,

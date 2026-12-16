@@ -340,14 +340,13 @@ def test_the_optimizer_ranks_the_trip_and_shows_each_variant_beside_it(
         Answer.INFEASIBLE,
         Answer.UNDETERMINED,
     ]
-    # Where no plan of the TRIP works, no plan of a VARIANT does: the report is the COMPILER's
-    # on the TRIP alone.
+    # The base TRIP and the VARIANT each get an answer, even when neither works.
     path = tmp_path / "morning.json"
     path.write_text(json.dumps(morning_document(lock("visit", "alex"), lock("boat", "alex"))))
     cafe = ["--variant", json.dumps(THE_CAFE)]
     capsys.readouterr()
     assert main(["optimize", str(path), *cafe]) == 1
-    assert "VARIANT" not in capsys.readouterr().out
+    assert "VARIANT the-cafe" in capsys.readouterr().out
     assert main(["optimize", "--json", str(path), *cafe]) == 1
     assert "variants" not in json.loads(capsys.readouterr().out)["report"]
 
@@ -398,3 +397,31 @@ def test_each_variant_has_the_money_of_its_plan_and_its_whole_report() -> None:
     (supposed,) = beside
     ranked = cast("optimizer.Ranked", supposed.found)
     assert shown["report"] == report.as_json(file.supposing(file.variants[0]), ranked.report)
+
+
+def test_a_pin_can_make_the_second_choice_certain(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The visit may need a ticket. The boat conflicts with it, so the PIN makes
+    # the LOCK take its second choice, the boat itself.
+    doc = morning_document({"id": "ordered", "lock": ["visit", "boat"], "persons": ["alex"]})
+    doc["facts"] = [f for f in doc["facts"] if f["id"] != "visit-open"]
+    boat = variant("on-board", ("pin-boat", "boat", ("alex",)))
+    base = asked(load(doc), boat)
+    checked = checked_both_ways(base)
+    assert checked.answer is Answer.UNDETERMINED
+    assert checked.variants[0].report.answer is Answer.FEASIBLE
+    path = tmp_path / "visit.json"
+    path.write_text(json.dumps(doc))
+    args = ["optimize", str(path), "--variant", json.dumps(boat)]
+    assert main([*args, "--json"]) == 1
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["first"] is None
+    (shown,) = printed["variants"]
+    assert shown["answer"] == "FEASIBLE"
+    assert shown["first"]["plan"] == [{"option": "boat", "persons": ["alex"]}]
+    assert "differs" not in shown["first"]
+    assert main(args) == 1
+    words = capsys.readouterr().out
+    assert "VARIANT on-board" in words and "boat: alex" in words
+    assert "same PERSONs" not in words
