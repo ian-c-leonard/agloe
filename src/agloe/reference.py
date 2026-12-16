@@ -376,6 +376,9 @@ class World:
     trip_loose: tuple[bool, bool] = (False, False)
     moving_now: int | None = None
     loose_offers: frozenset[str] = frozenset()
+    # Parts of a package before its sale. Its full scope still determines the cost.
+    early: frozenset[tuple[str, str]] = frozenset()
+    sold_for: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
 
 
 @dataclass(frozen=True)
@@ -1522,22 +1525,82 @@ def timed_world(file: File, world: World, itinerary: Itinerary) -> World:
     expired, and the world has it closed. Where the ITINERARY does not have the OPTION,
     nobody knows when the OFFER expires: the world has it closed unless it is open there.
     """
-    if world.moving_now is None or not file.moving_offers:
+    if not file.purchase_times and not file.moving_offers:
         return world
     now = world.moving_now
     starts = {step.option: step.start for step in itinerary if step.option is not None}
-    gone = frozenset(
-        offer.id
-        for offer in file.moving_offers
-        if offer.id not in world.closed
-        and (moves := offer.expires_moves) is not None
-        and (
-            starts[moves[0]] + moves[1] <= now
-            if moves[0] in starts
-            else offer.id not in world.loose_offers
-        )
-    )
+    gone: set[str] = set()
+    early: set[tuple[str, str]] = set()
+    scope: dict[str, tuple[str, ...]] = {}
+    for offer in file.purchase_times:
+        if offer.id in world.closed:
+            continue
+        opening = offer.opens
+        if (moves := offer.opens_moves) is not None and moves[0] in starts:
+            opening = starts[moves[0]] + moves[1]
+        buy = max((t for t in (now, opening) if t is not None), default=None)
+        expiry = offer.expires
+        if (moves := offer.expires_moves) is not None:
+            if moves[0] in starts:
+                expiry = starts[moves[0]] + moves[1]
+            elif now is not None and offer.id not in world.loose_offers:
+                gone.add(offer.id)
+        if buy is not None and expiry is not None and buy >= expiry:
+            gone.add(offer.id)
+            continue
+        uses = [option for option in offer.options if option in starts]
+        # Even when no calendar date is known, a sale a positive time after
+        # the start or end of a visit cannot supply a right for that visit.
+        counted = offer.opens_counted
+        late = [
+            option
+            for option in uses
+            if (buy is not None and starts[option] < buy)
+            or (
+                opening is None
+                and counted is not None
+                and counted.option == option
+                and counted.after
+                and (counted.days > 0 or counted.seconds > 0)
+            )
+        ]
+        if late and late == uses:
+            gone.add(offer.id)
+        elif late:
+            early.update((offer.id, option) for option in late)
+            scope[offer.id] = offer.options
+    if early:
+        world = replace(world, early=frozenset(early), sold_for=scope)
     return with_closed(file, world, gone) if gone else world
+
+
+def _on_sale(file: File, world: World) -> File:
+    """A package can still cover a later step if the earlier one has a different right."""
+    if not world.early:
+        return file
+    return replace(
+        file,
+        facts=tuple(
+            replace(fact, options=tuple(o for o in fact.options if (fact.id, o) not in world.early))
+            if isinstance(fact, Offer) and fact.id in world.sold_for
+            else fact
+            for fact in file.facts
+        ),
+    )
+
+
+def sale_limits(file: File, world: World) -> Iterator[tuple[str, int]]:
+    """Starts at which a purchase first becomes possible, including a moving expiry."""
+    for offer in file.purchase_times:
+        if offer.id in world.closed:
+            continue
+        buy = max((t for t in (world.moving_now, offer.opens) if t is not None), default=None)
+        if buy is None:
+            continue
+        for option in offer.options:
+            yield option, buy
+        if (moves := offer.expires_moves) is not None:
+            yield moves[0], buy - moves[1] + 1
 
 
 def kept_open(file: File, world: World) -> list[tuple[str, str, int]]:
@@ -1831,6 +1894,7 @@ def _rights(
     PERSONs and the OBJECTs buy together. ``together`` says which of its places an OBJECT
     takes together, as for ``way_to_pay``.
     """
+    file = _on_sale(file, world)
     out: list[Broken] = []
     order = {thing.id: number for number, thing in enumerate(file.objects)}
     things: dict[str, list[_Placing]] = {}
@@ -1854,6 +1918,14 @@ def _rights(
     places = {option: [thing for _, thing, _, _ in theirs] for option, theirs in things.items()}
     capped = file.caps or file.person_caps or file.spending_limited
     paying = way_to_pay(file, world, taking_part, places, together) if capped and not out else {}
+    # Somebody with a right can still be the one who can pay for a shared place.
+    if (
+        out
+        and world.rights
+        and any(may_join(file, world, option, persons) for option, persons in taking_part.items())
+        and shared_way_to_pay(file, world, taking_part, places, together) is not None
+    ):
+        return []
     if paying is None:
         out.append(Broken(Constraint.CAP, None, ()))
     return out
@@ -2564,7 +2636,8 @@ def price_in(world: World, spends: Spends, offer: Offer) -> int | None:
     """What a place of this OFFER adds to what is spent in the scope of a WANT to spend less
     in this world, in its own unit: nothing where it is not in the scope. None: it is in the
     scope, and nobody knows what its price counts for."""
-    return price_of(spends, offer) if in_scope(world, spends, offer.options) else 0
+    scope = world.sold_for.get(offer.id, offer.options)
+    return price_of(spends, offer) if in_scope(world, spends, scope) else 0
 
 
 def room_to_spend(file: File, world: World) -> dict[tuple[str, str], int] | None:
@@ -2780,7 +2853,44 @@ def way_to_pay(
     return {buyer: (offer, paid) for buyer, (offer, paid, _) in paying.items()}
 
 
+def may_join(file: File, world: World, option: str, persons: Sequence[str]) -> bool:
+    """A right holder could join someone in buying a shared place here."""
+    return (
+        option in world.needs_right
+        and any((option, person) in world.rights for person in persons)
+        and any(offer.holds > 1 and offer.id not in world.closed for offer in file.offers(option))
+    )
+
+
 def shared_way_to_pay(
+    file: File,
+    world: World,
+    taking_part: Mapping[str, Sequence[str]],
+    taking: Mapping[str, Iterable[str]] | None = None,
+    together: Mapping[str, Collection[frozenset[str]]] | None = None,
+) -> dict[tuple[str, str], tuple[str, Paid, int | None]] | None:
+    """Prefer rights already held, then try the fewest set aside to share a purchase."""
+    file = _on_sale(file, world)
+    paying = _paying(file, world, taking_part, taking, together)
+    if paying is not None or not world.rights:
+        return paying
+    optional = [
+        (option, person.id)
+        for option, people in taking_part.items()
+        if may_join(file, world, option, people)
+        for person in file.persons
+        if person.id in people and (option, person.id) in world.rights
+    ]
+    for count in range(1, len(optional) + 1):
+        for released in combinations(optional, count):
+            buying = replace(world, rights=world.rights.difference(released))
+            paying = _paying(file, buying, taking_part, taking, together)
+            if paying is not None:
+                return paying
+    return None
+
+
+def _paying(
     file: File,
     world: World,
     taking_part: Mapping[str, Sequence[str]],
@@ -4191,6 +4301,17 @@ def _musts(
     return out
 
 
+def fits_in_trip(file: File, limit: AtLeast) -> bool:
+    """Even an unlisted activity has to fit in the PERSON's elapsed time."""
+    if not limit.seconds:
+        return True
+    start, end = file.trip_opens(), file.trip_closes()
+    if start is None or end is None:
+        return True
+    times = 1 if limit.stretch is None else len(file.days_from_below(limit.stretch))
+    return limit.seconds * times <= end - start
+
+
 def at_least_met(
     file: File,
     world: World,
@@ -4212,6 +4333,8 @@ def at_least_met(
 
     A limit for each day asks that on each of its days: see ``_met_each_day``.
     """
+    if not fits_in_trip(file, at_least):
+        return False
     counted = [
         option
         for option, persons in taking_part.items()
@@ -7912,10 +8035,25 @@ def _timings(
     # is timed as the rule times it, and then with that OPTION starting that late at the
     # earliest, like a window: a choice for each such OFFER, in the FILE's order.
     floors: list[tuple[int, int]] = []
-    for _, option, earliest in kept_open(file, world):
+    for option, earliest in sale_limits(file, world):
         floor = (place_of[option], earliest)
-        if happens[place_of[option]] and floor not in floors:
+        if (
+            happens[floor[0]]
+            and floor[0] not in fixed
+            and earliest > not_before.get(floor[0], -inf)
+            and floor not in floors
+        ):
             floors.append(floor)
+    # A sale counted from another step sets a gap rather than an absolute start.
+    sale_gaps = list(
+        dict.fromkeys(
+            (place_of[sale_from[0]], place_of[option], sale_from[1])
+            for offer in file.purchase_times
+            if (sale_from := offer.opens_moves) is not None and happens[place_of[sale_from[0]]]
+            for option in offer.options
+            if option != sale_from[0] and happens[place_of[option]]
+        )
+    )
 
     ruled_out = [
         (node, spans)
@@ -8488,6 +8626,7 @@ def _timings(
         and not windowed
         and not movable
         and not floors
+        and not sale_gaps
         and not stretched
     )
     if not any_will_do and one_way and _asked_about(file, world, who, empty)[1]:
@@ -8562,12 +8701,13 @@ def _timings(
         # expiry moves with the plan holds its OPTION to start late enough, none first, and with
         # each, every choice of an opening for each WAY.
         in_turn_they_fall = (
-            (chosen, lifted, choice[: len(openings)], choice[len(openings) :])
+            (chosen, lifted, sale, choice[: len(openings)], choice[len(openings) :])
             for chosen in choices_of_windows([limits for _, limits in windowed], can_hold)
             for lifted in product(*([None, floor] for floor in floors))
+            for sale in product(*([None, gap] for gap in sale_gaps))
             for choice in product(*openings, *sides)
         )
-        for chosen, lifted, choice, sided in in_turn_they_fall:
+        for chosen, lifted, sale, choice, sided in in_turn_they_fall:
             earliest, latest = inside(chosen)
             for floor in lifted:
                 if floor is not None:
@@ -8583,6 +8723,7 @@ def _timings(
                     before = spans[opening][0] - 1
                     latest[node] = min(before, latest.get(node, before))
             moved = between(chosen)
+            moved.extend(gap for gap in sale if gap is not None)
             for (node, fact), side in zip(moving_spans, sided, strict=True):
                 if side is True and fact.earliest is not None:
                     latest[node] = min(fact.earliest - 1, latest.get(node, fact.earliest - 1))

@@ -3858,7 +3858,9 @@ class _Search:
         # ``apart_of`` gives it.
         self.split: dict[tuple[str, int], cp_model.LinearExprT] = {}
         # Whose cost a place is turns on who shares it: the rules count that for each choice.
-        self.counts_less = bool(file.person_caps)
+        # The reference scheduler checks the sale time against the actual first
+        # use of each purchased place, including a package used only in part.
+        self.counts_less = bool(file.person_caps or file.purchase_times)
         # The model chooses each purchase where a cap counts some, or a WANT to spend less
         # counts what is bought.
         self.priced = bool(file.caps or file.spending)
@@ -4166,7 +4168,7 @@ class _Search:
             for moment in (window.earliest, window.latest, window.ends_by)
             if moment is not None
         ]
-        spans += [earliest for _, earliest in self.kept_open.values()]
+        spans += [earliest for _, earliest in reference.sale_limits(self.file, self.world)]
         # The dates of a WANT about when an OPTION starts or is over hold it like a window.
         spans += [
             moment
@@ -5272,6 +5274,23 @@ class _Search:
             for index, option in enumerate(file.options)
             if option.id in world.needs_right
         }
+        # A right holder may join a shared purchase. Attendance is fixed separately
+        # from taking a new place. Count the purchase in every cap and spending goal.
+        self.new_places = [row.copy() for row in self.takes]
+        if world.rights:
+            ids = [person.id for person in file.persons]
+            for index, without in needing.items():
+                option = file.options[index].id
+                if not reference.may_join(file, world, option, ids):
+                    continue
+                for number, person in people:
+                    if (option, person.id) not in world.rights:
+                        continue
+                    pick = self.model.new_bool_var(f"{person.id} joins a purchase for {option}")
+                    self.model.add(pick <= self.takes[number][index])
+                    self.new_places[number][index] = pick
+                    without.append(number)
+                self.counts_less = True
         self._hold_places(needing)
         for index, without in needing.items():
             self._share_out(index, without)
@@ -5353,7 +5372,7 @@ class _Search:
                 shared = members.get((number, index), [])
                 if not held and not shared:
                     continue
-                takes = self.takes[number][index]
+                takes = self.new_places[number][index]
                 here = model.new_bool_var(f"{people[number].id} has a held place in {option}")
                 model.add(here <= takes)
                 model.add(here <= sum(held) + sum(shared))
@@ -5421,7 +5440,7 @@ class _Search:
                         continue
                     use = model.new_bool_var(f"{who} takes {place} in {option}")
                     model.add(use <= holds)
-                    model.add(use <= self.takes[number][index])
+                    model.add(use <= self.new_places[number][index])
                     takes.append(use)
                     self.uses.setdefault((number, index), {})[offer.id, slot] = use
                     members.setdefault((number, index), []).append(holds)
@@ -5517,7 +5536,7 @@ class _Search:
             if (number, index) in self.held_here
         }
         singles = [offer for offer in self.file.offers(option.id) if len(offer.options) == 1]
-        if any(offer.holds > 1 for offer in singles):
+        if any(offer.holds > 1 for offer in self.file.offers(option.id)):
             self._share_places(index, without)
             return
         # No place of the OPTION's other OFFERs can hold two of them, so two whom a WANT asks
@@ -5528,7 +5547,7 @@ class _Search:
             when = together.get(frozenset((people[first].id, people[second].id)))
             if when is not None:
                 shared = self.uses.get((first, index), {}).values()
-                both = self.takes[first][index] + self.takes[second][index]
+                both = self.new_places[first][index] + self.new_places[second][index]
                 _when(model.add(both - 1 <= sum(shared)), *when)
         alone = {offer.id for offer in singles}
         pairs = {
@@ -5557,7 +5576,7 @@ class _Search:
                 if not picks and number not in held:
                     self._rule_out(number, index)
                     continue
-                model.add(sum(picks) + held.get(number, 0) >= self.takes[number][index])
+                model.add(sum(picks) + held.get(number, 0) >= self.new_places[number][index])
             for offer in singles:
                 if len(filled.get(offer.id, ())) > offer.places:
                     model.add(sum(filled[offer.id]) <= offer.places)
@@ -5570,7 +5589,7 @@ class _Search:
             if not able[number] and number not in held:
                 self._rule_out(number, index)
             elif not able[number]:
-                model.add(held[number] >= self.takes[number][index])
+                model.add(held[number] >= self.new_places[number][index])
         buyers = [number for number in without if able[number]]
         wanted = {offer.id for number in buyers for offer in able[number]}
         offers = [offer for offer in singles if offer.id in wanted]
@@ -5579,13 +5598,13 @@ class _Search:
         if not moving and all(len(able[number]) == len(offers) for number in buyers):
             if places < len(buyers):
                 model.add(
-                    sum(self.takes[number][index] - held.get(number, 0) for number in buyers)
+                    sum(self.new_places[number][index] - held.get(number, 0) for number in buyers)
                     <= places
                 )
             return
         taken: dict[str, list[cp_model.IntVar]] = {offer.id: [] for offer in offers}
         for number in buyers:
-            takes = self.takes[number][index]
+            takes = self.new_places[number][index]
             picks = [
                 model.new_bool_var(f"{people[number].id} takes a place of {offer.id}")
                 for offer in able[number]
@@ -5659,7 +5678,7 @@ class _Search:
             pair = frozenset((people[first].id, people[second].id))
             mine = self.uses.get((first, index), {})
             theirs = self.uses.get((second, index), {})
-            takes = self.takes[second][index]
+            takes = self.new_places[second][index]
             if (when := together.get(pair)) is not None:
                 if (first, index) in self.held_here:
                     alone = self.held_here[first, index] - sum(mine.values())
@@ -5720,9 +5739,9 @@ class _Search:
                 for first, second in combinations(without, 2):
                     pair = frozenset((people[first].id, people[second].id))
                     if (when := together.get(pair)) is not None:
-                        joins = self.takes[second][index] - 1
+                        joins = self.new_places[second][index] - 1
                         _when(model.add(inside[first] + joins <= inside[second]), *when)
-                        joins = self.takes[first][index] - 1
+                        joins = self.new_places[first][index] - 1
                         _when(model.add(inside[second] + joins <= inside[first]), *when)
                     if (when := apart.get(pair)) is not None:
                         _when(model.add(inside[first] + inside[second] <= 1), *when)
@@ -5739,9 +5758,12 @@ class _Search:
                 model.add(sum(pays) == bought)
         for number in without:
             if not chosen[number] and number not in held:
-                self._rule_out(number, index)
+                if (option.id, people[number].id) in world.rights:
+                    model.add(self.new_places[number][index] == 0)
+                else:
+                    self._rule_out(number, index)
                 continue
-            model.add(sum(chosen[number]) + held.get(number, 0) == self.takes[number][index])
+            model.add(sum(chosen[number]) + held.get(number, 0) == self.new_places[number][index])
 
     def _while_open(self, offer: str, taken: cp_model.IntVar) -> None:
         """A place of an OFFER whose expiry moves with the plan is taken only while it is open.
@@ -6019,6 +6041,9 @@ class _Search:
             for number, person in enumerate(file.persons):
                 kept = self._kept_when(want, person.id)
                 if kept is None:
+                    continue
+                if not reference.fits_in_trip(file, at_least):
+                    _when(model.add_bool_or([]), *kept)
                     continue
                 if at_least.stretch is not None:
                     self._keep_to_a_limit_from_below_each_day(want, number, would, open_here, kept)

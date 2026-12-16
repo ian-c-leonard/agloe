@@ -1,8 +1,7 @@
 """An OFFER can state when it goes on sale. Its places can be bought from then.
 
-That changes no answer: a plan counts on a place that can be bought later as on any place of
-an OFFER. A report lists the time among the DEADLINEs, and the WARNING about the purchase
-says from when the place can be bought.
+The place has to be obtainable by first use. A report lists the time among the DEADLINEs,
+and the WARNING about the purchase says from when the place can be bought.
 """
 
 from dataclasses import replace
@@ -14,7 +13,7 @@ import pytest
 from agloe import answers, compiler, report
 from agloe.answers import Opening, Report, openings
 from agloe.file import File, FileError, Offer, instant
-from tests.stories import at, before_ways_left, booking, now, offer
+from tests.stories import at, before_ways_left, booking, every_right, now, offer
 from tests.test_cross_check import random_trip
 from tests.test_offers import a_boat_tour
 
@@ -59,7 +58,26 @@ def test_an_offer_goes_on_sale_at_a_real_time_and_before_it_expires() -> None:
         assert "the OFFER goes on sale only once it has expired" in str(refused.value)
 
 
-# No answer turns on it.
+@pytest.mark.parametrize(
+    "hour, minute, result", [(9, 59, "FEASIBLE"), (10, 0, "FEASIBLE"), (10, 1, "INFEASIBLE")]
+)
+def test_a_ticket_must_be_obtainable_by_first_use(hour: int, minute: int, result: str) -> None:
+    for selling, clock in [(at(hour, minute), MONDAY), (TUESDAY, now(hour, minute))]:
+        file = a_boat_tour(
+            offer("tour", 2, opens=selling), every_right("tour", "tour-offer"), clock
+        )
+        found = answers.check(file)
+        assert compiler.check(file) == found
+        assert found.answer.value == result
+
+
+def test_a_late_offer_cannot_displace_one_that_is_on_sale_in_time() -> None:
+    late = offer("tour", 2, opens=at(9, day=16))
+    assert answers.check(a_boat_tour(late)).answer.value == "UNDETERMINED"
+    file = a_boat_tour(late, offer("tour", 2, id="other"))
+    found = answers.check(file)
+    assert compiler.check(file) == found
+    assert [right.by for right in found.rights] == ["other", "other"]
 
 
 def unlabelled(found: Report) -> Report:
@@ -67,7 +85,7 @@ def unlabelled(found: Report) -> Report:
     return replace(found, in_no_plan=())
 
 
-def test_when_an_offer_goes_on_sale_changes_no_answer() -> None:
+def test_opening_an_offer_in_time_changes_no_answer() -> None:
     """Random trips, with and without a time at which each OFFER goes on sale."""
     rng = Random(1911)
     timed = 0
@@ -76,7 +94,7 @@ def test_when_an_offer_goes_on_sale_changes_no_answer() -> None:
         facts: list[object] = []
         for fact in file.facts:
             if isinstance(fact, Offer) and rng.random() < 0.7:
-                fact = replace(fact, opens=rng.choice([0, 10**9, 2 * 10**9]))
+                fact = replace(fact, opens=rng.choice([0, 10**9]))
                 timed += 1
             facts.append(fact)
         on_sale = replace(file, facts=tuple(facts))  # pyright: ignore[reportArgumentType]
@@ -155,3 +173,65 @@ def test_the_report_as_json_has_the_time_an_offer_goes_on_sale() -> None:
             "price": {"amount": "10.00", "currency": "USD"},
         },
     ]
+
+
+def test_a_flexible_visit_waits_for_the_ticket_window() -> None:
+    from tests.stories import any_time, cutoff, lasts, lock, needs_right, stays, trip
+
+    facts = [
+        any_time("visit"),
+        lasts("visit", "PT1H"),
+        cutoff("visit", "PT0S"),
+        needs_right("visit"),
+        offer("visit", 1, opens=at(12)),
+    ]
+    file = trip(
+        ["jo"], ["park"], [stays("visit", "park")], facts, [lock("visit", "jo")], rights=True
+    )
+    found = answers.check(file)
+    assert compiler.check(file) == found
+    assert found.itinerary[0].start >= instant(at(12))
+
+
+def test_a_package_can_cover_the_second_stop_only_after_a_separate_first_ticket() -> None:
+    from tests.stories import cutoff, lasts, lock, needs_right, starts_at, stays, trip
+
+    options = ["first", "second"]
+    facts = [offer("first", 1, opens=at(11), also=["second"])]
+    for hour, option in zip([10, 12], options, strict=True):
+        facts += [
+            starts_at(option, hour),
+            lasts(option, "PT1H"),
+            cutoff(option, "PT0S"),
+            needs_right(option),
+            every_right(option, "first-offer"),
+        ]
+    for extra, result in [([], "INFEASIBLE"), ([booking("first", "jo")], "FEASIBLE")]:
+        file = trip(
+            ["jo"],
+            ["park"],
+            [stays(option, "park") for option in options],
+            [*facts, *extra],
+            [lock(option, "jo") for option in options],
+            rights=True,
+        )
+        found = answers.check(file)
+        assert compiler.check(file) == found
+        assert found.answer.value == result
+
+
+def test_a_plan_that_still_has_to_buy_relies_on_now_even_without_an_expiry() -> None:
+    file = a_boat_tour(offer("tour", 2), MONDAY)
+    assert "today" in answers.check(file).relies_on
+    assert compiler.check(file) == answers.check(file)
+
+
+def test_a_sale_after_the_day_of_first_use_is_too_late_on_any_date() -> None:
+    from tests.test_counted_offer_times import untimed_tour
+
+    file = untimed_tour(
+        every_right("tour", "tour-offer"), opens={"length": "P1D", "after": "start", "of": "tour"}
+    )
+    found = answers.check(file)
+    assert found.answer.value == "INFEASIBLE"
+    assert compiler.check(file) == found

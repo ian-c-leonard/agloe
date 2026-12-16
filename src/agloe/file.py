@@ -1355,7 +1355,7 @@ class Offer:
     expires: its places can be bought before that time, and no longer at it. None: nobody has
     said when it expires, or nobody knows yet. ``opens`` is when it goes on sale: its places
     can be bought from that time, and not before it. None: they can be bought already, or
-    nobody knows yet. It changes no answer. ``expires_counted`` and ``opens_counted`` hold
+    nobody knows yet. A place has to be on sale by first use. The counted times hold
     either time where the FILE states it as a length of time from another moment: where the
     FILE does not fix that moment, the time is None, and nobody knows it yet. Then
     ``expires_moves`` and ``opens_moves`` give the OPTION and the seconds after its start
@@ -2490,6 +2490,18 @@ class File:
         """The OFFERs that state when they expire, expired or not, in the FILE's order."""
         return tuple(
             fact for fact in self.facts if isinstance(fact, Offer) and fact.expires is not None
+        )
+
+    @cached_property
+    def purchase_times(self) -> tuple[Offer, ...]:
+        """OFFERs whose places cannot necessarily be bought by first use."""
+        now = self.stated_now()
+        return tuple(
+            fact
+            for fact in self.facts
+            if isinstance(fact, Offer)
+            and fact.id not in self.expired
+            and (now is not None or fact.opens is not None or fact.opens_counted is not None)
         )
 
     @cached_property
