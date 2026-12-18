@@ -14,7 +14,7 @@
 // condition that the report states on another line. Which PERSON a LOCK names for an OPTION
 // is in the FILE, and the view sends it with each step.
 
-import { casesIn, chosenIn, listed, startsToChooseIn, listsIn, ruledOut, someone, termsIn, toBuyIn } from "./named.js";
+import { casesIn, chosenIn, heldBy, listed, startsToChooseIn, listsIn, ruledOut, someone, termsIn, toBuyIn } from "./named.js";
 import { clocksOf, dateName, fromTo, onItsClocks } from "./times.js";
 
 /**
@@ -101,9 +101,13 @@ export function open(trip, report = null, stated = null) {
   const person = new Map(trip.persons.map((each) => [each.id, someone(each.name)]));
   const check = (id, name, says) => item(name, says, { records: [id], mark: "asked" });
   const review = [];
-  for (const want of report.in_words ?? []) {
-    const names = want.holders.filter((holder) => holder.degree !== 0).map((holder) => person.get(holder.person));
-    if (names.length) review.push(check(want.want, listed(names), `Unchecked request — ${want.words}`));
+  if (report.in_words?.length) {
+    const wants = new Map(trip.wants.map((want) => [want.id, want]));
+    for (const request of report.in_words) {
+      const want = wants.get(request.want);
+      const held = heldBy(want, (id) => person.get(id));
+      if (held.length) review.push(check(want.id, want.name, `${held.join(" ")} Unchecked request — ${request.words}`));
+    }
   }
   for (const row of report.day_coverage ?? []) {
     if (row.partial.length) review.push(check(row.want, row.want, `Partial stretches excluded on ${listed(row.partial)} (${row.zone}).`));

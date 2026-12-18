@@ -13,7 +13,7 @@
 // the page puts the WANT, its OPTIONs and who takes part side by side, and says no more.
 
 import { amountOf } from "./money.js";
-import { listed, marksBy } from "./named.js";
+import { heldBy, listed, marksBy } from "./named.js";
 import { dateName, span } from "./times.js";
 import { whoIsIn } from "./who.js";
 
@@ -265,10 +265,7 @@ function holdsOf(want, name, place, called) {
     const days = (first === null ? "" : ` from ${dateName(first)}`) + (last === null ? "" : ` up to ${dateName(last)}`);
     said.push(`For each day${days}: an OPTION counts on the day whose stretch, from ${from} until ${until}${next} by the clocks of ${zone}, holds every start it can take.`);
   }
-  if (want.musts.length) said.push(`A must for ${listed(want.musts.map(name))}.`);
-  if (want.must_nots.length) said.push(`A must-not for ${listed(want.must_nots.map(name))}.`);
-  if (want.likes.length) said.push(`A like for ${listed(want.likes.map(name))}.`);
-  if (want.dislikes.length) said.push(`A dislike for ${listed(want.dislikes.map(name))}.`);
+  said.push(...heldBy(want, name));
   if (free !== null) said.push(free);
   return said.join(" ");
 }

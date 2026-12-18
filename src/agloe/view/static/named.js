@@ -54,6 +54,16 @@ export function listed(names, last = "and") {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${last} ${names[names.length - 1]}`;
 }
 
+/** Who wants or wants to avoid what the WANT names, as the FILE states it. */
+export function heldBy(want, name) {
+  const said = [];
+  if (want.musts.length) said.push(`A must for ${listed(want.musts.map(name))}.`);
+  if (want.must_nots.length) said.push(`A must-not for ${listed(want.must_nots.map(name))}.`);
+  if (want.likes.length) said.push(`A like for ${listed(want.likes.map(name))}.`);
+  if (want.dislikes.length) said.push(`A dislike for ${listed(want.dislikes.map(name))}.`);
+  return said;
+}
+
 /**
  * The ids of the records that a report names as ruling out every plan. Only a report on a TRIP
  * that cannot work names any.

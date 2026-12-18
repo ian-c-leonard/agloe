@@ -3982,6 +3982,16 @@ def test_what_the_page_says_of_a_decision_takes_no_room_from_the_drawings(
         path.write_text((EXAMPLES / "flight-home" / "works.json").read_text())
 
 
+def test_an_unchecked_request_shows_how_the_file_interprets_it(chromium: Browser) -> None:
+    with opened(chromium, EXAMPLES / "an-evening-out" / "in-no-rush.json") as page:
+        request = page.locator("#open .entry").filter(has_text="Unchecked request")
+        request.wait_for()
+        assert request.locator(":scope > *").all_text_contents() == [
+            "no rushing from one thing to the next",
+            "A must for Sam. Unchecked request — I don't want to rush from one thing to the next.",
+        ]
+
+
 def test_the_page_lists_what_is_open_above_everything_that_it_draws(
     chromium: Browser, tmp_path: Path
 ) -> None:
