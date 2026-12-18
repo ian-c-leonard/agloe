@@ -404,10 +404,10 @@ def test_times_too_far_apart_for_the_solver_still_get_the_answer_once() -> None:
 
 def test_an_answer_ahead_in_words() -> None:
     assert report.answer_as_text(Answer.FEASIBLE).splitlines() == [
-        "FEASIBLE: this trip can work.",
+        "FEASIBLE: a plan meets the requirements the COMPILER can check.",
         "",
-        "The check is still choosing the plan to show. The report will say whether that plan is"
-        " sure to hold, and what is still to buy.",
+        "Wait for the report before acting. It will say which plan the COMPILER found, whether"
+        " it is sure to hold and what is still to buy.",
     ]
     assert report.answer_as_text(Answer.INFEASIBLE).splitlines() == [
         "INFEASIBLE: this trip cannot work.",
