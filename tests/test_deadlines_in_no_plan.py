@@ -78,6 +78,29 @@ def deadline_lines(file: File, found: Report) -> list[str]:
     ]
 
 
+def test_a_room_unused_with_the_show_can_still_be_the_fallback() -> None:
+    written = document(LATE_SHOW)
+    written["decisions"][-1]["lock"] = ["late-show", "night"]
+    pin = {"id": "sleep", "lock": "night", "persons": ["alex"]}
+    stay = {"id": "stay", "name": "Use the room", "pins": [pin]}
+    file = asking(load(written), [json.dumps(stay)])
+    found = checked(file)
+    assert found.firsts == (("lock-late-show", "late-show"),)
+    assert found.in_no_plan == ("room",)
+    assert deadlines(file, found)[0]["in_no_plan"] is True
+    (fallback,) = found.variants
+    assert fallback.report.answer is Answer.FEASIBLE
+    assert fallback.report.firsts == (("lock-late-show", "night"),)
+    assert deadline_lines(file, found)[0].endswith(
+        " With the LOCK choices above fixed, no plan that might work has anybody in"
+        " Night at the hotel."
+    )
+    ranked = optimizer.rank(file, 1)
+    assert ranked is not None and compiler.rank(file, 1) == ranked
+    assert ranked.report.in_no_plan == ("room",)
+    assert ranked.report.firsts == found.firsts
+
+
 def test_a_booking_that_no_plan_uses_is_named() -> None:
     """Alex chose the late show over the night at the hotel: no plan has anybody in the night,
     and the room is still free to cancel until Wednesday."""

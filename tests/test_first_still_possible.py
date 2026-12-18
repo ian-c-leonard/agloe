@@ -144,6 +144,35 @@ def test_lists_take_theirs_in_the_files_order() -> None:
     )
 
 
+def test_sam_can_take_seven_only_if_alex_moves() -> None:
+    sam = {"id": "try-sam", "lock": "steak-early", "persons": ["sam"]}
+    alex = {"id": "keep-alex", "lock": "steak-early", "persons": ["alex"]}
+    file = asking(
+        two_lists("alex", "sam"),
+        [
+            json.dumps({"id": "swap", "name": "Sam at seven", "pins": [{**sam, "id": "swap-sam"}]}),
+            json.dumps({"id": "both", "name": "Keep Alex at seven too", "pins": [alex, sam]}),
+        ],
+    )
+    found = checked(file)
+    swap, both = found.variants
+    assert swap.report.answer is Answer.FEASIBLE
+    assert swap.report.firsts == (("lock-alex", "steak-late"), ("lock-sam", "steak-early"))
+    assert both.report.answer is Answer.INFEASIBLE
+    assert {"try-sam", "keep-alex"} <= set(both.report.conflict)
+    assert report.as_json(file, found)["firsts"] == [
+        {"lock": "lock-alex", "takes": "steak-early", "not_possible": []},
+        {"lock": "lock-sam", "takes": "steak-late", "not_possible": ["steak-early"]},
+    ]
+    said = text(file, found)
+    assert (
+        "  lock-sam takes Dinner at 9 pm on Saturday. With the preceding LOCK choices fixed,"
+        " no plan that might work has Sam in Dinner at 7 pm on Saturday."
+    ) in said.splitlines()
+    assert "No plan that might work has Sam in Dinner at 7 pm" not in said
+    assert "  lock-alex takes Dinner at 9 pm on Saturday. No plan that might work has Alex" in said
+
+
 def test_a_variant_takes_its_own_first() -> None:
     """In a what-if, Sam is at a show at 9 pm on Saturday: the LOCK takes Sunday there, and
     still 9 pm in the TRIP."""

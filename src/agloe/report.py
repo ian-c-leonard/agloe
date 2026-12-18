@@ -441,15 +441,16 @@ def _firsts_in_words(file: File, report: Report) -> list[str]:
             " that is still possible"
         )
     lines = ["", f"{heading}:"]
-    for lock, option in report.firsts:
+    for index, (lock, option) in enumerate(report.firsts):
         before = _before(file, lock, option)
         if not before:
             lines.append(f"  {lock} takes {_name(file, option)}, the first it lists.")
             continue
         persons = next(each.persons for each in file.firsts if each.id == lock)
         named = _listed([_name(file, each) for each in before], "or")
+        scope = "With the preceding LOCK choices fixed, no" if index else "No"
         lines.append(
-            f"  {lock} takes {_name(file, option)}. No plan that might work has"
+            f"  {lock} takes {_name(file, option)}. {scope} plan that might work has"
             f" {_people(file, persons)} in {named}."
         )
     return lines
@@ -2825,7 +2826,8 @@ def _terms_in_words(file: File, clock: Clock, in_no_plan: Collection[str] = ()) 
         if fact.id not in in_no_plan:
             return ""
         names = [_name(file, option, "or") for option in _in_file_order(file, fact)]
-        return f" No plan that might work has anybody in {_listed(names, 'or')}."
+        scope = "With the LOCK choices above fixed, no" if file.firsts else "No"
+        return f" {scope} plan that might work has anybody in {_listed(names, 'or')}."
 
     def row(each: Deadline | Expiry | Opening) -> str:
         if isinstance(each, Deadline):
