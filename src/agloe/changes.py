@@ -78,7 +78,23 @@ def _summary(which: str, file: File, result: Report) -> list[str]:
         timing = "holds at the longest durations"
     else:
         timing = "timing at risk"
-    return [f"{which} — {timing}", *report.money_by_currency(file, result)]
+    return [
+        f"{which} — {timing}",
+        *report.first_timing_risk(file, result, which),
+        *report.money_by_currency(file, result),
+    ]
+
+
+def _compare_variants(before: File, old: Report, after: File, new: Report) -> list[str]:
+    lines: list[str] = []
+    for v, left, right in zip(before.variants, old.variants, new.variants, strict=True):
+        label = f"VARIANT {v.id}"
+        lines.append(f"{label} — {v.name}: {_answer(left.report)} → {_answer(right.report)}")
+        if left.report.at_worst:
+            lines += report.first_timing_risk(before.supposing(v), left.report, f"{label} before")
+        if right.report.at_worst:
+            lines += report.first_timing_risk(after.supposing(v), right.report, f"{label} after")
+    return lines
 
 
 def _changed_choices(old: Report, new: Report) -> list[dict[str, str]]:
@@ -150,10 +166,7 @@ def review(
         lines = [
             f"{old.answer.value} → {new.answer.value}. {status}",
             "",
-            *(
-                f"VARIANT {v.id} — {v.name}: {_answer(left.report)} → {_answer(right.report)}"
-                for v, left, right in zip(before.variants, old.variants, new.variants, strict=True)
-            ),
+            *_compare_variants(before, old, after, new),
             *(report.changed_choice_in_words(before, after, **row) for row in choices),
             *_summary("TRIP before" if variants else "Before", before, old),
             *_summary("TRIP after" if variants else "After", after, new),

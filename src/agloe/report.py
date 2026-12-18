@@ -3442,11 +3442,7 @@ def _feasible(
         if (clock.on(starts).day(step.start), starts) != (day, zone):
             day, zone = clock.on(starts).day(step.start), starts
             lines += ["", f"{clock.on(starts).day_name(step.start)} (times in {starts})"]
-        what = _name(file, step.option or step.way)
-        if step.option is None:
-            # A WAY can be taken both ways: the line says which.
-            places = _names(file.places)
-            what += f", from {places[step.origin]} to {places[step.destination]}"
+        what = _step_name(file, step)
         # An OPTION can happen with nobody in it: then the line names nobody.
         who = f", {_people(file, step.persons)}" if step.persons else ""
         lines.append(f"  {clock.on(starts).steps(step.start, step.end, day, ends)}: {what}{who}")
@@ -3829,42 +3825,44 @@ def _lines(itinerary: Itinerary) -> list[tuple[Step, list[int]]]:
     return lines
 
 
-def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
-    """The WARNINGs about a plan, in words, for each line of the plan.
+def _step_name(file: File, step: Step) -> str:
+    what = _name(file, step.option or step.way)
+    if step.option is None:
+        # A WAY can be taken both ways: the line says which.
+        places = _names(file.places)
+        what += f", from {places[step.origin]} to {places[step.destination]}"
+    return what
 
-    First who still has to buy a right to an OPTION, and from which OFFER. Then what the plan
-    would break at the longest durations.
 
-    A line is known by its number, counting from zero. PERSONs who share a line and are in the
-    same trouble are named together. Longer durations break only CONSTRAINTs about time, and
-    the fourteenth where an OBJECT that was carried would arrive too late. Those are broken
-    at one of the plan's steps. So a finding with no line is a fault in this program, and it
-    stops here. An OBJECT that would not be at hand has one mark at its step, whatever needs
-    it there: the OPTION requires it, or it is handed over or carried there. The mark says
-    how long after the start of the step the OBJECT would arrive, where a finding knows.
-    It says "might" where the OBJECT might also be at hand: nobody knows whether an OPTION
-    took it along. Where the OBJECT might be in one of several OPTIONs, it says between
-    which two times the OBJECT would arrive, or up to which time it might.
-    """
+def first_timing_risk(file: File, report: Report, which: str) -> list[str]:
+    """The first marked step of this schedule. Buying a right is a separate concern."""
+    if not report.at_worst:
+        return []
     lines = _lines(report.itinerary)
-    line_of = {
-        position: number for number, (_, positions) in enumerate(lines) for position in positions
-    }
+    marks = _timing_marks(file, report, lines)
+    number = min(marks)
+    step, positions = lines[number]
+    zone, _ = step_zones(file, report.itinerary)[positions[0]]
+    clock = replace(clock_for(file, report).on(zone), labels=True)
+    when = clock.moment(step.start)
+    result = [
+        f"  First step at risk ({which}) — {_step_name(file, step)} at {when}",
+        *(f"    {mark}" for mark in marks[number]),
+    ]
+    if more := len(marks) - 1:
+        steps = "step" if more == 1 else "steps"
+        result.append(f"    See the report for {more} more {steps} at risk.")
+    return result
+
+
+def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
+    """Rights first, then the timing warnings on the same line."""
+    lines = _lines(report.itinerary)
+    if not report.rights:
+        return _timing_marks(file, report, lines)
     line_of_option: dict[str | None, int] = {
         step.option: number for number, (step, _) in enumerate(lines) if step.option is not None
     }
-    together: dict[tuple[int, Constraint, int | None, str | None], list[str]] = {}
-    # At each line, each OBJECT that would not be at hand: the finding says how late it
-    # would arrive, and whether it might be at hand after all.
-    not_at_hand: dict[int, dict[str, Broken]] = {}
-    for found in report.at_worst:
-        number = line_of[found.step] if found.step is not None else line_of_option[found.option]
-        if found.constraint is Constraint.AT_HAND and found.object is not None:
-            # Each finding about this OBJECT at this step has the same delay.
-            not_at_hand.setdefault(number, {})[found.object] = found
-            continue
-        key = (number, found.constraint, found.late, found.want)
-        together.setdefault(key, []).extend(found.persons)
     marks: dict[int, list[str]] = {}
     # One list of PERSONs and OBJECTs: no two of them show the same name.
     shown = _names([*file.persons, *file.objects], "and")
@@ -3937,6 +3935,48 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
             f"{has} a right to this with {places} from {offer} bought for "
             f"{_name(file, bought)}{sharing}."
         )
+    for number, warnings in _timing_marks(file, report, lines).items():
+        marks.setdefault(number, []).extend(warnings)
+    return marks
+
+
+def _timing_marks(
+    file: File, report: Report, lines: list[tuple[Step, list[int]]]
+) -> dict[int, list[str]]:
+    """Where the plan would fail if the uncertain durations went against it.
+
+    A line is known by its number, counting from zero. PERSONs who share a line and are in the
+    same trouble are named together. Longer durations break only CONSTRAINTs about time, and
+    the fourteenth where an OBJECT that was carried would arrive too late. Those are broken
+    at one of the plan's steps. So a finding with no line is a fault in this program, and it
+    stops here. An OBJECT that would not be at hand has one mark at its step, whatever needs
+    it there: the OPTION requires it, or it is handed over or carried there. The mark says
+    how long after the start of the step the OBJECT would arrive, where a finding knows.
+    It says "might" where the OBJECT might also be at hand: nobody knows whether an OPTION
+    took it along. Where the OBJECT might be in one of several OPTIONs, it says between
+    which two times the OBJECT would arrive, or up to which time it might.
+    """
+    if not report.at_worst:
+        return {}
+    line_of = {
+        position: number for number, (_, positions) in enumerate(lines) for position in positions
+    }
+    line_of_option: dict[str | None, int] = {
+        step.option: number for number, (step, _) in enumerate(lines) if step.option is not None
+    }
+    together: dict[tuple[int, Constraint, int | None, str | None], list[str]] = {}
+    # At each line, each OBJECT that would not be at hand: the finding says how late it
+    # would arrive, and whether it might be at hand after all.
+    not_at_hand: dict[int, dict[str, Broken]] = {}
+    for found in report.at_worst:
+        number = line_of[found.step] if found.step is not None else line_of_option[found.option]
+        if found.constraint is Constraint.AT_HAND and found.object is not None:
+            # Each finding about this OBJECT at this step has the same delay.
+            not_at_hand.setdefault(number, {})[found.object] = found
+            continue
+        key = (number, found.constraint, found.late, found.want)
+        together.setdefault(key, []).extend(found.persons)
+    marks: dict[int, list[str]] = {}
     for (number, constraint, late, want), persons in together.items():
         who = _people(file, tuple(persons))
         if constraint is Constraint.ARRIVAL and late is not None:

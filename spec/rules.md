@@ -468,6 +468,8 @@ The report with VARIANTs is the report on the TRIP, and then the report on each 
 
 A preview checks the same VARIANTs before and after the proposed additions. Each must be valid in both FILEs. The preview gives the answer, timing risk and known money for the TRIP and for each VARIANT on each side, with the full reports. Applying the proposal requires the same VARIANT arguments in the same order. Only the proposed records go into the FILE. See [two ways to hear the blues](../docs/walkthrough/alternatives/README.md).
 
+Where timing is at risk, the preview in words gives the first step of the plan with a timing WARNING and what would go wrong there. It does this separately before and after the proposal, for the TRIP and each VARIANT. It uses the order of the ITINERARY in the report, joining PERSONs who share a line. If other steps have timing WARNINGs it says how many. The full report has them all, under `at_worst` in JSON. A right still to buy is a separate question.
+
 The preview also compares the OPTIONs taken by each LOCK that lists alternatives. In JSON, `impact.changed_choices` lists each LOCK that takes a different OPTION, with its id as `lock` and the two OPTION ids as `before` and `after`. The TRIP comes first, then each VARIANT in order with its id as `variant`. Only a LOCK with a choice on both sides can change in this sense. Where none changes, the list is absent. The LOCK itself still holds. A change of plan does nothing to a BOOKING.
 
 For example, Jo puts a live performance first and dinner at six second. If the show runs late, dinner moves to eight. A VARIANT that insists on dinner at six moves Jo to a recorded performance instead. The TRIP and the VARIANT can both stay FEASIBLE while each gives up something different.

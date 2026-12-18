@@ -25,3 +25,15 @@ Here is what the next planner needs to know.
 > Sam was prepared to give up dinner for the better show. The bar has cancelled, so offer the pizzeria at seven and the rooftop band at nine. Both are walk-ups. The rooftop still gives Sam music and adds a view. Check the walk between the two doors before relying on the half hour. Sam hasn’t chosen a replacement.
 
 The FILE puts both venues in River North. It gives no door-to-door walking time. The notice establishes only the cancellation. After approval, repeat the same VARIANT arguments with `agloe apply` and the preview’s `--expect` value. Only the notice goes into the FILE. Keep the reasons and the two questions with the private handover.
+
+## When dinner runs long
+
+Try a separate [message from the pizzeria](dinner.json) against the original evening.
+
+```sh
+story=docs/walkthrough/alternatives
+uv run agloe preview examples/an-evening-out/blues-first.json "$story/dinner.json" \
+  --variant "$(cat "$story/bar.json")" --variant "$(cat "$story/roof.json")"
+```
+
+Both evenings are still FEASIBLE. Look at the warning for the rooftop after the change. If dinner takes the full 135 minutes, Sam will still be eating 15 minutes into the set. That leaves out any walk between the doors. Check whether Sam can eat earlier before relying on the rooftop. The bar plan skips dinner and keeps its timing.
