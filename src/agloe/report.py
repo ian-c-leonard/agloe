@@ -215,7 +215,17 @@ def _verify(file: File, report: Report) -> list[str]:
                 pending.append(source)
     # An estimate can rule out a preferred appointment without appearing in the plan.
     used.update(f.id for f in file.facts if isinstance(f, Availability) and f.unavailable)
-    return [f.fact for f in file.found if f.fact in used and f.evidence in ("estimated", "assumed")]
+    uncertain = [f.fact for f in file.found if f.evidence in ("estimated", "assumed")]
+    # The clock can put the last DEADLINE behind us, leaving none in the report.
+    if (
+        uncertain
+        and (now := file.now()) is not None
+        and now.id in uncertain
+        and now.id not in used
+        and any(row.at is not None for row in every_deadline(file.without(now.id)))
+    ):
+        used.add(now.id)
+    return [fact for fact in uncertain if fact in used]
 
 
 class _DayCoverage(TypedDict):
