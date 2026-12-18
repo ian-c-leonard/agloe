@@ -402,6 +402,8 @@ def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
         return False
     if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world, open_pairs):
         return False
+    if reference.needs_two_departures(file, world, _have_to_take(file, world, open_pairs).values()):
+        return False
     refused: list[_Learned] = []
     while True:
         search = _Search(file, world, open_pairs, plain=True, learned=refused)
