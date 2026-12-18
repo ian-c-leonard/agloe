@@ -81,6 +81,26 @@ def _summary(which: str, file: File, result: Report) -> list[str]:
     return [f"{which} — {timing}", *report.money_by_currency(file, result)]
 
 
+def _changed_choices(old: Report, new: Report) -> list[dict[str, str]]:
+    """Compare selections of the same LOCK in the same question, in report order."""
+    changed: list[dict[str, str]] = []
+
+    def compare(left: Report, right: Report, variant: str | None = None) -> None:
+        taken = dict(right.firsts)
+        for lock, option in left.firsts:
+            if lock in taken and option != taken[lock]:
+                row = {"lock": lock, "before": option, "after": taken[lock]}
+                if variant is not None:
+                    row["variant"] = variant
+                changed.append(row)
+
+    compare(old, new)
+    for left, right in zip(old.variants, new.variants, strict=True):
+        assert left.variant == right.variant
+        compare(left.report, right.report, left.variant)
+    return changed
+
+
 def review(
     path: Path, change: Path, expect: str | None, as_json: bool, variants: Sequence[str] = ()
 ) -> str:
@@ -106,11 +126,13 @@ def review(
         before = _asking(before, variants, "Before")
         after = _asking(after, variants, "After")
     old, new = compiler.check(before), compiler.check(after)
+    choices = _changed_choices(old, new)
     already = {each.fact.id for each in before.outranked}
     displaced = [each.fact.id for each in after.outranked if each.fact.id not in already]
     if as_json:
         shape = {
             "impact": {
+                **({"changed_choices": choices} if choices else {}),
                 "before": _impact(before, old),
                 "after": _impact(after, new),
                 "superseded": displaced,
@@ -132,6 +154,7 @@ def review(
                 f"VARIANT {v.id} — {v.name}: {_answer(left.report)} → {_answer(right.report)}"
                 for v, left, right in zip(before.variants, old.variants, new.variants, strict=True)
             ),
+            *(report.changed_choice_in_words(before, after, **row) for row in choices),
             *_summary("TRIP before" if variants else "Before", before, old),
             *_summary("TRIP after" if variants else "After", after, new),
             *(["FACTs set aside — " + ", ".join(displaced)] if displaced else []),
