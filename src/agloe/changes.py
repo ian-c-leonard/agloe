@@ -168,6 +168,7 @@ def review(
         result = json.dumps(shape, ensure_ascii=False, separators=(",", ":")) + "\n"
     else:
         status = "Preview only. Nothing written." if expect is None else "Applied."
+        unchecked = [w.id for w in after.in_words if w.musts or w.must_nots]
         lines = [
             f"{old.answer.value} → {new.answer.value}. {status}",
             "",
@@ -179,6 +180,11 @@ def review(
             *_summary("TRIP after" if variants else "After", after, new),
             *(["FACTs set aside — " + ", ".join(displaced)] if displaced else []),
             "",
+            *_review_changes(
+                "Requirements to check with the travelers in the proposed plan",
+                after,
+                {"wants": unchecked} if unchecked else {},
+            ),
             *_review_changes("Set aside by this change", before, aside, after),
             *_review_changes("Back in force", after, back),
             "Records to append" if expect is None else "Records added",

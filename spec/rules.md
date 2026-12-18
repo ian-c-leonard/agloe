@@ -468,6 +468,8 @@ The report with VARIANTs is the report on the TRIP, and then the report on each 
 
 A preview names the WANTs and DECISIONs in force before the proposal that would no longer hold afterwards. It also names any earlier ones the proposal would bring back. For example, replacing the PERSON who released a LOCK can leave that LOCK in force again. In JSON, `impact.set_aside` and `impact.back_in_force` give the ids under `wants` and `decisions`, each in FILE order. Each entry omits empty lists and is itself absent if it would be empty. Earlier changes are still in the full reports. For example, a new cap can leave a TRIP FEASIBLE by allowing the travelers to spend more. The preview names the cap they would give up.
 
+Before listing the proposed records, the preview in words calls out each WANT in words only that is a must or a must-not in the proposed FILE, including any new one. It gives the original words and each PERSON’s DEGREE OF WANT once for the TRIP and all its VARIANTs. A FEASIBLE answer leaves each such judgment to the travelers.
+
 A preview checks the same VARIANTs before and after the proposed additions. Each must be valid in both FILEs. The preview gives the answer, timing risk and known money for the TRIP and for each VARIANT on each side, with the full reports. Applying the proposal requires the same VARIANT arguments in the same order. Only the proposed records go into the FILE. See [two ways to hear the blues](../docs/walkthrough/alternatives/README.md).
 
 The OPTIMIZER ranks the plans of the TRIP, and a VARIANT plays no part in them. It then shows each VARIANT beside the TRIP's plan shown first, as [VARIANTs side by side](#variants-side-by-side) says.
