@@ -437,6 +437,49 @@ def test_an_option_that_might_meet_a_must_leaves_the_other_one_open(
     assert compiler.check(file) == report
 
 
+@pytest.mark.parametrize(
+    ("coffee", "board", "another_place", "expected"),
+    [
+        ("hotel", "PT11M", False, Answer.INFEASIBLE),
+        ("hotel", "PT10M", False, Answer.FEASIBLE),
+        ("dock", "PT11M", False, Answer.FEASIBLE),
+        ("hotel", "PT11M", True, Answer.UNDETERMINED),
+    ],
+)
+def test_the_boat_between_two_stops_needs_time_to_board(
+    coffee: str, board: str, another_place: bool, expected: Answer
+) -> None:
+    """Coffee ends at nine. Even with no time on the walk Sam cannot reach the dock from
+    the hotel by 8:59. With coffee at the dock Sam can be there early. The listed travel
+    to the pier is COMPLETE from the hotel and the dock, but not from the park."""
+    file = trip(
+        ["sam"],
+        ["hotel", "dock", "pier"] + (["park"] if another_place else []),
+        [stays("coffee", coffee), moves("boat", "dock", "pier"), stays("tour", "pier")],
+        [
+            starts_at("coffee", 8, 30),
+            lasts("coffee", "PT30M"),
+            cutoff("coffee", "PT0S"),
+            starts_at("boat", 9, 10),
+            lasts("boat", "PT5M"),
+            cutoff("boat", board),
+            starts_at("tour", 9, 15),
+            lasts("tour", "PT1H"),
+            cutoff("tour", "PT0S"),
+            takes("walk", "PT0S"),
+            complete("hotel", "pier"),
+            complete("dock", "pier"),
+        ],
+        [lock("coffee", "sam"), lock("tour", "sam")],
+        ways=[way("walk", "hotel", "dock")],
+    )
+    report = answers.check(file)
+    assert report.answer is expected
+    assert compiler.check(file) == report
+    assert apart(file, worst_case(file), "coffee", "tour") is (expected != Answer.FEASIBLE)
+    assert apart(file, best_case(file), "coffee", "tour") is (expected == Answer.INFEASIBLE)
+
+
 def test_a_way_that_opens_after_ten_is_there_for_noon_and_not_for_ten() -> None:
     """Sam is LOCKed at the hotel at 9:00 and at the dock at noon. A ride back leaves at 10:00.
 

@@ -7411,41 +7411,37 @@ class NoTimeBetween:
       Whatever they do on the way, each thing starts where the one before it ended. So the
       things that move them lead from the one PLACE to the other: listed WAYs, unlisted WAYs
       and OPTIONs that move. Together these take at least as long as the quickest chain of
-      them does, with each at its shortest in this world and no waiting. A WAY or an OPTION
+      them does, with each at its shortest and only necessary time for boarding. A WAY or an OPTION
       with no limit to how long it takes is in no chain: nothing follows it. Where even the
       quickest chain is too slow, or there is none, the second OPTION cannot follow.
 
     An unlisted WAY counts wherever this world has one and it could start at some time
     between the two OPTIONs. One COMPLETE FACT whose span holds that whole time rules it out.
-    Where an unlisted WAY might join any two PLACEs, this sees only a FACT about all travel
-    between all PLACEs. With no such FACT it says nothing about the pair. An access cutoff
-    with no limit is not looked at either.
+    Other pairs of PLACEs can still be joined by unlisted WAYs.
 
     So ``apart`` says yes only with a proof. Where it says no, the two OPTIONs can still be
-    apart: FACTs about travel from one PLACE can close every way out of it, and the timing
-    finds that.
+    apart. A ride on the quickest chain may have left too soon.
     """
 
     def __init__(self, file: File, world: World) -> None:
         self._file, self._world = file, world
         self._complete = [fact for fact in file.facts if isinstance(fact, Complete)]
         # From each PLACE: where a listed WAY or an OPTION that moves leads, and how long it
-        # takes at the least.
-        self._leaving: dict[str, list[tuple[str, int]]] = {}
+        # takes at the least and how early a PERSON has to be there to take it.
+        self._leaving: dict[str, list[tuple[str, int, int]]] = {}
         for way in file.ways:
             shortest, longest = world.takes[way.id]
             if longest is None:
                 continue
-            self._leaving.setdefault(way.origin, []).append((way.destination, shortest))
+            self._leaving.setdefault(way.origin, []).append((way.destination, shortest, 0))
             if way.both_ways:
-                self._leaving.setdefault(way.destination, []).append((way.origin, shortest))
+                self._leaving.setdefault(way.destination, []).append((way.origin, shortest, 0))
         for option in file.options:
             terms = world.terms[option.id]
             if option.origin != option.destination and terms.longest is not None:
                 self._leaving.setdefault(option.origin, []).append(
-                    (option.destination, terms.shortest)
+                    (option.destination, terms.shortest, terms.margin or 0)
                 )
-        self._unlisted: dict[tuple[int, ...], tuple[tuple[str, str], ...] | None] = {}
         self._soonest: dict[tuple[str, tuple[int, ...]], dict[str, int]] = {}
         self._apart: dict[tuple[int, int], bool] = {}
 
@@ -7481,37 +7477,36 @@ class NoTimeBetween:
             for number, fact in enumerate(self._complete)
             if (span := fact.fixed()) is not None and span[0] <= over and there_by <= span[1]
         )
-        if self._joined(ruling) is None:
+        if self._world.unlisted is None and not any(
+            self._complete[number].covers(here, there) for number in ruling
+        ):
             return False
         takes = self._reached(here, ruling).get(there)
         return takes is None or over + takes > there_by
 
-    def _joined(self, ruling: tuple[int, ...]) -> tuple[tuple[str, str], ...] | None:
-        """The PLACEs an unlisted WAY can join while these COMPLETE FACTs rule, or None for any.
-
-        ``ruling`` holds the FACTs whose span holds the whole time between two OPTIONs.
-        """
-        if ruling not in self._unlisted:
-            facts = [self._complete[number] for number in ruling]
-            pairs = self._world.unlisted
-            if pairs is None:
-                everywhere = any(fact.origin is None and fact.destination is None for fact in facts)
-                self._unlisted[ruling] = () if everywhere else None
-            else:
-                self._unlisted[ruling] = tuple(
-                    sorted(pair for pair in pairs if not any(fact.covers(*pair) for fact in facts))
-                )
-        return self._unlisted[ruling]
-
     def _reached(self, here: str, ruling: tuple[int, ...]) -> dict[str, int]:
-        """The least time from one PLACE to each PLACE that anything leads to from it."""
+        """A lower bound on the time to reach each PLACE from ``here``.
+
+        A ride from any other PLACE needs its access cutoff as well as its duration.
+        The PERSON has to get to that PLACE after the first OPTION. At ``here`` they may
+        already have been there long enough, so the bound counts no cutoff there.
+
+        Where unlisted WAYs can join any two PLACEs, try each destination only until
+        an unlisted WAY reaches it. All such WAYs take the same time and the search
+        visits their origins in order of earliest arrival. This avoids building a list
+        of all pairs. The COMPLETE FACTs in ``ruling`` hold throughout the transfer.
+        """
         if (here, ruling) not in self._soonest:
-            leaving = self._leaving
-            unlisted = self._joined(ruling)
-            if unlisted:
-                leaving = {origin: list(exits) for origin, exits in leaving.items()}
+            facts = [self._complete[number] for number in ruling]
+            unlisted = self._world.unlisted
+            other: dict[str, list[str]] = {}
+            left: set[str] = set()
+            if unlisted is None:
+                if not any(fact.origin is None and fact.destination is None for fact in facts):
+                    left = {place.id for place in self._file.places}
+            else:
                 for origin, destination in unlisted:
-                    leaving.setdefault(origin, []).append((destination, self._world.unlisted_takes))
+                    other.setdefault(origin, []).append(destination)
             least: dict[str, int] = {}
             ahead = [(0, here)]
             while ahead:
@@ -7519,9 +7514,17 @@ class NoTimeBetween:
                 if place in least:
                     continue
                 least[place] = takes
-                for onward, more in leaving.get(place, ()):
+                for onward, more, margin in self._leaving.get(place, ()):
                     if onward not in least:
-                        heappush(ahead, (takes + more, onward))
+                        board = 0 if place == here else margin
+                        heappush(ahead, (takes + board + more, onward))
+                left.discard(place)
+                for onward in tuple(left) if unlisted is None else other.get(place, ()):
+                    if onward not in least and not any(
+                        fact.covers(place, onward) for fact in facts
+                    ):
+                        heappush(ahead, (takes + self._world.unlisted_takes, onward))
+                        left.discard(onward)
             self._soonest[here, ruling] = least
         return self._soonest[here, ruling]
 
