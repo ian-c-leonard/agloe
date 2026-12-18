@@ -88,6 +88,7 @@ NOT_SURE = (
 NOT_BOOKED = (
     'WARNING: not everything is booked yet. A line marked "!" that names an OFFER says who'
     " still has to buy a right. Only a BOOKING secures one."
+    " Before paying, check that the funds are available and the purchase is approved."
 )
 
 

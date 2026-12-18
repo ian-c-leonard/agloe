@@ -7,7 +7,7 @@ Friday 14 May 2027 (times in America/Chicago)
 The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
   River boat tour
 
-WARNING: not everything is booked yet. A line marked "!" that names an OFFER says who still has to buy a right. Only a BOOKING secures one.
+WARNING: not everything is booked yet. A line marked "!" that names an OFFER says who still has to buy a right. Only a BOOKING secures one. Before paying, check that the funds are available and the purchase is approved.
 
 The plan relies on these FACTs and DECISIONs:
   boat-times: River boat tour happens inside one of 3 windows: it starts at 10:00 am on Friday 14 May 2027; or it starts at 3:00 pm on Friday 14 May 2027; or it starts at 10:00 am on Saturday 15 May 2027
