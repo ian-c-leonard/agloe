@@ -42,6 +42,7 @@ from tests.stories import (
     lies_at,
     lock,
     moves,
+    must,
     needs_no_right,
     needs_right,
     requires_object,
@@ -81,6 +82,8 @@ MONTHS = [
     "November",
     "December",
 ]
+ONE_PLAN = "One possible ITINERARY. Compare the times with what the travelers agreed to."
+EMPTY_PLAN = "The checked requirements allow an empty ITINERARY."
 CHICAGO = " Times are on the clocks of America/Chicago."
 CHANGES = " A column that names its offset from UTC starts or ends with a change of those clocks."
 ONLY_LOCKS = (
@@ -284,7 +287,7 @@ def test_the_calendar_says_what_the_report_says() -> None:
                 if sent["zones_named"]
                 else f" Times are on the clocks of {calendar_of['zone']}."
             )
-            assert calendar_of["says"] == f"The ITINERARY of the report.{zone}{now}{told}", name
+            assert calendar_of["says"] == f"{ONE_PLAN}{zone}{now}{told}", name
             with_nobody += bool(nobody)
             # The report shows when a step ends at the earliest. The calendar adds how late
             # it can end, where the FILE gives a range.
@@ -408,11 +411,11 @@ def test_the_calendar_has_a_column_for_the_steps_with_nobody_in_them() -> None:
         ["the permit would arrive 1 h after this starts."]
     ]
     assert laid["warned"] is True
-    assert laid["says"] == f"The ITINERARY of the report.{CHICAGO}{WARNS}"
+    assert laid["says"] == f"{ONE_PLAN}{CHICAGO}{WARNS}"
     assert warnings_are_those_of_the_report(sent, in_words(), laid, "three vans")
     # Without the report in words, the calendar has the same marks and warns of nothing.
     bare = calendar(sent)
-    assert (bare["warned"], bare["says"]) == (False, f"The ITINERARY of the report.{CHICAGO}")
+    assert (bare["warned"], bare["says"]) == (False, f"{ONE_PLAN}{CHICAGO}")
     assert [[mark["name"] for mark in each["marks"]] for each in bare["days"]] == [
         ["visit", "first-van", "other-van"],
         ["last-van"],
@@ -441,7 +444,7 @@ def test_the_calendar_has_a_column_for_the_steps_with_nobody_in_them() -> None:
     laid = calendar(later, {"answer": "FEASIBLE"}, words)
     assert (laid["nobody"], laid["warned"]) == (False, False)
     assert laid["says"] == (
-        f"The ITINERARY of the report.{CHICAGO} The calendar shows the first 62 columns. It"
+        f"{ONE_PLAN}{CHICAGO} The calendar shows the first 62 columns. It"
         " leaves out what comes after them, up to Sunday 22 August 2027."
         " The report also warns of something at 1 step after the days shown."
     )
@@ -997,7 +1000,7 @@ def test_the_calendar_says_which_time_of_the_trip_is_undone() -> None:
     laid = calendar(sent, report.as_json(file, found), report.as_text(file, found))
     # In the order of the DECISIONs that undo. Each time has its offset, as in the report.
     assert laid["says"] == (
-        f"The ITINERARY of the report.{CHICAGO}"
+        f"{ONE_PLAN}{CHICAGO}"
         " A DECISION that the TRIP ends at 6:00 pm (UTC-5) on Saturday 15 May 2027 is undone."
         " A DECISION that the TRIP starts at 8:00 am (UTC-5) on Saturday 15 May 2027 is undone."
         ' Why: "The museum opens at nine."'
@@ -1006,7 +1009,7 @@ def test_the_calendar_says_which_time_of_the_trip_is_undone() -> None:
     assert [day["bounds"] for day in laid["days"]] == [[]]
     # A LOCK or a cap that is undone is no time of the TRIP: the calendar says nothing of it.
     sent, found_as_json, words = in_words(EXAMPLES / "a-ticket" / "sam-skips-the-visit.json")
-    assert calendar(sent, found_as_json, words)["says"] == f"The ITINERARY of the report.{CHICAGO}"
+    assert calendar(sent, found_as_json, words)["says"] == f"{ONE_PLAN}{CHICAGO}"
     sent, found_as_json, words = in_words(EXAMPLES / "a-ticket" / "the-cap-is-raised.json")
     assert sent["undone"] and "undone" not in calendar(sent, found_as_json, words)["says"]
 
@@ -1015,10 +1018,10 @@ def test_the_calendar_says_the_time_now_that_the_file_states(tmp_path: Path) -> 
     """The time now is a FACT about time. The calendar says it, whatever else the FILE holds."""
     now = " The FILE states the time now: 9:00 am (UTC-5) on Monday 10 May 2027."
     sent, found, words = in_words(EXAMPLES / "the-room" / "on-monday.json")
-    assert calendar(sent, found, words)["says"] == f"The ITINERARY of the report.{CHICAGO}{now}"
+    assert calendar(sent, found, words)["says"] == f"{ONE_PLAN}{CHICAGO}{now}"
     # A FILE that states none says nothing of it.
     sent, found, words = in_words(EXAMPLES / "the-room" / "nobody-said-what-time-it-is.json")
-    assert calendar(sent, found, words)["says"] == f"The ITINERARY of the report.{CHICAGO}"
+    assert calendar(sent, found, words)["says"] == f"{ONE_PLAN}{CHICAGO}"
     # Two drives that anybody can join: the FILE has no BOOKING and no OFFER, so the page has
     # no part for them. It states the time now all the same, and the calendar says it, also
     # before the report comes.
@@ -1043,7 +1046,7 @@ def test_the_calendar_marks_the_steps_at_which_the_report_warns_of_something() -
     by_name = {mark["name"]: mark for mark in laid["days"][0]["marks"]}
     assert by_name["Flight home"]["warns"] == ["Alex and Sam would be 5 min too late for this."]
     assert by_name["Museum visit"]["warns"] == []
-    assert laid["says"] == f"The ITINERARY of the report.{CHICAGO}{WARNS}"
+    assert laid["says"] == f"{ONE_PLAN}{CHICAGO}{WARNS}"
     assert laid["warned"] is True
     # A right that is not bought yet is a warning too.
     sent, found, words = in_words(EXAMPLES / "a-ticket" / "not-bought-yet.json")
@@ -1212,7 +1215,7 @@ def test_the_calendar_marks_a_warning_at_a_step_with_nobody_in_it_for_a_real_rep
     laid = calendar(sent, report.as_json(file, found), words)
     assert warnings_are_those_of_the_report(sent, words, laid, "the permit comes late")
     assert laid["warned"] is True
-    assert laid["says"] == f"The ITINERARY of the report.{CHICAGO}{WARNS}"
+    assert laid["says"] == f"{ONE_PLAN}{CHICAGO}{WARNS}"
     shown = [
         (mark["name"], mark["first"], mark["when"], mark["late"], mark["warns"])
         for mark in laid["days"][0]["marks"]
@@ -1550,7 +1553,7 @@ def test_a_day_on_which_the_clocks_go_back_has_a_column_before_and_one_after() -
     first, second = "2027-11-07T01:10:00-05:00", "2027-11-07T01:10:00-06:00"
     laid = calendar(alone((f"{first}[America/Chicago]", 300), (f"{second}[America/Chicago]", 300)))
     assert names(laid) == ["Sunday 7 November 2027 (UTC-5)", "Sunday 7 November 2027 (UTC-6)"]
-    assert laid["says"] == f"The ITINERARY of the report.{CHICAGO}{CHANGES}"
+    assert laid["says"] == f"{ONE_PLAN}{CHICAGO}{CHANGES}"
     assert laid["hours"] == {"from": 0, "to": 2 * 60}
     assert marks(laid, 0) == [(0, "planned", 0, 0, 70, 5, True, True)]
     assert marks(laid, 1) == [(1, "planned", 0, 0, 70, 5, True, True)]
@@ -1854,7 +1857,7 @@ def test_only_a_report_on_a_trip_that_cannot_work_marks_anything() -> None:
     odd = {**found, "conflict": ["visit-time", "lock-visit", "lock-flight"]}
     laid = calendar(sent, odd)
     assert all(mark["clash"] == [] for mark in laid["days"][0]["marks"])
-    assert laid["says"] == f"The ITINERARY of the report.{CHICAGO}"
+    assert laid["says"] == f"{ONE_PLAN}{CHICAGO}"
 
 
 def test_a_time_of_the_trip_says_its_date_where_its_column_has_another() -> None:
@@ -1885,9 +1888,7 @@ def test_a_time_of_the_trip_says_its_date_where_its_column_has_another() -> None
 def test_a_calendar_with_no_step_shows_the_hours_of_the_trip() -> None:
     """Nobody has to do anything, and the TRIP is from 1:00 am to 5:00 am."""
     laid = calendar(framed(at(1), at(5), visit=False))
-    assert laid["says"] == (
-        f"The ITINERARY of the report is empty: nobody has to do anything.{CHICAGO}"
-    )
+    assert laid["says"] == f"{EMPTY_PLAN}{CHICAGO}"
     assert laid["hours"] == {"from": 0, "to": 6 * 60}
     assert laid["days"][0]["marks"] == []
     assert laid["days"][0]["bounds"] == [
@@ -1943,6 +1944,30 @@ def test_a_step_with_no_time_is_named_beside_the_calendar() -> None:
     assert laid["says"] == ONLY_LOCKS + CHICAGO
 
 
+@pytest.mark.parametrize("steps", [False, True])
+@pytest.mark.parametrize("count", [1, 2])
+def test_an_empty_calendar_can_still_leave_a_request_to_check(steps: bool, count: int) -> None:
+    requests = [
+        {**must("rest", "alex"), "itinerary": {"words": "A quiet afternoon"}},
+        {**must("view", "alex"), "itinerary": {"words": "Watch the sunset together"}},
+    ]
+    file = trip(
+        ["alex"],
+        ["pier"],
+        [stays("breakfast", "pier")],
+        [starts_at("breakfast", 8), lasts("breakfast", "PT30M")],
+        [lock("breakfast", "alex")] if steps else [],
+        wants=requests[:count],
+    )
+    result = compiler.check(file)
+    assert result.answer is Answer.FEASIBLE
+    assert bool(result.itinerary) == steps
+    laid = calendar(sent_for(file, result), report.as_json(file, result))
+    assert laid["says"].startswith(ONE_PLAN if steps else EMPTY_PLAN)
+    left = "1 WANT" if count == 1 else "2 WANTs"
+    assert f"Check {left} stated only in words." in laid["says"]
+
+
 def test_a_calendar_with_nothing_on_it_says_why() -> None:
     nothing_locked = trip(["alex"], ["pier"], [stays("fireworks", "pier")], [], [])
     no_time = trip(
@@ -1984,7 +2009,7 @@ def test_a_calendar_with_nothing_on_it_says_why() -> None:
             "step": 0,
         }
     ]
-    assert idle["says"] == "The ITINERARY of the report is empty: nobody has to do anything."
+    assert idle["says"] == EMPTY_PLAN
     # Where the view sends no TRIP, the page says that there is no calendar.
     assert none["says"] == "There is no calendar of this TRIP: the view could not make one."
     for laid in (empty, untimed, idle, none):
@@ -2009,7 +2034,7 @@ def test_the_calendar_shows_two_months_at_most_and_says_where_the_trip_ends() ->
     assert len(laid["days"]) == 62
     assert (names(laid)[0], names(laid)[-1]) == ("Saturday 15 May 2027", "Thursday 15 July 2027")
     assert laid["says"] == (
-        f"The ITINERARY of the report.{CHICAGO}"
+        f"{ONE_PLAN}{CHICAGO}"
         " The calendar shows the first 62 columns. It leaves out what comes after them, up to"
         " Sunday 22 August 2027."
     )
