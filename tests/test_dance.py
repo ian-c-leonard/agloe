@@ -1,8 +1,10 @@
 """The next planner can check the times and tell whose clearance is still missing."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any, cast
+from xml.etree import ElementTree
 
 import pytest
 
@@ -82,3 +84,31 @@ def test_the_last_minute_is_when_both_can_still_finish(walk: str, leave: int, li
         assert sound["end"][11:16] == f"15:{58 - (limit - minute)}"
     for minute in (limit + 1, 50):
         assert check(walk, minute, cleared)["answer"] == "INFEASIBLE"
+
+
+def test_the_picture_asks_for_clearance_for_each_walker() -> None:
+    pages = DANCE.parents[2] / "pages"
+    page = (pages / "file/index.html").read_text()
+    drawing = page.split('id="their-song"', 1)[1].split("</li>", 1)[0]
+    assert "docs/walkthrough/dance/" in drawing
+    assert (pages / "img/beech.svg").is_file()
+    assert ElementTree.parse(pages / "img/beech.svg").getroot().get("viewBox") == "0 0 520 240"
+    assert re.findall(r'<input type="checkbox" id="clear-(\w+)"', drawing) == BOTH
+    for cleared in ([], ["mac"], ["lou"], BOTH):
+        orchard = check("orchard", 36, cleared)
+        key = " ".join(cleared)
+        state = drawing.split(f'data-cleared="{key}">', 1)[1].split("</p>", 1)[0]
+        if cleared == BOTH:
+            assert orchard["answer"] == "FEASIBLE" and "Both" in state
+        else:
+            assert orchard["answer"] == "UNDETERMINED"
+            (needed,) = orchard["missing"]
+            assert [m["person"] for m in needed] == [name for name in BOTH if name.title() in state]
+    for walk, minute, cleared in (("green", 33, []), ("orchard", 36, BOTH)):
+        journey, sound = check(walk, minute, cleared)["itinerary"]
+        panel = drawing.split(f'data-walk="{walk}">', 1)[1].split("</div>", 1)[0]
+        times = (journey["start"], journey["end"], sound["end"])
+        shown = [f"3:{when[14:16]}" for when in times]
+        spare = 58 - int(sound["end"][14:16])
+        assert re.findall(r"3:\d\d", panel) == [*shown, f"3:{minute + spare}"]
+        assert f"{spare} min" in panel
