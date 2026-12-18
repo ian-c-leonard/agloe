@@ -36,6 +36,7 @@ from tests.stories import (
 )
 from tests.test_less_time import less_time
 from tests.test_limits_each_day import on
+from tests.test_variants import asked, variant
 
 HOUR = 3600
 SOAK = EXAMPLES / "a-long-soak"
@@ -342,6 +343,53 @@ def test_the_report_says_that_the_plan_sets_the_length(name: str) -> None:
         {"option": "soak", "takes": length_written(found.lengths[0][1])}
     ]
     assert "controllable" not in shown["report"]  # type: ignore[operator]
+
+
+def test_a_shorter_visit_can_beat_every_length_considered() -> None:
+    """Kai would happily stay for three hours. Jo is content with 90 minutes. Leaving
+    after 90 minutes gives Kai 25 more points than leaving after an hour, at no cost to Jo."""
+    short = less_time("short-soak", "onsen", ("jo", "like"), fine="PT1H30M", too_much="PT2H")
+    both = ("kai", "jo")
+    file = at_the_onsen(LONG_SOAK, short, persons=both)
+    found = ranked(file)
+    assert found.sure and found.total == 100
+    assert found.lengths == (("soak", HOUR),)
+    assert (("soak", 90 * 60),) not in lengths_of(file)
+    fixed = at_the_onsen(LONG_SOAK, short, persons=both, length=lasts("soak", "PT1H30M"))
+    better = ranked(fixed)
+    assert dict(better.scores) == {"kai": 25, "jo": 100}
+    assert better.total > found.total
+    assert "schedule_search" not in optimizer_report.as_json(fixed, better)
+    assert "schedules considered" not in optimizer_report.as_text(fixed, better)
+    heading = optimizer_report.as_text(file, found).splitlines()[0]
+    assert "schedules considered" in heading and "Other durations may score higher." in heading
+    assert optimizer_report.as_json(file, found)["schedule_search"] == "sampled"
+
+
+def test_a_range_the_travelers_cannot_choose_is_not_a_sample() -> None:
+    file = at_the_onsen(LONG_SOAK, length=lasts_between("soak", "PT1H", "PT4H"))
+    found = ranked(file)
+    assert "schedule_search" not in optimizer_report.as_json(file, found)
+    assert "schedules considered" not in optimizer_report.as_text(file, found)
+
+
+def test_the_warning_applies_to_plans_compared_and_repairs_too() -> None:
+    file = asked(at_the_onsen(LONG_SOAK), variant("visit", ("pin", "soak", ("kai",))))
+    beside = compiler.side_by_side(file)
+    assert beside == optimizer.side_by_side(file)
+    text = optimizer_report.as_text(file, ranked(file), variants=beside)
+    assert "Of the schedules considered, it comes first" in text
+
+    # Both visits start at five. A fix can release the LOCK on tea and let Kai soak.
+    clash = at_the_onsen(LONG_SOAK, more=(("tea", 17, 0, lasts("tea", "PT1H"), False),))
+    checked = compiler.check(clash)
+    repair = compiler.repair(clash, 3)
+    assert repair.fixes and repair == optimizer.repair(clash, 3)
+    assert "schedule_search" not in optimizer_report.as_json(clash, checked)
+    assert optimizer_report.as_json(clash, checked, repair)["schedule_search"] == "sampled"
+    text = optimizer_report.as_text(clash, checked, repair)
+    assert "Other durations may score higher." in text
+    assert "Of the schedules considered with this fix, this plan comes first" in text
 
 
 def test_a_plan_ranked_next_says_how_long_it_takes() -> None:

@@ -82,7 +82,7 @@ Repeat while the traveler wants to plan or a decision needs attention.
 
 Both measures need a plan that works in the worst case. Even if the TRIP is UNDETERMINED, use `agloe check FILE --variant VARIANT --json` to try a proposed LOCK. Read both complete reports. Compare what each depends on and what each rules out. A LOCK can rule out an uncertain first choice and leave a known alternative. If both answers still depend on a missing FACT, ask about it before drawing a conclusion.
 
-Use `agloe optimize FILE --variant VARIANT` to compare plans where they exist. Give a SCORE only where the OPTIMIZER supplies one. When it samples schedules, explain that another time could do better. The VARIANT belongs to the question and is never written in the FILE.
+Use `agloe optimize FILE --variant VARIANT` to compare plans where they exist. Give a SCORE only where the OPTIMIZER supplies one. When it samples schedules, explain that a different start or duration could do better. If someone named a length that would suit them, compare it in a copy of the FILE before ruling it out. Keep the original range in the FILE. The VARIANT belongs to the question and is never written in the FILE.
 
 ## Talking with the traveler
 

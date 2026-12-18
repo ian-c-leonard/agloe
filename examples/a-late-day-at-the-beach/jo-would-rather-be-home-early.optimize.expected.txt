@@ -1,4 +1,4 @@
-Of the schedules considered, this plan ranks first for every set of weights that agrees with the travelers' choices. Other start times may score higher.
+Of the schedules considered, this plan ranks first for every set of weights that agrees with the travelers' choices. Other times or durations may score higher.
 
 OPEN: Kai has not ranked a late day at the beach. Until Kai does, the OPTIMIZER assumes nothing about how much it weighs for Kai beyond what Kai's choices between two plans say.
 

@@ -30,7 +30,7 @@ INSTRUCTIONS = (
     "check says whether the TRIP is FEASIBLE, INFEASIBLE or UNDETERMINED, with the evidence: "
     "the plan, the records that conflict, or what is still to be found out. optimize says "
     "which plan ranks first by what each PERSON wants. When schedule_search is sampled, "
-    "other start times may score higher. "
+    "other times or durations may score higher. "
     "weigh says what each PIN would rule out and what hangs on each OPTION, WANT and route. "
     "starters gives the WANTs for basic needs that fit the TRIP, such as a bed each night, for "
     "the agent to add to the FILE where they fit. Agloe knows nothing about the world but what "
@@ -93,7 +93,9 @@ async def check(
 
 @server.tool(
     description=(
-        "Rank the plans that work for a TRIP. Check each request in `first.not_counted` "
+        "Rank the plans that work for a TRIP. When `schedule_search` is `sampled`, "
+        "`sure` applies only to the schedules considered. Check other promising start times "
+        "or durations separately. Check each request in `first.not_counted` "
         "against the travelers' words and holders in `report.in_words`, even when `first.sure` "
         "is true. Compare who does what in `report.itinerary` and `first.rival.plan` when "
         "there is a rival. Give the FILE in `file`, as a JSON object or as "
