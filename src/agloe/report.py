@@ -3834,7 +3834,7 @@ def _step_name(file: File, step: Step) -> str:
     return what
 
 
-def first_timing_risk(file: File, report: Report, which: str) -> list[str]:
+def first_timing_risk(file: File, report: Report, which: str = "") -> list[str]:
     """The first marked step of this schedule. Buying a right is a separate concern."""
     if not report.at_worst:
         return []
@@ -3845,10 +3845,18 @@ def first_timing_risk(file: File, report: Report, which: str) -> list[str]:
     zone, _ = step_zones(file, report.itinerary)[positions[0]]
     clock = replace(clock_for(file, report).on(zone), labels=True)
     when = clock.moment(step.start)
-    result = [
-        f"  First step at risk ({which}) — {_step_name(file, step)} at {when}",
-        *(f"    {mark}" for mark in marks[number]),
-    ]
+    context = f"{which}, " if which else ""
+    lead = f"  First step at risk ({context}longest durations)"
+    result = [f"{lead} — {_step_name(file, step)} at {when}"]
+    if step.option is not None and any(
+        found.constraint is Constraint.ARRIVAL and found.option == step.option
+        for found in report.at_worst
+    ):
+        cutoff = file.cutoff(step.option)
+        if cutoff and cutoff.margin:
+            by = clock.moment(step.start - cutoff.margin)
+            result.append(f"    Arrive at {_starts_at(file, step.option)} by {by}.")
+    result.extend(f"    {mark}" for mark in marks[number])
     if more := len(marks) - 1:
         steps = "step" if more == 1 else "steps"
         result.append(f"    See the report for {more} more {steps} at risk.")

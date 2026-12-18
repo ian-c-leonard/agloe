@@ -13,7 +13,8 @@ def test_dinner_only_puts_the_rooftop_at_risk() -> None:
     preview = review(EVENING, proposal, None, False, [BAR, ROOF])
     top, detail = preview.split("Records to append")
     assert top.count("First step at risk") == 1
-    assert "VARIANT roof after" in top
+    assert "VARIANT roof after" in top and "longest durations" in top
+    assert "Arrive at" not in top
     assert "Rooftop band" in top and "9:00 pm" in top and "America/Chicago" in top
     warning = "Sam would still be busy for 15 min when this starts."
     assert warning in top and warning in detail
@@ -69,8 +70,29 @@ def test_the_cutoff_is_the_one_in_the_report_even_after_applying(tmp_path: Path)
     before = review(path, proposal, None, False).split("Records to append")[0]
     after = review(path, proposal, seen["expect"], False).split("Records added")[0]
     assert before.count(detail) == after.count(detail) == 2
+    assert before.count("Arrive at O'Hare by 4:15 pm (America/Chicago)") == 2
     assert after == before.replace("Preview only. Nothing written.", "Applied.")
     assert json.loads(path.read_bytes())["places"][-1]["id"] == "stop"
+
+
+def test_a_midnight_flight_needs_the_previous_days_cutoff(tmp_path: Path) -> None:
+    trip = tmp_path / "midnight.json"
+    flight = (EXAMPLES / "flight-home" / "works-but-risky.json").read_text()
+    trip.write_text(flight.replace("15T14:00", "15T21:00").replace("15T17:00", "16T00:00"))
+    tighter = {
+        "id": "earlier",
+        "option": "flight",
+        "arrive_before_start": "PT50M",
+        "at": "2027-05-14T09:00:00-05:00[America/Chicago]",
+    }
+    proposal = tmp_path / "change.json"
+    proposal.write_text(json.dumps({"facts": [tighter]}))
+    top = review(trip, proposal, None, False).split("Records to append")[0]
+    before, after = top.split("After —")
+    assert "12:00 am (America/Chicago) on Sunday 16 May" in before
+    assert "Arrive at O'Hare by 11:15 pm (America/Chicago) on Saturday 15 May" in before
+    assert "Arrive at O'Hare by 11:10 pm (America/Chicago) on Saturday 15 May" in after
+    assert "5 min too late" in before and "10 min too late" in after
 
 
 def test_a_right_to_buy_is_not_itself_a_timing_risk(tmp_path: Path) -> None:

@@ -80,7 +80,7 @@ def _summary(which: str, file: File, result: Report) -> list[str]:
         timing = "timing at risk"
     return [
         f"{which} — {timing}",
-        *report.first_timing_risk(file, result, which),
+        *report.first_timing_risk(file, result),
         *report.money_by_currency(file, result),
     ]
 
