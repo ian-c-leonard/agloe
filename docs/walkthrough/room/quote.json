@@ -1,0 +1,16 @@
+{
+  "facts": [
+    {
+      "id": "quote",
+      "offer": {
+        "options": ["night"],
+        "places": 1,
+        "holds": 2,
+        "prices": [{"amount": "90.00", "currency": "USD"}],
+        "expires": "2027-05-12T12:00:00-05:00[America/Chicago]"
+      },
+      "at": "2027-05-12T09:00:00-05:00[America/Chicago]",
+      "source": {"text": "Second seller’s Friday room quote for two, payment in full before noon", "evidence": "confirmed"}
+    }
+  ]
+}
