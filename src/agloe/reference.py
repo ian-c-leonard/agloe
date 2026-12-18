@@ -7497,16 +7497,18 @@ class NoTimeBetween:
         of all pairs. The COMPLETE FACTs in ``ruling`` hold throughout the transfer.
         """
         if (here, ruling) not in self._soonest:
-            facts = [self._complete[number] for number in ruling]
+            # Index the pairs as Complete.covers reads them. None stands for every PLACE.
+            closed = {(self._complete[n].origin, self._complete[n].destination) for n in ruling}
             unlisted = self._world.unlisted
             other: dict[str, list[str]] = {}
             left: set[str] = set()
-            if unlisted is None:
-                if not any(fact.origin is None and fact.destination is None for fact in facts):
-                    left = {place.id for place in self._file.places}
-            else:
-                for origin, destination in unlisted:
-                    other.setdefault(origin, []).append(destination)
+            if (None, None) not in closed:
+                if unlisted is None:
+                    left = {p.id for p in self._file.places if (None, p.id) not in closed}
+                else:
+                    for origin, destination in unlisted:
+                        if (None, destination) not in closed:
+                            other.setdefault(origin, []).append(destination)
             least: dict[str, int] = {}
             ahead = [(0, here)]
             while ahead:
@@ -7519,10 +7521,10 @@ class NoTimeBetween:
                         board = 0 if place == here else margin
                         heappush(ahead, (takes + board + more, onward))
                 left.discard(place)
+                if (place, None) in closed:
+                    continue
                 for onward in tuple(left) if unlisted is None else other.get(place, ()):
-                    if onward not in least and not any(
-                        fact.covers(place, onward) for fact in facts
-                    ):
+                    if onward not in least and (place, onward) not in closed:
                         heappush(ahead, (takes + self._world.unlisted_takes, onward))
                         left.discard(onward)
             self._soonest[here, ruling] = least

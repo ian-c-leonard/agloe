@@ -480,6 +480,29 @@ def test_the_boat_between_two_stops_needs_time_to_board(
     assert apart(file, best_case(file), "coffee", "tour") is (expected == Answer.INFEASIBLE)
 
 
+@pytest.mark.parametrize("closed", [complete("hotel", None), complete(None, "pier")])
+def test_a_complete_departure_or_arrival_can_rule_out_every_unlisted_detour(
+    closed: Document,
+) -> None:
+    file = trip(
+        ["sam"],
+        ["hotel", "dock", "pier"],
+        [stays("coffee", "hotel"), stays("tour", "pier")],
+        [
+            starts_at("coffee", 8, 30),
+            lasts("coffee", "PT30M"),
+            cutoff("coffee", "PT0S"),
+            starts_at("tour", 9, 15),
+            lasts("tour", "PT1H"),
+            cutoff("tour", "PT0S"),
+            closed,
+        ],
+        [lock("coffee", "sam"), lock("tour", "sam")],
+    )
+    assert apart(file, best_case(file), "coffee", "tour")
+    assert compiler.check(file) == answers.check(file)
+
+
 def test_a_way_that_opens_after_ten_is_there_for_noon_and_not_for_ten() -> None:
     """Sam is LOCKed at the hotel at 9:00 and at the dock at noon. A ride back leaves at 10:00.
 
