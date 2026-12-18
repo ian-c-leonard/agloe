@@ -446,6 +446,8 @@ A report reads the FILE without the DECISIONs that are undone, and it lists them
 
 No ITINERARY relies on a DECISION that is undone, or on one that undoes another, and no conflict holds either. A conflict is a set of records of which each is needed, and it is found among the FACTs, the WANTs and the DECISIONs that hold.
 
+Jo has a LOCK on the 8:30 ferry to the station and another on the 8:50 train. The crossing takes eleven minutes. The train closes boarding ten minutes before it leaves. Jo arrives at 8:41, one minute late. The conflict needs both LOCKs, the two starts, the crossing time and the cutoff. What the other travelers do cannot get Jo there earlier.
+
 ## The answer can come first
 
 A check can give its answer as soon as the answer is proved, ahead of its report. The answer comes by itself, marked as unfinished. It is no report and it shows no evidence: the evidence comes with the report, when the check is done. That report is the one this page describes.

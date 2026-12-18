@@ -848,7 +848,43 @@ def best_cases(remaining: Remaining) -> Iterator[World]:
 
 def can_work(remaining: Remaining) -> bool:
     """Whether any ITINERARY works in some best case of what is left of a FILE."""
-    return any(any_works(remaining.file, world) for world in best_cases(remaining))
+    file = remaining.file
+    return any(
+        not _locked_arrival_is_late(file, world) and any_works(file, world)
+        for world in best_cases(remaining)
+    )
+
+
+def _locked_arrival_is_late(file: File, world: World) -> bool:
+    """Two LOCKs alone can prove that a PERSON arrives late.
+
+    A movement with a strictly earlier fixed start must come first. The arrival that
+    counts for the later OPTION is that movement or one after it. So it cannot be
+    earlier than the first movement's end. Staying at a PLACE sets no such bound. At equal
+    starts, a step of zero length could come first, so leave the order to the search.
+    """
+    locks = file.locks
+    if len(locks) < 2:
+        return False
+    moving = {o.id for o in file.options if o.origin != o.destination}
+    for ride in locks:
+        if ride.option not in moving:
+            continue
+        before = world.terms[ride.option]
+        if before.fixed_start is None:
+            continue
+        earliest = before.fixed_start + before.shortest
+        for stop in locks:
+            after = world.terms[stop.option]
+            if (
+                after.fixed_start is not None
+                and before.fixed_start < after.fixed_start
+                and after.margin is not None
+                and earliest + after.margin > after.fixed_start
+                and not set(ride.persons).isdisjoint(stop.persons)
+            ):
+                return True
+    return False
 
 
 def with_no_offer(world: World) -> World:
