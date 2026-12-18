@@ -503,6 +503,18 @@ ROOM_TERM = (
 )
 
 
+def test_a_deadline_names_the_choice_even_above_the_plan() -> None:
+    path = EXAMPLES / "the-room" / "a-late-show-instead.json"
+    doc = json.loads(path.read_text())
+    doc["decisions"][-1]["lock"] = ["late-show", "night"]
+    file = load(doc)
+    listed = open_in(file, compiler.check(file))
+    (deadline,) = listed["groups"][-1]["items"]
+    assert deadline["mark"] == "due"
+    assert "With the LOCK on Late show, no plan" in deadline["says"]
+    assert "Night at the hotel" in deadline["says"]
+
+
 def test_the_list_holds_the_deadlines_that_the_report_lists() -> None:
     """Sam still has to buy a ticket, and the OFFER for it ends on Thursday at five. The
     report lists that as a DEADLINE: something is to be done or decided by then."""

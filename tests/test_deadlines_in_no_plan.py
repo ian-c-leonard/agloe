@@ -92,8 +92,7 @@ def test_a_room_unused_with_the_show_can_still_be_the_fallback() -> None:
     assert fallback.report.answer is Answer.FEASIBLE
     assert fallback.report.firsts == (("lock-late-show", "night"),)
     assert deadline_lines(file, found)[0].endswith(
-        " With the LOCK choices above fixed, no plan that might work has anybody in"
-        " Night at the hotel."
+        " With the LOCK on Late show, no plan that might work has anybody in Night at the hotel."
     )
     ranked = optimizer.rank(file, 1)
     assert ranked is not None and compiler.rank(file, 1) == ranked
