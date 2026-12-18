@@ -56,6 +56,8 @@ function whenOf(step, zone) {
  *   under the name of its step.
  * - `choices`, for a plan: each OPTION of the plan with the PERSONs in it whom no LOCK names
  *   for it. The COMPILER chose it for them, and nobody has decided it.
+ * - `review`, for any answer: requests in words, partial days, estimates or assumptions
+ *   to verify and commitments left to check.
  * - `deadlines`, for any report that lists DEADLINEs: each one in its line of the report, as
  *   a drawing of the BOOKING or the OFFER that it is about. The heading is what the report
  *   says above them: which time it takes as the time now, or that the FILE states none. A
@@ -98,19 +100,28 @@ export function open(trip, report = null, stated = null) {
   const due = lines.length ? [group("deadlines", stated.deadlines.over.join("\n"), lines.map((line) => item("", line.says, { of: line.about, mark: "due" })))] : [];
   const person = new Map(trip.persons.map((each) => [each.id, someone(each.name)]));
   const check = (id, name, says) => item(name, says, { records: [id], mark: "asked" });
-  const reviewOf = (items) => items.length ? [group("review", "Check with the travelers or the source", items)] : [];
-  const verify = (report.verify ?? []).map((id) => {
+  const review = [];
+  for (const want of report.in_words ?? []) {
+    const names = want.holders.filter((holder) => holder.degree !== 0).map((holder) => person.get(holder.person));
+    if (names.length) review.push(check(want.want, listed(names), `Unchecked request — ${want.words}`));
+  }
+  for (const row of report.day_coverage ?? []) {
+    if (row.partial.length) review.push(check(row.want, row.want, `Partial stretches excluded on ${listed(row.partial)} (${row.zone}).`));
+  }
+  for (const id of report.verify ?? []) {
     const source = report.sources.find((row) => row.fact === id);
-    return check(id, id, `Verify this ${source.evidence} FACT — ${source.text ?? source.url ?? person.get(source.person)}`);
-  });
+    review.push(check(id, id, `Verify this ${source.evidence} FACT — ${source.text ?? source.url ?? person.get(source.person)}`));
+  }
+  for (const id of report.reconcile ?? []) review.push(check(id, id, "Check this commitment. Confirm any refund or new arrangement separately."));
+  const checks = review.length ? [group("review", "Check with the travelers or the source", review)] : [];
   if (report.answer === "INFEASIBLE") {
     const records = [...ruledOut(report)];
     // The report in words names each of them under one line. Where it does not, the page
     // cannot say what rules out every plan.
     if (!records.length || records.some((id) => typeof stated.records[id] !== "string")) return none;
     const items = records.map((id) => item(id, stated.records[id], { records: [id], mark: "clash" }));
-    const groups = [group("conflict", stated.conflict, items, stated.also, stated.first), ...reviewOf(verify), ...due];
-    return { says: "No plan works.", count: items.length + verify.length, clash: true, asked: verify.length > 0, groups };
+    const groups = [group("conflict", stated.conflict, items, stated.also, stated.first), ...checks, ...due];
+    return { says: "No plan works.", count: items.length + review.length, clash: true, asked: review.length > 0, groups };
   }
   if (report.answer === "UNDETERMINED") {
     const cases = casesIn(report);
@@ -118,7 +129,7 @@ export function open(trip, report = null, stated = null) {
     const items = cases.map((_, n) => item("", stated.cases[n], { records: [`case:${n}`], mark: "asked", more: further(stated.under[n] ?? []) }));
     const says = "The FILE does not say enough to tell whether this trip works.";
     const inLists = listsIn(report);
-    if (inLists === null) return { says, count: items.length, clash: false, asked: true, groups: [group("cases", stated.heading ?? "", items, stated.also, stated.first), ...due] };
+    if (inLists === null) return { says, count: items.length + review.length, clash: false, asked: true, groups: [group("cases", stated.heading ?? "", items, stated.also, stated.first), ...checks, ...due] };
     // A report that writes its cases in lists: what every case holds, under the heading of
     // the cases, and then each list under its own heading, as the report says them.
     const all = inLists.all_of.length;
@@ -130,7 +141,7 @@ export function open(trip, report = null, stated = null) {
     const groups = all ? [[stated.heading, items.slice(0, all)], ...lists] : [[`${stated.heading}\n${heads[0]}`, lists[0][1]], ...lists.slice(1)];
     const last = groups.length - 1;
     const made = groups.map(([heading, some], n) => group("cases", heading, some, n === last ? stated.also : [], n === 0 ? stated.first : []));
-    return { says, count: items.length, clash: false, asked: true, groups: [...made, ...due] };
+    return { says, count: items.length + review.length, clash: false, asked: true, groups: [...made, ...checks, ...due] };
   }
   if (report.answer !== "FEASIBLE" || trip.itinerary !== true || !stated.whole) return none;
   const clocks = typeof trip.zone === "string" ? clocksOf(trip.zone, trip.zones_named) : "";
@@ -160,19 +171,9 @@ export function open(trip, report = null, stated = null) {
     const more = choose ? [{ says: choose, of: at.of, inset: true }] : [];
     return [item(step.name, listed(free.map((id) => person.get(id))), { ...at, more, decide: { lock: step.option, persons: free } })];
   });
-  const review = [];
-  for (const want of report.in_words ?? []) {
-    const names = want.holders.filter((holder) => holder.degree !== 0).map((holder) => person.get(holder.person));
-    if (names.length) review.push(check(want.want, listed(names), `Unchecked request — ${want.words}`));
-  }
-  for (const row of report.day_coverage ?? []) {
-    if (row.partial.length) review.push(check(row.want, row.want, `Partial stretches excluded on ${listed(row.partial)} (${row.zone}).`));
-  }
-  review.push(...verify);
-  for (const id of report.reconcile ?? []) review.push(check(id, id, "Check this commitment. Confirm any refund or new arrangement separately."));
   const groups = [
     ...(warnings.length ? [group("warnings", stated.explains.join("\n"), warnings)] : []),
-    ...reviewOf(review),
+    ...checks,
     ...(timing.length ? [group("timing", "The times shown are suggestions", timing)] : []),
     ...(choices.length ? [group("choices", "No LOCK names these PERSONs for these OPTIONs of the plan:", choices)] : []),
     ...due,

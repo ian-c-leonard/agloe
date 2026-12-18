@@ -950,6 +950,25 @@ def test_the_estimate_to_verify_is_separate_from_the_records_that_conflict() -> 
     assert (listed["count"], listed["clash"], listed["asked"]) == (4, True, True)
 
 
+def test_a_request_in_words_survives_both_forms_of_an_open_question() -> None:
+    from tests.test_in_words import in_words as wanted_in_words
+
+    for example in ("depends-on-the-price", "the-visit-has-no-time-yet"):
+        document = json.loads((EXAMPLES / f"a-ticket/{example}.json").read_text())
+        document["wants"].append(wanted_in_words(("sam", 10), words="Step-free access"))
+        file = load(document)
+        found = compiler.check(file)
+        assert found.answer is Answer.UNDETERMINED
+        listed = open_in(file, found)
+        cases = [g for g in listed["groups"] if g["kind"] == "cases"]
+        assert cases
+        assert listed["count"] == 1 + sum(len(g["items"]) for g in cases)
+        (review,) = [g for g in listed["groups"] if g["kind"] == "review"]
+        (request,) = review["items"]
+        assert request["name"] == "Sam" and "Step-free access" in request["says"]
+        assert request["mark"] == "asked" and request["decide"] is None
+
+
 def test_a_cancellation_names_the_conflict_and_leaves_tickets_to_check_after_release() -> None:
     doc = flight_home()
     doc["facts"].append(
@@ -963,6 +982,12 @@ def test_a_cancellation_names_the_conflict_and_leaves_tickets_to_check_after_rel
     file = load(doc)
     blocked = said(open_in(file, compiler.check(file)))
     assert ("cancelled", "Flight home is UNAVAILABLE") in blocked[0][1]
+    assert blocked[1][1] == [
+        (
+            "flight-tickets",
+            "Check this commitment. Confirm any refund or new arrangement separately.",
+        )
+    ]
     doc["decisions"].append(
         {
             "id": "release",
