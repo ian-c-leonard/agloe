@@ -460,11 +460,13 @@ The ITINERARY that proved a TRIP FEASIBLE is not shown: it need not be the one t
 
 ## VARIANTs
 
-A question about a FILE can ask about VARIANTs as well: what-if versions of the TRIP, such as "suppose Sam goes to the blues bar". A VARIANT comes with the question and is never written in the FILE. It has an id, a name, and one PIN or more. A PIN is a LOCK that applies only inside its VARIANT: it names an OPTION of the FILE and the PERSONs of the FILE who take part in it, each once, as a LOCK does, and it has an id of its own. Every id of the VARIANTs and their PINs differs from every other, and from every id of the FILE. `agloe check` and `agloe optimize` take each VARIANT as JSON text after `--variant`, once for each, and their MCP tools take a list of them under `variants`. A VARIANT is read as strictly as a FILE. Where one does not follow the format, the question is refused, with each problem placed by the VARIANT's place in the order asked, such as `/variants/0/pins/0`.
+A question about a FILE can ask about VARIANTs as well: what-if versions of the TRIP, such as "suppose Sam goes to the blues bar". A VARIANT comes with the question and is never written in the FILE. It has an id, a name, and one PIN or more. A PIN is a LOCK that applies only inside its VARIANT: it names an OPTION of the FILE and the PERSONs of the FILE who take part in it, each once, as a LOCK does, and it has an id of its own. Every id of the VARIANTs and their PINs differs from every other, and from every id of the FILE. `agloe check`, `agloe optimize` and `agloe weigh` take each VARIANT as JSON text after `--variant`, once for each, and their MCP tools take a list of them under `variants`. A VARIANT is read as strictly as a FILE. Where one does not follow the format, the question is refused, with each problem placed by the VARIANT's place in the order asked, such as `/variants/0/pins/0`.
+
+All three reports give each VARIANT asked about, in order, even where no plan works. In words they give its id and name and a line for each PIN with its id, the PERSONs and the OPTION. As JSON, each entry in `variants` gives the `id`, `name` and `pins` as asked. A report asked about no VARIANT has no `variants`.
 
 The COMPILER checks the TRIP, and then each VARIANT, in the order asked. It checks a VARIANT as it checks the FILE with each PIN of the VARIANT as one more LOCK, after the DECISIONs that hold, with the id of the PIN. Every rule of this page holds for it: the VARIANT is FEASIBLE, INFEASIBLE or UNDETERMINED, and its report has the evidence for its answer. A PIN that the plan relies on, or that conflicts, is named by its id, as a LOCK is. No other VARIANT plays a part in that check. So one VARIANT never changes another, or the TRIP's own answer.
 
-The report with VARIANTs is the report on the TRIP, and then the report on each VARIANT, in the order asked. In words, each VARIANT comes before the FACTs that count a time from a moment that nobody knows yet, the PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another replaces, the WANTs that another replaces, the entries of holders that another outranks, the FACTs that another outranks and the DECISIONs that are undone, with a heading that has its id and its name, and a line for each of its PINs, with what it supposes. Its report follows. As JSON, the report has `variants`: each with its id, its name, its PINs as they were asked, and its `report`. A report asked about no VARIANT has no `variants`. Where the answer comes first, it is the answer about the TRIP. The answer about the TRIP also decides how `agloe check` ends.
+The COMPILER gives the report on the TRIP, and then the report on each VARIANT, in the order asked. In words, each VARIANT comes before the FACTs that count a time from a moment that nobody knows yet, the PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another replaces, the WANTs that another replaces, the entries of holders that another outranks, the FACTs that another outranks and the DECISIONs that are undone. Its report follows its PINs. As JSON, each VARIANT has its own `report`. Where the answer comes first, it is the answer about the TRIP. The answer about the TRIP also decides how `agloe check` ends.
 
 The OPTIMIZER ranks the plans of the TRIP, and a VARIANT plays no part in them. It then shows each VARIANT beside the TRIP's plan shown first, as [VARIANTs side by side](#variants-side-by-side) says.
 
@@ -566,6 +568,19 @@ The OPTIMIZER ranks the plans of each VARIANT as it ranks those of the TRIP: the
 
 For example, with [blues first](../examples/an-evening-out/blues-first.json) Sam asks about two evenings: "the-blues-bar", where a PIN has Sam at the blues bar, and "dinner-first", where two PINs have Sam at dinner and then at the blues bar. Dinner and the rooftop band come first for the TRIP, with a SCORE of 74.4 for Sam. Beside that plan, Sam takes part in the show at the blues bar instead of dinner and the rooftop band, and that plan comes first for sure, with 55. Where Sam has dinner first, nothing works: dinner ends at 8:30 pm, half an hour after the show starts, and the COMPILER's report on that VARIANT names both PINs among the records that conflict.
 
+Both `agloe optimize` and `agloe weigh` show what Sam asked about even for the evening that cannot work. The entry for `dinner-first` in `variants` gives these fields.
+
+```json
+{
+  "id": "dinner-first",
+  "name": "Dinner before the blues bar",
+  "pins": [
+    {"id": "pin-dinner", "lock": "dinner-pizzeria", "persons": ["sam"]},
+    {"id": "pin-the-bar-after-dinner", "lock": "blues-bar", "persons": ["sam"]}
+  ]
+}
+```
+
 ### Repair
 
 Where the TRIP is INFEASIBLE, the OPTIMIZER looks for fixes. A fix takes PERSONs out of LOCKs. For each LOCK that it touches, it undoes the LOCK and LOCKs the PERSONs it leaves there into the same OPTION, or the same list of OPTIONs. A LOCK with nobody left is undone whole. The OPTIMIZER then picks who takes part in each OPTION freely, as it does for any plan. A fix changes no FACT, no WANT and no other DECISION: whether a FACT is wrong is for a person to say, with a FACT that corrects it. A fix works where some plan of the TRIP with those changes works, so that the TRIP with them is FEASIBLE. A fix holds nothing needless: where it still works with one of its PERSONs left in one of its LOCKs, it is not a fix. Where no LOCK lists OPTIONs, taking more PERSONs out of LOCKs never stops a fix working, so where a fix leaves PERSONs in a LOCK, undoing that LOCK whole works too, and its PERSONs can choose that instead. Where a LOCK lists OPTIONs, taking a PERSON out of another LOCK can make an earlier OPTION of its list still possible, and the TRIP with it is not always FEASIBLE: so a fix is checked as it is. Where no plan works even with every LOCK undone, there is no fix.
@@ -600,7 +615,9 @@ In [blues first](../examples/an-evening-out/blues-first.json), the best SCORE is
 
 With `--option`, `agloe weigh` weighs only the PINs of those OPTIONs and those OPTIONs alone. An `--option` that names no OPTION of the FILE is refused.
 
-In words, the report gives the best SCORE of the TRIP, then a line for each VARIANT: what it supposes, whom in which OPTION it rules out, and its best SCORE. Then a line for each set of OPTIONs and WAYs that it supposes UNAVAILABLE: what they are, and the best SCORE without them, or that no plan works without them. A SCORE is rounded to a tenth. As JSON, the report has `best`, the best SCORE of the TRIP as a fraction, or null where no plan works; `pins`, with each VARIANT: its `option` and `person`, or the `variant` asked about, its `rules_out`, each OPTION with the `persons` that it rules out there, and its `best`; and `unavailable`, with each set: what it is `about`, an `option`, a `want`, or an `origin` and a `destination`, then its `options`, its `ways`, the `locks` that name one of its OPTIONs, and its `best`. `agloe weigh` ends with 0 where the TRIP has a plan that works, and 1 where it has none.
+In words, the report gives the best SCORE of the TRIP, then what each VARIANT supposes, whom in which OPTION it rules out, and its best SCORE. Then a line for each set of OPTIONs and WAYs that it supposes UNAVAILABLE: what they are, and the best SCORE without them, or that no plan works without them. A SCORE is rounded to a tenth. As JSON, the report has `best`, the best SCORE of the TRIP as a fraction, or null where no plan works; `pins`, with each VARIANT: its `option` and `person`, or under `variant` the id of the question in `variants`, its `rules_out`, each OPTION with the `persons` that it rules out there, and its `best`; and `unavailable`, with each set: what it is `about`, an `option`, a `want`, or an `origin` and a `destination`, then its `options`, its `ways`, the `locks` that name one of its OPTIONs, and its `best`.
+
+Where no plan of the TRIP works in the worst case, `agloe weigh` lists the VARIANTs asked about without weighing them. The lists `pins` and `unavailable` are empty. `agloe weigh` ends with 0 where the TRIP has a plan that works, and 1 where it has none.
 
 ## Examples
 

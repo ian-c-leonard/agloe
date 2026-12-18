@@ -103,6 +103,7 @@ from agloe.file import (
     TripEnd,
     TripStart,
     Untimed,
+    Variant,
     Want,
     Window,
     WithObject,
@@ -321,7 +322,7 @@ def as_json(
         out["offer_terms"] = _offer_terms_as_json(file)
     if report.variants:
         # The report on each VARIANT, in the order asked, after everything about the TRIP.
-        out["variants"] = [_variant_as_json(file, each) for each in report.variants]
+        out["variants"] = [_variant_with_report(file, each) for each in report.variants]
     if file.unavailable:
         out["unavailable"] = sorted(file.unavailable)
     if pending := [*file.reconcile, *(booking.id for booking in _bookings_to_check(file))]:
@@ -679,15 +680,22 @@ def _ways_left_as_json(file: File) -> dict[str, object]:
     }
 
 
-def _variant_as_json(file: File, supposed: Supposed) -> dict[str, object]:
-    """One VARIANT: its id, its name, its PINs as they were asked, and its report."""
-    variant = next(each for each in file.variants if each.id == supposed.variant)
+def variant_as_json(variant: Variant) -> dict[str, object]:
+    """The question as asked, in the same shape for check, optimize and weigh."""
     return {
         "id": variant.id,
         "name": variant.name,
         "pins": [
             {"id": pin.id, "lock": pin.option, "persons": list(pin.persons)} for pin in variant.pins
         ],
+    }
+
+
+def _variant_with_report(file: File, supposed: Supposed) -> dict[str, object]:
+    """One VARIANT with its report."""
+    variant = next(each for each in file.variants if each.id == supposed.variant)
+    return {
+        **variant_as_json(variant),
         "report": as_json(file.supposing(variant), supposed.report),
     }
 
