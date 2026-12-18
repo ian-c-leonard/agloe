@@ -5,6 +5,12 @@ description: Turn a traveler's message, reservation or timetable into a small Ag
 
 # Check a change
 
+## When a new route looks easier
+
+Check what each traveler still has to do. A faster ride can get everyone to the station and leave the rental car behind. Keep the return and the proposed activity in the same VARIANT. A PIN for a return with two possible starts leaves the hour open. Check the actual order. To test only the later start, restrict the times on a separate practice copy.
+
+Read that VARIANT’s own answer even if the TRIP is FEASIBLE. Give the next planner the supplier’s terms and the exact question to repeat. [Check the talk and the camera return together](../../docs/walkthrough/return/README.md).
+
 ## Before replacing a BOOKING
 
 Lead with what to keep or change, who must agree and by when. Which comes first, the new OFFER’s expiry or a higher cancellation fee? Check each seller’s time zone. Say what waiting costs at each deadline and what happens if nobody acts.
