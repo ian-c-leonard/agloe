@@ -1,0 +1,44 @@
+{
+  "persons": [
+    {"id": "mac", "name": "Mac"},
+    {"id": "lou", "name": "Lou"}
+  ],
+  "places": [
+    {"id": "beech", "name": "Copper beech"},
+    {"id": "hut", "name": "Radio hut"}
+  ],
+  "options": [
+    {"id": "green", "name": "Around the bowling green", "from": "beech", "to": "hut"},
+    {"id": "orchard", "name": "Through the orchard", "from": "beech", "to": "hut"},
+    {"id": "sound", "name": "Mic check", "place": "hut"}
+  ],
+  "ways": [],
+  "budgets": [],
+  "wants": [
+    {"id": "dance", "name": "Our first dance", "itinerary": {"words": "We first danced to this song ten picnics ago. We’d love to dance together under the beech when it starts at 3:32."}, "holders": [
+      {"person": "mac", "degree": "like", "by": "mac", "at": "2035-09-08T15:18:00+00:00[UTC]"},
+      {"person": "lou", "degree": "like", "by": "lou", "at": "2035-09-08T15:18:00+00:00[UTC]"}
+    ], "by": "mac", "at": "2035-09-08T15:18:00+00:00[UTC]"}
+  ],
+  "facts": [
+    {"id": "mac-start", "person": "mac", "starts_from": "beech", "at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "Mac and Lou are together under the beech.", "evidence": "confirmed"}},
+    {"id": "lou-start", "person": "lou", "starts_from": "beech", "at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "Mac and Lou are together under the beech.", "evidence": "confirmed"}},
+    {"id": "routes", "complete": {"leaving": {"earliest": "2035-09-08T15:18:00+00:00[UTC]", "latest": "2035-09-08T23:59:00+00:00[UTC]"}},"at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "Try just the walks in the grounds team's directions.", "evidence": "assumed"}},
+    {"id": "green-time", "option": "green", "starts_at": "2035-09-08T15:33:00+00:00[UTC]", "at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "Leave after a minute of the song.", "evidence": "assumed"}},
+    {"id": "green-length", "option": "green", "duration": "PT17M", "at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "The public walk takes 17 minutes for the pair.", "evidence": "confirmed"}},
+    {"id": "green-lead", "option": "green", "arrive_before_start": "PT0S", "at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "The public walk takes 17 minutes for the pair.", "evidence": "confirmed"}},
+    {"id": "green-right", "option": "green", "needs_right": false, "at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "The public walk takes 17 minutes for the pair.", "evidence": "confirmed"}},
+    {"id": "orchard-time", "option": "orchard", "starts_at": "2035-09-08T15:36:00+00:00[UTC]", "at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "Leave at the last note.", "evidence": "assumed"}},
+    {"id": "orchard-length", "option": "orchard", "duration": "PT9M", "at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "The nine minutes include the gate. Each walker needs clearance.", "evidence": "confirmed"}},
+    {"id": "orchard-lead", "option": "orchard", "arrive_before_start": "PT0S", "at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "The nine minutes include the gate. Each walker needs clearance.", "evidence": "confirmed"}},
+    {"id": "orchard-right", "option": "orchard", "needs_right": true, "at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "The nine minutes include the gate. Each walker needs clearance.", "evidence": "confirmed"}},
+    {"id": "finish", "option": "sound", "starts_within": [{"earliest_start": "2035-09-08T15:18:00+00:00[UTC]", "latest_end": "2035-09-08T15:58:00+00:00[UTC]"}], "at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "The producer needs the check finished by 3:58 pm.", "evidence": "confirmed"}},
+    {"id": "sound-length", "option": "sound", "duration": "PT7M", "at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "Down Radio starts on arrival and needs both readers for seven minutes.", "evidence": "confirmed"}},
+    {"id": "sound-lead", "option": "sound", "arrive_before_start": "PT0S", "at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "Down Radio starts on arrival and needs both readers for seven minutes.", "evidence": "confirmed"}},
+    {"id": "sound-right", "option": "sound", "needs_right": false, "at": "2035-09-08T15:18:00+00:00[UTC]", "source": {"text": "The two readers need no separate ticket.", "evidence": "assumed"}}
+  ],
+  "decisions": [
+    {"id": "begin", "trip_starts_at": "2035-09-08T15:18:00+00:00[UTC]", "by": "mac", "at": "2035-09-08T15:18:00+00:00[UTC]"},
+    {"id": "together", "lock": "sound", "persons": ["mac", "lou"], "by": "mac", "at": "2035-09-08T15:18:00+00:00[UTC]"}
+  ]
+}
