@@ -28,3 +28,12 @@ Both reports say FEASIBLE. The original BOOKING still covers both guests and lea
 ## What would a higher cap change?
 
 Alex suggests [raising the cap](limit.json) from $160 to $210. Try `agloe preview docs/walkthrough/room/trip.json docs/walkthrough/room/limit.json` separately. The room still works. The preview names the DECISION that set the $160 cap. The new cap would leave $90 under the limit. Alex and Sam still have only $40 to spend. A proposal from Alex gives no evidence that Sam agreed to a purchase.
+
+Suppose they both agree to carry both charges and add the missing $50 to the fund. They secure the new room before noon. They still have a deadline. What if the hotel receives the cancellation at 6 pm?
+
+| Cancellation received | New room | Hotel keeps | Final cost |
+| --- | --- | --- | --- |
+| Before 6 pm | $90 | $20 | $110 |
+| At 6 pm | $90 | $120 | $210 |
+
+The first line assumes the hotel returns the difference. Missing the second deadline costs $100 even after they secured the lower price. They would spend $50 more than their original limit. Before paying, check that they can get confirmation of both the new room and the cancellation in time. If the new payment is unclear, contact the seller before retrying or giving up the original room.

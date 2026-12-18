@@ -7,11 +7,15 @@ description: Turn a traveler's message, reservation or timetable into a small Ag
 
 ## Before replacing a BOOKING
 
-Lead with what to keep or change, who must agree and by when. Which comes first, the new OFFER’s expiry or a higher cancellation fee? Check each seller’s time zone. Say what waiting costs at each deadline and what happens if nobody acts.
+Lead with what to keep or change, who must agree and by when. Check what the original booking protected for each traveler. If the replacement saves a wait but nobody has confirmed it gets them there on time, make that check part of the advice before they pay.
+
+Work back from when each seller must receive payment or cancellation. Allow for confirmation, the order of steps and each seller’s time zone. Say what waiting costs at each deadline and what happens if nobody acts.
 
 Count each payment once, even if the plan leaves the BOOKING unused. Separate what is paid, what is still due and what the replacement would cost. Check the amount available to spend as well as the cap. Can the travelers buy first while the original charge stands? If they cancel first, will the seller hold the replacement until they can pay?
 
 Show any shortfall at payment time separately from the eventual cost. Ask how much would return to the same fund and when the travelers could use it for the new order. Keep a possible refund out of the balance.
+
+Check what happens if just the first step succeeds. They pay in time for the cheaper price but miss the cancellation cutoff. Does that combination cross their limit or exceed what they agreed to lose? Tell them while they can still decide. If payment is unclear, confirm it before retrying or giving up the original. If the switch fails, cancelling the original alone can be a separate decision.
 
 At handover, pass on the evidence, open questions and whose approval is outstanding. Permission to find a receipt or update the FILE covers only that task. Before acting, get each required traveler’s approval for the cancellation, the new charge and the order of those steps.
 
