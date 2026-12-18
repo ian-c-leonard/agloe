@@ -79,7 +79,7 @@ show as one time of day are never drawn as one.
 
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import cast
@@ -528,6 +528,7 @@ _STEP: _Shape = {
     "start": (dict, _NONE),
     "end": (dict, _NONE),
     "latest": (dict, _NONE),
+    "arrive_by": (dict, _NONE),
     "own": (dict, _NONE),
     "parts": list,
     "windows": list,
@@ -680,6 +681,27 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
             own = clock.of(record) if record is not None else clock
             return lambda moment: None if moment is None else _on_clocks(own, moment)
 
+        def arrive_by(step: _Step) -> Trip | None:
+            """The time to be at the starting PLACE for this start in the ITINERARY."""
+            if clock is None or step.zones is None or step.start is None:
+                return None
+            if not step.persons or step.option is None:
+                return None
+            cutoff = taken.cutoff(step.option)
+            if cutoff is None or not cutoff.margin:
+                return None
+            moment = step.start - cutoff.margin
+            zone = step.zones[0]
+            try:
+                changed = local(moment, zone).utcoffset() != local(step.start, zone).utcoffset()
+            except Unwritable:
+                # The cutoff can precede year 1 even when the start is drawable.
+                return None
+            if named or zone != file.zone:
+                at = clock.on(zone)
+                return _on_clocks(replace(at, offsets=at.offsets or changed), moment)
+            return _time(file, moment, changed or offsets or _comes_twice(file, moment))
+
         def own(step: _Step) -> Trip | None:
             """When a step happens on the clocks on which it starts and ends, where the report
             names the zone of each time."""
@@ -758,6 +780,7 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
                     "start": time(step.start),
                     "end": time(step.end),
                     "latest": time(step.latest),
+                    "arrive_by": arrive_by(step),
                     "own": own(step),
                     "parts": _parts(step, days),
                     "windows": [
@@ -3307,6 +3330,10 @@ def _is_a_step(
         and (start is None or _is_a_time(start))
         and (end is None or (start is not None and _is_a_time(end)))
         and (latest is None or (end is not None and _is_a_time(latest)))
+        and (
+            said["arrive_by"] is None
+            or (planned and option is not None and bool(takers) and _is_a_time(said["arrive_by"]))
+        )
         and _is_own(said["own"], start, end)
         and _are_parts(cast("list[object]", said["parts"]), days, start, end is not None, cut)
     )
