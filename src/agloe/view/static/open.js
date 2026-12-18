@@ -41,6 +41,8 @@ function whenOf(step, zone) {
  * - `conflict`, for a TRIP that cannot work: each FACT, WANT and DECISION that the report
  *   names as ruling out every plan, by its id and with its line. The heading is the report's
  *   own line over them.
+ * - `review`, for a plan or a conflict: estimates and assumptions to verify. A plan can
+ *   also leave requests unchecked, dates partly covered and commitments to check.
  * - `cases`, for a TRIP that depends on what the FILE does not say: each case in which the
  *   report says the trip works, with its line. Where the report writes the cases as all of
  *   some things plus one entry of each of some lists, each of those things and each entry is
@@ -94,13 +96,21 @@ export function open(trip, report = null, stated = null) {
   const lines = stated.deadlines === null ? [] : stated.deadlines.lines;
   if (lines.length !== named.length || lines.some((line) => line.about.length !== 1)) return none;
   const due = lines.length ? [group("deadlines", stated.deadlines.over.join("\n"), lines.map((line) => item("", line.says, { of: line.about, mark: "due" })))] : [];
+  const person = new Map(trip.persons.map((each) => [each.id, someone(each.name)]));
+  const check = (id, name, says) => item(name, says, { records: [id], mark: "asked" });
+  const reviewOf = (items) => items.length ? [group("review", "Check with the travelers or the source", items)] : [];
+  const verify = (report.verify ?? []).map((id) => {
+    const source = report.sources.find((row) => row.fact === id);
+    return check(id, id, `Verify this ${source.evidence} FACT — ${source.text ?? source.url ?? person.get(source.person)}`);
+  });
   if (report.answer === "INFEASIBLE") {
     const records = [...ruledOut(report)];
     // The report in words names each of them under one line. Where it does not, the page
     // cannot say what rules out every plan.
     if (!records.length || records.some((id) => typeof stated.records[id] !== "string")) return none;
     const items = records.map((id) => item(id, stated.records[id], { records: [id], mark: "clash" }));
-    return { says: "No plan works.", count: items.length, clash: true, asked: false, groups: [group("conflict", stated.conflict, items, stated.also, stated.first), ...due] };
+    const groups = [group("conflict", stated.conflict, items, stated.also, stated.first), ...reviewOf(verify), ...due];
+    return { says: "No plan works.", count: items.length + verify.length, clash: true, asked: verify.length > 0, groups };
   }
   if (report.answer === "UNDETERMINED") {
     const cases = casesIn(report);
@@ -124,7 +134,6 @@ export function open(trip, report = null, stated = null) {
   }
   if (report.answer !== "FEASIBLE" || trip.itinerary !== true || !stated.whole) return none;
   const clocks = typeof trip.zone === "string" ? clocksOf(trip.zone, trip.zones_named) : "";
-  const person = new Map(trip.persons.map((each) => [each.id, someone(each.name)]));
   const steps = trip.steps.map((step, n) => ({ ...step, n, name: step.name ?? "another WAY" }));
   const warnings = steps.flatMap((step) => (stated.warnings[step.n] ?? []).map((warned) => item(step.name, warned.says, { when: whenOf(step, trip.zone), of: [String(step.n), ...warned.about], mark: "warned" })));
   // The report as JSON says whether it warns of something: no plan is sure to hold, or
@@ -151,7 +160,6 @@ export function open(trip, report = null, stated = null) {
     const more = choose ? [{ says: choose, of: at.of, inset: true }] : [];
     return [item(step.name, listed(free.map((id) => person.get(id))), { ...at, more, decide: { lock: step.option, persons: free } })];
   });
-  const check = (id, name, says) => item(name, says, { records: [id], mark: "asked" });
   const review = [];
   for (const want of report.in_words ?? []) {
     const names = want.holders.filter((holder) => holder.degree !== 0).map((holder) => person.get(holder.person));
@@ -160,14 +168,11 @@ export function open(trip, report = null, stated = null) {
   for (const row of report.day_coverage ?? []) {
     if (row.partial.length) review.push(check(row.want, row.want, `Partial stretches excluded on ${listed(row.partial)} (${row.zone}).`));
   }
-  for (const id of report.verify ?? []) {
-    const source = report.sources.find((row) => row.fact === id);
-    review.push(check(id, id, `Verify this ${source.evidence} FACT — ${source.text ?? source.url ?? person.get(source.person)}`));
-  }
+  review.push(...verify);
   for (const id of report.reconcile ?? []) review.push(check(id, id, "Check this commitment. Confirm any refund or new arrangement separately."));
   const groups = [
     ...(warnings.length ? [group("warnings", stated.explains.join("\n"), warnings)] : []),
-    ...(review.length ? [group("review", "Check with the travelers or the source", review)] : []),
+    ...reviewOf(review),
     ...(timing.length ? [group("timing", "The times shown are suggestions", timing)] : []),
     ...(choices.length ? [group("choices", "No LOCK names these PERSONs for these OPTIONs of the plan:", choices)] : []),
     ...due,

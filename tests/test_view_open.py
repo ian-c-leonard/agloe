@@ -934,6 +934,22 @@ def test_an_empty_plan_is_identified_and_an_estimate_calls_for_verification() ->
     assert any("Usual time" in row["says"] for group in listed["groups"] for row in group["items"])
 
 
+def test_the_estimate_to_verify_is_separate_from_the_records_that_conflict() -> None:
+    from tests.test_evidence import at_the_rink
+
+    file = at_the_rink()
+    found = compiler.check(file)
+    listed = open_in(file, found)
+    conflict, review = listed["groups"]
+    assert [item["name"] for item in conflict["items"]] == list(found.conflict)
+    assert review["kind"] == "review"
+    (estimate,) = review["items"]
+    assert estimate["records"] == ["match-time"]
+    assert estimate["says"] == "Verify this estimated FACT — Usual start"
+    assert estimate["decide"] is None
+    assert (listed["count"], listed["clash"], listed["asked"]) == (4, True, True)
+
+
 def test_a_cancellation_names_the_conflict_and_leaves_tickets_to_check_after_release() -> None:
     doc = flight_home()
     doc["facts"].append(
