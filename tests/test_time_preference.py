@@ -243,6 +243,11 @@ def test_where_plans_trade_off_the_people_choose() -> None:
     # for Sam: no question to one PERSON settles the two.
     assert found.rival.closer == ()
     words = optimizer_report.as_text(file, found)
+    first, other = words.split("SCOREs under the middle weights", 1)[0].split(
+        "  The plan that can beat it:"
+    )
+    assert "Dinner at the steakhouse: Alex and Sam, starting at 6:45 pm" in first
+    assert "Dinner at the steakhouse: Alex and Sam, starting at 6:00 pm" in other
     assert (
         "No question to one PERSON would settle the two plans: each PERSON for whom one of them"
         " can be better finds it no worse whatever the weights. How much each weighs their WANTs"

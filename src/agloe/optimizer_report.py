@@ -38,6 +38,7 @@ from agloe.optimizer import (
     Question,
     Ranked,
     Repair,
+    Rival,
     Starts,
     Supposed,
     Unknown,
@@ -116,7 +117,10 @@ def as_text(
         else:
             heading = heading.replace("Of the plans that work", "Of the schedules considered")
         heading += " Other start times may score higher."
-    lines = [heading]
+    lines = _not_counted(file)
+    if lines:
+        lines.append("")
+    lines += [heading, *_compare_plans(file, ranked)]
     lines += _open(file, ranked)
     if asked := questions(file, ranked):
         lines += ["", f"The question that could change a SCORE the most: {_asked(file, asked[0])}"]
@@ -285,15 +289,19 @@ def _open(file: File, ranked: Ranked) -> list[str]:
             None if timed is None else wants[timed.of],
         )
         lines += ["", f"OPEN: {said}"]
-    for want, persons in not_counted(file):
-        who = _listed([names[each] for each in persons])
-        judges = "judges" if len(persons) == 1 else "judge"
-        lines += [
-            "",
-            f"OPEN: {wants[want]} is in words only, and the OPTIMIZER does not count it. {who}"
-            f" {judges} each plan by it.",
-        ]
     return lines
+
+
+def _not_counted(file: File) -> list[str]:
+    """What the travelers have to judge for themselves, before a ranking or a proposed fix."""
+    wants = not_counted(file)
+    if not wants:
+        return []
+    return [
+        "OPEN: The OPTIMIZER does not count these requests. Check each plan against the"
+        " travelers' words.",
+        *(f"  {want}: {report.record_in_words(file, want)}" for want, _ in wants),
+    ]
 
 
 def _without_amounts(
@@ -510,6 +518,8 @@ def _repair(file: File, repair: Repair) -> list[str]:
         " fix or decline it. SCOREs are under the middle weights of each PERSON's ranking and"
         " choices."
     ]
+    if requests := _not_counted(file):
+        lines += ["", *requests]
     for number, fix in enumerate(repair.fixes, 1):
         lines += ["", f"Fix {number}: take {_taken_out(file, fix)}", *_fixed(file, fix)]
     return lines
@@ -1083,6 +1093,37 @@ def _ordinal(number: int) -> str:
     return f"{number}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th') }"
 
 
+def _compare_plans(file: File, ranked: Ranked) -> list[str]:
+    """Only the OPTIONs where attendance, a chosen start or a counted length differs."""
+    rival = ranked.rival
+    if rival is None:
+        return []
+    starts, other_starts = dict(ranked.starts), dict(rival.starts)
+    lengths, other_lengths = dict(ranked.lengths), dict(rival.lengths)
+    changed = {
+        option.id
+        for option, first, other in zip(file.options, ranked.who, rival.who, strict=True)
+        if first != other
+        or starts.get(option.id) != other_starts.get(option.id)
+        or lengths.get(option.id) != other_lengths.get(option.id)
+    }
+    if not changed:
+        return []
+
+    def side(plan: Ranked | Rival) -> list[str]:
+        options = _participation(file, plan.who, plan.starts, plan.lengths, changed)
+        return [f"  {line}" for line in options] or ["    None of these OPTIONs."]
+
+    return [
+        "",
+        "Where the plans differ in who takes part, start time or length:",
+        "  Ranked first:",
+        *side(ranked),
+        "  The plan that can beat it:",
+        *side(rival),
+    ]
+
+
 def _plan(
     file: File,
     who: Who,
@@ -1095,17 +1136,23 @@ def _plan(
     where the plan sets that and how long it takes where the plan counts that, and then the
     likes and dislikes it keeps and what it spends for each WANT to spend less, one WANT to a
     line."""
+    lines = _participation(file, who, starts, lengths) or ["  nobody takes part in any OPTION"]
+    return lines + _kept(file, keeps) + _spent(file, spent) + _apart(file, who)
+
+
+def _participation(
+    file: File, who: Who, starts: Starts, lengths: Lengths, only: set[str] | None = None
+) -> list[str]:
+    """The same OPTION lines for the full plan and the comparison with its rival."""
     options = to_show(file.options)
     names = to_show(file.persons, "and")
-    lines = [
+    return [
         f"  {options[option.id]}: {_listed([names[person] for person in persons])}"
         + _starting(file, option.id, starts, ", ")
         + _taking(option.id, lengths)
         for option, persons in zip(file.options, who, strict=True)
-        if persons
+        if persons and (only is None or option.id in only)
     ]
-    lines = lines or ["  nobody takes part in any OPTION"]
-    return lines + _kept(file, keeps) + _spent(file, spent) + _apart(file, who)
 
 
 def _taking(option: str, lengths: Lengths) -> str:

@@ -116,10 +116,17 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         want["name"] = named[want["id"]]
     assert main(["optimize", str(written(tmp_path, document))]) == 0
     said = capsys.readouterr().out.splitlines()
-    assert said[:14] == [
+    assert said[:21] == [
         "Of the plans that work, this one comes first, though not for sure: under some sets of"
         " weights that agree with every PERSON's ranking and choices, another plan has a"
         " higher total, by 20 at most. Each other plan can fall at least as far behind.",
+        "",
+        "Where the plans differ in who takes part, start time or length:",
+        "  Ranked first:",
+        "    the pizzeria: Sam",
+        "    the rooftop: Sam",
+        "  The plan that can beat it:",
+        "    the club: Sam",
         "",
         "The question that could change a SCORE the most: which of the two plans below Sam"
         " would rather have. Sam's SCORE could be up to 20 higher with the other one.",
@@ -136,7 +143,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         " and a view at 6",
         "  - the other plan: the club, with live blues at 9, deep-dish pizza at 0 and a view at 0",
     ]
-    assert said[14:23] == [
+    assert said[21:30] == [
         "",
         "Ranked 2nd: another plan can have a higher total, by 43.3 at most.",
         "  the club: Sam",
@@ -148,7 +155,7 @@ def test_the_command_says_when_the_plan_is_not_first_for_sure(
         "",
     ]
     # Sam has ranked every WANT they hold, so there is no NOTE.
-    assert said[23] == "The plan shown first:"
+    assert said[30] == "The plan shown first:"
     assert main(["optimize", str(written(tmp_path, document)), "--json"]) == 0
     shape = json.loads(capsys.readouterr().out)
     assert shape["answer"] == "FEASIBLE"
@@ -271,8 +278,8 @@ def test_the_command_says_what_nobody_has_said_could_raise_a_score(
     assert main(["optimize", str(written(tmp_path, document)), "--plans", "1"]) == 0
     said = capsys.readouterr().out.splitlines()
     # Sam could rather have the other plan, by more than any of this could raise the SCORE.
-    assert said[2].startswith("The question that could change a SCORE the most: which of")
-    assert said[4:12] == [
+    assert said[9].startswith("The question that could change a SCORE the most: which of")
+    assert said[11:19] == [
         "SCOREs under the middle weights of each PERSON's ranking and choices:",
         "  Sam: 64.5",
         "  in all: 64.5",

@@ -93,7 +93,10 @@ async def check(
 
 @server.tool(
     description=(
-        "Rank the plans that work for a TRIP. Give the FILE in `file`, as a JSON object or as "
+        "Rank the plans that work for a TRIP. Check each request in `first.not_counted` "
+        "against the travelers' words and holders in `report.in_words`, even when `first.sure` "
+        "is true. Compare who does what in `report.itinerary` and `first.rival.plan` when "
+        "there is a rival. Give the FILE in `file`, as a JSON object or as "
         "its text, or the path of a FILE on this machine in `path`, not both. Returns what "
         "`agloe optimize --json` prints: whether the plan shown first comes first for sure, "
         "`questions`, the questions that the report asks, the one whose answer could change a "

@@ -107,6 +107,23 @@ def test_a_check_in_several_processes_gives_the_same() -> None:
     assert refused.is_error
 
 
+def test_agents_can_compare_the_two_plans_with_the_request_that_neither_checks() -> None:
+    listed = talk(server, lambda client: client.list_tools())
+    guidance = next(tool.description for tool in listed.tools if tool.name == "optimize")
+    assert guidance and "not_counted" in guidance and "in_words" in guidance
+    path = EXAMPLES / "an-evening-out" / "in-no-rush.json"
+    result = call("optimize", {"path": str(path), "plans": 1})
+    assert not result.is_error
+    data = json.loads(words(result))
+    first, report = data["first"], data["report"]
+    (request,) = report["in_words"]
+    assert first["not_counted"] == [{"want": request["want"], "persons": ["sam"]}]
+    assert request["holders"] == [{"person": "sam", "degree": 10}]
+    assert request["words"] == "I don't want to rush from one thing to the next."
+    assert [item["option"] for item in report["itinerary"]] == ["dinner-pizzeria", "rooftop-band"]
+    assert first["rival"]["plan"] == [{"option": "blues-bar", "persons": ["sam"]}]
+
+
 def test_a_ranking_in_several_processes_gives_the_same() -> None:
     path = EXAMPLES / "an-evening-out" / "sam-chose-the-blues-bar.json"
     result = call("optimize", {"path": str(path), "jobs": 2, "plans": 1})
