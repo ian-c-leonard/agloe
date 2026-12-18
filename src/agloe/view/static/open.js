@@ -4,7 +4,7 @@
 // The list is for a person who watches an agent plan a trip. It holds what has to be done or
 // decided: what the COMPILER's report says rules out every plan, the cases in which it says
 // the trip works, what it warns of, and the OPTIONs of a plan that no LOCK decides. After
-// those it holds the DEADLINEs that the report lists: the times by which something is to be
+// those it lists the balances on existing BOOKINGs and the DEADLINEs by which something is to be
 // done or decided, because a cost changes or an OFFER ends.
 //
 // Nothing here judges a TRIP. What rules out every plan, what the FILE does not say and what
@@ -16,6 +16,7 @@
 
 import { casesIn, chosenIn, listed, startsToChooseIn, listsIn, ruledOut, someone, termsIn, toBuyIn } from "./named.js";
 import { clocksOf, dateName, fromTo, onItsClocks } from "./times.js";
+import { bookingsWithPayments, paidOf, stillToPay } from "./money.js";
 
 /**
  * When a step of a plan happens: Saturday 15 May 2027, 3:00 pm to 4:00 pm. A step on clocks of
@@ -58,6 +59,8 @@ function whenOf(step, zone) {
  *   for it. The COMPILER chose it for them, and nobody has decided it.
  * - `review`, for any answer: requests in words, partial days, estimates or assumptions
  *   to verify and commitments left to check.
+ * - `payments`, for any answer: each payment a BOOKING still shows as due, even for
+ *   an OPTION outside the plan. A cancellation deadline is listed separately.
  * - `deadlines`, for any report that lists DEADLINEs: each one in its line of the report, as
  *   a drawing of the BOOKING or the OFFER that it is about. The heading is what the report
  *   says above them: which time it takes as the time now, or that the FILE states none. A
@@ -113,7 +116,18 @@ export function open(trip, report = null, stated = null) {
     review.push(check(id, id, `Verify this ${source.evidence} FACT — ${source.text ?? source.url ?? person.get(source.person)}`));
   }
   for (const id of report.reconcile ?? []) review.push(check(id, id, "Check this commitment. Confirm any refund or new arrangement separately."));
-  const checks = review.length ? [group("review", "Check with the travelers or the source", review)] : [];
+  const budget = new Map(trip.budgets.map((each) => [each.id, each.name]));
+  const payments = bookingsWithPayments(trip).flatMap((booking) => {
+    const name = listed(booking.options.map((each) => each.name));
+    return booking.paid.filter(stillToPay).map((part) =>
+      item(`${name} (${booking.id})`, paidOf(part, (id) => person.get(id), (id) => budget.get(id)), { of: [`booking:${booking.id}`], records: [booking.id], mark: "due" }),
+    );
+  });
+  const checks = [
+    ...(review.length ? [group("review", "Check with the travelers or the source", review)] : []),
+    ...(payments.length ? [group("payments", "Amounts still due according to the BOOKINGs", payments)] : []),
+  ];
+  const outstanding = review.length + payments.length;
   if (report.answer === "INFEASIBLE") {
     const records = [...ruledOut(report)];
     // The report in words names each of them under one line. Where it does not, the page
@@ -121,7 +135,7 @@ export function open(trip, report = null, stated = null) {
     if (!records.length || records.some((id) => typeof stated.records[id] !== "string")) return none;
     const items = records.map((id) => item(id, stated.records[id], { records: [id], mark: "clash" }));
     const groups = [group("conflict", stated.conflict, items, stated.also, stated.first), ...checks, ...due];
-    return { says: "No plan works.", count: items.length + review.length, clash: true, asked: review.length > 0, groups };
+    return { says: "No plan works.", count: items.length + outstanding, clash: true, asked: review.length > 0, groups };
   }
   if (report.answer === "UNDETERMINED") {
     const cases = casesIn(report);
@@ -129,7 +143,7 @@ export function open(trip, report = null, stated = null) {
     const items = cases.map((_, n) => item("", stated.cases[n], { records: [`case:${n}`], mark: "asked", more: further(stated.under[n] ?? []) }));
     const says = "The FILE does not say enough to tell whether this trip works.";
     const inLists = listsIn(report);
-    if (inLists === null) return { says, count: items.length + review.length, clash: false, asked: true, groups: [group("cases", stated.heading ?? "", items, stated.also, stated.first), ...checks, ...due] };
+    if (inLists === null) return { says, count: items.length + outstanding, clash: false, asked: true, groups: [group("cases", stated.heading ?? "", items, stated.also, stated.first), ...checks, ...due] };
     // A report that writes its cases in lists: what every case holds, under the heading of
     // the cases, and then each list under its own heading, as the report says them.
     const all = inLists.all_of.length;
@@ -141,7 +155,7 @@ export function open(trip, report = null, stated = null) {
     const groups = all ? [[stated.heading, items.slice(0, all)], ...lists] : [[`${stated.heading}\n${heads[0]}`, lists[0][1]], ...lists.slice(1)];
     const last = groups.length - 1;
     const made = groups.map(([heading, some], n) => group("cases", heading, some, n === last ? stated.also : [], n === 0 ? stated.first : []));
-    return { says, count: items.length + review.length, clash: false, asked: true, groups: [...made, ...checks, ...due] };
+    return { says, count: items.length + outstanding, clash: false, asked: true, groups: [...made, ...checks, ...due] };
   }
   if (report.answer !== "FEASIBLE" || trip.itinerary !== true || !stated.whole) return none;
   const clocks = typeof trip.zone === "string" ? clocksOf(trip.zone, trip.zones_named) : "";
@@ -178,7 +192,7 @@ export function open(trip, report = null, stated = null) {
     ...(choices.length ? [group("choices", "No LOCK names these PERSONs for these OPTIONs of the plan:", choices)] : []),
     ...due,
   ];
-  const count = warnings.length + review.length + timing.length + choices.length;
+  const count = warnings.length + outstanding + timing.length + choices.length;
   const summary = count ? `${count === 1 ? "1 thing is" : `${count} things are`} open.${clocks}` : "No outstanding warnings or choices for the steps shown.";
   const says = steps.length ? summary : "The plan has no steps. Check that the FILE covers the trip you want." + (count ? ` ${summary}` : "");
   return { says, count, clash: false, asked: warnings.length + review.length > 0, groups };
