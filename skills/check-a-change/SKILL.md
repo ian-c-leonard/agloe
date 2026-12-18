@@ -15,7 +15,7 @@ Show any shortfall at payment time separately from the eventual cost. Ask how mu
 
 At handover, pass on the evidence, open questions and whose approval is outstanding. Permission to find a receipt or update the FILE covers only that task. Before acting, get each required traveler’s approval for the cancellation, the new charge and the order of those steps.
 
-[Check a cheaper room for two](../../docs/walkthrough/room/README.md).
+[Check a cheaper room for two](../../docs/walkthrough/room/README.md). If two quotes concern the same places, [test each price separately](../../docs/walkthrough/room/prices.md). Check that the stated capacity still fits the actual party, especially when someone joins.
 
 ## Check the proposal
 
