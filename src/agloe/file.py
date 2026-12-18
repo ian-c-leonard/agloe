@@ -5593,8 +5593,6 @@ def load(document: object) -> File:
     }
     for index, decision in enumerate(raw["decisions"]):
         where = f"/decisions/{index}"
-        if "why" in decision and "undoes" not in decision and "replaces" not in decision:
-            problems.append(f"{where}: only a DECISION that undoes or replaces another states why")
         for target in decision.get("replaces", ()):
             if target == decision["id"]:
                 problems.append(f"{where}: a DECISION does not replace itself")
@@ -6201,6 +6199,8 @@ def _describe(error: ValidationError, shapes: dict[str, dict[str, object]]) -> s
 def _message(error: ValidationError, shapes: dict[str, dict[str, object]]) -> str:
     """What is wrong, in words. Text that a shape's pattern refuses gets that shape's examples,
     or its description where it has none: a pattern says little to a reader."""
+    if error.validator == "dependentRequired" and error.validator_value == {"why": ["replaces"]}:
+        return "only a DECISION that undoes or replaces another states why"
     if error.validator == "not" and error.validator_value == {
         "required": ["itinerary", "each_day"]
     }:
