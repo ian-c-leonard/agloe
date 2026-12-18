@@ -3,6 +3,7 @@
 import json
 from itertools import product
 from typing import Any
+from xml.etree import ElementTree
 
 import pytest
 
@@ -72,3 +73,29 @@ def test_missing_access_keeps_a_day_open_and_an_interval_is_not_a_single_start()
     windows[0]["latest_start"] = windows[0]["latest_start"].replace("10:00:00", "10:15:00")
     with pytest.raises(ValueError, match="exact"):
         list(compare(doc, [CLASSES, TOUR]))
+
+
+def test_the_three_mornings_on_the_home_page() -> None:
+    from docs.walkthrough.dates.compare import compare
+
+    page = (EXAMPLES.parent / "pages/index.html").read_text()
+    figure = page.split('<figure class="mill-week"', 1)[1].split("</figure>", 1)[0]
+    grid = ElementTree.fromstring(
+        "<table>" + figure.split("<table>", 1)[1].split("</table>")[0] + "</table>"
+    )
+    days = [cell.text for cell in grid.findall("thead/tr/th")]
+    rows = list(compare(example(), [CLASSES, TOUR]))
+    works = [r.strip("| ").split(" | ") for r in rows if r.split(" | ")[2] == "FEASIBLE"]
+    assert len(works) == 3
+    for tr, (paper, types, _, after) in zip(grid.findall("tbody/tr"), works, strict=True):
+        cells = list(tr)
+        assert len(cells) == len(days) == 3
+        assert cells[days.index(paper)].text == "Paper"
+        assert cells[days.index(types)].text == "Type"
+        available = after == "FEASIBLE"
+        assert (tr.attrib["class"] == "fits") == available
+        if available:
+            assert cells[0].findtext("span") == "Free"
+            assert cells[0].findtext("b") == "Tour"
+        else:
+            assert cells[0].findtext("b") == "Clash"

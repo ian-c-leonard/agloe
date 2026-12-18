@@ -898,3 +898,22 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
   .story-links { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .story-links a { grid-template-columns: 40% 1fr; gap: 16px; align-items: center; font-size: .96rem; }
 }
+
+/* A row is one way through the three mornings at the mill. */
+.mill-week label { display: flex; align-items: center; gap: 10px; min-height: 44px; border-block: 1px solid var(--line); cursor: pointer; font-weight: 550; }
+.mill-week input { width: 19px; height: 19px; accent-color: var(--accent); margin: 0; }
+.mill-week table { width: 100%; table-layout: fixed; border-spacing: 5px; text-align: center; }
+.mill-week caption { text-align: left; color: var(--ink2); font-size: .94rem; padding-bottom: 6px; }
+.mill-week th { font: 500 .8rem/1.6 var(--mono); }
+.mill-week td { position: relative; border-radius: 5px; border: 1px dashed var(--rim); height: 78px; font: italic 400 1rem/1.4 var(--display); color: var(--muted); }
+.mill-week b { display: none; }
+.mill-week td:is(.paper, .type), .mill-week:has(:checked) .open { color: var(--ink); font: 550 .88rem/1.35 var(--text); padding-top: 44px; border: none; }
+.mill-week .paper { background: #cfdfcf url("img/deckle.svg") center 5px / auto 44px no-repeat; }
+.mill-week .type { background: #ebd8ae url("img/letter-type.svg") center 5px / auto 44px no-repeat; }
+.mill-week:has(:checked) .open { background: #f7ccb0 url("img/mill-wheel.svg") center 5px / auto 44px no-repeat; }
+.mill-week:has(:checked) .lost td { background-color: #ede6d8; background-image: none; padding-top: 0; color: var(--ink2); text-decoration: line-through; }
+.mill-week:has(:checked) .lost .paper { color: var(--accent); background-color: #f9dfcb; }
+.mill-week:has(:checked) .lost b { position: absolute; inset: auto 0 6px; font: 500 .72rem/1.4 var(--mono); text-transform: uppercase; }
+.mill-week:has(:checked) b { display: block; font-weight: inherit; }
+.mill-week:has(:checked) span { display: none; }
+.mill-week p { text-align: center; color: var(--ink); font: italic 400 1.28rem/1.3 var(--display); }
