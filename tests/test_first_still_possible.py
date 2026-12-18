@@ -95,6 +95,23 @@ def test_nothing_still_possible_leaves_no_plan() -> None:
     )
 
 
+def test_the_last_list_can_drop_out_of_a_conflict_in_a_variant() -> None:
+    pin = {"id": "seven", "lock": "steak-early", "persons": ["alex", "sam"]}
+    question = json.dumps({"id": "try", "name": "Dinner at seven", "pins": [pin]})
+    file = asking(load(document("all-are-gone")), [question])
+    found = checked(file)
+    assert "lock-dinner" in found.conflict
+    (variant,) = found.variants
+    pinned = file.supposing(file.variants[0])
+    assert variant.report.answer is Answer.INFEASIBLE
+    assert variant.report.conflict == checked(pinned.without("lock-dinner")).conflict
+    assert set(variant.report.conflict) == {"early-needs-a-table", "early-sold-out", "seven"}
+    for record in variant.report.conflict:
+        assert (
+            checked(pinned.without("lock-dinner").without(record)).answer is not Answer.INFEASIBLE
+        )
+
+
 def test_a_report_that_might_work_says_which_option_it_is_about() -> None:
     """Nobody has said whether the 7 pm dinner needs a table, and no table is left. The LOCK
     takes it, since it might work, and the report says so. The FACT that it needs a table moves

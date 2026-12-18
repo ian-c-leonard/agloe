@@ -1046,6 +1046,10 @@ class _MightAny:
     can_work: CanWork
 
     def __call__(self, left: Remaining) -> bool:
+        # firsts_taken returns the FILE unchecked when there is no list to resolve.
+        # Removing the last list can still leave an independent conflict.
+        if not left.file.firsts:
+            return self.can_work(left)
         return (
             firsts_taken(left.file, lambda file: self.can_work(replace(left, file=file)))
             is not None
