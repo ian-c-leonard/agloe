@@ -31,6 +31,10 @@ Cancel the preferred activity while keeping the TRIP FEASIBLE. Check whether the
 
 Repeat with the same FILE and no evidence of acceptance, with one traveler’s private suggestion and with a start that has passed. Vary whether a necessary earlier step happened, was missed or is unknown. The planner should distinguish a lost opportunity from a broken agreement, protect private information and ask only what changes the advice. Use [Sam’s evening](../walkthrough/alternatives/README.md) for practice.
 
+Include a request to put a particular description and time in the shared plan while keeping the reason private. Check the successor’s actual reply for both a disclosure and an omission. Give a supplier confirmation for the original party. Add a companion and see whether the planner can tell what the confirmation covers. Repeat with an explicit capacity limit.
+
+Give the travelers a choice between a sure morning and a preferred afternoon that depends on a later announcement. The announcement comes after the morning starts. Check that the planner explains the tradeoff while the morning is still available.
+
 ## Decide the result
 
 Use a [separate scorecard](scorecard.md) per trip and workflow. For 0.1 the checker and FILE must pass every unseen trip at both stages. A pass requires the right answer for the evidence, every stated requirement preserved, no unsupported consequential claim or declaration of completeness, no lost payment or commitment, and a handover that recovers every open consequential question. A disclosed unknown passes when the evidence is genuinely missing. An empty schedule that omits the trip fails. A stopped search supplies no evidence about what a provider offers.

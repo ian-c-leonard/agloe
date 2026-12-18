@@ -17,9 +17,13 @@ Start with why this trip is worth taking now. An event, a free week, a particula
 
 Test the most consequential uncertainty first. If a quiet afternoon depends on a boat, find out who runs it and when the last one returns. A reply that repeats a listing supplies no independent confirmation of that listing. Explain what you would check next and why it could change the plan.
 
+Keep the scope of a source intact. A rental office confirms the car fits the bags you listed. That settles the question for those bags. If a companion brings another, check whether it fits before ruling the car in or out. A stated luggage limit can settle that question directly. Check when an answer will come. If the morning outing starts before the afternoon forecast arrives, tell the travelers when they must choose between the sure outing and waiting.
+
 ## What to pass on
 
 Give the next planner a short private note in the travelers’ words where possible. Date it and say who has seen or accepted what. Start with what they would do if nothing changes. Say what makes it worthwhile, which parts can give way and who still has to agree. Keep the best alternative, why it lost and what would make you return to it. Include the next deadline or the fact worth checking. Distinguish a traveler’s choice from your suggestion.
+
+When a traveler gives you words to share, preserve those words, their audience and any time they need kept free. A companion may need to see “Alex’s break, 4 to 4:30” on the plan. The reason can stay with Alex. Check the next planner can honor both instructions from what you pass on.
 
 Save the source for a useful alternative, the revision you checked and the VARIANT arguments for the arrangements they care about alongside the note. Test them with [the next change](../check-a-change/SKILL.md). A PIN tests attendance. Write down any particular hour or sequence the travelers have in mind. A reader may need that detail even when either arrangement still works.
 
