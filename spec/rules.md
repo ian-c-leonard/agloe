@@ -440,6 +440,8 @@ The report lists the sources given in the FILE, with the FACT, time found and ev
 
 Alex owes the balance on a room at check-in. The time comes from a draft schedule. Even if Alex leaves the stay out of the plan or no plan works, the report still asks Alex to verify that estimate. It does the same for an estimated BOOKING that states an outstanding charge. A payment of zero leaves nothing due. An estimate used only to time a cancellation term does not set the payment time.
 
+An INFEASIBLE or UNDETERMINED report still lists the payments due on BOOKINGs. Each line names the BOOKING, the amount and when it falls due, with the PERSON and BUDGET where stated. The report says when the amount or time is unknown. In JSON, `still_to_pay` lists those payments in FILE order where there are any. These payments are commitments already made. The report gives no purchase total for a plan that might never happen.
+
 Whatever the answer, the view lists what still needs checking with the travelers or a source. It shows active requests in words, dates excluded as partial stretches, FACTs to verify and commitments to check. It keeps these separate from the records in a conflict and the cases in which a TRIP could work.
 
 The COMPILER works out fixed times before it looks for a conflict. For example, Sam goes for an autograph half an hour before a match. The match is expected to start at 10 am. The TRIP starts at 10 am too. Three records conflict. They are the LOCK for the autograph session, the FACT that puts it at 9:30 am and the DECISION that starts the TRIP at 10 am. The report asks Sam to verify the start of the match. The length of the match makes no difference.
