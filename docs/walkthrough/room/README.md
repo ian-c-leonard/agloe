@@ -24,3 +24,7 @@ agloe preview docs/walkthrough/room/trip.json docs/walkthrough/room/quote.json
 ```
 
 Both reports say FEASIBLE. The original BOOKING still covers both guests and leaves $40 under the cap. The OFFER adds an earlier DEADLINE. The COMPILER checks the stay they have. The fund balance comes from the travelers. The possible refund and the order of payments are questions for the planner.
+
+## What would a higher cap change?
+
+Alex suggests [raising the cap](limit.json) from $160 to $210. Try `agloe preview docs/walkthrough/room/trip.json docs/walkthrough/room/limit.json` separately. The room still works. The preview names the DECISION that set the $160 cap. The new cap would leave $90 under the limit. Alex and Sam still have only $40 to spend. A proposal from Alex gives no evidence that Sam agreed to a purchase.

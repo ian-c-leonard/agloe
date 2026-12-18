@@ -2292,6 +2292,17 @@ def _variants_in_words(file: File, report: Report) -> list[str]:
     return lines
 
 
+def _with_replaced_wants(file: File) -> File:
+    """Historical records can still refer to an earlier WANT and the FACTs about it."""
+    if not file.replaced:
+        return file
+    return replace(
+        file,
+        wants=(*file.wants, *(want for each in file.replaced for want in (each.want, *each.wants))),
+        facts=(*file.facts, *(fact for each in file.replaced for fact in each.facts)),
+    )
+
+
 def _replaced_records_in_words(file: File, clock: Clock) -> list[str]:
     """The PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another
     replaces, each with the records read without it, after the DECISIONs about when the TRIP
@@ -2309,6 +2320,7 @@ def _replaced_records_in_words(file: File, clock: Clock) -> list[str]:
     whole = file.as_written
     if not file.replaced_records or whole is None:
         return []
+    whole = _with_replaced_wants(whole)
     heading = (
         "PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another replaces."
         " This report reads the FILE without them, and without what names them"
@@ -2394,11 +2406,7 @@ def _replaced_in_words(file: File, clock: Clock) -> list[str]:
     own = replace(clock, offsets=True)
     # The records of these lines are no records of the FILE as the report reads it, so their
     # words come from the FILE with them.
-    whole = replace(
-        file,
-        wants=(*file.wants, *(want for each in file.replaced for want in (each.want, *each.wants))),
-        facts=(*file.facts, *(fact for each in file.replaced for fact in each.facts)),
-    )
+    whole = _with_replaced_wants(file)
     stated = {each.want: each for each in file.stated}
     found = {each.fact: each.at for each in file.found}
 
@@ -2556,8 +2564,9 @@ def _undone_in_words(file: File, clock: Clock) -> list[str]:
         heading += _own_times(clock)
     lines = ["", f"{heading}:"]
     own = replace(clock, offsets=True)
+    whole = _with_replaced_wants(file)
     for each in file.undone:
-        said = _record(file, own, each.decision.id)
+        said = _record(whole, own, each.decision.id)
         why = "" if each.by.why is None else f" Why: {json.dumps(each.by.why, ensure_ascii=False)}"
         does = "replaces" if each.by.replaces else "undoes"
         lines.append(f"  {each.decision.id}: {said}. {each.by.id} {does} it.{why}")
@@ -4456,11 +4465,15 @@ def _record(file: File, clock: Clock, record: str) -> str:
         *(each.fact for each in file.tied),
         *file.wants,
         *file.decisions,
+        *file.said,
+        *file.going_ahead,
         *(each.decision for each in file.undone),
     )
     for undone in file.undone:
         if undone.by.id == record and not undone.by.replaces:
-            why = f" because {undone.by.why}" if undone.by.why else ""
+            why = (
+                f" because {json.dumps(undone.by.why, ensure_ascii=False)}" if undone.by.why else ""
+            )
             return f"undoes {undone.decision.id}{why}"
     found = next(each for each in records if each.id == record)
     clock = clock.of(record)
@@ -4472,7 +4485,9 @@ def _record(file: File, clock: Clock, record: str) -> str:
             # OPTIMIZER keeps a like or a dislike of it: then what it asks is that.
             kinds = (("like", found.likes), ("dislike", found.dislikes))
         said = [f"a {kind} for {_people(file, persons)}" for kind, persons in kinds if persons]
-        asked = f"{_want(file, found.id)} is {' and '.join(said)}"
+        asked = _want(file, found.id)
+        if said:
+            asked += f" is {' and '.join(said)}"
         if found.at_most is not None:
             each = "each " if len(kinds[0][1]) > 1 else ""
             asked = f"{asked}: {each}to take part in {_limit(file, found.at_most)}"
@@ -4493,7 +4508,7 @@ def _record(file: File, clock: Clock, record: str) -> str:
             asked = f"{asked}: to end the TRIP at {_names(file.places)[found.ends_at]}"
         elif found.shares_with:
             asked = f"{asked}: to share a place with {_sharing_with(file, found)}"
-        elif found.together is not None:
+        elif found.together is not None and said:
             asked = f"{asked}: {_together_asked(file, found, kinds)}"
         elif found.words is not None:
             asked = f"{asked}, in words only: {json.dumps(found.words, ensure_ascii=False)}"
@@ -4505,7 +4520,8 @@ def _record(file: File, clock: Clock, record: str) -> str:
             # The holders at 0. A report names a WANT that somebody must have or must not
             # have, so these come last, after what the WANT asks of those.
             do = "does" if len(found.indifferent) == 1 else "do"
-            asked += f"; {_people(file, found.indifferent)} {do} not mind"
+            join = "; " if said else " — "
+            asked += f"{join}{_people(file, found.indifferent)} {do} not mind"
         return asked
     if isinstance(found, Complete):
         places = _names(file.places)

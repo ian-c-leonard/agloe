@@ -65,6 +65,45 @@ def _asking(file: File, variants: Sequence[str], side: str) -> File:
         raise FileError([f"{side}: {p}" for p in error.problems]) from error
 
 
+def _decisions(file: File) -> set[str]:
+    # A DECISION to undo another counts too. Losing it can restore an earlier LOCK.
+    return {d.decision for d in file.made} - {d.decision.id for d in file.undone}
+
+
+def _only_in_force_in(one: File, other: File) -> dict[str, list[str]]:
+    """Of the records in both FILEs, which hold only in the first?"""
+    wants = {w.id for w in other.wants}
+    decisions = (_decisions(one) - _decisions(other)) & other.ids
+    groups = {
+        "wants": [w.id for w in one.wants if w.id in other.ids and w.id not in wants],
+        "decisions": [d.decision for d in one.made if d.decision in decisions],
+    }
+    return {kind: ids for kind, ids in groups.items() if ids}
+
+
+def _review_changes(
+    heading: str, file: File, groups: dict[str, list[str]], after: File | None = None
+) -> list[str]:
+    if not groups:
+        return []
+    lines = [heading]
+    replacements: dict[str, str] = {}
+    if after is not None:
+        active = _decisions(after)
+        replacements = {
+            d.decision.id: d.by.id for d in after.undone if d.by.replaces and d.by.id in active
+        }
+    for want in groups.get("wants", []):
+        lines.append(f"  WANT {want} — {report.record_in_words(file, want)}")
+    for decision in groups.get("decisions", []):
+        lines.append(f"  DECISION {decision} — {report.record_in_words(file, decision)}")
+        replacement = replacements.get(decision)
+        if after is not None and replacement is not None:
+            words = report.record_in_words(after, replacement)
+            lines.append(f"    In its place, {replacement} — {words}")
+    return [*lines, ""]
+
+
 def _answer(result: Report) -> str:
     return result.answer.value + (" (timing at risk)" if result.robust is False else "")
 
@@ -108,12 +147,16 @@ def review(
     old, new = compiler.check(before), compiler.check(after)
     already = {each.fact.id for each in before.outranked}
     displaced = [each.fact.id for each in after.outranked if each.fact.id not in already]
+    aside = _only_in_force_in(before, after)
+    back = _only_in_force_in(after, before)
     if as_json:
         shape = {
             "impact": {
                 "before": _impact(before, old),
                 "after": _impact(after, new),
                 "superseded": displaced,
+                **({"set_aside": aside} if aside else {}),
+                **({"back_in_force": back} if back else {}),
             },
             "revision": revision,
             "expect": digest,
@@ -136,6 +179,8 @@ def review(
             *_summary("TRIP after" if variants else "After", after, new),
             *(["FACTs set aside — " + ", ".join(displaced)] if displaced else []),
             "",
+            *_review_changes("Set aside by this change", before, aside, after),
+            *_review_changes("Back in force", after, back),
             "Records to append" if expect is None else "Records added",
             json.dumps(proposal, ensure_ascii=False, indent=2),
             "",
