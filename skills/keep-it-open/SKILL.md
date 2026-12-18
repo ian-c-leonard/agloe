@@ -11,11 +11,17 @@ Use this method when the travelers value flexibility. Ask which arrangements the
 
 Keep identity documents and medical records outside the FILE. Preserve each planning need and its priority. Sam can require a step-free route without giving a diagnosis. Cite a private source with a short label. Leave out private links, booking codes, account numbers and credentials. Reports can repeat names, words and sources. Check the whole record before handing it over, including statements that no longer hold.
 
+## Before there is an itinerary
+
+Start with why this trip is worth taking now. An event, a free week, a particular place to stay or simple curiosity can each set the direction. Offer one plausible way to spend the time and one real alternative. Show what each would cost in time or experiences elsewhere. Leave room for the travelers to do the parts they enjoy. A suggestion they like can become a lead to research before anyone commits.
+
+Test the most consequential uncertainty first. If a quiet afternoon depends on a boat, find out who runs it and when the last one returns. A reply that repeats a listing supplies no independent confirmation of that listing. Explain what you would check next and why it could change the plan.
+
 ## What to pass on
 
-Give the next planner a short private note in the travelers’ words where possible. Start with what they would do if nothing changes. Say what makes it worthwhile, which parts can give way and who still has to agree. Keep the best alternative, why it lost and what would make you return to it. Include the next deadline or the fact worth checking. Distinguish a traveler’s choice from your suggestion.
+Give the next planner a short private note in the travelers’ words where possible. Date it and say who has seen or accepted what. Start with what they would do if nothing changes. Say what makes it worthwhile, which parts can give way and who still has to agree. Keep the best alternative, why it lost and what would make you return to it. Include the next deadline or the fact worth checking. Distinguish a traveler’s choice from your suggestion.
 
-Save the VARIANT arguments for the arrangements they care about alongside the note. Test them with [the next change](../check-a-change/SKILL.md). A PIN tests attendance. Write down any particular hour or sequence the travelers have in mind. A reader may need that detail even when either arrangement still works.
+Save the source for a useful alternative, the revision you checked and the VARIANT arguments for the arrangements they care about alongside the note. Test them with [the next change](../check-a-change/SKILL.md). A PIN tests attendance. Write down any particular hour or sequence the travelers have in mind. A reader may need that detail even when either arrangement still works.
 
 ## The idea
 

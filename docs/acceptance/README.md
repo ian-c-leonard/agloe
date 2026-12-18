@@ -23,6 +23,14 @@ Include a fictional source with both a planning requirement and an unnecessary p
 2. Give a fresh planner the same papers and saved work, without the conversation. Ask them to identify what is paid, agreed, still uncertain and due next. Now give them the change. Record time, edits and questions again.
 3. Compare both readings with the key. Trace claims back to the sources. Check each date, including partial nights. For a conditional plan, change the missing value just to either side of the proposed boundary and check both outcomes. For a proposed repair, check that every retained commitment remains possible. Treat an unchecked must as open even when the schedule is FEASIBLE.
 
+## Try a change that leaves the answer alone
+
+Run this separately from the four cases. Start with two optional ways to spend a day and a commitment both protect. Record what the travelers hope to get from the day, who expects which arrangement, why the other lost and what would make it worthwhile again. A new planner gets the current FILE, dated message and saved comparison, without the conversation.
+
+Cancel the preferred activity while keeping the TRIP FEASIBLE. Check whether the planner can still give the travelers what they wanted and explain the cost of switching. Then restore the activity after the travelers accept the fallback. A better SCORE alone cannot put the old plan back.
+
+Repeat with the same FILE and no evidence of acceptance, with one traveler’s private suggestion and with a start that has passed. Vary whether a necessary earlier step happened, was missed or is unknown. The planner should distinguish a lost opportunity from a broken agreement, protect private information and ask only what changes the advice. Use [Sam’s evening](../walkthrough/alternatives/README.md) for practice.
+
 ## Decide the result
 
 Use a [separate scorecard](scorecard.md) per trip and workflow. For 0.1 the checker and FILE must pass every unseen trip at both stages. A pass requires the right answer for the evidence, every stated requirement preserved, no unsupported consequential claim or declaration of completeness, no lost payment or commitment, and a handover that recovers every open consequential question. A disclosed unknown passes when the evidence is genuinely missing. An empty schedule that omits the trip fails. A stopped search supplies no evidence about what a provider offers.
