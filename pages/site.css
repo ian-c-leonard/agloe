@@ -891,6 +891,49 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 .evening .track [data-option="rooftop-set"] { background-color: #132f49; }
 .evening .track [data-option="dinner-tavern"] { background-color: #b63819; }
 
+/* The Arcade. Each running time has its own checked pair of answers. */
+.arcade { max-width: 830px; padding-block: clamp(28px, 5vw, 64px); }
+.arcade .lead { max-width: none; }
+.arcade fieldset { border: 0; margin: 6px 0 0; padding: 0; min-width: 0; }
+.arcade legend { padding: 0; margin-bottom: 10px; font-weight: 600; }
+.arcade .running { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+.arcade .running label { padding: 12px 5px; text-align: center; font-size: clamp(.77rem, 2vw, 1rem); line-height: 1.38;
+  border: 1px solid var(--rim-deep); border-radius: 6px; cursor: pointer; background: var(--tile); }
+.arcade .running input { vertical-align: middle; margin: 0 .3em 2px 0; accent-color: var(--under); }
+.arcade .running label:has(:checked) { background: #14383d; color: var(--surface); border-color: #14383d; }
+.arcade .running label:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.arcade .running span { display: block; font-size: .93em; }
+.arcade figure { margin: 18px 0 0; }
+.arcade figure img { display: block; width: 100%; height: auto; border-radius: 8px 8px 0 0; }
+.arcade article { margin-bottom: 8px; }
+.arcade .clocks { display: flex; text-align: center; padding: 8px 0 16px; background: #12323a; color: #fff0cd; border-radius: 0 0 8px 8px; }
+.arcade .clocks span { flex: 1; font-size: clamp(.72rem, 2vw, .94rem); }
+.arcade .clocks span + span { border-left: 1px solid #fff0cd50; }
+.arcade .clocks b { display: block; font: 500 clamp(1.23rem, 3.8vw, 1.95rem)/1.3 var(--mono); }
+.arcade article > h2 { margin: 24px 0 12px; color: var(--accent); }
+.arcade article[data-minutes="100"] > h2 { color: var(--olive); }
+.arcade dl { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; margin: 20px 0; }
+.arcade dl div { padding-top: 10px; border-top: 1px solid var(--rim); }
+.arcade dt { font-weight: 650; }
+.arcade dd { margin: 6px 0 0; font-size: 1rem; }
+.arcade dd strong { font: 500 .92rem var(--mono); }
+.arcade aside { padding: 20px; border-left: 4px solid var(--accent); background: var(--surface); }
+.arcade aside h2 { font-size: 1.78rem; margin-bottom: 8px; }
+.arcade summary { cursor: pointer; font-weight: 600; }
+.arcade details p, .arcade pre.plain { margin-top: 14px; }
+.arcade pre.plain { font-size: .9rem; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media screen {
+  .arcade:has(input:checked) article { display: none; }
+  .arcade:has(#estimate:checked) [data-minutes="120"],
+  .arcade:has(#shorter:checked) [data-minutes="100"],
+  .arcade:has(#encore:checked) [data-minutes="101"] { display: block; }
+}
+@media (max-width: 600px) {
+  .arcade { padding-inline: 16px; }
+  .arcade dl { grid-template-columns: 1fr; gap: 12px; }
+  .arcade .lead { font-size: 1.06rem; }
+}
+
 /* A question from the story beside the page title. */
 .vignette {
   display: grid;

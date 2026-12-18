@@ -1,0 +1,49 @@
+{
+  "persons": [
+    {"id": "mara", "name": "Mara"},
+    {"id": "jo", "name": "Jo"}
+  ],
+  "places": [
+    {"id": "arcade", "name": "Arcade cinema"},
+    {"id": "hall", "name": "Arcade dining desk"}
+  ],
+  "budgets": [
+    {"id": "money", "name": "money", "persons": ["mara", "jo"], "currencies": ["USD"]}
+  ],
+  "options": [
+    {"id": "matinee", "name": "Recorded score", "place": "arcade"},
+    {"id": "organ", "name": "Film with live organ", "place": "arcade"},
+    {"id": "six", "name": "Dinner at six", "place": "hall"},
+    {"id": "eight", "name": "Dinner at eight", "place": "hall"}
+  ],
+  "ways": [
+    {"id": "passage", "name": "Walk the passage", "from": "arcade", "to": "hall"}
+  ],
+  "wants": [],
+  "facts": [
+    {"id": "matinee-time", "option": "matinee", "starts_at": "2027-05-15T13:00:00-05:00[America/Chicago]", "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "matinee-length", "option": "matinee", "duration": "PT1H35M", "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "matinee-cutoff", "option": "matinee", "arrive_before_start": "PT0S", "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "matinee-open", "option": "matinee", "needs_right": false, "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "organ-time", "option": "organ", "starts_at": "2027-05-15T16:00:00-05:00[America/Chicago]", "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "organ-length", "option": "organ", "duration": "PT2H", "at": "2027-04-30T09:00:00-05:00[America/Chicago]", "source": {"text": "Estimate from last season’s programme", "evidence": "estimated"}},
+    {"id": "organ-cutoff", "option": "organ", "arrive_before_start": "PT0S", "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "organ-open", "option": "organ", "needs_right": false, "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "six-time", "option": "six", "starts_at": "2027-05-15T18:00:00-05:00[America/Chicago]", "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "six-length", "option": "six", "duration": "PT1H", "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "six-cutoff", "option": "six", "arrive_before_start": "PT15M", "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "six-needs-right", "option": "six", "needs_right": true, "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "eight-time", "option": "eight", "starts_at": "2027-05-15T20:00:00-05:00[America/Chicago]", "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "eight-length", "option": "eight", "duration": "PT1H", "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "eight-cutoff", "option": "eight", "arrive_before_start": "PT15M", "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "eight-open", "option": "eight", "needs_right": false, "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "reservation", "booking": {"options": ["six"], "covers": ["mara", "jo"], "cancelling": [{"costs": [{"amount": "0.00", "currency": "USD"}]}, {"from": "2027-05-14T12:00:00-05:00[America/Chicago]", "costs": [{"amount": "72.00", "currency": "USD"}]}]}, "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "today", "now": "2027-05-14T11:35:00-05:00[America/Chicago]", "at": "2027-05-14T11:35:00-05:00[America/Chicago]"},
+    {"id": "passage-length", "way": "passage", "duration": "PT5M", "at": "2027-04-30T09:00:00-05:00[America/Chicago]"},
+    {"id": "ways-arcade-hall", "complete": {"leaving": {"earliest": "2027-05-15T00:00:00-05:00[America/Chicago]", "latest": "2027-05-15T23:59:00-05:00[America/Chicago]"}, "from": "arcade", "to": "hall"}, "at": "2027-04-30T09:00:00-05:00[America/Chicago]"}
+  ],
+  "decisions": [
+    {"id": "screening", "persons": ["mara", "jo"], "lock": ["organ", "matinee"], "by": "mara", "at": "2027-05-01T09:00:00-05:00[America/Chicago]"},
+    {"id": "supper", "persons": ["mara", "jo"], "lock": ["six", "eight"], "by": "mara", "at": "2027-05-01T09:00:00-05:00[America/Chicago]"}
+  ]
+}
