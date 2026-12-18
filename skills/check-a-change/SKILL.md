@@ -5,6 +5,12 @@ description: Turn a traveler's message, reservation or timetable into a small Ag
 
 # Check a change
 
+## Before advising them to change course
+
+Find the step that actually meets the commitment. If the walk ends at the station and the bags must be collected at a desk inside, how long is left to reach the desk? Check the order too. Visiting the station before a show can satisfy a request to be there early. The arrival that protects the train is the one after the show.
+
+If a missing step could cost someone the connection, put it in the reply. Give the time left for it, how to check and what to do if they can’t confirm it in time. Keep the fallback available while they find out. [Check both arrivals at the station](../../docs/walkthrough/station/README.md).
+
 ## When a new route looks easier
 
 Check what each traveler still has to do. A faster ride can get everyone to the station and leave the rental car behind. Keep the return and the proposed activity in the same VARIANT. A PIN for a return with two possible starts leaves the hour open. Check the actual order. To test only the later start, restrict the times on a separate practice copy.
