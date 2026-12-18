@@ -402,11 +402,17 @@ def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
         return False
     if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world, open_pairs):
         return False
-    if reference.needs_two_departures(file, world, _have_to_take(file, world, open_pairs).values()):
+    rides = reference.needed_rides(file, world, _have_to_take(file, world, open_pairs))
+    if rides is None:
         return False
     refused: list[_Learned] = []
     while True:
         search = _Search(file, world, open_pairs, plain=True, learned=refused)
+        for ride in rides:
+            for person in ride.persons:
+                search.model.add(search.takes[person][ride.option] == 1)
+            search.model.add(search.start[ride.option] >= ride.earliest - search.zero)
+            search.model.add(search.start[ride.option] <= ride.latest - search.zero)
         choice = _plan(search, asked)
         if choice is None:
             return False

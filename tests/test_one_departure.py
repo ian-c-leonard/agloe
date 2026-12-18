@@ -86,7 +86,7 @@ def test_a_shared_departure_or_another_route_can_work() -> None:
     ]:
         world = reference.best_case(file)
         assert reference.any_works(file, world)
-        assert not reference.needs_two_departures(file, world, [{0, 1}, {2, 3}])
+        assert reference.needed_rides(file, world, {"ada": {0, 1}, "ren": {2, 3}}) is not None
         assert compiler.can_work(reference.Remaining(file))
 
 
@@ -94,4 +94,23 @@ def test_a_minute_less_leaves_no_joint_departure() -> None:
     file = launches(by=within("paint", window(at(9), at(12, 9))))
     world = reference.best_case(file)
     assert not reference.any_works(file, world)
-    assert reference.needs_two_departures(file, world, [{0, 1}, {2, 3}])
+    assert reference.needed_rides(file, world, {"ada": {0, 1}, "ren": {2, 3}}) is None
+
+
+def test_the_only_possible_departure_carries_both_people_at_noon() -> None:
+    file = launches(by=within("paint", window(at(9), at(12, 10))))
+    world = reference.best_case(file)
+    noon = world.terms["fetch"].fixed_start
+    assert noon is not None
+    # The order of the requests need not be the order of the PERSONs in the FILE.
+    rides = reference.needed_rides(file, world, {"ren": {2, 3}, "ada": {0, 1}})
+    assert rides == (reference.NeededRide(4, (0, 1), noon, noon),)
+    assert compiler.check(file) == answers.check(file)
+
+
+def test_no_particular_ride_is_required_with_a_choice_of_crossings() -> None:
+    for file in [launches(second=True), launches(closed=False), launches(footpath=True)]:
+        assert (
+            reference.needed_rides(file, reference.best_case(file), {"ada": {0, 1}, "ren": {2, 3}})
+            == ()
+        )
