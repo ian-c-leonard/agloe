@@ -1517,6 +1517,11 @@ def _world(
     )
 
 
+def _first_purchase(now: int | None, opening: int | None) -> int | None:
+    """No earlier than now or the start of the sale, wherever either time is known."""
+    return max((t for t in (now, opening) if t is not None), default=None)
+
+
 def timed_world(file: File, world: World, itinerary: Itinerary) -> World:
     """This world as an ITINERARY times it.
 
@@ -1538,7 +1543,7 @@ def timed_world(file: File, world: World, itinerary: Itinerary) -> World:
         opening = offer.opens
         if (moves := offer.opens_moves) is not None and moves[0] in starts:
             opening = starts[moves[0]] + moves[1]
-        buy = max((t for t in (now, opening) if t is not None), default=None)
+        buy = _first_purchase(now, opening)
         expiry = offer.expires
         if (moves := offer.expires_moves) is not None:
             if moves[0] in starts:
@@ -1594,7 +1599,7 @@ def sale_limits(file: File, world: World) -> Iterator[tuple[str, int]]:
     for offer in file.purchase_times:
         if offer.id in world.closed:
             continue
-        buy = max((t for t in (world.moving_now, offer.opens) if t is not None), default=None)
+        buy = _first_purchase(world.moving_now, offer.opens)
         if buy is None:
             continue
         for option in offer.options:
@@ -7590,6 +7595,37 @@ def _fewest_ways(
     return sum(min(len(route) for route in routes) for _, _, routes in needed)
 
 
+def _too_late_to_buy(file: File, world: World, orders: tuple[tuple[int, ...], ...]) -> bool:
+    """A PERSON needs a place before any OFFER can supply it in this order.
+
+    No step starts later than the next one, even with no time spent traveling. So a latest
+    start bounds every earlier start in the same PERSON's order. A sale that moves with the
+    plan gives no fixed opening here. Leave it to the timing, as for any other unknown time.
+    """
+    for person, order in zip(file.persons, orders, strict=True):
+        latest = None
+        for index in reversed(order):
+            option = file.options[index].id
+            _, high = start_range(world.terms[option])
+            if high is not None and (latest is None or high < latest):
+                latest = high
+            if (
+                latest is None
+                or option not in world.needs_right
+                or (option, person.id) in world.rights
+            ):
+                continue
+            for offer in file.offers(option):
+                if offer.id in world.closed:
+                    continue
+                buy = _first_purchase(world.moving_now, offer.opens)
+                if buy is None or buy <= latest:
+                    break
+            else:
+                return True
+    return False
+
+
 def _schedules(
     file: File,
     world: World,
@@ -7615,7 +7651,9 @@ def _schedules(
     the other PERSONs do. So the routes that are left come in the same order, and the first
     ITINERARY that works is the same one. Every other route is left to the timing.
     """
-    # A first check, before any WAY or time: does some order of the OPTIONs let each OBJECT be
+    if file.purchase_times and _too_late_to_buy(file, world, orders):
+        return
+    # Before any WAY or time: does some order of the OPTIONs let each OBJECT be
     # where it has to be? Only whether there is one matters here, and not which.
     found = _chains(file, world, who, orders, empty=empty, whether_any=True)
     if found is not None and next(iter(found), None) is None:
