@@ -1,0 +1,40 @@
+{
+  "persons": [
+    {"id": "alex", "name": "Alex"},
+    {"id": "sam", "name": "Sam"}
+  ],
+  "places": [{"id": "hotel", "name": "The hotel"}],
+  "options": [{"id": "night", "name": "Friday night", "place": "hotel"}],
+  "budgets": [{"id": "fund", "name": "the shared fund", "persons": ["alex", "sam"], "currencies": ["USD"]}],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    {"id": "start", "option": "night", "starts_at": "2027-05-14T22:00:00-05:00[America/Chicago]", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Friday room receipt", "evidence": "confirmed"}},
+    {"id": "length", "option": "night", "duration": "PT9H", "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Friday room receipt", "evidence": "confirmed"}},
+    {"id": "room-required", "option": "night", "needs_right": true, "at": "2027-05-06T09:00:00-05:00[America/Chicago]", "source": {"text": "Friday room receipt", "evidence": "confirmed"}},
+    {
+      "id": "room",
+      "booking": {
+        "options": ["night"],
+        "covers": ["alex", "sam"],
+        "paid": [{"amount": "120.00", "currency": "USD", "budget": "fund", "by": "alex"}],
+        "cancelling": [
+          {"costs": [{"amount": "20.00", "currency": "USD"}]},
+          {"from": "2027-05-12T18:00:00-05:00[America/Chicago]", "costs": [{"amount": "120.00", "currency": "USD"}]}
+        ]
+      },
+      "at": "2027-05-06T09:00:00-05:00[America/Chicago]",
+      "source": {"text": "Friday room receipt for both guests and hotel cancellation terms", "evidence": "confirmed"}
+    },
+    {
+      "id": "today",
+      "now": "2027-05-12T09:00:00-05:00[America/Chicago]",
+      "at": "2027-05-12T09:00:00-05:00[America/Chicago]",
+      "source": {"text": "Alex and Sam’s 9 am message. We have $40 left to spend. Both of us must agree before anyone cancels or buys.", "evidence": "confirmed"}
+    }
+  ],
+  "decisions": [
+    {"id": "stay", "lock": "night", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-06T09:05:00-05:00[America/Chicago]"},
+    {"id": "limit", "budget": "fund", "spend_at_most": {"amount": "160.00", "currency": "USD"}, "by": "alex", "at": "2027-05-06T09:05:00-05:00[America/Chicago]"}
+  ]
+}
