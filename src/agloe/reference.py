@@ -7415,6 +7415,10 @@ class NoTimeBetween:
       with no limit to how long it takes is in no chain: nothing follows it. Where even the
       quickest chain is too slow, or there is none, the second OPTION cannot follow.
 
+    Where the first brings the PERSON to the PLACE where the second starts, they arrive
+    no earlier than the end of the first. If even that misses the access cutoff, the second
+    cannot follow. Doing something else there cannot make the arrival earlier.
+
     An unlisted WAY counts wherever this world has one and it could start at some time
     between the two OPTIONs. One COMPLETE FACT whose span holds that whole time rules it out.
     Where an unlisted WAY might join any two PLACEs, this sees only a FACT about all travel
@@ -7471,9 +7475,11 @@ class NoTimeBetween:
         if before.longest is None or over > latest:
             return True
         here, there = options[first].destination, options[then].origin
-        if here == there or after.margin is None:
+        if after.margin is None:
             return False
         there_by = latest - after.margin
+        if here == there:
+            return options[first].origin != here and over > there_by
         if over > there_by:
             return True
         ruling = tuple(
