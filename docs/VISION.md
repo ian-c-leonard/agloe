@@ -1,38 +1,32 @@
 # Agloe
 
-Agloe is a standard format for trips, a compiler that checks them, and an optimizer that finds the best version.
+You should be able to hand off the work of planning a trip and still know what you can change.
 
-## Why now
+## Why keep the reasoning?
 
-AI agents are starting to plan trips. An agent can seat eight friends at dinner in its head. Seating 800 is different: it needs the guest list written down, the rules codified, and something that checks every seat against every rule. A real trip is the 800 case: many people, legs, bookings and times, all affecting each other.
+On [a weekend for four](walkthrough/weekend/README.md), lunch at noon and lunch at 12:05 both work. Only one gives Jo and Lee enough time to get back from the pier even if the walk takes the full 25 minutes.
 
-So agents need three things:
+Suppose the hotel offers them the noon table. On Friday, they have a good reason to keep 12:05. On Saturday, with all four already in the lobby, they can happily take it. A calendar entry for lunch leaves the next planner to work that out again.
 
-1. **A place to keep the plan.** Agents can read and write far more detail than people, but they forget. Conversations get compressed, sessions end, and people switch agents. The plan must live somewhere lasting that any agent or person can pick up.
-2. **Codified rules, and a checker that applies them.** The same answer every time, with the reason for every problem it finds.
-3. **A way to say what you want, not just what is possible.** A plan can work and still be wrong for the people on it. Travelers need to state their priorities, so the best version can be found and its trade-offs shown.
+A traveler might love picking the hotel and happily leave an agent to check every connection. Someone else might prefer to start with a whole itinerary and change two things. Either way, the next person needs to know which choices are open, what depends on them and whose agreement matters.
 
-People planning without AI benefit in the same way.
+## What Agloe does
 
-## What Agloe is
+1. **The FILE keeps a lasting record.** It uses a common format people and agents can read. It holds what people want, the alternatives they have found, the evidence they have and the commitments they have made. A later planner can check a new proposal against the same records.
+2. **The COMPILER checks the TRIP.** It looks for an ITINERARY that meets the requirements it can check. It can name a conflict or show what is missing. In the weekend example it can identify the two people at risk of being late. It leaves Sam’s request for step-free access in words for a person or agent to verify.
+3. **The OPTIMIZER compares plans.** It shows each person’s SCORE alongside the total. The ranking depends on the priorities people give and the schedules considered. A different start time can change the order.
 
-1. **A standard format** that represents a trip and all its nuances, readable by people and machines. It is the lasting record.
-2. **A compiler** that checks the whole plan and explains every conflict.
-3. **An optimizer** that finds the best version for the priorities people set.
+## What the planner hands over
 
-## What it must be
+A plan that works is one possibility. A traveler might have agreed to it, be considering it or never have heard of it. The answer alone cannot tell you which.
 
-- **Trustworthy.** Anyone, person or agent, can check any trip, including one an AI drafted, and rely on the answer.
-- **Flexible.** It works for any kind of trip.
-- **Whole-lifecycle.** It covers the first idea, planning, booking, the live trip, recovery when things go wrong, and the record afterwards. The file keeps the agreed plan, the current forecast and what actually happened.
-- **Intuitive.** It is easy to read and understand.
-- **Multiplayer.** Several people and their agents share one plan. They propose changes, the file records what the group decided and why, and the trip stays fair to everyone.
-- **Open.** It imports what travelers already have, publishes to the tools they already use, and hands purchases to the services that sell them.
-- **Durable.** The file outlives any app, the way a calendar file does.
-- **Agent-ready.** AI agents write the file and use it as shared memory across sessions and tools.
-- **Self-explaining.** Every finding shows its evidence, and what is still missing.
-- **Deterministic.** The same file gives the same answer on any machine, on any day.
+Keep enough context for the next planner to pick up the work. Which plan did the travelers see? Why did they like it? What would make a different choice worth another look? Keep a dated reply with the comparison when the FILE leaves those questions open. Pass on only what the recipient needs and may see.
 
-## Where it stands
+## What to aim for
 
-Each part exists somewhere in narrow form: trip formats, plan checkers in research, route optimizers, group planning apps. Nobody joins them. Agloe's contribution is the combination and its rigor: precise rules, clear explanations, and a format that always ships with its checker.
+- **Trust.** A traveler can see what supports a recommendation, where it depends on an estimate and what someone still has to find out.
+- **Flexibility.** A weekend for two and a long trip with friends should both fit. A first idea can develop into a detailed plan without committing the travelers to every detail. On the day, they can tell what they have time to change.
+- **Continuity.** A new planner can pick up the trip from the first idea through booking, travel, recovery and the account of what actually happened.
+- **Shared decisions.** Each person can see the tradeoffs that affect them, correct a misunderstanding and tell a proposal from an agreement.
+- **Openness.** People and agents can bring information in from the tools they use, share the plan and take purchases to the services that sell them. The record should outlast any app.
+- **Reproducibility.** The same FILE and question give the same answer on any machine. Anyone checking the result can inspect the evidence.

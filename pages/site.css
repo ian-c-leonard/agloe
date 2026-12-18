@@ -833,8 +833,10 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 .request { display: grid; grid-row: span 4; grid-template-rows: subgrid; gap: 16px; align-content: start; padding-top: 24px; border-top: 1px solid #91aab2; }
 .request h3 { font: 640 clamp(1.26rem, 2vw, 1.6rem)/1.24 var(--text); letter-spacing: -.025em; }
 .request p { font-size: 1rem; line-height: 1.58; }
-.request summary { cursor: pointer; font-weight: 600; font-size: .96rem; color: var(--sky); padding-block: 5px; }
-.request summary:hover { color: var(--accent); }
+.evening details { border-top: 1px solid var(--line); padding-top: 10px; }
+.evening summary, .request summary { cursor: pointer; font-weight: 600; font-size: .96rem; color: var(--sky); padding-block: 5px; }
+.evening summary:hover, .request summary:hover { color: var(--accent); }
+.evening details p { margin-top: 6px; font-size: .95rem; }
 .request pre { margin: 10px 0; padding: 15px; font-size: .9rem; color: #fffae9; background: var(--midnight); white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 6px; }
 .request details { min-width: 0; }
 .request details p { font-size: .9rem; }

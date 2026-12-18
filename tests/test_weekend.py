@@ -26,6 +26,14 @@ def test_the_weekend_stays_within_budget_but_two_people_risk_missing_lunch(tmp_p
     assert initial["after"] == before
     assert before["answer"] == after["answer"] == "FEASIBLE"
     assert not before["robust"] and after["robust"]
+    lunches = [
+        next(step for step in report["itinerary"] if step.get("option") == "lunch")
+        for report in (before, after)
+    ]
+    assert [step["start"][11:16] for step in lunches] == ["12:00", "12:05"]
+    assert all(step["persons"] == ["alex", "sam", "jo", "lee"] for step in lunches)
+    walk = next(f for f in json.loads(original)["facts"] if f["id"] == "to-pier-length")
+    assert walk["contingent_duration"]["longest"] == "PT25M"
     # The same five minutes violate both travel and arrival constraints.
     assert {(row["option"], tuple(row["persons"]), row["late"]) for row in before["at_worst"]} == {
         ("lunch", ("jo", "lee"), "PT5M")

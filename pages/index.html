@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agloe: a standard format for trips, and a compiler that checks them</title>
-<meta name="description" content="You or your agent can keep a trip in one FILE and check whether it works. Open source.">
+<title>Agloe · Check a trip as plans change</title>
+<meta name="description" content="Plan a trip with your agent. Check connections, compare alternatives and see what still works when something changes. Open source.">
 <meta name="theme-color" content="#FAF2E3">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -15,8 +15,8 @@
 <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Agloe">
-<meta property="og:title" content="Agloe: a standard format for trips, and a compiler that checks them">
-<meta property="og:description" content="You or your agent can keep a trip in one FILE and check whether it works. Open source.">
+<meta property="og:title" content="Agloe · Check a trip as plans change">
+<meta property="og:description" content="Plan a trip with your agent. Check connections, compare alternatives and see what still works when something changes. Open source.">
 <meta property="og:url" content="https://agloe.ai/">
 <meta property="og:image" content="https://agloe.ai/img/social-preview.jpg">
 <meta property="og:image:width" content="1200">
@@ -80,7 +80,7 @@
         </div>
       </div>
       <div class="follow">
-        <p>Agloe keeps your trip in one FILE. You or your agent can check whether the plan still works after each change.</p>
+        <p data-from="docs/VISION.md">You should be able to hand off the work of planning a trip and still know what you can change.</p>
         <a class="button" href="/check-a-trip/">Change the trip yourself</a>
       </div>
     </div>
@@ -98,7 +98,7 @@
           <div class="stack">
             <h3>Blues on a rooftop or at a club?</h3>
             <p>The agent records both shows in a FILE, with what each traveler wants and how well each show delivers it. Tomorrow another agent, or Sam, can open the FILE and see why Jo cannot go to the rooftop.</p>
-            <p>A document could hold the same notes. With the Agloe format, the agent knows what is worth recording and how each record relates to the rest.</p>
+            <p>There’s one thing worth asking Sam and Jo. Do they each want to hear live blues, or do they want to hear it together?</p>
             <p class="actions"><a class="button" href="/file/#requests-title">See what travelers can ask for</a></p>
           </div>
           <figure class="holds" id="two-shows" data-file="pages/files/three-travelers.json">
@@ -146,6 +146,10 @@
             <div class="lane" data-person="alex"><span class="who">Alex</span><span class="track"><b style="--from: 20; --to: 50" data-option="dinner-pizzeria"></b><b style="--from: 60; --to: 100" data-option="rooftop-set"></b></span><span class="does">7:00 pm to 8:30 pm, dinner at the deep-dish place. 9:00 pm to 11:00 pm, blues on the rooftop.</span></div>
             <div class="lane" data-person="sam"><span class="who">Sam</span><span class="track"><b style="--from: 20; --to: 50" data-option="dinner-pizzeria"></b><b style="--from: 60; --to: 100" data-option="rooftop-set"></b></span><span class="does">7:00 pm to 8:30 pm, dinner at the deep-dish place. 9:00 pm to 11:00 pm, blues on the rooftop.</span></div>
             <div class="lane" data-person="jo"><span class="who">Jo</span><span class="track"><b style="--from: 20; --to: 40" data-option="dinner-tavern"></b></span><span class="does">7:00 pm to 8:00 pm, dinner at the tavern.</span></div>
+            <details>
+              <summary>What if the club sells out?</summary>
+              <p>Sam and Jo hear the same set in 24 of the 64 choices that work. All 24 put them at the club. Only 6 choices work without the club. In every one, Sam hears blues on the roof and Jo hears the trio at dinner.</p>
+            </details>
           </figure>
         </li>
       </ol>
@@ -157,7 +161,7 @@
       <div class="stack illustrated">
         <img class="scene" loading="lazy" src="/img/records.svg" width="460" height="216" alt="Live blues for Jo. The tavern delivers 3 out of 10, the club 9 out of 10.">
         <h2 id="optimizer-title">The OPTIMIZER</h2>
-        <p class="lead">Jo wants live blues. A little music over dinner would do. A whole set at the club would be better. The OPTIMIZER ranks the plans that work by how well they deliver what each PERSON wants.</p>
+        <p class="lead">Jo wants live blues. A little music over dinner would do. A whole set at the club would be better. The OPTIMIZER compares plans by how well they deliver what each PERSON wants.</p>
       </div>
       <ol class="whys">
         <li class="why" id="optimizer-scores">
@@ -166,7 +170,7 @@
             <p>In the plan that the COMPILER shows, Jo hears blues at the tavern, 3 out of 10. In another plan that works, Jo hears blues at the club, 9 out of 10. Jo keeps away from heights in both.</p>
             <p>The OPTIMIZER shows each PERSON's SCORE beside the total, so nobody's loss hides in a sum.</p>
             <p>Nobody has ranked their WANTs yet. The middle of the possible weights gives Jo’s two WANTs 50 points each. The club earns 45 for music and all 50 for staying off the roof. That gives Jo 95.</p>
-            <p>Run <code>agloe optimize</code> to see which plan comes first and whether it comes first for sure.</p>
+            <p>Run <code>agloe optimize</code> to see which plan leads among the schedules considered and how much depends on the travelers’ priorities.</p>
             <p class="small" data-from="README.md">See the <a href="https://github.com/ian-c-leonard/agloe/blob/main/docs/ROADMAP.md">roadmap</a> for what each release contains.</p>
           </div>
           <figure class="scores" id="two-plans" data-file="pages/files/three-travelers.json">

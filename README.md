@@ -2,15 +2,15 @@
   <a href="https://agloe.ai"><img src=".github/assets/banner.jpg" alt="Agloe: itineraries that compile" width="100%"></a>
 </p>
 
-Agloe is a standard format for trips, a compiler that checks them, and an optimizer that finds the best version.
+Agloe helps you and your agent plan a trip together. Keep what matters to each traveler in a FILE, check what still works when plans change and compare ways to spend the time you have.
 
-AI agents are starting to plan trips. They need three things: a lasting place to keep the plan, codified rules that check their work, and a way to say what people want rather than only what is possible. Agloe provides all three. People planning without AI benefit in the same way.
+Why is lunch at 12:05? In [a weekend for four](docs/walkthrough/weekend/README.md), the COMPILER finds a plan that works at noon too. But if the walk back from the pier takes 25 minutes, Jo and Lee will be five minutes late. The later table lets all four eat together even on the slow walk. Sam still needs someone to check that the route is step-free.
 
 The home page is [agloe.ai](https://agloe.ai).
 
 ## Check a change
 
-[An airline moves a flight](docs/walkthrough/README.md). See what happens to the connection before writing a single FACT. The [agent workflow](skills/check-a-change/SKILL.md) covers the source, what to ask the traveler and how to apply the approved proposal. In [a weekend for four](docs/walkthrough/weekend/README.md), a five-minute walk delay puts lunch at risk and a new room price puts the group over budget.
+[An airline moves a flight](docs/walkthrough/README.md). See what happens to the connection before writing a single FACT. The [agent workflow](skills/check-a-change/SKILL.md) covers the source, what to ask the traveler and how to apply the approved proposal.
 
 Keep identity documents and medical records outside the FILE. Agloe can track who carries a passport without its number. Use a short source label for private papers. Check text and links before sharing a FILE, proposal or report. See the [privacy principle](spec/foundation.md#a-the-file).
 
@@ -35,7 +35,9 @@ uv run agloe check examples/a-must/cannot-work.json
 
 With `--answer-first`, the command prints the answer as soon as it is proved, and the report when the check is done. Wait for that report before acting. An interrupted check can leave you without the evidence. With `--json`, it prints the report as JSON, and a FILE that does not follow the format as `{"refused": [...]}`. A report as JSON, and the schema, are laid out over many lines for a person at a terminal, and on one line, with no spaces between the parts, where another program reads them, such as an agent: the same JSON in fewer characters. Give `-` in place of a path, and it reads the FILE from standard input. With `--jobs N`, the check works in N processes at once: the report is the same as with one, and it can come sooner. `agloe schema` prints the JSON Schema that every FILE follows.
 
-The OPTIMIZER ranks the plans it finds. For flexible times it can sample schedules. When the report says so, a different time could give a better SCORE. Each person ranks the WANTs they hold, and can say which of two plans they chose, as a DECISION in the FILE. A FILE can state likes and dislikes beside musts. `agloe optimize` finds that plan with the solver, and prints it, whether it comes first for sure, and each person's SCORE for it. It leads with the question whose answer could change a SCORE the most. It says how much each SCORE could rise where an OPTION that nobody has said about turns out well. Where another plan could beat it, it names that plan and the question that would settle the two for each person. Their answer goes into the FILE as their choice. Then it gives the plans ranked next, says whom a plan leaves far behind, and lists the plans that raise the lowest SCORE: each gives whoever gets least more, with the highest total that does, so the group sees what that costs and chooses. For each like and dislike that the plan leaves out, it gives the COMPILER's answer with it as a must, or a must-not, which says why. With `--jobs N`, those checks work in N processes at once, and the report is the same. `--plans` sets how many plans it gives:
+The OPTIMIZER ranks the plans it finds. For flexible times it can sample schedules. For [dinner for two](examples/a-table-for-two/they-pull-apart.optimize.expected.txt), Sam would like 6 pm and Alex prefers 7:30 pm. Of the times it tried, the OPTIMIZER puts 6:45 pm first. Other start times may score higher. How much Sam and Alex care about eating early or late could also change the order.
+
+Each person ranks the WANTs they hold, and can say which of two plans they chose, as a DECISION in the FILE. A FILE can state likes and dislikes beside musts. `agloe optimize` prints the leading plan, whether the ranking is certain among the schedules considered and each person’s SCORE. It leads with the question whose answer could change a SCORE the most. It says how much each SCORE could rise where an OPTION that nobody has said about turns out well. Where another plan could beat it, it names that plan and the question that would settle the two for each person. Their answer goes into the FILE as their choice. Then it gives the plans ranked next, says whom a plan leaves far behind, and lists the plans that raise the lowest SCORE: each gives whoever gets least more, with the highest total that does, so the group sees what that costs and chooses. For each like and dislike that the plan leaves out, it gives the COMPILER's answer with it as a must, or a must-not, which says why. With `--jobs N`, those checks work in N processes at once, and the report is the same. `--plans` sets how many plans it gives:
 
 ```
 uv run agloe optimize pages/files/three-travelers.json
@@ -66,7 +68,7 @@ uv run agloe view examples/flight-home/works.json
 The releases:
 
 - **0.1, the COMPILER:** says whether a trip is FEASIBLE, INFEASIBLE or UNDETERMINED, and explains every finding with its evidence.
-- **0.2, the OPTIMIZER:** finds the best version of a trip for the priorities people set.
+- **0.2, the OPTIMIZER:** compares plans using the priorities people set and shows how each person fares.
 
 See the [roadmap](docs/ROADMAP.md) for what each release contains.
 
