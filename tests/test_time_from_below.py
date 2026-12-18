@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from agloe import answers, compiler, report
+from agloe import answers, compiler, reference, report
 from agloe.answers import Answer
 from agloe.file import File, FileError, load
 from tests.stories import (
@@ -26,8 +26,10 @@ from tests.stories import (
     lasts_between,
     lock,
     made,
+    must,
     requires,
     satisfies,
+    starts_at,
     stays,
     trip_document,
     trip_ends,
@@ -225,6 +227,138 @@ def test_another_option_is_one_more_for_a_limit_on_the_times(most: int, answer: 
     limit = at_most(most, "beach", "sam", id="not-too-often")
     file = at_the_beach(*MORNING_AND_AFTERNOON, need="PT7H", complete=False, more=(limit,))
     assert checked(file).answer is answer
+
+
+def class_and_beach(
+    *facts: Any, who: str = "sam", degree: int | None = 0, end: int = 14, more: tuple[Any, ...] = ()
+) -> File:
+    """Five hours for a class and four hours at the beach. The class might be at the beach."""
+    counts = [] if degree is None else [satisfies("class", "beach", degree)]
+    return load(
+        trip_document(
+            ["sam", "jo"],
+            ["town"],
+            [stays("class", "town")],
+            [starts_at("class", 9), cutoff("class", "PT0S"), *facts, *counts],
+            [made(trip_starts(9), "sam"), made(trip_ends(end), "sam"), lock("class", who)],
+            wants=[BEACH, at_least_time("PT4H"), *more],
+        )
+    )
+
+
+def test_an_unlisted_visit_cannot_use_time_already_spoken_for() -> None:
+    file = class_and_beach(lasts("class", "PT2H"))
+    found = checked(file)
+    assert found.answer is Answer.INFEASIBLE
+    assert set(found.conflict) == {
+        "trip-start",
+        "trip-end",
+        "long-beach",
+        "lock-class",
+        "class-length",
+        "class-gives-beach",
+    }
+    assert is_one_conflict(file, found.conflict)
+
+
+@pytest.mark.parametrize("duration", [lasts_between, lasts_as_chosen])
+def test_even_the_shortest_class_has_to_leave_enough_time(duration: Any) -> None:
+    tight = class_and_beach(duration("class", "PT1H1S", "PT2H"))
+    fits = class_and_beach(duration("class", "PT1H", "PT2H"))
+    assert checked(tight).answer is Answer.INFEASIBLE
+    assert checked(fits).answer is Answer.UNDETERMINED
+
+
+def test_the_time_is_each_persons_own_and_a_class_can_count_too() -> None:
+    length = lasts("class", "PT2H")
+    assert checked(class_and_beach(length, who="jo")).answer is Answer.UNDETERMINED
+    assert checked(class_and_beach(length, end=15)).answer is Answer.UNDETERMINED
+    assert checked(class_and_beach(length, degree=1)).answer is Answer.UNDETERMINED
+    assert checked(class_and_beach(lasts("class", "PT4H"), degree=1)).answer is Answer.FEASIBLE
+
+
+def test_sam_needs_the_class_to_count_as_well_as_another_visit() -> None:
+    file = class_and_beach(lasts("class", "PT2H"), degree=None)
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    assert report.as_json(file, found)["missing"] == [
+        [
+            {"what": "satisfies", "option": "class", "want": "beach", "at_most": None},
+            {"what": "another option", "person": "sam", "want": "beach", "at_most": None},
+        ]
+    ]
+
+
+@pytest.mark.parametrize("duration", [lasts_as_chosen, lasts_between])
+def test_the_class_can_supply_all_four_hours_if_it_counts(duration: Any) -> None:
+    only_one = at_most(1, "beach", "sam", id="once")
+    file = class_and_beach(duration("class", "PT2H", "PT5H"), degree=None, more=(only_one,))
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    assert report.as_json(file, found)["missing"] == [
+        [{"what": "satisfies", "option": "class", "want": "beach", "at_most": None}]
+    ]
+
+
+def test_neither_upper_bound_discards_a_longer_class_that_would_be_enough() -> None:
+    file = class_and_beach(chosen("class", "PT2H", "PT5H"), degree=None)
+    yes = reference.Unknown("satisfies", "class", want="beach")
+    no = reference.Unknown("does not satisfy", "class", want="beach")
+    for world in (
+        reference.with_these_at_best(file, [yes]),
+        reference.no_better_than(file, ()),
+        reference.as_well_as(file, [yes, no]),
+    ):
+        assert reference.any_works(file, world)
+        assert compiler.works(file, world)
+
+
+def test_the_class_cannot_count_for_the_minimum_and_escape_the_maximum() -> None:
+    only_one = at_most(1, "beach", "sam", id="once")
+    length = lasts("class", "PT2H")
+    tight = class_and_beach(length, degree=None, more=(only_one,))
+    assert checked(tight).answer is Answer.INFEASIBLE
+    loose = class_and_beach(length, degree=None, more=(only_one,), end=15)
+    assert checked(loose).answer is Answer.UNDETERMINED
+
+
+def test_only_the_shorter_lesson_leaves_four_hours_to_find() -> None:
+    facts: list[Any] = []
+    for name, length in (("course", "PT2H"), ("lesson", "PT1H")):
+        facts.extend(
+            [
+                starts_at(name, 9),
+                lasts(name, length),
+                cutoff(name, "PT0S"),
+                satisfies(name, "beach", 0),
+            ]
+        )
+    first = {**lock("class", "sam"), "lock": ["course", "lesson"]}
+    document = trip_document(
+        ["sam"],
+        ["town"],
+        [stays("course", "town"), stays("lesson", "town")],
+        facts,
+        [made(trip_starts(9), "sam"), made(trip_ends(14), "sam"), first],
+        wants=[BEACH, at_least_time("PT4H")],
+    )
+    file = load(document)
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    assert found.firsts == (("lock-class", "lesson"),)
+    text = report.as_text(file, found)
+    assert "is found for sam and fits around their other plans" in text
+    assert "Check for a long enough gap, including travel." in text
+
+
+def test_an_unrelated_search_does_not_suggest_beach_time_is_missing() -> None:
+    document = beach_document(("swim", 9, lasts("swim", "PT4H")))
+    document["wants"].append(must("lunch", "sam"))
+    document["facts"].append(satisfies("swim", "lunch", 0))
+    file = load(document)
+    text = report.as_text(file, checked(file))
+    assert "another OPTION that SATISFIES lunch is found" in text
+    assert "Check for a long enough gap" not in text
 
 
 def test_it_asks_nothing_of_a_holder_at_zero() -> None:
