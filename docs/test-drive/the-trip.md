@@ -1,6 +1,6 @@
 # Plan a weekend in Chicago with Agloe
 
-This page is all an AI agent gets for the test drive of Agloe 0.1. The agent writes a FILE for the trip below, checks it with `agloe check`, and stops when the answer is FEASIBLE.
+This page is all an AI agent gets for the test drive of Agloe 0.1. The agent writes a FILE for the trip below and checks it with `agloe check`. The aim is a FEASIBLE plan that covers every commitment. If a missing detail prevents that, name the question and its source. Keep assumptions about ticket terms out of the answer.
 
 ## Agloe
 
@@ -25,12 +25,12 @@ The walks: hotel to the Art Institute 10 minutes, the Art Institute to Millenniu
 
 **Saturday, all three.** Breakfast at the hotel is at 8:00 am again, for Alex, and takes 45 minutes. Sam arrived late on Friday night and starts the trip at the hotel. Jo lives in Chicago and starts the day at home; the train from home to the Art Institute can be taken at any time and takes 30 minutes, and so does the train back.
 
-At 10:00 am Alex and Sam go up the Skydeck at Willis Tower, for 90 minutes. A view from high up is a must for Alex, and the Skydeck gives one. Jo is afraid of heights: a view from high up is a must-not for Jo. Alex already has a Skydeck ticket for 10:00 am. Sam does not: the Skydeck offers tickets for that time at 32 dollars each, it has 40 of them left, and the offer ends at 5:00 pm on Thursday 13 May. Meanwhile Jo goes to a free gallery talk at the Art Institute from 10:30 to 11:30 am, which needs no ticket.
+At 10:00 am Alex and Sam go up the Skydeck at Willis Tower, for 90 minutes. A view from high up is a must for Alex, and the Skydeck gives one. Jo is afraid of heights: a view from high up is a must-not for Jo. Alex already has a Skydeck ticket for 10:00 am. Sam does not: the Skydeck offers tickets for that time at 32 dollars each, it has 40 of them left, and the offer ends at 5:00 pm on Thursday 13 May. The Art Institute and Skydeck confirm that visitors can arrive at the advertised start for every visit on these two days. Meanwhile Jo goes to a free gallery talk at the Art Institute from 10:30 to 11:30 am, which needs no ticket.
 
 All three meet for lunch in Millennium Park at 12:15 pm, for an hour. The walk from Willis Tower to the park takes 20 minutes. After lunch Jo takes the train home. Jo must end the trip at home.
 
 Alex and Sam fly to Denver from O'Hare at 5:00 pm. The flight takes 2 hours 30 minutes, and bag drop closes 45 minutes before it leaves. Both have tickets. The Blue Line from the hotel to O'Hare can be taken at any time, and takes between 45 minutes and an hour, depending on the trains. Alex and Sam must both end the trip in Denver, and the trip ends at 7:30 pm Chicago time.
 
-Alex has a suitcase. It spends Saturday in the hotel's luggage room until Alex collects it, and Alex has to take it to the flight. Collecting it takes 5 minutes, at any time of day.
+Alex has a suitcase. It spends Saturday in the hotel's luggage room until Alex collects it, and Alex has to take it to the flight. Collecting it takes 5 minutes, at any time of day. The airline confirms that Alex can carry this suitcase into the cabin to Denver without a separate reservation or fee. Both travelers must arrive by the bag drop cutoff even with cabin luggage.
 
 **Money.** Alex and Sam share one trip budget of 600 dollars; Jo pays for nothing. The hotel room is booked: cancelling it is free until 6:00 pm on Wednesday 12 May, and costs 189 dollars after that. The room and every ticket already bought were paid for before the trip budget was set up, with other money, and their prices do not matter here. Sam's Skydeck ticket is still to buy, and the trip budget pays for it.
