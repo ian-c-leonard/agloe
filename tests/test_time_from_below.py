@@ -230,7 +230,12 @@ def test_another_option_is_one_more_for_a_limit_on_the_times(most: int, answer: 
 
 
 def class_and_beach(
-    *facts: Any, who: str = "sam", degree: int | None = 0, end: int = 14, more: tuple[Any, ...] = ()
+    *facts: Any,
+    who: str = "sam",
+    degree: int | None = 0,
+    end: int = 14,
+    start: int = 9,
+    more: tuple[Any, ...] = (),
 ) -> File:
     """Five hours for a class and four hours at the beach. The class might be at the beach."""
     counts = [] if degree is None else [satisfies("class", "beach", degree)]
@@ -239,7 +244,7 @@ def class_and_beach(
             ["sam", "jo"],
             ["town"],
             [stays("class", "town")],
-            [starts_at("class", 9), cutoff("class", "PT0S"), *facts, *counts],
+            [starts_at("class", start), cutoff("class", "PT0S"), *facts, *counts],
             [made(trip_starts(9), "sam"), made(trip_ends(end), "sam"), lock("class", who)],
             wants=[BEACH, at_least_time("PT4H"), *more],
         )
@@ -311,6 +316,67 @@ def test_neither_upper_bound_discards_a_longer_class_that_would_be_enough() -> N
     ):
         assert reference.any_works(file, world)
         assert compiler.works(file, world)
+
+
+def test_one_visit_cannot_span_a_class_in_the_middle_of_the_day() -> None:
+    once = at_most(1, "beach", "sam", id="once")
+    length = lasts("class", "PT2H")
+    split = class_and_beach(length, start=11, end=15, more=(once,))
+    found = checked(split)
+    assert found.answer is Answer.INFEASIBLE
+    assert is_one_conflict(split, found.conflict)
+    assert {"once", "class-time", "lock-class"} <= set(found.conflict)
+    # With no single-visit limit, two separate visits could work.
+    assert checked(class_and_beach(length, start=11, end=15)).answer is Answer.UNDETERMINED
+    after = class_and_beach(length, start=13, end=15, more=(once,))
+    assert checked(after).answer is Answer.UNDETERMINED
+    others = class_and_beach(length, start=11, end=15, who="jo", more=(once,))
+    assert checked(others).answer is Answer.UNDETERMINED
+
+
+@pytest.mark.parametrize(
+    "length,answer", [("PT1H", Answer.UNDETERMINED), ("PT1H1S", Answer.INFEASIBLE)]
+)
+def test_the_only_long_enough_gap_is_between_two_commitments(length: str, answer: Answer) -> None:
+    facts: list[Any] = []
+    for name, start, duration in (("tea", 15, "PT1H"), ("lesson", 10, length)):
+        facts.extend(
+            [
+                starts_at(name, start),
+                lasts(name, duration),
+                cutoff(name, "PT0S"),
+                satisfies(name, "beach", 0),
+            ]
+        )
+    document = trip_document(
+        ["sam"],
+        ["town"],
+        [stays("tea", "town"), stays("lesson", "town")],
+        facts,
+        [
+            made(trip_starts(9), "sam"),
+            made(trip_ends(18), "sam"),
+            lock("lesson", "sam"),
+            lock("tea", "sam"),
+        ],
+        wants=[BEACH, at_least_time("PT4H"), at_most(1, "beach", "sam", id="once")],
+    )
+    found = checked(load(document))
+    assert found.answer is answer
+    if answer is Answer.INFEASIBLE:
+        assert {"lock-lesson", "lock-tea", "once"} <= set(found.conflict)
+
+
+def test_the_one_visit_can_be_the_class_itself() -> None:
+    once = at_most(1, "beach", "sam", id="once")
+    file = class_and_beach(
+        chosen("class", "PT2H", "PT4H"), start=11, end=15, degree=None, more=(once,)
+    )
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    assert report.as_json(file, found)["missing"] == [
+        [{"what": "satisfies", "option": "class", "want": "beach", "at_most": None}]
+    ]
 
 
 def test_the_class_cannot_count_for_the_minimum_and_escape_the_maximum() -> None:

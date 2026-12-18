@@ -803,7 +803,12 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
             for option, terms in best.terms.items()
             if (option, limit.of) not in best.satisfies
         )
-        if busy > left:
+        if busy > left or (
+            limit.stretch is None
+            and limit.seconds is not None
+            and any(one_visit(file, limit.of, person) for person in want.musts)
+            and not _has_gap(file, limit.seconds, best.terms.values())
+        ):
             timed.add(limit.of)
     if timed:
         unsaid.extend(
@@ -4341,6 +4346,34 @@ def time_left_in_trip(file: File, limit: AtLeast) -> int | None:
     return end - start - limit.seconds * times
 
 
+def one_visit(file: File, want: str, person: str) -> bool:
+    """Whether the PERSON may take part in only one such OPTION over the whole TRIP."""
+    return any(
+        limit.at_most is not None
+        and limit.at_most.times == 1
+        and not limit.at_most.each_day
+        and person in limit.musts
+        for limit in file.limits_on(want)
+    )
+
+
+def _has_gap(file: File, seconds: int, doing: Iterable[Terms]) -> bool:
+    """Whether the fixed starts leave one stretch of this length, even at minimum durations."""
+    first, end = file.trip_opens(), file.trip_closes()
+    if first is None or end is None:
+        return True
+    spans = sorted(
+        (terms.fixed_start, terms.shortest)
+        for terms in doing
+        if terms.fixed_start is not None and terms.shortest
+    )
+    for start, length in spans:
+        if first + seconds <= start:
+            return True
+        first = max(first, start + length)
+    return first + seconds <= end
+
+
 def at_least_met(
     file: File,
     world: World,
@@ -4398,6 +4431,10 @@ def at_least_met(
             spent += end - starts[option]
     if spent >= at_least.seconds:
         return True
+    if one_visit(file, at_least.of, person):
+        doing = (world.terms[option] for option, who in taking_part.items() if person in who)
+        if not _has_gap(file, at_least.seconds, doing):
+            return False
     listed = sum(
         1
         for option, persons in taking_part.items()

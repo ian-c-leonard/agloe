@@ -6253,6 +6253,23 @@ class _Search:
         elsewhere = model.new_bool_var(f"{person} finds time for {want.id} elsewhere")
         model.add_bool_and(room).only_enforce_if(elsewhere)  # pyright: ignore[reportUnknownMemberType]
         _when(enough, *kept, elsewhere.negated())
+        start, end = file.trip_opens(), file.trip_closes()
+        if start is None or end is None or not reference.one_visit(file, at_least.of, person):
+            return
+        # With only one visit, an unlisted OPTION has to supply all the time in
+        # one piece. Its place on this clock is a test, never an ITINERARY step.
+        duration = at_least.seconds
+        name = f"{person} has a gap for {want.id}"
+        when = model.new_int_var(start, end - duration, name)
+        spans = [model.new_optional_fixed_size_interval_var(when, duration, elsewhere, name)]
+        for index, terms in enumerate(self.terms):
+            if terms.fixed_start is not None and terms.shortest:
+                spans.append(
+                    model.new_optional_fixed_size_interval_var(
+                        terms.fixed_start, terms.shortest, takes[index], f"{name} around {index}"
+                    )
+                )
+        model.add_no_overlap(spans)
 
     def _keep_to_the_limits(self) -> None:
         """Every limit is kept: nobody for whom it is a must takes part in more OPTIONs that
