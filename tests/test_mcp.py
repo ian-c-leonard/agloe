@@ -54,7 +54,36 @@ def test_agents_see_the_privacy_instruction_before_sending_a_trip() -> None:
     warning = "Keep identity documents and medical records outside the FILE."
     assert warning in (EXAMPLES.parent / "spec" / "foundation.md").read_text()
     assert warning in guidance
+    assert "same revision of the FILE" in guidance and "unexplained id" in guidance
     assert warning in json.loads(the_schema())["description"]
+
+
+def test_a_report_id_can_refer_to_different_requests_in_different_files() -> None:
+    """The pizzeria still has mushroom pizza but has run out of deep-dish crusts."""
+    path = EXAMPLES / "a-must" / "works.json"
+    answers = []
+    for dish in ("deep-dish pizza", "mushroom pizza"):
+        document = json.loads(path.read_text())
+        (want,) = document["wants"]
+        want.update(id="supper", name=dish)
+        for fact in document["facts"]:
+            if "satisfies" in fact:
+                assert fact["satisfies"]["want"] == "deep-dish"
+                fact["satisfies"]["want"] = "supper"
+        checked = call("check", {"file": document})
+        assert not checked.is_error
+        before = json.loads(words(checked))
+        assert "supper" in before["relies_on"]
+        answers.append(before)
+
+        if dish == "deep-dish pizza":
+            menu = next(f for f in document["facts"] if f["id"] == "pizzeria-serves-it")
+            menu["satisfies"]["degree"] = 0
+        after = call("check", {"file": document})
+        assert not after.is_error
+        expected = "UNDETERMINED" if dish == "deep-dish pizza" else "FEASIBLE"
+        assert json.loads(words(after))["answer"] == expected
+    assert answers[0] == answers[1]
 
 
 def test_the_tools_are_check_optimize_weigh_starters_and_schema() -> None:

@@ -55,6 +55,8 @@ uv run agloe starters examples/a-bed-each-night/three-nights.json --time-zone Am
 
 `agloe mcp` serves the check, the OPTIMIZER, the weighing, the starter WANTs and the schema to an AI agent as MCP tools.
 
+Keep the checked FILE with the report. Imagine two copies of [Alex’s evening](examples/a-must/works.json). In both, give the dinner WANT the id `supper`. In one Alex needs deep-dish pizza. In the other Alex needs mushroom pizza. The JSON reports can be identical. Then the pizzeria runs out of deep-dish crusts but still serves mushroom pizza. The first trip becomes UNDETERMINED because Alex needs another way to get deep-dish pizza. The second stays FEASIBLE. Read the request behind `supper` before changing dinner.
+
 Agloe never chooses what to do next. A skill does: a method of planning that an agent reads. [Keep it open](skills/keep-it-open/SKILL.md) asks which choices the travelers want to keep open, what waiting costs and when they need to decide. [Check a change](skills/check-a-change/SKILL.md) takes a new piece of information through a preview and asks for approval before writing to the FILE.
 
 The view is a page for a person. It shows the COMPILER's answer and report on a FILE, with a calendar of the TRIP, and keeps them up to date while the FILE changes:
