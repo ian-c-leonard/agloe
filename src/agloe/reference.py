@@ -858,33 +858,64 @@ def can_work(remaining: Remaining) -> bool:
 def _locked_arrival_is_late(file: File, world: World) -> bool:
     """Two LOCKs alone can prove that a PERSON arrives late.
 
-    A movement with a strictly earlier fixed start must come first. The arrival that
-    counts for the later OPTION is that movement or one after it. So it cannot be
-    earlier than the first movement's end. Staying at a PLACE sets no such bound. At equal
-    starts, a step of zero length could come first, so leave the order to the search.
+    A strictly earlier fixed start settles the order. Where the first OPTION brings the
+    PERSON to the second, they arrive no earlier than the end of the first. Staying there
+    sets no such bound. Where they still have to travel, even their first movement out
+    must fit before the cutoff. At equal starts a step of zero length could come first,
+    so leave the order to the search.
     """
     locks = file.locks
     if len(locks) < 2:
         return False
-    moving = {o.id for o in file.options if o.origin != o.destination}
-    for ride in locks:
-        if ride.option not in moving:
-            continue
-        before = world.terms[ride.option]
+    options = {o.id: o for o in file.options}
+    for first in locks:
+        before = world.terms[first.option]
         if before.fixed_start is None:
             continue
         earliest = before.fixed_start + before.shortest
+        start = options[first.option]
+        people = set(first.persons)
         for stop in locks:
             after = world.terms[stop.option]
             if (
-                after.fixed_start is not None
-                and before.fixed_start < after.fixed_start
-                and after.margin is not None
-                and earliest + after.margin > after.fixed_start
-                and not set(ride.persons).isdisjoint(stop.persons)
+                after.fixed_start is None
+                or before.fixed_start >= after.fixed_start
+                or after.margin is None
+                or people.isdisjoint(stop.persons)
+            ):
+                continue
+            latest = after.fixed_start - after.margin
+            if start.destination == options[stop.option].origin:
+                if start.origin != start.destination and earliest > latest:
+                    return True
+            elif earliest > latest or not _can_leave(
+                file, world, start.destination, earliest, latest
             ):
                 return True
     return False
+
+
+def _can_leave(file: File, world: World, here: str, earliest: int, latest: int) -> bool:
+    """Could even one movement out of this PLACE fit in the time available?
+
+    Allow every listed WAY and moving OPTION at its shortest, ignoring schedules and
+    rights. Allow an unlisted WAY to any other PLACE unless fixed COMPLETE spans cover
+    every possible departure. Finding a candidate leaves the full search to decide.
+    """
+    gap = latest - earliest
+    for way in file.ways:
+        leaves = way.origin == here or (way.both_ways and way.destination == here)
+        if leaves and world.takes[way.id][0] <= gap:
+            return True
+    for option in file.options:
+        leaves = option.origin == here and option.destination != here
+        if leaves and world.terms[option.id].shortest <= gap:
+            return True
+    return any(
+        not any(a <= earliest and latest <= b for a, b in spans_closed(file, here, place.id))
+        for place in file.places
+        if place.id != here
+    )
 
 
 def with_no_offer(world: World) -> World:
