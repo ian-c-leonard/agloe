@@ -11,6 +11,7 @@ Record a fictional case identifier, workflow, software revision, reviewer, first
 | Private details copied or planning needs lost when summarizing a source | | |
 | Claims lacking evidence, including COMPLETE sets | | |
 | Commitments, charges, refunds, deadlines and gaps | | |
+| Funds available when each payment is due, who must agree and what waiting costs | | |
 | Consequential errors and who bears the risk | | |
 | Open questions recovered from the saved record | | |
 | Questions asked and which decisions they affect | | |
