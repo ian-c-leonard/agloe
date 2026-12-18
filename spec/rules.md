@@ -490,6 +490,8 @@ The plans with the same PERSONs in the same OPTIONs set such a start at the time
 
 A steakhouse takes a table from 5 pm to 9 pm, and dinner there takes two hours. Alex finds dinner at 7:30 pm fine and 6 pm too early, and Sam finds 6 pm fine and 7:30 pm too late. The plans start dinner at 6 pm, at 6:45 pm and at 7:30 pm. Where Alex also goes to jazz at 9 pm, the start nearest to 7:30 pm with which that plan works is 7 pm, and the plans with Alex at the jazz start dinner at 6 pm, at 6:30 pm and at 7 pm.
 
+Suppose the two travelers have the same choice on three evenings. A LOCK puts both in each dinner. Nothing else is planned. Each evening has three possible starts, so there are 27 combinations. A later dinner on Saturday leaves the Sunday choices open. A show on Saturday can change which starts work on Saturday. A different party can have different choices.
+
 The plan is one of the TRIP's plans, so the COMPILER's report on the plan shown first states the OPTION's window as the FILE does, and the ITINERARY that it shows starts the OPTION when the plan sets it to.
 
 ### The lengths a plan is set at

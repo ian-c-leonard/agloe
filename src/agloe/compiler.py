@@ -348,20 +348,28 @@ def works(
 
     With ``only``, whether one with these PERSONs in these OPTIONs, and nobody else, works.
     """
+    # When the ranking tests whether somebody can stay out, a LOCK can
+    # answer before we schedule anything.
+    if only is not None and (locks := file.locks):
+        parties = {o.id: group for o, group in zip(file.options, only, strict=True)}
+        if any(p not in parties[lock.option] for lock in locks for p in lock.persons):
+            return False
     world = _with_the_ways_that_can_start(file, world)
     if _ruled_out(file, world):
         return False
-    if asked is not None and only is None and asked.works_again(file, world):
+    if asked is not None and asked.works_again(file, world, only):
         return True
     refused: list[_Learned] = []
     while True:
         search = _Search(file, world, plain=True, learned=refused, only=only)
-        choice = _plan(search, asked)
+        # There can be many distinct choices of starts. Keep a few orders to
+        # try again, without storing a solver and model for each set of times.
+        choice = _plan(search, asked if only is None else None)
         if choice is None:
             return False
         loose = search.counts_less
         if _checked(file, world, choice, any_will_do=True, counts_less=loose) is not None:
-            if asked is not None and only is None:
+            if asked is not None:
                 asked.keep(file, world, choice)
             return True
         refused.append((choice[1], choice[5], search.turned_out, None, frozenset(), (), (), ()))
@@ -1302,6 +1310,16 @@ class _Ranking:
         # solver has it: the starts that its plans set, as ``optimizer.start_plans`` gives
         # them, none where it does not work. See ``_set_starts``.
         self.start_sets: dict[reference.Who, list[optimizer.Starts]] = {}
+        # An order can work at many starts. Try it again only where that
+        # does not itself search combinations of windows, days, lengths,
+        # sale times or hand-overs. The worst case has no unlisted WAYs.
+        simple = (
+            not file.objects
+            and not file.purchase_times
+            and all(len(t.windows) <= 1 and t.stretch is None for t in self.world.terms.values())
+            and not any(w.musts and (w.time_of_day or w.at_least or w.at_most) for w in file.wants)
+        )
+        self.at_other_times = _Asked() if simple else None
         # For each plan asked about, its SCOREs in the model and in fractions, and for each
         # plan that works, its worst shortfall to the millionth and a plan that beats it by
         # that much.
@@ -1731,7 +1749,8 @@ class _Ranking:
         """Whether these PERSONs in these OPTIONs work, with these WANTs as musts and these
         starts set."""
         file, world = optimizer.setting(optimizer.keeping(self.file, keeps), self.world, starts)
-        return works(file, world, only=who)
+        asked = self.at_other_times if starts and not keeps else None
+        return works(file, world, asked, only=who)
 
     def _model(
         self, left_out: Sequence[optimizer.Plan] = ()
@@ -2878,7 +2897,8 @@ class _Ranking:
             options = optimizer.to_set(self.file, who)
 
             def works_there(file: File) -> bool:
-                return works(file, optimizer.windows_of(file, self.world, options), only=who)
+                world = optimizer.windows_of(file, self.world, options)
+                return works(file, world, self.at_other_times, only=who)
 
             self.start_sets[who] = optimizer.start_plans(self.file, who, works_there)
         return self.start_sets[who]
@@ -3569,13 +3589,15 @@ class _Asked:
         self.kept: list[tuple[_Choice, _Ways]] = []
         self.among: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
 
-    def works_again(self, file: File, world: World) -> bool:
-        """Whether a choice kept works in this world, by the rules."""
+    def works_again(self, file: File, world: World, only: reference.Who | None = None) -> bool:
+        """Whether a choice kept works in this world, for exactly this party if given."""
         if _among(file) != self.among:
             return False
         ways = _ways(world)
         for kept in self.kept:
             (who, orders, by, falls, in_order, empty), theirs = kept
+            if only is not None and who != only:
+                continue
             if by is None or not _has_the_ways(ways, theirs, by):
                 continue
             found = reference.scheduled(
