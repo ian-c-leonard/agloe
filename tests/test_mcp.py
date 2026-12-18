@@ -61,7 +61,7 @@ def test_agents_see_the_privacy_instruction_before_sending_a_trip() -> None:
 def test_a_report_id_can_refer_to_different_requests_in_different_files() -> None:
     """The pizzeria still has mushroom pizza but has run out of deep-dish crusts."""
     path = EXAMPLES / "a-must" / "works.json"
-    answers = []
+    answers: list[dict[str, Any]] = []
     for dish in ("deep-dish pizza", "mushroom pizza"):
         document = json.loads(path.read_text())
         (want,) = document["wants"]
