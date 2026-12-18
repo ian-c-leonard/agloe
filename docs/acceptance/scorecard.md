@@ -5,7 +5,10 @@ Record a fictional case identifier, workflow, software revision, reviewer, first
 | Check | Initial plan | Handover and change |
 | --- | --- | --- |
 | Expected outcome and supporting evidence | | |
+| First advice someone could act on and evidence available then | | |
+| What the travelers chose, what was only suggested and who can act | | |
 | Actual answer and traveler-facing explanation | | |
+| Revised advice, why it changed and time left to act | | |
 | Requirements preserved, grouped by traveler | | |
 | Requirements omitted, weakened or still unchecked | | |
 | Private details copied or planning needs lost when summarizing a source | | |

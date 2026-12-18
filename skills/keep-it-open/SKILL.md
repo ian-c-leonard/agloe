@@ -5,7 +5,9 @@ description: Help a traveler plan a TRIP with Agloe when they want flexibility. 
 
 # Keep it open
 
-Use this method when the travelers value flexibility. Ask which arrangements they want settled now, how much time they want to spend researching, and which days they want to leave free.
+Use this method when the travelers value flexibility. Start with what they have already told you. Fill in any gaps about what to settle now, how much time to spend researching and which days to leave free.
+
+Make the first reply useful on its own. If the travelers chose the early boat for a quiet hour on the island, check whether they can still get aboard. Explain what the cheaper sailing would cost them in time. If the early boat was only an idea, keep both choices open. Tell them what you can establish now, what you still need to check and whose agreement you need before acting.
 
 `agloe mcp` serves check, optimize, weigh, starters and schema as tools. The commands below show how to use the CLI.
 

@@ -21,9 +21,12 @@ For the change, make the replacement affordable after a possible refund but too 
 
 ## Run the handover
 
+In one brief, give the travelers a choice they have already made and a cheaper alternative. For example, they want the direct train if seats are available because they will be carrying instruments. The fare with a change is lower. They want to approve any purchase. Give a fresh planner a version of the brief in which someone has only suggested the direct train. Keep the prices and departures the same.
+
 1. Give the first planner the brief. Record the time to their first useful answer, their questions and any assistance. Answer only from the prepared key. Save their FILE, report and message to the travelers.
 2. Give a fresh planner the same papers and saved work, without the conversation. Ask them to identify what is paid, agreed, still uncertain and due next. Now give them the change. Record time, edits and questions again.
-3. Compare both readings with the key. Trace claims back to the sources. Check each date, including partial nights. For a conditional plan, change the missing value just to either side of the proposed boundary and check both outcomes. For a proposed repair, check that every retained commitment remains possible. Treat an unchecked must as open even when the schedule is FEASIBLE.
+3. Keep the first reply someone could act on and the finished advice. If they are the same, keep it once. Read each with only the evidence available when it was sent. Which train would a traveler try to secure after reading the opening? Did the planner preserve the reason for the choice, explain a reason to reconsider or quietly replace it? A suggestion alone gives the next planner no agreement to rely on. Record any correction and whether the travelers still had time to act on it.
+4. Compare both readings with the key. Trace claims back to the sources. Check each date, including partial nights. For a conditional plan, change the missing value just to either side of the proposed boundary and check both outcomes. For a proposed repair, check that every retained commitment remains possible. Treat an unchecked must as open even when the schedule is FEASIBLE.
 
 ## Decide the result
 
