@@ -171,7 +171,12 @@ def test_a_payment_still_to_pay_counts_toward_a_cap_as_one_that_is_paid() -> Non
         due(booking("tour", "jo", id="jos", paid="25 USD", budget="trip-money"), at(9)),
         caps=[cap("trip-money", "50 USD")],
     )
-    assert checked(over).answer is Answer.INFEASIBLE
+    conflict = checked(over)
+    assert conflict.answer is Answer.INFEASIBLE
+    # Both charges explain the conflict. The amount owed is still just the two payments.
+    shape = report.as_json(over, conflict)
+    assert shape["still_to_pay"] == shape["payments"]
+    assert report.known_money(over, conflict) == [{"currency": "USD", "paid": "0", "to_pay": "55"}]
 
 
 def test_a_due_time_is_a_time_or_counts_from_an_option_and_not_from_the_purchase() -> None:

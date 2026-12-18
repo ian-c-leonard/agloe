@@ -290,8 +290,8 @@ function listsOf(report) {
     [report?.relies_on, (text) => /^The plan relies on these .+:$/.test(text)],
     [report?.conflict, (text) => CONFLICT.test(text)],
     [paid, (text) => text === "What the BOOKINGs state that they paid:"],
-    [due, (text) => text === OUTSTANDING],
     [caps, (text) => text === CAPS],
+    [due, (text) => text === OUTSTANDING],
   ];
   return lists.filter(([list]) => Array.isArray(list) && list.length && list.every((id) => typeof id === "string"));
 }
