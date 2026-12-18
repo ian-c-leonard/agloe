@@ -225,8 +225,19 @@ def test_the_schema_is_the_one_the_command_prints() -> None:
 def test_the_command_serves_the_tools_over_standard_input_and_output() -> None:
     """``agloe mcp`` is a server that an agent starts as a command."""
     path = FILES[0]
-    command = StdioServerParameters(command=sys.executable, args=["-m", "agloe", "mcp"])
-    result = call("check", {"file": json.loads(path.read_text())}, to=command)
+    # The MCP client passes only selected environment variables to its server. A shared
+    # interpreter may otherwise start a different checkout with different instructions.
+    command = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "agloe", "mcp"],
+        env={"PYTHONPATH": str(EXAMPLES.parent / "src")},
+    )
+
+    async def ask(client: Client) -> CallToolResult:
+        assert client.instructions == server.instructions
+        return await client.call_tool("check", {"file": json.loads(path.read_text())})
+
+    result = talk(command, ask)
     assert result.structured_content == json.loads(beside(path, ".expected.json").read_text())
 
 
