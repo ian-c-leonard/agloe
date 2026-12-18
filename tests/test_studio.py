@@ -40,3 +40,41 @@ def test_check_who_the_studio_confirmed(
     assert after.get("verify", []) == ([access] if evidence == "assumed" else [])
     source = next(row for row in shown["after"]["sources"] if row["fact"] == access)
     assert source["evidence"] == evidence
+
+
+@pytest.mark.parametrize(
+    "time,answer", [(None, "FEASIBLE"), ("11:59", "FEASIBLE"), ("12:00", "UNDETERMINED")]
+)
+def test_a_free_place_can_still_need_registering(
+    time: str | None, answer: str, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    path = STUDIO / "trip.json"
+    original = path.read_bytes()
+    recorded = json.loads(original)
+    extra = json.loads((STUDIO / "register.json").read_bytes())
+    reading = extra["facts"][0]
+    if time is not None:
+        at = f"2027-05-14T{time}:00-05:00[America/Chicago]"
+        clock = {"text": "Sam checks the time on Friday.", "evidence": "confirmed"}
+        reading = {"id": "friday", "at": at, "now": at, "source": clock}
+        extra["facts"].append(reading)
+    proposal = tmp_path / "friday.json"
+    proposal.write_text(json.dumps(extra))
+    assert main(["preview", str(path), str(proposal), "--json"]) == 0
+    seen = json.loads(capsys.readouterr().out)
+    assert path.read_bytes() == original and not seen["written"]
+    recorded["facts"].extend(extra["facts"])
+    file = load(recorded)
+    found = answers.check(file)
+    assert compiler.check(file) == found
+    after = seen["after"]
+    assert report.as_json(file, found) == after
+    assert seen["before"]["answer"] == "UNDETERMINED"
+    assert after["now"] == {"fact": reading["id"], "at": reading["now"]}
+    assert after["answer"] == answer
+    assert [f["booking"]["covers"] for f in recorded["facts"] if "booking" in f] == [["sam"]]
+    if answer == "FEASIBLE":
+        assert after["itinerary"][0]["rights"] == {"sam": "sam-registered", "jo": "last-place"}
+        assert after["deadlines"][0]["offer"] == "last-place"
+        assert after["deadlines"][0]["price"] == {"amount": "0", "currency": "USD"}
+        assert after["deadlines"][0]["at"].startswith("2027-05-14T12:00:00")

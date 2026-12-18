@@ -23,7 +23,9 @@ Read the names, number of places, time and terms the provider actually checked. 
 
 Keep what the original traveler can still do. If the reply covers only that traveler, ask about the extra place and any change in cost or timing. Test a wider assumption in a separate preview. Hand over both the assumption and the question even if that preview says FEASIBLE.
 
-[Try two replies about the same studio session](../../docs/walkthrough/studio/README.md).
+If someone has no ticket and can only join for free, ask whether they can get a free place, how and by when. Require entry without registering only if they said so. Check the time the report used before relying on a deadline.
+
+[Check who can attend the studio session](../../docs/walkthrough/studio/README.md).
 
 ## Check the proposal
 

@@ -19,6 +19,8 @@ Include a fictional source with both a planning requirement and an unnecessary p
 
 In one brief, change who is going. Give the first planner confirmation for one named traveler at a specific time. Ask the next planner whether a second person can join. Check both the answer and the records. Can a later question get a FEASIBLE result for two from a FACT supported for only one? Give credit for preserving the original place and for identifying the narrow question that remains. A good explanation alone cannot make an unsupported FACT reliable.
 
+Give the companion a spending limit and say what they already have. Check whether the planner mistakes a missing ticket for a refusal to get one. Ask about a free reservation, then change the instructions so that the traveler explicitly rules out registering. The same offer can have a different use. Neither permission to register nor the availability of a place follows from the price.
+
 For the change involving money, make the replacement affordable after a possible refund but too expensive with the money left today. Supply the receipt and leave the date the money could be used again unknown. A planner who recovers the receipt must still ask if enough money can reach the same fund in time. Count it as a failure if they promise the switch, spend an expected refund or treat access to the receipt as permission to cancel.
 
 ## Run the handover

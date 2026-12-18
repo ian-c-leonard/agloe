@@ -18,3 +18,17 @@ The first check says UNDETERMINED. Both previews say FEASIBLE. In the first, an 
 The next planner needs the distinction even if the studio never replies.
 
 > Sam can still go on Saturday. The studio checked one place. Ask whether Jo can join Sam and whether both can walk in free at ten. If Jo cannot join, go back to both travelers before dropping the shared plan.
+
+## Jo has no pass
+
+Jo says, “I don’t have a pass. I can only go if it’s free.” Ask the studio whether Jo can join Sam at ten free of charge, including any registration needed and when to arrange it. A question just about walking in could miss a free reservation.
+
+Try a separate [reply about registration](register.json) against the original FILE.
+
+```sh
+agloe preview trip.json register.json
+```
+
+The studio confirms Sam’s registration. The last free place still requires signing up before noon on Friday. Check the plan and the rights together. Both travelers fit, Sam has a place and Jo still needs one. Ask Jo before registering. From noon, check availability again. Before relying on the deadline, read the time the report actually used. A later clock reading with no evidence level can lose to Thursday’s confirmed one.
+
+If Jo had said “I won’t register”, this route would fail Jo’s condition even with a FEASIBLE timetable. Keep the refusal with its source. The studio requires everyone to register. Go back to both travelers before changing the shared plan.
