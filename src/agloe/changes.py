@@ -97,6 +97,23 @@ def _compare_variants(before: File, old: Report, after: File, new: Report) -> li
     return lines
 
 
+def _compare_times(before: File, old: Report, after: File, new: Report) -> list[str]:
+    lines = report.different_times_in_words(before, old, after, new, "TRIP")
+    for v, left, right in zip(before.variants, old.variants, new.variants, strict=True):
+        lines += report.different_times_in_words(
+            before.supposing(v), left.report, after.supposing(v), right.report, f"VARIANT {v.id}"
+        )
+    if not lines:
+        return []
+    return [
+        "Times that differ between the ITINERARIES shown",
+        "A time chosen within a window can change while the old time still works.",
+        "Check what the travelers were counting on.",
+        *lines,
+        "",
+    ]
+
+
 def _changed_choices(old: Report, new: Report) -> list[dict[str, str]]:
     """Compare selections of the same LOCK in the same question, in report order."""
     changed: list[dict[str, str]] = []
@@ -168,6 +185,7 @@ def review(
             "",
             *_compare_variants(before, old, after, new),
             *(report.changed_choice_in_words(before, after, **row) for row in choices),
+            *_compare_times(before, old, after, new),
             *_summary("TRIP before" if variants else "Before", before, old),
             *_summary("TRIP after" if variants else "After", after, new),
             *(["FACTs set aside — " + ", ".join(displaced)] if displaced else []),

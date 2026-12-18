@@ -103,6 +103,7 @@ from agloe.file import (
     TripEnd,
     TripStart,
     Untimed,
+    Unwritable,
     Want,
     Window,
     WithObject,
@@ -3832,6 +3833,86 @@ def _step_name(file: File, step: Step) -> str:
         places = _names(file.places)
         what += f", from {places[step.origin]} to {places[step.destination]}"
     return what
+
+
+def _early_arrival(file: File, step: Step) -> int | None:
+    if step.option is None or not step.persons:
+        return None
+    cutoff = file.cutoff(step.option)
+    return step.start - cutoff.margin if cutoff and cutoff.margin else None
+
+
+def _different_times(
+    one: int | None,
+    two: int | None,
+    first: str,
+    second: str,
+    absent: str = "unknown",
+    prefix: str = "",
+) -> str:
+    """Show both dates when they differ. Keep the offset for a repeated hour."""
+
+    def shown(
+        moment: int | None, zone: str, same_day: date | None = None
+    ) -> tuple[str, date | None]:
+        if moment is None:
+            return absent, None
+        clock = Clock(zone, False, True)
+        try:
+            day = clock.day(moment)
+        except Unwritable:
+            # An early arrival can precede the first year even when both starts fit.
+            return "(outside the range of dates)", None
+        if same_day == day:
+            return Clock(zone, False, clock.gives_offset(moment)).time(moment), day
+        return clock.moment(moment), day
+
+    left, day = shown(one, first)
+    right, _ = shown(two, second, day if first == second else None)
+    if one is None:
+        return f"{left.capitalize()} → {prefix}{right}"
+    return f"{prefix}{left} → {right}"
+
+
+def different_times_in_words(
+    before: File, old: Report, after: File, new: Report, scope: str
+) -> list[str]:
+    """Compare the two plans shown for one question. An OPTION happens at most once."""
+    if not old.itinerary or not new.itinerary:
+        return []
+    later = {
+        step.option: (step, zones)
+        for step, zones in zoned(after, new.itinerary)
+        if step.option is not None
+    }
+    lines: list[str] = []
+    for step, (start, end) in zoned(before, old.itinerary):
+        if step.option is None or step.option not in later:
+            continue
+        other, (starts, ends) = later[step.option]
+        changes: list[str] = []
+        earlier, now = _early_arrival(before, step), _early_arrival(after, other)
+        if earlier != now:
+            place = _starts_at(after, step.option)
+            changes.append(
+                _different_times(
+                    earlier, now, start, starts, "no early arrival shown", f"At {place} by "
+                )
+            )
+        instant = step.start == step.end and other.start == other.end
+        if step.start != other.start:
+            label = "Time" if instant else "Start"
+            changes.append(f"{label} — " + _different_times(step.start, other.start, start, starts))
+        if step.end != other.end and not instant:
+            changes.append("End — " + _different_times(step.end, other.end, end, ends))
+        if not changes:
+            continue
+        who = _people(before, step.persons) or "nobody of the TRIP"
+        if set(step.persons) != set(other.persons):
+            who += " → " + (_people(after, other.persons) or "nobody of the TRIP")
+        lines.append(f"  {scope} — {_name(after, step.option)} ({step.option}) — {who}")
+        lines.extend(f"    {line}" for line in changes)
+    return lines
 
 
 def first_timing_risk(file: File, report: Report, which: str = "") -> list[str]:
