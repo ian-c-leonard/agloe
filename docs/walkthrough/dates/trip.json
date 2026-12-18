@@ -1,0 +1,35 @@
+{
+  "persons": [
+    {"id":"kai","name":"Kai"}
+  ],
+  "places": [
+    {"id":"mill","name":"Larch Mill"}
+  ],
+  "options": [
+    {"id":"paper","name":"Make paper","place":"mill"},
+    {"id":"type","name":"Set type","place":"mill"},
+    {"id":"tour","name":"Tour the mill","place":"mill"}
+  ],
+  "ways": [],
+  "wants": [
+    {"id":"try-paper","name":"Make paper","holders":[{"person":"kai","degree":"like","by":"kai","at":"2028-05-01T09:00:00+00:00[Etc/UTC]"}],"by":"kai","at":"2028-05-01T09:00:00+00:00[Etc/UTC]"},
+    {"id":"try-type","name":"Set type","holders":[{"person":"kai","degree":"like","by":"kai","at":"2028-05-01T09:00:00+00:00[Etc/UTC]"}],"by":"kai","at":"2028-05-01T09:00:00+00:00[Etc/UTC]"}
+  ],
+  "facts": [
+    {"id":"paper-starts-within","option":"paper","starts_within":[{"earliest_start":"2028-05-09T10:00:00+00:00[Etc/UTC]","latest_start":"2028-05-09T10:00:00+00:00[Etc/UTC]"},{"earliest_start":"2028-05-10T10:00:00+00:00[Etc/UTC]","latest_start":"2028-05-10T10:00:00+00:00[Etc/UTC]"}],"at":"2028-05-01T09:00:00+00:00[Etc/UTC]","source":{"text":"Mill programme","evidence":"confirmed"}},
+    {"id":"paper-duration","option":"paper","duration":"PT3H","at":"2028-05-01T09:00:00+00:00[Etc/UTC]","source":{"text":"Mill programme","evidence":"confirmed"}},
+    {"id":"paper-arrive-before-start","option":"paper","arrive_before_start":"PT0S","at":"2028-05-01T09:00:00+00:00[Etc/UTC]","source":{"text":"Mill programme","evidence":"confirmed"}},
+    {"id":"paper-needs-right","option":"paper","needs_right":false,"at":"2028-05-01T09:00:00+00:00[Etc/UTC]","source":{"text":"Mill programme","evidence":"confirmed"}},
+    {"id":"paper-satisfies","option":"paper","satisfies":{"want":"try-paper","degree":10},"at":"2028-05-01T09:00:00+00:00[Etc/UTC]","source":{"text":"Mill programme","evidence":"confirmed"}},
+    {"id":"type-starts-within","option":"type","starts_within":[{"earliest_start":"2028-05-10T10:00:00+00:00[Etc/UTC]","latest_start":"2028-05-10T10:00:00+00:00[Etc/UTC]"},{"earliest_start":"2028-05-11T10:00:00+00:00[Etc/UTC]","latest_start":"2028-05-11T10:00:00+00:00[Etc/UTC]"}],"at":"2028-05-01T09:00:00+00:00[Etc/UTC]","source":{"text":"Mill programme","evidence":"confirmed"}},
+    {"id":"type-duration","option":"type","duration":"PT3H","at":"2028-05-01T09:00:00+00:00[Etc/UTC]","source":{"text":"Mill programme","evidence":"confirmed"}},
+    {"id":"type-arrive-before-start","option":"type","arrive_before_start":"PT0S","at":"2028-05-01T09:00:00+00:00[Etc/UTC]","source":{"text":"Mill programme","evidence":"confirmed"}},
+    {"id":"type-needs-right","option":"type","needs_right":false,"at":"2028-05-01T09:00:00+00:00[Etc/UTC]","source":{"text":"Mill programme","evidence":"confirmed"}},
+    {"id":"type-satisfies","option":"type","satisfies":{"want":"try-type","degree":10},"at":"2028-05-01T09:00:00+00:00[Etc/UTC]","source":{"text":"Mill programme","evidence":"confirmed"}},
+    {"id":"tour-starts-at","option":"tour","starts_at":"2028-05-09T10:00:00+00:00[Etc/UTC]","at":"2028-05-01T09:00:00+00:00[Etc/UTC]","source":{"text":"Mill programme","evidence":"confirmed"}},
+    {"id":"tour-duration","option":"tour","duration":"PT3H","at":"2028-05-01T09:00:00+00:00[Etc/UTC]","source":{"text":"Mill programme","evidence":"confirmed"}},
+    {"id":"tour-arrive-before-start","option":"tour","arrive_before_start":"PT0S","at":"2028-05-01T09:00:00+00:00[Etc/UTC]","source":{"text":"Mill programme","evidence":"confirmed"}},
+    {"id":"tour-needs-right","option":"tour","needs_right":false,"at":"2028-05-01T09:00:00+00:00[Etc/UTC]","source":{"text":"Mill programme","evidence":"confirmed"}}
+  ],
+  "decisions": []
+}

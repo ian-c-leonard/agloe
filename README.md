@@ -47,6 +47,8 @@ Before a lock, an agent can ask what it would rule out. `agloe weigh` says, for 
 uv run agloe weigh examples/an-evening-out/blues-first.json
 ```
 
+[What else would Tuesday settle?](docs/walkthrough/dates/README.md) shows how the best SCORE can stay the same while three ways to fit two classes into the week shrink to one. The worked example checks every pair of advertised starts.
+
 Every traveler starts with a few WANTs for basic needs: a bed each night, breakfast, lunch and dinner each day, and getting back to where they start from. Agloe never adds them to a FILE. `agloe starters` prints those that fit a TRIP, as records for an agent to add with the traveler, on the clocks of the time zone where the travelers spend their nights:
 
 ```
