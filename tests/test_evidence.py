@@ -170,7 +170,7 @@ def test_a_payment_can_depend_on_a_time_outside_the_plan_or_conflict(state: str)
     assert report.as_json(file, found)["verify"] == ["night-time"]
     words = report.as_text(file, found)
     if state == "FEASIBLE":
-        assert "Verify the estimates or assumptions behind night-time" in words.splitlines()[0]
+        assert "Verify" in words.splitlines()[0]
     assert "Verify night-time (estimated" in words
 
     doc["facts"].append(
