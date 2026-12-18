@@ -169,6 +169,8 @@ Every rule below reads the TRIP with each such LOCK as a LOCK of the OPTION that
 
 When testing whether the records conflict without the last LOCK that lists OPTIONs, check the remaining requirements on their own. For example, suppose all three tables are gone and a VARIANT pins the 7 pm table. The PIN and the FACTs ruling out 7 pm already conflict. The LOCK that offers a choice among the three tables plays no part in that conflict.
 
+An estimate can rule out the first table without appearing in the plan for the second. Suppose dinner at seven takes an estimated two hours and both travelers must be at a show at eight. Ask a VARIANT to put both at the seven o’clock table. The conflict for that question names the estimated duration and the report marks it for verification. If dinner takes only one hour and the show is at the same PLACE with no arrival margin, the early table can work.
+
 A FACT found out later can rule out the OPTION that a LOCK takes: then it takes the next of its list that is still possible. So an UNDETERMINED report on such a TRIP is about the TRIP with each such LOCK on the OPTION that it takes now, and it says so.
 
 A report on a TRIP with such a LOCK says, after all it says of its answer, which OPTION each such LOCK takes: the first that it lists, or one that it lists later, with the OPTIONs before it, in which no plan that might work has its PERSONs. As JSON, it has `firsts`, with each such LOCK in the FILE's order: its id as `lock`, the OPTION it `takes`, and those it lists before that as `not_possible`. Where none is still possible, the report says nothing of them beyond the records that conflict.
