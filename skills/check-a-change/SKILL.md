@@ -17,6 +17,14 @@ At handover, pass on the evidence, open questions and whose approval is outstand
 
 [Check a cheaper room for two](../../docs/walkthrough/room/README.md).
 
+## When someone joins
+
+Read the names, number of places, time and terms the provider actually checked. Compare them with the PERSONs in the proposed ITINERARY. A PIN changes who must take part. It cannot extend the provider’s reply. Words in a source do not restrict a FACT to those people.
+
+Keep what the original traveler can still do. If the reply covers only that traveler, ask about the extra place and any change in cost or timing. Test a wider assumption in a separate preview. Hand over both the assumption and the question even if that preview says FEASIBLE.
+
+[Try two replies about the same studio session](../../docs/walkthrough/studio/README.md).
+
 ## Check the proposal
 
 Use the local CLI where you can read the FILE and proposal. Keep both private. Keep identity documents and medical records outside the FILE. A proposal and both reports can repeat source text. Name a private document with a short label such as “Friday rail receipt”. Leave out codes, credentials, document numbers and links that give access to a reservation. Before handing over the work, check the whole FILE and every copy of the proposal and report.

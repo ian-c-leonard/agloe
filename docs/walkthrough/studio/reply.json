@@ -1,0 +1,11 @@
+{
+  "facts": [
+    {
+      "id": "walk-in",
+      "option": "session",
+      "needs_right": false,
+      "at": "2027-05-10T10:30:00-05:00[America/Chicago]",
+      "source": {"text": "Studio reply for Saturday at 10 am. Open to everyone. Sam and Jo can both walk in free at ten.", "evidence": "confirmed"}
+    }
+  ]
+}
