@@ -206,13 +206,27 @@ def _sources(file: File) -> list[dict[str, str]]:
 
 def _verify(file: File, report: Report) -> list[str]:
     used = set(report.relies_on) | set(report.conflict)
+    # A balance can survive the loss of the plan. For that payment follow its own due
+    # time, without picking up a different time from the BOOKING's cancellation terms.
+    balances: set[str] = set()
+    for fact in file.facts:
+        if not isinstance(fact, Booking):
+            continue
+        for part in fact.paid or ():
+            if not part.still_to_pay or (part.money is not None and not part.money.amount):
+                continue
+            balances.add(fact.id)
+            if part.due_counted is not None:
+                used.update(file.time_sources.get(fact.id, {}).get(part.due_counted, ()))
     # A conflict can name the start at its fixed time without naming the FACTs that fixed it.
     pending = list(used)
     while pending:
-        for source in file.time_sources.get(pending.pop(), ()):
-            if source not in used:
-                used.add(source)
-                pending.append(source)
+        for records in file.time_sources.get(pending.pop(), {}).values():
+            for source in records:
+                if source not in used:
+                    used.add(source)
+                    pending.append(source)
+    used.update(balances)
     # An estimate can rule out a preferred appointment without appearing in the plan.
     used.update(f.id for f in file.facts if isinstance(f, Availability) and f.unavailable)
     return [f.fact for f in file.found if f.fact in used and f.evidence in ("estimated", "assumed")]
