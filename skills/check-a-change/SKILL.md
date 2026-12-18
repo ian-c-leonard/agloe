@@ -9,6 +9,8 @@ description: Turn a traveler's message, reservation or timetable into a small Ag
 
 Check what each traveler still has to do. A faster ride can get everyone to the station and leave the rental car behind. Keep the return and the proposed activity in the same VARIANT. A PIN for a return with two possible starts leaves the hour open. Check the actual order. To test only the later start, restrict the times on a separate practice copy.
 
+Read the ITINERARY and `requirements` together. A PIN names people who must take part. Others can join them. If the trip works because a second person can drive or sign, check whether they can actually be there. Include what that person would be doing instead when testing the alternative.
+
 Read that VARIANT’s own answer even if the TRIP is FEASIBLE. Give the next planner the supplier’s terms and the exact question to repeat. [Check the talk and the camera return together](../../docs/walkthrough/return/README.md).
 
 ## Before replacing a BOOKING

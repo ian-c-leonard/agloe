@@ -20,3 +20,7 @@ Each VARIANT stands alone. Two separate checks can both pass even when the trave
 > Keep the coach. Plan on the 10:30 return for now. Ask the desk whether Sam can return the camera immediately after the talk. The return takes 15 minutes. Allow another 15 to walk to the coach by 11:45. On foot, the latest the return could start is 11:15. The desk hasn’t offered that time.
 
 With an 11:15 slot, the walk fits exactly. At 11:16 it takes a minute too long. That would leave 14 minutes to reach the stop. Until someone checks for a quicker route, the joint answer is UNDETERMINED. A new time still leaves the choice to Sam.
+
+## Who would have to come along?
+
+Suppose the return needs a driver. A PIN for Alex puts Alex in the car. It leaves room for someone else to drive. In [the drive to the dunes](../../../examples/a-driver/the-driver-comes-along.json) only Alex is named in the LOCKs. [The report](../../../examples/a-driver/the-driver-comes-along.expected.txt) has Sam in both drives. Sam is the only one who can drive that car. Before telling Alex that Sam can stay behind, check the plan with Sam at the other activity.

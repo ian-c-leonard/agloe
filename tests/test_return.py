@@ -9,8 +9,25 @@ import pytest
 from agloe import answers, compiler, report
 from agloe.cli import main
 from agloe.file import asking, load
+from tests.stories import EXAMPLES
 
 DESK = Path(__file__).parents[1] / "docs" / "walkthrough" / "return"
+
+
+def test_a_pin_for_alex_does_not_require_alex_to_be_the_driver(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    path = EXAMPLES / "a-driver" / "the-driver-comes-along.json"
+    pin = {"id": "ride", "lock": "drive-out", "persons": ["alex"]}
+    question = json.dumps({"id": "ask", "name": "Alex goes to the dunes", "pins": [pin]})
+    assert main(["check", str(path), "--json", "--variant", question]) == 0
+    variant = json.loads(capsys.readouterr().out)["variants"][0]["report"]
+    assert variant["answer"] == "FEASIBLE"
+    assert variant["itinerary"][0]["persons"] == ["alex", "sam"]
+    assert variant["requirements"] == [
+        {"option": option, "capability": "drive-manual", "of": "one", "persons": ["sam"]}
+        for option in ("drive-out", "drive-back")
+    ]
 
 
 def test_both_separate_answers_can_pass_even_when_the_day_cannot(
