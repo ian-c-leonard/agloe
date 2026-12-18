@@ -7,6 +7,12 @@ description: Turn a traveler's message, reservation or timetable into a small Ag
 
 Use the local CLI where you can read the FILE and proposal. Keep both private. Keep identity documents and medical records outside the FILE. A proposal and both reports can repeat source text. Name a private document with a short label such as “Friday rail receipt”. Leave out codes, credentials, document numbers and links that give access to a reservation. Before handing over the work, check the whole FILE and every copy of the proposal and report.
 
+## When you have only the read tools
+
+Use the MCP check tool twice. Give it the original FILE and then a separate copy with just the proposed additions. Ask the same VARIANTs on both. If a new OPTION only exists in the proposal, ask about it separately on the proposed copy. Keep that answer apart from the comparisons. A suggested repair may drop the very commitment the travelers want to protect. Check which LOCKs it keeps.
+
+Hand over the exact additions, questions and two reports privately. For an edit, run the local preview below and compare the results before asking for approval. The two read checks supply neither the value for `--expect` nor permission to write.
+
 ## What changes for the travelers?
 
 Read the latest dated plan the travelers actually received or agreed to. Distinguish it from a draft, an older report and a planner’s private suggestion. A returned opportunity can be worth mentioning without displacing the travelers’ newer choice. If the evidence is missing, say what you cannot establish. Keep private reasons with the people who may know them. Keep the FILE with the travelers’ decisions and label each hypothetical copy separately.
