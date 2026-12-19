@@ -256,6 +256,61 @@ def test_two_offers_and_the_cheaper_one_is_shared() -> None:
     ]
 
 
+def test_count_the_places_in_a_conditional_plan() -> None:
+    """Breakfast is open. Alex and Sam share one room, Kim takes the other."""
+    file = night(rooms(2, 2), caps=[cap("money", "450.00 USD")], wants=[must("breakfast", "sam")])
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    (plan,) = json.loads(json.dumps(report.as_json(file, found)))["plans"]
+    assert [(b["person"], b["place_number"]) for b in plan["buys"]] == [
+        ("alex", 1),
+        ("sam", 1),
+        ("kim", 2),
+    ]
+    assert plan["caps"][0]["to_buy"] == "400.00"
+
+
+def test_a_shared_room_can_be_paid_for_by_one_guest() -> None:
+    """Only Alex can pay in dollars. The unknown price is per room."""
+    pair = ("alex", "sam")
+
+    def hotel(price: str | None) -> File:
+        return night(
+            rooms(1, 2, price),
+            persons=pair,
+            budgets=[budget("money", "alex"), EUROS],
+            caps=[cap("money", "200.00 USD")],
+        )
+
+    file = hotel(None)
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    said = json.loads(json.dumps(report.as_json(file, found)))
+    assert [b["place_number"] for b in said["missing"][0][0]["buys"]] == [1, 1]
+    assert [b["place_number"] for b in said["plans"][0]["buys"]] == [1, 1]
+    words = report.as_text(file, found)
+    assert "the price of 1 place from rooms can be paid for alex and sam" in words
+    assert "can each pay" not in words
+    assert checked(hotel("200.00 USD")).answer is Answer.FEASIBLE
+    assert checked(hotel("200.01 USD")).answer is Answer.INFEASIBLE
+
+
+def test_repeat_numbers_in_different_offers_are_different_purchases() -> None:
+    file = night(
+        rooms(1, 2, id="twin"),
+        rooms(1, 2, id="another"),
+        caps=[cap("money", "450.00 USD")],
+        wants=[must("breakfast", "sam")],
+    )
+    (plan,) = json.loads(json.dumps(report.as_json(file, checked(file))))["plans"]
+    assert [(b["offer"], b["place_number"]) for b in plan["buys"]] == [
+        ("twin", 1),
+        ("twin", 1),
+        ("another", 1),
+    ]
+    assert plan["caps"][0]["to_buy"] == "400.00"
+
+
 def test_without_a_complete_set_a_full_room_leaves_the_trip_undetermined() -> None:
     """A room for two is left. One more right for any one of the three is enough."""
     file = night(rooms(1, 2), sold_out=False)
