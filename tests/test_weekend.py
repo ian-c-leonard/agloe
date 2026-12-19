@@ -9,6 +9,31 @@ from tests.test_changes import STORY
 WEEKEND = STORY / "weekend"
 
 
+def test_the_home_page_asks_about_the_same_lunch_at_two_different_moments() -> None:
+    """Friday's advice protects the walk. Saturday's message settles where everyone is."""
+    root = WEEKEND.parents[2]
+    home = (root / "pages/index.html").read_text()
+    assert 'id="lunch"' in home
+    section = home.split('id="lunch"', 1)[1].split("</section>", 1)[0]
+    friday = section.split('data-call="friday">', 1)[1].split("</p>", 1)[0]
+    saturday = section.split('data-call="saturday">', 1)[1].split("</p>", 1)[0]
+    assert "Keep 12:05" in friday and "Jo and Lee" in friday and "25 minutes" in friday
+    assert "11:40" in friday and "noon" in saturday and "all four" in saturday.lower()
+    assert "11:55" in section and "at the hotel" in saturday
+    assert "Sam" in saturday and "step-free" in saturday
+    assert "docs/walkthrough/weekend/README.md#try-it-with-your-agent" in section
+    assert "11:55" in (WEEKEND / "README.md").read_text()
+
+    # The party can actually be there by 11:55. At the slow end only 12:05 works.
+    facts = {row["id"]: row for row in json.loads((WEEKEND / "trip.json").read_text())["facts"]}
+    assert facts["fishing-time"]["starts_at"].startswith("2027-05-15T10:00:")
+    assert facts["fishing-length"]["duration"] == "PT1H40M"
+    assert facts["to-pier-length"]["contingent_duration"] == {
+        "shortest": "PT15M",
+        "longest": "PT25M",
+    }
+
+
 def test_the_weekend_stays_within_budget_but_two_people_risk_missing_lunch(tmp_path: Path) -> None:
     path = tmp_path / "trip.json"
     original = (WEEKEND / "trip.json").read_bytes()
@@ -26,6 +51,14 @@ def test_the_weekend_stays_within_budget_but_two_people_risk_missing_lunch(tmp_p
     assert initial["after"] == before
     assert before["answer"] == after["answer"] == "FEASIBLE"
     assert not before["robust"] and after["robust"]
+    lunches = [
+        next(step for step in report["itinerary"] if step.get("option") == "lunch")
+        for report in (before, after)
+    ]
+    assert [step["start"][11:16] for step in lunches] == ["12:00", "12:05"]
+    assert all(step["persons"] == ["alex", "sam", "jo", "lee"] for step in lunches)
+    walk = next(f for f in json.loads(original)["facts"] if f["id"] == "to-pier-length")
+    assert walk["contingent_duration"]["longest"] == "PT25M"
     # The same five minutes violate both travel and arrival constraints.
     assert {(row["option"], tuple(row["persons"]), row["late"]) for row in before["at_worst"]} == {
         ("lunch", ("jo", "lee"), "PT5M")

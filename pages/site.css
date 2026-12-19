@@ -808,14 +808,21 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 .city .rail, .city .taxi { position: absolute; bottom: 9.8%; }
 .city .rail { width: 40.625%; left: 39%; }
 .city .taxi { width: 19%; left: 54%; display: none; }
-.connection fieldset { padding: 0; border: none; margin: 0; display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
-.connection legend { margin: 0 0 10px; padding: 0; font-weight: 650; font-size: .95rem; }
-.connection label { position: relative; cursor: pointer; }
-.connection label span { display: block; font-size: clamp(.83rem, 1.17vw, .98rem); padding: 10px clamp(9px, 1.1vw, 14px); font-weight: 570; border-radius: 6px; border: 1px solid #97a6a8; }
-.connection label input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-.connection label:hover span { border-color: var(--sky); background: #e8f3f4; }
-.connection input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
-.connection input:checked + span { background: var(--midnight); border-color: var(--midnight); color: #fffaf0; }
+@supports selector(:has(*)) {
+  #lunch:has([value="friday"]:checked) [data-call="saturday"],
+  #lunch:has([value="saturday"]:checked) [data-call="friday"] { visibility: hidden; }
+  #lunch [aria-live] { display: grid; }
+  #lunch [data-call] { grid-area: 1 / 1; }
+}
+#lunch .choices { --sky: #216896; --midnight: #132f49; }
+.choices { padding: 0; border: none; margin: 0; display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.choices legend { margin: 0 0 10px; padding: 0; font-weight: 650; font-size: .95rem; }
+.choices label { position: relative; cursor: pointer; }
+.choices label span { display: block; font-size: clamp(.83rem, 1.17vw, .98rem); padding: 10px clamp(9px, 1.1vw, 14px); font-weight: 570; border-radius: 6px; border: 1px solid #97a6a8; }
+.choices label input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.choices label:hover span { border-color: var(--sky); background: #e8f3f4; }
+.choices input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
+.choices input:checked + span { background: var(--midnight); border-color: var(--midnight); color: #fffaf0; }
 .follow { padding-top: 24px; align-self: start; }
 .follow p { max-width: 39ch; font-size: .94rem; line-height: 1.55; color: #415667; }
 .follow a { margin-top: 20px; }
@@ -853,8 +860,10 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 .request { display: grid; grid-row: span 4; grid-template-rows: subgrid; gap: 16px; align-content: start; padding-top: 24px; border-top: 1px solid #91aab2; }
 .request h3 { font: 640 clamp(1.26rem, 2vw, 1.6rem)/1.24 var(--text); letter-spacing: -.025em; }
 .request p { font-size: 1rem; line-height: 1.58; }
-.request summary { cursor: pointer; font-weight: 600; font-size: .96rem; color: var(--sky); padding-block: 5px; }
-.request summary:hover { color: var(--accent); }
+.evening details { border-top: 1px solid var(--line); padding-top: 10px; }
+.evening summary, .request summary { cursor: pointer; font-weight: 600; font-size: .96rem; color: var(--sky); padding-block: 5px; }
+.evening summary:hover, .request summary:hover { color: var(--accent); }
+.evening details p { margin-top: 6px; font-size: .95rem; }
 .request pre { margin: 10px 0; padding: 15px; font-size: .9rem; color: #fffae9; background: var(--midnight); white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 6px; }
 .request details { min-width: 0; }
 .request details p { font-size: .9rem; }
