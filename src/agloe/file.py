@@ -3662,19 +3662,28 @@ def asking(file: File, texts: Sequence[str]) -> File:
     raw = cast("list[shape.Variant]", documents)
     options = {option.id for option in file.options}
     persons = {person.id for person in file.persons}
-    seen = set(file.ids)
+    first: dict[str, str] = {}
+
+    def claim(where: str, id: str, kind: str) -> None:
+        if id in file.ids:
+            earlier = "in the FILE"
+        elif id in first:
+            earlier = f"at {first[id]}"
+        else:
+            first[id] = where
+            return
+        problems.append(
+            f"{where}: the id {id} is already used {earlier}. Give this {kind} its own id."
+        )
+
     variants: list[Variant] = []
     for number, variant in enumerate(raw):
         where = f"/variants/{number}"
-        if variant["id"] in seen:
-            problems.append(f"{where}: the id {variant['id']} is used more than once")
-        seen.add(variant["id"])
+        claim(where, variant["id"], "VARIANT")
         pins: list[Lock] = []
         for index, pin in enumerate(variant["pins"]):
             at = f"{where}/pins/{index}"
-            if pin["id"] in seen:
-                problems.append(f"{at}: the id {pin['id']} is used more than once")
-            seen.add(pin["id"])
+            claim(at, pin["id"], "PIN")
             if pin["lock"] not in options:
                 problems.append(f"{at}: {pin['lock']} is not an OPTION in this FILE")
             for person in pin["persons"]:

@@ -39,7 +39,8 @@ def _asks_about_variants(command: argparse.ArgumentParser) -> None:
         default=[],
         metavar="VARIANT",
         help=(
-            "a what-if version of the trip to show beside it, as JSON text: "
+            "a what-if version of the trip. Give every VARIANT and PIN its own id across "
+            "all the alternatives, even for the same OPTION. Pass each VARIANT as JSON text "
             '{"id": ..., "name": ..., "pins": [{"id": ..., "lock": OPTION, "persons": [...]}]}, '
             "each PIN a LOCK that applies only inside the VARIANT. agloe schema gives its "
             "shape, as variant. Give --variant again for each VARIANT"

@@ -114,8 +114,22 @@ def refused(file: File, *variants: Any) -> list[str]:
 def test_a_question_cannot_reuse_ids_in_a_file_with_wants() -> None:
     file = read(EXAMPLES / "an-evening-out" / "blues-first.json")
     assert refused(file, variant("blues", ("rooftop-band", "rooftop-band", ("sam",)))) == [
-        "/variants/0: the id blues is used more than once",
-        "/variants/0/pins/0: the id rooftop-band is used more than once",
+        "/variants/0: the id blues is already used in the FILE. Give this VARIANT its own id.",
+        "/variants/0/pins/0: the id rooftop-band is already used in the FILE."
+        " Give this PIN its own id.",
+    ]
+
+
+def test_each_use_of_an_id_points_to_the_first_even_across_kinds() -> None:
+    file = a_morning()
+    more = variant("pin-visit", ("the-visit", "visit", ("alex",)), ("pin-visit", "boat", ("sam",)))
+    assert refused(file, THE_VISIT, more) == [
+        "/variants/1: the id pin-visit is already used at /variants/0/pins/0."
+        " Give this VARIANT its own id.",
+        "/variants/1/pins/0: the id the-visit is already used at /variants/0."
+        " Give this PIN its own id.",
+        "/variants/1/pins/1: the id pin-visit is already used at /variants/0/pins/0."
+        " Give this PIN its own id.",
     ]
 
 
@@ -128,13 +142,14 @@ def test_a_pin_names_an_option_and_persons_of_the_file_with_an_id_of_its_own() -
         "/variants/1/pins/0: kim is not a PERSON in this FILE"
     ]
     assert refused(morning, variant("v", ("visit", "visit", ("alex",)))) == [
-        "/variants/0/pins/0: the id visit is used more than once"
+        "/variants/0/pins/0: the id visit is already used in the FILE. Give this PIN its own id."
     ]
     assert refused(morning, variant("lock-boat", ("pin", "visit", ("alex",)))) == [
-        "/variants/0: the id lock-boat is used more than once"
+        "/variants/0: the id lock-boat is already used in the FILE. Give this VARIANT its own id."
     ]
     assert refused(morning, THE_VISIT, variant("w", ("pin-visit", "boat", ("alex",)))) == [
-        "/variants/1/pins/0: the id pin-visit is used more than once"
+        "/variants/1/pins/0: the id pin-visit is already used at /variants/0/pins/0."
+        " Give this PIN its own id."
     ]
     # A VARIANT has a name and one PIN or more, and a PIN names a PERSON or more, each once.
     wrongs: list[dict[str, Any]] = [
