@@ -435,6 +435,18 @@ def _before(file: File, lock: str, option: str) -> tuple[str, ...]:
     return listed[: listed.index(option)]
 
 
+def changed_choice_in_words(
+    original: File, proposed: File, lock: str, before: str, after: str, variant: str | None = None
+) -> str:
+    """A continuing LOCK takes a different OPTION under the proposal."""
+    persons = next(each.persons for each in original.firsts if each.id == lock)
+    scope = f"VARIANT {variant}" if variant is not None else "TRIP"
+    return (
+        f"{scope} — {_people(original, persons)} ({lock}) — "
+        f"{_name(original, before)} → {_name(proposed, after)}"
+    )
+
+
 def _firsts_in_words(file: File, report: Report) -> list[str]:
     """Each LOCK that lists OPTIONs, with the one it takes: the first that is still possible."""
     if not report.firsts:
