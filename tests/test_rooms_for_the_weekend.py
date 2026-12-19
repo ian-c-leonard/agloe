@@ -251,6 +251,23 @@ def test_two_who_must_not_share_can_hold_two_rooms_together() -> None:
         assert here["alex"] != here["jo"]
 
 
+def test_holding_both_rooms_does_not_mean_staying_together() -> None:
+    file = weekend(
+        rooms("the-weekend", "friday", "saturday", places=2),
+        stays={"friday": ["alex", "jo"], "saturday": ["alex", "jo"]},
+        budgets=[budget("card", "alex"), EUROS],
+        caps=[cap("card", "600.00 USD")],
+        wants=[sharing("apart", never=["alex", "jo"]), must("breakfast", "alex")],
+    )
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    words = report.as_text(file, found)
+    assert "alex and jo share a place" not in words
+    assert "alex and jo hold place 1 from the-weekend" in words
+    assert "alex and jo hold place 2 from the-weekend" in words
+    assert all(plan.caps[0].to_buy == 6_000_000 for plan in found.plans)
+
+
 def test_somebody_comes_for_a_night_to_pay_for_the_room_they_share() -> None:
     """Sam stays on Sunday and can pay for no room. Alex can, and comes too, though nothing
     asks Alex to."""
@@ -288,7 +305,7 @@ def test_the_purchase_names_everybody_who_holds_the_room() -> None:
     text = report.as_text(file, checked(file))
     assert (
         "! alex still has to buy a right to this and saturday night, from the-weekend, for "
-        "300.00 USD a place from card: alex and jo share one place." in text
+        "300.00 USD a place from card: alex and jo hold one place." in text
     )
     assert (
         "! alex and jo have a right to this with the place from the-weekend bought for "
