@@ -6,6 +6,7 @@ Record a fictional case identifier, workflow, software revision, reviewer, first
 | --- | --- | --- |
 | Expected outcome and supporting evidence | | |
 | First advice someone could act on and evidence available then | | |
+| Could the intended reader act safely from the first message alone? Who should act, how and by when? | | |
 | What the travelers chose, what was only suggested and who can act | | |
 | Actual answer and traveler-facing explanation | | |
 | Revised advice, why it changed and time left to act | | |
