@@ -253,16 +253,16 @@ def test_a_length_comes_before_what_follows() -> None:
             lasts("breakfast", "PT1H"),
             *(cutoff(name, "PT0S") for name in ("night", "breakfast")),
             satisfies("night", "sleep"),
-            satisfies("breakfast", "breakfast-time"),
+            satisfies("breakfast", "morning-meal"),
             every("sleep"),
-            every("breakfast-time"),
+            every("morning-meal"),
         ],
         [lock("night", "sam"), lock("breakfast", "sam")],
         wants=[
             does_not_mind("sleep", "sam"),
-            does_not_mind("breakfast-time", "sam"),
+            does_not_mind("morning-meal", "sam"),
             not_before("07:00", of="sleep"),
-            late("07:00", "07:00", of="breakfast-time"),
+            late("07:00", "07:00", of="morning-meal"),
         ],
     )
     found = checked(file)

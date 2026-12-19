@@ -617,6 +617,25 @@ def test_a_want_has_an_id_of_its_own() -> None:
     assert "/wants/0: the id flight is used more than once" in problems(document)
 
 
+@pytest.mark.parametrize("kind", ["facts", "decisions"])
+@pytest.mark.parametrize("taken", ["alex", "ohare", "flight", "window-seat"])
+def test_a_later_record_cannot_take_an_id_when_the_file_has_a_want(kind: str, taken: str) -> None:
+    document = with_a_window_seat()
+    document[kind][0]["id"] = taken
+    assert f"/{kind}/0: the id {taken} is used more than once" in problems(document)
+
+
+def test_the_file_keeps_every_id_while_following_want_replacements() -> None:
+    document = with_a_window_seat()
+    document["wants"] += [
+        {**must("aisle-seat", "alex"), "replaces": ["window-seat"]},
+        must("near-the-front", "sam"),
+    ]
+    assert load(document).ids == {
+        record["id"] for records in document.values() for record in records
+    }
+
+
 def test_a_satisfies_fact_names_an_option_and_a_want_of_the_file() -> None:
     document = with_a_window_seat()
     document["facts"][-1]["satisfies"]["want"] = "aisle-seat"

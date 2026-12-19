@@ -6,7 +6,7 @@ The rules exist twice: here in words, and in the reference checker, [`src/agloe/
 
 ## What a FILE holds
 
-A FILE lists PERSONs, PLACEs, OPTIONs, WAYs, WANTs, FACTs and DECISIONs. It can list BUDGETs, CAPABILITIES and OBJECTs too. Its shape is fixed by the [schema](../src/agloe/schema/file.schema.json). Every record has an id that is unique in the FILE.
+A FILE lists PERSONs, PLACEs, OPTIONs, WAYs, WANTs, FACTs and DECISIONs. It can list BUDGETs, CAPABILITIES and OBJECTs too. Its shape is fixed by the [schema](../src/agloe/schema/file.schema.json). Every record has an id that is unique in the FILE. If a WANT has the id `window-seat`, a FACT or DECISION cannot use that id, even after another WANT replaces it.
 
 A BUDGET is a named source of money. It lists the PERSONs who may draw on it for what the TRIP still has to buy, and the currencies it holds. Where one PERSON agrees to pay for another, the FILE lists the other PERSON on that BUDGET. A PERSON whom a BUDGET lists draws only on the BUDGETs that list them. A BUDGET can also list the OBJECTs whose places it may pay for: the trip money pays for Alex, for Sam and for the hire car. An OBJECT that a BUDGET lists is paid for only from the BUDGETs that list it. The lists say nothing else: not who owns the BUDGET, and not who paid before. A BUDGET can list no PERSON and no OBJECT. It holds at least one currency, and it names no PERSON, no OBJECT and no currency twice.
 
