@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from agloe import answers, compiler, report
+from agloe import answers, compiler, reference, report
 from agloe.answers import Answer
 from agloe.file import File, FileError, TimeOfDay, instant
 from tests.stories import (
@@ -286,6 +286,49 @@ def test_the_report_says_what_the_want_rules_out() -> None:
 SUNDAY = "2027-05-16"
 ON_SUNDAY = date(2027, 5, 16).toordinal()
 BY_SUNDAY = TimeOfDay("show", CHICAGO, None, None, True, last=ON_SUNDAY)
+
+
+def test_a_fixed_call_leaves_too_little_time_for_dinner_before_sundays_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sam's call starts at 6:01 pm. The kitchen opens at 6:30. Each takes an hour.
+    Even sitting down as the call ends puts dinner one minute past Sunday's 8 pm limit.
+    The two LOCKs settle it before choosing anyone else who might take part.
+    """
+    file = dinners(
+        on("call", 16, 18, 1),
+        within("cafe", window(at(18, 30, day=16))),
+        said=("cafe",),
+        wants=(NOBODY_MUST, over_by("20:00", last=SUNDAY)),
+    )
+
+    def unexpected(*args: object) -> None:
+        pytest.fail("No choice of who else takes part can leave Sam an hour for dinner")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(reference, "_who_takes_part", unexpected)
+        assert not reference.can_work(reference.Remaining(file))
+    assert checked(file).answer is Answer.INFEASIBLE
+
+
+@pytest.mark.parametrize(
+    ("minute", "earlier", "last"),
+    [(0, False, SUNDAY), (1, True, SUNDAY), (1, False, None)],
+)
+def test_dinner_can_fit_at_the_limit_before_the_call_or_after_eight(
+    minute: int, earlier: bool, last: str | None
+) -> None:
+    """Without a date, a dinner starting after eight can finish by the next eight."""
+    windows = [window(at(18, 30, day=16))]
+    if earlier:
+        windows.append(window(at(17, day=16), at(17, day=16)))
+    file = dinners(
+        on("call", 16, 18, minute),
+        within("cafe", *windows),
+        said=("cafe",),
+        wants=(NOBODY_MUST, over_by("20:00", last=last)),
+    )
+    assert checked(file).answer is Answer.FEASIBLE
 
 
 def test_a_want_about_when_an_option_is_over_can_name_its_last_date() -> None:
