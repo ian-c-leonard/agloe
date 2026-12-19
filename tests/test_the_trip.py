@@ -4,7 +4,7 @@ from random import Random
 
 import pytest
 
-from agloe import answers, compiler, report
+from agloe import answers, compiler, reference, report
 from agloe.answers import Answer, Missing, Report
 from agloe.file import File, FileError, TripEnd, TripStart, instant, load, written
 from agloe.reference import (
@@ -151,6 +151,31 @@ def test_a_locked_option_that_ends_after_the_trip_makes_it_infeasible() -> None:
     found = checked(a_visit(trip_ends(10, 45)))
     assert found.answer is Answer.INFEASIBLE
     assert found.conflict == ("visit-time", "visit-length", "trip-end", "lock-visit")
+
+
+def test_a_fixed_visit_outside_the_trip_rules_out_every_party(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unexpected(*args: object) -> None:
+        pytest.fail("No choice of travelers can put the visit inside the TRIP")
+
+    monkeypatch.setattr(reference, "_who_takes_part", unexpected)
+    for file in (
+        a_visit(trip_starts(10, 1)),
+        a_visit(trip_ends(11), length=lasts("visit", "PT1H1S")),
+        a_visit(trip_ends(11), length=lasts_between("visit", "PT1H1S", "PT2H")),
+    ):
+        assert not reference.any_works(file, best_case(file))
+        assert first_shown(file, worst_case(file)) is None
+
+
+def test_the_earliest_end_can_equal_the_end_of_the_trip() -> None:
+    file = a_visit(trip_starts(10), trip_ends(11), length=lasts_between("visit", "PT1H", "PT2H"))
+    assert checked(file).answer is Answer.FEASIBLE
+    later = a_visit(trip_ends(11), length=lasts("visit", "PT1H1S"))
+    assert checked(later).answer is Answer.INFEASIBLE
+    assert checked(later.without("lock-visit")).answer is Answer.FEASIBLE
+    assert checked(later.without("trip-end")).answer is Answer.FEASIBLE
 
 
 def test_an_unknown_duration_has_to_fit_before_the_trip_ends() -> None:

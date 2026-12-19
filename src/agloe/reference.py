@@ -6781,6 +6781,19 @@ def _that_work(
     """
     best: list[tuple[_Shown, Itinerary]] = []
     fewest: int | None = None
+    # A LOCK can force a step outside the TRIP even with the shortest possible duration.
+    # Use only fixed bounds. A time that moves with the plan belongs to the search.
+    opens, closes = file.trip_opens(), file.trip_closes()
+    if opens is not None or closes is not None:
+        for lock in file.locks:
+            term = world.terms[lock.option]
+            start = term.fixed_start
+            if start is None:
+                continue
+            if opens is not None and start < opens:
+                return []
+            if closes is not None and start + term.shortest > closes:
+                return []
     known = known or Routes(file, world)
     fixed_starts = {
         option: terms.fixed_start
