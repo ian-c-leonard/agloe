@@ -436,7 +436,11 @@ A report reads the FILE without the entries of holders that another outranks, an
 
 When the plan has no steps, the report says so. A FEASIBLE answer can leave preferences unfulfilled and requests in words unchecked. When the plan relies on estimates or assumptions, the first line calls for verification.
 
-The report lists the sources given in the FILE, with the FACT, time found and evidence level where stated. In JSON these are `sources`. The report identifies estimates and assumptions that the plan relies on in `verify`. A plan can be ROBUST to uncertain durations and still rely on an estimate. For example, an operator confirms a 90 minute journey and a later estimate says 60. The report shows both and checks the connection with 90.
+The report lists the sources given in the FILE, with the FACT, time found and evidence level where stated. In JSON these are `sources`. The report lists estimates and assumptions behind the plan or the conflict in `verify`, each once in the FILE's order. For a time counted from a moment the FILE fixes, it follows the calculation back to every FACT used to fix that moment. This can take several steps. A plan can be ROBUST to uncertain durations and still rely on an estimate. Where an operator confirms a 90 minute journey and a later estimate says 60, the report shows both and checks the connection with 90.
+
+Whatever the answer, the view lists what still needs checking with the travelers or a source. It shows active requests in words, dates excluded as partial stretches, FACTs to verify and commitments to check. It keeps these separate from the records in a conflict and the cases in which a TRIP could work.
+
+The COMPILER works out fixed times before it looks for a conflict. For example, Sam goes for an autograph half an hour before a match. The match is expected to start at 10 am. The TRIP starts at 10 am too. Three records conflict. They are the LOCK for the autograph session, the FACT that puts it at 9:30 am and the DECISION that starts the TRIP at 10 am. The report asks Sam to verify the start of the match. The length of the match makes no difference.
 
 For each lower limit that applies each day, `day_coverage` gives the WANT, zone, count and first and last dates of the consecutive stretches that count. It lists as `partial` the dates of any stretches within the WANT’s date limits cut short by a TRIP boundary. A date is the day the stretch starts. If the TRIP begins at 3:01 pm on Friday, the stretch from 3 pm to 6 am that begins that Friday is partial. It imposes no minimum.
 

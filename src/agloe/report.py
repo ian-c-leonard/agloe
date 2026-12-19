@@ -207,6 +207,13 @@ def _sources(file: File) -> list[dict[str, str]]:
 
 def _verify(file: File, report: Report) -> list[str]:
     used = set(report.relies_on) | set(report.conflict)
+    # A conflict can name the start at its fixed time without naming the FACTs that fixed it.
+    pending = list(used)
+    while pending:
+        for source in file.time_sources.get(pending.pop(), ()):
+            if source not in used:
+                used.add(source)
+                pending.append(source)
     # An estimate can rule out a preferred appointment without appearing in the plan.
     used.update(f.id for f in file.facts if isinstance(f, Availability) and f.unavailable)
     return [f.fact for f in file.found if f.fact in used and f.evidence in ("estimated", "assumed")]
@@ -3596,7 +3603,7 @@ def _feasible(
         if unstated:
             receipts.append(f"  No payment is stated for {_listed(unstated)}.")
         if receipts:
-            lines += ["", "What the BOOKINGs state that they paid:", *receipts]
+            lines += ["", "Payments recorded on BOOKINGs", *receipts]
         if money:
             lines += ["", "The money of this plan, by currency:", *_money_in_words(money)]
     if report.caps or report.person_caps:
