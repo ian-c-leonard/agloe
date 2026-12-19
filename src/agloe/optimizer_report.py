@@ -57,6 +57,7 @@ from agloe.optimizer import (
     weighs_nothing,
 )
 from agloe.reference import Besides, Spent, Who
+from agloe.weights import to_the_millionth
 
 
 def _samples_times(file: File) -> bool:
@@ -127,6 +128,8 @@ def as_text(
         *(f"  {names[person]}: {points(score)}" for person, score in ranked.scores),
         f"  in all: {points(ranked.total)}",
     ]
+    if explanation := _higher_total(ranked):
+        lines.append(f"  {explanation}")
     if ranked.keeps:
         kept = _kept(file, ranked.keeps)
         lines += ["", "This plan keeps likes and dislikes about the whole ITINERARY:", *kept]
@@ -451,6 +454,8 @@ def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) ->
             found.lengths,
         )
         lines += [f"  It comes first {sure}", *_placed(file, first)]
+        if explanation := _higher_total(found):
+            lines.append(f"  {explanation}")
         money = report.money_by_currency(file, found.report)
         if money:
             lines += ["  The money of this plan, by currency:", *(f"  {line}" for line in money)]
@@ -1354,6 +1359,20 @@ def _degree_as_json(degree: Degree) -> int | str:
     as a choice records it."""
     exact = Fraction(degree)
     return exact.numerator if exact.denominator == 1 else str(exact)
+
+
+def _higher_total(first: Ranked) -> str:
+    """Explain a larger total without mistaking a rounding difference for a reason."""
+    if first.best <= to_the_millionth(first.total):
+        return ""
+    if points(first.best) == points(first.total):
+        other = "Another plan has a higher total under the middle weights before rounding."
+    else:
+        other = f"Another plan totals {points(first.best)} under the middle weights."
+    return (
+        f"{other} This plan has the smaller worst shortfall across the weights"
+        " that fit the travelers' answers."
+    )
 
 
 def points(amount: Fraction) -> str:

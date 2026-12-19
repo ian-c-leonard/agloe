@@ -342,9 +342,9 @@ Nobody types a weight. A set of weights agrees with a PERSON where the sizes of 
 
 ### OPTIMIZER
 
-The program that orders the FEASIBLE ITINERARIES of a TRIP by SCORE, and proposes repairs when the agreed ITINERARY stops working. It uses the COMPILER to check everything it proposes. Where the order turns on what a PERSON has not said, it does not guess: it names the choice between two plans that would decide.
+The program that compares plans that work for a TRIP and proposes repairs for an INFEASIBLE TRIP. It uses the COMPILER to check what it proposes. Among the plans compared, it shows first the one that can fall the least behind under all the priorities consistent with the travelers’ answers. A higher total SCORE at the middle weights breaks a tie. Where one PERSON’s choice between two plans could settle the question, it shows that choice.
 
-*Uses:* FEASIBLE, ITINERARY, TRIP, SCORE, COMPILER.
+*Uses:* TRIP, INFEASIBLE, COMPILER, SCORE, PERSON.
 
 ---
 

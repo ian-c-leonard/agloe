@@ -8,6 +8,7 @@ SCOREs under the middle weights of each PERSON's ranking and choices:
   Alex: 52.5
   Sam: 65
   in all: 117.5
+  Another plan totals 130 under the middle weights. This plan has the smaller worst shortfall across the weights that fit the travelers' answers.
 
 The plan that can beat it by 75:
   Dinner at the steakhouse: Alex and Sam, starting at 7:30 pm on Saturday 15 May 2027

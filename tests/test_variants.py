@@ -3,6 +3,7 @@ the COMPILER checks it apart, with its PINs, and the OPTIMIZER shows it beside t
 
 import json
 from dataclasses import replace
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, cast
 
@@ -465,6 +466,41 @@ def test_each_variant_has_the_money_of_its_plan_and_its_whole_report() -> None:
     (supposed,) = beside
     ranked = cast("optimizer.Ranked", supposed.found)
     assert shown["report"] == report.as_json(file.supposing(file.variants[0]), ranked.report)
+
+
+def test_a_higher_total_at_the_middle_weights_does_not_decide_a_variant() -> None:
+    """Dinner at six totals 130 at the middle weights but can fall 100 behind.
+    Dinner at 6:45 totals 117.5 and can fall only 75 behind."""
+    file = asked(
+        read(EXAMPLES / "a-table-for-two" / "give-or-take.json"),
+        variant("both", ("dine", "steak", ("alex", "sam"))),
+    )
+    first = compiler.rank(file)
+    assert first is not None and first == optimizer.rank(file)
+    beside = compiler.side_by_side(file)
+    assert beside == optimizer.side_by_side(file)
+    (question,) = beside
+    found = question.found
+    assert isinstance(found, optimizer.Ranked)
+    assert first.total == found.total == 117.5
+    assert first.best == found.best == 130
+    assert first.shortfall == found.shortfall == 75
+    assert first.next[0].shortfall == 100
+    result = optimizer_report.as_json(file, first, variants=beside)
+    (answer,) = cast("list[dict[str, Any]]", result["variants"])
+    assert answer["first"]["total"] == "235/2"
+    assert answer["first"]["starts"][0]["at"][11:16] == "18:45"
+    assert answer["first"]["shortfall"] == "75"
+    words = optimizer_report.as_text(file, first, variants=beside)
+    assert words.count("Another plan totals 130 under the middle weights.") == 2
+
+    # The comparison uses millionths, though the report in words shows tenths.
+    (person, score), *others = first.scores
+    scores = ((person, score - Fraction(1, 10_000_000)), *others)
+    tied = replace(first, scores=scores, best=first.total)
+    assert "Another plan totals" not in optimizer_report.as_text(file, tied)
+    close = replace(first, best=first.total + Fraction(1, 100))
+    assert "before rounding" in optimizer_report.as_text(file, close)
 
 
 def test_a_pin_can_make_the_second_choice_certain(

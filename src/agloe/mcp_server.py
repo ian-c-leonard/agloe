@@ -95,7 +95,10 @@ async def check(
     description=(
         "Rank the plans that work for a TRIP. Give the FILE in `file`, as a JSON object or as "
         "its text, or the path of a FILE on this machine in `path`, not both. Returns what "
-        "`agloe optimize --json` prints: whether the plan shown first comes first for sure, "
+        "`agloe optimize --json` prints. The first plan minimizes the worst shortfall "
+        "across weights consistent with the travelers' answers. Its total at the middle "
+        "weights (`first.total`) can be lower than the highest such total (`first.best`). "
+        "The report says whether the plan comes first for sure. It includes "
         "`questions`, the questions that the report asks, the one whose answer could change a "
         "SCORE the most first, each PERSON's SCORE for it, the likes and dislikes about the "
         "whole ITINERARY that it keeps, what nobody has said yet could raise those SCOREs, the "
