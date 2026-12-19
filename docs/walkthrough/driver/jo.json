@@ -1,0 +1,20 @@
+{
+  "facts": [
+    {
+      "id": "sam-cannot-drive",
+      "person": "sam",
+      "capability": "drive-manual",
+      "has": false,
+      "at": "2027-07-12T09:00:00-05:00[America/Chicago]",
+      "source": {"evidence": "confirmed", "text": "Sam can only drive an automatic."}
+    },
+    {
+      "id": "jo-drives",
+      "person": "jo",
+      "capability": "drive-manual",
+      "has": true,
+      "at": "2027-07-12T09:01:00-05:00[America/Chicago]",
+      "source": {"evidence": "confirmed", "text": "Jo can drive a manual car."}
+    }
+  ]
+}
