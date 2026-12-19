@@ -18,13 +18,13 @@ from tests.stories import EXAMPLES, made
 from tests.test_view_calendar import drawn, in_words, parts, with_its_report
 
 STORY = EXAMPLES / "a-ticket"
-RECEIPTS = "What the BOOKINGs state that they paid:"
+RECEIPTS = "Payments recorded on BOOKINGs"
 FILES = sorted(
     path for path in EXAMPLES.rglob("*.json") if not path.name.endswith(".expected.json")
 )
 SAYS = (
-    "The BUDGETs of the FILE, each with who may draw on it, the caps on it, and what the"
-    " BOOKINGs state that they paid from it."
+    "The BUDGETs of the FILE, who may draw on each, the caps on it and the payments"
+    " recorded against it."
 )
 RED = " A red edge marks what the report names among what rules out every plan."
 NO_CAP = "The FILE sets no cap on what the TRIP spends from it."
