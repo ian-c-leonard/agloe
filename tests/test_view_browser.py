@@ -2774,6 +2774,11 @@ def test_the_page_shows_what_it_can_without_a_part_that_cannot_load(chromium: Br
         assert page.locator("#calendar .mark.warned").count() == 0
 
 
+class _GatewayServer(ThreadingHTTPServer):
+    # Like the view, allow a browser to request the whole page and its event stream at once.
+    request_queue_size = len(serve.PAGE) + 1
+
+
 class Gateway:
     """A gateway in front of a view, as its owner would run one, for a browser of a test.
 
@@ -2824,7 +2829,7 @@ class Gateway:
         subprocess.run(made, check=True, capture_output=True)
         secured = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         secured.load_cert_chain(certificate, key)
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Passed)
+        self._server = _GatewayServer(("127.0.0.1", 0), Passed)
         self._server.daemon_threads = True
         self._server.socket = secured.wrap_socket(self._server.socket, server_side=True)
         self.port = int(self._server.server_address[1])
@@ -2868,9 +2873,13 @@ def test_the_page_works_through_a_gateway_under_the_name_of_the_gateway(
             page = browser.new_page()
             problems: list[str] = []
             page.on("pageerror", lambda problem: problems.append(str(problem)))
+            page.on(
+                "requestfailed", lambda request: problems.append(f"{request.url} {request.failure}")
+            )
             got = page.goto(address)
             assert got is not None and got.status == 200
             page.wait_for_function(ANSWERED, timeout=60_000)
+            assert not problems
             assert (page.text_content("#line") or "").startswith("FEASIBLE")
             page.locator("#calendar .mark").first.wait_for()
             page.locator("#report .row").first.wait_for()
