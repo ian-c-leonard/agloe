@@ -8,6 +8,8 @@ Nothing in it judges a TRIP. For a FEASIBLE TRIP the calendar holds the ITINERAR
 in the report's own words. For any other TRIP it holds only the OPTIONs that a LOCK names.
 """
 
+import copy
+import functools
 import itertools
 import json
 import os
@@ -1057,11 +1059,17 @@ def test_a_report_that_names_nothing_the_page_can_read_marks_nothing() -> None:
 WARNS = " A yellow edge marks each step shown at which the report warns of something."
 
 
-def in_words(path: Path) -> tuple[Trip, dict[str, Any], str]:
-    """What is sent of the TRIP in this FILE, and the report on it as JSON and in words."""
-    file = read(path)
+@functools.cache
+def _in_words(text: str) -> tuple[Trip, dict[str, Any], str]:
+    """The parts of the page all ask about the same examples. Check each text once per run."""
+    file = parse(text)
     found = compiler.check(file)
     return sent_for(file, found), report.as_json(file, found), report.as_text(file, found)
+
+
+def in_words(path: Path) -> tuple[Trip, dict[str, Any], str]:
+    """Read the current FILE and give each test its own copy of the TRIP and report."""
+    return copy.deepcopy(_in_words(path.read_text(encoding="utf-8")))
 
 
 def test_the_calendar_says_which_time_of_the_trip_is_undone() -> None:
