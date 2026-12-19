@@ -56,6 +56,24 @@ def test_sam_can_still_go_even_when_alex_can_drive(tmp_path: Path) -> None:
     assert json.loads(trip.read_bytes()) == doc
 
 
+def test_keeping_sam_can_require_a_third_person() -> None:
+    questions = [(STORY / "together.json").read_text()]
+    change = STORY / "jo.json"
+    words = review(DRIVE, change, None, False, questions).split("Records to append")[0]
+    assert words.count("FEASIBLE → FEASIBLE") == 2
+    assert words.count("Alex and Sam → Alex and Jo") == 2
+    assert words.count("Alex and Sam → Alex, Sam and Jo") == 2
+    doc = json.loads(DRIVE.read_bytes())
+    doc["facts"].extend(json.loads(change.read_bytes())["facts"])
+    file = asking(load(doc), questions)
+    found = answers.check(file)
+    assert found == compiler.check(file)
+    data = json.loads(review(DRIVE, change, None, True, questions))
+    assert data["after"] == report.as_json(file, found)
+    (together,) = data["after"]["variants"]
+    assert [leg["persons"] for leg in together["report"]["requirements"]] == [["jo"], ["jo"]]
+
+
 def test_the_driver_changes_only_in_one_hypothetical_outing(tmp_path: Path) -> None:
     trip = tmp_path / "trip.json"
     day = json.loads(DRIVE.read_bytes())
