@@ -7,6 +7,7 @@ from typing import Any, cast
 from xml.etree import ElementTree
 
 from agloe import answers, compiler, report
+from agloe.changes import review
 from agloe.file import asking, load
 from tests.stories import EXAMPLES
 from tests.test_preview_variants import BAR, EVENING, NOTICE, ROOF
@@ -29,7 +30,15 @@ def test_sams_reply_changes_the_advice_when_both_evenings_work_again() -> None:
         node.attrib["data-response"]: "".join(node.itertext())
         for node in figure.findall(".//p[@data-response]")
     }
-    assert set(replies) == {"before", "after", "after-chosen", "back", "back-chosen"}
+    assert set(replies) == {
+        "before",
+        "after",
+        "after-chosen",
+        "back",
+        "back-chosen",
+        "both",
+        "both-chosen",
+    }
     guide = NOTICE.with_name("README.md").read_text()
     answer = replies["back-chosen"].strip(
         "\N{LEFT DOUBLE QUOTATION MARK}\N{RIGHT DOUBLE QUOTATION MARK}"
@@ -38,6 +47,10 @@ def test_sams_reply_changes_the_advice_when_both_evenings_work_again() -> None:
     assert "Would you still" in replies["back"]
     assert "kept dinner" in replies["back-chosen"] and "kept dinner" not in replies["back"]
     assert all("walk" in replies[key] for key in ("back", "back-chosen"))
+    assert "Would you still" in replies["both"]
+    assert "keep the pizza" in replies["both-chosen"]
+    assert f"> {replies['both-chosen'][1:-1]}" in guide.splitlines()
+    assert all("check whether" in replies[key] for key in ("both", "both-chosen"))
 
 
 def test_sam_loses_one_of_two_evenings_and_gets_it_back() -> None:
@@ -49,10 +62,10 @@ def test_sam_loses_one_of_two_evenings_and_gets_it_back() -> None:
     rows = {
         node.attrib["data-plan"]: node for node in figure.iter("div") if "data-plan" in node.attrib
     }
-    assert list(rows) == ["trip", "bar", "roof"]
+    assert list(rows) == ["trip", "bar", "roof", "dinner"]
     trip = json.loads(EVENING.read_text())
     controls = figure.findall(".//input[@name='notice']")
-    assert [elem.get("value") for elem in controls] == ["before", "after", "back"]
+    assert [elem.get("value") for elem in controls] == ["before", "after", "back", "both"]
     assert all(elem.get("type") == "radio" for elem in controls)
     for side, change in (("before", None), ("after", NOTICE), ("back", back)):
         if change is not None:
@@ -95,3 +108,43 @@ def test_sam_loses_one_of_two_evenings_and_gets_it_back() -> None:
                 assert bar.attrib["style"] == f"grid-column: {left + 1:g} / {right + 1:g}"
                 times = [t.strftime("%I:%M").lstrip("0") for t in (start, end)]
                 assert bar.findtext("small") == "\N{EN DASH}".join(times)
+
+
+def test_when_both_bands_cancel_the_pizzeria_still_works() -> None:
+    original = EVENING.read_bytes()
+    trip = json.loads(original)
+    news = NOTICE.with_name("both-off.json")
+    changes = json.loads(news.read_bytes())["facts"]
+    assert changes[:1] == json.loads(NOTICE.read_bytes())["facts"]
+    assert changes[1]["option"] == "rooftop-band"
+    assert changes[1]["unavailable"] and changes[1]["source"]["evidence"] == "confirmed"
+    dinner = NOTICE.with_name("pizza-only.json").read_text()
+    variants = [BAR, ROOF, dinner]
+    preview = json.loads(review(EVENING, news, None, True, variants))
+    assert EVENING.read_bytes() == original and not preview["written"]
+    trip["facts"] += changes
+    file = asking(load(trip), variants)
+    found = answers.check(file)
+    assert found == compiler.check(file)
+    assert report.as_json(file, found) == preview["after"]
+    figure = evening_figure()
+    assert figure.attrib["data-both"] == str(news.relative_to(EXAMPLES.parent))
+    assert (
+        figure.findtext(".//div[@data-plan='trip']/strong[@data-side='both']")
+        == preview["after"]["answer"]
+        == "FEASIBLE"
+    )
+    assert [v["id"] for v in preview["after"]["variants"]] == ["bar", "roof", "dinner"]
+    for after in preview["after"]["variants"]:
+        key, plan = after["id"], after["report"]
+        row = figure.find(f".//div[@data-plan='{key}']")
+        assert row is not None
+        assert row.findtext("strong[@data-side='both']") == plan["answer"]
+        if key == "dinner":
+            assert plan["answer"] == "FEASIBLE"
+            (step,) = plan["itinerary"]
+            assert step["option"] == "dinner-pizzeria" and step["persons"] == ["sam"]
+            assert (step["start"][11:16], step["end"][11:16]) == ("19:00", "20:30")
+        else:
+            assert plan["answer"] == "INFEASIBLE" and f"{key}-closed" in plan["conflict"]
+            assert row.findtext(".//em") == "Cancelled"

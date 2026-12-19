@@ -23,6 +23,8 @@ Keep the scope of a source intact. A rental office confirms the car fits the bag
 
 Give the next planner a short private note in the travelers’ words where possible. Date it and say who has seen or accepted what. Start with what they would do if nothing changes. Say what makes it worthwhile, which parts can give way and who still has to agree. Keep the best alternative, why it lost and what would make you return to it. Include the next deadline or the fact worth checking. Distinguish a traveler’s choice from your suggestion.
 
+Imagine both plans fall through. Did someone mention something early on that might suggest a different outing? Keep a few words about it and who said them. A question can be a [lead to follow up](../../docs/walkthrough/alternatives/README.md#what-if-both-bands-cancel). If the traveler has since dropped the idea, say so.
+
 When a traveler gives you words to share, preserve those words, their audience and any time they need kept free. A companion may need to see “Alex’s break, 4 to 4:30” on the plan. The reason can stay with Alex. Check the next planner can honor both instructions from what you pass on.
 
 Save the source for a useful alternative, the revision you checked and the VARIANT arguments for the arrangements they care about alongside the note. Test them with [the next change](../check-a-change/SKILL.md). A PIN tests attendance. Write down any particular hour or sequence the travelers have in mind. A reader may need that detail even when either arrangement still works.
