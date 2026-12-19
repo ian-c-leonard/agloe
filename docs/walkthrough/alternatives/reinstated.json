@@ -1,0 +1,12 @@
+{
+  "facts": [
+    {
+      "id": "bar-reinstated",
+      "option": "blues-bar",
+      "unavailable": false,
+      "replaces": ["bar-closed"],
+      "at": "2027-05-15T14:00:00-05:00[America/Chicago]",
+      "source": {"evidence": "confirmed", "text": "The bar withdraws its cancellation. The same May 15 set is on at eight."}
+    }
+  ]
+}

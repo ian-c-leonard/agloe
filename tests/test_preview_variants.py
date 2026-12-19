@@ -96,3 +96,28 @@ def test_the_rooftop_still_works_but_dinner_may_run_over(
     impact = json.loads(capsys.readouterr().out)["impact"]
     assert [s["robust"] for s in impact["before"]["variants"]] == [True, True]
     assert [s["robust"] for s in impact["after"]["variants"]] == [True, False]
+
+
+def test_the_bar_can_return_without_deciding_which_evening_sam_wants(tmp_path: Path) -> None:
+    from agloe import answers, compiler
+    from agloe.changes import review
+    from agloe.file import asking, load
+
+    trip = tmp_path / "trip.json"
+    original = json.loads(EVENING.read_bytes())
+    trip.write_bytes(EVENING.read_bytes())
+    questions = [BAR, ROOF]
+    for change, expected in [(NOTICE, "INFEASIBLE"), (STORY / "reinstated.json", "FEASIBLE")]:
+        shown = json.loads(review(trip, change, None, True, questions))
+        data = json.loads(trip.read_bytes())
+        for side in ("before", "after"):
+            if side == "after":
+                data["facts"] += json.loads(change.read_bytes())["facts"]
+            file = asking(load(data), questions)
+            assert answers.check(file) == compiler.check(file)
+            assert shown[side]["answer"] == "FEASIBLE"
+            assert shown[side]["variants"][1]["report"]["answer"] == "FEASIBLE"
+        assert shown["after"]["variants"][0]["report"]["answer"] == expected
+        review(trip, change, shown["expect"], True, questions)
+        assert json.loads(trip.read_bytes()) == data
+        assert data["decisions"] == original["decisions"]
