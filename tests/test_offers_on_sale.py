@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from agloe import answers, compiler, report
+from agloe import answers, compiler, reference, report
 from agloe.answers import Opening, Report, openings
 from agloe.file import File, FileError, Offer, instant
 from tests.stories import at, before_ways_left, booking, every_right, now, offer
@@ -173,6 +173,72 @@ def test_the_report_as_json_has_the_time_an_offer_goes_on_sale() -> None:
             "price": {"amount": "10.00", "currency": "USD"},
         },
     ]
+
+
+def by_the_ferry(*more: Any, opens: str = at(12, 1)) -> File:
+    """The lighthouse and the ferry office share a pier. Jo needs a ticket to visit."""
+    from tests.stories import (
+        any_time,
+        cutoff,
+        lasts,
+        lock,
+        needs_no_right,
+        needs_right,
+        stays,
+        trip,
+        window,
+        within,
+    )
+
+    facts = [
+        any_time("visit"),
+        lasts("visit", "PT0S"),
+        cutoff("visit", "PT0S"),
+        needs_right("visit"),
+        offer("visit", 1, opens=opens),
+        within("ferry", window(earliest=at(11), latest=at(12))),
+        lasts("ferry", "PT30M"),
+        cutoff("ferry", "PT0S"),
+        needs_no_right("ferry"),
+        *more,
+    ]
+    return trip(
+        ["jo"],
+        ["pier"],
+        [stays("visit", "pier"), stays("ferry", "pier")],
+        facts,
+        [lock("visit", "jo"), lock("ferry", "jo")],
+        rights=True,
+    )
+
+
+def test_a_sale_after_the_last_possible_ferry_rules_out_only_one_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    file = by_the_ferry()
+    world = reference.worst_case(file)
+    who = (("jo",), ("jo",))
+    with monkeypatch.context() as patch:
+
+        def unexpected(*args: Any, **kwargs: Any) -> None:
+            pytest.fail("no choice of routes could make the ticket available")
+
+        patch.setattr(reference, "_travel", unexpected)
+        assert reference.scheduled(file, world, who, ((0, 1),)) is None
+    assert reference.scheduled(file, world, who, ((1, 0),)) is not None
+    assert reference.scheduled(file, reference.best_case(file), who, ((0, 1),)) is not None
+    assert compiler.check(file) == answers.check(file)
+
+
+def test_a_ticket_in_hand_or_on_sale_by_noon_can_still_work() -> None:
+    for file in (
+        by_the_ferry(booking("visit", "jo")),
+        by_the_ferry(offer("visit", 1, id="other")),
+        by_the_ferry(opens=at(12)),
+    ):
+        world = reference.worst_case(file)
+        assert reference.scheduled(file, world, (("jo",), ("jo",)), ((0, 1),)) is not None
+        assert compiler.check(file) == answers.check(file)
 
 
 def test_a_flexible_visit_waits_for_the_ticket_window() -> None:
