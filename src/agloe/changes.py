@@ -2,12 +2,13 @@
 
 import hashlib
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, cast
 
 from agloe import compiler, report
 from agloe.answers import Answer, Report
-from agloe.file import File, FileError, json_document, load, parse, the_schema
+from agloe.file import File, FileError, asking, json_document, load, parse, the_schema
 from agloe.view.write import Changed, put_into, with_records
 
 type Records = dict[str, list[dict[str, Any]]]
@@ -44,7 +45,28 @@ def _proposed(text: str, proposal: object) -> tuple[File, File, bytes]:
 def _impact(file: File, result: Report) -> dict[str, object]:
     """The amounts known even when no itinerary is shown. No plan gives no purchase total."""
     known = report.known_money(file, result)
-    return {"answer": result.answer.value, "robust": result.robust, "known_money": known}
+    impact: dict[str, object] = {
+        "answer": result.answer.value,
+        "robust": result.robust,
+        "known_money": known,
+    }
+    if result.variants:
+        impact["variants"] = [
+            {"id": v.id, "name": v.name, **_impact(file.supposing(v), checked.report)}
+            for v, checked in zip(file.variants, result.variants, strict=True)
+        ]
+    return impact
+
+
+def _asking(file: File, variants: Sequence[str], side: str) -> File:
+    try:
+        return asking(file, variants)
+    except FileError as error:
+        raise FileError([f"{side}: {p}" for p in error.problems]) from error
+
+
+def _answer(result: Report) -> str:
+    return result.answer.value + (" (timing at risk)" if result.robust is False else "")
 
 
 def _summary(which: str, file: File, result: Report) -> list[str]:
@@ -59,18 +81,30 @@ def _summary(which: str, file: File, result: Report) -> list[str]:
     return [f"{which} — {timing}", *report.money_by_currency(file, result)]
 
 
-def review(path: Path, change: Path, expect: str | None, as_json: bool) -> str:
-    """No write unless the caller supplies the digest of both inputs and both reports print."""
+def review(
+    path: Path, change: Path, expect: str | None, as_json: bool, variants: Sequence[str] = ()
+) -> str:
+    """Check the inputs, including any questions, and render both reports before writing."""
     was, more = _read(path), _read(change)
     revision = hashlib.sha256(was).hexdigest()
     digest = hashlib.sha256(bytes.fromhex(revision) + more).hexdigest()
+    if variants:
+        questions = json.dumps(list(variants), separators=(",", ":")).encode("ascii")
+        digest = hashlib.sha256(
+            b"agloe preview variants\0" + bytes.fromhex(digest) + questions
+        ).hexdigest()
     if expect is not None and expect != digest:
-        raise FileError([_STALE])
+        raise FileError(
+            ["The FILE, proposal or VARIANT arguments changed. Preview again before applying."]
+        )
     try:
         proposal = json_document(more.decode("utf-8"))
         before, after, content = _proposed(was.decode("utf-8"), proposal)
     except UnicodeError as problem:
         raise FileError([f"The FILE and proposal must be UTF-8. {problem}"]) from problem
+    if variants:
+        before = _asking(before, variants, "Before")
+        after = _asking(after, variants, "After")
     old, new = compiler.check(before), compiler.check(after)
     already = {each.fact.id for each in before.outranked}
     displaced = [each.fact.id for each in after.outranked if each.fact.id not in already]
@@ -95,8 +129,12 @@ def review(path: Path, change: Path, expect: str | None, as_json: bool) -> str:
             f"{old.answer.value} → {new.answer.value}. {status}",
             *report.changed_dates_in_words(before, after),
             "",
-            *_summary("Before", before, old),
-            *_summary("After", after, new),
+            *(
+                f"VARIANT {v.id} — {v.name}: {_answer(left.report)} → {_answer(right.report)}"
+                for v, left, right in zip(before.variants, old.variants, new.variants, strict=True)
+            ),
+            *_summary("TRIP before" if variants else "Before", before, old),
+            *_summary("TRIP after" if variants else "After", after, new),
             *(["FACTs set aside — " + ", ".join(displaced)] if displaced else []),
             "",
             "Records to append" if expect is None else "Records added",
@@ -108,7 +146,8 @@ def review(path: Path, change: Path, expect: str | None, as_json: bool) -> str:
             report.as_text(after, new),
         ]
         if expect is None:
-            lines.append(f"After approval, apply with --expect {digest}")
+            repeat = "the same --variant arguments and " if variants else ""
+            lines.append(f"After approval, apply with {repeat}--expect {digest}")
         result = "\n".join(lines) + "\n"
     if expect is not None:
         try:
