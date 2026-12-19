@@ -274,7 +274,7 @@ def apart(file: File, world: World, one: str, other: str) -> bool:
     ],
 )
 def test_reaching_the_first_appointment(
-    minutes: int, listed: bool, shuttle: bool, answer: Answer
+    minutes: int, listed: bool, shuttle: bool, answer: Answer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Sam has 35 minutes to get to the dock. The direct walk takes 40."""
     options = [stays("visit", "dock")]
@@ -309,6 +309,14 @@ def test_reaching_the_first_appointment(
     found = answers.check(file)
     assert found.answer is answer
     assert compiler.check(file) == found
+    if answer is Answer.INFEASIBLE:
+
+        def unexpected(*args: object) -> None:
+            pytest.fail("No choice of travelers can get Sam to the dock in time")
+
+        monkeypatch.setattr(reference, "_who_takes_part", unexpected)
+        assert not reference.any_works(file, best_case(file))
+
     assert NoTimeBetween(file, best_case(file)).late_from_start("sam", "visit") is (
         answer is Answer.INFEASIBLE
     )
