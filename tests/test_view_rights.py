@@ -900,7 +900,7 @@ def test_every_example_shows_its_rights_in_the_words_of_the_report(tmp_path: Pat
                 # The card gives the time a payment is due with its offset from UTC, and the
                 # report only where its times have more than one offset.
                 paid = re.sub(r" \(UTC[^)]*\)", "", paid)
-                if paid and "What the BOOKINGs state that they paid:" in words:
+                if paid and "Payments recorded on BOOKINGs" in words:
                     payments += 1
                     assert f"  {booking['id']}: {paid}" in words, name
             for offer in rights["offers"]:

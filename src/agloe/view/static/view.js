@@ -782,7 +782,7 @@ function drawRights(shown) {
 
 /**
  * The BUDGETs of the FILE: a card for each, with the caps on it, the caps on it that are
- * undone, and what the BOOKINGs state that they paid from it. A cap is a thing of its own. A payment is a drawing of its BOOKING.
+ * undone, and the payments recorded against it. A cap is a thing of its own. A payment is a drawing of its BOOKING.
  * The payments that name no BUDGET come last, on a card of their own.
  */
 function drawBudgets(shown) {
@@ -806,7 +806,7 @@ function drawBudgets(shown) {
   }
   if (shown.unnamed.length) {
     const card = made("article", "card");
-    card.append(made("h3", "card-name", "No BUDGET named"), made("p", "card-holds", "These BOOKINGs state a payment, and not which BUDGET the money came from."));
+    card.append(made("h3", "card-name", "No BUDGET named"), made("p", "card-holds", "These BOOKINGs record a payment without naming a BUDGET."));
     const entries = made("ul", "card-options");
     for (const booking of shown.unnamed) entries.append(paid(booking));
     card.append(entries);
