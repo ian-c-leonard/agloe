@@ -4,7 +4,7 @@
 
 Give an agent working from a copy of this repository the following request. The [change guide](../../../skills/check-a-change/SKILL.md) describes how to preview a proposal. The agent can run `uv run agloe` from the repository root.
 
-> Use the fictional trip in `docs/walkthrough/weekend`. On a disposable copy, check the arrival rules and compare lunch at noon with the hotel’s confirmed 12:05 table. The hotel offers us noon again. What would you recommend on Friday? What if it’s Saturday at 11:55 and all four of us are already at the hotel? Tell me what still needs checking for Sam. Leave the original alone and make no arrangements.
+> Use the fictional trip in `docs/walkthrough/weekend`. On a disposable copy, check the arrival rules and compare lunch at noon with the hotel’s confirmed 12:05 table. The hotel offers us noon again. What would you recommend on Friday? What if it’s Saturday at 11:55 and all four of us are already at the hotel? Leave a short note for the next planner. What would they still need to find out about Sam’s route? Leave the original alone and make no arrangements.
 
 ## What Alex sends
 
@@ -50,6 +50,12 @@ Two rooms cost $440. With $160 paid, that uses the entire budget. At $230 per ro
 ## If the hotel offers noon again
 
 On Friday the five minutes protect Jo and Lee on their way back. Keep 12:05. If all four are in the lobby at 11:55 on Saturday, the walk from the pier is over. Now ask the host whether Sam can get to the table in five minutes by a step-free route.
+
+What could you leave the next planner on Friday? Try this note on its own.
+
+> Friday 14 May, Chicago. Keep the hotel’s 12:05 lunch for four tomorrow. Jo and Lee want to fish until 11:40. Allow 25 minutes back. If everyone is already in the lobby, check the step-free route to the table with the host. Sam needs it. Ask the group before moving lunch.
+
+Now imagine the host replies at 11:55 on Saturday. The step-free route takes eight minutes. Even if everyone leaves the lobby immediately, they reach the table at 12:03. Keep 12:05. That answer depends on the host’s reply. The FILE treats the hotel as one PLACE and says nothing about the walk inside.
 
 ## If the railway cancels the Friday train
 

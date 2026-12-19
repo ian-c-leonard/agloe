@@ -198,13 +198,15 @@
         <h2 id="lunch-question">Can we take the noon table?</h2>
         <p>Four friends have booked lunch for 12:05 on Saturday. Sam needs a step-free route. The hotel offers them an earlier table.</p>
         <fieldset class="choices">
-          <legend>When does the hotel ask?</legend>
+          <legend>What do we know so far?</legend>
           <label><input type="radio" name="call" value="friday" checked><span>Friday</span></label>
           <label><input type="radio" name="call" value="saturday"><span>Saturday at 11:55 am</span></label>
+          <label><input type="radio" name="call" value="reply"><span>The host replies</span></label>
         </fieldset>
         <div aria-live="polite" aria-atomic="true">
           <p data-call="friday"><strong>Keep 12:05.</strong> Jo and Lee finish fishing at 11:40. The walk from the pier takes 15 to 25 minutes. At noon they could still be five minutes away.</p>
           <p data-call="saturday"><strong>Now noon could work.</strong> All four are at the hotel. Ask the host if Sam can get from the lobby to the table in five minutes by a step-free route.</p>
+          <p data-call="reply"><strong>Keep 12:05.</strong> The host says the step-free route takes eight minutes. Even leaving the lobby at 11:55, the four friends would reach the table at 12:03.</p>
         </div>
         <p class="actions"><a class="button" href="https://github.com/ian-c-leonard/agloe/blob/main/docs/walkthrough/weekend/README.md#try-it-with-your-agent">Try this with your agent</a></p>
       </div>

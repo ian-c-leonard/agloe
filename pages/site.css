@@ -829,8 +829,9 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 .city .rail { width: 40.625%; left: 39%; }
 .city .taxi { width: 19%; left: 54%; display: none; }
 @supports selector(:has(*)) {
-  #lunch:has([value="friday"]:checked) [data-call="saturday"],
-  #lunch:has([value="saturday"]:checked) [data-call="friday"] { visibility: hidden; }
+  #lunch:has([value="friday"]:checked) [data-call]:not([data-call="friday"]),
+  #lunch:has([value="saturday"]:checked) [data-call]:not([data-call="saturday"]),
+  #lunch:has([value="reply"]:checked) [data-call]:not([data-call="reply"]) { visibility: hidden; }
   #lunch [aria-live] { display: grid; }
   #lunch [data-call] { grid-area: 1 / 1; }
 }

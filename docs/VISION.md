@@ -6,7 +6,7 @@ You should be able to hand off the work of planning a trip and still know what y
 
 On [a weekend for four](walkthrough/weekend/README.md), lunch at noon and lunch at 12:05 both work. Only one gives Jo and Lee enough time to get back from the pier even if the walk takes the full 25 minutes.
 
-Suppose the hotel offers them the noon table. On Friday, they have a good reason to keep 12:05. At 11:55 on Saturday, all four are already in the lobby. Now the question is whether Sam can reach the table by noon on a step-free route. A calendar entry for lunch leaves the next planner to work that out again.
+Suppose the hotel offers them the noon table. On Friday, they have a good reason to keep 12:05. At 11:55 on Saturday, all four are already in the lobby. Now the question is whether Sam can reach the table by noon on a step-free route. If the host says the step-free route takes eight minutes, they still need the later table. The time on the calendar is the same. The reason has changed.
 
 A traveler might love picking the hotel and happily leave an agent to check every connection. Someone else might prefer to start with a whole itinerary and change two things. Either way, the next person needs to know which choices are open, what depends on them and whose agreement matters.
 

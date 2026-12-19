@@ -1,12 +1,31 @@
 """A traveler brief and receipts give the expected answers, independently of the checker."""
 
 import json
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from agloe.changes import review
 from tests.test_changes import STORY
 
 WEEKEND = STORY / "weekend"
+
+
+def test_the_note_keeps_the_pier_walk_separate_from_the_route_inside_the_hotel() -> None:
+    story = (WEEKEND / "README.md").read_text()
+    home = (WEEKEND.parents[2] / "pages/index.html").read_text()
+    note = story.split("> Friday 14 May", 1)[1].split("\n", 1)[0]
+    assert "Jo and Lee" in note and "25 minutes" in note
+    assert "Sam" in note and "step-free" in note
+    assert 'name="call" value="reply"' in home
+    reply = home.split('data-call="reply">', 1)[1].split("</p>", 1)[0]
+    lunch = json.loads((WEEKEND / "later.json").read_text())["facts"][0]
+    table = datetime.fromisoformat(lunch["starts_at"].split("[")[0])
+    lobby = table.replace(hour=11, minute=55)
+    arrival = lobby + timedelta(minutes=8)
+    assert table.replace(minute=0) < arrival < table
+    for text in (story, reply):
+        assert "eight minutes" in text and "step-free" in text
+        assert all(t.strftime("%H:%M") in text for t in (lobby, arrival, table))
 
 
 def test_the_home_page_asks_about_the_same_lunch_at_two_different_moments() -> None:
