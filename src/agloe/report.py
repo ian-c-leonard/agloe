@@ -1884,14 +1884,7 @@ def _lines_of_the_answer(
                     f" and no OPTION of the FILE is said to hand over or carry {name}.",
                     "",
                 ]
-        # A FILE that states no time now is seen as it is in the stretch of each case: the
-        # OFFERs that are open there are the ones its words count.
-        untils = report.before or [None] * len(report.missing)
-        seen = [file if not report.before else as_seen(file, until) for until in untils]
-        cases = [
-            _timed(clock, _case(at, enough, not report.before) if enough else "", until)
-            for at, enough, until in zip(seen, report.missing, untils, strict=True)
-        ]
+        count = len(report.missing)
         # A set with another transfer is not settled. Among the sets of one stretch of time,
         # a report lists such sets only where it lists no other. A FILE that states no time
         # now can have a settled case in one stretch and an unsettled one in another.
@@ -1900,36 +1893,34 @@ def _lines_of_the_answer(
             for number, enough in enumerate(report.missing, 1)
             if any(needed.unknown.what == "another transfer" for needed in enough)
         ]
-        plans = [
-            _plan_in_words(at, plan, number not in unsettled)
-            for number, (at, plan) in enumerate(zip(seen, report.plans, strict=False), 1)
-        ] or [[] for _ in cases]
         asked = [needed.unknown for enough in report.missing for needed in enough]
         kinds = {unknown.what for unknown in asked}
         works = "works"
         if unsettled:
-            works = "might work" if len(unsettled) == len(cases) else "works, or might work,"
-        bets = [
-            [
-                line
-                for needed in enough
-                for bet in needed.bets
-                for line in _bet(at, clock, needed.unknown, bet)
-            ]
-            for at, enough in zip(seen, report.missing, strict=True)
-        ]
+            works = "might work" if len(unsettled) == count else "works, or might work,"
         listed = _in_lists(file, clock, report)
-        if len(cases) == 1:
-            lines.append(f"The trip {works} if {cases[0]}.")
-            lines += [f"  {line}" for line in (*plans[0], *bets[0])]
-        elif listed is not None:
-            lines += _listed_in_words(listed, works)
+        if listed is not None:
+            lines += _listed_in_words(listed, works, count)
         else:
-            lines.append(f"The trip {works} in any of these cases:")
-            for number, (case, plan) in enumerate(zip(cases, plans, strict=True), 1):
-                lines.append(f"  {number}. {_with_a_capital(case)}.")
-                lines += [f"     {line}" for line in (*plan, *bets[number - 1])]
-        if any(bets):
+            if count > 1:
+                lines.append(f"The trip {works} in any of these cases:")
+            for number, enough in enumerate(report.missing, 1):
+                # Only the OFFERs open in the stretch of this case count in its words.
+                until = report.before[number - 1] if report.before else None
+                at = as_seen(file, until) if report.before else file
+                case = _timed(clock, _case(at, enough, not report.before) if enough else "", until)
+                if count == 1:
+                    lines.append(f"The trip {works} if {case}.")
+                else:
+                    lines.append(f"  {number}. {_with_a_capital(case)}.")
+                indent = "  " if count == 1 else "     "
+                if report.plans:
+                    plan = _plan_in_words(at, report.plans[number - 1], number not in unsettled)
+                    lines += [indent + line for line in plan]
+                for needed in enough:
+                    for bet in needed.bets:
+                        lines += [indent + line for line in _bet(at, clock, needed.unknown, bet)]
+        if _bets_of(report):
             lines += [
                 "",
                 "The report looks for one kind of BET: a place for a PERSON, from an OFFER that"
@@ -1939,10 +1930,10 @@ def _lines_of_the_answer(
         if "another transfer" in kinds:
             moved = {unknown.about for unknown in asked if unknown.what == "another transfer"}
             names = [_names(file.objects)[each.id] for each in file.objects if each.id in moved]
-            this = "That is" if len(cases) == 1 else "These cases are"
-            if len(unsettled) < len(cases) and listed is not None:
+            this = "That is" if count == 1 else "These cases are"
+            if len(unsettled) < count and listed is not None:
                 this = "Each case that asks for another transfer is"
-            elif len(unsettled) < len(cases):
+            elif len(unsettled) < count:
                 one = len(unsettled) == 1
                 which = _listed([str(number) for number in unsettled])
                 this = f"Case {which} is" if one else f"Cases {which} are"
@@ -2104,7 +2095,7 @@ def _holders_as_json(file: File, want: Want) -> list[dict[str, object]]:
     ]
 
 
-def _listed_in_words(listed: _Listed, works: str) -> list[str]:
+def _listed_in_words(listed: _Listed, works: str, total: int) -> list[str]:
     """The cases in which a trip works, as all of some conditions plus one entry of each list.
 
     That is the same as the list of every case: the trip works where all of the first hold,
@@ -2114,7 +2105,7 @@ def _listed_in_words(listed: _Listed, works: str) -> list[str]:
     found = listed.lists
     count = len(found.lists)
     each = "the list below" if count == 1 else f"each of the {count} lists below"
-    cases = f"The trip {works} in any of {len(found.cases()):,} cases. In each,"
+    cases = f"The trip {works} in any of {total:,} cases. In each,"
     if listed.all_of:
         lines = [f"{cases} all of these hold, and one entry of {each}:"]
         for condition, bets in listed.all_of:
