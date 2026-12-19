@@ -1462,9 +1462,17 @@ def weighed_as_text(file: File, weighed: Weighed) -> str:
             " agloe check says why.\n"
         )
     persons, options = to_show(file.persons, "and"), to_show(file.options, "and")
-    lines = [
-        f"The best SCORE of a plan that works, under the middle weights: {points(weighed.best)}."
-    ]
+    warning = _schedule_warning(file)
+    if warning:
+        lines = [
+            f"The best SCORE under the middle weights is {points(weighed.best)}."
+            f" Each SCORE covers only the schedules considered. {warning}"
+        ]
+    else:
+        lines = [
+            "The best SCORE of a plan that works, under the middle weights:"
+            f" {points(weighed.best)}."
+        ]
     if weighed.pins:
         variants = to_show(file.variants)
         lines += [
@@ -1558,4 +1566,11 @@ def weighed_as_json(file: File, weighed: Weighed) -> dict[str, object]:
                 "best": score(each.best),
             }
         )
-    return {"best": score(weighed.best), "pins": pins, "unavailable": unavailable}
+    result: dict[str, object] = {
+        "best": score(weighed.best),
+        "pins": pins,
+        "unavailable": unavailable,
+    }
+    if weighed.best is not None and _schedule_warning(file):
+        result["schedule_search"] = "sampled"
+    return result

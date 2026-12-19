@@ -162,6 +162,20 @@ def test_a_check_or_a_ranking_asks_about_the_variants_it_is_given(
     }
 
 
+def test_weigh_qualifies_scores_when_the_plan_sets_a_start(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    path = EXAMPLES / "a-table-for-two" / "they-pull-apart.json"
+    result = call("weigh", {"path": str(path), "options": ["steak"]})
+    assert not result.is_error
+    assert main(["weigh", "--json", str(path), "--option", "steak"]) == 0
+    shown = json.loads(capsys.readouterr().out)
+    assert result.structured_content == shown
+    assert shown["schedule_search"] == "sampled"
+    assert main(["weigh", str(path), "--option", "steak"]) == 0
+    assert "Other start times may score higher." in capsys.readouterr().out
+
+
 def test_the_weighing_is_what_the_command_prints(capsys: pytest.CaptureFixture[str]) -> None:
     """The OPTIONs and the VARIANTs to weigh come as the command's --option and --variant."""
     path = EXAMPLES / "an-evening-out" / "blues-first.json"

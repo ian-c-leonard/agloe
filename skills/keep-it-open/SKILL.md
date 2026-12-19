@@ -73,6 +73,8 @@ Repeat while the traveler wants to plan or a decision needs attention.
 
 ## Weighing a LOCK
 
+When `schedule_search` says the schedules were sampled, each `best` covers only the schedules considered. A commitment can change which lengths the ranking tries. If the SCORE rises, check whether the travelers could keep that timing with the choice still open. Use `rules_out` to tell who can no longer take part.
+
 `agloe weigh FILE --json --option ID` works out two measures for one OPTION, with a search for each, so ask for it when a LOCK is near rather than every time:
 
 - **What it rules out.** For each PERSON who could take part in the OPTION, supposing they do: whom no plan that works then has in which OPTION, and the best SCORE left. To weigh a LOCK for several people at once, give it as `--variant` with one PIN for all of them.

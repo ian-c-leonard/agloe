@@ -153,6 +153,8 @@ async def optimize(
     description=(
         "Weigh the open choices of a TRIP that has a plan that works: two measures that an "
         "agent can plan by, each worked out with a search, so ask for them when they help. "
+        "When `schedule_search` is `sampled`, each `best` covers only the schedules considered. "
+        "Other times or durations may score higher. The search for `rules_out` is separate. "
         "Give the FILE in `file`, as a JSON object or as its text, or the path of a FILE on "
         "this machine in `path`, not both. Returns what `agloe weigh --json` prints: `best`, "
         "the best SCORE of a plan that works, as a fraction, or null where no plan works and "

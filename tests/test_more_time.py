@@ -366,6 +366,18 @@ def test_a_shorter_visit_can_beat_every_length_considered() -> None:
     assert "schedules considered" in heading and "Other durations may score higher." in heading
     assert optimizer_report.as_json(file, found)["schedule_search"] == "sampled"
 
+    weighed = compiler.weigh(file, ["soak"])
+    assert weighed == optimizer.weigh(file, ["soak"])
+    assert weighed.best == found.best
+    assert optimizer_report.weighed_as_json(file, weighed)["schedule_search"] == "sampled"
+    text = optimizer_report.weighed_as_text(file, weighed)
+    assert "schedules considered" in text.splitlines()[0]
+    assert "Other durations may score higher." in text
+    exact = compiler.weigh(fixed, ["soak"])
+    assert exact.best == better.best
+    assert "schedule_search" not in optimizer_report.weighed_as_json(fixed, exact)
+    assert "schedules considered" not in optimizer_report.weighed_as_text(fixed, exact)
+
 
 def test_a_range_the_travelers_cannot_choose_is_not_a_sample() -> None:
     file = at_the_onsen(LONG_SOAK, length=lasts_between("soak", "PT1H", "PT4H"))

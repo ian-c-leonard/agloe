@@ -588,6 +588,8 @@ The OPTIMIZER's report says whether the plan shown first is first for sure, and 
 
 A PERSON can take part in an OPTION where some plan that works has them in it. Every plan that works counts here, also one that holds something needless: this is about what can still happen, not about what is best. The best SCORE is the highest total under the middle weights of a plan that works and holds nothing needless, to the millionth, as [What any plan that works could gain](#what-any-plan-that-works-could-gain) says.
 
+Where a preference can set a start or a length, the best SCORE in each comparison covers the schedules considered. The report says so and includes `schedule_search` with the value `sampled` in JSON. The plans compared can try different lengths of the same visit. The search for who can still take part does not depend on those samples.
+
 **What a PIN rules out.** Suppose a VARIANT, as [VARIANTs](#variants) says. It rules out each PERSON in each OPTION where the PERSON can take part in the OPTION in the TRIP and cannot in the VARIANT. Beside that comes the best SCORE of the VARIANT, to set against the TRIP's. Where no plan of the VARIANT works, it rules out every PERSON in every OPTION that they can take part in, and it has no best SCORE.
 
 `agloe weigh` supposes, for each OPTION and each PERSON who can take part in it and whom no LOCK names for it, a VARIANT with one PIN: the PERSON takes part in the OPTION. They come in the FILE's order of OPTIONs, and then of PERSONs. Each VARIANT that an agent asks about with `--variant`, such as one that pins an OPTION for several PERSONs at once, comes after them, in the order asked.
