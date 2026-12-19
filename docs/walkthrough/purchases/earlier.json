@@ -1,0 +1,28 @@
+{
+  "facts": [
+    {
+      "id": "seller-correction",
+      "at": "2027-05-10T09:00:00-05:00[America/Chicago]",
+      "replaces": [
+        "skydeck-tickets"
+      ],
+      "source": {
+        "text": "Skydeck ticket office. Same price. Sales end at noon on Thursday.",
+        "evidence": "confirmed"
+      },
+      "offer": {
+        "options": [
+          "skydeck"
+        ],
+        "places": 2,
+        "prices": [
+          {
+            "amount": "32.00",
+            "currency": "USD"
+          }
+        ],
+        "expires": "2027-05-13T12:00:00-05:00[America/Chicago]"
+      }
+    }
+  ]
+}

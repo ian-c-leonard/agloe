@@ -102,6 +102,7 @@ from agloe.file import (
     TripEnd,
     TripStart,
     Untimed,
+    Unwritable,
     Want,
     Window,
     WithObject,
@@ -3908,16 +3909,24 @@ class _Warnings:
     early: set[int]
 
 
-def _marks(file: File, clock: Clock, report: Report) -> _Warnings:
-    """Plan warnings, then marks at each step with rights before timing."""
-    lines = _lines(report.itinerary)
-    timing = _timing_marks(file, report, lines)
-    if not report.rights:
-        return timing
-    line_of_option: dict[str | None, int] = {
-        step.option: number for number, (step, _) in enumerate(lines) if step.option is not None
-    }
-    marks: dict[int, list[str]] = {}
+def _moving_sale(clock: Clock, offer: Offer, starts: Mapping[str, int]) -> str:
+    """Only an OPTION actually present in this plan can give a moving sale time."""
+    parts: list[str] = []
+    for verb, moves in (("start", offer.opens_moves), ("end", offer.expires_moves)):
+        if moves is not None and moves[0] in starts:
+            try:
+                when = clock.moment(starts[moves[0]] + moves[1])
+            except Unwritable:
+                # The duration can reach beyond the years the clock can print.
+                continue
+            parts.append(f"{verb} at {when}")
+    return ". For this plan sales " + " and ".join(parts) if parts else ""
+
+
+def _purchase_marks(file: File, clock: Clock, report: Report) -> list[tuple[str, str]]:
+    """The purchase marks next to the steps, with the OPTION each belongs to."""
+    result: list[tuple[str, str]] = []
+    starts = {s.option: s.start for s in report.itinerary if s.option is not None}
     # One list of PERSONs and OBJECTs: no two of them show the same name.
     shown = _names([*file.persons, *file.objects], "and")
     expiries = {each.id: each.expires for each in file.dated_offers()}
@@ -3932,6 +3941,7 @@ def _marks(file: File, clock: Clock, report: Report) -> _Warnings:
         expires, opens = expiries.get(offer or ""), later.get(offer or "")
         by_when = "" if opens is None else f", on sale from {clock.moment(opens)}"
         by_when += "" if expires is None else f", before {clock.moment(expires)}"
+        sale = _moving_sale(clock, offers[offer], starts)
         buyers = [cover.person for cover in covers if cover.person is not None]
         covered = [cover.object for cover in covers if cover.object is not None]
         one = len(covers) == 1
@@ -3966,9 +3976,119 @@ def _marks(file: File, clock: Clock, report: Report) -> _Warnings:
             who = _people(file, tuple(buyers))
             mark = f"{who} still {'has' if one else 'have'} to buy a right to {what}{if_needed}"
         sharing = f": {_sharing_in_words(file, shares)}" if shares else ""
-        marks.setdefault(line_of_option[option], []).append(
-            f"{mark}, from {offer}{by_when}{sharing}."
-        )
+        result.append((option, f"{mark}, from {offer}{by_when}{sharing}{sale}."))
+    return result
+
+
+def purchases_in_preview(before: File, old: Report, after: File, new: Report) -> list[str]:
+    """Keep changed purchases and those in each requested alternative.
+
+    Print identical rows once across questions. Always label the clocks here.
+    A planner may read the comparison without either full report.
+    """
+
+    def purchases(file: File, found: Report) -> list[str]:
+        if not any(cover.to_buy for cover in found.rights):
+            return []
+        trip = file.taking(dict(found.firsts))
+        clock = Clock(trip.zone, offsets=False, labels=True)
+        names = _names((*trip.options, *trip.ways))
+        zones = step_zones(trip, found.itinerary)
+        starts = {
+            step.option: clock.on(zone).moment(step.start)
+            for step, (zone, _) in zip(found.itinerary, zones, strict=True)
+            if step.option is not None
+        }
+        return [
+            f"{names[option]} at {starts[option]} — {line}"
+            for option, line in _purchase_marks(trip, clock, found)
+        ]
+
+    def expired(file: File, plan: Report) -> list[str]:
+        """An old purchase can disappear precisely because its deadline moved."""
+        used = {
+            cover.by: cover.option
+            for cover in plan.rights
+            if cover.to_buy and cover.again is None and cover.by in file.expired
+        }
+        if not used:
+            return []
+        clock = Clock(file.zone, offsets=False, labels=True)
+        names = _names((*file.options, *file.ways))
+        lines: list[str] = []
+        for offer in file.dated_offers():
+            if offer.id not in used or offer.expires is None:
+                continue
+            option = used[offer.id]
+            visit = names[option]
+            start = file.start(option)
+            if start is not None and start.at is not None:
+                when = clock.on(file.zones_of(option)[0]).moment(start.at)
+                visit += f" at {when} (FACT {start.id})"
+            lines.append(f"{visit} — {offer.id} expired at {clock.moment(offer.expires)}.")
+        return lines
+
+    rows: dict[str, list[str]] = {}
+    fewer = False
+
+    def compare(scope: str, left: File, a: Report, right: File, b: Report) -> None:
+        nonlocal fewer
+        was, now = purchases(left, a), purchases(right, b)
+        fewer |= len(now) < len(was)
+        previous, current = set(was), set(now)
+        for line in was:
+            if line not in current:
+                rows.setdefault(f"Before — {line}", []).append(scope)
+        for line in expired(right, a):
+            rows.setdefault(f"After — {line}", []).append(scope)
+        for line in now:
+            if line not in previous:
+                rows.setdefault(f"After — {line}", []).append(scope)
+            elif scope != "TRIP":
+                rows.setdefault(f"Before and after — {line}", []).append(scope)
+
+    compare("TRIP", before, old, after, new)
+    for v, a, b in zip(before.variants, old.variants, new.variants, strict=True):
+        compare(f"VARIANT {v.id}", before.supposing(v), a.report, after.supposing(v), b.report)
+    grouped: dict[tuple[str, ...], list[str]] = {}
+    for line, labels in rows.items():
+        grouped.setdefault(tuple(labels), []).append(f"  {line}")
+    if not grouped and not any(cover.to_buy for cover in old.rights):
+        return []
+
+    def reading(file: File) -> str:
+        now = file.now()
+        if now is None:
+            return "unknown"
+        when = Clock(file.zone, offsets=False, labels=True).moment(now.at)
+        evidence = next((f.evidence for f in file.found if f.fact == now.id), None)
+        source = f"{now.id}, {evidence}" if evidence else now.id
+        return f"{when} (FACT {source})"
+
+    left, right = reading(before), reading(after)
+    if left == right:
+        out = [f"Time used for sales on both sides — {left}"]
+    else:
+        out = [f"Time used for sales before — {left}", f"Time used for sales after — {right}"]
+    for questions, lines in grouped.items():
+        out += [f"Purchases in the plans shown for {_listed(questions)}", *lines]
+    if fewer:
+        out.append("A missing line alone gives no evidence of a payment or refund.")
+    return out
+
+
+def _marks(file: File, clock: Clock, report: Report) -> _Warnings:
+    """Plan warnings, then marks at each step with rights before timing."""
+    lines = _lines(report.itinerary)
+    timing = _timing_marks(file, report, lines)
+    if not report.rights:
+        return timing
+    line_of_option: dict[str | None, int] = {
+        step.option: number for number, (step, _) in enumerate(lines) if step.option is not None
+    }
+    marks: dict[int, list[str]] = {}
+    for option, mark in _purchase_marks(file, clock, report):
+        marks.setdefault(line_of_option[option], []).append(mark)
     # At a later step, PERSONs have the places of an OFFER for several OPTIONs already.
     held: dict[tuple[str, str, str], list[Cover]] = {}
     for cover in report.rights:

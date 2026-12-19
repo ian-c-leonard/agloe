@@ -117,6 +117,20 @@ def _changed_choices(old: Report, new: Report) -> list[dict[str, str]]:
     return changed
 
 
+def _superseded(after: File, displaced: Sequence[str]) -> list[str]:
+    """Keep the direction of a correction clear even when a plan disappears."""
+    changed = set(displaced)
+    lines: list[str] = []
+    for row in after.outranked:
+        if row.fact.id not in changed:
+            continue
+        if row.replaced_by:
+            lines.extend(f"FACT {new} replaces {row.fact.id}." for new in row.replaced_by)
+        else:
+            lines.append(f"FACT {row.by} outranks {row.fact.id}.")
+    return lines
+
+
 def review(
     path: Path, change: Path, expect: str | None, as_json: bool, variants: Sequence[str] = ()
 ) -> str:
@@ -170,7 +184,8 @@ def review(
             *(report.changed_choice_in_words(before, after, **row) for row in choices),
             *_summary("TRIP before" if variants else "Before", before, old),
             *_summary("TRIP after" if variants else "After", after, new),
-            *(["FACTs set aside — " + ", ".join(displaced)] if displaced else []),
+            *report.purchases_in_preview(before, old, after, new),
+            *_superseded(after, displaced),
             "",
             "Records to append" if expect is None else "Records added",
             json.dumps(proposal, ensure_ascii=False, indent=2),
