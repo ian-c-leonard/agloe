@@ -183,6 +183,30 @@
             <p class="small"><a href="https://github.com/ian-c-leonard/agloe/blob/main/spec/vocabulary.md#score">How the vocabulary defines SCORE</a></p>
           </figure>
         </li>
+        <li class="why" id="mornings">
+          <div class="stack">
+            <h3>What else does Tuesday decide?</h3>
+            <p>Kai has three mornings at a mill. The paper class meets on Tuesday or Wednesday. Typesetting runs on Wednesday or Thursday. Each takes the whole morning.</p>
+            <p>There are three ways to do both. Each leaves a different morning free. Now the mill offers a tour on Tuesday.</p>
+            <p>Take the tour and paper has to move to Wednesday. That leaves Thursday for type. Both classes still fit, and Kai’s best SCORE stays at 100. All three mornings are spoken for.</p>
+            <p>Only the classes count toward this SCORE. Kai still has a choice to make. Is the tour worth giving up a free morning?</p>
+            <p class="small"><a href="https://github.com/ian-c-leonard/agloe/tree/main/docs/walkthrough/dates">Check every pair of class dates</a></p>
+          </div>
+          <figure class="mill-week" data-file="docs/walkthrough/dates/trip.json">
+            <figcaption>Larch Mill · May 2028 · 10 am to 1 pm</figcaption>
+            <label><input type="checkbox" id="take-tour"> Take the Tuesday tour</label>
+            <table>
+              <caption>Each row is a different way to fit both classes.</caption>
+              <thead><tr><th scope="col">Tue 9</th><th scope="col">Wed 10</th><th scope="col">Thu 11</th></tr></thead>
+              <tbody>
+                <tr class="lost"><td class="paper">Paper<b>Clash</b></td><td class="type">Type</td><td>Free</td></tr>
+                <tr class="lost"><td class="paper">Paper<b>Clash</b></td><td>Free</td><td class="type">Type</td></tr>
+                <tr class="fits"><td class="open"><span>Free</span><b>Tour</b></td><td class="paper">Paper</td><td class="type">Type</td></tr>
+              </tbody>
+            </table>
+            <p aria-live="polite"><span>3 ways to fit both classes</span><b>1 way to fit both classes</b></p>
+          </figure>
+        </li>
       </ol>
     </div>
   </section>
