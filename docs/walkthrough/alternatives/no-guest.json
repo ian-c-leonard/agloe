@@ -1,0 +1,11 @@
+{
+  "facts": [
+    {
+      "id": "dinner-only",
+      "option": "dinner-pizzeria",
+      "satisfies": {"want": "blues", "degree": 0},
+      "at": "2027-05-11T10:00:00-05:00[America/Chicago]",
+      "source": {"text": "The pizzeria confirms there will be no music with dinner. The kitchen hours stand.", "evidence": "confirmed"}
+    }
+  ]
+}

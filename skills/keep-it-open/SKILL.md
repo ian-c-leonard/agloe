@@ -90,6 +90,10 @@ Both measures need a plan that works in the worst case. Even if the TRIP is UNDE
 
 Use `agloe optimize FILE --variant VARIANT` to compare plans where they exist. Give a SCORE only where the OPTIMIZER supplies one. When it samples schedules, explain that another time could do better. The VARIANT belongs to the question and is never written in the FILE.
 
+Give a visit a name that will still make sense if the offer changes. “Sunday bookbinding” can survive a change from working with the binder to watching a demonstration. Record what it delivers in a FACT. Read the names in the ITINERARY and the saved questions again after a correction. Call out any promise they no longer keep.
+
+Check what else in the TRIP would meet the same WANT. In the JSON ranking, read `changed_matches` for each VARIANT with the times and people in its report. Two plans can deliver the same experience in different ways. Keep the reason an alternative lost and what would bring it back. [Try a guest set at dinner](../../docs/walkthrough/alternatives/music.md).
+
 ## Talking with the traveler
 
 - A LOCK is the traveler's DECISION. Ask before writing one, and say what it rules out, what undoing it costs and what the travelers gain or risk by waiting.

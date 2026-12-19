@@ -1,0 +1,11 @@
+{
+  "facts": [
+    {
+      "id": "guest-set",
+      "option": "dinner-pizzeria",
+      "satisfies": {"want": "blues", "degree": 9},
+      "at": "2027-05-10T14:00:00-05:00[America/Chicago]",
+      "source": {"text": "The pizzeria confirms a guest set during dinner. Sam rates it as highly as the show at the bar.", "evidence": "confirmed"}
+    }
+  ]
+}
