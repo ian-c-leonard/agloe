@@ -301,6 +301,15 @@ def test_a_shared_room_can_be_paid_for_by_one_guest() -> None:
     assert checked(hotel("200.01 USD")).answer is Answer.INFEASIBLE
 
 
+def test_the_hotel_quotes_the_same_price_for_both_rooms() -> None:
+    story = EXAMPLES / "rooms-to-share" / "how-much-for-both-rooms.json"
+    doc = json.loads(story.read_bytes())
+    (offer,) = [fact["offer"] for fact in doc["facts"] if fact["id"] == "rooms"]
+    for price, answer in [("225.00", Answer.FEASIBLE), ("225.01", Answer.INFEASIBLE)]:
+        offer["prices"] = [{"amount": price, "currency": "USD"}]
+        assert checked(load(doc)).answer is answer
+
+
 def test_repeat_numbers_in_different_offers_are_different_purchases() -> None:
     file = night(
         rooms(1, 2, id="twin"),
