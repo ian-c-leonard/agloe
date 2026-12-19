@@ -1,0 +1,11 @@
+{
+  "facts": [
+    {
+      "id": "early",
+      "booking": {"options": ["night"], "covers": ["jo"], "paid": [{"amount": "90.00", "currency": "USD", "budget": "fund", "by": "jo"}]},
+      "at": "2027-05-12T09:00:00-05:00[America/Chicago]",
+      "source": {"text": "Suppose Jo paid the course office for one single before noon.", "evidence": "assumed"}
+    },
+    {"id": "announcement", "replaces": ["today"], "now": "2027-05-12T13:00:00-05:00[America/Chicago]", "at": "2027-05-12T09:00:00-05:00[America/Chicago]", "source": {"text": "Suppose it is 1 pm and reception still has its room.", "evidence": "assumed"}}
+  ]
+}

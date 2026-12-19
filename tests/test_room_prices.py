@@ -59,3 +59,55 @@ def test_a_single_quote_cannot_accommodate_a_third_guest() -> None:
                 assert purchase["price"]["amount"] == price
             else:
                 assert result["answer"] == "INFEASIBLE"
+
+
+def test_both_wait_or_one_pays_before_the_announcement(tmp_path: Path) -> None:
+    original = (ROOM / "singles.json").read_bytes()
+    trip = tmp_path / "trip.json"
+    trip.write_bytes(original)
+    for name in ("wait", "one-paid"):
+        proposal = ROOM / f"{name}.json"
+        result = json.loads(review(trip, proposal, None, True))
+        assert not result["written"] and trip.read_bytes() == original
+        assert result["before"]["caps"][0]["to_buy"] == "180.00"
+        after = result["after"]
+        doc = json.loads(original)
+        doc["facts"].extend(json.loads(proposal.read_bytes())["facts"])
+        file = load(doc)
+        assert after == report.as_json(file, answers.check(file))
+        assert after["now"]["fact"] == "announcement"
+
+        if name == "wait":
+            assert after["answer"] == "UNDETERMINED"
+            assert [case[0]["person"] for case in after["missing"]] == ["jo", "lee"]
+            for case, plan in zip(after["missing"], after["plans"], strict=True):
+                (needed,) = case
+                (place,) = plan["buys"]
+                assert needed["what"] == "another right"
+                assert {needed["person"], place["person"]} == {"jo", "lee"}
+                assert place["offer"] == "desk"
+                assert plan["caps"][0]["left"] == "90.00"
+        else:
+            assert after["answer"] == "FEASIBLE"
+            assert "early" in after["verify"]
+            (buy,) = after["to_buy"]
+            assert buy["persons"] == ["lee"] and buy["offer"] == "desk"
+            (cap,) = after["caps"]
+            assert (cap["paid"], cap["to_buy"], cap["left"]) == ("90.00", "110.00", "0.00")
+
+
+def test_two_places_still_have_to_fit_the_budget() -> None:
+    doc = json.loads((ROOM / "singles.json").read_bytes())
+    doc["facts"].extend(json.loads((ROOM / "wait.json").read_bytes())["facts"])
+    desk = next(fact for fact in doc["facts"] if fact["id"] == "desk")
+    desk["offer"]["places"] = 2
+    for amount, expected in (
+        ("200.00", "UNDETERMINED"),
+        ("219.99", "UNDETERMINED"),
+        ("220.00", "FEASIBLE"),
+    ):
+        doc["decisions"][1]["spend_at_most"]["amount"] = amount
+        file = load(doc)
+        result = report.as_json(file, compiler.check(file))
+        assert result == report.as_json(file, answers.check(file))
+        assert result["answer"] == expected
