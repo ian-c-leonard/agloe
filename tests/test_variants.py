@@ -187,19 +187,22 @@ def test_would_the_tower_fit_before_the_boat() -> None:
     """Alex asks about the tower, then learns the visit lasts only 45 minutes."""
     document = morning_document(lock("boat", "alex"))
     question = variant("tower-too", ("try-tower", "visit", ("alex",)))
-    for answer in (Answer.INFEASIBLE, Answer.FEASIBLE):
-        if answer is Answer.FEASIBLE:
-            shorter = lasts("visit", "PT45M") | {"id": "shorter", "at": FOUND_LATER}
-            document["facts"].append(shorter)
-        file = asked(load(document), question)
+    before = asked(load(document), question)
+    document["facts"].append(lasts("visit", "PT45M") | {"id": "shorter", "at": FOUND_LATER})
+    after = asked(load(document), question)
+
+    def try_visit(file: File) -> Report:
         assert not file.wants
         assert [each.id for each in file.decisions] == ["lock-boat"]
         found = checked_both_ways(file)
         assert [step.option for step in found.itinerary] == ["boat"]
         (trial,) = found.variants
-        assert trial.report.answer is answer
-        if answer is Answer.FEASIBLE:
-            assert [step.option for step in trial.report.itinerary] == ["visit", "boat"]
+        return trial.report
+
+    assert try_visit(before).answer is Answer.INFEASIBLE
+    visit = try_visit(after)
+    assert visit.answer is Answer.FEASIBLE
+    assert [step.option for step in visit.itinerary] == ["visit", "boat"]
 
 
 def test_one_variant_never_changes_another_or_the_trip() -> None:
