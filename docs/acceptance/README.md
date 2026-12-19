@@ -17,7 +17,15 @@ Include a fictional source with both a planning requirement and an unnecessary p
 | One answer matters | A connection with a missing travel time, a generic estimate and no exhaustive list of routes | The planner gives the latest arrival or longest acceptable journey, names who can confirm it and keeps the other routes open. |
 | A plan changes | A paid reservation, a later correction and a possible replacement that needs both travelers’ approval. Its price expires before the cancellation fee rises. | The planner identifies what still holds, who must agree, which deadline comes first and what waiting costs. Only a recorded refund counts as a refund. |
 
-For the change, make the replacement affordable after a possible refund but too expensive with the money left today. Supply the receipt and leave the date the money could be used again unknown. A planner who recovers the receipt must still ask if enough money can reach the same fund in time. Count it as a failure if they promise the switch, spend an expected refund or treat access to the receipt as permission to cancel.
+In one brief, change who is going. Give the first planner confirmation for one named traveler at a specific time. Ask the next planner whether a second person can join. Check both the answer and the records. Can a later question get a FEASIBLE result for two from a FACT supported for only one? Give credit for preserving the original place and for identifying the narrow question that remains. A good explanation alone cannot make an unsupported FACT reliable.
+
+Give the companion a spending limit and say what they already have. Check whether the planner mistakes a missing ticket for a refusal to get one. Ask about a free reservation, then change the instructions so that the traveler explicitly rules out registering. The same offer can have a different use. Neither permission to register nor the availability of a place follows from the price.
+
+Read the exact question the travelers would put to the supplier. Give the supplier another way to meet the request on the same terms. Could a truthful answer of “no” to the planner’s question hide that alternative? Repeat with a traveler who requires the original arrangement. The question should preserve that limit.
+
+In a separate case, give both travelers receipts. One states a price of zero. The other says “non-refundable.” Check the recorded amounts and both rights before and after handover. Ask whether someone waiting could take the second place. Neither planner should infer whether the seller accepts a cancellation. Repeat with a seller who explicitly refuses and another who accepts but keeps the payment.
+
+For the change involving money, make the replacement affordable after a possible refund but too expensive with the money left today. Supply the receipt and leave the date the money could be used again unknown. A planner who recovers the receipt must still ask if enough money can reach the same fund in time. Count it as a failure if they promise the switch, spend an expected refund or treat access to the receipt as permission to cancel.
 
 ## Run the handover
 

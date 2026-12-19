@@ -17,6 +17,20 @@ At handover, pass on the evidence, open questions and whose approval is outstand
 
 [Check a cheaper room for two](../../docs/walkthrough/room/README.md).
 
+## When someone joins
+
+Read the names, number of places, time and terms the provider actually checked. Compare them with the PERSONs in the proposed ITINERARY. A PIN changes who must take part. It cannot extend the provider’s reply. Words in a source do not restrict a FACT to those people.
+
+Keep what the original traveler can still do. If the reply covers only that traveler, ask about the extra place and any change in cost or timing. Test a wider assumption in a separate preview. Hand over both the assumption and the question even if that preview says FEASIBLE.
+
+If someone has no ticket and can only join for free, ask whether they can get a free place, how and by when. Require entry without registering only if they said so. Check the time the report used before relying on a deadline.
+
+For a confirmed free registration, write a BOOKING covering the people named. Give a payment of zero in the stated currency. Leaving out `paid` means the price is unknown.
+
+Keep “non-refundable” in the source. If that is all the seller said, ask whether they will release the place and keep the payment or refuse cancellation. Leave out an undated term. If the words apply from a stated time, give only `from` for that term.
+
+[Check who can attend the studio session](../../docs/walkthrough/studio/README.md).
+
 ## Check the proposal
 
 When a departure moves, check what set the arrival time. “Be there 45 minutes before departure” moves with the flight. “The desk closes at 4:15 pm” may stay fixed. Keep the source wording with the plan. If all you have is the time copied from an ITINERARY, verify the rule before promising the traveler extra time.

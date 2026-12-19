@@ -1,0 +1,35 @@
+{
+  "facts": [
+    {
+      "id": "checked",
+      "now": "2027-05-13T14:00:00-05:00[America/Chicago]",
+      "at": "2027-05-13T14:00:00-05:00[America/Chicago]",
+      "source": {"text": "Sam checks the studio reply on Thursday afternoon.", "evidence": "confirmed"}
+    },
+    {
+      "id": "registration",
+      "option": "session",
+      "needs_right": true,
+      "at": "2027-05-13T14:00:00-05:00[America/Chicago]",
+      "source": {"text": "Studio reply for Saturday at ten. Everyone must register.", "evidence": "confirmed"}
+    },
+    {
+      "id": "sam-registered",
+      "booking": {"options": ["session"], "covers": ["sam"], "paid": [{"amount": "0", "currency": "USD", "outside_budgets": true}]},
+      "at": "2027-05-13T14:00:00-05:00[America/Chicago]",
+      "source": {"text": "Studio receipt. Sam is on the list for Saturday at ten, USD 0. Sam can walk straight in.", "evidence": "confirmed"}
+    },
+    {
+      "id": "last-place",
+      "offer": {
+        "options": ["session"],
+        "places": 1,
+        "holds": 1,
+        "prices": [{"amount": "0", "currency": "USD"}],
+        "expires": "2027-05-14T12:00:00-05:00[America/Chicago]"
+      },
+      "at": "2027-05-13T14:00:00-05:00[America/Chicago]",
+      "source": {"text": "Studio desk. One more person can register for Saturday at ten for USD 0 before noon Friday. No hold.", "evidence": "confirmed"}
+    }
+  ]
+}
