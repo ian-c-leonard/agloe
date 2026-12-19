@@ -281,9 +281,12 @@ def test_the_answer_to_the_question_goes_into_the_file_and_settles_it(
         assert [step["option"] for step in shape["report"]["itinerary"]] == first
         assert main(["optimize", str(written(tmp_path, answered))]) == 0
         said = capsys.readouterr().out
+        # Sam settled which plan to prefer. Nobody said whether the pizzeria plays blues.
+        question_left = shape["first"]["unknowns"][0]
+        assert (question_left["option"], question_left["want"]) == ("pizzeria", "blues")
         assert said.startswith(
-            "Of the plans that work, this one comes first for sure: no set of weights that"
-            " agrees with every PERSON's ranking and choices gives another a higher total.\n"
+            "Of the plans that work, this plan ranks first for every set of weights that"
+            " agrees with the travelers' choices. An open question could raise the best SCORE.\n"
         )
 
 
