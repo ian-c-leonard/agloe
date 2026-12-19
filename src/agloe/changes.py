@@ -128,8 +128,8 @@ def review(
         lines = [
             f"{old.answer.value} → {new.answer.value}. {status}",
             *report.changed_dates_in_words(before, after),
-            "",
             *report.fees_in_preview(before, after),
+            "",
             *(
                 f"VARIANT {v.id} — {v.name}: {_answer(left.report)} → {_answer(right.report)}"
                 for v, left, right in zip(before.variants, old.variants, new.variants, strict=True)

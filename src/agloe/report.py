@@ -2997,6 +2997,16 @@ def _current_costs(file: File, kind: str) -> dict[str, _Charge]:
     return rows
 
 
+def _clock_in_preview(file: File) -> str:
+    now = file.now()
+    if now is None:
+        return "time unknown"
+    when = Clock(file.zone, offsets=False, labels=True).moment(now.at)
+    evidence = next((f.evidence for f in file.found if f.fact == now.id), None)
+    source = f"{now.id}, {evidence}" if evidence else now.id
+    return f"{when} (FACT {source})"
+
+
 def fees_in_preview(before: File, after: File) -> list[str]:
     """Compare the same BOOKING, even where the plan leaves it out or no plan works."""
     original = {f.id for f in before.facts if isinstance(f, Booking)}
@@ -3025,22 +3035,13 @@ def fees_in_preview(before: File, after: File) -> list[str]:
     if not lines:
         return []
 
-    def reading(file: File) -> str:
-        now = file.now()
-        if now is None:
-            return "time unknown"
-        when = Clock(file.zone, offsets=False, labels=True).moment(now.at)
-        evidence = next((f.evidence for f in file.found if f.fact == now.id), None)
-        source = f"{now.id}, {evidence}" if evidence else now.id
-        return f"{when} (FACT {source})"
-
     return [
+        "",
         "What the seller would charge",
-        f"  Before — {reading(before)}",
-        f"  After — {reading(after)}",
+        f"  Before — {_clock_in_preview(before)}",
+        f"  After — {_clock_in_preview(after)}",
         *lines,
         "Check payments and refunds separately.",
-        "",
     ]
 
 
