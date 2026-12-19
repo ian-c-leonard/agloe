@@ -93,6 +93,11 @@ def _review_changes(
         replacements = {
             d.decision.id: d.by.id for d in after.undone if d.by.replaces and d.by.id in active
         }
+    if facts := groups.get("facts"):
+        levels = {f.fact: f.evidence for f in file.found if f.evidence}
+        for fact in facts:
+            level = f" ({levels[fact]})" if fact in levels else ""
+            lines.append(f"  FACT {fact} — {report.record_in_words(file, fact)}{level}")
     for want in groups.get("wants", []):
         lines.append(f"  WANT {want} — {report.record_in_words(file, want)}")
     for decision in groups.get("decisions", []):
@@ -149,6 +154,8 @@ def review(
     displaced = [each.fact.id for each in after.outranked if each.fact.id not in already]
     aside = _only_in_force_in(before, after)
     back = _only_in_force_in(after, before)
+    if restored := [fact.id for fact in after.facts_read if fact.id in already]:
+        back["facts"] = restored
     if as_json:
         shape = {
             "impact": {
