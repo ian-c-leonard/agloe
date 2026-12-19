@@ -528,6 +528,7 @@ _STEP: _Shape = {
     "start": (dict, _NONE),
     "end": (dict, _NONE),
     "latest": (dict, _NONE),
+    "arrive_by": (dict, _NONE),
     "own": (dict, _NONE),
     "parts": list,
     "windows": list,
@@ -658,8 +659,9 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
         days, until = _days(file, held)
         # Each time gives its offset where the report's do, where these are not at one, and
         # where the clocks show one of them twice: only its offset says which of the two it is.
+        clock = None if report is None else reports.clock_for(file, report)
         offsets = (
-            (report is not None and reports.clock_for(file, report).offsets)
+            (clock is not None and clock.offsets)
             or len({local(moment, file.zone).utcoffset() for moment in times}) > 1
             or any(_comes_twice(file, moment) for moment in times)
         )
@@ -670,7 +672,6 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
         # Where the report shows times on the clocks of more than one zone, each time names
         # its zone, and a time that a record states is on the clocks it writes it on, as in
         # the report. The calendar still lays every step out on the clocks of the TRIP.
-        clock = None if report is None else reports.clock_for(file, report)
         named = clock is not None and clock.labels
 
         def time_of(record: str | None) -> Callable[[int | None], Trip | None]:
@@ -679,6 +680,22 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
                 return time
             own = clock.of(record) if record is not None else clock
             return lambda moment: None if moment is None else _on_clocks(own, moment)
+
+        def arrive_by(step: _Step) -> Trip | None:
+            """The time to be at the starting PLACE for this start in the ITINERARY."""
+            if clock is None or step.zones is None or step.start is None:
+                return None
+            moment = reports.arrive_by(taken, step.option, step.persons, step.start)
+            if moment is None:
+                return None
+            zone = step.zones[0]
+            try:
+                if named or zone != file.zone:
+                    return _on_clocks(clock.on(zone), moment)
+                return _time(file, moment, offsets or _comes_twice(file, moment))
+            except Unwritable:
+                # The cutoff can precede year 1 even when the start is drawable.
+                return None
 
         def own(step: _Step) -> Trip | None:
             """When a step happens on the clocks on which it starts and ends, where the report
@@ -758,6 +775,7 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
                     "start": time(step.start),
                     "end": time(step.end),
                     "latest": time(step.latest),
+                    "arrive_by": arrive_by(step),
                     "own": own(step),
                     "parts": _parts(step, days),
                     "windows": [
@@ -3307,6 +3325,10 @@ def _is_a_step(
         and (start is None or _is_a_time(start))
         and (end is None or (start is not None and _is_a_time(end)))
         and (latest is None or (end is not None and _is_a_time(latest)))
+        and (
+            said["arrive_by"] is None
+            or (planned and option is not None and bool(takers) and _is_a_time(said["arrive_by"]))
+        )
         and _is_own(said["own"], start, end)
         and _are_parts(cast("list[object]", said["parts"]), days, start, end is not None, cut)
     )

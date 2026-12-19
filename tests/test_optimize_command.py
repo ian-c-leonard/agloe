@@ -57,7 +57,10 @@ def test_the_command_ranks_the_plans_of_the_three_travelers(
     # The COMPILER shows the plan with the tavern for Jo, and the OPTIMIZER the one with the
     # club for Sam and Jo. Jo hears blues at 9 and keeps away from heights: 45 and 50.
     assert "Dinner at the tavern, Jo" in report.as_text(file, compiler.check(file))
-    assert "  9:00 pm to 11:00 pm: Blues show at the club, Sam and Jo\n" in plan
+    assert (
+        "  9:00 pm to 11:00 pm: Blues show at the club, Sam and Jo."
+        " Be at the blues club by 8:50 pm.\n"
+    ) in plan
     assert said == (
         "Of the plans that work, this one comes first for sure: no set of weights that agrees"
         " with every PERSON's ranking and choices gives another a higher total.\n"
