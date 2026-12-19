@@ -3828,6 +3828,21 @@ def _lines(itinerary: Itinerary) -> list[tuple[Step, list[int]]]:
     return lines
 
 
+def timing_in_preview(file: File, report: Report, which: str = "") -> list[str]:
+    """One open time limit or the first marked step of the schedule."""
+    if report.answer is not Answer.UNDETERMINED:
+        return first_timing_risk(file, report, which)
+    # Keep alternatives, joint conditions and cases tied to a time of decision intact.
+    if report.before or len(report.missing) != 1 or len(report.missing[0]) != 1:
+        return []
+    (needed,) = report.missing[0]
+    if needed.at_most is None:
+        return []
+    label = f"{which} — " if which else ""
+    bet = " See the BETs in the full report." if needed.bets else ""
+    return [f"  {label}Check whether {_case(file, report.missing[0])}.{bet}"]
+
+
 def _step_name(file: File, step: Step) -> str:
     what = _name(file, step.option or step.way)
     if step.option is None:
