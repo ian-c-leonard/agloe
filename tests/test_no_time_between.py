@@ -264,6 +264,75 @@ def apart(file: File, world: World, one: str, other: str) -> bool:
     return NoTimeBetween(file, world).apart(ids.index(one), ids.index(other))
 
 
+@pytest.mark.parametrize(
+    ("minutes", "listed", "shuttle", "answer"),
+    [
+        (25, True, False, Answer.FEASIBLE),
+        (26, True, False, Answer.INFEASIBLE),
+        (26, False, False, Answer.UNDETERMINED),
+        (26, True, True, Answer.FEASIBLE),
+    ],
+)
+def test_reaching_the_first_appointment(
+    minutes: int, listed: bool, shuttle: bool, answer: Answer
+) -> None:
+    """Sam has 35 minutes to get to the dock. The direct walk takes 40."""
+    options = [stays("visit", "dock")]
+    facts = [
+        starts_from("sam", "hotel"),
+        starts_at("visit", 10),
+        cutoff("visit", "PT10M"),
+        lasts("visit", "PT1H"),
+        takes("walk", "PT40M"),
+        takes("path", "PT10M"),
+        takes("bridge", f"PT{minutes}M"),
+    ]
+    if listed:
+        facts.append(complete(None, None))
+    if shuttle:
+        options.append(moves("shuttle", "park", "dock"))
+        facts.extend(
+            [starts_at("shuttle", 9, 25), cutoff("shuttle", "PT0S"), lasts("shuttle", "PT25M")]
+        )
+    file = trip(
+        ["sam"],
+        ["hotel", "park", "dock"],
+        options,
+        facts,
+        [trip_starts(9, 15), lock("visit", "sam")],
+        ways=[
+            way("walk", "hotel", "dock"),
+            way("path", "hotel", "park"),
+            way("bridge", "park", "dock"),
+        ],
+    )
+    found = answers.check(file)
+    assert found.answer is answer
+    assert compiler.check(file) == found
+    assert NoTimeBetween(file, best_case(file)).late_from_start("sam", "visit") is (
+        answer is Answer.INFEASIBLE
+    )
+
+
+def test_no_trip_to_the_dock_means_no_advance_arrival() -> None:
+    file = trip(
+        ["sam"],
+        ["dock"],
+        [stays("visit", "dock")],
+        [
+            starts_from("sam", "dock"),
+            starts_at("visit", 10),
+            cutoff("visit", "PT10M"),
+            lasts("visit", "PT1H"),
+        ],
+        [trip_starts(10), lock("visit", "sam")],
+    )
+    assert not NoTimeBetween(file, worst_case(file)).late_from_start("sam", "visit")
+    found = answers.check(file)
+    assert found.answer is Answer.FEASIBLE
+    assert compiler.check(file) == found
+
+
 def test_lunch_until_two_and_a_boat_that_boards_at_two_are_apart() -> None:
     file = lunch_and_a_boat()
     assert apart(file, worst_case(file), "lunch", "boat")
