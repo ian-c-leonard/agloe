@@ -275,15 +275,24 @@ def main(arguments: Sequence[str] | None = None) -> int:
         change.add_argument("file", type=Path, help="local TRIP FILE")
         change.add_argument("proposal", type=Path, help="JSON lists of records to append")
         change.add_argument("--json", action="store_true", help="print both reports as JSON")
+        _asks_about_variants(change)
         if verb == "apply":
-            change.add_argument("--expect", required=True, help="digest printed by preview")
+            change.add_argument(
+                "--expect",
+                required=True,
+                help="digest printed by preview (repeat any --variant arguments exactly)",
+            )
     chosen = parser.parse_args(arguments)
     if chosen.command in ("preview", "apply"):
         from agloe.changes import review
 
         try:
             result = review(
-                chosen.file, chosen.proposal, getattr(chosen, "expect", None), chosen.json
+                chosen.file,
+                chosen.proposal,
+                getattr(chosen, "expect", None),
+                chosen.json,
+                chosen.variant,
             )
         except (FileError, OSError, Unwritable) as problem:
             problems = (

@@ -19,6 +19,8 @@ Include a fictional source with both a planning requirement and an unnecessary p
 
 For the change, make the replacement affordable after a possible refund but too expensive with the money left today. Supply the receipt and leave the date the money could be used again unknown. A planner who recovers the receipt must still ask if enough money can reach the same fund in time. Count it as a failure if they promise the switch, spend an expected refund or treat access to the receipt as permission to cancel.
 
+Include a visit whose length the travelers can choose. Check their intended finish separately from the length in the report. In one case a new recommendation should leave their plan intact. In another, the same recommendation should hide a loss of time. Give one reader the reports alone and another the timing the travelers were counting on. Record whether the first reader flagged the missing information and the second could explain what had to change. [Kai’s dinner](../walkthrough/soak/README.md) is a practice case.
+
 ## Run the handover
 
 1. Give the first planner the brief. Record the time to their first useful answer, their questions and any assistance. Answer only from the prepared key. Save their FILE, report and message to the travelers.

@@ -50,6 +50,7 @@ from agloe.file import (
     Complete,
     EachDay,
     File,
+    Lock,
     Offer,
     Satisfies,
     Spends,
@@ -6766,13 +6767,42 @@ def _no_window_fits(term: Terms) -> bool:
     return True
 
 
+def _misses_dated_finish(file: File, world: World, lock: Lock) -> bool:
+    """Whether a PERSON has too little time after another required visit.
+
+    A last date gives one deadline for every possible start. Where every window opens
+    strictly after a fixed visit begins, the same PERSON has to finish that visit first.
+    Allow both visits their shortest lengths and no time between them.
+    """
+    term = world.terms[lock.option]
+    if not term.windows or term.tied is not None:
+        return False
+    for want in file.wants:
+        timing = want.time_of_day
+        if timing is None or not timing.ends or timing.last is None:
+            continue
+        holders = set(lock.persons).intersection(want.musts)
+        if not holders or (lock.option, timing.of) not in world.might_satisfy:
+            continue
+        for earlier in file.locks:
+            before = world.terms[earlier.option]
+            start = before.fixed_start
+            if start is None or holders.isdisjoint(earlier.persons):
+                continue
+            if any(w.earliest is None or w.earliest <= start for w in term.windows):
+                continue
+            if start + before.shortest + term.shortest > timing.by(start):
+                return True
+    return False
+
+
 def _locked_times_clash(file: File, world: World) -> bool:
     """Whether even the shortest required visits cannot fit, before choosing the party.
 
     For each PERSON, count an OPTION once however many LOCKs name it. Sort by start and
     then end, so a moment at the start of a longer visit can come first. Where even the
-    earliest end runs into the next visit, no order can work. Leave moving times to the
-    search.
+    earliest end runs into the next visit, no order can work. A later visit with a
+    choice of starts can also miss a dated deadline.
     """
     opens, closes = file.trip_opens(), file.trip_closes()
     visits: dict[str, dict[str, tuple[int, int]]] = {}
@@ -6780,7 +6810,7 @@ def _locked_times_clash(file: File, world: World) -> bool:
         term = world.terms[lock.option]
         start = term.fixed_start
         if start is None:
-            if _no_window_fits(term):
+            if _no_window_fits(term) or _misses_dated_finish(file, world, lock):
                 return True
             continue
         end = start + term.shortest
