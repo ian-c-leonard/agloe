@@ -5,8 +5,19 @@ from typing import Any
 import pytest
 
 from agloe import compiler, optimizer, optimizer_report, report
-from agloe.file import File
-from tests.stories import cutoff, every, lasts, lock, must, satisfies, starts_at, stays, trip
+from agloe.file import File, read
+from tests.stories import (
+    EXAMPLES,
+    cutoff,
+    every,
+    lasts,
+    lock,
+    must,
+    satisfies,
+    starts_at,
+    stays,
+    trip,
+)
 from tests.test_limits import a_day
 from tests.test_variants import asked, variant
 
@@ -93,6 +104,19 @@ def test_keep_all_ratings_in_order_even_when_the_summary_is_short() -> None:
     heading = optimizer_report.as_text(file, ranked).split("\n\n", 1)[0]
     assert heading.index(ids[0]) < heading.index(ids[1])
     assert "Other ratings to check: 1" in heading
+
+
+@pytest.mark.parametrize(
+    "example", ["a-gallery-hop/two-nobody-knows", "a-cheap-flight/no-rate-yet"]
+)
+def test_an_open_question_can_raise_the_best_score(example: str) -> None:
+    file = read(EXAMPLES / (example + ".json"))
+    ranked = compiler.rank(file)
+    assert ranked and ranked.sure and ranked.unknowns and ranked == optimizer.rank(file)
+    first = optimizer_report.as_text(file, ranked).splitlines()[0]
+    assert "first for sure" not in first
+    assert "An open question could raise the best SCORE." in first
+    assert "verify_ratings" not in optimizer_report.as_json(file, ranked)
 
 
 def test_review_the_same_guess_when_unlocking_either_visit() -> None:
