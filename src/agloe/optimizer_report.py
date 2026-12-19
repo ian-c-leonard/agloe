@@ -93,11 +93,13 @@ def _ratings_to_check(file: File) -> dict[str, str]:
     }
 
 
-def _review(file: File) -> str:
+def _review(file: File, ranked: Ranked) -> str:
     """A VARIANT or a fix can be read on its own, away from the rest of the report."""
     words = ""
     if file.unchecked:
         words += " Check whether this plan meets the requirements left in words."
+    if ranked.sure and ranked.unknowns:
+        words += " An open question could raise the best SCORE."
     ratings = _ratings_to_check(file)
     if ratings:
         words += " Check what the OPTIONs offer, including alternatives."
@@ -138,7 +140,7 @@ def as_text(
         if warning and _has_ranking(repair, variants):
             text = f"Rankings cover the schedules considered. {warning}\n\n{text}"
         return text
-    review = _review(file)
+    review = _review(file, ranked)
     scope = "Of the plans that pass the checks" if file.unchecked else "Of the plans that work"
     if warning:
         scope = "Of the schedules considered"
@@ -476,7 +478,7 @@ def _not_fitting(file: File, name: str, ids: Sequence[str]) -> str:
 
 def _position(file: File, first: Ranked) -> str:
     """The certainty of the ranking and the timing of this plan are separate questions."""
-    review = _review(file)
+    review = _review(file, first)
     if not file.wants:
         words = "works."
     elif not first.sure:
