@@ -299,6 +299,38 @@ def test_one_check_asks_the_solver_once_about_one_model(
     assert [aims for _, aims in solves if not aims] == [False]
 
 
+@pytest.mark.parametrize("exhausted", [0, 3, 4])
+def test_a_difficult_question_can_try_quick_restarts_then_resume(
+    monkeypatch: pytest.MonkeyPatch, exhausted: int
+) -> None:
+    """Use a real solution on the first attempt left after the exhausted ones."""
+    file = trip(
+        ["sam"],
+        ["hall"],
+        [stays("talk", "hall")],
+        [starts_at("talk", 9), lasts("talk", "PT30M")],
+        [lock("talk", "sam"), cap("money", "0 USD")],
+    )
+    tried: list[bool] = []
+    solve = cp_model.CpSolver.solve
+
+    def limited(self: cp_model.CpSolver, model: cp_model.CpModel) -> object:
+        tried.append(
+            self.parameters.search_branching == cp_model.PORTFOLIO_WITH_QUICK_RESTART_SEARCH
+        )
+        if len(tried) <= exhausted:
+            return cp_model.UNKNOWN
+        return solve(self, model)
+
+    def used(self: cp_model.CpSolver) -> int:
+        return self.parameters.max_number_of_conflicts
+
+    monkeypatch.setattr(cp_model.CpSolver, "solve", limited)
+    monkeypatch.setattr(cp_model.CpSolver, "num_conflicts", property(used))
+    assert compiler.can_work(Remaining(file))
+    assert tried == [False, False, False, True, False][: exhausted + 1]
+
+
 def test_an_answer_kept_for_one_model_is_read_with_the_routes_of_each_question() -> None:
     """Sam starts at the depot and must end the TRIP at two PLACEs. A bus goes to one, a ferry
     to the other.

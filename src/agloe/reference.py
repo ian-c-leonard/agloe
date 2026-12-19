@@ -7420,10 +7420,11 @@ class NoTimeBetween:
     Other pairs of PLACEs can still be joined by unlisted WAYs.
 
     So ``apart`` says yes only with a proof. Where it says no, the two OPTIONs can still be
-    apart. A ride on the quickest chain may have left too soon.
+    apart. A ride on the quickest chain may have left too soon. With ``without_ride``,
+    the proof is only about trips that do not use that OPTION to get between the two.
     """
 
-    def __init__(self, file: File, world: World) -> None:
+    def __init__(self, file: File, world: World, *, without_ride: str | None = None) -> None:
         self._file, self._world = file, world
         self._complete = [fact for fact in file.facts if isinstance(fact, Complete)]
         # From each PLACE: where a listed WAY or an OPTION that moves leads, and how long it
@@ -7437,6 +7438,8 @@ class NoTimeBetween:
             if way.both_ways:
                 self._leaving.setdefault(way.destination, []).append((way.origin, shortest, 0))
         for option in file.options:
+            if option.id == without_ride:
+                continue
             terms = world.terms[option.id]
             if option.origin != option.destination and terms.longest is not None:
                 self._leaving.setdefault(option.origin, []).append(
@@ -7529,6 +7532,68 @@ class NoTimeBetween:
                         left.discard(onward)
             self._soonest[here, ruling] = least
         return self._soonest[here, ruling]
+
+
+class NeededRide(NamedTuple):
+    """An OPTION and its required PERSONs by position, with bounds on its departure."""
+
+    option: int
+    persons: tuple[int, ...]
+    earliest: int
+    latest: int
+
+
+def needed_rides(
+    file: File, world: World, required: Mapping[str, Set[int]]
+) -> tuple[NeededRide, ...] | None:
+    """The rides that must run between required stops, or None if their times conflict.
+
+    Each set holds the OPTIONs one PERSON has to take. Where two of them cannot both
+    be taken without a particular ride between them, that ride must start and finish
+    between their starts, in whichever order the PERSON takes them. An OPTION happens
+    once. Even different PERSONs have to allow the same start for that ride.
+    """
+    if world.unlisted is None and not any(isinstance(f, Complete) for f in file.facts):
+        return ()
+    rides = [i for i, o in enumerate(file.options) if o.origin != o.destination]
+    if not rides:
+        return ()
+    spans: list[tuple[int, int, int, int, int]] = []
+    for number, person in enumerate(file.persons):
+        if person.id not in required:
+            continue
+        stops = required[person.id]
+        # Try neighbors by earliest start to keep a long day cheap. Windows may overlap,
+        # so the proof still has to hold for either order of those neighbors.
+        timed: list[tuple[int, int, int]] = []
+        for i in stops:
+            low, high = start_range(world.terms[file.options[i].id])
+            if low is not None and high is not None:
+                timed.append((low, high, i))
+        for (low, high, i), (first, last, j) in pairwise(sorted(timed)):
+            if high < first and file.options[i].destination == file.options[j].origin:
+                continue
+            spans.append((number, i, j, low, max(high, last)))
+    if not spans:
+        return ()
+    needed: list[NeededRide] = []
+    for ride in rides:
+        name = file.options[ride].id
+        duration = world.terms[name].shortest
+        without = NoTimeBetween(file, world, without_ride=name)
+        earliest = latest = None
+        people: set[int] = set()
+        for number, i, j, since, until in spans:
+            if ride in (i, j) or not without.apart(i, j):
+                continue
+            people.add(number)
+            earliest = since if earliest is None else max(earliest, since)
+            latest = until - duration if latest is None else min(latest, until - duration)
+            if earliest > latest:
+                return None
+        if earliest is not None and latest is not None:
+            needed.append(NeededRide(ride, tuple(sorted(people)), earliest, latest))
+    return tuple(needed)
 
 
 def _legs_in_file_order(file: File, route: Route) -> list[tuple[int, int, int]]:
