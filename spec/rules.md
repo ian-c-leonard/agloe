@@ -675,7 +675,7 @@ Friday evening has one more plan. Alex has a ticket for a blues show at 9:00 pm,
 | [depends on another place](../examples/a-must/depends-on-another-place.json) | The deep-dish place has no table until 7:45 pm, and a FACT says that dinner at the tavern does not SATISFY the WANT. | UNDETERMINED. It works if another OPTION that SATISFIES deep-dish pizza is found for Alex. |
 | [depends on two menus](../examples/a-must/depends-on-two-menus.json) | Alex has dinner in River North, then the show, then dessert by the club. Nobody has recorded whether the tavern or the pub serves deep-dish pizza, whether the gelato bar or the diner has dessert, or how long before the show people must be at the club. | UNDETERMINED. It works in any of four cases, written as what every case holds and two lists: one of the two dinners and one of the two desserts. |
 
-The trip home has a frame. The TRIP starts at noon on Saturday and ends at 7:30 pm, when the flight lands. The story is the first one, with those two DECISIONs.
+The trip home has a frame. The TRIP starts at noon on Saturday and ends at 7:30 pm, when the flight lands. The story is the first one, with those two DECISIONs. The reference checker can rule out fixed starts before trying different arrangements of the travelers. Even at their shortest, the OPTIONs required by LOCKs have to fit inside the TRIP and leave each PERSON time to take part in all of theirs. For example, if Alex is on a tour until 11 am, Alex can meet Sam at 11 but cannot meet Sam a second earlier. Where Alex can choose between openings, one has to hold the whole visit. Check-in that takes four minutes can fit from 11:38 to 11:42. Two openings of three minutes each are no help.
 
 | FILE | What it says | Answer |
 |---|---|---|
