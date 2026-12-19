@@ -1,4 +1,4 @@
-This is the only plan that works and holds nothing needless, so it comes first for sure.
+Of the schedules considered, only this plan works and holds nothing needless. Other durations may score higher.
 
 OPEN: Jo has not ranked more sleep each night. Until Jo does, the OPTIMIZER assumes nothing about how much it weighs for Jo beyond what Jo's choices between two plans say.
 
