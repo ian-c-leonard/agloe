@@ -75,6 +75,29 @@ def test_the_same_question_must_be_valid_on_both_sides(
     assert side in refused[0] and "/variants/0" in refused[0]
 
 
+def test_two_questions_about_the_same_set_need_separate_pins(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    second = json.loads(BAR)
+    second["id"] = "later"
+    second["name"] = "Dinner before the stronger set"
+    second["pins"].insert(0, json.loads(ROOF)["pins"][0])
+    args = ["preview", str(EVENING), str(NOTICE), "--json", "--variant", BAR, "--variant"]
+    assert main([*args, json.dumps(second)]) == 2
+    assert json.loads(capsys.readouterr().out) == {
+        "refused": [
+            "Before: /variants/1/pins/1: the id hear-set is already used at /variants/0/pins/0."
+            " Give this PIN its own id."
+        ]
+    }
+    second["pins"][1]["id"] = "hear-after-dinner"
+    assert main([*args, json.dumps(second)]) == 0
+    shown = json.loads(capsys.readouterr().out)
+    assert [v["id"] for v in shown["before"]["variants"]] == ["bar", "later"]
+    assert [v["id"] for v in shown["after"]["variants"]] == ["bar", "later"]
+    assert shown["written"] is False
+
+
 def test_the_rooftop_still_works_but_dinner_may_run_over(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
