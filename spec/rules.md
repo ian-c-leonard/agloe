@@ -470,6 +470,8 @@ The COMPILER checks the TRIP, and then each VARIANT, in the order asked. It chec
 
 The report with VARIANTs is the report on the TRIP, and then the report on each VARIANT, in the order asked. In words, each VARIANT comes before the FACTs that count a time from a moment that nobody knows yet, the PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another replaces, the WANTs that another replaces, the entries of holders that another outranks, the FACTs that another outranks and the DECISIONs that are undone, with a heading that has its id and its name, and a line for each of its PINs, with what it supposes. Its report follows. As JSON, the report has `variants`: each with its id, its name, its PINs as they were asked, and its `report`. A report asked about no VARIANT has no `variants`. Where the answer comes first, it is the answer about the TRIP. The answer about the TRIP also decides how `agloe check` ends.
 
+A preview checks the same VARIANTs before and after the proposed additions. Each must be valid in both FILEs. The preview gives the answer, timing risk and known money for the TRIP and for each VARIANT on each side, with the full reports. Applying the proposal requires the same VARIANT arguments in the same order. Only the proposed records go into the FILE. See [two ways to hear the blues](../docs/walkthrough/alternatives/README.md).
+
 The OPTIMIZER ranks the plans of the TRIP, and a VARIANT plays no part in them. It then shows each VARIANT beside the TRIP's plan shown first, as [VARIANTs side by side](#variants-side-by-side) says.
 
 ## How the OPTIMIZER ranks the plans that work
