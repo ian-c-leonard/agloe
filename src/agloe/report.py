@@ -253,6 +253,48 @@ def _day_coverage(file: File) -> list[_DayCoverage]:
     return coverage
 
 
+def _dates_in_preview(day: _DayCoverage | None) -> str:
+    if day is None:
+        return "no such minimum."
+
+    def named(iso: str) -> str:
+        return date_name(date.fromisoformat(iso))
+
+    first, last = day["first"], day["last"]
+    dates = "no full stretches"
+    if first is not None and last is not None:
+        dates = named(first) if first == last else f"{named(first)} through {named(last)}"
+    if partial := day["partial"]:
+        what = "stretch" if len(partial) == 1 else "stretches"
+        starts = _listed([named(d) for d in partial])
+        return f"{dates}. No minimum for the partial {what} starting on {starts}."
+    return f"{dates}."
+
+
+def changed_dates_in_words(before: File, after: File) -> list[str]:
+    """Show a change to the dates covered even when the answers and counts agree."""
+    old = {day["want"]: day for day in _day_coverage(before)}
+    new = {day["want"]: day for day in _day_coverage(after)}
+    if old == new:
+        return []
+    wants = {w.id: w for w in (*before.wants, *after.wants)}
+    lines: list[str] = []
+    for key in old | new:
+        left, right = old.get(key), new.get(key)
+        if left == right:
+            continue
+        want = wants[key]
+        assert want.at_least is not None and want.at_least.stretch is not None
+        lines += [
+            "",
+            f"Dates covered by {want.name} ({key})",
+            f"  Each day{_days_of_a_limit(want.at_least.stretch)}.",
+            f"  Before — {_dates_in_preview(left)}",
+            f"  After — {_dates_in_preview(right)}",
+        ]
+    return lines
+
+
 def _bookings_to_check(file: File) -> list[Booking]:
     """BOOKINGs to check after a notice, even when only one part is affected."""
     if not file.unavailable:
