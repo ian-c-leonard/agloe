@@ -9,11 +9,11 @@ description: Turn a traveler's message, reservation or timetable into a small Ag
 
 Lead with what to keep or change, who must agree and by when. Which comes first, the new OFFER’s expiry or a higher cancellation fee? Check each seller’s time zone. Say what waiting costs at each deadline and what happens if nobody acts.
 
+Match each BOOKING’s OPTIONs to the steps in the ITINERARY shown, including each night of a stay. In JSON, compare the BOOKING’s `options` with the `option` of each step in `itinerary`. Check who takes part. If the first night drops out, ask the hotel whether the room will still be held for the second. A missing step alone establishes neither a cancellation nor a refund.
+
 Count each payment once, even if the plan leaves the BOOKING unused. Separate what is paid, what is still due and what the replacement would cost. Check the amount available to spend as well as the cap. Can the travelers buy first while the original charge stands? If they cancel first, will the seller hold the replacement until they can pay?
 
 Show any shortfall at payment time separately from the eventual cost. Ask how much would return to the same fund and when the travelers could use it for the new order. Keep a possible refund out of the balance.
-
-Match each BOOKING’s OPTIONs to the steps in the ITINERARY shown, including each night of a stay. In JSON, compare the BOOKING’s `options` with the `option` of each step in `itinerary`. Check who takes part. If the first night drops out, ask the hotel whether the room will still be held for the second. A missing step alone establishes neither a cancellation nor a refund.
 
 At handover, pass on the evidence, open questions and whose approval is outstanding. Permission to find a receipt or update the FILE covers only that task. Before acting, get each required traveler’s approval for the cancellation, the new charge and the order of those steps.
 
