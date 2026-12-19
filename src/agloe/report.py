@@ -3900,18 +3900,26 @@ def different_recipients_in_words(after: File, old: Report, new: Report, scope: 
     return lines
 
 
-def different_times_in_words(
+def different_steps_in_words(
     before: File, old: Report, after: File, new: Report, scope: str
-) -> list[str]:
-    """Compare the two plans shown for one question. An OPTION happens at most once."""
+) -> tuple[list[str], list[str]]:
+    """Changed times, then changes of party alone. An OPTION happens at most once."""
     if not old.itinerary or not new.itinerary:
-        return []
+        return [], []
+    # A new traveler may have the same name as someone in the earlier plan.
+    people = {p.id: p for p in (*before.persons, *after.persons)}
+    names = _names(list(people.values()), "and")
+
+    def party(persons: tuple[str, ...]) -> str:
+        return _listed([names[p] for p in people if p in persons]) or "nobody of the TRIP"
+
     later = {
         step.option: (step, zones)
         for step, zones in zoned(after, new.itinerary)
         if step.option is not None
     }
-    lines: list[str] = []
+    times: list[str] = []
+    parties: list[str] = []
     for step, (start, end) in zoned(before, old.itinerary):
         if step.option is None or step.option not in later:
             continue
@@ -3931,14 +3939,19 @@ def different_times_in_words(
             changes.append(f"{label} — " + _different_times(step.start, other.start, start, starts))
         if step.end != other.end and not instant:
             changes.append("End — " + _different_times(step.end, other.end, end, ends))
-        if not changes:
+        changed_party = set(step.persons) != set(other.persons)
+        if not changes and not changed_party:
             continue
-        who = _people(before, step.persons) or "nobody of the TRIP"
-        if set(step.persons) != set(other.persons):
-            who += " → " + (_people(after, other.persons) or "nobody of the TRIP")
-        lines.append(f"  {scope} — {_name(after, step.option)} ({step.option}) — {who}")
-        lines.extend(f"    {line}" for line in changes)
-    return lines
+        who = party(step.persons)
+        if changed_party:
+            who += " → " + party(other.persons)
+        heading = f"  {scope} — {_name(after, step.option)} ({step.option}) — {who}"
+        if changes:
+            times.append(heading)
+            times.extend(f"    {line}" for line in changes)
+        else:
+            parties.append(heading)
+    return times, parties
 
 
 def first_timing_risk(file: File, report: Report, which: str = "") -> list[str]:

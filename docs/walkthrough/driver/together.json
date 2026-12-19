@@ -1,0 +1,8 @@
+{
+  "id": "together",
+  "name": "Sam comes both ways",
+  "pins": [
+    {"id": "sam-out", "lock": "drive-out", "persons": ["sam"]},
+    {"id": "sam-back", "lock": "drive-back", "persons": ["sam"]}
+  ]
+}

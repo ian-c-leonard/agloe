@@ -98,14 +98,16 @@ def _compare_variants(before: File, old: Report, after: File, new: Report) -> li
 
 
 def _compare_plans(before: File, old: Report, after: File, new: Report) -> list[str]:
-    times = report.different_times_in_words(before, old, after, new, "TRIP")
+    times, parties = report.different_steps_in_words(before, old, after, new, "TRIP")
     people = report.different_recipients_in_words(after, old, new, "TRIP")
     for v, left, right in zip(before.variants, old.variants, new.variants, strict=True):
         label = f"VARIANT {v.id}"
         revised = after.supposing(v)
-        times += report.different_times_in_words(
+        moved, changed = report.different_steps_in_words(
             before.supposing(v), left.report, revised, right.report, label
         )
+        times += moved
+        parties += changed
         people += report.different_recipients_in_words(revised, left.report, right.report, label)
     lines: list[str] = []
     if times:
@@ -114,6 +116,13 @@ def _compare_plans(before: File, old: Report, after: File, new: Report) -> list[
             "A time chosen within a window can change while the old time still works.",
             "Check what the travelers were counting on.",
             *times,
+            "",
+        ]
+    if parties:
+        lines += [
+            "Who takes part when the times stay the same",
+            "Check who planned to go. Other groups may still work.",
+            *parties,
             "",
         ]
     if people:
