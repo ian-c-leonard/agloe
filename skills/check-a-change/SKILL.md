@@ -9,6 +9,8 @@ description: Turn a traveler's message, reservation or timetable into a small Ag
 
 Read the first message as if the traveler will act on it without seeing your notes. Say who should do what, how and by when. If the obvious way to do it would cost money or give up a place, name the safe way and the one to avoid in that message. If someone else will handle it, make that clear so the traveler needn’t act twice.
 
+If you say “now”, what would waiting cost? Distinguish a good time to ask from the last chance to act. If the seller gives no cutoff, say what still needs checking before anyone counts on the switch. Where another seller stays open later, check whether the travelers can use that offer and afford it with what they have left.
+
 Work back to the latest finish that still protects the next commitment. Compare that with the time the travelers allowed. What has to happen by then? Look for a minimum in the evidence. If there’s only an estimate, put the specific question to whoever can settle it and say what to do if the answer never comes. Keep any purchase conditional on that answer and the travelers’ approval.
 
 When you test the shorter stop, include every step that makes it useful. Carry the requirements into each VARIANT. Read its own plan. Check for an omitted step even when the day as a whole works. [Can Alex keep the portrait?](../../docs/walkthrough/portrait/README.md)

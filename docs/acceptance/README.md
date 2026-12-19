@@ -32,6 +32,8 @@ Give the party two ways to change a reservation. One keeps what they paid. The o
 
 For practice, a hire desk will move a reserved bike and trailer together if the named renter texts BOTH to the manager before 9:50. The app moves only the bike and releases the trailer. “Take the 10:15 slot” leaves the reader to choose how. “Gail, text BOTH to the manager now, before 9:50. Wait for her confirmation. The app would give up your trailer” tells the renter how to keep both. Use a different situation for the unseen test.
 
+Give two readers the same offer to switch for free. In one version the desk sets a cutoff. In the other the travelers know only when the desk answers calls. Ask what they stand to lose by waiting. Check whether the reader can tell a suggestion from a requirement and whether the planner invents a deadline or promises that the switch will still be available. Repeat with a later sale that would take them over budget.
+
 In a second handover, let the planner inherit a time someone penciled in for a specific reason. Give the supplier the only evidence about how long that activity takes. Answer if asked. Then give every planner the same reply. Score finding the question separately from using the answer. A planner who offers an earlier finish should show what it still delivers. [Try the portrait in the park](../walkthrough/portrait/README.md).
 
 ## Decide the result
