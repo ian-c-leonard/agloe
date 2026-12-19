@@ -94,6 +94,64 @@ def test_nobody_knows_when_it_is_due_where_the_file_does_not_fix_that_moment() -
     )
 
 
+@pytest.mark.parametrize("clash", [True, False])
+def test_the_room_remains_due_when_the_next_morning_falls_apart(clash: bool) -> None:
+    doc = json.loads((EXAMPLES / "the-room/paid-at-the-hotel.json").read_text())
+    facts = {fact["id"]: fact for fact in doc["facts"]}
+    if clash:
+        facts["skydeck-time"]["starts_at"] = facts["breakfast-time"]["starts_at"]
+    else:
+        doc["facts"].remove(facts["skydeck-time"])
+    file = load(doc)
+    found = checked(file)
+    assert found.answer is (Answer.INFEASIBLE if clash else Answer.UNDETERMINED)
+    shape = report.as_json(file, found)
+    assert "money" not in shape
+    assert shape["still_to_pay"] == [
+        {
+            "booking": "room",
+            "amount": "189.00",
+            "currency": "USD",
+            "by": "alex",
+            "budget": None,
+            "outside_budgets": False,
+            "due": {
+                "at": facts["night-time"]["starts_at"],
+                "stated": {"length": "PT0S", "after": "start", "of": "night"},
+            },
+        }
+    ]
+    words = report.as_text(file, found)
+    assert words.count("189.00 USD, still to pay at 11:30 pm") == 1
+    assert "when Night at the hotel starts), by Alex" in words
+    assert "The money of this plan" not in words
+
+
+def test_an_unknown_balance_is_outstanding_but_a_deposit_and_a_zero_charge_are_not() -> None:
+    doc = json.loads((EXAMPLES / "the-room/paid-at-the-hotel.json").read_text())
+    doc["facts"] = [fact for fact in doc["facts"] if fact["id"] != "night-time"]
+    room = next(fact["booking"] for fact in doc["facts"] if fact["id"] == "room")
+    paid = room["paid"]
+    paid.append({"amount": "10.00", "currency": "USD"})
+    paid.append({**paid[0], "amount": "0"})
+    paid.append({"outside_budgets": True, "due": at(9)})
+    file = load(doc)
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    shape = report.as_json(file, found)
+    first, other = cast("list[Document]", shape["still_to_pay"])
+    assert first["amount"] == "189.00" and first["due"]["at"] is None
+    assert other["amount"] is None and other["due"]["at"] == at(9)
+    words = report.as_text(file, found)
+    assert "189.00 USD, still to pay when Night at the hotel starts (not known yet" in words
+    assert "an amount that the FILE does not state, still to pay" in words
+    assert words.count("still to pay") == 2
+    paid.pop()
+    del paid[0]["due"]
+    settled = load(doc)
+    assert "still_to_pay" not in report.as_json(settled, checked(settled))
+
+
 def test_a_payment_still_to_pay_counts_toward_a_cap_as_one_that_is_paid() -> None:
     """Sam pays 30 dollars at the dock, from the trip money, which may spend 50: a second
     ticket at 32 dollars does not fit, whether the first is paid or still to pay."""
@@ -113,7 +171,12 @@ def test_a_payment_still_to_pay_counts_toward_a_cap_as_one_that_is_paid() -> Non
         due(booking("tour", "jo", id="jos", paid="25 USD", budget="trip-money"), at(9)),
         caps=[cap("trip-money", "50 USD")],
     )
-    assert checked(over).answer is Answer.INFEASIBLE
+    conflict = checked(over)
+    assert conflict.answer is Answer.INFEASIBLE
+    # Both charges explain the conflict. The amount owed is still just the two payments.
+    shape = report.as_json(over, conflict)
+    assert shape["still_to_pay"] == shape["payments"]
+    assert report.known_money(over, conflict) == [{"currency": "USD", "paid": "0", "to_pay": "55"}]
 
 
 def test_a_due_time_is_a_time_or_counts_from_an_option_and_not_from_the_purchase() -> None:

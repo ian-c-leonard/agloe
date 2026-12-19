@@ -1038,6 +1038,23 @@ def test_the_plan_that_a_report_gives_for_a_case_is_tied_to_the_offers_it_buys_f
         assert not any(line["about"] == ["cap:trip-cap"] for line in other)
 
 
+def test_the_lines_of_unpaid_installments_still_name_the_booking_without_a_plan() -> None:
+    doc = json.loads((EXAMPLES / "the-room/paid-at-the-hotel.json").read_text())
+    doc["facts"] = [fact for fact in doc["facts"] if fact["id"] != "skydeck-time"]
+    room = next(fact["booking"] for fact in doc["facts"] if fact["id"] == "room")
+    room["paid"].append({**room["paid"][0], "amount": "10.00"})
+    asked = asked_about(parse(json.dumps(doc)))
+    (found,) = lines_of([asked])
+    assert [line["record"] for line in found if "still to pay" in line["text"]] == ["room", "room"]
+    # A payment is not a condition that would make the trip work.
+    also = stated_of(asked)["also"]
+    assert any("Each case asks" in row["says"] for group in also for row in group)
+    assert not any("still to pay" in row["says"] for group in also for row in group)
+    wrong = {**asked["report"], "still_to_pay": [{"booking": "room"}, {"booking": "other"}]}
+    (mismatch,) = lines_of([{**asked, "report": wrong}])
+    assert not any(line["record"] for line in mismatch if "still to pay" in line["text"])
+
+
 def renamed(asked: dict[str, Any], old: str, new: str) -> dict[str, Any]:
     """The same report, in words and as JSON, with another id in the place of one."""
     report = json.loads(json.dumps(asked["report"]).replace(f'"{old}"', f'"{new}"'))

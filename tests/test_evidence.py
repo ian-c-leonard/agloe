@@ -151,6 +151,71 @@ def test_verify_every_estimate_that_fixes_a_window_once_in_file_order() -> None:
     assert "Verify" in report.as_text(file, found).splitlines()[0]
 
 
+@pytest.mark.parametrize("state", ["FEASIBLE", "INFEASIBLE", "UNDETERMINED"])
+def test_a_payment_can_depend_on_a_time_outside_the_plan_or_conflict(state: str) -> None:
+    doc = json.loads((EXAMPLES / "the-room/paid-at-the-hotel.json").read_text())
+    facts = {fact["id"]: fact for fact in doc["facts"]}
+    facts["night-time"]["source"] = {"text": "Typical check-in", "evidence": "estimated"}
+    if state == "FEASIBLE":
+        doc["decisions"] = []
+    if state == "INFEASIBLE":
+        facts["skydeck-time"]["starts_at"] = facts["breakfast-time"]["starts_at"]
+    if state == "UNDETERMINED":
+        doc["facts"].remove(facts["skydeck-time"])
+    file = load(doc)
+    found = answers.check(file)
+    assert found == compiler.check(file)
+    assert found.answer.value == state
+    assert "room" not in found.relies_on and "room" not in found.conflict
+    assert report.as_json(file, found)["verify"] == ["night-time"]
+    words = report.as_text(file, found)
+    if state == "FEASIBLE":
+        assert "Verify" in words.splitlines()[0]
+    assert "Verify night-time (estimated" in words
+
+    doc["facts"].append(
+        {
+            **facts["night-time"],
+            "id": "hotel-reply",
+            "at": "2027-05-11T14:00:00-05:00[America/Chicago]",
+            "starts_at": "2027-05-14T22:30:00-05:00[America/Chicago]",
+            "source": {"text": "Check-in confirmed", "evidence": "confirmed"},
+        }
+    )
+    confirmed = load(doc)
+    answer = compiler.check(confirmed)
+    assert answer == answers.check(confirmed)
+    assert "verify" not in report.as_json(confirmed, answer)
+    assert "Verify" not in report.as_text(confirmed, answer)
+
+
+def test_follow_only_the_time_that_sets_the_outstanding_balance() -> None:
+    doc = json.loads((EXAMPLES / "the-room/paid-at-the-hotel.json").read_text())
+    doc["decisions"] = []
+    facts = {fact["id"]: fact for fact in doc["facts"]}
+    # The balance falls due when the night starts, five hours after dinner ends.
+    facts["night-time"]["starts_at"] = {"length": "PT5H", "after": "end", "of": "dinner"}
+    estimate = {"text": "Draft timetable", "evidence": "estimated"}
+    for key in ("dinner-time", "dinner-length", "night-length"):
+        facts[key]["source"] = estimate
+    facts["room"]["source"] = {"text": "Usual price", "evidence": "assumed"}
+    room = facts["room"]["booking"]
+    # The same BOOKING has a separate cancellation term counted from the end of the night.
+    room["cancelling"][1]["from"] = {"length": "P2D", "before": "end", "of": "night"}
+    price = room["paid"][0]
+    room["paid"].append({**price, "amount": "10.00"})
+    file = load(doc)
+    result = answers.check(file)
+    assert result == compiler.check(file)
+    assert not result.itinerary
+    assert report.as_json(file, result)["verify"] == ["dinner-time", "dinner-length", "room"]
+    # One paid installment and one zero charge leave no balance.
+    del price["due"]
+    room["paid"][1]["amount"] = "0.00"
+    settled = load(doc)
+    assert "verify" not in report.as_json(settled, compiler.check(settled))
+
+
 def test_verify_the_times_that_fix_the_trip_and_the_offer_it_uses() -> None:
     """Ticket sales close before the first race. Sam goes to the second race and has to
     leave before the final. The estimate for an unused OFFER makes no difference."""
