@@ -35,6 +35,8 @@ def test_the_earlier_flight_changes_the_question_before_it_changes_the_file(
         each in words
         for each in ("FEASIBLE", "UNDETERMINED", "Airline notice", "flight-time", shown["expect"])
     )
+    assert "Be at O'Hare by 4:15 pm." in words
+    assert "bag-drop: people must be at O'Hare 45 min before Flight home starts" in words
     apply = ["apply", *inputs, "--expect", shown["expect"]]
     change.write_bytes(change.read_bytes() + b" ")
     assert main(apply) == 2

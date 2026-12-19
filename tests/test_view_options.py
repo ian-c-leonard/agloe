@@ -123,6 +123,10 @@ def test_an_option_says_who_takes_part_in_it_in_the_plan() -> None:
         "No LOCK names it.",
     )
     assert train["step"] is not None
+    assert said["Flight home"]["arrive"] == (
+        "People must be there 45 min before it starts. "
+        "For this plan, be at O'Hare by 4:15 pm on Saturday 15 May 2027."
+    )
     # Alex must have deep-dish pizza, and the plan has no use for dinner at the tavern.
     shown = options_of(EXAMPLES / "a-must" / "works.json")
     said = {option["name"]: option for option in shown["options"]}
@@ -597,7 +601,7 @@ def test_every_example_shows_its_options_in_the_words_of_the_report() -> None:
             if f": {called} takes " in words and option["takes"].startswith("Takes"):
                 lengths += 1
                 assert f": {called} t{option['takes'][1:-1]}" in words, name
-            early = option["arrive"]
+            early = option["arrive"].partition(" For this plan, ")[0]
             # A line about how early to be there, and no other line that counts a time from
             # the start of the OPTION.
             about = (": people must be at ", ": nobody has to be at ")
