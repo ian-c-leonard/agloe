@@ -16,7 +16,7 @@ from typing import Any, cast
 from agloe import compiler
 from agloe import report as reports
 from agloe.answers import Answer, Report
-from agloe.file import File, load, read
+from agloe.file import Booking, File, load, read
 from agloe.reference import Step
 from agloe.view.trip import shown
 from tests.stories import (
@@ -145,6 +145,86 @@ def test_only_a_step_that_no_lock_decides_can_be_decided_with_a_lock() -> None:
     listed = open_in(file, Report(Answer.FEASIBLE, itinerary=plan, robust=True))
     (lunch,) = listed["groups"][0]["items"]
     assert (lunch["says"], lunch["decide"]) == ("sam", {"lock": "lunch", "persons": ["sam"]})
+
+
+def test_the_room_is_booked_but_alex_still_has_to_pay_at_the_hotel() -> None:
+    listed = open_of("the-room/paid-at-the-hotel")
+    assert listed["count"] == 1 and listed["says"].startswith("1 thing is open.")
+    payments, deadlines = listed["groups"]
+    assert payments["kind"] == "payments" and deadlines["kind"] == "deadlines"
+    assert payments["says"] == "Amounts still due according to the BOOKINGs"
+    (item,) = payments["items"]
+    assert item["name"] == "Night at the hotel (room)"
+    assert item["says"] == (
+        "189.00 USD, still to pay at 11:30 pm (UTC-5) on Friday 14 May 2027"
+        " (when Night at the hotel starts), by Alex"
+    )
+    assert item["of"] == ["booking:room"] and item["records"] == ["room"]
+    assert item["decide"] is None
+    assert item["mark"] == "due" and "cancelling room" in deadlines["items"][0]["says"]
+    assert open_of("the-room/on-monday")["count"] == 0
+
+
+def test_one_booking_can_cover_two_visits_and_leave_two_payments_open() -> None:
+    doc = json.loads((EXAMPLES / "the-room/paid-at-the-hotel.json").read_text())
+    doc["facts"] = [fact for fact in doc["facts"] if fact["id"] != "skydeck-ticket"]
+    room = next(fact["booking"] for fact in doc["facts"] if fact["id"] == "room")
+    room["options"].append("skydeck")
+    doc["budgets"] = [
+        {"id": "pot", "name": "Trip fund", "currencies": ["USD"], "persons": ["alex"]}
+    ]
+    # One balance fell due before the time now. A date passing is no evidence of payment.
+    past = "2027-05-09T08:00:00-05:00[America/Chicago]"
+    room["paid"].extend(
+        [
+            {"amount": "10.00", "currency": "USD"},
+            {"amount": "22.00", "currency": "USD", "budget": "pot", "due": past},
+            {"amount": "0.00", "currency": "USD", "due": past},
+        ]
+    )
+    file = load(doc)
+    listed = open_in(file, compiler.check(file))
+    assert listed["count"] == 2
+    night, pass_balance = listed["groups"][0]["items"]
+    assert night["name"] == pass_balance["name"] == "Night at the hotel and Skydeck visit (room)"
+    assert night["says"].startswith("189.00 USD, still to pay")
+    assert pass_balance["says"] == (
+        "22.00 USD, still to pay at 8:00 am (UTC-5) on Sunday 9 May 2027, from Trip fund"
+    )
+
+
+def test_an_unknown_balance_can_be_due_outside_the_budgets() -> None:
+    doc = json.loads((EXAMPLES / "the-room/paid-at-the-hotel.json").read_text())
+    room = next(fact["booking"] for fact in doc["facts"] if fact["id"] == "room")
+    (balance,) = room["paid"]
+    room["paid"] = [{"outside_budgets": True, "due": balance["due"]}]
+    file = load(doc)
+    listed = open_in(file, compiler.check(file))
+    (item,) = listed["groups"][0]["items"]
+    assert item["says"].startswith("an amount that the FILE does not state, still to pay")
+    assert item["says"].endswith("from none of the FILE's BUDGETs")
+
+
+def test_the_booking_survives_a_conflict_or_an_unknown_start() -> None:
+    for answer in (Answer.INFEASIBLE, Answer.UNDETERMINED):
+        doc = json.loads((EXAMPLES / "the-room/paid-at-the-hotel.json").read_text())
+        if answer is Answer.INFEASIBLE:
+            night = next(f for f in doc["facts"] if f["id"] == "night-length")
+            night["duration"] = "PT20H"
+        else:
+            doc["facts"] = [fact for fact in doc["facts"] if fact["id"] != "night-time"]
+        file = load(doc)
+        found = compiler.check(file)
+        assert found.answer is answer
+        listed = open_in(file, found)
+        groups = listed["groups"]
+        assert groups[0]["kind"] in ("cases", "conflict")
+        assert listed["count"] == len(groups[0]["items"]) + 1
+        (payment,) = [g for g in groups if g["kind"] == "payments"]
+        (room,) = payment["items"]
+        assert room["of"] == ["booking:room"]
+        assert room["says"].startswith("189.00 USD, still to pay")
+        assert ("not known yet" in room["says"]) == (answer is Answer.UNDETERMINED)
 
 
 def test_a_plan_with_every_step_decided_has_nothing_open() -> None:
@@ -798,6 +878,17 @@ def test_every_example_lists_what_its_report_says() -> None:
         for group in listed_of["groups"]:
             groups.setdefault(group["kind"], []).extend(group["items"])
         kinds |= set(groups)
+        # Each unpaid installment belongs to a single BOOKING, even without a plan.
+        owed = sorted(
+            fact.id
+            for fact in read(path).facts
+            if isinstance(fact, Booking)
+            for part in fact.paid or ()
+            if part.still_to_pay and (part.money is None or part.money.amount != 0)
+        )
+        assert sorted(item["of"] for item in groups.get("payments", [])) == [
+            [f"booking:{record}"] for record in owed
+        ], name
         # A DEADLINE is a time to keep in view, and is not counted among what is open.
         due = groups.pop("deadlines", [])
         assert listed_of["count"] == sum(len(items) for items in groups.values()), name
@@ -876,12 +967,12 @@ def test_every_example_lists_what_its_report_says() -> None:
             assert all(name_of in item["says"] for name_of in free), name
         if found["answer"] == "FEASIBLE":
             continue
-        # A report that shows no plan is about what is open and nothing else. The list holds
-        # each of its lines after the answer: none is left out, and none is there twice.
+        # Each line about the answer appears once. Payments come straight from the FILE.
+        # DEADLINEs have their own part of the report.
         held = [
             line
             for group in listed_of["groups"]
-            if group["kind"] != "deadlines"
+            if group["kind"] not in {"deadlines", "payments"}
             for line in [
                 *(line["says"] for lines in group["first"] for line in lines),
                 *group["says"].split("\n"),
@@ -907,7 +998,16 @@ def test_every_example_lists_what_its_report_says() -> None:
         if last_part:
             said_of_plans = said_of_plans[: last_part[0]]
         assert held == [line.strip() for line in said_of_plans if line.strip()], name
-    assert kinds == {"conflict", "cases", "warnings", "choices", "deadlines", "timing", "review"}
+    assert kinds == {
+        "conflict",
+        "cases",
+        "warnings",
+        "choices",
+        "payments",
+        "deadlines",
+        "timing",
+        "review",
+    }
 
 
 def test_a_lock_settles_attendance_but_not_the_train_time_or_access() -> None:

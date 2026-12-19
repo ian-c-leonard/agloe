@@ -29,7 +29,7 @@ from tests.test_cross_check import random_trip
 from tests.test_where_a_path_ends import checked
 
 EVERYONE = ["alex", "sam", "jo"]
-RECEIPTS = "What the BOOKINGs state that they paid:"
+RECEIPTS = "Payments recorded on BOOKINGs"
 SUMS = "The money of this plan, by currency:"
 
 

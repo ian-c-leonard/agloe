@@ -20,7 +20,7 @@ The plan relies on these FACTs and DECISIONs:
   lock-saturday: Alex takes part in Saturday night at the hotel
   alex-card-cap: the TRIP spends at most 300.00 USD from Alex's card
 
-What the BOOKINGs state that they paid:
+Payments recorded on BOOKINGs
   the-stay: 300.00 USD, from Alex's card
 
 The money of this plan, by currency:
