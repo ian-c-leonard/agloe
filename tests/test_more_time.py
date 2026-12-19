@@ -19,6 +19,7 @@ from tests.stories import (
     EXAMPLES,
     Document,
     at,
+    at_most,
     cutoff,
     does_not_mind,
     every,
@@ -365,6 +366,110 @@ def test_the_report_says_what_it_prefers() -> None:
         "long-soak is a like for kai: to spend more time in OPTIONs that SATISFY onsen, where 1 h"
         " is too little and 3 h is fine."
     ) in report.as_text(file, compiler.check(file))
+
+
+def test_a_stay_can_use_up_time_even_before_the_visit() -> None:
+    """Kai has three hours for quiet activities. An earlier reading session gives
+    the same quiet as the soak, but leaves just 90 minutes for it."""
+    short = less_time("short", "onsen", ("kai", "like"), fine="PT1H30M", too_much="PT2H")
+    quiet = wanted({"id": "quiet", "name": "Quiet", "holders": [holding("kai", "like")]})
+    document = trip_document(
+        ["kai"],
+        ["ryokan"],
+        [stays("soak", "ryokan"), stays("reading", "ryokan")],
+        [
+            on("soak", 15, 17),
+            cutoff("soak", "PT0S"),
+            lasts_as_chosen("soak", "PT1H", "PT4H"),
+            satisfies("soak", "onsen"),
+            every("onsen"),
+            satisfies("soak", "quiet"),
+            on("reading", 15, 9),
+            cutoff("reading", "PT0S"),
+            lasts("reading", "PT1H30M"),
+            satisfies("reading", "onsen", 0),
+            satisfies("reading", "quiet"),
+        ],
+        [lock("soak", "kai")],
+        wants=[
+            does_not_mind("onsen", "kai"),
+            LONG_SOAK,
+            short,
+            quiet,
+            at_most("PT3H", "quiet", "kai"),
+        ],
+    )
+    file = load(document)
+    found = ranked(file)
+    assert found.lengths == (("soak", 90 * 60),)
+    assert found.who == (("kai",), ("kai",))
+    assert compiler.best_of(file) == found.best
+
+
+def test_stays_outside_every_possible_soak_need_no_extra_schedules() -> None:
+    """The soak starts at five and ends by nine. None of these optional stays
+    can change its length."""
+    more = tuple(
+        (f"tea-{i}", hour, minute, lasts(f"tea-{i}", "PT15M"), False)
+        for i, (hour, minute) in enumerate(((10, 0), (11, 0), (21, 0), (21, 15), (22, 0)))
+    )
+    both = at_the_onsen(LONG_SOAK, more=more)
+    file = replace(both, decisions=tuple(d for d in both.decisions if d.id == "lock-soak"))
+    search = compiler._Ranking(file)  # pyright: ignore[reportPrivateUsage]
+    first = search.next_plan([])
+    assert first is not None and first[0][4] == (("soak", 3 * HOUR),)
+    assert search.next_plan([first[0]]) is None
+    assert len(search.length_sets) == 1
+
+
+def test_tea_that_only_moves_the_start_is_needless() -> None:
+    """Tea brings the later window into consideration. Kai can still start at 9:30
+    without tea. That start cannot set the best SCORE or count against other plans."""
+    late = wanted(
+        {
+            "id": "late",
+            "name": "late",
+            "itinerary": {
+                "more": {
+                    "of": "onsen",
+                    "starts": {
+                        "time_zone": "America/Chicago",
+                        "fine": "19:30",
+                        "too_little": "18:00",
+                    },
+                }
+            },
+            "holders": [holding("kai", "like")],
+        }
+    )
+    document = trip_document(
+        ["kai"],
+        ["ryokan"],
+        [stays("soak", "ryokan"), stays("tea", "ryokan")],
+        [
+            within("soak", window(at(17), at(19)), window(at(21, 30), at(23))),
+            cutoff("soak", "PT0S"),
+            lasts_as_chosen("soak", "PT2H", "PT3H"),
+            satisfies("soak", "onsen"),
+            every("onsen"),
+            on("tea", 15, 19),
+            cutoff("tea", "PT0S"),
+            lasts("tea", "PT2H30M"),
+            satisfies("tea", "onsen", 0),
+        ],
+        [lock("soak", "kai")],
+        wants=[
+            does_not_mind("onsen", "kai"),
+            more_time("long-soak", "onsen", ("kai", "like"), fine=None),
+            late,
+        ],
+    )
+    file = load(document)
+    found = ranked(file)
+    assert found.who == (("kai",), ())
+    assert found.sure
+    assert found.best * 1_000_000 == 66_666_667
+    assert compiler.best_of(file) == found.best
 
 
 def stops_for_tea(*wants: Document) -> File:
