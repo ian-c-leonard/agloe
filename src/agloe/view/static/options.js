@@ -150,6 +150,7 @@ export function options(trip, report = null, stated = null) {
   const named = (ids) => listed(ids.map((id) => someone(person.get(id))));
   const shown = trip.options.map((option) => {
     const { step, lock, plan } = who(option.id);
+    const by = step === null ? null : trip.steps[step].arrive_by;
     // A LOCK that is undone names nobody for the OPTION: the report reads the FILE without it.
     const undone = trip.undone.filter((each) => each.lock !== null && each.lock.listed.includes(option.id));
     return {
@@ -160,7 +161,8 @@ export function options(trip, report = null, stated = null) {
       // each with the first time at which it can be known, where a FACT states one.
       when: whenOf(option, names) + endOf(option) + untimedOf(option) + knownOf(option, "start"),
       takes: lasts(option.length) + knownOf(option, "duration"),
-      arrive: arriveOf(option) + knownOf(option, "cutoff"),
+      arrive: arriveOf(option) + knownOf(option, "cutoff") +
+        (by ? ` For this plan, be at ${place.get(option.from)} by ${clock(by)} on ${dateName(by.at)}.` : ""),
       right: needs(option.id).says,
       lock,
       locks: trip.locks.filter((each) => each.listed.includes(option.id)).map((each) => ({ id: each.id, says: `LOCK ${each.id} names ${named(each.persons)}${firstOf(each, option.id, names)}.` })),

@@ -205,6 +205,7 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
       on: (date) => ({
         when: step.own ? onItsClocks(step.own, trip.zone, { at: date }) : fromTo(step.start, step.end, { at: date }),
         late: later(step, { at: date }),
+        arrive: step.arrive_by ? `At ${place.get(step.from)} by ${clock(step.arrive_by, { at: date })}` : null,
       }),
       stateOf: (at) => (step.option === null ? "way" : locked.has(at) ? "locked" : "planned"),
     };
