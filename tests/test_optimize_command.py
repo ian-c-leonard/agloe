@@ -65,6 +65,13 @@ def test_the_command_ranks_the_plans_of_the_three_travelers(
         "Of the plans that work, this one comes first for sure: no set of weights that agrees"
         " with every PERSON's ranking and choices gives another a higher total.\n"
         "\n"
+        "Where the plans differ in who takes part, start time or length:\n"
+        "  Ranked first:\n"
+        "    Blues show at the club: Sam and Jo\n"
+        "  Ranked second:\n"
+        "    Blues on the rooftop: Sam\n"
+        "    Blues show at the club: Jo\n"
+        "\n"
         "OPEN: Alex has not ranked a view from high up and deep-dish pizza. Until Alex does, the"
         " OPTIMIZER assumes nothing about how much they weigh for Alex beyond what Alex's"
         " choices between two plans say.\n"
@@ -99,6 +106,27 @@ def test_the_command_ranks_the_plans_of_the_three_travelers(
         "The plan shown first:\n"
         "\n" + plan
     )
+
+
+def test_a_choice_settles_the_ranking_but_the_report_still_shows_the_trade(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Sam chose the bar. The second plan has pizza and a show on the roof."""
+    path = str(EXAMPLES / "an-evening-out" / "sam-chose-the-blues-bar.json")
+    assert main(["optimize", path, "--plans", "2"]) == 0
+    opening, _, _ = capsys.readouterr().out.partition("SCOREs under")
+    assert "first for sure" in opening
+    assert "The plan that can beat it" not in opening
+    assert (
+        "  Ranked first:\n"
+        "    Show at the blues bar: Sam\n"
+        "  Ranked second:\n"
+        "    Dinner at the deep-dish place: Sam\n"
+        "    Rooftop band: Sam\n"
+    ) in opening
+
+    assert main(["optimize", path, "--plans", "1"]) == 0
+    assert "Where the plans differ" not in capsys.readouterr().out
 
 
 def test_the_command_says_when_the_plan_is_not_first_for_sure(

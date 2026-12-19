@@ -1,5 +1,11 @@
 Of the schedules considered, this plan ranks first for every set of weights that agrees with the travelers' choices. Other durations may score higher.
 
+Where the plans differ in who takes part, start time or length:
+  Ranked first:
+    The soak in the onsen: Kai and Jo, taking 1 h
+  Ranked second:
+    The soak in the onsen: Kai and Jo, taking 2 h
+
 OPEN: Kai has not ranked a long soak. Until Kai does, the OPTIMIZER assumes nothing about how much it weighs for Kai beyond what Kai's choices between two plans say.
 
 OPEN: Jo has not ranked a short soak. Until Jo does, the OPTIMIZER assumes nothing about how much it weighs for Jo beyond what Jo's choices between two plans say.

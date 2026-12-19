@@ -1,5 +1,11 @@
 Of the schedules considered, this plan ranks first for every set of weights that agrees with the travelers' choices. Other times or durations may score higher.
 
+Where the plans differ in who takes part, start time or length:
+  Ranked first:
+    The day at the beach: Kai and Jo, taking 3 h 30 min
+  Ranked second:
+    The day at the beach: Kai and Jo, taking 2 h 45 min
+
 OPEN: Kai has not ranked a late day at the beach. Until Kai does, the OPTIMIZER assumes nothing about how much it weighs for Kai beyond what Kai's choices between two plans say.
 
 OPEN: Jo has not ranked home early from the beach. Until Jo does, the OPTIMIZER assumes nothing about how much it weighs for Jo beyond what Jo's choices between two plans say.

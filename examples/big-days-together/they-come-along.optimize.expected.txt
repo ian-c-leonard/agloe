@@ -1,5 +1,11 @@
 Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
 
+Where the plans differ in who takes part, start time or length:
+  Ranked first:
+    Boat tour on the lake: Alex, Sam and Jo
+  Ranked second:
+    Boat tour on the lake: Alex
+
 OPEN: Alex has not ranked a big day out and the big days out together. Until Alex does, the OPTIMIZER assumes nothing about how much they weigh for Alex beyond what Alex's choices between two plans say.
 
 OPEN: Sam has not ranked the big days out together. Until Sam does, the OPTIMIZER assumes nothing about how much it weighs for Sam beyond what Sam's choices between two plans say.

@@ -1138,15 +1138,20 @@ def _ordinal(number: int) -> str:
 
 
 def _compare_plans(file: File, ranked: Ranked) -> list[str]:
-    """Only the OPTIONs where attendance, a chosen start or a counted length differs."""
-    rival = ranked.rival
-    if rival is None:
+    """Show the rival when one can beat the first plan, otherwise the second if listed."""
+    if ranked.rival is not None:
+        alternative: Rival | Placed = ranked.rival
+        label = "  The plan that can beat it:"
+    elif ranked.next:
+        alternative = ranked.next[0]
+        label = "  Ranked second:"
+    else:
         return []
-    starts, other_starts = dict(ranked.starts), dict(rival.starts)
-    lengths, other_lengths = dict(ranked.lengths), dict(rival.lengths)
+    starts, other_starts = dict(ranked.starts), dict(alternative.starts)
+    lengths, other_lengths = dict(ranked.lengths), dict(alternative.lengths)
     changed = {
         option.id
-        for option, first, other in zip(file.options, ranked.who, rival.who, strict=True)
+        for option, first, other in zip(file.options, ranked.who, alternative.who, strict=True)
         if first != other
         or starts.get(option.id) != other_starts.get(option.id)
         or lengths.get(option.id) != other_lengths.get(option.id)
@@ -1154,7 +1159,7 @@ def _compare_plans(file: File, ranked: Ranked) -> list[str]:
     if not changed:
         return []
 
-    def side(plan: Ranked | Rival) -> list[str]:
+    def side(plan: Ranked | Rival | Placed) -> list[str]:
         options = _participation(file, plan.who, plan.starts, plan.lengths, changed)
         return [f"  {line}" for line in options] or ["    None of these OPTIONs."]
 
@@ -1163,8 +1168,8 @@ def _compare_plans(file: File, ranked: Ranked) -> list[str]:
         "Where the plans differ in who takes part, start time or length:",
         "  Ranked first:",
         *side(ranked),
-        "  The plan that can beat it:",
-        *side(rival),
+        label,
+        *side(alternative),
     ]
 
 
@@ -1187,7 +1192,7 @@ def _plan(
 def _participation(
     file: File, who: Who, starts: Starts, lengths: Lengths, only: set[str] | None = None
 ) -> list[str]:
-    """The same OPTION lines for the full plan and the comparison with its rival."""
+    """The same OPTION lines for the full plan and the comparison."""
     options = to_show(file.options)
     names = to_show(file.persons, "and")
     return [

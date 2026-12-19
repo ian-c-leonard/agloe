@@ -1,5 +1,12 @@
 Of the plans that work, this one comes first for sure: no set of weights that agrees with every PERSON's ranking and choices gives another a higher total.
 
+Where the plans differ in who takes part, start time or length:
+  Ranked first:
+    Architecture walk: Sam
+    Gallery on Erie Street: Sam
+  Ranked second:
+    Gallery on Huron Street: Sam
+
 SCOREs under the middle weights of each PERSON's ranking and choices:
   Sam: 91.7
   in all: 91.7
