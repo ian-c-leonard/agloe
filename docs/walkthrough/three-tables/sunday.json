@@ -1,0 +1,50 @@
+{
+  "persons": [
+    { "id": "alex", "name": "Alex" },
+    { "id": "sam", "name": "Sam" }
+  ],
+  "places": [
+    { "id": "club", "name": "The Blue Room" }
+  ],
+  "options": [
+    { "id": "sat", "name": "Saturday supper", "place": "club" },
+    { "id": "sun", "name": "Sunday supper", "place": "club" },
+    { "id": "mon", "name": "Monday supper", "place": "club" },
+    { "id": "set", "name": "The last jazz set", "place": "club" }
+  ],
+  "ways": [],
+  "wants": [
+    { "id": "dinner", "name": "a restaurant dinner", "holders": [{ "person": "alex", "degree": 10, "by": "alex", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" }, { "person": "sam", "degree": 10, "by": "sam", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-04-28T09:00:00-05:00[America/Chicago]" },
+    { "id": "late-dinner", "name": "a late dinner", "itinerary": { "more": { "of": "dinner", "starts": { "time_zone": "America/Chicago", "fine": "19:30", "too_little": "18:00" } } }, "holders": [{ "person": "alex", "degree": "like", "by": "alex", "at": "2027-04-28T09:01:00-05:00[America/Chicago]" }], "by": "alex", "at": "2027-04-28T09:01:00-05:00[America/Chicago]" },
+    { "id": "early-dinner", "name": "an early dinner", "itinerary": { "less": { "of": "dinner", "starts": { "time_zone": "America/Chicago", "fine": "18:00", "too_much": "19:30" } } }, "holders": [{ "person": "sam", "degree": "like", "by": "sam", "at": "2027-04-28T09:02:00-05:00[America/Chicago]" }], "by": "sam", "at": "2027-04-28T09:02:00-05:00[America/Chicago]" }
+  ],
+  "facts": [
+    { "id": "sat-time", "option": "sat", "starts_within": [{ "earliest_start": "2027-05-15T17:00:00-05:00[America/Chicago]", "latest_start": "2027-05-15T21:00:00-05:00[America/Chicago]" }], "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "sat-length", "option": "sat", "duration": "PT2H", "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "sat-entry", "option": "sat", "arrive_before_start": "PT0S", "at": "2027-05-06T09:02:00-05:00[America/Chicago]" },
+    { "id": "sat-is-dinner", "option": "sat", "satisfies": { "want": "dinner", "degree": 8 }, "at": "2027-05-06T09:03:00-05:00[America/Chicago]" },
+    { "id": "sat-is-walk-up", "option": "sat", "needs_right": false, "at": "2027-05-06T09:04:00-05:00[America/Chicago]" },
+    { "id": "sun-time", "option": "sun", "starts_within": [{ "earliest_start": "2027-05-16T17:00:00-05:00[America/Chicago]", "latest_start": "2027-05-16T21:00:00-05:00[America/Chicago]" }], "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "sun-length", "option": "sun", "duration": "PT2H", "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "sun-entry", "option": "sun", "arrive_before_start": "PT0S", "at": "2027-05-06T09:02:00-05:00[America/Chicago]" },
+    { "id": "sun-is-dinner", "option": "sun", "satisfies": { "want": "dinner", "degree": 8 }, "at": "2027-05-06T09:03:00-05:00[America/Chicago]" },
+    { "id": "sun-is-walk-up", "option": "sun", "needs_right": false, "at": "2027-05-06T09:04:00-05:00[America/Chicago]" },
+    { "id": "mon-time", "option": "mon", "starts_within": [{ "earliest_start": "2027-05-17T17:00:00-05:00[America/Chicago]", "latest_start": "2027-05-17T21:00:00-05:00[America/Chicago]" }], "at": "2027-05-06T09:00:00-05:00[America/Chicago]" },
+    { "id": "mon-length", "option": "mon", "duration": "PT2H", "at": "2027-05-06T09:01:00-05:00[America/Chicago]" },
+    { "id": "mon-entry", "option": "mon", "arrive_before_start": "PT0S", "at": "2027-05-06T09:02:00-05:00[America/Chicago]" },
+    { "id": "mon-is-dinner", "option": "mon", "satisfies": { "want": "dinner", "degree": 8 }, "at": "2027-05-06T09:03:00-05:00[America/Chicago]" },
+    { "id": "mon-is-walk-up", "option": "mon", "needs_right": false, "at": "2027-05-06T09:04:00-05:00[America/Chicago]" },
+    { "id": "every-dinner", "complete": { "satisfies": "dinner" }, "at": "2027-05-06T09:05:00-05:00[America/Chicago]" },
+    { "id": "original-set", "option": "set", "starts_at": "2027-05-16T21:45:00-05:00[America/Chicago]", "at": "2027-05-09T12:00:00-05:00[America/Chicago]" },
+    { "id": "set-length", "option": "set", "duration": "PT1H", "at": "2027-05-09T12:00:00-05:00[America/Chicago]" },
+    { "id": "set-entry", "option": "set", "arrive_before_start": "PT0S", "at": "2027-05-09T12:00:00-05:00[America/Chicago]" },
+    { "id": "walk-in", "option": "set", "needs_right": false, "at": "2027-05-09T12:00:00-05:00[America/Chicago]" },
+    { "id": "earlier-set", "option": "set", "starts_at": "2027-05-16T20:45:00-05:00[America/Chicago]", "replaces": ["original-set"], "at": "2027-05-12T12:00:00-05:00[America/Chicago]" }
+  ],
+  "decisions": [
+    { "id": "sat-together", "lock": "sat", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-09T16:00:00-05:00[America/Chicago]" },
+    { "id": "sun-together", "lock": "sun", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-09T16:00:00-05:00[America/Chicago]" },
+    { "id": "mon-together", "lock": "mon", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-09T16:00:00-05:00[America/Chicago]" },
+    { "id": "hear-the-set", "lock": "set", "persons": ["alex", "sam"], "by": "alex", "at": "2027-05-09T16:00:00-05:00[America/Chicago]" }
+  ]
+}
