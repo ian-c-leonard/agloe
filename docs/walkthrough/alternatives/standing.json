@@ -1,0 +1,11 @@
+{
+  "facts": [
+    {
+      "id": "bar-standing",
+      "option": "blues-bar",
+      "satisfies": {"want": "standing", "degree": 10},
+      "at": "2027-05-09T12:00:00-05:00[America/Chicago]",
+      "source": {"text": "The bar says the Saturday show is standing room only.", "evidence": "confirmed"}
+    }
+  ]
+}

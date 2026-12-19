@@ -1,0 +1,27 @@
+{
+  "wants": [
+    {
+      "id": "standing",
+      "name": "having to stand for any part of a show",
+      "holders": [{"person": "sam", "degree": -10, "by": "sam", "at": "2027-05-09T10:00:00-05:00[America/Chicago]"}],
+      "by": "sam",
+      "at": "2027-05-09T10:00:00-05:00[America/Chicago]"
+    }
+  ],
+  "facts": [
+    {
+      "id": "dinner-only",
+      "option": "dinner-pizzeria",
+      "satisfies": {"want": "standing", "degree": 0},
+      "at": "2027-05-09T10:10:00-05:00[America/Chicago]",
+      "source": {"text": "The pizzeria has no show on Saturday.", "evidence": "confirmed"}
+    },
+    {
+      "id": "roof-seats",
+      "option": "rooftop-band",
+      "satisfies": {"want": "standing", "degree": 0},
+      "at": "2027-05-09T10:15:00-05:00[America/Chicago]",
+      "source": {"text": "The rooftop provides every guest a seat for the entire Saturday set.", "evidence": "confirmed"}
+    }
+  ]
+}

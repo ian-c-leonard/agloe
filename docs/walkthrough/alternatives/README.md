@@ -20,6 +20,8 @@ uv run agloe preview examples/an-evening-out/blues-first.json "$story/notice.jso
 
 All three WANTs are likes. Even staying in would pass the first check. A PIN tests whether Sam can take part. Only the FACTs in this example fix the times. With flexible hours, read both schedules before promising the same evening.
 
+For a different question about the same two shows, [what if Sam needs to sit through the set?](seat.md)
+
 Here is what the next planner needs to know.
 
 > Sam was prepared to give up dinner for the better show. The bar has cancelled, so offer the pizzeria at seven and the rooftop band at nine. Both are walk-ups. The rooftop still gives Sam music and adds a view. Check the walk between the two doors before relying on the half hour. Sam hasn’t chosen a replacement.

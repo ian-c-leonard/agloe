@@ -1,0 +1,11 @@
+{
+  "facts": [
+    {
+      "id": "bar-seated",
+      "option": "blues-bar",
+      "satisfies": {"want": "standing", "degree": 0},
+      "at": "2027-05-09T12:00:00-05:00[America/Chicago]",
+      "source": {"text": "The bar guarantees every guest a seat for the entire Saturday show.", "evidence": "confirmed"}
+    }
+  ]
+}
