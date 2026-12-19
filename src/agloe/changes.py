@@ -97,6 +97,44 @@ def _compare_variants(before: File, old: Report, after: File, new: Report) -> li
     return lines
 
 
+def _compare_plans(before: File, old: Report, after: File, new: Report) -> list[str]:
+    times, parties = report.different_steps_in_words(before, old, after, new, "TRIP")
+    people = report.different_recipients_in_words(after, old, new, "TRIP")
+    for v, left, right in zip(before.variants, old.variants, new.variants, strict=True):
+        label = f"VARIANT {v.id}"
+        revised = after.supposing(v)
+        moved, changed = report.different_steps_in_words(
+            before.supposing(v), left.report, revised, right.report, label
+        )
+        times += moved
+        parties += changed
+        people += report.different_recipients_in_words(revised, left.report, right.report, label)
+    lines: list[str] = []
+    if times:
+        lines += [
+            "Times that differ between the ITINERARIES shown",
+            "A time chosen within a window can change while the old time still works.",
+            "Check what the travelers were counting on.",
+            *times,
+            "",
+        ]
+    if parties:
+        lines += [
+            "Who takes part when the times stay the same",
+            "Check who planned to go. Other groups may still work.",
+            *parties,
+            "",
+        ]
+    if people:
+        lines += [
+            "Who takes an OBJECT in the ITINERARIES shown",
+            "Check that the new person agrees and has any permission needed.",
+            *people,
+            "",
+        ]
+    return lines
+
+
 def _changed_choices(old: Report, new: Report) -> list[dict[str, str]]:
     """Compare selections of the same LOCK in the same question, in report order."""
     changed: list[dict[str, str]] = []
@@ -182,6 +220,7 @@ def review(
             "",
             *_compare_variants(before, old, after, new),
             *(report.changed_choice_in_words(before, after, **row) for row in choices),
+            *_compare_plans(before, old, after, new),
             *_summary("TRIP before" if variants else "Before", before, old),
             *_summary("TRIP after" if variants else "After", after, new),
             *report.purchases_in_preview(before, old, after, new),

@@ -39,3 +39,17 @@ uv run agloe preview examples/an-evening-out/blues-first.json "$story/dinner.jso
 Both evenings are still FEASIBLE. Look at the warning for the rooftop after the change. If dinner takes the full 135 minutes, Sam will still be eating 15 minutes into the set. That leaves out any walk between the doors. Check whether Sam can eat earlier before relying on the rooftop. The bar plan skips dinner and keeps its timing.
 
 An early arrival changes which time matters. In [the flight home](../../../examples/flight-home/works-but-risky.json), Alex and Sam can reach the airport at 4:20 pm for a 5 pm flight and still be five minutes late. They have to be there by 4:15 pm.
+
+## When the same dinner moves
+
+Try the [earlier sitting](earlier-table.json) on its own against the original evening.
+
+```sh
+story=docs/walkthrough/alternatives
+uv run agloe preview examples/an-evening-out/blues-first.json "$story/earlier-table.json" \
+  --variant "$(cat "$story/bar.json")" --variant "$(cat "$story/roof.json")"
+```
+
+The TRIP and both VARIANTs are FEASIBLE on both sides. The rooftop plan shows dinner starting at six instead of seven and ending at 7:30 instead of 8:30. If Sam told a friend to meet at seven, that matters now. If the two were only considering dinner, the earlier sitting is information for a choice they can still make.
+
+Compare the times in the two ITINERARIES with what the travelers expect. An hour chosen inside a window can move even if the original hour still works.
