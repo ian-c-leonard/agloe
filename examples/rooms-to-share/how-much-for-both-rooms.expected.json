@@ -1,0 +1,109 @@
+{
+  "answer": "UNDETERMINED",
+  "missing": [
+    [
+      {
+        "what": "price",
+        "option": "night",
+        "offer": "rooms",
+        "buys": [
+          {
+            "person": "alex",
+            "option": "night",
+            "offer": "rooms",
+            "place_number": 1,
+            "price": null
+          },
+          {
+            "person": "sam",
+            "option": "night",
+            "offer": "rooms",
+            "place_number": 2,
+            "price": null
+          },
+          {
+            "person": "jo",
+            "option": "night",
+            "offer": "rooms",
+            "place_number": 1,
+            "price": null
+          }
+        ],
+        "at_most": null
+      }
+    ]
+  ],
+  "plans": [
+    {
+      "buys": [
+        {
+          "person": "alex",
+          "option": "night",
+          "offer": "rooms",
+          "place_number": 1,
+          "price": null,
+          "budget": null,
+          "only_if_needed": false
+        },
+        {
+          "person": "sam",
+          "option": "night",
+          "offer": "rooms",
+          "place_number": 2,
+          "price": null,
+          "budget": null,
+          "only_if_needed": false
+        },
+        {
+          "person": "jo",
+          "option": "night",
+          "offer": "rooms",
+          "place_number": 1,
+          "price": null,
+          "budget": null,
+          "only_if_needed": false
+        }
+      ],
+      "caps": [
+        {
+          "cap": "trip-cap",
+          "budget": "trip-money",
+          "currency": "USD",
+          "limit": "450.00",
+          "paid": "0.00",
+          "to_pay": "0.00",
+          "might_be_paid": [],
+          "asked": [],
+          "to_buy": "0.00",
+          "to_buy_at_most_if_needed": "0.00",
+          "left": "450.00"
+        }
+      ]
+    }
+  ],
+  "budgets": [
+    {
+      "id": "trip-money",
+      "persons": [
+        "alex",
+        "sam",
+        "jo"
+      ],
+      "currencies": [
+        "USD"
+      ]
+    }
+  ],
+  "ways_left": {
+    "wants": [],
+    "travel": [],
+    "rights": [
+      {
+        "option": "night",
+        "places": 4,
+        "booked": [],
+        "complete": "no-other-room"
+      }
+    ]
+  }
+}

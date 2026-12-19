@@ -961,6 +961,12 @@ def test_a_booking_for_several_options_is_under_each_of_them() -> None:
     assert friday["bookings"][0]["says"].startswith("a BOOKING that covers Alex;")
 
 
+def test_a_weekend_room_names_the_guests_who_use_it_each_night() -> None:
+    friday, saturday = rights_of("a-room-for-the-weekend/jo-comes-on-saturday")["rights"]
+    assert friday["offers"][0]["uses"] == "In the plan: Alex uses it."
+    assert saturday["offers"][0]["uses"] == "In the plan: Alex and Jo use it."
+
+
 def test_an_offer_for_several_options_is_under_each_of_them() -> None:
     """The weekend sells Friday night and Saturday night together. Each night says so, and
     Alex takes its one place."""

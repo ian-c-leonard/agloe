@@ -256,6 +256,76 @@ def test_two_offers_and_the_cheaper_one_is_shared() -> None:
     ]
 
 
+def conditional(file: File) -> Document:
+    """The purchases as a reader of JSON sees them."""
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    return json.loads(json.dumps(report.as_json(file, found)))
+
+
+@pytest.mark.parametrize("other", ["sam", "kim"])
+def test_count_the_places_in_a_conditional_plan(other: str) -> None:
+    """Breakfast is open. The price alone cannot tell who shares with Alex."""
+    file = night(
+        rooms(2, 2),
+        caps=[cap("money", "450.00 USD")],
+        wants=[must("breakfast", "sam"), sharing("pair", "alex", other)],
+    )
+    (plan,) = conditional(file)["plans"]
+    assert [(b["person"], b["place_number"]) for b in plan["buys"]] == [
+        (person, 1 if person in ("alex", other) else 2) for person in PEOPLE
+    ]
+    assert plan["caps"][0]["to_buy"] == "400.00"
+
+
+def test_a_shared_room_can_be_paid_for_by_one_guest() -> None:
+    """Only Alex can pay in dollars. The unknown price is per room."""
+    pair = ("alex", "sam")
+
+    def hotel(price: str | None) -> File:
+        return night(
+            rooms(1, 2, price),
+            persons=pair,
+            budgets=[budget("money", "alex"), EUROS],
+            caps=[cap("money", "200.00 USD")],
+        )
+
+    file = hotel(None)
+    said = conditional(file)
+    assert [b["place_number"] for b in said["missing"][0][0]["buys"]] == [1, 1]
+    assert [b["place_number"] for b in said["plans"][0]["buys"]] == [1, 1]
+    words = report.as_text(file, checked(file))
+    assert "the price of 1 place from rooms can be paid for alex and sam" in words
+    assert "can each pay" not in words
+    assert checked(hotel("200.00 USD")).answer is Answer.FEASIBLE
+    assert checked(hotel("200.01 USD")).answer is Answer.INFEASIBLE
+
+
+def test_the_hotel_quotes_the_same_price_for_both_rooms() -> None:
+    story = EXAMPLES / "rooms-to-share" / "how-much-for-both-rooms.json"
+    doc = json.loads(story.read_bytes())
+    (offer,) = [fact["offer"] for fact in doc["facts"] if fact["id"] == "rooms"]
+    for price, answer in [("225.00", Answer.FEASIBLE), ("225.01", Answer.INFEASIBLE)]:
+        offer["prices"] = [{"amount": price, "currency": "USD"}]
+        assert checked(load(doc)).answer is answer
+
+
+def test_repeat_numbers_in_different_offers_are_different_purchases() -> None:
+    file = night(
+        rooms(1, 2, id="twin"),
+        rooms(1, 2, id="another"),
+        caps=[cap("money", "450.00 USD")],
+        wants=[must("breakfast", "sam")],
+    )
+    (plan,) = conditional(file)["plans"]
+    assert [(b["offer"], b["place_number"]) for b in plan["buys"]] == [
+        ("twin", 1),
+        ("twin", 1),
+        ("another", 1),
+    ]
+    assert plan["caps"][0]["to_buy"] == "400.00"
+
+
 def test_without_a_complete_set_a_full_room_leaves_the_trip_undetermined() -> None:
     """A room for two is left. One more right for any one of the three is enough."""
     file = night(rooms(1, 2), sold_out=False)

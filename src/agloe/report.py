@@ -1313,17 +1313,25 @@ def _broken_as_json(file: File, report: Report, found: Broken) -> dict[str, obje
     return out
 
 
+def _purchase_as_json(cover: Cover) -> dict[str, object]:
+    """One right in a case. The place number ties several rights to one price."""
+    return {
+        "person": cover.person,
+        **({"object": cover.object} if cover.object is not None else {}),
+        "option": cover.option,
+        "offer": cover.by,
+        **({"place_number": cover.place} if cover.place is not None else {}),
+        "price": _money_as_json(cover.price),
+    }
+
+
 def _plan_as_json(file: File, plan: Plan) -> dict[str, object]:
     """One plan for a case: who buys which place, and the sum for each cap."""
     return {
         "buys": [
             {
-                "person": cover.person,
-                **({"object": cover.object} if cover.object is not None else {}),
-                "option": cover.option,
-                "offer": cover.by,
+                **_purchase_as_json(cover),
                 **_also_for(file, cover.option, cover.by),
-                "price": _money_as_json(cover.price),
                 "budget": cover.budget,
                 **({"shared_by": _shared_by_as_json(cover.shared_by)} if cover.shared_by else {}),
                 "only_if_needed": right_needed(file, cover) is None,
@@ -1425,16 +1433,7 @@ def _missing_as_json(file: File, needed: Missing) -> dict[str, object]:
         found = next(f for f in file.facts if isinstance(f, Offer) and f.id == unknown.about)
         out["why"] = _why_open(file, found)
     if needed.buys:
-        out["buys"] = [
-            {
-                "person": cover.person,
-                **({"object": cover.object} if cover.object is not None else {}),
-                "option": cover.option,
-                "offer": cover.by,
-                "price": _money_as_json(cover.price),
-            }
-            for cover in needed.buys
-        ]
+        out["buys"] = [_purchase_as_json(cover) for cover in needed.buys]
     out["at_most"] = None if needed.at_most is None else length_written(needed.at_most)
     if needed.bets:
         out["bets"] = [_bet_as_json(file, needed.unknown, bet) for bet in needed.bets]
@@ -3908,7 +3907,7 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
             what = _listed(["this", *(_name(file, each, "and") for each in others)])
             who = _people(file, tuple(buyers))
             mark = f"{who} still {'has' if one else 'have'} to buy a right to {what}{if_needed}"
-        sharing = f": {_sharing_in_words(file, shares)}" if shares else ""
+        sharing = f": {_sharing_in_words(file, shares, several=bool(others))}" if shares else ""
         marks.setdefault(line_of_option[option], []).append(
             f"{mark}, from {offer}{by_when}{sharing}."
         )
@@ -4351,8 +4350,13 @@ def _wanted(file: File, needed: Missing, alone: bool) -> str:
             can_be_paid = f"has a price that can be paid for {each}{things}"
             return _OwnWords(f"a place from {unknown.about} {can_be_paid}")
         buyers = tuple(cover.person for cover in needed.buys if cover.person is not None)
-        each = " each" if len(buyers) > 1 else ""
         who = _people(file, buyers)
+        count = len(one_each(needed.buys))
+        if count < len(buyers):
+            return _OwnWords(
+                f"the price of {_places(count)} from {unknown.about} can be paid for {who}"
+            )
+        each = " each" if len(buyers) > 1 else ""
         return _OwnWords(f"a place from {unknown.about} has a price that {who} can{each} pay")
     if unknown.what == "charged":
         booking = next(
@@ -4911,7 +4915,9 @@ def _plan_in_words(file: File, plan: Plan, settled: bool = True) -> list[str]:
                 if (each.option, each.by, each.place) == (cover.option, cover.by, cover.place)
                 and each.person is not None
             ]
-            if len(sharers) > 1:
+            if len(sharers) > 1 and cover.later:
+                place = f"{_people(file, tuple(sharers))} hold place {cover.place} from {cover.by}"
+            elif len(sharers) > 1:
                 place = f"{_people(file, tuple(sharers))} share a place from {cover.by}"
             else:
                 place = f"{_people(file, tuple(sharers))} buys a place from {cover.by}"
@@ -5162,8 +5168,10 @@ def _being_together(file: File, want: Want, holders: Sequence[str], apart: bool 
     return f"to be together with {whom} in {scope}, {either}"
 
 
-def _sharing_in_words(file: File, shares: Sequence[Sequence[str]]) -> str:
-    """Who shares which place, as words: Alex and Sam share one place, and Kim has one."""
+def _sharing_in_words(file: File, shares: Sequence[Sequence[str]], *, several: bool = False) -> str:
+    """Who holds which place. Across several OPTIONs they can use it at different times."""
+    if several:
+        return _listed([f"one place would cover {_people(file, tuple(group))}" for group in shares])
     parts = [
         f"{_people(file, tuple(sharers))} share one place"
         if len(sharers) > 1

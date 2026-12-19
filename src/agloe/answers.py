@@ -2615,14 +2615,31 @@ def _purchases(
     """Who buys which place in the ITINERARY shown where a set of unknown FACTs turns out well.
 
     Every other unknown FACT turns out badly there. ``world`` is that world, where it is not
-    the one in which each FACT of the set turns out as well as it can. A place of an OFFER
-    for several OPTIONs is there once.
+    the one in which each FACT of the set turns out as well as it can. Each PERSON who holds a place
+    is there once for it, under the OPTION where the plan buys it.
     """
     world = world or with_these_at_best(file, enough)
     plan = shown(file, world)
     if plan is None:
         raise AssertionError("a set of unknown FACTs that is enough shows no ITINERARY")
-    return [cover for cover in _covers(file, world, plan) if cover.to_buy and cover.again is None]
+    buys: list[Cover] = []
+    first: dict[tuple[str, int], Cover] = {}
+    holders: set[tuple[str, int, str | None]] = set()
+    for cover in _covers(file, world, plan):
+        if not cover.to_buy:
+            continue
+        if cover.place is None:
+            if cover.again is None:
+                buys.append(cover)
+            continue
+        # A guest who joins on the second night holds the same room. Keep the
+        # purchase and all its later OPTIONs, even for a guest who missed the first.
+        bought = first.setdefault((cover.by, cover.place), cover)
+        holder = (cover.by, cover.place, cover.person)
+        if holder not in holders:
+            holders.add(holder)
+            buys.append(replace(bought, person=cover.person))
+    return buys
 
 
 def _plan_of(file: File, shown: Shown, enough: Sequence[Missing]) -> Plan:
