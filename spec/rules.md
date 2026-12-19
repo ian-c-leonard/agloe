@@ -508,7 +508,7 @@ Kai soaks in an onsen from 5 pm and chooses how long, from one hour to four, and
 
 The plan is one of the TRIP's plans, so the COMPILER's report on the plan shown first states the OPTION's range as the FILE does, and the ITINERARY that it shows takes the length that the plan sets.
 
-A ranking compares only the schedules considered. Where a preference can set a start or a length, the report says that other schedules may score higher. In JSON, `schedule_search` is `sampled`. The limit applies to every ranking in the report, including a VARIANT or a fix. Being first for sure concerns the weights used to compare these plans.
+A ranking compares only the schedules considered. Where a preference can set a start or a length, the report says that other schedules may score higher. In JSON, `schedule_search` is `sampled`. The limit applies to every ranking in the report, including a VARIANT or a fix. Being first for sure concerns the weights used to compare these plans. A plan may rank first at every such set of weights and still depend on how long a visit takes. Where that plan is not ROBUST, the ranking in words flags the timing risk before the SCOREs. It does the same for the first plan of each VARIANT and fix. The WARNING on a ranked plan applies to that plan alone. For example, a tour at ten can take half an hour to an hour and a half. The plan with lunch at eleven can come first even though only the plan without lunch holds for every length of the tour.
 
 Suppose Jo joins Kai at the onsen. Jo finds 90 minutes fine and two hours too long. The OPTIMIZER still tries one, two and three hours. One hour comes first with 0 for Kai and 100 for Jo. At 90 minutes Kai would get 25 and Jo would still get 100. A planner can check that length separately.
 

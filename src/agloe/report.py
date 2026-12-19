@@ -1750,14 +1750,19 @@ def as_text(
     report: Report,
     set_starts: Collection[str] = (),
     set_lengths: Collection[str] = (),
+    *,
+    ranked_plan: bool = False,
 ) -> str:
     """The Report in plain words, ending with a line break.
 
     ``set_starts`` names the OPTIONs whose start the plan shown sets, where the OPTIMIZER
-    shows a plan that sets starts, and ``set_lengths`` those whose length it sets.
+    shows a plan that sets starts, and ``set_lengths`` those whose length it sets. A
+    ``ranked_plan`` has been checked with its choices fixed. Another plan might hold.
     """
     clock = clock_for(file, report)
-    lines = _answer_lines(file, clock, report, set_starts=set_starts, set_lengths=set_lengths)
+    lines = _answer_lines(
+        file, clock, report, set_starts=set_starts, set_lengths=set_lengths, ranked_plan=ranked_plan
+    )
     lines += _in_words_only(file, clock)
     lines += _terms_in_words(file, clock, report.in_no_plan)
     lines += _ways_left_in_words(file)
@@ -1788,6 +1793,8 @@ def _answer_lines(
     below: bool = True,
     set_starts: Collection[str] = (),
     set_lengths: Collection[str] = (),
+    *,
+    ranked_plan: bool = False,
 ) -> list[str]:
     """What a Report says of its answer in plain words, line by line. ``below`` says whether
     the ways left come below it. ``set_starts`` names the OPTIONs whose start the plan shown
@@ -1796,7 +1803,9 @@ def _answer_lines(
     Where a LOCK lists OPTIONs, the lines are about the TRIP with a LOCK on the one it takes,
     and the last lines say which that is."""
     taken = file.taking(dict(report.firsts))
-    lines = _lines_of_the_answer(taken, clock, report, below, set_starts, set_lengths)
+    lines = _lines_of_the_answer(
+        taken, clock, report, below, set_starts, set_lengths, ranked_plan=ranked_plan
+    )
     return lines + _firsts_in_words(file, report)
 
 
@@ -1807,10 +1816,12 @@ def _lines_of_the_answer(
     below: bool = True,
     set_starts: Collection[str] = (),
     set_lengths: Collection[str] = (),
+    *,
+    ranked_plan: bool = False,
 ) -> list[str]:
     """What ``_answer_lines`` says, of a FILE whose LOCKs each name one OPTION."""
     if report.answer is Answer.FEASIBLE:
-        lines = _feasible(file, clock, report, set_starts, set_lengths)
+        lines = _feasible(file, clock, report, set_starts, set_lengths, ranked_plan=ranked_plan)
     elif report.answer is Answer.INFEASIBLE:
         how = ", given the BUDGETs of this FILE" if report.given_budgets else " by themselves"
         lines = [
@@ -3405,14 +3416,15 @@ def _feasible(
     report: Report,
     set_starts: Collection[str] = (),
     set_lengths: Collection[str] = (),
+    *,
+    ranked_plan: bool = False,
 ) -> list[str]:
     to_buy = _to_buy(file, report)
     # Nothing checks a must or a must-not in words only: the trip works by everything else.
     checked = " by everything that can be checked" if file.unchecked else ""
+    risk = "this plan may fail" if ranked_plan else "no plan is sure to hold"
     if not report.robust:
-        lines = [
-            f"FEASIBLE, with a WARNING: this trip can work{checked}, but no plan is sure to hold."
-        ]
+        lines = [f"FEASIBLE, with a WARNING: this trip can work{checked}, but {risk}."]
     elif to_buy:
         lines = [
             f"FEASIBLE, with a WARNING: this trip works{checked}, but not everything is booked yet."
@@ -3486,7 +3498,7 @@ def _feasible(
             worst += ", or their shortest where a WANT asks that one is not over before a time"
         lines += [
             "",
-            f"WARNING: no plan is sure to hold if the uncertain parts take {worst}."
+            f"WARNING: {risk} if the uncertain parts take {worst}."
             f' Each line marked "!"{" that names no OFFER" if to_buy else ""} says what would'
             " go wrong at the step above it.",
         ]

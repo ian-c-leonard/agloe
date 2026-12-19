@@ -107,38 +107,37 @@ def as_text(
         if warning and _has_ranking(repair, variants):
             text = f"Rankings cover the schedules considered. {warning}\n\n{text}"
         return text
-    weights = "no set of weights that agrees with every PERSON's ranking and choices"
+    scope = "Of the schedules considered" if warning else "Of the plans that work"
     if ranked.alone:
+        if warning:
+            heading = (
+                "Of the schedules considered, only this plan works and holds nothing needless."
+            )
+        else:
+            only = "This is the only plan that works and holds nothing needless"
+            heading = only + (", so it comes first for sure." if ranked.report.robust else ".")
+    elif ranked.sure and (warning or not ranked.report.robust):
         heading = (
-            "This is the only plan that works and holds nothing needless, so it comes first for"
-            " sure."
+            f"{scope}, this plan ranks first for every set of weights"
+            " that agrees with the travelers' choices."
         )
     elif ranked.sure:
         heading = (
-            f"Of the plans that work, this one comes first for sure: {weights} gives another a"
-            " higher total."
+            "Of the plans that work, this one comes first for sure: no set of weights that agrees"
+            " with every PERSON's ranking and choices gives another a higher total."
         )
     else:
         heading = (
-            "Of the plans that work, this one comes first, though not for sure: under some sets"
+            f"{scope}, this one comes first, though not for sure: under some sets"
             " of weights that agree with every PERSON's ranking and choices, another plan has a"
             f" higher total, by {points(ranked.shortfall)} at most. Each other plan can fall at"
             " least as far behind."
         )
-    names = to_show(file.persons, "and")
     if warning:
-        if ranked.alone:
-            heading = (
-                "Of the schedules considered, only this plan works and holds nothing needless."
-            )
-        elif ranked.sure:
-            heading = (
-                "Of the schedules considered, this plan ranks first for every set of weights"
-                " that agrees with the travelers' choices."
-            )
-        else:
-            heading = heading.replace("Of the plans that work", "Of the schedules considered")
         heading += " " + warning
+    if not ranked.report.robust:
+        heading = "Timing at risk. " + heading
+    names = to_show(file.persons, "and")
     lines = _not_counted(file)
     if lines:
         lines.append("")
@@ -242,7 +241,11 @@ def as_text(
     lines += ["", "The plan shown first:", ""]
     setting = [option for option, _ in ranked.starts]
     lengthened = lengths_set(file, ranked.who, ranked.lengths)
-    return "\n".join(lines) + "\n" + report.as_text(file, ranked.report, setting, lengthened)
+    return (
+        "\n".join(lines)
+        + "\n"
+        + report.as_text(file, ranked.report, setting, lengthened, ranked_plan=True)
+    )
 
 
 def _open(file: File, ranked: Ranked) -> list[str]:
@@ -418,6 +421,17 @@ def _not_fitting(file: File, name: str, ids: Sequence[str]) -> str:
     )
 
 
+def _position(first: Ranked) -> str:
+    """The certainty of the ranking and the timing of this plan are separate questions."""
+    if not first.sure:
+        words = f"though not for sure: {_behind(first.shortfall)}"
+    elif first.report.robust:
+        return "for sure."
+    else:
+        words = "for every set of weights consistent with the travelers' choices."
+    return words if first.report.robust else f"{words} Timing at risk."
+
+
 def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) -> list[str]:
     """Each VARIANT asked about by the plan that comes first for it: first how it differs from
     ``trip``, the TRIP's plan shown first, then the plan with its SCOREs and its money. Where
@@ -462,7 +476,6 @@ def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) ->
             else:
                 said = f"does not take part in {left}"
             lines.append(f"    {names[person]} {said}")
-        sure = "for sure." if found.sure else f"though not for sure: {_behind(found.shortfall)}"
         first = Placed(
             found.who,
             found.shortfall,
@@ -473,7 +486,7 @@ def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) ->
             found.starts,
             found.lengths,
         )
-        lines += [f"  {lead} comes first {sure}", *_placed(file, first)]
+        lines += [f"  {lead} comes first {_position(found)}", *_placed(file, first)]
         money = report.money_by_currency(file, found.report)
         if money:
             lines += ["  The money of this plan, by currency:", *(f"  {line}" for line in money)]
@@ -576,7 +589,6 @@ def _fixed(file: File, fix: Fix, sampled: bool) -> list[str]:
             )
     lead = "Of the schedules considered with this fix" if sampled else "With it"
     first = fix.first
-    sure = "for sure." if first.sure else f"though not for sure: {_behind(first.shortfall)}"
     placed = Placed(
         first.who,
         first.shortfall,
@@ -590,7 +602,7 @@ def _fixed(file: File, fix: Fix, sampled: bool) -> list[str]:
     return [
         f"  {changes} and {persons} affected. {touches}.",
         f"  The DECISIONs that would make it: {_listed(made)}.",
-        f"  {lead}, this plan comes first {sure}",
+        f"  {lead}, this plan comes first {_position(first)}",
         *_placed(file, placed),
     ]
 

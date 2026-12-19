@@ -27,6 +27,7 @@ from tests.stories import (
     lasts_as_chosen,
     lasts_between,
     lock,
+    must,
     satisfies,
     stays,
     trip_document,
@@ -390,6 +391,68 @@ def test_the_warning_applies_to_plans_compared_and_repairs_too() -> None:
     text = optimizer_report.as_text(clash, checked, repair)
     assert "Other durations may score higher." in text
     assert "Of the schedules considered with this fix, this plan comes first" in text
+
+
+def _lunch(*, clash: bool = False) -> File:
+    """Alex must take the tour. A short tour leaves time for lunch with a friend."""
+    options = [stays("tour", "dock"), stays("lunch", "dock")]
+    facts = [
+        on("tour", 15, 10),
+        lasts_between("tour", "PT30M", "PT90M"),
+        on("lunch", 15, 11),
+        lasts("lunch", "PT30M"),
+        satisfies("lunch", "pie"),
+        every("pie"),
+    ]
+    locks = [lock("tour", "alex")]
+    if clash:
+        options.append(stays("reading", "dock"))
+        facts.extend([on("reading", 15, 10), lasts("reading", "PT30M")])
+        locks.append(lock("reading", "alex"))
+    facts.extend(cutoff(option["id"], "PT0S") for option in options)
+    return load(
+        trip_document(
+            ["alex"], ["dock"], options, facts, locks, wants=[must("pie", likes=["alex"])]
+        )
+    )
+
+
+def test_a_sure_ranking_can_favor_a_plan_that_misses_lunch() -> None:
+    file = asked(_lunch(), variant("meal", ("pin-meal", "lunch", ("alex",))))
+    assert compiler.check(file).robust is True
+    first = ranked(file)
+    assert first.sure and first.report.robust is False
+    beside = compiler.side_by_side(file)
+    assert beside == optimizer.side_by_side(file)
+    words = optimizer_report.as_text(file, first, variants=beside)
+    lead, rest = words.split("SCOREs under", 1)
+    assert "Timing at risk" in lead and "weights" in lead
+    assert "first for sure" not in words and "no plan is sure" not in words
+    meal, detail = rest.split("The plan shown first:")
+    assert "Timing at risk" in meal.split("VARIANT meal:")[1]
+    assert "this plan may fail" in detail and "30 min" in detail
+    raw: dict[str, Any] = optimizer_report.as_json(file, first, variants=beside)
+    assert raw["first"]["sure"] and not raw["report"]["robust"]
+    assert not raw["variants"][0]["report"]["robust"]
+
+
+def test_each_fix_says_whether_its_own_first_plan_is_at_risk() -> None:
+    file = _lunch(clash=True)
+    fixes = compiler.repair(file)
+    assert fixes == optimizer.repair(file)
+    assert {fix.first.report.robust for fix in fixes.fixes} == {True, False}
+    text = optimizer_report.as_text(file, compiler.check(file), fixes)
+    assert text.count("Timing at risk") == sum(not fix.first.report.robust for fix in fixes.fixes)
+
+
+def test_a_check_without_a_robust_plan_still_says_so() -> None:
+    file = read(EXAMPLES / "flight-home" / "works-but-risky.json")
+    assert "no plan is sure to hold" in report.as_text(file, compiler.check(file))
+    first = ranked(file)
+    assert first.alone
+    text = optimizer_report.as_text(file, first)
+    assert "Timing at risk" in text.split("SCOREs under")[0]
+    assert "first for sure" not in text and "no plan is sure" not in text
 
 
 def test_a_plan_ranked_next_says_how_long_it_takes() -> None:

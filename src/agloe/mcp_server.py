@@ -95,7 +95,9 @@ async def check(
     description=(
         "Rank the plans that work for a TRIP. When `schedule_search` is `sampled`, "
         "`sure` applies only to the schedules considered. Check other promising start times "
-        "or durations separately. Check each request in `first.not_counted` "
+        "or durations separately. A plan can rank first even when its timing is at risk. "
+        "Check `report.robust` and `report.at_worst` for that plan and each variant. "
+        "Check each request in `first.not_counted` "
         "against the travelers' words and holders in `report.in_words`, even when `first.sure` "
         "is true. Compare who does what in `report.itinerary` and `first.rival.plan` when "
         "there is a rival. Give the FILE in `file`, as a JSON object or as "
