@@ -1,4 +1,4 @@
-"""Agloe: a standard format for trips, a compiler that checks them, and an optimizer.
+"""Agloe checks travel plans and compares alternatives using the travelers' priorities.
 
 ``read`` or ``load`` a FILE, then ``check`` it. ``agloe.report`` puts the Report into words.
 """

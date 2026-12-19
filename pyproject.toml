@@ -1,7 +1,7 @@
 [project]
 name = "agloe"
 version = "0.0.0"
-description = "A standard format for trips, a compiler that checks them, and an optimizer that finds the best version."
+description = "Check travel plans, compare alternatives, and see what a change would affect."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]

@@ -3,6 +3,7 @@ the COMPILER checks it apart, with its PINs, and the OPTIMIZER shows it beside t
 
 import json
 from dataclasses import replace
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, cast
 
@@ -297,9 +298,12 @@ def test_the_optimizer_ranks_the_trip_and_shows_each_variant_beside_it(
         "  It comes first for sure.\n"
         "  Show at the blues bar: Sam\n"
         "  SCOREs: Sam 55; in all 55\n"
+        "  PIN pin-the-bar: Sam takes part in Show at the blues bar\n"
         "\n"
         "VARIANT dinner-first: Dinner before the blues bar\n"
         "  INFEASIBLE: no plan of it works.\n"
+        "  PIN pin-dinner: Sam takes part in Dinner at the deep-dish place\n"
+        "  PIN pin-the-bar-after-dinner: Sam takes part in Show at the blues bar\n"
         "\n"
         "The plan shown first:\n"
     ) in text
@@ -340,15 +344,80 @@ def test_the_optimizer_ranks_the_trip_and_shows_each_variant_beside_it(
         Answer.INFEASIBLE,
         Answer.UNDETERMINED,
     ]
+    ranked = compiler.rank(morning)
+    assert ranked is not None
+    assert (
+        "  UNDETERMINED. The FILE does not say enough to tell.\n"
+        "  PIN pin-cafe: sam takes part in cafe\n"
+    ) in optimizer_report.as_text(morning, ranked, None, side)
     # The base TRIP and the VARIANT each get an answer, even when neither works.
     path = tmp_path / "morning.json"
     path.write_text(json.dumps(morning_document(lock("visit", "alex"), lock("boat", "alex"))))
     cafe = ["--variant", json.dumps(THE_CAFE)]
     capsys.readouterr()
     assert main(["optimize", str(path), *cafe]) == 1
-    assert "VARIANT the-cafe" in capsys.readouterr().out
+    assert "  PIN pin-cafe: sam takes part in cafe\n" in capsys.readouterr().out
     assert main(["optimize", "--json", str(path), *cafe]) == 1
-    assert "variants" not in json.loads(capsys.readouterr().out)["report"]
+    result = json.loads(capsys.readouterr().out)
+    assert "variants" not in result["report"]
+    assert result["variants"][0]["pins"] == THE_CAFE["pins"]
+
+
+@pytest.mark.parametrize("command", ["check", "optimize", "weigh"])
+def test_the_report_keeps_the_variants_as_asked(
+    command: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The two questions about Sam's evening, including both PINs of the one that cannot work."""
+    args = [command, "--json", str(BLUES_FIRST)]
+    assert main(args) == 0
+    assert "variants" not in json.loads(capsys.readouterr().out)
+    for each in EVENING:
+        args.extend(["--variant", json.dumps(each)])
+    assert main(args) == 0
+    result = json.loads(capsys.readouterr().out)
+    for shown, asked in zip(result["variants"], EVENING, strict=True):
+        assert {key: shown[key] for key in asked} == asked
+    if command == "weigh":
+        assert [pin["variant"] for pin in result["pins"] if "variant" in pin] == [
+            "the-blues-bar",
+            "dinner-first",
+        ]
+        assert result["pins"][-1]["best"] is None
+
+
+def test_weigh_shows_the_pins_of_each_question(capsys: pytest.CaptureFixture[str]) -> None:
+    asking_both = [part for each in EVENING for part in ("--variant", json.dumps(each))]
+    assert main(["weigh", str(BLUES_FIRST), "--option", "rooftop-band", *asking_both]) == 0
+    assert (
+        "  VARIANT the-blues-bar, Sam goes to the blues bar: rules out Sam in Dinner at the"
+        " deep-dish place; Sam in Rooftop band. Best SCORE left: 55.\n"
+        "    PIN pin-the-bar: Sam takes part in Show at the blues bar\n"
+        "  VARIANT dinner-first, Dinner before the blues bar: no plan works with it, so it rules"
+        " out every PERSON in every OPTION.\n"
+        "    PIN pin-dinner: Sam takes part in Dinner at the deep-dish place\n"
+        "    PIN pin-the-bar-after-dinner: Sam takes part in Show at the blues bar\n"
+    ) in capsys.readouterr().out
+
+
+def test_no_plan_to_weigh_leaves_the_questions_unanswered(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "morning.json"
+    path.write_text(json.dumps(morning_document(lock("visit", "alex"), lock("boat", "alex"))))
+    args = ["weigh", str(path), "--variant", json.dumps(THE_VISIT)]
+    assert main([*args, "--json"]) == 1
+    assert json.loads(capsys.readouterr().out) == {
+        "best": None,
+        "pins": [],
+        "unavailable": [],
+        "variants": [THE_VISIT],
+    }
+    assert main(args) == 1
+    assert capsys.readouterr().out.endswith(
+        "These VARIANTs were not weighed.\n"
+        "  VARIANT the-visit, the-visit\n"
+        "    PIN pin-visit: alex and sam take part in visit\n"
+    )
 
 
 def test_each_variant_has_the_money_of_its_plan_and_its_whole_report() -> None:
@@ -399,6 +468,41 @@ def test_each_variant_has_the_money_of_its_plan_and_its_whole_report() -> None:
     assert shown["report"] == report.as_json(file.supposing(file.variants[0]), ranked.report)
 
 
+def test_a_higher_total_at_the_middle_weights_does_not_decide_a_variant() -> None:
+    """Dinner at six totals 130 at the middle weights but can fall 100 behind.
+    Dinner at 6:45 totals 117.5 and can fall only 75 behind."""
+    file = asked(
+        read(EXAMPLES / "a-table-for-two" / "give-or-take.json"),
+        variant("both", ("dine", "steak", ("alex", "sam"))),
+    )
+    first = compiler.rank(file)
+    assert first is not None and first == optimizer.rank(file)
+    beside = compiler.side_by_side(file)
+    assert beside == optimizer.side_by_side(file)
+    (question,) = beside
+    found = question.found
+    assert isinstance(found, optimizer.Ranked)
+    assert first.total == found.total == 117.5
+    assert first.best == found.best == 130
+    assert first.shortfall == found.shortfall == 75
+    assert first.next[0].shortfall == 100
+    result = optimizer_report.as_json(file, first, variants=beside)
+    (answer,) = cast("list[dict[str, Any]]", result["variants"])
+    assert answer["first"]["total"] == "235/2"
+    assert answer["first"]["starts"][0]["at"][11:16] == "18:45"
+    assert answer["first"]["shortfall"] == "75"
+    words = optimizer_report.as_text(file, first, variants=beside)
+    assert words.count("Another plan totals 130 under the middle weights.") == 2
+
+    # The comparison uses millionths, though the report in words shows tenths.
+    (person, score), *others = first.scores
+    scores = ((person, score - Fraction(1, 10_000_000)), *others)
+    tied = replace(first, scores=scores, best=first.total)
+    assert "Another plan totals" not in optimizer_report.as_text(file, tied)
+    close = replace(first, best=first.total + Fraction(1, 100))
+    assert "before rounding" in optimizer_report.as_text(file, close)
+
+
 def test_a_pin_can_make_the_second_choice_certain(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -418,10 +522,12 @@ def test_a_pin_can_make_the_second_choice_certain(
     printed = json.loads(capsys.readouterr().out)
     assert printed["first"] is None
     (shown,) = printed["variants"]
+    assert shown["pins"] == boat["pins"]
     assert shown["answer"] == "FEASIBLE"
     assert shown["first"]["plan"] == [{"option": "boat", "persons": ["alex"]}]
     assert "differs" not in shown["first"]
     assert main(args) == 1
     words = capsys.readouterr().out
     assert "VARIANT on-board" in words and "boat: alex" in words
+    assert "  PIN pin-boat: alex takes part in boat\n" in words
     assert "same PERSONs" not in words
