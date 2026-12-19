@@ -1,5 +1,11 @@
 Of the schedules considered, this plan ranks first for every set of weights that agrees with the travelers' choices. Other start times may score higher.
 
+Where the plans differ in who takes part, start time or length:
+  Ranked first:
+    Dinner at the steakhouse: Alex and Sam, starting at 7:30 pm on Saturday 15 May 2027
+  Ranked second:
+    Dinner at the steakhouse: Alex and Sam, starting at 6:45 pm on Saturday 15 May 2027
+
 SCOREs under the middle weights of each PERSON's ranking and choices:
   Alex: 95
   Sam: 60

@@ -136,6 +136,23 @@ def test_a_check_in_several_processes_gives_the_same() -> None:
     assert refused.is_error
 
 
+def test_agents_can_compare_the_two_plans_with_the_request_that_neither_checks() -> None:
+    listed = talk(server, lambda client: client.list_tools())
+    guidance = next(tool.description for tool in listed.tools if tool.name == "optimize")
+    assert guidance and "not_counted" in guidance and "in_words" in guidance
+    path = EXAMPLES / "an-evening-out" / "in-no-rush.json"
+    result = call("optimize", {"path": str(path), "plans": 1})
+    assert not result.is_error
+    data = json.loads(words(result))
+    first, report = data["first"], data["report"]
+    (request,) = report["in_words"]
+    assert first["not_counted"] == [{"want": request["want"], "persons": ["sam"]}]
+    assert request["holders"] == [{"person": "sam", "degree": 10}]
+    assert request["words"] == "I don't want to rush from one thing to the next."
+    assert [item["option"] for item in report["itinerary"]] == ["dinner-pizzeria", "rooftop-band"]
+    assert first["rival"]["plan"] == [{"option": "blues-bar", "persons": ["sam"]}]
+
+
 def test_a_ranking_in_several_processes_gives_the_same() -> None:
     path = EXAMPLES / "an-evening-out" / "sam-chose-the-blues-bar.json"
     result = call("optimize", {"path": str(path), "jobs": 2, "plans": 1})
@@ -172,6 +189,20 @@ def test_a_check_or_a_ranking_asks_about_the_variants_it_is_given(
     assert refused.structured_content == {
         "refused": ["/variants/0/pins/0: ferry is not an OPTION in this FILE"]
     }
+
+
+def test_weigh_qualifies_scores_when_the_plan_sets_a_start(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    path = EXAMPLES / "a-table-for-two" / "they-pull-apart.json"
+    result = call("weigh", {"path": str(path), "options": ["steak"]})
+    assert not result.is_error
+    assert main(["weigh", "--json", str(path), "--option", "steak"]) == 0
+    shown = json.loads(capsys.readouterr().out)
+    assert result.structured_content == shown
+    assert shown["schedule_search"] == "sampled"
+    assert main(["weigh", str(path), "--option", "steak"]) == 0
+    assert "Other start times may score higher." in capsys.readouterr().out
 
 
 def test_the_weighing_is_what_the_command_prints(capsys: pytest.CaptureFixture[str]) -> None:

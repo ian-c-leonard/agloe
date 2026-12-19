@@ -2,6 +2,14 @@ Of the plans that work, this one comes first for sure: no set of weights that ag
 
 OPEN: Alex has not said, for less driving, how much time is fine and how much is too much. Until Alex does, it weighs nothing against Alex's other WANTs, and only breaks ties: of two plans that come out the same, the one with less time comes first.
 
+Where the plans differ in who takes part, start time or length:
+  Ranked first:
+    Drive out by the lochs: Alex
+    Drive back by the motorway: Alex
+  Ranked second:
+    Drive out by the motorway: Alex
+    Drive back by the lochs: Alex
+
 SCOREs under the middle weights of each PERSON's ranking and choices:
   Alex: 96.7
   in all: 96.7

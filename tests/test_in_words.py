@@ -129,10 +129,9 @@ def test_the_optimizer_counts_none_of_it() -> None:
     assert (found.who, found.scores) == (plain.who, plain.scores)
     assert optimizer.not_counted(file) == (("not-rushed", ("sam",)),)
     words = optimizer_report.as_text(file, found)
-    assert (
-        "OPEN: not feeling rushed is in words only, and the OPTIMIZER does not count it. sam"
-        " judges each plan by it.\n"
-    ) in words
+    assert words.startswith("OPEN: The OPTIMIZER does not count")
+    assert words.index(WORDS) < words.index("SCOREs under the middle weights")
+    assert "not-rushed: not feeling rushed is a must for sam" in words
     first = cast("dict[str, Any]", optimizer_report.as_json(file, found)["first"])
     assert first["not_counted"] == [{"want": "not-rushed", "persons": ["sam"]}]
     plain_first = cast("dict[str, Any]", optimizer_report.as_json(without, plain)["first"])
@@ -140,6 +139,42 @@ def test_the_optimizer_counts_none_of_it() -> None:
     # A WANT that everybody holds at 0 asks nothing, and is not listed.
     shrugged = a_day(*EVERY, wants=(sam_likes, in_words(("sam", 0))))
     assert optimizer.not_counted(shrugged) == ()
+    neutral = compiler.rank(shrugged)
+    assert neutral is not None
+    assert "does not count" not in optimizer_report.as_text(shrugged, neutral)
+
+
+def test_a_seating_request_applies_to_every_plan_even_when_one_ranks_first_for_sure() -> None:
+    words = 'Only split up if Sam gets the seat marked "A".'
+    seats = {
+        **in_words(("sam", 10), ("alex", "like"), words=words),
+        "name": "a seat together",
+        "id": "seats",
+    }
+    file = a_day(*EVERY, wants=(ALEX_WANTS_ONE, seats))
+    found = optimizer.rank(file)
+    assert found is not None and found.sure
+    assert compiler.rank(file) == found
+    text = optimizer_report.as_text(file, found)
+    before, _ = text.split("SCOREs under the middle weights", 1)
+    assert before.startswith("OPEN: The OPTIMIZER does not count")
+    assert "seats: a seat together is a must for sam" in before
+    assert "alex likes it" in before
+    assert r"Only split up if Sam gets the seat marked \"A\"." in before
+    assert before.index("seats:") < before.index("first for sure")
+    assert before.count("Only split up") == 1
+
+
+def test_the_optimizer_shows_the_request_before_suggesting_a_fix() -> None:
+    never = must("museum", never=["alex"])
+    file = a_day(*EVERY, wants=(never, SAM_MUST), locks=(lock("art", "alex"),))
+    found = checked(file)
+    assert found.answer is Answer.INFEASIBLE
+    repair = compiler.repair(file)
+    assert repair.fixes and optimizer.repair(file) == repair
+    text = optimizer_report.as_text(file, found, repair)
+    assert text.index(WORDS) < text.index("Fix 1:")
+    assert text.startswith("No plan of the TRIP works.")
 
 
 def test_a_ranking_may_name_it_and_weighs_the_other_wants_by_it() -> None:

@@ -6,6 +6,12 @@ OPEN: Sam has not ranked the big days out together. Until Sam does, the OPTIMIZE
 
 OPEN: Jo has not ranked the big days out together. Until Jo does, the OPTIMIZER assumes nothing about how much it weighs for Jo beyond what Jo's choices between two plans say.
 
+Where the plans differ in who takes part, start time or length:
+  Ranked first:
+    Boat tour on the lake: Alex, Sam and Jo
+  Ranked second:
+    Boat tour on the lake: Alex
+
 SCOREs under the middle weights of each PERSON's ranking and choices:
   Alex: 95
   Sam: 100

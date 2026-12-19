@@ -1,6 +1,12 @@
-Of the schedules considered, this plan ranks first for every set of weights that agrees with the travelers' choices. Other start times may score higher.
+Of the schedules considered, this plan ranks first for every set of weights that agrees with the travelers' choices. Other times or durations may score higher.
 
 OPEN: Kai has not said, for a late day at the beach, what time is fine and what is too early. Until Kai does, it weighs nothing against Kai's other WANTs, and only breaks ties: of two plans that come out the same, the one in which time at the beach is over later comes first.
+
+Where the plans differ in who takes part, start time or length:
+  Ranked first:
+    The day at the beach: Kai, taking 6 h
+  Ranked second:
+    The day at the beach: Kai, taking 4 h
 
 SCOREs under the middle weights of each PERSON's ranking and choices:
   in all: 0
