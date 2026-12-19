@@ -25,6 +25,8 @@ Match the records in the report to the same revision of the FILE. If the report 
 
 Compare the dates in `before.day_coverage` and `after.day_coverage` for each daily minimum. If a later start leaves Friday night out of the check, tell the travelers how much time they would have in bed before Saturday’s hike. Check whether they still need the full night before recommending the hike.
 
+At an arrival deadline, check what each traveler is doing. The ITINERARY can put them at the station in time and still have them on a call when the gate closes. Read the activities under `at_arrival` on that step. If the operator needs them free then, check that separately. Before recommending a different ride, read the ITINERARY for that question. Leaving the ride open can put them back on the same train.
+
 When a departure moves, check what set the arrival time. “Be there 45 minutes before departure” moves with the flight. “The desk closes at 4:15 pm” may stay fixed. Keep the source wording with the plan. If all you have is the time copied from an ITINERARY, verify the rule before promising the traveler extra time.
 
 Use the local CLI where you can read the FILE and proposal. Keep both private. Keep identity documents and medical records outside the FILE. A proposal and both reports can repeat source text. Name a private document with a short label such as “Friday rail receipt”. Leave out codes, credentials, document numbers and links that give access to a reservation. Before handing over the work, check the whole FILE and every copy of the proposal and report.

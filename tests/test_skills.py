@@ -12,11 +12,12 @@ from typing import cast
 
 import pytest
 
-from agloe import optimizer_report
+from agloe import compiler, optimizer_report, report
 from agloe.cli import main
 from agloe.file import read
 from agloe.optimizer import weigh
 from tests.stories import EXAMPLES
+from tests.test_during_arrival import call_at_station
 
 SKILLS = sorted((Path(__file__).parent.parent / "skills").glob("*/SKILL.md"))
 CODE = re.compile(r"`([^`]+)`")
@@ -41,6 +42,8 @@ def keys_of_reports() -> set[str]:
     for path in EXAMPLES.rglob("*.expected.json"):
         keys |= keys_of(json.loads(path.read_text()))
     file = read(EXAMPLES / "an-evening-out" / "blues-first.json")
+    station = call_at_station()
+    keys |= keys_of(report.as_json(station, compiler.check(station)))
     return keys | keys_of(optimizer_report.weighed_as_json(file, weigh(file)))
 
 

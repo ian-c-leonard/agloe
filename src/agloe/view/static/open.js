@@ -15,7 +15,7 @@
 // is in the FILE, and the view sends it with each step.
 
 import { casesIn, chosenIn, listed, startsToChooseIn, listsIn, ruledOut, someone, termsIn, toBuyIn } from "./named.js";
-import { clocksOf, dateName, fromTo, onItsClocks } from "./times.js";
+import { clock, clocksOf, dateName, fromTo, onItsClocks } from "./times.js";
 import { bookingsWithPayments, paidOf, stillToPay } from "./money.js";
 
 /**
@@ -104,6 +104,12 @@ export function open(trip, report = null, stated = null) {
   const person = new Map(trip.persons.map((each) => [each.id, someone(each.name)]));
   const check = (id, name, says) => item(name, says, { records: [id], mark: "asked" });
   const review = [];
+  for (const [n, step] of trip.steps.entries()) {
+    if (!step.at_arrival) continue;
+    const by = step.arrive_by;
+    const says = `Arrive by ${clock(by)} on ${dateName(by.at)}. ${step.at_arrival}`;
+    review.push(item(step.name, says, { of: [String(n)], mark: "asked" }));
+  }
   for (const want of report.in_words ?? []) {
     const names = want.holders.filter((holder) => holder.degree !== 0).map((holder) => person.get(holder.person));
     if (names.length) review.push(check(want.want, listed(names), `Unchecked request — ${want.words}`));

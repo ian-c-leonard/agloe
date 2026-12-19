@@ -601,6 +601,28 @@ def test_the_time_to_arrive_can_fall_on_another_day_or_offset(
     assert flight["arrive"] == f"At O'Hare by {due}"
 
 
+def test_a_call_in_progress_at_the_arrival_time_is_open_for_review() -> None:
+    from tests.test_during_arrival import call_at_station
+    from tests.test_view_open import open_in
+    from tests.test_view_options import all_options
+
+    file = call_at_station()
+    checked = compiler.check(file)
+    sent = sent_for(file, checked)
+    assert holds(sent)
+    note = "Check who needs to be free then. sam is due to finish call at 4:20 pm."
+    assert note in report.as_text(file, checked)
+    assert note in calendar(sent)["days"][0]["marks"][-1]["arrive"]
+    assert note in all_options([sent])[0]["options"][-1]["arrive"]
+    pending = open_in(file, checked)
+    assert pending["count"] == 1 and pending["asked"]
+    (entry,) = pending["groups"][0]["items"]
+    assert entry["name"] == "train" and entry["of"] == ["1"]
+    assert "4:15 pm" in entry["says"] and note in entry["says"]
+    sent["steps"][-1]["arrive_by"] = None
+    assert not holds(sent)
+
+
 def test_an_arrival_before_year_one_leaves_the_step_on_the_calendar() -> None:
     start = "0001-01-01T00:00:00+00:00[UTC]"
     when = {"id": "show-time", "option": "show", "starts_at": start, "at": FOUND}
@@ -2229,6 +2251,7 @@ def made(times: list[tuple[str, str | None]]) -> Trip:
                 "end": written(end),
                 "latest": None,
                 "arrive_by": None,
+                "at_arrival": None,
                 "own": None,
                 "parts": parts_of(start, end, days),
                 "windows": [],
@@ -2315,6 +2338,7 @@ def some_trip(chosen: random.Random) -> Trip:
                 "end": written(end),
                 "latest": written(latest),
                 "arrive_by": None,
+                "at_arrival": None,
                 "own": None,
                 "parts": [] if start is None else parts_of(start, end, days),
                 "windows": [],
