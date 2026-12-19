@@ -365,6 +365,10 @@ A report shows an ITINERARY that the travelers can use only for a FEASIBLE TRIP.
 
 The order in the FILE breaks ties only among orders that can happen. If Jo lists a concert at 6 pm, a walk with no fixed start and a class at 10 am that day, the class must come before the concert even with the walk between them. Two visits with the same start can still need either order.
 
+An OPTION shared by two PERSONs has one step in the ITINERARY. If Jo and Lee both visit the market and the garden, they visit them in the same order. They can take different WAYs between them, and Jo can stop at the bakery on the way. Even if the two shared visits take no time, the ITINERARY lists one of them first for both PERSONs.
+
+A market that closes before the garden opens has to come first. In the worst case a visit of unknown length must come last. A latest end rules it out even then. A latest start alone allows it to run on. If Lee wants to add a visit elsewhere afterwards, both the time to leave and how early Lee needs to arrive matter. Without a limit on how early to arrive, the worst case allows no earlier visit elsewhere.
+
 Rules 9 to 11 choose among hand-overs, among carries and among orders of the steps. Each order has the start times that the rule further on gives it. These rules decide only where an OPTION of the ITINERARY requires or refuses an OBJECT, or needs a right for an OBJECT that nothing covers there, or that only a place of an OFFER covers there.
 
 Where several OPTIONs could meet a must, the same rules choose among them. The DEGREE OF SATISFACTION plays no part: any value above zero meets a must and breaks a must-not.
