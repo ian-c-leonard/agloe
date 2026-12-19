@@ -1966,6 +1966,9 @@ class File:
     # the clocks on which its times are shown. A time at which a record was made, found out or
     # stated is none of these.
     stated_in: Mapping[str, str] = field(default_factory=dict[str, str])
+    # For each FACT or DECISION that counts a time from a fixed moment, the FACTs that
+    # supplied that moment. They can themselves count from another moment.
+    time_sources: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
     # Each PERSON, PLACE, OPTION, WAY, BUDGET, CAPABILITY and OBJECT that another of its kind
     # replaces, with the records read without it: those that name it, or name a record read
     # without it. A FILE is read as if none of them had been stated, so every other field
@@ -3836,25 +3839,25 @@ def _clock_of(text: str) -> str:
 
 
 def _moments(
-    facts: Sequence[object], clock_of: Mapping[str, str]
-) -> Callable[[Counted, object], tuple[int, str] | None]:
+    facts: Sequence[Fact], clock_of: Mapping[str, str], sources: dict[str, set[str]]
+) -> Callable[[Counted, Fact | Decision], tuple[int, str] | None]:
     """What gives the moment that a time counts from, with the zone of its clock, or None
     where the FILE does not fix it. The FACTs are those that hold.
 
     The start of an OPTION is fixed by a fixed start, or by a fixed end and an exact duration.
     Its end is fixed by a fixed end, or by a fixed start and an exact duration. The purchase
     of a BOOKING is fixed where it says when it was made. A place of an OFFER is not bought
-    yet.
+    yet. Keep the ids of the FACTs used in each calculation for the report to verify.
     """
     starts = {each.option: each for each in facts if isinstance(each, Start)}
     ends = {each.option: each for each in facts if isinstance(each, End)}
     lengths = {each.option: each for each in facts if isinstance(each, Duration)}
 
-    def exact(option: str) -> int | None:
+    def exact(option: str) -> Duration | None:
         taken = lengths.get(option)
-        return None if taken is None or taken.longest != taken.shortest else taken.shortest
+        return None if taken is None or taken.longest != taken.shortest else taken
 
-    def moment(counts: Counted, record: object) -> tuple[int, str] | None:
+    def moment(counts: Counted, record: Fact | Decision) -> tuple[int, str] | None:
         if counts.moment == "purchase":
             if isinstance(record, Booking) and record.made is not None:
                 return record.made, clock_of[record.id]
@@ -3863,14 +3866,18 @@ def _moments(
         start, end, taken = starts.get(option), ends.get(option), exact(option)
         if counts.moment == "start":
             if start is not None and start.at is not None:
+                sources.setdefault(record.id, set()).add(start.id)
                 return start.at, clock_of[start.id]
             if start is None and end is not None and taken is not None:
-                return end.at - taken, clock_of[end.id]
+                sources.setdefault(record.id, set()).update((end.id, taken.id))
+                return end.at - taken.shortest, clock_of[end.id]
             return None
         if end is not None:
+            sources.setdefault(record.id, set()).add(end.id)
             return end.at, clock_of[end.id]
         if start is not None and start.at is not None and taken is not None:
-            return start.at + taken, clock_of[start.id]
+            sources.setdefault(record.id, set()).update((start.id, taken.id))
+            return start.at + taken.shortest, clock_of[start.id]
         return None
 
     return moment
@@ -3995,7 +4002,7 @@ def _counts_from(fact: Fact) -> list[Counted]:
 
 def _timed(
     fact: Fact,
-    moment: Callable[[Counted, object], tuple[int, str] | None],
+    moment: Callable[[Counted, Fact], tuple[int, str] | None],
     clock_of: dict[str, str],
 ) -> tuple[Fact, tuple[Counted, ...]]:
     """A FACT about when an OPTION starts or ends, or about the span of a COMPLETE set of
@@ -4042,6 +4049,7 @@ def _timed(
 def _with_counted_times(
     facts: Sequence[Fact],
     clock_of: dict[str, str],
+    sources: dict[str, set[str]],
     terms_at: Mapping[tuple[str, str], str],
     records_at: Mapping[str, str],
     problems: list[str],
@@ -4068,7 +4076,7 @@ def _with_counted_times(
     waiting = {fact.id for fact in facts if _counts_from(fact)}
     untimed: list[Untimed] = []
     while waiting:
-        moment = _moments([fact for fact in facts if fact.id not in waiting], clock_of)
+        moment = _moments([fact for fact in facts if fact.id not in waiting], clock_of, sources)
         fixed = False
         last: list[Untimed] = []
         for place, fact in enumerate(facts):
@@ -4122,7 +4130,7 @@ def _with_counted_times(
         if (fact.counted or start.counted) and fact.at < start.at:
             where = records_at.get(fact.id, "")
             problems.append(f"{where}: the fixed end is before the fixed start")
-    moment = _moments(facts, clock_of)
+    moment = _moments(facts, clock_of, sources)
 
     def worked_out(at: int | None, counts: Counted | None, record: Fact, where: str) -> int | None:
         start = None if counts is None else moment(counts, record)
@@ -5869,10 +5877,13 @@ def load(document: object) -> File:
         )
         for each in going_ahead
     ]
-    facts, untimed, tied = _with_counted_times(facts, clock_of, terms_at, records_at, problems)
+    time_sources: dict[str, set[str]] = {}
+    facts, untimed, tied = _with_counted_times(
+        facts, clock_of, time_sources, terms_at, records_at, problems
+    )
     # When the TRIP starts and ends, where a DECISION counts it from a moment that the FILE fixes,
     # or where that time moves with the plan.
-    fixed_at = _moments(facts, clock_of)
+    fixed_at = _moments(facts, clock_of, time_sources)
     lengths = {fact.option: fact for fact in facts if isinstance(fact, Duration)}
 
     def bound[T: TripStart | TripEnd](made: T) -> T:
@@ -5963,6 +5974,7 @@ def load(document: object) -> File:
         outranked=tuple(outranked),
         untimed=tuple(untimed),
         tied=tuple(tied),
+        time_sources={record: frozenset(ids) for record, ids in time_sources.items()},
         stated_in={
             record["id"]: stated_in[f"/{kind}/{index}"]
             for kind in ("facts", "decisions")

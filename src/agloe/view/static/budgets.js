@@ -12,7 +12,7 @@
 // COMPILER to say. What a plan charges to a cap is said in the report's own words.
 
 import { listed, marksBy, whyOf } from "./named.js";
-import { amountOf, paymentsOf } from "./money.js";
+import { amountOf, bookingsWithPayments, paymentsOf } from "./money.js";
 
 /**
  * What the page shows of the BUDGETs of a TRIP as the view sends it, or of no TRIP where the
@@ -42,8 +42,7 @@ export function budgets(trip, report = null, stated = null) {
   const person = (id) => people.get(id);
   const marked = marksBy(report, stated);
   const charged = stated !== null && typeof stated === "object" && stated.charged !== null && typeof stated.charged === "object" ? stated.charged : {};
-  // A BOOKING for several OPTIONs is under each of them, and it paid once.
-  const bookings = [...new Map(trip.rights.flatMap((each) => each.bookings).map((booking) => [booking.id, booking])).values()].filter((booking) => booking.paid !== null);
+  const bookings = bookingsWithPayments(trip);
   // The payments of a BOOKING from one BUDGET, or that name none where `budget` is null. A
   // BOOKING that paid in parts from several BUDGETs is shown under each, with its part there.
   // A payment from none of the FILE's BUDGETs is under none of them.
@@ -94,7 +93,7 @@ export function budgets(trip, report = null, stated = null) {
   const clash = all.some((each) => each.clash.length > 0);
   const asked = all.some((each) => each.cases.length > 0);
   const says =
-    "The BUDGETs of the FILE, each with who may draw on it, the caps on it, and what the BOOKINGs state that they paid from it." +
+    "The BUDGETs of the FILE, who may draw on each, the caps on it and the payments recorded against it." +
     (clash ? " A red edge marks what the report names among what rules out every plan." : "") +
     (asked ? " A yellow edge marks what the report names in what the FILE does not say." : "");
   return { says, clash, asked, budgets: shown, unnamed };

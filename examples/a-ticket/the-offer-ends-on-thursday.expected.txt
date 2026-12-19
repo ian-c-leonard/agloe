@@ -30,7 +30,7 @@ The plan relies on these FACTs and DECISIONs:
   lock-gallery-talk: Jo takes part in Gallery talk
   lock-lunch: Alex, Sam and Jo take part in Lunch in the park
 
-What the BOOKINGs state that they paid:
+Payments recorded on BOOKINGs
   alex-skydeck-ticket: 32.00 USD, paid by Alex, from the trip money
 
 The money of this plan, by currency:
