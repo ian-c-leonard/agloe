@@ -12,6 +12,8 @@ cp examples/flight-home/works.json "$work/trip.json"
 agloe preview "$work/trip.json" docs/walkthrough/earlier.json
 ```
 
+In the original ITINERARY the flight line says “Be at O'Hare by 4:15 pm.” Keep the rule that gave that time. The airline closes bag drop 45 minutes before departure, so moving the flight to 4:30 pm moves the deadline to 3:45 pm. If the only evidence were a message saying “by 4:15 pm”, the agent would need to check whether that time moves with the flight.
+
 The answer changes from FEASIBLE to UNDETERMINED. The train misses bag drop by 15 minutes. A route taking at most 45 minutes could save both commitments. The agent should ask about a faster route. Saying there is none would require more evidence than the train timetable.
 
 A preview changes nothing. Read the source, the FACT it outranks and both reports. After approval, use the digest from this preview for this proposal alone.
