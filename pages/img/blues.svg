@@ -1,153 +1,100 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
-  <rect x="0" y="0" width="460" height="190" fill="#112d49" rx="9"/>
-  <circle cx="368" cy="46" r="29" fill="#ffbf49"/>
-  <circle cx="378" cy="38" r="25" fill="#132f49"/>
-  <circle cx="9" cy="8" r="1" fill="#fffae9"/>
-  <circle cx="52" cy="81" r="1" fill="#fffae9"/>
-  <circle cx="95" cy="62" r="1" fill="#fffae9"/>
-  <circle cx="138" cy="43" r="1" fill="#fffae9"/>
-  <circle cx="181" cy="24" r="1" fill="#fffae9"/>
-  <circle cx="224" cy="97" r="1" fill="#fffae9"/>
-  <circle cx="267" cy="78" r="1" fill="#fffae9"/>
-  <circle cx="310" cy="59" r="1" fill="#fffae9"/>
-  <circle cx="353" cy="40" r="1" fill="#fffae9"/>
-  <circle cx="396" cy="21" r="1" fill="#fffae9"/>
-  <circle cx="439" cy="94" r="1" fill="#fffae9"/>
-  <circle cx="47" cy="75" r="1" fill="#fffae9"/>
-  <circle cx="90" cy="56" r="1" fill="#fffae9"/>
-  <circle cx="133" cy="37" r="1" fill="#fffae9"/>
-  <circle cx="176" cy="18" r="1" fill="#fffae9"/>
-  <circle cx="219" cy="91" r="1" fill="#fffae9"/>
-  <circle cx="262" cy="72" r="1" fill="#fffae9"/>
-  <circle cx="305" cy="53" r="1" fill="#fffae9"/>
-  <circle cx="348" cy="34" r="1" fill="#fffae9"/>
-  <circle cx="391" cy="15" r="1" fill="#fffae9"/>
-  <circle cx="434" cy="88" r="1" fill="#fffae9"/>
-  <circle cx="42" cy="69" r="1" fill="#fffae9"/>
-  <circle cx="85" cy="50" r="1" fill="#fffae9"/>
-  <circle cx="128" cy="31" r="1" fill="#fffae9"/>
-  <circle cx="171" cy="12" r="1" fill="#fffae9"/>
-  <circle cx="214" cy="85" r="1" fill="#fffae9"/>
-  <circle cx="257" cy="66" r="1" fill="#fffae9"/>
-  <circle cx="300" cy="47" r="1" fill="#fffae9"/>
-  <circle cx="343" cy="28" r="1" fill="#fffae9"/>
-  <circle cx="386" cy="9" r="1" fill="#fffae9"/>
-  <rect x="0" y="80" width="60" height="110" fill="#216896"/>
-  <path d="M5 88v102" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M18 88v102" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M31 88v102" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M44 88v102" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <rect x="138" y="124" width="107" height="66" fill="#216896"/>
-  <path d="M143 132v58" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M156 132v58" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M169 132v58" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M182 132v58" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M195 132v58" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M208 132v58" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M221 132v58" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M234 132v58" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <rect x="214" y="75" width="39" height="115" fill="#216896"/>
-  <path d="M219 83v107" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M232 83v107" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M245 83v107" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <rect x="241" y="85" width="60" height="105" fill="#216896"/>
-  <path d="M246 93v97" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M259 93v97" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M272 93v97" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M285 93v97" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <rect x="296" y="97" width="100" height="93" fill="#216896"/>
-  <path d="M301 105v85" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M314 105v85" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M327 105v85" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M340 105v85" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M353 105v85" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M366 105v85" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M379 105v85" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <rect x="387" y="115" width="73" height="75" fill="#216896"/>
-  <path d="M392 123v67" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M405 123v67" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M418 123v67" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M431 123v67" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M444 123v67" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <rect x="402" y="55" width="35" height="135" fill="#216896"/>
-  <path d="M407 63v127" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <path d="M420 63v127" fill="none" stroke="#5fb9a6" stroke-dasharray="6 8" stroke-width="4"/>
-  <rect x="36" y="67" width="155" height="123" fill="#dc5029"/>
-  <rect x="30" y="62" width="168" height="7" fill="#fffae9"/>
-  <rect x="46" y="82" width="21" height="23" fill="#132f49"/>
-  <rect x="49" y="85" width="14" height="14" fill="#ffbf49"/>
-  <rect x="55" y="85" width="2" height="16" fill="#132f49"/>
-  <rect x="46" y="120" width="21" height="23" fill="#132f49"/>
-  <rect x="49" y="123" width="14" height="14" fill="#ffbf49"/>
-  <rect x="55" y="123" width="2" height="16" fill="#132f49"/>
-  <rect x="46" y="158" width="21" height="23" fill="#132f49"/>
-  <rect x="49" y="161" width="14" height="14" fill="#ffbf49"/>
-  <rect x="55" y="161" width="2" height="16" fill="#132f49"/>
-  <rect x="83" y="82" width="21" height="23" fill="#132f49"/>
-  <rect x="86" y="85" width="14" height="14" fill="#ffbf49"/>
-  <rect x="92" y="85" width="2" height="16" fill="#132f49"/>
-  <rect x="83" y="120" width="21" height="23" fill="#132f49"/>
-  <rect x="86" y="123" width="14" height="14" fill="#ffbf49"/>
-  <rect x="92" y="123" width="2" height="16" fill="#132f49"/>
-  <rect x="83" y="158" width="21" height="23" fill="#132f49"/>
-  <rect x="86" y="161" width="14" height="14" fill="#ffbf49"/>
-  <rect x="92" y="161" width="2" height="16" fill="#132f49"/>
-  <rect x="120" y="82" width="21" height="23" fill="#132f49"/>
-  <rect x="123" y="85" width="14" height="14" fill="#ffbf49"/>
-  <rect x="129" y="85" width="2" height="16" fill="#132f49"/>
-  <rect x="120" y="120" width="21" height="23" fill="#132f49"/>
-  <rect x="123" y="123" width="14" height="14" fill="#ffbf49"/>
-  <rect x="129" y="123" width="2" height="16" fill="#132f49"/>
-  <rect x="120" y="158" width="21" height="23" fill="#132f49"/>
-  <rect x="123" y="161" width="14" height="14" fill="#ffbf49"/>
-  <rect x="129" y="161" width="2" height="16" fill="#132f49"/>
-  <rect x="157" y="82" width="21" height="23" fill="#132f49"/>
-  <rect x="160" y="85" width="14" height="14" fill="#ffbf49"/>
-  <rect x="166" y="85" width="2" height="16" fill="#132f49"/>
-  <rect x="157" y="120" width="21" height="23" fill="#132f49"/>
-  <rect x="160" y="123" width="14" height="14" fill="#ffbf49"/>
-  <rect x="166" y="123" width="2" height="16" fill="#132f49"/>
-  <rect x="157" y="158" width="21" height="23" fill="#132f49"/>
-  <rect x="160" y="161" width="14" height="14" fill="#ffbf49"/>
-  <rect x="166" y="161" width="2" height="16" fill="#132f49"/>
-  <path d="M39 64V23Q113 51 189 23V63" fill="none" stroke="#fffae9" stroke-width="1.5"/>
-  <circle cx="40" cy="25.0" r="3" fill="#ffbf49"/>
-  <circle cx="58" cy="28.6" r="3" fill="#ffbf49"/>
-  <circle cx="76" cy="32.2" r="3" fill="#ffbf49"/>
-  <circle cx="94" cy="35.8" r="3" fill="#ffbf49"/>
-  <circle cx="112" cy="39.4" r="3" fill="#ffbf49"/>
-  <circle cx="130" cy="35.8" r="3" fill="#ffbf49"/>
-  <circle cx="148" cy="32.2" r="3" fill="#ffbf49"/>
-  <circle cx="166" cy="28.6" r="3" fill="#ffbf49"/>
-  <circle cx="184" cy="25.0" r="3" fill="#ffbf49"/>
-  <rect x="257" y="127" width="178" height="63" fill="#83374a"/>
-  <rect x="249" y="119" width="192" height="22" fill="#dc5029"/>
-  <text x="345" y="135" fill="#fffae9" font-family="Arial, sans-serif" font-weight="800" text-anchor="middle" font-size="13">BLUES CLUB</text>
-  <rect x="329" y="146" width="34" height="44" fill="#132f49"/>
-  <rect x="271" y="149" width="47" height="28" fill="#ffbf49"/>
-  <rect x="373" y="149" width="47" height="28" fill="#ffbf49"/>
-  <g transform="translate(80 50)">
-    <circle cx="0" cy="0" r="4" fill="#ffbf49"/>
-    <path d="M3 0v-16l8 3" fill="none" stroke="#ffbf49" stroke-width="2.7"/>
-  </g>
-  <g transform="translate(143 53)">
-    <circle cx="0" cy="0" r="4" fill="#ffbf49"/>
-    <path d="M3 0v-16l8 3" fill="none" stroke="#ffbf49" stroke-width="2.7"/>
-  </g>
-  <g transform="translate(161 29)">
-    <circle cx="0" cy="0" r="4" fill="#ffbf49"/>
-    <path d="M3 0v-16l8 3" fill="none" stroke="#ffbf49" stroke-width="2.7"/>
-  </g>
-  <g transform="translate(322 98)">
-    <circle cx="0" cy="0" r="4" fill="#ffbf49"/>
-    <path d="M3 0v-16l8 3" fill="none" stroke="#ffbf49" stroke-width="2.7"/>
-  </g>
-  <g transform="translate(347 83)">
-    <circle cx="0" cy="0" r="4" fill="#ffbf49"/>
-    <path d="M3 0v-16l8 3" fill="none" stroke="#ffbf49" stroke-width="2.7"/>
-  </g>
-  <g transform="translate(384 105)">
-    <circle cx="0" cy="0" r="4" fill="#ffbf49"/>
-    <path d="M3 0v-16l8 3" fill="none" stroke="#ffbf49" stroke-width="2.7"/>
+  <title>Two sets in Chicago</title>
+  <defs>
+    <clipPath id="print"><rect width="460" height="190" rx="9"/></clipPath>
+    <pattern id="lofts" width="10" height="14" patternUnits="userSpaceOnUse">
+      <path fill="#37747a" d="M2 0h3v7H2z"/>
+    </pattern>
+    <pattern id="brick" width="16" height="8" patternUnits="userSpaceOnUse">
+      <path fill="#f69041" d="M0 1h9v1H0zM10 4h6v1h-6z"/>
+    </pattern>
+    <pattern id="bulbs" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="1.7" fill="#ffdf85"/>
+    </pattern>
+    <g id="window">
+      <path fill="#0e2238" d="M0 0h25v36H0z"/>
+      <path fill="#fdb448" d="M3 4h9v27H3zM14 4h8v27h-8z"/>
+      <path fill="#ffdb72" d="M3 4h9v7H3zM14 4h8v7h-8z"/>
+      <path d="M1 12h23" stroke="#142941" stroke-width="2"/>
+      <path fill="#541f30" d="M-1 34h28v3H-1z"/>
+    </g>
+    <g id="light">
+      <path d="M0 0v3" stroke="#fad481" stroke-width="1.5"/>
+      <circle cy="6" r="3.1" fill="#ffe182"/>
+    </g>
+    <g id="listener" fill="#10243a">
+      <circle cy="2" r="4"/>
+      <path d="M-7 18l1-9 5-4h3l5 4 1 9z"/>
+    </g>
+  </defs>
+  <g clip-path="url(#print)">
+    <path fill="#102b46" d="M0 0h460v190H0z"/>
+    <circle cx="364" cy="50" r="34" fill="#ffc654"/>
+    <path fill="#254661" d="M298 43h56l-13-4h-34zm80-10 47-2-29-3zm-158 5h51l-23-3-9 1z"/>
+    <g fill="#f8d493">
+      <circle cx="112" cy="9" r="1"/><circle cx="201" cy="7" r="1.2"/>
+      <circle cx="243" cy="22" r="1.3"/><circle cx="286" cy="48" r="1"/>
+      <circle cx="311" cy="11" r="1.2"/><circle cx="439" cy="17" r="1"/>
+      <path d="M321 22l1 4 4 1-4 1-1 4-1-4-4-1 4-1zM223 44l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>
+    </g>
+    <path fill="#23536b" d="M0 83h35V56h21v10h11v21h38V74h18V61h22v26h37V71h30v10h21V62h30v19h28V55h12v5h15v21h13V64h10V53h11v7h9v26h19V72h28V61h18V45h34v145H0z"/>
+    <path fill="#12233c" d="M195 190V98h17V87h19v16h14V69h7V50h6V34h4V13h2v21h9V13h2v21h5v27h7v34h13V80h13V70h9v20h48V77h17V62h6V46h2v16h11V46h2v16h6v15h19V66h27v124z"/>
+    <path fill="url(#lofts)" d="M245 134V69h7V50h6V36h22v25h7v60zM387 83V63h27v19zM206 93h17v79h-17z"/>
+    <path fill="#f9b540" d="M252 74h4v6h-4zM262 46h4v6h-4zM272 60h4v6h-4zM262 88h4v6h-4zM272 102h4v6h-4zM357 67h4v7h-4zM424 66h4v7h-4zM232 117h4v6h-4zM39 62h4v6h-4z"/>
+    <path fill="#347376" d="M0 70l69-42 135 21v68H0z"/>
+    <path fill="#4f9391" d="M16 107l53-79 55 78z"/>
+    <path fill="#10243a" d="M12 9h3v104h-3zM202 5h3v108h-3z"/>
+    <path d="M13 10q99 32 191-4" fill="none" stroke="#f6bc69" stroke-width="1.25"/>
+    <use href="#light" x="15" y="10"/><use href="#light" x="39" y="17"/>
+    <use href="#light" x="62" y="21"/><use href="#light" x="85" y="24"/>
+    <use href="#light" x="108" y="25"/><use href="#light" x="131" y="23"/>
+    <use href="#light" x="154" y="20"/><use href="#light" x="178" y="14"/>
+    <use href="#light" x="202" y="7"/>
+    <!-- A double bass and a trumpet on the roof. -->
+    <g fill="#10243a">
+      <path d="M50 62q8-8 14-5l9 8-4 13-5 3 4 24h-7l-4-18-7 18h-7l8-28-7-8z"/>
+      <circle cx="58" cy="52" r="6"/>
+      <path d="M48 49l5-1 2-5 10 1 1 5 5 2H48zM62 61l16-9 3 3-15 14z"/>
+      <path d="M111 62l9-5 10 2 11 5 10-3 2 4-15 6-9-3-1 11 10 25h-8l-10-17-5 18h-8l5-28z"/>
+      <circle cx="122" cy="51" r="6.5"/>
+      <path d="M110 48l4-1 3-7h11l2 6 5 3-16 1z"/>
+    </g>
+    <path fill="#e05230" stroke="#10243a" stroke-width="2" d="M79 65q-10-1-10 7 6 7-2 10-11 13 8 16 17 0 12-14-7-5-1-10 3-6-7-9z"/>
+    <path stroke="#ffcf6a" stroke-width="3" d="M82 43l-7 46"/>
+    <path stroke="#10243a" stroke-width="2" d="M74 98v7m8-60 1-7 4 1-2 5z"/>
+    <path d="M51 70l18 8 13-2" fill="none" stroke="#10243a" stroke-width="4"/>
+    <path fill="#ffc553" d="M127 52l27-3 9-7 3 14-11-4-27 3zM142 53l1 6 10-1-2-6z"/>
+    <path fill="#10243a" d="M113 68l20-3 8-14 3 1-5 17-18 5z"/>
+    <use href="#listener" x="22" y="89"/><use href="#listener" x="34" y="92"/>
+    <use href="#listener" x="94" y="91"/><use href="#listener" x="107" y="89"/>
+    <use href="#listener" x="147" y="91"/><use href="#listener" x="161" y="87"/>
+    <use href="#listener" x="172" y="92"/><use href="#listener" x="186" y="89"/>
+    <path fill="#12243c" d="M0 102h212v11H0z"/>
+    <path fill="#f19c3e" d="M0 108h214v4H0z"/>
+    <path fill="#c7472a" d="M0 112h208v78H0z"/>
+    <path fill="url(#brick)" opacity=".38" d="M0 112h208v78H0z"/>
+    <path fill="#842f31" d="M0 112h208l-22 9H0z"/>
+    <use href="#window" x="12" y="129"/><use href="#window" x="50" y="129"/>
+    <use href="#window" x="88" y="129"/><use href="#window" x="126" y="129"/>
+    <use href="#window" x="164" y="129"/>
+    <path fill="#10243a" d="M0 178h208v5H0zM216 161h20v-14h23v12h30v31h-73z"/>
+    <!-- The illuminated marquee and the street crowd. -->
+    <path fill="#773247" d="M292 83h157v107H292z"/>
+    <path fill="#932f2b" d="M292 122h157l-157 25z"/>
+    <path fill="#e55b30" d="M283 82h175v42H283z"/>
+    <path fill="#10243a" d="M288 89h165v27H288z"/>
+    <path fill="url(#bulbs)" d="M286 82h169v6H286zM286 117h169v7H286z"/>
+    <text x="371" y="109" text-anchor="middle" fill="#ffdd86" font-family="Arial,sans-serif" font-weight="900" font-size="18" letter-spacing="2">BLUES BAR</text>
+    <path fill="#ffa540" d="M302 134h43v39h-43zM396 134h43v39h-43z"/>
+    <path fill="#13243c" d="M354 134h33v56h-33zM304 143h39v2h-39zM396 143h43v2h-43z"/>
+    <path fill="#ffca63" d="M357 137h12v29h-12zM372 137h12v29h-12z"/>
+    <path fill="#13243c" d="M404 173q-6-12 3-12-6-5-2-8h5v-8h3v8q6 2 2 7 8 1 5 13zM315 147h2v26h-2zM427 148h2v25h-2z"/>
+    <path fill="#f8d27f" d="M268 124h2v4h-2z"/>
+    <path d="M242 190v-67q1-11 11-11h6q9 0 9 11" fill="none" stroke="#0d1b30" stroke-width="3"/>
+    <path fill="#ffcc69" d="M262 120h13l-3 11h-7z"/>
+    <path fill="#f6bd59" d="M262 131l-17 59h47l-17-59z" opacity=".22"/>
+    <g transform="translate(316 160) scale(1.5)"><use href="#listener"/><use href="#listener" x="13" y="3"/></g>
+    <g transform="translate(388 160) scale(1.7)"><use href="#listener"/><use href="#listener" x="21" y="2"/></g>
+    <path fill="#10243a" d="M284 186h176v4H284z"/>
   </g>
 </svg>

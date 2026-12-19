@@ -702,7 +702,30 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 .sets .hours { flex: 1 0 100%; display: grid; grid-template-columns: 1fr repeat(3,2fr) 1fr; text-align: center; font: 500 0.8rem/1 var(--mono); color: var(--ink2); margin-top: -6px; }
 .sets .hours span:first-child { text-align: left; white-space: nowrap; }
 .sets .hours span:last-child { text-align: right; }
-.sets:has([value="after"]:checked) [data-side="before"], .sets:has([value="before"]:checked) :is([data-side="after"], em) { display: none; }
+.sets .notices { flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 4px; }
+.sets .notices label { position: relative; display: block; }
+.sets .notices input { position: absolute; opacity: 0; }
+.sets .notices span { display: block; padding: 11px 0; text-align: center; font-size: clamp(0.8rem, 2.9vw, 0.95rem); color: var(--ink2); border: 1px solid var(--rim); border-radius: 5px; }
+.sets .notices label:hover span { background: #f8e8bf; }
+.sets .notices input:checked + span { background: #112D49; color: #FFFAE9; border-color: #112D49; }
+.sets .notices input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sets .reply { border-top: 1px solid var(--line); padding: 14px 0 0; gap: 10px; line-height: 1.45; }
+.sets .reply input { flex: none; width: 20px; height: 20px; }
+.sets .reply span::first-line { font-weight: 600; }
+.sets [data-choice] { margin-left: 5px; font: italic 1rem var(--display); color: #235F60; }
+.sets .say { padding: 12px 15px; background: #F7EBDC; border-left: 3px solid var(--rim); font-size: 0.98rem; line-height: 1.48; }
+.sets .say > span { display: block; font: 500 0.75rem/1.4 var(--mono); color: var(--brass-ink); margin-bottom: 5px; }
+.sets:has([value="before"]:checked) :is(.reply, [data-choice]),
+.sets:not(:has([value="after"]:checked)) em,
+.sets:not(:has([name="reply"]:checked)) [data-choice] { display: none; }
+.sets [data-side], .sets [data-response] { display: none; }
+.sets:has([value="before"]:checked) :is([data-side="before"], [data-response="before"]),
+.sets:has([value="after"]:checked) [data-side="after"],
+.sets:has([value="back"]:checked) [data-side="back"] { display: block; }
+.sets:has([value="after"]:checked):has(.reply input:not(:checked)) [data-response="after"],
+.sets:has([value="after"]:checked):has(.reply input:checked) [data-response="after-chosen"],
+.sets:has([value="back"]:checked):has(.reply input:not(:checked)) [data-response="back"],
+.sets:has([value="back"]:checked):has(.reply input:checked) [data-response="back-chosen"] { display: block; }
 .sets:has([value="after"]:checked) [data-option="blues-bar"] { background: repeating-linear-gradient(-45deg, #F7EBDC 0 5px, var(--line) 5px 6px); color: transparent; }
 .why .answer-line.unsure { color: var(--brass-ink); }
 .why .plan-line { font: 400 0.84rem/1.5 var(--mono); color: var(--ink2); }

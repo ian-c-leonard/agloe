@@ -30,9 +30,9 @@ The FILE puts both venues in River North. It gives no door-to-door walking time.
 
 Suppose Sam replies on Friday afternoon, “Let’s do dinner and the rooftop. I’ll tell you if I change my mind.” Keep that reply with the date and the comparison. Nothing has been booked.
 
-On Saturday afternoon the bar [reinstates the show](reinstated.json). With the cancellation recorded on a practice copy, preview the reinstatement against that copy using the same two VARIANTs. Both evenings work again. What should the planner say?
+On Saturday afternoon the bar [reinstates the show](reinstated.json). With the cancellation recorded on a practice copy, preview the reinstatement against that copy using the same two VARIANTs. Both evenings work again. On [the two evenings](https://agloe.ai/compiler/#two-evenings), choose “Back on” and try it with and without Sam’s Friday reply. The three answers stay the same. Only the advice changes. What should the planner say if Sam chose dinner?
 
-> The bar is back on at eight. I’ve kept dinner and the rooftop as we discussed. If you’d like to switch back, we’d need to skip the pizza.
+> The bar is back on at eight. I’ve kept dinner and the rooftop as we discussed. I still need to check the walk. Switching back would mean skipping the pizza.
 
 Without Sam’s reply, the same report leaves the choice open. An unshared suggestion in a planner’s notes gives no reason to announce a change of plan. A name like “our evening” on a VARIANT cannot establish who agreed to it.
 
