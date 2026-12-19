@@ -20,6 +20,7 @@ from agloe.file import (
     FirstOf,
     Lock,
     Offer,
+    Satisfies,
     StartPreferred,
     Want,
     length_written,
@@ -80,11 +81,31 @@ def _has_ranking(repair: Repair | None, variants: Sequence[Supposed]) -> bool:
     return bool(repair and repair.fixes) or any(isinstance(v.found, Ranked) for v in variants)
 
 
+def _ratings_to_check(file: File) -> dict[str, str]:
+    """An assumed zero can keep an OPTION out of every plan shown. Include it too."""
+    evidence = {source.fact: source.evidence for source in file.found}
+    return {
+        fact.id: level
+        for fact in file.facts
+        if isinstance(fact, Satisfies)
+        and file.satisfies(fact.option, fact.want) == fact
+        and (level := evidence.get(fact.id)) in ("assumed", "estimated")
+    }
+
+
 def _review(file: File) -> str:
-    """A VARIANT or a fix can be read on its own, away from the list of unchecked WANTs."""
+    """A VARIANT or a fix can be read on its own, away from the rest of the report."""
+    words = ""
     if file.unchecked:
-        return " Check whether this plan meets the requirements left in words."
-    return ""
+        words += " Check whether this plan meets the requirements left in words."
+    ratings = _ratings_to_check(file)
+    if ratings:
+        words += " Check what the OPTIONs offer, including alternatives."
+        for fact in list(ratings)[:2]:
+            words += f" {fact} ({ratings[fact]}) — {report.record_in_words(file, fact)}."
+        if len(ratings) > 2:
+            words += f" Other ratings to check: {len(ratings) - 2}."
+    return words
 
 
 def as_text(
@@ -117,6 +138,7 @@ def as_text(
         if warning and _has_ranking(repair, variants):
             text = f"Rankings cover the schedules considered. {warning}\n\n{text}"
         return text
+    review = _review(file)
     scope = "Of the plans that pass the checks" if file.unchecked else "Of the plans that work"
     if warning:
         scope = "Of the schedules considered"
@@ -136,8 +158,10 @@ def as_text(
             heading = "Only this plan passes the checks and holds nothing needless."
         else:
             only = "This is the only plan that works and holds nothing needless"
-            heading = only + (", so it comes first for sure." if ranked.report.robust else ".")
-    elif ranked.sure and (warning or not ranked.report.robust or file.unchecked):
+            heading = only + (
+                ", so it comes first for sure." if ranked.report.robust and not review else "."
+            )
+    elif ranked.sure and (warning or not ranked.report.robust or review):
         heading = (
             f"{scope}, this plan ranks first for every set of weights"
             " that agrees with the travelers' choices."
@@ -162,7 +186,7 @@ def as_text(
     lines = _not_counted(file)
     if lines:
         lines.append("")
-    lines.append(heading + _review(file))
+    lines.append(heading + review)
     # A rival can be the subject of the question. A runner-up can wait until after it.
     if ranked.rival is not None:
         lines += _compare_plans(file, ranked)
@@ -452,17 +476,18 @@ def _not_fitting(file: File, name: str, ids: Sequence[str]) -> str:
 
 def _position(file: File, first: Ranked) -> str:
     """The certainty of the ranking and the timing of this plan are separate questions."""
+    review = _review(file)
     if not file.wants:
         words = "works."
     elif not first.sure:
         words = f"comes first though not for sure: {_behind(first.shortfall)}"
-    elif first.report.robust and not file.unchecked:
+    elif first.report.robust and not review:
         return "comes first for sure."
     else:
         words = "comes first for every set of weights consistent with the travelers' choices."
     if not first.report.robust:
         words += " Timing at risk."
-    return words + _review(file)
+    return words + review
 
 
 def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) -> list[str]:
@@ -704,6 +729,8 @@ def as_json(
     ``first`` is about the plan shown first, or None where no plan works. Each SCORE and the
     total are exact, as fractions written as text: "95", or "670/9". The worst shortfall is
     the millionth it comes to, written the same way: "21666667/1000000".
+    Where the FILE relies on estimates or assumptions about what an OPTION delivers,
+    ``verify_ratings`` lists the FACTs to check across all the rankings.
     ``rival`` is the plan that can beat it by its worst shortfall, or None where it is first
     for sure: who takes part in which OPTION, and for each PERSON for whom it can be better,
     the OPTIONs that each plan has them in and the DEGREE OF SATISFACTION that each delivers
@@ -764,7 +791,9 @@ def as_json(
     first for sure; and under ``unlocked`` the answer for the TRIP with every LOCK undone, or None
     where it has no LOCK.
     """
-    search = {"schedule_search": "sampled"} if _schedule_warning(file) else {}
+    search: dict[str, object] = {"schedule_search": "sampled"} if _schedule_warning(file) else {}
+    if ratings := _ratings_to_check(file):
+        search["verify_ratings"] = list(ratings)
     trip = None if isinstance(ranked, Report) else ranked.who
     side = (
         {"variants": [_supposed_as_json(file, trip, each) for each in variants]} if variants else {}
