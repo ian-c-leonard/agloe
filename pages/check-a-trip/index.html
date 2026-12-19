@@ -68,7 +68,7 @@
             <div class="answer feasible" data-version="works"><p data-lines-from="examples/flight-home/works.expected.txt">FEASIBLE: this trip works.</p></div>
             <div class="answer infeasible" data-version="cannot-work"><p data-lines-from="examples/flight-home/cannot-work.expected.txt">INFEASIBLE: this trip cannot work.</p><p class="page-words">They reach O'Hare at 4:30 pm. Bag drop closes at 4:15 pm.</p></div>
             <div class="answer undetermined" data-version="depends-on-the-cab"><p data-lines-from="examples/flight-home/depends-on-the-cab.expected.txt">UNDETERMINED: the FILE does not say enough to tell.</p><p data-lines-from="examples/flight-home/depends-on-the-cab.expected.txt">The trip works if Cab to O'Hare takes 45 min or less.</p></div>
-            <div class="answer risky" data-version="works-but-risky"><p data-lines-from="examples/flight-home/works-but-risky.expected.txt">FEASIBLE, with a WARNING: this trip can work, but no plan is sure to hold.</p><p data-lines-from="examples/flight-home/works-but-risky.expected.txt">5:00 pm to 7:30 pm: Flight home, Alex and Sam</p><p class="inset" data-lines-from="examples/flight-home/works-but-risky.expected.txt">! Alex and Sam would be 5 min too late for this.</p></div>
+            <div class="answer risky" data-version="works-but-risky"><p data-lines-from="examples/flight-home/works-but-risky.expected.txt">FEASIBLE, with a WARNING: this trip can work, but no plan is sure to hold.</p><p data-lines-from="examples/flight-home/works-but-risky.expected.txt">5:00 pm to 7:30 pm: Flight home, Alex and Sam. Be at O'Hare by 4:15 pm.</p><p class="inset" data-lines-from="examples/flight-home/works-but-risky.expected.txt">! Alex and Sam would be 5 min too late for this.</p></div>
             <div class="answer live" id="answer-live"><p></p></div>
           </div>
           <label><input type="radio" name="version" value="cannot-work"><span data-from="spec/rules.md">They leave at 3:30 pm, and a FACT says the Blue Line is the only way to O'Hare.</span></label>
@@ -286,7 +286,7 @@
 Saturday 15 May 2027 (times in America/Chicago)
   2:00 pm to 3:00 pm: Museum visit, Alex and Sam
   3:00 pm to 4:00 pm: Blue Line to O'Hare, Alex and Sam
-  5:00 pm to 7:30 pm: Flight home, Alex and Sam
+  5:00 pm to 7:30 pm: Flight home, Alex and Sam. Be at O'Hare by 4:15 pm.
 
 The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
   Blue Line to O'Hare
@@ -360,7 +360,7 @@ Rights left to each OPTION that needs one:
 Saturday 15 May 2027 (times in America/Chicago)
   2:00 pm to 3:00 pm: Museum visit, Alex and Sam
   3:00 pm to 4:00 pm: Blue Line to O'Hare, Alex and Sam
-  5:00 pm to 7:30 pm: Flight home, Alex and Sam
+  5:00 pm to 7:30 pm: Flight home, Alex and Sam. Be at O'Hare by 4:15 pm.
     ! Alex and Sam would be 5 min too late for this.
 
 The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
