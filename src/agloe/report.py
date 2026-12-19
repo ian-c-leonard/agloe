@@ -17,6 +17,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from fractions import Fraction
 from itertools import groupby
+from textwrap import wrap
 from typing import TypedDict
 
 from agloe.answers import (
@@ -265,6 +266,35 @@ def _bookings_to_check(file: File) -> list[Booking]:
     ]
 
 
+def _sources_in_words(file: File, report: Report) -> list[str]:
+    """Quote consecutive identical citations once. Verification is per FACT."""
+    verify = set(_verify(file, report))
+
+    def source(row: dict[str, str]) -> dict[str, str]:
+        return {k: v for k, v in row.items() if k != "fact"}
+
+    lines: list[str] = []
+    for row, group in groupby(_sources(file), key=source):
+        facts = [item["fact"] for item in group]
+        citation = ", ".join(
+            json.dumps(row[k], ensure_ascii=False) for k in ("text", "person", "url") if k in row
+        )
+        details = f"({row.get('evidence', 'unmarked')}, found {row['at']}) — {citation}"
+        if len(facts) == 1:
+            action = "Verify " if facts[0] in verify else ""
+            lines.append(f"  {action}{facts[0]} {details}")
+            continue
+        lines.append(f"  {len(facts)} FACTs {details}")
+        for check, names in groupby(facts, key=verify.__contains__):
+            if check:
+                lines.extend(f"    Verify {name}" for name in names)
+            else:
+                joined = ", ".join(names)
+                for line in wrap(joined, width=84, break_long_words=False, break_on_hyphens=False):
+                    lines.append(f"    {line}")
+    return lines
+
+
 def _scope_in_words(file: File, report: Report, clock: Clock) -> list[str]:
     lines: list[str] = []
     for fact in file.facts:
@@ -275,16 +305,7 @@ def _scope_in_words(file: File, report: Report, clock: Clock) -> list[str]:
         if booking.paid:
             paid = _payments(file, clock, booking, _names(file.persons), _names(file.budgets))
             lines.append(f"    Payments for {booking.id}: {paid}.")
-    verify = set(_verify(file, report))
-    for row in _sources(file):
-        citation = ", ".join(
-            json.dumps(row[k], ensure_ascii=False) for k in ("text", "person", "url") if k in row
-        )
-        action = "Verify " if row["fact"] in verify else ""
-        lines.append(
-            f"  {action}{row['fact']} ({row.get('evidence', 'unmarked')}, found {row['at']})"
-            f" — {citation}"
-        )
+    lines.extend(_sources_in_words(file, report))
     for day in _day_coverage(file):
         dates = "no full stretches"
         if day["count"]:

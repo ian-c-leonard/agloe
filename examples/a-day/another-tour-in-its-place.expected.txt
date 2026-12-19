@@ -58,11 +58,9 @@ Rights left to each OPTION that needs one:
   River history tour: 0 places on offer, and a BOOKING for Alex. Nobody has said that there is no other right.
 
 Sources and dates covered
-  history-time (unmarked, found 2027-05-11T10:00:00-05:00[America/Chicago]) — "the tour company's email to Alex", "https://example.com/architecture-boat-tours"
-  history-length (unmarked, found 2027-05-11T10:00:00-05:00[America/Chicago]) — "the tour company's email to Alex", "https://example.com/architecture-boat-tours"
-  history-boarding (unmarked, found 2027-05-11T10:00:00-05:00[America/Chicago]) — "the tour company's email to Alex", "https://example.com/architecture-boat-tours"
-  history-needs-a-ticket (unmarked, found 2027-05-11T10:00:00-05:00[America/Chicago]) — "the tour company's email to Alex", "https://example.com/architecture-boat-tours"
-  history-ticket (unmarked, found 2027-05-11T10:00:00-05:00[America/Chicago]) — "the tour company's email to Alex", "https://example.com/architecture-boat-tours"
+  5 FACTs (unmarked, found 2027-05-11T10:00:00-05:00[America/Chicago]) — "the tour company's email to Alex", "https://example.com/architecture-boat-tours"
+    history-time, history-length, history-boarding, history-needs-a-ticket,
+    history-ticket
 
 PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another replaces. This report reads the FILE without them, and without what names them (times in America/Chicago, each with its offset from UTC):
   boat-tour, the OPTION Architecture boat tour: history-tour, River history tour, replaces it.
