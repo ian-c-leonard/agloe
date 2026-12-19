@@ -80,7 +80,7 @@ def _summary(which: str, file: File, result: Report) -> list[str]:
         timing = "timing at risk"
     return [
         f"{which} — {timing}",
-        *report.first_timing_risk(file, result),
+        *report.checks_in_preview(file, result),
         *report.money_by_currency(file, result),
     ]
 
@@ -90,10 +90,10 @@ def _compare_variants(before: File, old: Report, after: File, new: Report) -> li
     for v, left, right in zip(before.variants, old.variants, new.variants, strict=True):
         label = f"VARIANT {v.id}"
         lines.append(f"{label} — {v.name}: {_answer(left.report)} → {_answer(right.report)}")
-        if left.report.at_worst:
-            lines += report.first_timing_risk(before.supposing(v), left.report, f"{label} before")
-        if right.report.at_worst:
-            lines += report.first_timing_risk(after.supposing(v), right.report, f"{label} after")
+        if left.report.at_worst or left.report.missing:
+            lines += report.checks_in_preview(before.supposing(v), left.report, f"{label} before")
+        if right.report.at_worst or right.report.missing:
+            lines += report.checks_in_preview(after.supposing(v), right.report, f"{label} after")
     return lines
 
 
