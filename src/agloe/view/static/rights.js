@@ -65,8 +65,9 @@ function wholeOf(complete, expired) {
  * need a right (`needs`), its `bookings` and its `offers`, and whether those are all the
  * rights to it (`whole`). A BOOKING and an OFFER are named by their ids. Each has what the
  * FILE says of it (`says`), and who uses it in the plan of the report (`uses`, null where the
- * report shows no plan). Where the plan buys a place only if the OPTION turns out to need a
- * right, the OFFER says so, as the report does.
+ * report shows no plan). Where the plan leaves out a booked OPTION, the BOOKING says so
+ * under that OPTION. Where the plan buys a place only if the OPTION turns out to need a right,
+ * the OFFER says so, as the report does.
  *
  * `report` is the report as JSON, where the page has one. `clash` on the rights to an OPTION,
  * on a BOOKING or on an OFFER holds its `records` that the report names as ruling out every
@@ -130,6 +131,7 @@ export function rights(trip, report = null, stated = null) {
   const needs = needsARight(trip);
   const marked = marksBy(report, stated);
   const uses = usesIn(report);
+  const planned = trip.itinerary ? new Map(trip.steps.map((step) => [step.option, step.persons])) : null;
   const pots = new Map(trip.budgets.map((each) => [each.id, each.name]));
   const capped = trip.budgets.some((budget) => budget.caps.length > 0);
   // The OPTIONs of a BOOKING that names several, as the report names them: it is one
@@ -190,6 +192,17 @@ export function rights(trip, report = null, stated = null) {
         // list. A report can name somebody whom the BOOKING does not cover: they have their
         // own name.
         const called = (ids) => listed(ids.map((id) => booking.names[id] ?? person.get(id) ?? thing.get(id)));
+        // One BOOKING can cover two nights even if the plan shows only the second.
+        let use = null;
+        if (planned) {
+          const attending = planned.get(each.option);
+          if (!attending) use = `The plan shown leaves out ${each.name}.`;
+          else {
+            use = users.length ? `In the plan: ${called(users)} ${users.length === 1 ? "uses" : "use"} it.` : "In the plan: nobody uses it.";
+            const absent = booking.covers.filter((id) => !attending.includes(id));
+            if (absent.length) use += ` ${called(absent)} ${absent.length === 1 ? "does" : "do"} not take part.`;
+          }
+        }
         return {
           id: booking.id,
           name: booking.id,
@@ -198,7 +211,7 @@ export function rights(trip, report = null, stated = null) {
           terms: termsOf(booking),
           // What the report says holds of those at the time now.
           now: nowOf(booking, held),
-          uses: !trip.itinerary ? null : users.length ? `In the plan: ${called(users)} ${users.length === 1 ? "uses" : "use"} it.` : "In the plan: nobody uses it.",
+          uses: use,
           ...marked([booking.id], (need) => need.booking === booking.id, "The report names this BOOKING in what the FILE does not say."),
         };
       }),

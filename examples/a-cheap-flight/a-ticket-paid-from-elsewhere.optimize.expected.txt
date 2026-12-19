@@ -27,7 +27,7 @@ The plan relies on these FACTs and WANTs:
   fly-home: to fly home is a must for Sam
 
 Payments recorded on BOOKINGs
-  museum-ticket: an amount that the FILE does not state, paid by Sam, from none of the FILE's BUDGETs
+  museum-ticket: an amount that the FILE does not state, paid by Sam, from none of the FILE's BUDGETs; the plan shown leaves out Art museum
 
 The money of this plan, by currency:
   USD: 260.00 still to buy (travel-site-fare)
