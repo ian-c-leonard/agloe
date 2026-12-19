@@ -19,9 +19,21 @@ The next planner needs the distinction even if the studio never replies.
 
 > Sam can still go on Saturday. The studio checked one place. Ask whether Jo can join Sam and whether both can walk in free at ten. If Jo cannot join, go back to both travelers before dropping the shared plan.
 
+## Both have receipts
+
+Try a different reply to the original question. The studio sends [two receipts](receipts.json). Both travelers can walk straight in. Sam’s place was free. Jo paid $12. Jo’s receipt says “non-refundable.”
+
+```sh
+agloe preview trip.json receipts.json --json
+```
+
+Check the two rights in the ITINERARY. Sam’s receipt states zero in `paid`. Without the amount, the report would list the cost under `money.not_stated`. The studio has said nothing about whether it accepts a cancellation from Jo. Keep “non-refundable” with the source and leave Jo’s `cancelling` out. With the time of the check in the FILE, the report lists both BOOKINGs under `no_terms_for_cancelling`.
+
+If Jo can’t come, ask the studio whether it will take the place back. The answer matters if someone else is waiting to get in. A seller can accept a cancellation and keep the $12. It can also refuse the cancellation and keep Jo’s place.
+
 ## Jo has no pass
 
-Jo says, “I don’t have a pass. I can only go if it’s free.” Ask the studio whether Jo can join Sam at ten free of charge, including any registration needed and when to arrange it. A question just about walking in could miss a free reservation.
+Start again from the original question. Jo says, “I don’t have a pass. I can only go if it’s free.” Ask the studio whether Jo can join Sam at ten free of charge, including any registration needed and when to arrange it. A question just about walking in could miss a free reservation.
 
 Try a separate [reply about registration](register.json) against the original FILE.
 

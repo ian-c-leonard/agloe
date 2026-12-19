@@ -78,3 +78,33 @@ def test_a_free_place_can_still_need_registering(
         assert after["deadlines"][0]["offer"] == "last-place"
         assert after["deadlines"][0]["price"] == {"amount": "0", "currency": "USD"}
         assert after["deadlines"][0]["at"].startswith("2027-05-14T12:00:00")
+
+
+def test_a_free_registration_and_a_non_refundable_one(capsys: pytest.CaptureFixture[str]) -> None:
+    path = STUDIO / "trip.json"
+    proposal = STUDIO / "receipts.json"
+    assert main(["preview", str(path), str(proposal), "--json"]) == 0
+    after = json.loads(capsys.readouterr().out)["after"]
+    trip = json.loads(path.read_bytes())
+    receipts = json.loads(proposal.read_bytes())["facts"]
+    trip["facts"].extend(receipts)
+    file = load(trip)
+    found = answers.check(file)
+    assert compiler.check(file) == found
+    assert after == report.as_json(file, found)
+    assert after["itinerary"][0]["rights"] == {"sam": "sam-place", "jo": "jo-place"}
+    assert after["money"]["not_stated"] == []
+    assert [(row["booking"], row["amount"]) for row in after["money"]["paid"]] == [
+        ("sam-place", "0"),
+        ("jo-place", "12.00"),
+    ]
+    assert "non-refundable" in receipts[2]["source"]["text"]
+    assert after["no_terms_for_cancelling"] == ["sam-place", "jo-place"]
+    assert "cancelling_now" not in after
+
+    del receipts[1]["booking"]["paid"]
+    file = load(trip)
+    found = answers.check(file)
+    assert compiler.check(file) == found
+    money = report.as_json(file, found)["money"]
+    assert isinstance(money, dict) and money["not_stated"] == ["sam-place"]

@@ -25,6 +25,10 @@ Keep what the original traveler can still do. If the reply covers only that trav
 
 If someone has no ticket and can only join for free, ask whether they can get a free place, how and by when. Require entry without registering only if they said so. Check the time the report used before relying on a deadline.
 
+For a confirmed free registration, write a BOOKING covering the people named. Give a payment of zero in the stated currency. Leaving out `paid` means the price is unknown.
+
+Keep “non-refundable” in the source. If that is all the seller said, ask whether they will release the place and keep the payment or refuse cancellation. Leave out an undated term. If the words apply from a stated time, give only `from` for that term.
+
 [Check who can attend the studio session](../../docs/walkthrough/studio/README.md).
 
 ## Check the proposal

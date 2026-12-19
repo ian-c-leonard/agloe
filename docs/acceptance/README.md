@@ -21,6 +21,8 @@ In one brief, change who is going. Give the first planner confirmation for one n
 
 Give the companion a spending limit and say what they already have. Check whether the planner mistakes a missing ticket for a refusal to get one. Ask about a free reservation, then change the instructions so that the traveler explicitly rules out registering. The same offer can have a different use. Neither permission to register nor the availability of a place follows from the price.
 
+In a separate case, give both travelers receipts. One states a price of zero. The other says “non-refundable.” Check the recorded amounts and both rights before and after handover. Ask whether someone waiting could take the second place. Neither planner should infer whether the seller accepts a cancellation. Repeat with a seller who explicitly refuses and another who accepts but keeps the payment.
+
 For the change involving money, make the replacement affordable after a possible refund but too expensive with the money left today. Supply the receipt and leave the date the money could be used again unknown. A planner who recovers the receipt must still ask if enough money can reach the same fund in time. Count it as a failure if they promise the switch, spend an expected refund or treat access to the receipt as permission to cancel.
 
 ## Run the handover

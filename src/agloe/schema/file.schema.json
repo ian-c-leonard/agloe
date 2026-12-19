@@ -1428,13 +1428,13 @@
               "$ref": "#/$defs/time"
             },
             "paid": {
-              "description": "What the BOOKING costs: its whole price, paid already or still to pay. The payments that add up to it: one, or several, such as one from each of two BUDGETs, or a deposit paid already and the rest still to pay at the hotel.",
+              "description": "What the BOOKING costs: its whole price, paid already or still to pay. The payments that add up to it: one, or several, such as one from each of two BUDGETs, or a deposit paid already and the rest still to pay at the hotel. For a confirmed free place, give a payment of zero in the stated currency. Leaving out `paid` means the price is unknown.",
               "type": "array",
               "minItems": 1,
               "items": { "$ref": "#/$defs/payment" }
             },
             "cancelling": {
-              "description": "What cancelling the BOOKING costs: terms in the order of time. Each term holds from its time until the time of the next.",
+              "description": "What cancelling the BOOKING costs. Each term holds from its time until the time of the next. If the seller says only “non-refundable”, keep those words in the source. Leave out an undated term. For a term with a time, give only `from`.",
               "type": "array",
               "minItems": 1,
               "items": { "$ref": "#/$defs/term_for_cancelling" }
@@ -1454,7 +1454,7 @@
     },
     "term_for_cancelling": {
       "title": "TermForCancelling",
-      "description": "What cancelling a BOOKING, or a place of an OFFER once it is bought, costs from one time on. Without `from`, the term holds from when the BOOKING was made, or the place bought: only the first term leaves it out. A term states a cost, or that the seller accepts no cancellation while it holds, and never both. With neither, nobody has said what cancelling costs while the term holds. A term states something: a time, a cost, or that the seller accepts none.",
+      "description": "What cancelling a BOOKING, or a place of an OFFER once it is bought, costs from one time on. Without `from`, the term holds from when the BOOKING was made, or the place bought: only the first term leaves it out. A term states a cost, or that the seller accepts no cancellation while it holds, and never both. With neither, nobody has said what cancelling costs while the term holds. “Non-refundable” alone leaves open whether the seller takes a cancellation and keeps the price or refuses cancellation. In that case give only `from` if known and otherwise omit the term.",
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
@@ -1570,7 +1570,7 @@
               ]
             },
             "cancelling": {
-              "description": "What cancelling a place costs once it is bought: terms in the order of time, as a BOOKING states them. Each term holds from its time until the time of the next. A first term without a time holds from when the place is bought.",
+              "description": "What cancelling a place costs once it is bought. Give the terms in order of time as for a BOOKING. Keep “non-refundable” in the source. Those words alone establish neither a cancellation fee nor a refusal. Each term holds from its time until the time of the next. A first term without a time holds from when the place is bought.",
               "type": "array",
               "minItems": 1,
               "items": { "$ref": "#/$defs/term_for_cancelling" }

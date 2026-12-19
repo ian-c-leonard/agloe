@@ -25,6 +25,7 @@ A LOCK can rule out plans. Waiting can also cost money, lose a place or keep a g
 - **Find out what could change a decision.** Compare the value of an answer with the effort of getting it and the cost of delay.
 - **Keep the names and numbers in the reply.** “Sam can walk in” covers Sam. A FACT that nobody needs a right covers everyone in that OPTION. If the FILE would make a broader claim, keep the narrower reply with its source, leave the broader question open and explain the difference in the handover. A single proposed time says nothing about other times. Mark a set COMPLETE only when the evidence covers the whole set.
 - **Separate what someone lacks from what they refuse.** “I have no pass and can’t pay” leaves room for a free pass. Keep the spending limit. Ask what it takes to get in for free, including any deadline. Check the names you give WANTs as well as the words you quote.
+- **Check what each receipt settles.** Record a free BOOKING with a payment of zero in the stated currency. Leave `paid` out when the price is unknown. Keep “non-refundable” in the source. Those words leave open whether the seller takes a cancellation and keeps the payment or refuses it. Give only `from` for such a term with a time. Leave it out if undated.
 - **Settle arrangements when the travelers want to.** Show expiring OFFERs, what becomes non-refundable, what a commitment makes possible and what remains uncertain. Ask for a DECISION. A LOCK alone never authorizes a purchase.
 - **Before each LOCK, ask what it rules out**, and what undoing it would cost.
 
