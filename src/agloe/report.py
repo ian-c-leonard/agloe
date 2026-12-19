@@ -40,6 +40,7 @@ from agloe.answers import (
     bought_if_needed,
     costs_at_any_time,
     costs_now,
+    deadlines,
     every_deadline,
     moving_now,
     not_accepted_at_any_time,
@@ -3007,6 +3008,25 @@ def _clock_in_preview(file: File) -> str:
     return f"{when} (FACT {source})"
 
 
+def _deadline_in_preview(file: File, booking: Booking, each: Deadline) -> str:
+    """What the terms say immediately before the DEADLINE and from then on."""
+    clock = Clock(file.zone, offsets=False, labels=True, stated_in=file.stated_in)
+    when = _deadline_at(file, clock.of(booking.id), each, booking)
+    if each.at is None and each.moves:
+        when += " (the time depends on the plan)"
+
+    def cost(amount: tuple[Money, ...] | None, refused: bool) -> str:
+        if refused:
+            return _TERMS[each.kind].none_accepted
+        return "the FILE does not say" if amount is None else _loss(amount)
+
+    was, now = cost(each.before, each.refused_before), cost(each.after, each.refused_after)
+    what = "Cancellation cost" if each.kind == "cancelling" else "Change fee"
+    return (
+        f"{when}\n    {booking.id}, the BOOKING for {_booked(file, booking)}. {what}: {was} → {now}"
+    )
+
+
 def fees_in_preview(before: File, after: File) -> list[str]:
     """Keep separate receipts distinct, even when they cover the same OPTIONs."""
     original = {f.id: f for f in before.facts if isinstance(f, Booking)}
@@ -3046,6 +3066,29 @@ def fees_in_preview(before: File, after: File) -> list[str]:
                 )
         if changes:
             lines += [_TERMS[kind].now, *changes]
+    # A term can count from the start or end of a visit. Moving the visit can move
+    # its DEADLINE while both current prices stay the same. A tick of the clock
+    # alone changes which DEADLINEs remain, without changing the terms.
+    changed = {
+        (id, kind)
+        for id in bookings
+        for kind in KINDS_OF_TERMS
+        if id in separate or original[id].terms(kind) != revised[id].terms(kind)
+    }
+    if changed:
+        earlier, later = deadlines(before), deadlines(after)
+        different = set(earlier) ^ set(later)
+        rows = [
+            f"  {side} — {_deadline_in_preview(file, held[each.booking], each)}"
+            for side, file, held, terms in (
+                ("Before", before, original, earlier),
+                ("After", after, revised, later),
+            )
+            for each in terms
+            if (each.booking, each.kind) in changed and each in different
+        ]
+        if rows:
+            lines += ["BOOKINGs with different DEADLINEs", *rows]
     if not lines:
         return []
 
