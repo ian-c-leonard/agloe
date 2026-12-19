@@ -474,6 +474,9 @@ def test_seeing_a_person_locked_twice_at_once_changes_no_report(
     for file, with_the_look in zip(files, found, strict=True):
         assert compiler.check(file) == with_the_look
         assert check(file) == with_the_look
+    monkeypatch.setattr(reference, "_locked_times_clash", never)
+    for file, with_the_look in zip(files, found, strict=True):
+        assert check(file) == with_the_look
         seen.add(with_the_look.answer)
     assert seen == set(Answer)
 
