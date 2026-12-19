@@ -208,6 +208,10 @@ def _sources(file: File) -> list[dict[str, str]]:
 def _verify(file: File, report: Report) -> list[str]:
     used = set(report.relies_on) | set(report.conflict)
     # A conflict can name the start at its fixed time without naming the FACTs that fixed it.
+    # A limit can depend on a time in the same way. Only a single unknown has a limit.
+    for case in report.missing:
+        if len(case) == 1:
+            used.update(case[0].at_limit)
     pending = list(used)
     while pending:
         for source in file.time_sources.get(pending.pop(), ()):
@@ -216,7 +220,17 @@ def _verify(file: File, report: Report) -> list[str]:
                 pending.append(source)
     # An estimate can rule out a preferred appointment without appearing in the plan.
     used.update(f.id for f in file.facts if isinstance(f, Availability) and f.unavailable)
-    return [f.fact for f in file.found if f.fact in used and f.evidence in ("estimated", "assumed")]
+    uncertain = [f.fact for f in file.found if f.evidence in ("estimated", "assumed")]
+    # The clock can put the last DEADLINE behind us, leaving none in the report.
+    if (
+        uncertain
+        and (now := file.now()) is not None
+        and now.id in uncertain
+        and now.id not in used
+        and any(row.at is not None for row in every_deadline(file.without(now.id)))
+    ):
+        used.add(now.id)
+    return [fact for fact in uncertain if fact in used]
 
 
 class _DayCoverage(TypedDict):
@@ -1451,7 +1465,7 @@ def _bet_as_json(file: File, unknown: Unknown, bet: Bet) -> dict[str, object]:
     the time from another moment, ``known_from_stated`` gives it as the FILE states it.
     ``at`` is the time that the report looks at: the time that FACT states, or the earliest
     time at which the place is a BET if the length can first be known then. ``before`` is
-    the time before which the PERSON has to buy a place for the OPTION then.
+    the last expiry for this OPTION by that time. The plan may need an earlier purchase.
     ``clashes_with`` is None where the PERSON cannot take part in the OPTION at all.
     ``bought_by_then`` holds the places that the clash is worked out with, each as the plan
     pays it: the BUDGET is None for a place at no cost. ``if_a_right_is_needed`` is true
@@ -2625,7 +2639,10 @@ def _bet(file: File, clock: Clock, unknown: Unknown, bet: Bet) -> list[str]:
     length = _what_is_known(file, unknown.option or "", unknown.what)
     # Where nobody knows whether the OPTION needs a right, the place is bought only if it does.
     if_needed = " if it needs a right" if file.needs_right(bet.option) is None else ""
-    has_to = f"has to buy a place for it before {clock.moment(bet.before)} to keep that limit"
+    if bet.expires < bet.before:
+        has_to = f"has to buy from {bet.offer} before {clock.moment(bet.expires)} for this plan"
+    else:
+        has_to = f"has to buy a place for it before {clock.moment(bet.before)} to keep that limit"
     said = file.known_from(unknown.option or "", unknown.what)
     if bet.known is None:
         # A FACT can say when, from a moment that nobody knows yet.
@@ -2648,8 +2665,12 @@ def _bet(file: File, clock: Clock, unknown: Unknown, bet: Bet) -> list[str]:
             f" {bet.known} states it."
         )
         lead = "If"
-    first += f" This plan takes the place from {bet.offer}, which expires at"
-    first += f" {clock.moment(bet.expires)}."
+    if bet.expires < bet.before:
+        first += f" Another OFFER expires at {clock.moment(bet.before)}."
+        first += f" Check that it works for {who} before letting {bet.offer} go."
+    else:
+        first += f" This plan takes the place from {bet.offer}, which expires at"
+        first += f" {clock.moment(bet.expires)}."
     if bet.since is not None:
         first += f" This holds if it is {clock.moment(bet.since)} or later."
     name = _name(file, unknown.option)
