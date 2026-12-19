@@ -9,6 +9,8 @@ Use this method when the travelers value flexibility. Start with what they have 
 
 Make the first reply useful on its own. If the travelers chose the early boat for a quiet hour on the island, check whether they can still get aboard. Explain what the cheaper sailing would cost them in time. If the early boat was only an idea, keep both choices open. Tell them what you can establish now, what you still need to check and whose agreement you need before acting.
 
+Keep the reason for a penciled time. “An hour for lunch” might include a sitting for a portrait. Ask when the artist can hand it over. A shorter stop can still give the traveler what they came for. If the answer could change what to buy or skip, give the cutoff and fallback while there’s time to ask.
+
 `agloe mcp` serves check, optimize, weigh, starters and schema as tools. The commands below show how to use the CLI.
 
 Keep identity documents and medical records outside the FILE. Preserve each planning need and its priority. Sam can require a step-free route without giving a diagnosis. Cite a private source with a short label. Leave out private links, booking codes, account numbers and credentials. Reports can repeat names, words and sources. Check the whole record before handing it over, including statements that no longer hold.

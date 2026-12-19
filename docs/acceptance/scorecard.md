@@ -18,6 +18,7 @@ Record a fictional case identifier, workflow, software revision, reviewer, first
 | Consequential errors and who bears the risk | | |
 | Open questions recovered from the saved record | | |
 | Questions asked and which decisions they affect | | |
+| Time allowed, outcome needed and who confirmed the actual time required | | |
 | Elapsed time to first useful answer and total time | | |
 | Edits, assistance and repeated work | | |
 | Pass or fail, with the deciding evidence | | |

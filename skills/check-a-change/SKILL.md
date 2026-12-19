@@ -5,6 +5,12 @@ description: Turn a traveler's message, reservation or timetable into a small Ag
 
 # Check a change
 
+## Before giving something up
+
+Work back to the latest finish that still protects the next commitment. Compare that with the time the travelers allowed. What has to happen by then? Look for a minimum in the evidence. If there’s only an estimate, put the specific question to whoever can settle it and say what to do if the answer never comes. Keep any purchase conditional on that answer and the travelers’ approval.
+
+When you test the shorter stop, include every step that makes it useful. Carry the requirements into each VARIANT. Read its own plan. Check for an omitted step even when the day as a whole works. [Can Alex keep the portrait?](../../docs/walkthrough/portrait/README.md)
+
 ## Before replacing a BOOKING
 
 Lead with what to keep or change, who must agree and by when. Which comes first, the new OFFER’s expiry or a higher cancellation fee? Check each seller’s time zone. Say what waiting costs at each deadline and what happens if nobody acts.
