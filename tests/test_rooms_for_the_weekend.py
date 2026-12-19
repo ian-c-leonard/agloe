@@ -305,7 +305,7 @@ def test_the_purchase_names_everybody_who_holds_the_room() -> None:
     text = report.as_text(file, checked(file))
     assert (
         "! alex still has to buy a right to this and saturday night, from the-weekend, for "
-        "300.00 USD a place from card: alex and jo hold one place." in text
+        "300.00 USD a place from card: one place would cover alex and jo." in text
     )
     assert (
         "! alex and jo have a right to this with the place from the-weekend bought for "
