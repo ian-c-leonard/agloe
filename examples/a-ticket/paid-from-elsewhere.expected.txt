@@ -30,7 +30,7 @@ The plan relies on these FACTs and DECISIONs:
   lock-lunch: Alex, Sam and Jo take part in Lunch in the park
   trip-cap: the TRIP spends at most 50.00 USD from the trip money
 
-What the BOOKINGs state that they paid:
+Payments recorded on BOOKINGs
   alex-skydeck-ticket: an amount that the FILE does not state, paid by Alex, from none of the FILE's BUDGETs
 
 The money of this plan, by currency:

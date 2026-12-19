@@ -34,7 +34,7 @@ Where each OBJECT is:
     Car ferry to Muskegon needs a right for the car. Just before it starts: with Alex. A place from car-deck covers the car, once it is bought.
     Drive along the shore requires the car. Just before it starts: with Alex.
 
-What the BOOKINGs state that they paid:
+Payments recorded on BOOKINGs
   No payment is stated for ferry-tickets.
 
 The money of this plan, by currency:

@@ -28,7 +28,7 @@ The plan relies on these FACTs and WANTs:
   museum-ticket: a BOOKING for Art museum covers Sam; this plan counts what it paid, and nobody uses its right
   fly-home: to fly home is a must for Sam
 
-What the BOOKINGs state that they paid:
+Payments recorded on BOOKINGs
   No payment is stated for museum-ticket.
 
 The money of this plan, by currency:

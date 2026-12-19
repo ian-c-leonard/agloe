@@ -11,6 +11,12 @@ Use this method when the travelers value flexibility. Ask which arrangements the
 
 Keep identity documents and medical records outside the FILE. Preserve each planning need and its priority. Sam can require a step-free route without giving a diagnosis. Cite a private source with a short label. Leave out private links, booking codes, account numbers and credentials. Reports can repeat names, words and sources. Check the whole record before handing it over, including statements that no longer hold.
 
+## What to pass on
+
+Give the next planner a short private note in the travelers’ words where possible. Start with what they would do if nothing changes. Say what makes it worthwhile, which parts can give way and who still has to agree. Keep the best alternative, why it lost and what would make you return to it. Include the next deadline or the fact worth checking. Distinguish a traveler’s choice from your suggestion.
+
+Save the VARIANT arguments for the arrangements they care about alongside the note. Test them with [the next change](../check-a-change/SKILL.md). A PIN tests attendance. Write down any particular hour or sequence the travelers have in mind. A reader may need that detail even when either arrangement still works.
+
 ## The idea
 
 A LOCK can rule out plans. Waiting can also cost money, lose a place or keep a group from arranging the rest of the trip.
