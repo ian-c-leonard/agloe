@@ -8,7 +8,8 @@ from typing import Any, cast
 
 from agloe import compiler, report
 from agloe.answers import Answer, Report
-from agloe.file import File, FileError, asking, json_document, load, parse, the_schema
+from agloe.file import File, FileError, Satisfies, asking, json_document, load, parse, the_schema
+from agloe.names import to_show
 from agloe.view.write import Changed, put_into, with_records
 
 type Records = dict[str, list[dict[str, Any]]]
@@ -93,6 +94,11 @@ def _review_changes(
         replacements = {
             d.decision.id: d.by.id for d in after.undone if d.by.replaces and d.by.id in active
         }
+    if facts := groups.get("facts"):
+        levels = {f.fact: f.evidence for f in file.found if f.evidence}
+        for fact in facts:
+            level = f" ({levels[fact]})" if fact in levels else ""
+            lines.append(f"  FACT {fact} — {report.record_in_words(file, fact)}{level}")
     for want in groups.get("wants", []):
         lines.append(f"  WANT {want} — {report.record_in_words(file, want)}")
     for decision in groups.get("decisions", []):
@@ -101,6 +107,44 @@ def _review_changes(
         if after is not None and replacement is not None:
             words = report.record_in_words(after, replacement)
             lines.append(f"    In its place, {replacement} — {words}")
+    return [*lines, ""]
+
+
+def _changed_degrees(before: File, after: File) -> list[tuple[Satisfies, Satisfies]]:
+    """Compare statements about the same visit and WANT, even outside the plan shown."""
+    changes: list[tuple[Satisfies, Satisfies]] = []
+    for fact in before.facts:
+        if not isinstance(fact, Satisfies) or before.satisfies(fact.option, fact.want) != fact:
+            continue
+        current = after.satisfies(fact.option, fact.want)
+        if current is not None and current.degree != fact.degree:
+            changes.append((fact, current))
+    return changes
+
+
+def _degrees_in_words(
+    before: File, after: File, changes: list[tuple[Satisfies, Satisfies]]
+) -> list[str]:
+    if not changes:
+        return []
+    sources = {f.fact: f for f in (*before.found, *after.found)}
+    options, wants = to_show(after.options), to_show(after.wants)
+
+    def statement(fact: Satisfies) -> str:
+        level = sources[fact.id].evidence
+        evidence = f", {level}" if level else ""
+        return f"{fact.degree}/10 (FACT {fact.id}{evidence})"
+
+    lines = ["What the same visits offer"]
+    for left, right in changes:
+        lines += [
+            f"  Name on file — {options[right.option]}",
+            f"    WANT    {wants[right.want]}",
+            f"    Before  {statement(left)}",
+            f"    After   {statement(right)}",
+        ]
+        if text := sources[right.id].text:
+            lines.append(f"    Source note — {json.dumps(text, ensure_ascii=False)}")
     return [*lines, ""]
 
 
@@ -149,12 +193,25 @@ def review(
     displaced = [each.fact.id for each in after.outranked if each.fact.id not in already]
     aside = _only_in_force_in(before, after)
     back = _only_in_force_in(after, before)
+    if restored := [fact.id for fact in after.facts_read if fact.id in already]:
+        back["facts"] = restored
+    degrees = _changed_degrees(before, after)
     if as_json:
+        changed = [
+            {
+                "option": left.option,
+                "want": left.want,
+                "before": {"fact": left.id, "degree": left.degree},
+                "after": {"fact": right.id, "degree": right.degree},
+            }
+            for left, right in degrees
+        ]
         shape = {
             "impact": {
                 "before": _impact(before, old),
                 "after": _impact(after, new),
                 "superseded": displaced,
+                **({"changed_degrees": changed} if changed else {}),
                 **({"set_aside": aside} if aside else {}),
                 **({"back_in_force": back} if back else {}),
             },
@@ -169,6 +226,12 @@ def review(
     else:
         status = "Preview only. Nothing written." if expect is None else "Applied."
         unchecked = [w.id for w in after.in_words if w.musts or w.must_nots]
+        # A replacement can itself be replaced. Show only the ones that still hold,
+        # once even where several requests gave way to the same one.
+        active = {w.id for w in after.wants}.difference(unchecked)
+        added = cast(Records, proposal).get("wants", [])
+        current = [w["id"] for w in added if w.get("replaces") and w["id"] in active]
+        unused = [fact for fact in displaced if fact not in before.ids]
         lines = [
             f"{old.answer.value} → {new.answer.value}. {status}",
             "",
@@ -181,12 +244,21 @@ def review(
             *(["FACTs set aside — " + ", ".join(displaced)] if displaced else []),
             "",
             *_review_changes(
+                "New requests in place of earlier ones",
+                after,
+                {"wants": current} if current else {},
+            ),
+            *_review_changes(
                 "Requirements to check with the travelers in the proposed plan",
                 after,
                 {"wants": unchecked} if unchecked else {},
             ),
+            *_degrees_in_words(before, after, degrees),
             *_review_changes("Set aside by this change", before, aside, after),
             *_review_changes("Back in force", after, back),
+            *_review_changes(
+                "Proposed FACTs the checker set aside", after, {"facts": unused} if unused else {}
+            ),
             "Records to append" if expect is None else "Records added",
             json.dumps(proposal, ensure_ascii=False, indent=2),
             "",
