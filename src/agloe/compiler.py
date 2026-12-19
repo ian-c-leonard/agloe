@@ -3503,6 +3503,46 @@ def _have_to_take(
     return have_to
 
 
+def _works_with_the_rights_at_hand(file: File, world: World) -> bool:
+    """Try the fixed visits each PERSON can enter without buying a place.
+
+    When the question is which doors have to open, the rights alone can suggest a whole
+    ITINERARY. Try that one in time order, with no WAYs or handovers. Only the full check
+    of the rules can give a yes. A clash, a missing step or any other failure leaves the
+    question to the usual search, which can leave people out or find another route.
+    """
+    if not world.needs_right or file.objects:
+        return False
+    people = tuple(person.id for person in file.persons)
+    steps: list[reference.Step] = []
+    left_out = False
+    for option in file.options:
+        terms = world.terms[option.id]
+        start = terms.fixed_start
+        if start is None or terms.shortest != terms.longest:
+            continue
+        group = people
+        if option.id in world.needs_right:
+            group = tuple(person for person in people if (option.id, person) in world.rights)
+            if group != people:
+                left_out = True
+        if group:
+            steps.append(
+                reference.Step(
+                    option.id,
+                    option.origin,
+                    option.destination,
+                    group,
+                    start,
+                    start + terms.shortest,
+                )
+            )
+    if not left_out or not steps:
+        return False
+    steps.sort(key=lambda step: step.start)
+    return reference.works_as_listed(file, world, tuple(steps))
+
+
 class _Asking:
     """The solver's search, as ``answers.reports`` asks it, with what the check learns as it
     goes: ``_Asked``.
@@ -3526,7 +3566,7 @@ class _Asking:
 
     def works(self, file: File, world: World) -> bool:
         """``works``, with what this check has learned."""
-        return works(file, world, self.asked)
+        return _works_with_the_rights_at_hand(file, world) or works(file, world, self.asked)
 
     def can_work(self, remaining: Remaining) -> bool:
         """``can_work``, with what this check has learned."""
