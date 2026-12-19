@@ -13,7 +13,7 @@ The plan relies on these FACTs and DECISIONs:
   alex-card-cap: the TRIP spends at most 150.00 USD from Alex's card
   sam-card-cap: the TRIP spends at most 150.00 USD from Sam's card
 
-What the BOOKINGs state that they paid:
+Payments recorded on BOOKINGs
   the-room: 150.00 USD, from Alex's card; 50.00 USD, from Sam's card
 
 The money of this plan, by currency:
