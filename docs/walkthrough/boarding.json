@@ -1,0 +1,16 @@
+{
+  "options": [
+    {"id": "call", "name": "Alex's client call", "place": "ohare"},
+    {"id": "board", "name": "Boarding for the flight home", "place": "ohare"}
+  ],
+  "facts": [
+    {"id": "call-start", "option": "call", "starts_at": "2027-05-15T16:30:00-05:00[America/Chicago]", "at": "2027-05-10T12:00:00-05:00[America/Chicago]", "source": {"text": "Alex can take the proposed fifteen-minute call at the gate on Saturday at 4:30, with no extra time or ticket needed.", "evidence": "confirmed"}},
+    {"id": "call-length", "option": "call", "duration": "PT15M", "at": "2027-05-10T12:00:00-05:00[America/Chicago]", "source": {"text": "Alex can take the proposed fifteen-minute call at the gate on Saturday at 4:30, with no extra time or ticket needed.", "evidence": "confirmed"}},
+    {"id": "call-arrival", "option": "call", "arrive_before_start": "PT0S", "at": "2027-05-10T12:00:00-05:00[America/Chicago]", "source": {"text": "Alex can take the proposed fifteen-minute call at the gate on Saturday at 4:30, with no extra time or ticket needed.", "evidence": "confirmed"}},
+    {"id": "call-entry", "option": "call", "needs_right": false, "at": "2027-05-10T12:00:00-05:00[America/Chicago]", "source": {"text": "Alex can take the proposed fifteen-minute call at the gate on Saturday at 4:30, with no extra time or ticket needed.", "evidence": "confirmed"}},
+    {"id": "board-start", "option": "board", "starts_at": "2027-05-15T16:40:00-05:00[America/Chicago]", "at": "2027-05-10T12:00:00-05:00[America/Chicago]", "source": {"text": "The airline requires both passengers at the gate for boarding from 4:40 until departure at 5 on Saturday, on the same ticket.", "evidence": "confirmed"}},
+    {"id": "board-length", "option": "board", "duration": "PT20M", "at": "2027-05-10T12:00:00-05:00[America/Chicago]", "source": {"text": "The airline requires both passengers at the gate for boarding from 4:40 until departure at 5 on Saturday, on the same ticket.", "evidence": "confirmed"}},
+    {"id": "board-arrival", "option": "board", "arrive_before_start": "PT0S", "at": "2027-05-10T12:00:00-05:00[America/Chicago]", "source": {"text": "The airline requires both passengers at the gate for boarding from 4:40 until departure at 5 on Saturday, on the same ticket.", "evidence": "confirmed"}},
+    {"id": "board-entry", "option": "board", "needs_right": false, "at": "2027-05-10T12:00:00-05:00[America/Chicago]", "source": {"text": "The airline requires both passengers at the gate for boarding from 4:40 until departure at 5 on Saturday, on the same ticket.", "evidence": "confirmed"}}
+  ]
+}
