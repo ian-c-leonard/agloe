@@ -848,7 +848,74 @@ def best_cases(remaining: Remaining) -> Iterator[World]:
 
 def can_work(remaining: Remaining) -> bool:
     """Whether any ITINERARY works in some best case of what is left of a FILE."""
-    return any(any_works(remaining.file, world) for world in best_cases(remaining))
+    file = remaining.file
+    return any(
+        not _locked_arrival_is_late(file, world) and any_works(file, world)
+        for world in best_cases(remaining)
+    )
+
+
+def _locked_arrival_is_late(file: File, world: World) -> bool:
+    """Two LOCKs alone can prove that a PERSON arrives late.
+
+    A strictly earlier fixed start settles the order. Where the first OPTION brings the
+    PERSON to the second, they arrive no earlier than the end of the first. Staying there
+    sets no such bound. Where they still have to travel, even their first movement out
+    must fit before the cutoff. At equal starts a step of zero length could come first,
+    so leave the order to the search.
+    """
+    locks = file.locks
+    if len(locks) < 2:
+        return False
+    options = {o.id: o for o in file.options}
+    for first in locks:
+        before = world.terms[first.option]
+        if before.fixed_start is None:
+            continue
+        earliest = before.fixed_start + before.shortest
+        start = options[first.option]
+        people = set(first.persons)
+        for stop in locks:
+            after = world.terms[stop.option]
+            if (
+                after.fixed_start is None
+                or before.fixed_start >= after.fixed_start
+                or after.margin is None
+                or people.isdisjoint(stop.persons)
+            ):
+                continue
+            latest = after.fixed_start - after.margin
+            if start.destination == options[stop.option].origin:
+                if start.origin != start.destination and earliest > latest:
+                    return True
+            elif earliest > latest or not _can_leave(
+                file, world, start.destination, earliest, latest
+            ):
+                return True
+    return False
+
+
+def _can_leave(file: File, world: World, here: str, earliest: int, latest: int) -> bool:
+    """Could even one movement out of this PLACE fit in the time available?
+
+    Allow every listed WAY and moving OPTION at its shortest, ignoring schedules and
+    rights. Allow an unlisted WAY to any other PLACE unless fixed COMPLETE spans cover
+    every possible departure. Finding a candidate leaves the full search to decide.
+    """
+    gap = latest - earliest
+    for way in file.ways:
+        leaves = way.origin == here or (way.both_ways and way.destination == here)
+        if leaves and world.takes[way.id][0] <= gap:
+            return True
+    for option in file.options:
+        leaves = option.origin == here and option.destination != here
+        if leaves and world.terms[option.id].shortest <= gap:
+            return True
+    return any(
+        not any(a <= earliest and latest <= b for a, b in spans_closed(file, here, place.id))
+        for place in file.places
+        if place.id != here
+    )
 
 
 def with_no_offer(world: World) -> World:
@@ -7415,6 +7482,10 @@ class NoTimeBetween:
       with no limit to how long it takes is in no chain: nothing follows it. Where even the
       quickest chain is too slow, or there is none, the second OPTION cannot follow.
 
+    Where the first brings the PERSON to the PLACE where the second starts, they arrive
+    no earlier than the end of the first. If even that misses the access cutoff, the second
+    cannot follow. Doing something else there cannot make the arrival earlier.
+
     An unlisted WAY counts wherever this world has one and it could start at some time
     between the two OPTIONs. One COMPLETE FACT whose span holds that whole time rules it out.
     Where an unlisted WAY might join any two PLACEs, this sees only a FACT about all travel
@@ -7471,9 +7542,11 @@ class NoTimeBetween:
         if before.longest is None or over > latest:
             return True
         here, there = options[first].destination, options[then].origin
-        if here == there or after.margin is None:
+        if after.margin is None:
             return False
         there_by = latest - after.margin
+        if here == there:
+            return options[first].origin != here and over > there_by
         if over > there_by:
             return True
         ruling = tuple(

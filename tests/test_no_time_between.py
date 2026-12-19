@@ -264,6 +264,69 @@ def apart(file: File, world: World, one: str, other: str) -> bool:
     return NoTimeBetween(file, world).apart(ids.index(one), ids.index(other))
 
 
+@pytest.mark.parametrize(
+    ("first", "length", "too_late"),
+    [
+        (moves("first", "island", "station"), "PT59M", False),
+        (moves("first", "island", "station"), "PT1H", False),
+        (moves("first", "island", "station"), "PT1H1M", True),
+        (stays("first", "station"), "PT1H1M", False),
+    ],
+)
+def test_arrival_at_the_station_counts_even_with_no_walk_to_the_train(
+    first: Document, length: str, too_late: bool
+) -> None:
+    """The gate closes at 9:45. Sam arrives when the ferry docks. Finishing coffee at
+    the station at 9:46 is fine where Sam was at the station all along."""
+    file = trip(
+        ["sam"],
+        ["island", "station", "home"],
+        [first, moves("train", "station", "home")],
+        [
+            starts_at("first", 8, 45),
+            lasts("first", length),
+            cutoff("first", "PT0S"),
+            starts_at("train", 10),
+            lasts("train", "PT1H"),
+            cutoff("train", "PT15M"),
+        ],
+        [lock("first", "sam"), lock("train", "sam")],
+    )
+    expected = Answer.INFEASIBLE if too_late else Answer.FEASIBLE
+    report = answers.check(file)
+    assert report.answer is expected
+    assert compiler.check(file) == report
+    for world in (worst_case(file), best_case(file)):
+        assert apart(file, world, "train", "first") is too_late
+
+
+def test_a_stop_at_the_station_does_not_move_the_arrival_time() -> None:
+    """Sam arrives as the gate closes and gets coffee at the gate before departure."""
+    file = trip(
+        ["sam"],
+        ["island", "station", "home"],
+        [
+            moves("ferry", "island", "station"),
+            stays("coffee", "station"),
+            moves("train", "station", "home"),
+        ],
+        [
+            starts_at("ferry", 8, 45),
+            lasts("ferry", "PT1H"),
+            starts_at("coffee", 9, 46),
+            lasts("coffee", "PT5M"),
+            cutoff("coffee", "PT0S"),
+            starts_at("train", 10),
+            lasts("train", "PT1H"),
+            cutoff("train", "PT15M"),
+        ],
+        [lock("ferry", "sam"), lock("coffee", "sam"), lock("train", "sam")],
+    )
+    report = answers.check(file)
+    assert report.answer is Answer.FEASIBLE
+    assert compiler.check(file) == report
+
+
 def test_lunch_until_two_and_a_boat_that_boards_at_two_are_apart() -> None:
     file = lunch_and_a_boat()
     assert apart(file, worst_case(file), "lunch", "boat")
