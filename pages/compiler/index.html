@@ -105,6 +105,44 @@ Saturday 15 May 2027 (times in America/Chicago)
             </div>
           </div>
         </li>
+        <li class="why" id="two-evenings">
+          <div class="stack">
+            <h3>The show is off. Why does the trip still work?</h3>
+            <p>Suppose Sam goes out alone. The blues bar has the better set. It starts half an hour before dinner ends, so Sam is ready to give up the pizza. Then the bar cancels.</p>
+            <img class="scene" loading="lazy" src="/img/blues.svg" width="460" height="190" alt="One band plays on the roof, another in the club below.">
+            <p>Sam likes live music, but never made it a requirement. Even an empty evening passes the check. An agent can ask about each evening separately with a VARIANT.</p>
+            <p>“We can still hear blues on the roof at nine. Want to put pizza back in? We have half an hour to get there after dinner. I’ll check the walk.”</p>
+            <p class="small"><a href="https://github.com/ian-c-leonard/agloe/tree/main/docs/walkthrough/alternatives">Run this preview with both VARIANTs</a></p>
+          </div>
+          <figure class="sets" data-file="examples/an-evening-out/blues-first.json" data-change="docs/walkthrough/alternatives/notice.json">
+            <figcaption>Saturday · Chicago time</figcaption>
+            <fieldset>
+              <legend>Two evenings</legend>
+              <label><input type="radio" name="notice" value="before"> Before</label>
+              <label><input type="radio" name="notice" value="after" checked> After cancellation</label>
+              <div data-plan="trip">
+                <span>The trip</span>
+                <strong data-side="before">FEASIBLE</strong><strong data-side="after">FEASIBLE</strong>
+              </div>
+              <div data-plan="bar">
+                <span>Blues at the bar</span>
+                <strong data-side="before">FEASIBLE</strong><strong data-side="after">INFEASIBLE</strong>
+                <div class="bill">
+                  <b style="grid-column: 3 / 7" data-option="blues-bar">Bar <small>8:00–10:00</small><em>Cancelled</em></b>
+                </div>
+              </div>
+              <div data-plan="roof">
+                <span>Dinner and a view</span>
+                <strong data-side="before">FEASIBLE</strong><strong data-side="after">FEASIBLE</strong>
+                <div class="bill">
+                  <b style="grid-column: 1 / 4" data-option="dinner-pizzeria">Pizza <small>7:00–8:30</small></b>
+                  <b style="grid-column: 5 / 9" data-option="rooftop-band">Rooftop <small>9:00–11:00</small></b>
+                </div>
+              </div>
+              <div class="hours" aria-hidden="true"><span>7 pm</span><span>8</span><span>9</span><span>10</span><span>11</span></div>
+            </fieldset>
+          </figure>
+        </li>
         <li class="why" id="agent-turn">
           <div class="stack">
             <h3>How an agent uses a report</h3>
