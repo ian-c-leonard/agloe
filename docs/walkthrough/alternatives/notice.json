@@ -1,0 +1,11 @@
+{
+  "facts": [
+    {
+      "id": "bar-closed",
+      "option": "blues-bar",
+      "unavailable": true,
+      "at": "2027-05-14T10:00:00-05:00[America/Chicago]",
+      "source": {"evidence": "confirmed", "text": "The bar has cancelled the May 15 show."}
+    }
+  ]
+}

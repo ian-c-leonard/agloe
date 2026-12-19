@@ -12,6 +12,8 @@ The home page is [agloe.ai](https://agloe.ai).
 
 [An airline moves a flight](docs/walkthrough/README.md). See what happens to the connection before writing a single FACT. The [agent workflow](skills/check-a-change/SKILL.md) covers the source, what to ask the traveler and how to apply the approved proposal. In [a weekend for four](docs/walkthrough/weekend/README.md), a five-minute walk delay puts lunch at risk and a new room price puts the group over budget.
 
+[Two ways to hear the blues](docs/walkthrough/alternatives/README.md) shows how a show can disappear while the TRIP stays FEASIBLE. Use `agloe preview FILE PROPOSAL --variant VARIANT` once for the evening you have in mind and repeat the flag for each alternative. The preview checks them all before and after the change.
+
 Keep identity documents and medical records outside the FILE. Agloe can track who carries a passport without its number. Use a short source label for private papers. Check text and links before sharing a FILE, proposal or report. See the [privacy principle](spec/foundation.md#a-the-file).
 
 ## Status
