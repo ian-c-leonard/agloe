@@ -3874,6 +3874,32 @@ def _different_times(
     return f"{prefix}{left} → {right}"
 
 
+def different_recipients_in_words(after: File, old: Report, new: Report, scope: str) -> list[str]:
+    """Compare the recipient at the same handover. The proposal only appends records."""
+    later = {
+        (step.option, thing): person
+        for step in new.itinerary
+        if step.option is not None
+        for thing, person in step.handed
+    }
+    if not later:
+        return []
+    people = _names(after.persons, "and")
+    objects = _names(after.objects)
+    lines: list[str] = []
+    for step in old.itinerary:
+        if step.option is None:
+            continue
+        for thing, person in step.handed:
+            other = later.get((step.option, thing))
+            if other is not None and other != person:
+                lines.append(
+                    f"  {scope} — {_name(after, step.option)} — {objects[thing]} — "
+                    f"{people[person]} → {people[other]}"
+                )
+    return lines
+
+
 def different_times_in_words(
     before: File, old: Report, after: File, new: Report, scope: str
 ) -> list[str]:
