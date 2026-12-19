@@ -4987,6 +4987,7 @@ def load(document: object) -> File:
     # instant, the one later in the FILE. The FILE is read as if a FACT that another outranks
     # had never been stated. It is checked like any FACT, and its times choose no zone.
     found: list[Found] = []
+    found_at: dict[str, tuple[int, str]] = {}
     standing: dict[tuple[object, ...], tuple[tuple[int, int, int], str]] = {}  # by what it is about
     alike: dict[tuple[object, ...], list[str]] = {}  # the FACTs about each thing
     # A FACT can name the FACTs that it replaces, whatever they are about: the lodge's email
@@ -5030,6 +5031,7 @@ def load(document: object) -> File:
         if "person" in source:
             known(f"{where}/source/person", source["person"], "PERSON", person_ids)
         if moment is not None:
+            found_at[fact["id"]] = (moment, fact["at"])
             found.append(
                 Found(
                     fact["id"],
@@ -5051,11 +5053,19 @@ def load(document: object) -> File:
         if about not in standing or standing[about][0] < priority:
             standing[about] = (priority, fact["id"])
     # A FACT replaces only FACTs found out no later than it.
-    found_at = {each.fact: each.at for each in found}
     for index, fact in enumerate(raw["facts"]):
-        for target in replacing_facts.get(fact["id"], ()):
-            if found_at.get(target, 0) > found_at.get(fact["id"], 0):
-                problems.append(f"/facts/{index}: {target} was found out after this FACT")
+        replacement = fact["id"]
+        for target in replacing_facts.get(replacement, ()):
+            if target not in found_at or replacement not in found_at:
+                continue
+            target_time, target_text = found_at[target]
+            new_time, new_text = found_at[replacement]
+            if target_time > new_time:
+                problems.append(
+                    f"/facts/{index}: {target} was found out after this FACT. "
+                    f"Check when each was read or heard ({target} at {target_text}, "
+                    f"{replacement} at {new_text})."
+                )
     # The FACTs about a WANT that another replaces: how much an OPTION SATISFIES it, and that
     # its set is COMPLETE. The FILE is read without them, as without the WANT.
     about_replaced: dict[str, str] = {}
