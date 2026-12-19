@@ -931,8 +931,36 @@ def test_a_lock_settles_attendance_but_not_the_train_time_or_access() -> None:
     assert access["says"] == "A must for Sam. Unchecked request — Step-free access"
 
 
+def test_who_stated_each_travelers_answer_to_a_request() -> None:
+    from tests.stories import holding
+    from tests.test_in_words import in_words as wanted_in_words
+    from tests.test_view_wants import all_wants
+
+    doc = flight_home()
+    request = wanted_in_words(("alex", "like"), words="Time for a story together")
+    later = "2027-05-14T10:00:00-05:00[America/Chicago]"
+    request["holders"] += [holding("sam", 10, later, by="alex"), holding("sam", "like")]
+    doc["wants"] = [request]
+    file = load(doc)
+    found = compiler.check(file)
+    review = next(g for g in open_in(file, found)["groups"] if g["kind"] == "review")
+    assert review["items"][0]["says"] == (
+        "A must for Sam. A like for Alex. Alex stated this for Sam. "
+        "Unchecked request — Time for a story together"
+    )
+    # At the same instant the last statement holds, even when the degree stays the same.
+    request["holders"].append(holding("sam", 10, later))
+    revised = load(doc)
+    before, checked, after = all_wants([shown(file), shown(file, found), shown(revised)])
+    for card in (before, checked):
+        assert card["wants"][0]["holds"].endswith("Alex stated this for Sam.")
+    assert "stated this" not in after["wants"][0]["holds"]
+    assert "stated this" not in str(open_in(revised, compiler.check(revised)))
+
+
 def test_a_shared_request_keeps_each_holders_stance_even_in_a_conflict() -> None:
     from tests.test_in_words import in_words as wanted_in_words
+    from tests.test_view_wants import all_wants
 
     doc = flight_home()
     doc["facts"].append(
@@ -943,12 +971,16 @@ def test_a_shared_request_keeps_each_holders_stance_even_in_a_conflict() -> None
             "at": "2027-05-09T11:00:00-05:00[America/Chicago]",
         }
     )
+    # Only Alex's dislike of a tight change is active. Sam's indifference stays on the card.
+    tight = wanted_in_words(("sam", 0), ("alex", "dislike"), words="A tight change")
+    tight["holders"][0]["by"] = "alex"
+    neutral = wanted_in_words(("alex", 0))
+    neutral["holders"][0]["by"] = "sam"
     doc["wants"] = [
         wanted_in_words(("sam", -10), ("alex", "like"), words="An early start")
         | {"id": "early", "name": "an early start"},
-        wanted_in_words(("sam", 0), ("alex", "dislike"), words="A tight change")
-        | {"id": "change", "name": "a tight change"},
-        wanted_in_words(("alex", 0)) | {"id": "neutral", "name": "no preference"},
+        tight | {"id": "change", "name": "a tight change"},
+        neutral | {"id": "neutral", "name": "no preference"},
     ]
     file = load(doc)
     found = compiler.check(file)
@@ -962,6 +994,9 @@ def test_a_shared_request_keeps_each_holders_stance_even_in_a_conflict() -> None
     )
     assert change["records"] == ["change"]
     assert change["says"] == "A dislike for Alex. Unchecked request — A tight change"
+    (cards,) = all_wants([shown(file, found)])
+    assert cards["wants"][1]["holds"].endswith("Sam does not mind. Alex stated this for Sam.")
+    assert cards["wants"][2]["holds"].endswith("Alex does not mind. Sam stated this for Alex.")
 
 
 def test_an_empty_plan_is_identified_and_an_estimate_calls_for_verification() -> None:

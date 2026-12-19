@@ -3982,6 +3982,20 @@ def test_what_the_page_says_of_a_decision_takes_no_room_from_the_drawings(
         path.write_text((EXAMPLES / "flight-home" / "works.json").read_text())
 
 
+def test_a_companion_reports_a_preference(chromium: Browser, tmp_path: Path) -> None:
+    document = json.loads((EXAMPLES / "an-evening-out" / "in-no-rush.json").read_text())
+    document["persons"].append({"id": "jo", "name": "Jo"})
+    for want in document["wants"]:
+        if want["id"] in ("blues", "no-rush"):
+            want["holders"][0]["by"] = "jo"
+    path = tmp_path / "trip.json"
+    path.write_text(json.dumps(document))
+    with opened(chromium, path) as page:
+        said = "Jo stated this for Sam."
+        page.locator("#open .entry").filter(has_text=said).wait_for()
+        assert page.locator("#wants .card-holds").filter(has_text=said).count() == 2
+
+
 def test_an_unchecked_request_shows_how_the_file_interprets_it(chromium: Browser) -> None:
     with opened(chromium, EXAMPLES / "an-evening-out" / "in-no-rush.json") as page:
         request = page.locator("#open .entry").filter(has_text="Unchecked request")

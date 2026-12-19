@@ -13,7 +13,7 @@
 // the page puts the WANT, its OPTIONs and who takes part side by side, and says no more.
 
 import { amountOf } from "./money.js";
-import { heldBy, listed, marksBy } from "./named.js";
+import { heldBy, listed, marksBy, statedFor } from "./named.js";
 import { dateName, span } from "./times.js";
 import { whoIsIn } from "./who.js";
 
@@ -352,7 +352,7 @@ export function wants(trip, report = null, stated = null) {
   const shown = trip.wants.map((want) => ({
     id: want.id,
     name: want.name,
-    holds: holdsOf(want, name, (id) => place.get(id), (id) => called.get(id)),
+    holds: [holdsOf(want, name, (id) => place.get(id), (id) => called.get(id)), ...statedFor(want, name)].join(" "),
     ends: aboutTheItinerary(want) ? "It is about the whole ITINERARY: no OPTION delivers it." : null,
     whole: wholeOf(want),
     // A WANT's own records: itself, and the FACT that the FILE states every OPTION for it.
