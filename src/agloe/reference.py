@@ -6779,6 +6779,8 @@ def _that_work(
     An order in which a PERSON has no route is never timed. Where no set works for
     another order, every set is tried for it.
     """
+    if locked_without_a_right(file, world):
+        return []
     best: list[tuple[_Shown, Itinerary]] = []
     fewest: int | None = None
     known = known or Routes(file, world)
@@ -6946,6 +6948,24 @@ def scheduled(
         return next(timed, None)
     known = known or Routes(file, world)
     return next(_schedules(file, world, who, orders, known, any_will_do, empty), None)
+
+
+def locked_without_a_right(file: File, world: World) -> bool:
+    """Whether a LOCK requires an OPTION that must allow for carrying an uncovered OBJECT.
+
+    A required OBJECT is at hand. If a participant has it, it already needs the missing
+    right. Otherwise it lies at the start, and carrying it needs that right too. Even
+    another transfer cannot supply a right. Where the OPTION might carry the OBJECT, a
+    plan in this world has to work if it does. With "any" the plan can leave it behind.
+    """
+    if not world.uncovered:
+        return False
+    locked = {lock.option for lock in file.locks}
+    return any(
+        option in locked
+        and world.does.get((option, thing)) in ("carries", "might_take", "might_carry")
+        for option, thing in world.needs & world.uncovered
+    )
 
 
 def _who_takes_part(file: File, world: World) -> Iterator[Who]:

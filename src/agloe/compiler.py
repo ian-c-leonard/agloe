@@ -196,9 +196,7 @@ def shown(
     with ``works_already``, where the plain question was asked and something works.
     """
     world = _with_the_ways_that_can_start(file, world)
-    if _passed_before_buying(file, world):
-        return None
-    if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
+    if _ruled_out(file, world):
         return None
     windows = any(terms.windows for terms in world.terms.values())
     if windows and not works_already and not works(file, world, only=only):
@@ -376,11 +374,14 @@ def _works_again(file: File, world: World, asked: _Asked) -> bool:
     return not _ruled_out(file, world) and asked.works_again(file, world)
 
 
-def _ruled_out(file: File, world: World) -> bool:
+def _ruled_out(file: File, world: World, open_pairs: Sequence[tuple[str, str]] = ()) -> bool:
     """Whether something rules out every ITINERARY of this world before any search."""
-    if _passed_before_buying(file, world):
-        return True
-    return _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world)
+    return (
+        _passed_before_buying(file, world)
+        or reference.locked_without_a_right(file, world)
+        or _locked_twice_at_once(file, world)
+        or _has_to_take_two_apart(file, world, open_pairs)
+    )
 
 
 def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
@@ -398,9 +399,7 @@ def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
     file = remaining.file
     world, open_pairs = reference.best_case_left(remaining)
     world = _with_the_ways_that_can_start(file, world)
-    if _passed_before_buying(file, world):
-        return False
-    if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world, open_pairs):
+    if _ruled_out(file, world, open_pairs):
         return False
     refused: list[_Learned] = []
     while True:
@@ -549,11 +548,7 @@ def _best_of(file: File, worked: dict[optimizer.Plan, _Accepted]) -> Fraction | 
     found to work before the solver is asked. The plans found to work here are added."""
     try:
         ranking = _Ranking(file)
-        if _passed_before_buying(file, ranking.world):
-            return None
-        if _locked_twice_at_once(file, ranking.world):
-            return None
-        if _has_to_take_two_apart(file, ranking.world):
+        if _ruled_out(file, ranking.world):
             return None
         ranking.take(worked)
         best = ranking.best()
@@ -582,9 +577,7 @@ def taking_part(file: File) -> frozenset[tuple[str, str]]:
     240 questions.
     """
     world = _with_the_ways_that_can_start(file, reference.worst_case(file))
-    if _passed_before_buying(file, world):
-        return frozenset()
-    if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
+    if _ruled_out(file, world):
         return frozenset()
     every = frozenset(product(range(len(file.persons)), range(len(file.options))))
     found: set[tuple[int, int]] = set()
@@ -1353,9 +1346,7 @@ class _Ranking:
         works.
         """
         file, world = self.file, self.world
-        if _passed_before_buying(file, world):
-            return None
-        if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world):
+        if _ruled_out(file, world):
             return None
         # The plans that cannot be the one asked for: those shown, and those that hold
         # something needless.
