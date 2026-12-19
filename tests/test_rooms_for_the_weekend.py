@@ -211,6 +211,10 @@ def test_two_who_must_not_share_can_hold_two_rooms_together() -> None:
     for night in ("friday", "saturday"):
         here = {cover.person: cover.place for cover in found.rights if cover.option == night}
         assert here["alex"] != here["jo"]
+    assert (
+        "! Buying the places from the-weekend for friday night would also cover alex and jo here"
+        in report.as_text(file, found)
+    )
 
 
 def test_somebody_comes_for_a_night_to_pay_for_the_room_they_share() -> None:
@@ -253,8 +257,8 @@ def test_the_purchase_names_everybody_who_holds_the_room() -> None:
         "300.00 USD a place from card: alex and jo share one place." in text
     )
     assert (
-        "! alex and jo have a right to this with the place from the-weekend bought for "
-        "friday night." in text
+        "! Buying the place from the-weekend for friday night would also cover alex and jo here."
+        in text
     )
 
 
