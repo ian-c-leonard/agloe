@@ -296,6 +296,31 @@
             <p class="kept">Both guests still have their room.</p>
           </figure>
         </li>
+        <li class="why" id="two-charges">
+          <div class="stack">
+            <h3>“What if we pay for the new room first?”</h3>
+            <p>Go back to 9:30 am in Chicago. Alex and Sam have paid $120 for Friday night. If they pay the second seller $90 before noon, they’ll have $210 tied up until any refund comes through.</p>
+            <p>Alex suggests raising their $160 limit to $210. Sam wants to know if that’s enough. They have $40 in the fund. Try changing either amount.</p>
+            <p>Both must agree before buying or cancelling. If a charge appears without a booking confirmation, check with the seller before paying again or giving up Friday’s room.</p>
+            <p class="small">The COMPILER checks what a second receipt would add. The travelers supply the balance. <a href="https://github.com/ian-c-leonard/agloe/blob/main/docs/walkthrough/room/charges.md">Try a second receipt</a></p>
+          </div>
+          <figure class="till" data-file="docs/walkthrough/room/trip.json" data-change="docs/walkthrough/room/second.json">
+            <figcaption>$90 offer · Pay before noon</figcaption>
+            <fieldset>
+              <legend>Could they pay first?</legend>
+              <label><input type="checkbox" id="raise-limit"> Raise the limit to $210</label>
+              <label><input type="checkbox" id="add-cash"> Add $50 to the fund</label>
+            </fieldset>
+            <div role="status" aria-live="polite" aria-atomic="true">
+              <div class="allowance">Left under the limit <b data-limit="160">$40</b><b data-limit="210">$90</b></div>
+              <div class="balance">Cash available <b data-fund="40">$40</b><b data-fund="90">$90</b></div>
+              <p data-limit="160" data-fund="40"><strong>They are $50 short.</strong> Paying first would also put them $50 over their limit.</p>
+              <p data-limit="210" data-fund="40"><strong>Still $50 short.</strong> A higher limit leaves them with the same $40 to spend.</p>
+              <p data-limit="160" data-fund="90"><strong>Over the limit by $50.</strong> They have the cash, but the two charges would total $210.</p>
+              <p data-limit="210" data-fund="90"><strong>They can cover both charges.</strong> Check availability and get both approvals. Once the new room is secure, the first hotel must receive the cancellation before 6 pm to keep the fee at $20.</p>
+            </div>
+          </figure>
+        </li>
         <li class="why" id="file-wants">
           <div class="stack">
             <h3>What each person wants, and what delivers it</h3>

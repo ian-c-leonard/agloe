@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 144">
+  <defs>
+    <linearGradient id="edge" x2=".35" y2="1">
+      <stop stop-color="#fff2b7"/><stop offset=".5" stop-color="#e7b858"/><stop offset="1" stop-color="#bc8537"/>
+    </linearGradient>
+    <path id="ten" d="M14 20l4-3v14m-3 0h6m13-7c0 9.5-10 9.5-10 0s10-9.5 10 0Z" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <pattern id="slot" width="48" height="48" patternUnits="userSpaceOnUse">
+      <circle cx="24" cy="24" r="19" stroke="#ad9471" stroke-dasharray="3 3" fill="#f5eddd"/>
+      <path d="M18 24h12" stroke="#b59972" stroke-width="1.5"/>
+    </pattern>
+    <pattern id="stamp" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path fill="#244641" d="M9 4h30q0 5 5 5v30q-5 0-5 5H9q0-5-5-5V9q5 0 5-5Z"/>
+      <circle cx="24" cy="24" r="17" stroke="#b6ccac" fill="none"/>
+      <path d="m19 12 5-2 5 2-5 2Zm0 24 5-2 5 2-5 2Z" fill="#b6ccac"/>
+      <use href="#ten" stroke="#fff7df"/>
+    </pattern>
+    <pattern id="coin" width="48" height="48" patternUnits="userSpaceOnUse">
+      <circle cx="24" cy="26" r="20" fill="#93642b"/>
+      <circle cx="24" cy="24" r="20" stroke="#8d5d23" fill="url(#edge)"/>
+      <circle cx="24" cy="24" r="17.5" stroke="#895722" stroke-width="2" stroke-dasharray="1 2.14" fill="#ffdc87"/>
+      <circle cx="24" cy="24" r="15" stroke="#b77b2f" fill="url(#edge)"/>
+      <use href="#ten" stroke="#fde6a2" y="1"/>
+      <use href="#ten" stroke="#663e10"/>
+    </pattern>
+  </defs>
+  <path fill="url(#slot)" d="M0 0h432v48H0z"/>
+  <path fill="url(#stamp)" d="M0 48h432v48H0z"/>
+  <path fill="url(#coin)" d="M0 96h432v48H0z"/>
+</svg>
