@@ -70,6 +70,32 @@ def test_a_report_names_every_option_of_a_booking() -> None:
     assert report.as_text(file, checked(file)).splitlines() == words
 
 
+def test_the_receipt_names_the_booked_night_missing_from_the_plan() -> None:
+    file = load(document("arriving-on-saturday"))
+    receipt = "  the-stay: 300.00 USD, from Alex's card"
+    for trip in (file, file.without("alex-card-cap")):
+        found = checked(trip)
+        assert [step.option for step in found.itinerary] == ["saturday-night"]
+        assert [right.by for right in found.rights] == ["the-stay"]
+        words = report.as_text(trip, found).splitlines()
+        assert words.count(f"{receipt}; the plan shown leaves out Friday night at the hotel") == 1
+        assert words.count("  USD: 300.00 paid") == 1
+    both = load(document())
+    assert receipt in report.as_text(both, checked(both)).splitlines()
+
+
+def test_a_stay_can_be_missing_altogether_even_when_the_card_was_charged() -> None:
+    stated = document("arriving-on-saturday")
+    the_stay(stated)["options"] = list(reversed(NIGHTS))
+    file = load(stated).without("lock-saturday")
+    found = checked(file)
+    assert found.answer is Answer.FEASIBLE and not found.itinerary
+    assert (
+        "  the-stay: 300.00 USD, from Alex's card; the plan shown leaves out Friday night"
+        " at the hotel and Saturday night at the hotel"
+    ) in report.as_text(file, found).splitlines()
+
+
 def test_what_a_booking_charged_is_asked_about_with_its_first_option() -> None:
     """The stay states no payment, and it names Saturday first."""
     stated = document()

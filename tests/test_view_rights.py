@@ -922,6 +922,12 @@ def test_every_example_shows_its_rights_in_the_words_of_the_report(tmp_path: Pat
                 # Somebody uses it in the plan exactly where the report says so.
                 if sent["itinerary"]:
                     uses += (option.id, right["id"]) in used
+                    if right in rights["bookings"] and all(
+                        step.get("option") != option.id for step in found["itinerary"]
+                    ):
+                        assert (option.id, right["id"]) not in used
+                        assert right["uses"] == f"The plan shown leaves out {called}.", name
+                        continue
                     unused = (
                         "In the plan: nobody uses it.",
                         "In the plan: nobody takes a place of it.",
@@ -956,6 +962,11 @@ def test_a_booking_for_several_options_is_under_each_of_them() -> None:
             says,
             "In the plan: Alex uses it.",
         )
+    friday_card, saturday_card = rights_of("a-weekend-stay/arriving-on-saturday")["rights"]
+    assert (
+        friday_card["bookings"][0]["uses"] == "The plan shown leaves out Friday night at the hotel."
+    )
+    assert saturday_card["bookings"][0]["uses"] == "In the plan: Alex uses it."
     # A BOOKING for one OPTION names none.
     (friday,) = rights_of("a-weekend-stay/booked-for-friday-only")["rights"][:1]
     assert friday["bookings"][0]["says"].startswith("a BOOKING that covers Alex;")

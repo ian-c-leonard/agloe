@@ -13,6 +13,8 @@ Count each payment once, even if the plan leaves the BOOKING unused. Separate wh
 
 Show any shortfall at payment time separately from the eventual cost. Ask how much would return to the same fund and when the travelers could use it for the new order. Keep a possible refund out of the balance.
 
+Match each BOOKING’s OPTIONs to the steps in the ITINERARY shown, including each night of a stay. In JSON, compare the BOOKING’s `options` with the `option` of each step in `itinerary`. Check who takes part. If the first night drops out, ask the hotel whether the room will still be held for the second. A missing step alone establishes neither a cancellation nor a refund.
+
 At handover, pass on the evidence, open questions and whose approval is outstanding. Permission to find a receipt or update the FILE covers only that task. Before acting, get each required traveler’s approval for the cancellation, the new charge and the order of those steps.
 
 [Check a cheaper room for two](../../docs/walkthrough/room/README.md).
