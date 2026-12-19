@@ -149,6 +149,23 @@ def test_no_option_delivers_a_limit() -> None:
 # What it means.
 
 
+def test_locks_alone_can_put_one_person_over_the_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    wants = (ALEX_WANTS_ONE, SAM_AT_MOST_TWO)
+    both = lock("art", "sam", "alex")
+    twice = (both, *in_each("sam", "art", "science"))
+    over = (*twice, *in_each("sam", "history"))
+    assert checked(a_day(*EVERY, locks=twice, wants=wants)).answer is Answer.FEASIBLE
+    full = a_day(*EVERY, locks=over, wants=wants)
+    assert checked(full).answer is Answer.INFEASIBLE
+
+    def never(*args: object) -> None:
+        raise AssertionError("No extra PERSON or visit can put Sam back under the limit")
+
+    monkeypatch.setattr(reference, "_who_takes_part", never)
+    assert not reference.any_works(full, worst_case(full))
+    assert not reference.can_work(Remaining(full))
+
+
 def test_a_holder_takes_part_in_no_more_options_than_the_limit() -> None:
     """Sam is LOCKed into all three museums and takes part in at most two."""
     wants = (ALEX_WANTS_ONE, SAM_AT_MOST_TWO)

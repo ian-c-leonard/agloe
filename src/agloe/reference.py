@@ -6835,6 +6835,15 @@ def _that_work(
         for option, terms in world.terms.items()
         if terms.fixed_start is not None
     }
+    if only is None and file.locks and any(want.at_most for want in file.wants):
+        # Adding participants or visits can only increase a holder's count or time.
+        # As in the loop below, only fixed starts can put a visit on a particular day.
+        required: dict[str, tuple[str, ...]] = {}
+        for lock in file.locks:
+            people = (*required.get(lock.option, ()), *lock.persons)
+            required[lock.option] = tuple(dict.fromkeys(people))
+        if _limits(file, world, required, fixed_starts):
+            return []
     # How long each OPTION takes in a plan gives the end of one with a fixed start. Where a
     # plan relies on a length of the OPTION, its timing chooses the length: see ``_timings``.
     fixed_ends = {
