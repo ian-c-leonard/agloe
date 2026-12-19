@@ -792,7 +792,11 @@ def test_verify_the_time_now_even_at_and_after_the_last_deadline(now: str) -> No
         [] if now == MONDAY else [{"amount": "189.00", "currency": "USD"}]
     )
     assert out["verify"] == ["today"]
-    assert "Verify today (assumed" in report.as_text(file, found)
+    text = report.as_text(file, found)
+    assert "Verify today (assumed" in text
+    heading = next(line for line in text.splitlines() if line.startswith("This report uses "))
+    assert " (assumed) as the time now" in heading
+    assert text.index(heading) < text.index("What cancelling costs now:")
     document["facts"].append(
         {
             "id": "actual",
@@ -802,6 +806,8 @@ def test_verify_the_time_now_even_at_and_after_the_last_deadline(now: str) -> No
         }
     )
     assert "verify" not in as_json(document)
+    assert "The FACT actual states it." in words(document)
+    assert " (assumed) as the time now" not in words(document)
 
 
 def test_verify_the_estimated_time_even_for_an_offer_outside_the_plan() -> None:

@@ -1611,6 +1611,13 @@ class Clock:
         return f"{clock.time(start, offset=not once)} to {clock.time(end, day)}"
 
 
+def now_in_words(file: File, now: Now, clock: Clock) -> str:
+    """Keep an assumption or estimate beside the time, even before a report is ready."""
+    when = clock.of(now.id).moment(now.at)
+    evidence = next((f.evidence for f in file.found if f.fact == now.id), None)
+    return f"{when} ({evidence})" if evidence in ("assumed", "estimated") else when
+
+
 def _own_times(clock: Clock) -> str:
     """The end of the heading of lines whose clock gives each time with its offset from UTC:
     it names the zone, where the report shows its times on the clocks of one."""
@@ -2913,7 +2920,7 @@ def _terms_in_words(file: File, clock: Clock, in_no_plan: Collection[str] = ()) 
         else:
             lines[-1] += " Its terms have no DEADLINE."
     else:
-        used = f"This report uses {clock.of(now.id).moment(now.at)} as the time now{zone}."
+        used = f"This report uses {now_in_words(file, now, clock)} as the time now{zone}."
         lines = ["", f"{used} The FACT {now.id} states it."]
         stated = any(costs_now(file, kind) for kind in KINDS_OF_TERMS)
         if rows:

@@ -623,6 +623,19 @@ def test_a_plan_with_nothing_open_still_lists_its_deadlines() -> None:
     ]
 
 
+def test_the_estimate_is_visible_above_the_cancellation_deadline() -> None:
+    document = json.loads((EXAMPLES / "the-room/on-monday.json").read_text())
+    document["facts"][-1]["source"] = {"evidence": "estimated", "text": "Around nine"}
+    file = load(document)
+    listed = open_in(file, compiler.check(file))
+    groups = {group["kind"]: group for group in listed["groups"]}
+    clock, after = groups["deadlines"]["says"].splitlines()
+    assert " (estimated) as the time now" in clock
+    assert after == AFTER_NOW
+    assert groups["review"]["items"][0]["records"] == ["today"]
+    assert groups["deadlines"]["items"][0]["says"] == ROOM_TERM
+
+
 def test_a_file_that_does_not_state_the_time_now_lists_every_deadline() -> None:
     """Nobody has said what time it is, so nobody knows which DEADLINEs have passed. The
     report lists all of them and says so, and the list says it with them."""
