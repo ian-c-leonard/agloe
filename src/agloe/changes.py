@@ -8,7 +8,8 @@ from typing import Any, cast
 
 from agloe import compiler, report
 from agloe.answers import Answer, Report
-from agloe.file import File, FileError, asking, json_document, load, parse, the_schema
+from agloe.file import File, FileError, Satisfies, asking, json_document, load, parse, the_schema
+from agloe.names import to_show
 from agloe.view.write import Changed, put_into, with_records
 
 type Records = dict[str, list[dict[str, Any]]]
@@ -109,6 +110,44 @@ def _review_changes(
     return [*lines, ""]
 
 
+def _changed_degrees(before: File, after: File) -> list[tuple[Satisfies, Satisfies]]:
+    """Compare statements about the same visit and WANT, even outside the plan shown."""
+    changes: list[tuple[Satisfies, Satisfies]] = []
+    for fact in before.facts:
+        if not isinstance(fact, Satisfies) or before.satisfies(fact.option, fact.want) != fact:
+            continue
+        current = after.satisfies(fact.option, fact.want)
+        if current is not None and current.degree != fact.degree:
+            changes.append((fact, current))
+    return changes
+
+
+def _degrees_in_words(
+    before: File, after: File, changes: list[tuple[Satisfies, Satisfies]]
+) -> list[str]:
+    if not changes:
+        return []
+    sources = {f.fact: f for f in (*before.found, *after.found)}
+    options, wants = to_show(after.options), to_show(after.wants)
+
+    def statement(fact: Satisfies) -> str:
+        level = sources[fact.id].evidence
+        evidence = f", {level}" if level else ""
+        return f"{fact.degree}/10 (FACT {fact.id}{evidence})"
+
+    lines = ["What the same visits offer"]
+    for left, right in changes:
+        lines += [
+            f"  Name on file — {options[right.option]}",
+            f"    WANT    {wants[right.want]}",
+            f"    Before  {statement(left)}",
+            f"    After   {statement(right)}",
+        ]
+        if text := sources[right.id].text:
+            lines.append(f"    Source note — {json.dumps(text, ensure_ascii=False)}")
+    return [*lines, ""]
+
+
 def _answer(result: Report) -> str:
     return result.answer.value + (" (timing at risk)" if result.robust is False else "")
 
@@ -156,12 +195,23 @@ def review(
     back = _only_in_force_in(after, before)
     if restored := [fact.id for fact in after.facts_read if fact.id in already]:
         back["facts"] = restored
+    degrees = _changed_degrees(before, after)
     if as_json:
+        changed = [
+            {
+                "option": left.option,
+                "want": left.want,
+                "before": {"fact": left.id, "degree": left.degree},
+                "after": {"fact": right.id, "degree": right.degree},
+            }
+            for left, right in degrees
+        ]
         shape = {
             "impact": {
                 "before": _impact(before, old),
                 "after": _impact(after, new),
                 "superseded": displaced,
+                **({"changed_degrees": changed} if changed else {}),
                 **({"set_aside": aside} if aside else {}),
                 **({"back_in_force": back} if back else {}),
             },
@@ -193,6 +243,7 @@ def review(
                 after,
                 {"wants": unchecked} if unchecked else {},
             ),
+            *_degrees_in_words(before, after, degrees),
             *_review_changes("Set aside by this change", before, aside, after),
             *_review_changes("Back in force", after, back),
             *_review_changes(
