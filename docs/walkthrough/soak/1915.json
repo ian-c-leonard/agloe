@@ -1,0 +1,12 @@
+{
+  "facts": [
+    {
+      "id": "try-dinner-1915",
+      "option": "dinner",
+      "starts_at": "2027-05-15T19:15:00-05:00[America/Chicago]",
+      "at": "2027-05-09T09:00:00-05:00[America/Chicago]",
+      "replaces": ["dinner-time"],
+      "source": {"evidence": "assumed", "text": "Try the inn's 7:15 pm offer. Kai has accepted no change."}
+    }
+  ]
+}

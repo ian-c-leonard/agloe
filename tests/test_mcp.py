@@ -54,7 +54,36 @@ def test_agents_see_the_privacy_instruction_before_sending_a_trip() -> None:
     warning = "Keep identity documents and medical records outside the FILE."
     assert warning in (EXAMPLES.parent / "spec" / "foundation.md").read_text()
     assert warning in guidance
+    assert "same revision of the FILE" in guidance and "unexplained id" in guidance
     assert warning in json.loads(the_schema())["description"]
+
+
+def test_a_report_id_can_refer_to_different_requests_in_different_files() -> None:
+    """The pizzeria still has mushroom pizza but has run out of deep-dish crusts."""
+    path = EXAMPLES / "a-must" / "works.json"
+    answers: list[dict[str, Any]] = []
+    for dish in ("deep-dish pizza", "mushroom pizza"):
+        document = json.loads(path.read_text())
+        (want,) = document["wants"]
+        want.update(id="supper", name=dish)
+        for fact in document["facts"]:
+            if "satisfies" in fact:
+                assert fact["satisfies"]["want"] == "deep-dish"
+                fact["satisfies"]["want"] = "supper"
+        checked = call("check", {"file": document})
+        assert not checked.is_error
+        before = json.loads(words(checked))
+        assert "supper" in before["relies_on"]
+        answers.append(before)
+
+        if dish == "deep-dish pizza":
+            menu = next(f for f in document["facts"] if f["id"] == "pizzeria-serves-it")
+            menu["satisfies"]["degree"] = 0
+        after = call("check", {"file": document})
+        assert not after.is_error
+        expected = "UNDETERMINED" if dish == "deep-dish pizza" else "FEASIBLE"
+        assert json.loads(words(after))["answer"] == expected
+    assert answers[0] == answers[1]
 
 
 def test_the_tools_are_check_optimize_weigh_starters_and_schema() -> None:
@@ -196,8 +225,19 @@ def test_the_schema_is_the_one_the_command_prints() -> None:
 def test_the_command_serves_the_tools_over_standard_input_and_output() -> None:
     """``agloe mcp`` is a server that an agent starts as a command."""
     path = FILES[0]
-    command = StdioServerParameters(command=sys.executable, args=["-m", "agloe", "mcp"])
-    result = call("check", {"file": json.loads(path.read_text())}, to=command)
+    # The MCP client passes only selected environment variables to its server. A shared
+    # interpreter may otherwise start a different checkout with different instructions.
+    command = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "agloe", "mcp"],
+        env={"PYTHONPATH": str(EXAMPLES.parent / "src")},
+    )
+
+    async def ask(client: Client) -> CallToolResult:
+        assert client.instructions == server.instructions
+        return await client.call_tool("check", {"file": json.loads(path.read_text())})
+
+    result = talk(command, ask)
     assert result.structured_content == json.loads(beside(path, ".expected.json").read_text())
 
 
