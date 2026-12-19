@@ -334,6 +334,9 @@ def test_each_start_is_set_with_those_before_it_set() -> None:
         (("steak", at(19)), ("jazz", at(21))),
         (("steak", at(19, 30)), ("jazz", at(21, 30))),
     ]
+    # No mixing the later dinner with the earlier jazz, even if each start works
+    # in another plan. Compare the ranking through the last plan.
+    ranked_alike(file, plans=12)
 
 
 def test_three_dinners_have_27_choices_without_solving_each_again(
@@ -369,9 +372,22 @@ def test_three_dinners_have_27_choices_without_solving_each_again(
             asked += 1
         return plan(search, previous)
 
+    built: list[tuple[int, int]] = []
+    ranking = compiler._Ranking  # pyright: ignore[reportPrivateUsage]
+    set_starts = ranking._set_starts  # pyright: ignore[reportPrivateUsage]
+
+    def inspect_starts(self: Any, search: Any) -> None:
+        set_starts(self, search)
+        if len(search.starting) == 27:
+            # Each dinner can start at three times, whatever the other dinners do.
+            pairs = [(i, moment) for i, pins in search.pins.items() for _, moment in pins]
+            built.append((len(pairs), len(set(pairs))))
+
+    monkeypatch.setattr(ranking, "_set_starts", inspect_starts)
     monkeypatch.setattr(compiler, "_plan", counted)
     assert compiler.rank(file, 1) == expected
     assert asked < 27
+    assert set(built) == {(9, 9)}
 
 
 @pytest.mark.parametrize("condition", ["sale", "hours", "windows"])

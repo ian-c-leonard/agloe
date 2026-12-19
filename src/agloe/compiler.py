@@ -2477,7 +2477,6 @@ class _Ranking:
         start of, for ``first_in_plan_order``.
         """
         model, takes, file = search.model, search.takes, self.file
-        positions = {option.id: index for index, option in enumerate(file.options)}
         # A choice whose plans count how long an OPTION takes, and whose plans are known, sets
         # the starts of those plans: see ``_set_lengths``.
         heres = self._set_lengths(search)
@@ -2495,10 +2494,6 @@ class _Ranking:
             chosen = [model.new_bool_var(f"sets starts {place}") for place in range(len(plans))]
             model.add(sum(chosen) == here)
             for choice, starts in zip(chosen, plans, strict=True):
-                for option, moment in starts:
-                    index = positions[option]
-                    _when(model.add(search.start[index] == moment - search.zero), choice)
-                    search.pins.setdefault(index, []).append((choice, moment))
                 search.starting.append((starts, choice))
                 search.setting_of[who, starts] = choice
         known = model.new_bool_var("the starts of this choice are known")
@@ -2530,13 +2525,12 @@ class _Ranking:
                 at = model.new_bool_var(f"{option.id} starts at {moment}, as named")
                 model.add_implication(at, unknown)
                 model.add_bool_or([at.negated(), *naming])
-                _when(model.add(search.start[index] == moment - search.zero), at)
-                search.pins.setdefault(index, []).append((at, moment))
                 search.named.append((index, moment, at))
                 named.append(at)
             loose = model.new_bool_var(f"{option.id} starts at a time not known yet")
             model.add(sum(named) + loose == unknown)
             search.unsettled.append(loose)
+        self._pin_starts(search)
         ties: dict[tuple[int, int], cp_model.LinearExprT] = {}
         at = 0
         for place, want in enumerate(file.wants):
@@ -2560,6 +2554,35 @@ class _Ranking:
                     tie = (kind, value)
                 search.tie_starts.append(tie)
                 at += 1
+
+    def _pin_starts(self, search: _Search) -> None:
+        """State each OPTION's start at a particular moment once in this model.
+
+        Different plans, including plans with different lengths, can set the same start. So
+        can a choice still being tried at a time somebody named. Share just the statement
+        about this moment and what it delivers. Keep each whole plan for the choice of which
+        starts go together. An unset start can happen to fall at that time too.
+        """
+        if not search.starting and not search.named:
+            return
+        positions = {option.id: index for index, option in enumerate(self.file.options)}
+        choices: dict[tuple[int, int], list[cp_model.IntVar]] = {}
+        for starts, choice in search.starting:
+            for option, moment in starts:
+                choices.setdefault((positions[option], moment), []).append(choice)
+        for index, moment, named in search.named:
+            choices.setdefault((index, moment), []).append(named)
+        model = search.model
+        for (index, moment), ways in choices.items():
+            if len(ways) == 1:
+                at = ways[0]
+            else:
+                at = model.new_bool_var(f"sets {index} at {moment}")
+                # One party and at most one of its known plans. Only where these plans
+                # are unknown can a named time be chosen, at most one per OPTION.
+                model.add(sum(ways) == at)
+            _when(model.add(search.start[index] == moment - search.zero), at)
+            search.pins.setdefault(index, []).append((at, moment))
 
     def _named_times(self, search: _Search, index: int) -> list[tuple[int, list[cp_model.IntVar]]]:
         """The times that somebody named for the start of an OPTION, by position, that a plan
@@ -3013,10 +3036,6 @@ class _Ranking:
             model.add(sum(chosen) == here)
             for choice, plan in zip(chosen, plans, strict=True):
                 _, keeps, spent, starts, lengths = plan
-                for option, moment in starts:
-                    index = positions[option]
-                    _when(model.add(search.start[index] == moment - search.zero), choice)
-                    search.pins.setdefault(index, []).append((choice, moment))
                 search.starting.append((starts, choice))
                 for option, length in lengths:
                     index = positions[option]
