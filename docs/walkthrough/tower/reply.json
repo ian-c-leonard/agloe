@@ -1,0 +1,20 @@
+{
+  "options": [
+    {"id": "bench", "name": "Repair bench", "place": "quay"}
+  ],
+  "wants": [
+    {"id": "wind", "name": "Watch someone wind a clock by hand", "by": "alex", "at": "2027-05-15T08:50:00-05:00[America/Chicago]", "holders": [{"person": "alex", "by": "alex", "at": "2027-05-15T08:50:00-05:00[America/Chicago]", "degree": "like"}]}
+  ],
+  "facts": [
+    {"id": "bench-starts", "at": "2027-05-15T08:45:00-05:00[America/Chicago]", "source": {"text": "Watchmaker. Free demonstration, open to all.", "evidence": "confirmed"}, "option": "bench", "starts_at": "2027-05-15T10:15:00-05:00[America/Chicago]"},
+    {"id": "bench-duration", "at": "2027-05-15T08:45:00-05:00[America/Chicago]", "source": {"text": "Watchmaker. Free demonstration, open to all.", "evidence": "confirmed"}, "option": "bench", "duration": "PT30M"},
+    {"id": "bench-arrive", "at": "2027-05-15T08:45:00-05:00[America/Chicago]", "source": {"text": "Watchmaker. Free demonstration, open to all.", "evidence": "confirmed"}, "option": "bench", "arrive_before_start": "PT0S"},
+    {"id": "bench-needs", "at": "2027-05-15T08:45:00-05:00[America/Chicago]", "source": {"text": "Watchmaker. Free demonstration, open to all.", "evidence": "confirmed"}, "option": "bench", "needs_right": false},
+    {"id": "boat-0", "at": "2027-05-15T08:55:00-05:00[America/Chicago]", "source": {"text": "Boat operator. Nobody winds a clock on board during the tour.", "evidence": "confirmed"}, "option": "boat", "satisfies": {"want": "wind", "degree": 0}},
+    {"id": "bench-6", "at": "2027-05-15T08:50:00-05:00[America/Chicago]", "source": {"text": "Alex's rating for the ship’s clock at the repair bench", "evidence": "confirmed"}, "option": "bench", "satisfies": {"want": "wind", "degree": 6}},
+    {"id": "tower-10", "at": "2027-05-15T08:50:00-05:00[America/Chicago]", "source": {"text": "Alex's rating for the keeper winding the tower clock", "evidence": "confirmed"}, "option": "tower", "satisfies": {"want": "wind", "degree": 10}}
+  ],
+  "decisions": [
+    {"id": "limit", "by": "alex", "at": "2027-05-15T08:50:00-05:00[America/Chicago]", "budget": "morning", "spend_at_most": {"amount": "12", "currency": "USD"}}
+  ]
+}

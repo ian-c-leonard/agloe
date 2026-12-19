@@ -1,0 +1,8 @@
+{
+  "facts": [
+    {"id": "nine", "at": "2027-05-15T09:00:00-05:00[America/Chicago]", "source": {"text": "Saturday clock", "evidence": "confirmed"}, "now": "2027-05-15T09:00:00-05:00[America/Chicago]"},
+    {"id": "admission", "at": "2027-05-15T09:00:00-05:00[America/Chicago]", "source": {"text": "The ticket office says the pass excludes the tower.", "evidence": "confirmed"}, "option": "tower", "needs_right": true, "replaces": ["tower-needs"]},
+    {"id": "ticket", "at": "2027-05-15T09:00:00-05:00[America/Chicago]", "source": {"text": "Tower office. Buy before 9:30 today.", "evidence": "confirmed"}, "offer": {"options": ["tower"], "prices": [{"amount": "12", "currency": "USD"}], "places": 1, "expires": "2027-05-15T09:30:00-05:00[America/Chicago]"}},
+    {"id": "only", "at": "2027-05-15T09:00:00-05:00[America/Chicago]", "source": {"text": "The office confirms this is the only way in for Alex.", "evidence": "confirmed"}, "complete": {"rights_to": "tower", "offers": ["ticket"]}}
+  ]
+}

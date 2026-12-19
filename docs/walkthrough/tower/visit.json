@@ -1,0 +1,7 @@
+{
+  "id": "climb",
+  "name": "Visit the tower",
+  "pins": [
+    {"id": "try-tower", "lock": "tower", "persons": ["alex"]}
+  ]
+}

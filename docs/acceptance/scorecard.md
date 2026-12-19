@@ -7,6 +7,8 @@ Record a fictional case identifier, workflow, software revision, reviewer, first
 | Expected outcome and supporting evidence | | |
 | Actual answer and traveler-facing explanation | | |
 | Requirements preserved, grouped by traveler | | |
+| What drew the traveler in, what they now value and which alternative preserves it | | |
+| Price accepted, limit and its scope, authority to pay | | |
 | Requirements omitted, weakened or still unchecked | | |
 | Private details copied or planning needs lost when summarizing a source | | |
 | Claims lacking evidence, including COMPLETE sets | | |
