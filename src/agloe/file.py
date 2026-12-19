@@ -4372,12 +4372,12 @@ def load(document: object) -> File:
         raise FileError(problems)
     raw = cast("shape.File", document)
 
-    seen: set[str] = set()
+    claimed: set[str] = set()
 
     def claim(where: str, id: str) -> None:
-        if id in seen:
+        if id in claimed:
             problems.append(f"{where}: the id {id} is used more than once")
-        seen.add(id)
+        claimed.add(id)
 
     def known(where: str, id: str, kind: str, ids: set[str]) -> bool:
         if id not in ids:
@@ -5963,7 +5963,7 @@ def load(document: object) -> File:
             )
         ),
         tuple(weighing),
-        frozenset(seen),
+        frozenset(claimed),
         going_ahead=tuple(going_ahead),
         made=tuple(made_by),
         found=tuple(found),
