@@ -992,7 +992,7 @@ Another weekend, Alex stays at the hotel on Friday night and on Saturday night. 
 | FILE | What it says | Answer |
 |---|---|---|
 | [the stay is booked](../examples/a-weekend-stay/the-stay-is-booked.json) | One BOOKING covers Alex for both nights. It paid 300 dollars from Alex's card. | FEASIBLE. The BOOKING gives Alex a right to each night, and the cap counts its 300 dollars once: nothing is left. |
-| [arriving on Saturday](../examples/a-weekend-stay/arriving-on-saturday.json) | The same BOOKING, but only Saturday night has a LOCK. | FEASIBLE. The payment line says the plan leaves out Friday night. The whole 300 dollars still counts. Check with the hotel whether Alex can arrive a day late and keep the room. |
+| [arriving on Saturday](../examples/a-weekend-stay/arriving-on-saturday.json) | Alex paid 300 dollars for both nights. Only Saturday night has a LOCK. | FEASIBLE. The payment line says the plan leaves out Friday night. The full 300 dollars still counts. Ask the hotel whether it will hold the room if Alex arrives on Saturday. |
 | [booked for Friday only](../examples/a-weekend-stay/booked-for-friday-only.json) | The BOOKING covers Friday night only, and it paid 150 dollars. | INFEASIBLE. Three records conflict: that Saturday night needs a right, the FACT that the FILE lists every right to it, and the LOCK of Saturday night. |
 
 Before the stay is booked, the hotel sells no single night. One OFFER sells a place for both nights together, for 300 dollars, and one place is left. For each night, the FACT that the FILE lists every right to it names that OFFER.

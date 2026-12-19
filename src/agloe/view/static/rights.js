@@ -65,8 +65,9 @@ function wholeOf(complete, expired) {
  * need a right (`needs`), its `bookings` and its `offers`, and whether those are all the
  * rights to it (`whole`). A BOOKING and an OFFER are named by their ids. Each has what the
  * FILE says of it (`says`), and who uses it in the plan of the report (`uses`, null where the
- * report shows no plan). Where the plan buys a place only if the OPTION turns out to need a
- * right, the OFFER says so, as the report does.
+ * report shows no plan). Where the plan leaves out a booked OPTION, the BOOKING says so
+ * under that OPTION. Where the plan buys a place only if the OPTION turns out to need a right,
+ * the OFFER says so, as the report does.
  *
  * `report` is the report as JSON, where the page has one. `clash` on the rights to an OPTION,
  * on a BOOKING or on an OFFER holds its `records` that the report names as ruling out every
