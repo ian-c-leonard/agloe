@@ -1,0 +1,15 @@
+{
+  "facts": [
+    {
+      "id": "pizzeria-earlier",
+      "option": "dinner-pizzeria",
+      "starts_at": "2027-05-15T18:00:00-05:00[America/Chicago]",
+      "at": "2027-05-14T10:00:00-05:00[America/Chicago]",
+      "source": {
+        "text": "The pizzeria confirms that the sitting on Saturday has moved from seven to six.",
+        "evidence": "confirmed"
+      },
+      "replaces": ["pizzeria-time"]
+    }
+  ]
+}
