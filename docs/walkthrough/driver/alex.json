@@ -1,0 +1,12 @@
+{
+  "facts": [
+    {
+      "id": "alex-drives",
+      "person": "alex",
+      "capability": "drive-manual",
+      "has": true,
+      "at": "2027-07-12T09:00:00-05:00[America/Chicago]",
+      "source": {"evidence": "confirmed", "text": "Alex confirms that they can drive a manual car."}
+    }
+  ]
+}
