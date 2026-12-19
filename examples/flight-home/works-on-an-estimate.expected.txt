@@ -3,7 +3,7 @@ FEASIBLE: this trip works. Verify the estimates or assumptions behind train-leng
 Saturday 15 May 2027 (times in America/Chicago)
   2:00 pm to 3:00 pm: Museum visit, Alex and Sam
   3:00 pm to 4:00 pm: Blue Line to O'Hare, Alex and Sam
-  5:00 pm to 7:30 pm: Flight home, Alex and Sam
+  5:00 pm to 7:30 pm: Flight home, Alex and Sam. Be at O'Hare by 4:15 pm.
 
 The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
   Blue Line to O'Hare
