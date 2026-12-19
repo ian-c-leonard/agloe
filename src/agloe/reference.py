@@ -6776,6 +6776,7 @@ def _locked_times_clash(file: File, world: World) -> bool:
     """
     opens, closes = file.trip_opens(), file.trip_closes()
     visits: dict[str, dict[str, tuple[int, int]]] = {}
+    travel = None
     for lock in file.locks:
         term = world.terms[lock.option]
         start = term.fixed_start
@@ -6787,6 +6788,11 @@ def _locked_times_clash(file: File, world: World) -> bool:
         if (opens is not None and start < opens) or (closes is not None and end > closes):
             return True
         for person in lock.persons:
+            if opens is not None and file.starts_from(person) is not None:
+                if travel is None:
+                    travel = NoTimeBetween(file, world)
+                if travel.late_from_start(person, lock.option):
+                    return True
             visits.setdefault(person, {})[lock.option] = (start, end)
     return any(
         end > start
@@ -7520,7 +7526,24 @@ class NoTimeBetween:
         here, there = options[first].destination, options[then].origin
         if here == there or after.margin is None:
             return False
-        there_by = latest - after.margin
+        return self._too_far(here, there, over, latest - after.margin)
+
+    def late_from_start(self, person: str, option: str) -> bool:
+        """Whether even leaving at the start of the TRIP misses this OPTION.
+
+        At its own PLACE the PERSON need not travel at all. From anywhere else allow
+        any chain of WAYs and moving OPTIONs, just as between two visits.
+        """
+        start = self._file.starts_from(person)
+        opens = self._file.trip_opens()
+        until = _open_until(self._world.terms[option])
+        if start is None or opens is None or until is None:
+            return False
+        there = self._file.option(option).origin
+        return start.place != there and self._too_far(start.place, there, opens, until)
+
+    def _too_far(self, here: str, there: str, over: int, there_by: int) -> bool:
+        """Whether no journey between these different PLACEs can fit in the time."""
         if over > there_by:
             return True
         ruling = tuple(
