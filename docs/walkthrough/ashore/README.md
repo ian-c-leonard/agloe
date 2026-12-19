@@ -45,4 +45,47 @@ The night boat will dock at 8 am. Both arrangements still work. The SCOREs stay 
 
 Jo might happily have coffee at 8:15. Ask before switching. If eight matters, docking by 7:45 would bring the film back into play. If Jo wants to wake up on the island, even a seven o’clock arrival might miss the point.
 
-The ITINERARIES show when Jo arrives or gets up. Allowing fifteen minutes to walk there is Jo’s estimate. The COMPILER checks neither that walk nor Jo’s idea of a good Sunday. Leave the day free.
+The ITINERARIES show when Jo arrives or gets up. Allowing fifteen minutes to walk there is Jo’s estimate. The first two VARIANTs leave the walk out. Leave the day free.
+
+## On Sunday the boat gets faster
+
+Jo sends [a new request](landing.json). The host has shown Jo a little landing at the end of the cottage garden.
+
+> I’d give up the film to have coffee down there in my dressing gown at seven, if I could have the place to myself. Otherwise I’d still take the film if I can have coffee on the breakwater by eight. Leave the rest of Sunday free.
+
+The boat company now expects to dock at 7:25. Allowing fifteen minutes on foot puts Jo at the breakwater at 7:40 if Jo can step straight off. The host says the landing is on private property. Could anyone else use it at seven? That answer could change which boat Jo takes. Find out before Jo makes plans with a friend who might come to the film.
+
+## On Monday a friend can come
+
+The host confirms sole use. Then Jo’s friend gets the evening off. [Jo writes again](friend.json).
+
+> I’d rather see the film with my friend than have the landing to myself. I still want coffee on the breakwater by eight. I told my friend we hope to go. Neither of us has a ticket. I’ll confirm with her and sort out the tickets. Keep Sunday free after that.
+
+The boat still docks at 7:25. Passengers have to stay aboard for another 22 minutes. For this check the crossing ends when Jo can step ashore with the bags at 7:47. [Try the film with the walk](coffee.json) as well as the original film question.
+
+Preview and apply `landing.json` and then `friend.json` on the same practice copy as above. Read each preview and use its own DIGEST. Then run the check with all three questions.
+
+```sh
+uv run agloe check "$work/trip.json" --variant "$cabin" --variant "$cottage" \
+  --variant "$(cat "$story/coffee.json")"
+```
+
+The timing works for Jo’s film and cabin. Jo’s friend and the availability of seats still need checking. The film, cabin and walk together are INFEASIBLE at Jo’s estimated pace. The extra question tests a walk on the island that finishes by eight. It assumes Jo has coffee in hand. The report keeps the reason in Jo’s latest WANT in words. The older requests stay in the FILE.
+
+> I’d hold off on promising your friend. You have thirteen minutes from stepping ashore. Your estimate of fifteen gets you there at 8:02. Could you make it with coffee in thirteen, or would two minutes later be fine? Otherwise I’d keep the cottage. Before buying, check both tickets, the cabin fare and when boarding closes after the film.
+
+Even thirteen minutes leaves no spare time. Keep the estimate until Jo has a reason to change it.
+
+## What did I tell my friend?
+
+The harbor [shortens the wait](release.json) to nineteen minutes for this sailing. Preview that notice on the same copy.
+
+```sh
+uv run agloe preview "$work/trip.json" "$story/release.json" --variant "$(cat "$story/coffee.json")"
+```
+
+The coffee VARIANT changes from INFEASIBLE to FEASIBLE. Jo can step off at 7:44 and reach the breakwater at 7:59 on the estimate. There is one minute to spare.
+
+Read Jo’s latest words before answering. Jo told the friend they were aiming to go. A note that says only “Jo will confirm” loses that detail. Keep who has heard what, who still needs to agree and who will speak next.
+
+> You told her you were aiming for it. I’d let her know the film looks possible again. Check both tickets and the cabin before promising. You have one minute to spare in the morning if you can step off with coffee in hand.
