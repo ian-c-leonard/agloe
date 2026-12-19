@@ -239,7 +239,7 @@ def test_a_report_adds_up_what_is_paid_and_what_is_still_to_buy() -> None:
     assert in_words(file)[-8:] == [
         RECEIPTS,
         "  tour-booking: 32.00 USD, paid by alex, from trip-money",
-        "  jo-talk: 5 EUR",
+        "  jo-talk: 5 EUR. The plan shows talk without jo.",
         "  No payment is stated for sam-talk.",
         "",
         SUMS,
@@ -370,7 +370,7 @@ def test_a_report_says_where_a_payment_came_from_none_of_the_budgets() -> None:
     assert words[words.index(RECEIPTS) + 1 : words.index(RECEIPTS) + 3] == [
         "  tour-booking: an amount that the FILE does not state, paid by alex, from none of the"
         " FILE's BUDGETs",
-        "  jo-talk: 5 EUR, from none of the FILE's BUDGETs",
+        "  jo-talk: 5 EUR, from none of the FILE's BUDGETs. The plan shows talk without jo.",
     ]
     # Only what a payment states enters a sum.
     assert "  EUR: 5 paid" in words

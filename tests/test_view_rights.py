@@ -18,6 +18,7 @@ from typing import Any
 from agloe.file import Offer, read
 from agloe.view.trip import holds
 from tests.stories import EXAMPLES, FOUND
+from tests.test_bookings_for_several_options import two_guests
 from tests.test_view_calendar import drawn, in_words, parts, with_its_report
 
 STORY = EXAMPLES / "a-ticket"
@@ -933,7 +934,8 @@ def test_every_example_shows_its_rights_in_the_words_of_the_report(tmp_path: Pat
                         "In the plan: nobody takes a place of it.",
                         "In the plan: no place of it is taken.",
                     )
-                    assert (right["uses"] in unused) is ((option.id, right["id"]) not in used), name
+                    nobody = right["uses"].startswith(unused)
+                    assert nobody is ((option.id, right["id"]) not in used), name
                 else:
                     assert right["uses"] is None, name
             complete = file.rights_complete(option.id)
@@ -947,6 +949,44 @@ def test_every_example_shows_its_rights_in_the_words_of_the_report(tmp_path: Pat
     assert (cards["free-entry"], cards["two-receipts"]) == (["ferry"], ["ferry"])
     # Few examples have an OFFER, or a FACT that the FILE lists every right.
     assert min(offers, sets) > 1
+
+
+def test_a_guest_can_miss_a_night_that_still_appears_in_the_plan(tmp_path: Path) -> None:
+    trip = tmp_path / "trip.json"
+    trip.write_text(json.dumps(two_guests()))
+    sent, found, text = in_words(trip)
+    (cards,) = all_rights([sent], [found], [text])
+    friday, saturday = cards["rights"]
+    assert friday["bookings"][0]["uses"] == "In the plan: Jo uses it. Alex does not take part."
+    assert saturday["bookings"][0]["uses"] == "In the plan: Alex and Jo use it."
+
+
+def test_a_guest_using_a_different_booking_is_still_there(tmp_path: Path) -> None:
+    doc = two_guests()
+    doc["persons"].append({"id": "jan", "name": "Jan"})
+    stay = doc["facts"][-1]
+    stay["booking"]["covers"].insert(0, "jan")
+    doc["facts"].insert(
+        0,
+        {
+            "id": "other",
+            "at": stay["at"],
+            "booking": {
+                "options": ["friday-night"],
+                "covers": ["jo"],
+                "paid": [{"amount": "0.00", "currency": "USD"}],
+            },
+        },
+    )
+    trip = tmp_path / "trip.json"
+    trip.write_text(json.dumps(doc))
+    sent, found, text = in_words(trip)
+    assert "Friday night at the hotel without Alex and Jan." in text
+    assert "The plan shows Saturday night at the hotel without Jan." in text
+    (cards,) = all_rights([sent], [found], [text])
+    other, stay_card = cards["rights"][0]["bookings"]
+    assert other["uses"] == "In the plan: Jo uses it."
+    assert stay_card["uses"] == "In the plan: nobody uses it. Alex and Jan do not take part."
 
 
 def test_a_booking_for_several_options_is_under_each_of_them() -> None:

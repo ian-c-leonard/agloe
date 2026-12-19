@@ -131,7 +131,7 @@ export function rights(trip, report = null, stated = null) {
   const needs = needsARight(trip);
   const marked = marksBy(report, stated);
   const uses = usesIn(report);
-  const planned = trip.itinerary ? new Set(trip.steps.map((step) => step.option)) : null;
+  const planned = trip.itinerary ? new Map(trip.steps.map((step) => [step.option, step.persons])) : null;
   const pots = new Map(trip.budgets.map((each) => [each.id, each.name]));
   const capped = trip.budgets.some((budget) => budget.caps.length > 0);
   // The OPTIONs of a BOOKING that names several, as the report names them: it is one
@@ -195,9 +195,13 @@ export function rights(trip, report = null, stated = null) {
         // One BOOKING can cover two nights even if the plan shows only the second.
         let use = null;
         if (planned) {
-          if (!planned.has(each.option)) use = `The plan shown leaves out ${each.name}.`;
-          else if (users.length) use = `In the plan: ${called(users)} ${users.length === 1 ? "uses" : "use"} it.`;
-          else use = "In the plan: nobody uses it.";
+          const attending = planned.get(each.option);
+          if (!attending) use = `The plan shown leaves out ${each.name}.`;
+          else {
+            use = users.length ? `In the plan: ${called(users)} ${users.length === 1 ? "uses" : "use"} it.` : "In the plan: nobody uses it.";
+            const absent = booking.covers.filter((id) => !attending.includes(id));
+            if (absent.length) use += ` ${called(absent)} ${absent.length === 1 ? "does" : "do"} not take part.`;
+          }
         }
         return {
           id: booking.id,
