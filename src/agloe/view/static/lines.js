@@ -63,10 +63,9 @@ const IN_EACH_CASE = "In each case:";
  */
 const TO_BUY = /^ {4}! .+ still ha(?:s|ve) to buy a right to this(?:(?:, .+?)? and .+?)?( if (?:it|one of them) needs one)?, from .+\.$/;
 /**
- * A warning that says who has a right to this step with a place of an OFFER for several
- * OPTIONs that they buy for an earlier step. It names the OFFER after "from".
+ * A warning that says whom a purchase for an earlier step would also cover here.
  */
-const HELD = / ha(?:s|ve) a right to this with the places? from ([a-z0-9]+(?:-[a-z0-9]+)*) bought for .+\.$/;
+const ALSO_FOR = /^ {4}! Buying the places? from ([a-z0-9]+(?:-[a-z0-9]+)*) for .+ would also cover .+ here(?:: .+)?\.$/;
 /**
  * A warning that says which OBJECT still needs a right. It says that the right might have to
  * be bought where nobody knows whether it is needed: the OPTION might need none, or the
@@ -482,12 +481,15 @@ function before(all, report, trip) {
     if (said.length !== buys.length || !said.every((each, n) => agrees(each, buys[n]))) continue;
     said.forEach((each, n) => (each.line.about = [`offer:${buys[n].offer}`, ...(things(buys[n]) ?? []).map((id) => `object:${id}`)]));
   }
-  // A warning that a place bought for an earlier step gives the right here is tied to its
-  // OFFER, where the report as JSON has the plan buy a place of it.
-  const buying = new Set(toBuyIn(report).map((buy) => buy.offer));
+  // Tie a later warning to the OFFER only if the purchase covers this OPTION too.
+  const included = new Set();
+  for (const buy of toBuyIn(report)) {
+    if (!Array.isArray(buy.also_for)) continue;
+    for (const id of buy.also_for) if (typeof id === "string") included.add(`${buy.offer}:${id}`);
+  }
   for (const line of found) {
-    const held = line.warns ? HELD.exec(line.text.replace(/"(?:[^"\\]|\\.)*"/g, '""')) : null;
-    if (held !== null && buying.has(held[1])) line.about = [`offer:${held[1]}`];
+    const match = line.warns ? ALSO_FOR.exec(line.text) : null;
+    if (match !== null && included.has(`${match[1]}:${trip.steps[line.step].option}`)) line.about = [`offer:${match[1]}`];
   }
   for (const [ids, isHeading] of listsOf(report)) {
     // The lines under the one heading of this list, where they name its ids one after another.

@@ -12,7 +12,7 @@ from random import Random
 
 import pytest
 
-from agloe import reference
+from agloe import reference, report
 from agloe.answers import Answer, Report
 from agloe.file import File, Offer
 from tests.stories import (
@@ -245,8 +245,6 @@ def test_a_want_to_share_puts_two_in_the_same_room_every_night() -> None:
 
 
 def test_the_purchase_names_everybody_who_holds_the_room() -> None:
-    from agloe import report
-
     file = weekend(
         rooms("the-weekend", "friday", "saturday"),
         stays={"friday": ["alex"], "saturday": ["alex", "jo"]},
