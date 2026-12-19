@@ -67,7 +67,8 @@ def test_one_minute_excludes_the_night_before_the_hike(tmp_path: Path) -> None:
         (
             "2027-05-14T15:01",
             "2027-05-16T05:59",
-            f"no full stretches. No minimum for the partial stretches starting on {FRIDAY} and {SATURDAY}.",
+            "no full stretches. No minimum for the partial stretches starting on "
+            f"{FRIDAY} and {SATURDAY}.",
         ),
         ("2027-05-13T15:00", "2027-05-15T14:00", f"Thursday 13 May 2027 through {FRIDAY}."),
     ],
@@ -94,3 +95,20 @@ def test_adding_a_minimum_can_leave_no_full_nights(tmp_path: Path) -> None:
     top = review(trip, change, None, False).split("Records to append")[0]
     assert TITLE in top and "Before — no such minimum." in top
     assert "After — no full stretches." in top and f"{FRIDAY} and {SATURDAY}" in top
+
+
+def test_a_new_request_can_replace_a_minimum_entirely(tmp_path: Path) -> None:
+    change = tmp_path / "replace.json"
+    replacement = {
+        "id": "late-start",
+        "name": "a late start",
+        "replaces": ["eight-hours"],
+        "holders": [{"person": "jo", "degree": "like", "by": "jo", "at": AT}],
+        "by": "jo",
+        "at": AT,
+    }
+    change.write_text(json.dumps({"wants": [replacement]}))
+    top = review(NIGHTS / "works.json", change, None, False).split("Records to append")[0]
+    assert TITLE in top and f"Before — {BOTH}." in top
+    assert "After — no such minimum." in top
+    assert "no full stretches" not in top

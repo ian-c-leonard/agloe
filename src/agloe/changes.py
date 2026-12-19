@@ -93,6 +93,7 @@ def review(path: Path, change: Path, expect: str | None, as_json: bool) -> str:
         status = "Preview only. Nothing written." if expect is None else "Applied."
         lines = [
             f"{old.answer.value} → {new.answer.value}. {status}",
+            *report.changed_dates_in_words(before, after),
             "",
             *_summary("Before", before, old),
             *_summary("After", after, new),
