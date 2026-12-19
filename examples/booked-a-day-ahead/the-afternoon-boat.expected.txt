@@ -2,7 +2,7 @@ FEASIBLE, with a WARNING: this trip works, but not everything is booked yet.
 
 Friday 14 May 2027 (times in America/Chicago)
   3:00 pm to 4:30 pm: River boat tour, Sam
-    ! Sam still has to buy a right to this, from boat-seats, for 25.00 USD from Sam's money.
+    ! Sam still has to buy a right to this, from boat-seats, for 25.00 USD from Sam's money. For this plan sales end at 3:00 pm on Thursday 13 May 2027.
 
 The planners choose when this starts, and nobody has chosen yet. The plan shows it at the time that a fixed rule gives:
   River boat tour
