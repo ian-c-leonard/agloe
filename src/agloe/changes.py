@@ -75,7 +75,7 @@ def _summary(which: str, file: File, result: Report) -> list[str]:
     elif not result.itinerary:
         timing = "no steps"
     elif result.robust:
-        timing = "holds at the longest durations"
+        timing = "holds throughout the stated duration ranges"
     else:
         timing = "timing at risk"
     return [
