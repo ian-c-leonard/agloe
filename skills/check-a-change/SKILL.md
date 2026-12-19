@@ -17,7 +17,11 @@ At handover, pass on the evidence, open questions and whose approval is outstand
 
 [Check a cheaper room for two](../../docs/walkthrough/room/README.md).
 
-## Check the proposal
+## Check the proposal against the request
+
+Before you send the reply, check each inherited VARIANT. It proves only that someone tested an idea. Who asked to keep it? Cite their words in the private handover or write “Request unknown.” Never turn a missing message into “Nobody asked.” If the answer changes the advice, put both choices and the question in the travelers’ reply. “At 6:45 you’ll finish seven minutes before the set. For ten minutes to yourselves, start at 6:42. Would you like those extra minutes?” If they already asked for the break, protect it and seek agreement on the new time.
+
+Check what the travelers actually asked before relying on an inherited ranking. “Could we fit this in?” can become “Yes” when a timetable changes. Show what would make it work and keep the choice open. If someone recorded a like or indifference on that evidence alone, flag it to the next planner and keep it out of the recommendation. Keep any conditions on going.
 
 When a departure moves, check what set the arrival time. “Be there 45 minutes before departure” moves with the flight. “The desk closes at 4:15 pm” may stay fixed. Keep the source wording with the plan. If all you have is the time copied from an ITINERARY, verify the rule before promising the traveler extra time.
 
