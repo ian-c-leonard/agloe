@@ -1,0 +1,10 @@
+{
+  "id": "cottage",
+  "name": "Two nights ashore",
+  "pins": [
+    {"id": "cottage-inn-friday", "lock": "inn-friday", "persons": ["jo"]},
+    {"id": "cottage-afternoon", "lock": "afternoon", "persons": ["jo"]},
+    {"id": "cottage-cottage-saturday", "lock": "cottage-saturday", "persons": ["jo"]},
+    {"id": "cottage-cottage-sunday", "lock": "cottage-sunday", "persons": ["jo"]}
+  ]
+}

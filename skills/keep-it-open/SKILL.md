@@ -15,6 +15,7 @@ Keep identity documents and medical records outside the FILE. Preserve each plan
 
 A LOCK can rule out plans. Waiting can also cost money, lose a place or keep a group from arranging the rest of the trip.
 
+- **When moving a night, say what the extra night buys and what the other place loses.** In [Jo’s weekend](../../docs/walkthrough/ashore/README.md), a WANT in words explains why a later boat changes the recommendation even though both plans still work and the SCOREs stay the same.
 - **Keep the choices the travelers want open.** A plan from `agloe optimize` is one proposal among the schedules it considered.
 - **Find out what could change a decision.** Compare the value of an answer with the effort of getting it and the cost of delay.
 - **Settle arrangements when the travelers want to.** Show expiring OFFERs, what becomes non-refundable, what a commitment makes possible and what remains uncertain. Ask for a DECISION. A LOCK alone never authorizes a purchase.
