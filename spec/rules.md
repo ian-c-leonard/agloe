@@ -365,6 +365,8 @@ A report shows an ITINERARY that the travelers can use only for a FEASIBLE TRIP.
 
 Rules 9 to 11 choose among hand-overs, among carries and among orders of the steps. Each order has the start times that the rule further on gives it. These rules decide only where an OPTION of the ITINERARY requires or refuses an OBJECT, or needs a right for an OBJECT that nothing covers there, or that only a place of an OFFER covers there.
 
+Suppose breakfast lasts half an hour and can start from eight. A tour lasting one hour has to end by ten, and the guide needs everyone there ten minutes before it starts. At most twenty minutes are left to get from breakfast to the tour. A WAY taking twenty minutes can work. One taking twenty-one minutes cannot, even if the FILE lists it first.
+
 Where several OPTIONs could meet a must, the same rules choose among them. The DEGREE OF SATISFACTION plays no part: any value above zero meets a must and breaks a must-not.
 
 An ITINERARY takes no place of an OFFER when it works with every place left unspent. So a plan that is sure to hold in time comes before a plan that is fully booked and can run late: a purchase is in the travelers' hands, and a late train is not. No rule asks for the fewest places among the ITINERARIES that take some.

@@ -7657,9 +7657,9 @@ def _schedules(
 
     A route is left out where two times are known, the earliest it can start and the latest
     it can be over, and it takes longer than the time between them: see ``_in_time``. Between
-    two OPTIONs that both start at fixed times, those are the end of the first and the access
-    cutoff of the second. At an end of a path, one of them is the start or the end of the
-    TRIP. No ITINERARY that works in this world takes such a route in that order, whatever
+    two OPTIONs those are the earliest end of the first and the latest access cutoff of the
+    second, across all their windows. At an end of a path, one of them is the start or end
+    of the TRIP. No ITINERARY that works in this world takes such a route in that order, whatever
     the other PERSONs do. So the routes that are left come in the same order, and the first
     ITINERARY that works is the same one. Every other route is left to the timing.
     """
@@ -7712,17 +7712,19 @@ def _one_object_is_asked_about(asked: Sequence[str]) -> bool:
 
 
 def _over(terms: Terms) -> int | None:
-    """The earliest an OPTION that starts at a fixed time is over, where it has a known end."""
-    if terms.fixed_start is None or terms.longest is None:
+    """A lower bound on the end, even if the plan takes longer or starts later."""
+    earliest, _ = start_range(terms)
+    if earliest is None or terms.longest is None:
         return None
-    return terms.fixed_start + terms.shortest
+    return earliest + terms.shortest
 
 
 def _open_until(terms: Terms) -> int | None:
-    """The latest a PERSON who travels to an OPTION that starts at a fixed time can arrive."""
-    if terms.fixed_start is None or terms.margin is None:
+    """An upper bound on arrival for a PERSON who travels to the OPTION."""
+    _, latest = start_range(terms)
+    if latest is None or terms.margin is None:
         return None
-    return terms.fixed_start - terms.margin
+    return latest - terms.margin
 
 
 def _length(world: World, route: Route) -> int | None:
