@@ -1,0 +1,5 @@
+{
+  "facts": [
+    {"id": "announcement", "replaces": ["today"], "now": "2027-05-12T13:00:00-05:00[America/Chicago]", "at": "2027-05-12T09:00:00-05:00[America/Chicago]", "source": {"text": "Suppose it is 1 pm and reception still has its room.", "evidence": "assumed"}}
+  ]
+}

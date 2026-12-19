@@ -8,6 +8,8 @@ Alex and Sam set aside $160 in a shared fund and agree to spend no more than tha
 
 At 9 am on May 12 Alex and Sam write, “We have $40 left to spend. Both of us must agree before anyone cancels or buys.” They forward a second seller’s quote of $90 for the same night at the same hotel for both guests. The seller requires payment in full before noon. The new room is not on hold. The hotel gives no refund method or timing. All times are in Chicago.
 
+If the seller quotes a higher price for the same room after noon, [compare the two prices without counting the room twice](prices.md).
+
 ## What would make the switch possible?
 
 - **Pay first.** Only $40 remains. Paying another $90 would take $210 in all, $50 over the limit.

@@ -1,0 +1,30 @@
+{
+  "persons": [{"id": "jo", "name": "Jo"}, {"id": "lee", "name": "Lee"}],
+  "places": [{"id": "lodge", "name": "The lodge"}],
+  "options": [{"id": "night", "name": "Friday night", "place": "lodge"}],
+  "budgets": [{"id": "fund", "name": "room fund", "persons": ["jo", "lee"], "currencies": ["USD"]}],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    {"id": "start", "option": "night", "starts_at": "2027-05-14T22:00:00-05:00[America/Chicago]", "at": "2027-05-12T09:00:00-05:00[America/Chicago]"},
+    {"id": "length", "option": "night", "duration": "PT9H", "at": "2027-05-12T09:00:00-05:00[America/Chicago]"},
+    {"id": "rooms", "option": "night", "needs_right": true, "at": "2027-05-12T09:00:00-05:00[America/Chicago]"},
+    {
+      "id": "office",
+      "offer": {"options": ["night"], "places": 2, "prices": [{"amount": "90.00", "currency": "USD"}], "expires": "2027-05-12T12:00:00-05:00[America/Chicago]"},
+      "at": "2027-05-12T09:00:00-05:00[America/Chicago]",
+      "source": {"text": "Course office. Two singles, each paid in full before noon. No holds.", "evidence": "confirmed"}
+    },
+    {
+      "id": "desk",
+      "offer": {"options": ["night"], "places": 1, "prices": [{"amount": "110.00", "currency": "USD"}], "expires": "2027-05-12T17:00:00-05:00[America/Chicago]"},
+      "at": "2027-05-12T09:00:00-05:00[America/Chicago]",
+      "source": {"text": "Reception. One more single, separate from the two through the office. Pay before 5 pm. No holds.", "evidence": "confirmed"}
+    },
+    {"id": "today", "now": "2027-05-12T09:00:00-05:00[America/Chicago]", "at": "2027-05-12T09:00:00-05:00[America/Chicago]", "source": {"text": "Jo’s morning message", "evidence": "confirmed"}}
+  ],
+  "decisions": [
+    {"id": "stay", "lock": "night", "persons": ["jo", "lee"], "by": "jo", "at": "2027-05-12T09:00:00-05:00[America/Chicago]"},
+    {"id": "limit", "budget": "fund", "spend_at_most": {"amount": "200.00", "currency": "USD"}, "by": "lee", "at": "2027-05-12T09:00:00-05:00[America/Chicago]"}
+  ]
+}
