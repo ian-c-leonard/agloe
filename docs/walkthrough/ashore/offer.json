@@ -1,0 +1,32 @@
+{
+  "options": [
+    {"id": "film", "name": "Last film at the quay", "place": "city"},
+    {"id": "afternoon", "name": "Afternoon boat", "from": "city", "to": "island"},
+    {"id": "cottage-saturday", "name": "Saturday night at the cottage", "place": "island"}
+  ],
+  "wants": [
+    {
+      "id": "sunday",
+      "name": "the film if Sunday stays free",
+      "itinerary": {"words": "I want Sunday to myself. Coffee on the breakwater by eight, then see how I feel. Saturday is the last screening at the quay. If I can do both, I’ll sleep on the boat. I’d sleep better at the cottage, though."},
+      "holders": [{"person": "jo", "degree": "like", "by": "jo", "at": "2027-05-07T13:00:00-05:00[America/Chicago]"}],
+      "by": "jo",
+      "at": "2027-05-07T13:00:00-05:00[America/Chicago]"
+    }
+  ],
+  "facts": [
+    {"id": "film-when", "option": "film", "starts_at": "2027-05-15T19:00:00-05:00[America/Chicago]", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "The last screening runs from seven to nine at the quay on Saturday.", "evidence": "confirmed"}},
+    {"id": "film-length", "option": "film", "duration": "PT2H", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "The last screening runs from seven to nine at the quay on Saturday.", "evidence": "confirmed"}},
+    {"id": "film-lead", "option": "film", "arrive_before_start": "PT0S", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Test the timing with no advance arrival.", "evidence": "assumed"}},
+    {"id": "film-access", "option": "film", "needs_right": false, "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Test the timing with unrestricted access.", "evidence": "assumed"}},
+    {"id": "afternoon-when", "option": "afternoon", "starts_at": "2027-05-15T17:00:00-05:00[America/Chicago]", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "The afternoon boat runs from five to seven on Saturday.", "evidence": "confirmed"}},
+    {"id": "afternoon-length", "option": "afternoon", "duration": "PT2H", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "The afternoon boat runs from five to seven on Saturday.", "evidence": "confirmed"}},
+    {"id": "afternoon-lead", "option": "afternoon", "arrive_before_start": "PT0S", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Test the timing with no advance arrival.", "evidence": "assumed"}},
+    {"id": "afternoon-access", "option": "afternoon", "needs_right": false, "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Test the timing with unrestricted access.", "evidence": "assumed"}},
+    {"id": "cottage-saturday-when", "option": "cottage-saturday", "starts_at": "2027-05-15T22:00:00-05:00[America/Chicago]", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Jo is considering sleeping at the cottage from ten to seven.", "evidence": "assumed"}},
+    {"id": "cottage-saturday-length", "option": "cottage-saturday", "duration": "PT9H", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Jo is considering sleeping at the cottage from ten to seven.", "evidence": "assumed"}},
+    {"id": "cottage-saturday-lead", "option": "cottage-saturday", "arrive_before_start": "PT0S", "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Test the timing with no advance arrival.", "evidence": "assumed"}},
+    {"id": "cottage-saturday-access", "option": "cottage-saturday", "needs_right": false, "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Test the timing with unrestricted access.", "evidence": "assumed"}},
+    {"id": "bed-on-saturday", "option": "cottage-saturday", "satisfies": {"want": "bed", "degree": 10}, "at": "2027-05-07T13:00:00-05:00[America/Chicago]", "source": {"text": "Jo rates either night in the cottage ten for sleep.", "evidence": "confirmed"}}
+  ]
+}

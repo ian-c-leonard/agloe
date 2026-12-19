@@ -1,0 +1,14 @@
+{
+  "facts": [
+    {
+      "id": "late-arrival",
+      "option": "night-boat",
+      "duration": "PT10H",
+      "at": "2027-05-08T11:00:00-05:00[America/Chicago]",
+      "source": {
+        "text": "The ferry company says Saturday’s ten o’clock night boat will take ten hours.",
+        "evidence": "confirmed"
+      }
+    }
+  ]
+}

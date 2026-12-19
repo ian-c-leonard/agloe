@@ -1,0 +1,14 @@
+{
+  "facts": [
+    {
+      "id": "shorter-wait",
+      "option": "night-boat",
+      "duration": "PT9H44M",
+      "at": "2027-05-10T12:27:00-05:00[America/Chicago]",
+      "source": {
+        "text": "Harbor correction for Saturday’s sailing only. Docking at 7:25. Passengers step ashore with their bags nineteen minutes later.",
+        "evidence": "confirmed"
+      }
+    }
+  ]
+}

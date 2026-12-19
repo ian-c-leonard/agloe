@@ -1,0 +1,8 @@
+{
+  "wants": [
+    {"id": "own-landing", "name": "Coffee alone on the landing", "replaces": ["sunday"], "itinerary": {"words": "I’d give up the film to have coffee down there in my dressing gown at seven, if I could have the place to myself. Otherwise I’d still take the film if I can have coffee on the breakwater by eight. Leave the rest of Sunday free."}, "holders": [{"person": "jo", "degree": "like", "by": "jo", "at": "2027-05-08T11:50:00-05:00[America/Chicago]"}], "by": "jo", "at": "2027-05-08T11:50:00-05:00[America/Chicago]"}
+  ],
+  "facts": [
+    {"id": "new-crossing", "option": "night-boat", "duration": "PT9H25M", "at": "2027-05-09T08:50:00-05:00[America/Chicago]", "source": {"evidence": "confirmed", "text": "The operator expects the boat leaving at ten to dock at 7:25 on Sunday morning."}}
+  ]
+}
