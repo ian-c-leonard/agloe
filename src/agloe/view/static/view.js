@@ -84,7 +84,7 @@ function hourName(minute) {
 /** What a mark says to a pointer that rests on it. */
 function wordsOf(mark) {
   const when = mark.late ? `${mark.when}, ${mark.late}` : mark.when;
-  return [mark.name, when, mark.where, mark.who, mark.lock ?? "A WAY in the plan of the report.", ...(mark.finds ? [mark.finds] : []), ...mark.warns, ...mark.asks].join("\n");
+  return [mark.name, when, mark.where, ...(mark.arrive ? [mark.arrive] : []), mark.who, mark.lock ?? "A WAY in the plan of the report.", ...(mark.finds ? [mark.finds] : []), ...mark.warns, ...mark.asks].join("\n");
 }
 
 /** The edges of a thing that the report names: red, or yellow. */
@@ -194,7 +194,10 @@ function put(body, mark, index, people, open, ticks) {
     stripes.append(stripe);
   }
   block.append(stripes);
-  if (mark.kind === "option") block.append(made("b", "mark-name", mark.name), made("span", "mark-more", `${when} · ${mark.where}`));
+  if (mark.kind === "option") {
+    block.append(made("b", "mark-name", mark.name), made("span", "mark-more", `${when} · ${mark.where}`));
+    if (mark.arrive) block.append(made("span", "mark-more", mark.arrive));
+  }
   box.append(block);
   body.append(box);
   if (mark.kind === "option" || !mark.named) return;
@@ -309,7 +312,7 @@ function bar(mark, people) {
   const looks = several ? `several${any((each) => !each.begins) ? " goes-on" : ""}${any((each) => !each.ends) ? " no-end" : ""}${any((each) => each.clash.length) ? " clash" : ""}${any((each) => each.warns.length) ? " warned" : ""}${any((each) => each.asks.length) ? " asked" : ""}` : looksOf(one);
   const box = made("div", `bar ${looks}${mark.small ? " small" : ""}`);
   // It names each of them, with its times and with what the report says of it.
-  const said = (each) => [`${each.name}, ${each.late ? `${each.when}, ${each.late}` : each.when}`, ...[...(each.finds ? [each.finds] : []), ...each.warns, ...each.asks].map((words) => `    ${words}`)];
+  const said = (each) => [`${each.name}, ${each.late ? `${each.when}, ${each.late}` : each.when}`, ...[...(each.arrive ? [each.arrive] : []), ...(each.finds ? [each.finds] : []), ...each.warns, ...each.asks].map((words) => `    ${words}`)];
   box.title = several ? [`${mark.of.length} steps too close together to show apart at this width:`, ...mark.of.flatMap(said)].join("\n") : wordsOf(one);
   // A click goes to the first of the marks that it stands for. So do Enter and Space, and
   // the mark says that it can be pressed.

@@ -1591,7 +1591,9 @@ def test_a_warning_is_tied_to_the_step_above_it() -> None:
         for line in found
         if not line["warns"] and line["step"] is not None
     }
-    assert shows[flight] == "  5:00 pm to 7:30 pm: Flight home, Alex and Sam"
+    assert (
+        shows[flight] == "  5:00 pm to 7:30 pm: Flight home, Alex and Sam. Be at O'Hare by 4:15 pm."
+    )
 
 
 def test_lines_are_tied_to_steps_only_where_the_plan_is_the_one_that_the_view_sent() -> None:

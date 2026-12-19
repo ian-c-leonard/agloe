@@ -1066,6 +1066,26 @@ def test_the_keyboard_lights_up_what_the_pointer_does(chromium: Browser, tmp_pat
             assert not covered
 
 
+@pytest.mark.parametrize("width", [390, 1280])
+def test_the_flight_shows_when_to_be_at_the_airport(
+    chromium: Browser, tmp_path: Path, width: int
+) -> None:
+    # Put the visit the day before the flight so the page draws the strip too.
+    trip = json.loads((EXAMPLES / "flight-home" / "works.json").read_text())
+    visit = next(f for f in trip["facts"] if f["id"] == "visit-time")
+    visit["starts_at"] = "2027-05-14T14:00:00-05:00[America/Chicago]"
+    with opened(chromium, written(tmp_path, trip), wide=width) as page:
+        mark = page.locator("#calendar .mark", has_text="Flight home").first
+        due = "At O'Hare by 4:15 pm"
+        assert due in mark.inner_text()
+        assert due in (mark.get_attribute("title") or "")
+        assert page.locator('#strip .bar[title*="At O\'Hare by 4:15 pm"]').count()
+        assert (
+            "be at O'Hare by 4:15 pm on Saturday 15 May 2027"
+            in page.locator("#options").inner_text()
+        )
+
+
 def test_the_report_on_the_page_is_the_report_in_words(chromium: Browser) -> None:
     """Character for character, before its lines are tied and after."""
     for name in [
@@ -1094,7 +1114,7 @@ def test_pointing_at_a_step_lights_up_what_the_report_says_of_it(chromium: Brows
         page.locator("#calendar .mark.warned").first.hover()
         found = lit(page, marks=["Flight home"])
         assert found["rows"][:2] == [
-            "  5:00 pm to 7:30 pm: Flight home, Alex and Sam",
+            "  5:00 pm to 7:30 pm: Flight home, Alex and Sam. Be at O'Hare by 4:15 pm.",
             "    ! Alex and Sam would be 5 min too late for this.",
         ]
         # The other lines are those of the records about the flight, and of no other step.

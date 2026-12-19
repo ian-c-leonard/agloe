@@ -2,7 +2,7 @@ FEASIBLE: this trip works.
 
 Saturday 15 May 2027 (times in America/Chicago)
   4:55 pm to 5:00 pm: Bag drop, Alex
-  5:00 pm to 7:30 pm: Flight home, Alex and Sam
+  5:00 pm to 7:30 pm: Flight home, Alex and Sam. Be at O'Hare by 4:15 pm.
     This carries the bags.
   7:30 pm to 7:40 pm: Baggage claim, Alex
     Alex takes the bags here.

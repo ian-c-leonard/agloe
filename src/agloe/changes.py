@@ -127,6 +127,7 @@ def review(
         status = "Preview only. Nothing written." if expect is None else "Applied."
         lines = [
             f"{old.answer.value} → {new.answer.value}. {status}",
+            *report.changed_dates_in_words(before, after),
             "",
             *(
                 f"VARIANT {v.id} — {v.name}: {_answer(left.report)} → {_answer(right.report)}"
