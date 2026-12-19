@@ -5,6 +5,22 @@ description: Turn a traveler's message, reservation or timetable into a small Ag
 
 # Check a change
 
+## When they might want to linger
+
+Look for a way to keep the part they came for. Could they change the order, come back later or turn around sooner?
+
+Give them a time to aim for and, if you can establish it, the latest they can leave. Work back from what has to be finished. Allow for every stop. Say what the limit assumes and how much time it leaves.
+
+Put the actions in the order the travelers will take them. If a shortcut needs permission, say who can confirm it and when to take the fallback if they’re still waiting. Keep the reply short. Leave the calculations and alternatives with the next planner.
+
+[Can they stay for their song?](../../docs/walkthrough/dance/README.md)
+
+## Before advising them to change course
+
+Find the step that actually meets the commitment. If the walk ends at the station and the bags must be collected at a desk inside, how long is left to reach the desk? Check the order too. Visiting the station before a show can satisfy a request to be there early. The arrival that protects the train is the one after the show.
+
+If a missing step could cost someone the connection, put it in the reply. Give the time left for it, how to check and what to do if they can’t confirm it in time. Keep the fallback available while they find out. [Check both arrivals at the station](../../docs/walkthrough/station/README.md).
+
 ## When a new route looks easier
 
 Check what each traveler still has to do. A faster ride can get everyone to the station and leave the rental car behind. Keep the return and the proposed activity in the same VARIANT. A PIN for a return with two possible starts leaves the hour open. Check the actual order. To test only the later start, restrict the times on a separate practice copy.

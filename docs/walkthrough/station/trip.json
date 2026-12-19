@@ -1,0 +1,43 @@
+{
+  "persons": [
+    {"id": "alex", "name": "Alex"},
+    {"id": "sam", "name": "Sam"}
+  ],
+  "places": [
+    {"id": "hall", "name": "Theater"},
+    {"id": "station", "name": "Station entrance"},
+    {"id": "desk", "name": "Bag desk"}
+  ],
+  "options": [
+    {"id": "play", "name": "See the whole play", "place": "hall"},
+    {"id": "bags", "name": "Reach the bag desk", "place": "desk"},
+    {"id": "early", "name": "Visit the station by 6:20", "place": "station"},
+    {"id": "after", "name": "Reach the station after the play by 6:20", "place": "station"}
+  ],
+  "ways": [
+    {"id": "walk", "name": "Walk between theater and station", "between": ["hall", "station"]},
+    {"id": "inside", "name": "Walk to the desk", "from": "station", "to": "desk"}
+  ],
+  "wants": [],
+  "facts": [
+    {"id": "play-time", "option": "play", "starts_at": "2027-05-16T16:55:00-05:00[America/Chicago]", "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "play-length", "option": "play", "duration": "PT75M", "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "play-arrival", "option": "play", "arrive_before_start": "PT0S", "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "play-open", "option": "play", "needs_right": false, "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "bags-time", "option": "bags", "starts_at": "2027-05-16T18:35:00-05:00[America/Chicago]", "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "bags-length", "option": "bags", "duration": "PT0S", "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "bags-arrival", "option": "bags", "arrive_before_start": "PT0S", "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "bags-open", "option": "bags", "needs_right": false, "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "early-time", "option": "early", "starts_within": [{"earliest_start": "2027-05-16T16:10:00-05:00[America/Chicago]", "latest_start": "2027-05-16T18:20:00-05:00[America/Chicago]"}], "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "early-length", "option": "early", "duration": "PT0S", "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "early-arrival", "option": "early", "arrive_before_start": "PT0S", "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "early-open", "option": "early", "needs_right": false, "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "after-time", "option": "after", "starts_within": [{"earliest_start": "2027-05-16T18:10:00-05:00[America/Chicago]", "latest_start": "2027-05-16T18:20:00-05:00[America/Chicago]"}], "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "after-length", "option": "after", "duration": "PT0S", "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "after-arrival", "option": "after", "arrive_before_start": "PT0S", "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "after-open", "option": "after", "needs_right": false, "at": "2027-05-16T12:40:00-05:00[America/Chicago]"},
+    {"id": "walk-time", "way": "walk", "duration": "PT20M", "at": "2027-05-16T12:40:00-05:00[America/Chicago]", "source": {"text": "Pocket map to station entrance", "evidence": "estimated"}},
+    {"id": "inside-time", "way": "inside", "duration": "PT5M", "at": "2027-05-16T12:40:00-05:00[America/Chicago]", "source": {"text": "Test five minutes from the entrance to the desk", "evidence": "assumed"}}
+  ],
+  "decisions": []
+}
