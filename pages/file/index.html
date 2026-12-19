@@ -266,6 +266,36 @@
             <p class="small"><a href="/examples/#a-ticket">Skydeck ticket examples</a></p>
           </figure>
         </li>
+        <li class="why" id="room-clock">
+          <div class="stack">
+            <h3>“Can we take the cheaper room?”</h3>
+            <p>Alex and Sam paid $120 for Friday night. On Wednesday morning a second seller quotes $90 for the same stay. The hotel keeps $20 if they cancel now. They could save $10.</p>
+            <p>There’s $40 left in their fund. They need another $50 before noon. The second seller hasn’t set a room aside. Could they get the refund in time?</p>
+            <p>“Keep the room for now. I’d check when you could spend that refund and ask the seller for a hold. You both need to agree before switching.”</p>
+            <p class="small">The FILE keeps the receipt and the quote. The travelers supplied the balance and the need for both approvals. <a href="https://github.com/ian-c-leonard/agloe/tree/main/docs/walkthrough/room">Check the quote</a></p>
+          </div>
+          <figure class="receipt" data-file="docs/walkthrough/room/trip.json">
+            <figcaption>Wednesday, May 12 · Chicago time</figcaption>
+            <fieldset>
+              <legend>What if they wait?</legend>
+              <label><input type="radio" name="hour" value="nine" checked> 9 am</label>
+              <label><input type="radio" name="hour" value="noon"> Noon</label>
+              <label><input type="radio" name="hour" value="six"> 6 pm</label>
+            </fieldset>
+            <div class="room-key">
+              <img src="/img/room-key.svg" width="152" height="104" alt="">
+              <p>Friday night<small>Two guests · $120 paid</small></p>
+            </div>
+            <div role="status" aria-live="polite" aria-atomic="true">
+              <dl>
+                <div data-hour="nine"><dt>9 am</dt><dd>New quote <b>$90</b></dd><dd>Cost to cancel <b>$20</b></dd></div>
+                <div data-hour="noon"><dt>Noon</dt><dd>New quote <b>Expired</b></dd><dd>Cost to cancel <b>$20</b></dd></div>
+                <div data-hour="six"><dt>6 pm</dt><dd>New quote <b>Expired</b></dd><dd>Cost to cancel <b>$120</b></dd></div>
+              </dl>
+            </div>
+            <p class="kept">Both guests still have their room.</p>
+          </figure>
+        </li>
         <li class="why" id="file-wants">
           <div class="stack">
             <h3>What each person wants, and what delivers it</h3>
