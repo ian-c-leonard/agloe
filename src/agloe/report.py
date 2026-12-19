@@ -212,6 +212,20 @@ def _verify(file: File, report: Report) -> list[str]:
     for case in report.missing:
         if len(case) == 1:
             used.update(case[0].at_limit)
+    # A case with several unknowns gives no individual limits. Check the timing
+    # already on record for each appointment whose timing the case asks about.
+    appointments = {
+        item.unknown.option
+        for case in report.missing
+        for item in case
+        if item.unknown.what in ("start", "duration", "cutoff") and item.unknown.option is not None
+    }
+    if appointments:
+        used.update(
+            fact.id
+            for fact in file.facts_read
+            if isinstance(fact, Start | End | Duration | Cutoff) and fact.option in appointments
+        )
     pending = list(used)
     while pending:
         for source in file.time_sources.get(pending.pop(), ()):
