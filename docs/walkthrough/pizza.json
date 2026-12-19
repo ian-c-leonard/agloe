@@ -1,0 +1,10 @@
+{
+  "facts": [
+    {
+      "id": "tavern-pizza", "option": "dinner-tavern",
+      "satisfies": {"want": "deep-dish", "degree": 10},
+      "source": {"text": "The tavern confirms deep-dish pizza for dinner at seven on Friday.", "evidence": "confirmed"},
+      "at": "2027-05-08T11:00:00-05:00[America/Chicago]"
+    }
+  ]
+}
