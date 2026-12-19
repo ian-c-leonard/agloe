@@ -5,11 +5,50 @@ from pathlib import Path
 
 from agloe.changes import review
 from tests.test_changes import STORY
-from tests.test_preview_variants import BAR, EVENING
+from tests.test_preview_variants import BAR, EVENING, NOTICE, ROOF
 from tests.test_replaced_decisions import CAP, alex_alone
 
 ROOM = STORY / "room"
 AT = "2027-05-12T10:00:00-05:00[America/Chicago]"
+
+
+UNCHECKED = "Requirements to check with the travelers in the proposed plan"
+
+
+def test_the_connection_can_work_without_settling_access(tmp_path: Path) -> None:
+    weekend = STORY / "weekend"
+    trip = tmp_path / "trip.json"
+    trip.write_bytes((weekend / "trip.json").read_bytes())
+    proposal = weekend / "arrival.json"
+    shown = json.loads(review(trip, proposal, None, True))
+    assert shown["before"]["answer"] == "UNDETERMINED"
+    assert shown["after"]["answer"] == "FEASIBLE"
+    assert shown["before"]["in_words"] == shown["after"]["in_words"]
+    for expect, end in ((None, "Records to append"), (shown["expect"], "Records added")):
+        summary = review(trip, proposal, expect, False).split(end)[0]
+        assert UNCHECKED in summary
+        assert summary.count("A step-free route throughout") == 1
+        assert "Step-free access is a must for Sam" in summary
+
+
+def test_a_new_refusal_applies_to_both_evenings_once(tmp_path: Path) -> None:
+    change = json.loads(NOTICE.read_text())
+    request = {
+        "id": "outside",
+        "name": "Outdoor seating",
+        "itinerary": {"words": "No outdoor seating for me."},
+        "holders": [{"person": "sam", "degree": -10, "by": "sam", "at": AT}],
+        "at": AT,
+        "by": "sam",
+    }
+    change["wants"] = [request]
+    proposal = tmp_path / "seating.json"
+    proposal.write_text(json.dumps(change))
+    summary = review(EVENING, proposal, None, False, [BAR, ROOF]).split("Records to append")[0]
+    assert "VARIANT bar" in summary and "VARIANT roof" in summary
+    assert UNCHECKED in summary
+    assert summary.count("No outdoor seating for me.") == 1
+    assert "Outdoor seating is a must-not for Sam" in summary
 
 
 def test_increasing_the_limit_changes_neither_the_booking_nor_the_balance(tmp_path: Path) -> None:
@@ -62,6 +101,8 @@ def test_a_changed_access_request_and_a_release_are_both_visible(tmp_path: Path)
     assert seen["after"]["caps"][0]["paid"] == "120.00"
     overview = review(path, proposal, None, False).split("Records to append")[0]
     assert "Step-free access" in overview and "Sam" in overview and "stay" in overview
+    # The only request still in force is a like.
+    assert UNCHECKED not in overview
 
 
 def test_a_change_of_party_identifies_the_previous_lock(tmp_path: Path) -> None:
