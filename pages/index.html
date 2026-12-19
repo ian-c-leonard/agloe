@@ -51,7 +51,7 @@
       <div class="question">
         <h1 id="flight-heading">Can we still make our flight?</h1>
         <p class="lead">Alex and Sam fly out of Chicago at 5 pm. Bag drop closes at 4:15. How late can they stay at the Art Institute?</p>
-        <fieldset>
+        <fieldset class="choices">
           <legend>Try a different plan</legend>
           <label><input type="radio" name="ride" value="works" checked><span>3 pm train</span></label>
           <label><input type="radio" name="ride" value="cannot-work"><span>3:30 train</span></label>
@@ -188,6 +188,26 @@
           </figure>
         </li>
       </ol>
+    </div>
+  </section>
+
+  <section class="band" id="lunch" aria-labelledby="lunch-question">
+    <div class="wrap split">
+      <img class="scene" loading="lazy" src="/img/pier.svg" width="480" height="370" alt="A fishing pier across the bay from a hotel with lunch tables on the terrace.">
+      <div class="stack">
+        <h2 id="lunch-question">Can we take the noon table?</h2>
+        <p>Four friends have booked lunch for 12:05 on Saturday. Sam needs a step-free route. The hotel offers them an earlier table.</p>
+        <fieldset class="choices">
+          <legend>When does the hotel ask?</legend>
+          <label><input type="radio" name="call" value="friday" checked><span>Friday</span></label>
+          <label><input type="radio" name="call" value="saturday"><span>Saturday at 11:55 am</span></label>
+        </fieldset>
+        <div aria-live="polite" aria-atomic="true">
+          <p data-call="friday"><strong>Keep 12:05.</strong> Jo and Lee finish fishing at 11:40. The walk from the pier takes 15 to 25 minutes. At noon they could still be five minutes away.</p>
+          <p data-call="saturday"><strong>Now noon could work.</strong> All four are at the hotel. Ask the host if Sam can get from the lobby to the table in five minutes by a step-free route.</p>
+        </div>
+        <p class="actions"><a class="button" href="https://github.com/ian-c-leonard/agloe/blob/main/docs/walkthrough/weekend/README.md#try-it-with-your-agent">Try this with your agent</a></p>
+      </div>
     </div>
   </section>
 
