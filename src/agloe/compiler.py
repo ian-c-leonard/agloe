@@ -402,9 +402,17 @@ def can_work(remaining: Remaining, asked: _Asked | None = None) -> bool:
         return False
     if _locked_twice_at_once(file, world) or _has_to_take_two_apart(file, world, open_pairs):
         return False
+    rides = reference.needed_rides(file, world, _have_to_take(file, world, open_pairs))
+    if rides is None:
+        return False
     refused: list[_Learned] = []
     while True:
         search = _Search(file, world, open_pairs, plain=True, learned=refused)
+        for ride in rides:
+            for person in ride.persons:
+                search.model.add(search.takes[person][ride.option] == 1)
+            search.model.add(search.start[ride.option] >= ride.earliest - search.zero)
+            search.model.add(search.start[ride.option] <= ride.latest - search.zero)
         choice = _plan(search, asked)
         if choice is None:
             return False
@@ -7322,12 +7330,17 @@ class _Search:
         So the solver meets at most ``_FIRST_TRY`` conflicts with the relaxation, then as
         many without it, then four times as many each way, and so on. A question that the
         relaxation answers within the first try is asked as it would be with the relaxation
-        alone. Where the solver has a limit of its own, as in a test, it keeps to it.
+        alone. On the second try without the relaxation, use quick restarts. While finding
+        a conflict, taking out start times can leave many orders open. On a transfer with
+        fifteen OPTIONs, ordinary search met a million conflicts looking for one such order.
+        Quick restarts found it in fewer than two thousand. They too can be slow, so the
+        larger tries use ordinary search again. A solver with a lower limit keeps to it.
         """
         limit = _FIRST_TRY
         while True:
             for relax in (True, False):
-                solver, status = self._solve(relax=relax, conflicts=limit)
+                restart = not relax and limit == 4 * _FIRST_TRY
+                solver, status = self._solve(relax=relax, conflicts=limit, restart=restart)
                 if status != cp_model.UNKNOWN or solver.num_conflicts < limit:
                     return solver, status
             limit *= 4
@@ -7398,6 +7411,7 @@ class _Search:
         least: bool = False,
         listed_first: bool = False,
         conflicts: int | None = None,
+        restart: bool = False,
     ) -> tuple[cp_model.CpSolver, object]:
         """The solver's answer for the model as it stands. ``cuts``, ``probing`` and
         ``listed_first`` are as ``_solver`` has them. ``least`` sets the solver up as for a
@@ -7406,6 +7420,8 @@ class _Search:
         limit of its own, and then it answers that it does not know."""
         least = least or self.model.has_objective()
         solver = _solver(relax, least=least, cuts=cuts, probing=probing, listed_first=listed_first)
+        if restart:
+            solver.parameters.search_branching = cp_model.PORTFOLIO_WITH_QUICK_RESTART_SEARCH
         if conflicts is not None and conflicts < solver.parameters.max_number_of_conflicts:
             solver.parameters.max_number_of_conflicts = conflicts
         status = solver.solve(self.model)
