@@ -29,3 +29,7 @@ uv run agloe preview examples/the-room/two-days-before-the-night.json docs/walkt
 > It’s still free to cancel. Decide before 9:30 pm Wednesday, Chicago time. That’s when the $189 charge begins. Waiting until ten would cost you the free cancellation.
 
 Both plans work. The change to Friday brings Wednesday’s DEADLINE forward by two hours. The desk has confirmed a time. Alex still has the room.
+
+The next planner needs more than “9:30 Wednesday”. Keep the hotel’s rule with the time. If the desk moves the start again, the cutoff moves with it. If the hotel had named a fixed date and time instead, a change to Friday alone would leave that cutoff in place. Check whether the seller counts from the scheduled start, an earlier reporting time or something else before doing the arithmetic.
+
+Suppose free cancellation ends 24 hours before you must report for a swim. The swim starts at 4:30 pm and you must report half an hour early. That puts the cutoff at 4 pm the day before. If the club moves the start to 3:30 pm **and** asks you to report just ten minutes early, the cutoff becomes 3:20 pm the day before. Carrying over the old offset of 24 hours and 30 minutes would give 3 pm. Keep the club’s original wording with the calculation. A term counted from the start uses exactly the offset you gave it.

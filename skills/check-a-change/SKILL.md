@@ -13,6 +13,8 @@ Count each payment once, even if the plan leaves the BOOKING unused. Separate wh
 
 Show any shortfall at payment time separately from the eventual cost. Ask how much would return to the same fund and when the travelers could use it for the new order. Keep a possible refund out of the balance.
 
+When the seller counts back from a visit, give the next planner both the deadline and what it counts from. “Cancel before Wednesday at 9:30 pm Chicago time, two days before the stay begins” survives another change of check-in time. A fixed cutoff stays put. If you converted “before reporting” to a length before the start, keep the seller’s words and redo that calculation whenever the required arrival changes. The FILE cannot infer it from the old length. [Check both dates](../../docs/walkthrough/fees/README.md#can-the-decision-wait-until-ten).
+
 At handover, pass on the evidence, open questions and whose approval is outstanding. Permission to find a receipt or update the FILE covers only that task. Before acting, get each required traveler’s approval for the cancellation, the new charge and the order of those steps.
 
 [Check a cheaper room for two](../../docs/walkthrough/room/README.md).
