@@ -77,6 +77,13 @@ def _has_ranking(repair: Repair | None, variants: Sequence[Supposed]) -> bool:
     return bool(repair and repair.fixes) or any(isinstance(v.found, Ranked) for v in variants)
 
 
+def _review(file: File) -> str:
+    """A VARIANT or a fix can be read on its own, away from the list of unchecked WANTs."""
+    if file.unchecked:
+        return " Check whether this plan meets the requirements left in words."
+    return ""
+
+
 def as_text(
     file: File,
     ranked: Ranked | Report,
@@ -107,16 +114,20 @@ def as_text(
         if warning and _has_ranking(repair, variants):
             text = f"Rankings cover the schedules considered. {warning}\n\n{text}"
         return text
-    scope = "Of the schedules considered" if warning else "Of the plans that work"
+    scope = "Of the plans that pass the checks" if file.unchecked else "Of the plans that work"
+    if warning:
+        scope = "Of the schedules considered"
     if ranked.alone:
         if warning:
             heading = (
                 "Of the schedules considered, only this plan works and holds nothing needless."
             )
+        elif file.unchecked:
+            heading = "Only this plan passes the checks and holds nothing needless."
         else:
             only = "This is the only plan that works and holds nothing needless"
             heading = only + (", so it comes first for sure." if ranked.report.robust else ".")
-    elif ranked.sure and (warning or not ranked.report.robust):
+    elif ranked.sure and (warning or not ranked.report.robust or file.unchecked):
         heading = (
             f"{scope}, this plan ranks first for every set of weights"
             " that agrees with the travelers' choices."
@@ -141,7 +152,7 @@ def as_text(
     lines = _not_counted(file)
     if lines:
         lines.append("")
-    lines.append(heading)
+    lines.append(heading + _review(file))
     # A rival can be the subject of the question. A runner-up can wait until after it.
     if ranked.rival is not None:
         lines += _compare_plans(file, ranked)
@@ -426,15 +437,17 @@ def _not_fitting(file: File, name: str, ids: Sequence[str]) -> str:
     )
 
 
-def _position(first: Ranked) -> str:
+def _position(file: File, first: Ranked) -> str:
     """The certainty of the ranking and the timing of this plan are separate questions."""
     if not first.sure:
         words = f"though not for sure: {_behind(first.shortfall)}"
-    elif first.report.robust:
+    elif first.report.robust and not file.unchecked:
         return "for sure."
     else:
         words = "for every set of weights consistent with the travelers' choices."
-    return words if first.report.robust else f"{words} Timing at risk."
+    if not first.report.robust:
+        words += " Timing at risk."
+    return words + _review(file)
 
 
 def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) -> list[str]:
@@ -491,7 +504,7 @@ def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) ->
             found.starts,
             found.lengths,
         )
-        lines += [f"  {lead} comes first {_position(found)}", *_placed(file, first)]
+        lines += [f"  {lead} comes first {_position(file, found)}", *_placed(file, first)]
         money = report.money_by_currency(file, found.report)
         if money:
             lines += ["  The money of this plan, by currency:", *(f"  {line}" for line in money)]
@@ -607,7 +620,7 @@ def _fixed(file: File, fix: Fix, sampled: bool) -> list[str]:
     return [
         f"  {changes} and {persons} affected. {touches}.",
         f"  The DECISIONs that would make it: {_listed(made)}.",
-        f"  {lead}, this plan comes first {_position(first)}",
+        f"  {lead}, this plan comes first {_position(file, first)}",
         *_placed(file, placed),
     ]
 

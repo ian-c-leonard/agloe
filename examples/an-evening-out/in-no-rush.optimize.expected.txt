@@ -1,7 +1,7 @@
 OPEN: The OPTIMIZER does not count these requests. Check each plan against the travelers' words.
   no-rush: no rushing from one thing to the next is a must for Sam, in words only: "I don't want to rush from one thing to the next."
 
-Of the plans that work, this one comes first, though not for sure: under some sets of weights that agree with every PERSON's ranking and choices, another plan has a higher total, by 20 at most. Each other plan can fall at least as far behind.
+Of the plans that pass the checks, this one comes first, though not for sure: under some sets of weights that agree with every PERSON's ranking and choices, another plan has a higher total, by 20 at most. Each other plan can fall at least as far behind. Check whether this plan meets the requirements left in words.
 
 Where the plans differ in who takes part, start time or length:
   Ranked first:

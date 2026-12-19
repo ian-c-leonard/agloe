@@ -13,9 +13,11 @@ from agloe.answers import Answer
 from agloe.file import File, FileError
 from tests.stories import holding, lock, must, ranks, wanted
 from tests.test_limits import EVERY, a_day, checked
+from tests.test_variants import asked, variant
 
 WORDS = "I don't want to feel rushed."
 ALEX_WANTS_ONE = must("museum", "alex")
+REVIEW = "Check whether this plan meets the requirements left in words."
 
 
 def in_words(*holders: tuple[str, int | str], words: str = WORDS) -> dict[str, Any]:
@@ -161,8 +163,47 @@ def test_a_seating_request_applies_to_every_plan_even_when_one_ranks_first_for_s
     assert "seats: a seat together is a must for sam" in before
     assert "alex likes it" in before
     assert r"Only split up if Sam gets the seat marked \"A\"." in before
-    assert before.index("seats:") < before.index("first for sure")
+    assert before.index("seats:") < before.index(REVIEW)
+    assert "first for sure" not in before
     assert before.count("Only split up") == 1
+
+
+@pytest.mark.parametrize("degree", [10, -10, "like", "dislike", 0])
+def test_each_ranking_distinguishes_a_requirement_from_a_preference(degree: int | str) -> None:
+    # Both have a seat. The FILE cannot check whether both can use the equipment.
+    request = {
+        **in_words(("sam", degree), words="We take turns at the printing press."),
+        "id": "turns",
+        "name": "taking turns",
+    }
+    file = asked(
+        a_day(*EVERY, wants=(ALEX_WANTS_ONE, request)),
+        variant("print", ("at-art", "art", ("sam", "alex"))),
+    )
+    ranked = compiler.rank(file)
+    beside = compiler.side_by_side(file)
+    assert ranked is not None and ranked.sure and optimizer.rank(file) == ranked
+    assert optimizer.side_by_side(file) == beside
+    pinned = beside[0].found
+    assert isinstance(pinned, optimizer.Ranked) and pinned.sure
+    text = optimizer_report.as_text(file, ranked, variants=beside)
+    trip, printing = text.split("VARIANT print:", 1)
+    for section in (trip.split("SCOREs under", 1)[0], printing):
+        if degree in (10, -10):
+            assert REVIEW in section and "first for sure" not in section
+            assert "weights" in section
+        else:
+            assert REVIEW not in section and "first for sure" in section
+    first = cast("dict[str, Any]", optimizer_report.as_json(file, ranked)["first"])
+    assert first["sure"] is True
+
+
+def test_a_single_plan_can_still_miss_a_requirement() -> None:
+    file = a_day(*EVERY, wants=(ALEX_WANTS_ONE, SAM_MUST), locks=(lock("art", "alex"),))
+    ranked = compiler.rank(file)
+    assert ranked is not None and ranked.alone and optimizer.rank(file) == ranked
+    text = optimizer_report.as_text(file, ranked)
+    assert "Only this plan passes the checks and holds nothing needless. " + REVIEW in text
 
 
 def test_the_optimizer_shows_the_request_before_suggesting_a_fix() -> None:
@@ -175,6 +216,8 @@ def test_the_optimizer_shows_the_request_before_suggesting_a_fix() -> None:
     text = optimizer_report.as_text(file, found, repair)
     assert text.index(WORDS) < text.index("Fix 1:")
     assert text.startswith("No plan of the TRIP works.")
+    fix = text.split("Fix 1:", 1)[1].split("The COMPILER's report", 1)[0]
+    assert REVIEW in fix and "first for sure" not in fix
 
 
 def test_a_ranking_may_name_it_and_weighs_the_other_wants_by_it() -> None:
