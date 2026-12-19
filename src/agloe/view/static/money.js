@@ -4,6 +4,22 @@
 // The view sends each amount as the FILE writes it, with its currency. Nothing here adds up
 // money or changes a currency: it puts in words what it is sent.
 
+/** A BOOKING appears under each OPTION it covers. Its payments belong to it just once. */
+export function bookingsWithPayments(trip) {
+  const bookings = new Map();
+  for (const right of trip.rights) {
+    for (const booking of right.bookings) {
+      if (booking.paid !== null) bookings.set(booking.id, booking);
+    }
+  }
+  return [...bookings.values()];
+}
+
+/** A payment of nothing leaves nothing to do. An amount the FILE omits can still be due. */
+export function stillToPay(part) {
+  return part.due != null && (part.amount === null || Number(part.amount) !== 0);
+}
+
 /** An amount of money as the report writes it: 32.00 USD. */
 export function amountOf(money) {
   return `${money.amount} ${money.currency}`;
