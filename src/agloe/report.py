@@ -4026,7 +4026,7 @@ def purchases_in_preview(before: File, old: Report, after: File, new: Report) ->
     grouped: dict[tuple[str, ...], list[str]] = {}
     for line, labels in rows.items():
         grouped.setdefault(tuple(labels), []).append(f"  {line}")
-    if not grouped:
+    if not grouped and not any(cover.to_buy for cover in old.rights):
         return []
 
     def reading(file: File) -> str:

@@ -131,7 +131,9 @@ def test_a_repeated_question_keeps_the_unchanged_sale_once(tmp_path: Path) -> No
     assert words.count("Sam still has to buy") == 1
     assert "Before and after" in words and "before 5:00 pm (America/Chicago)" in words
     assert "Skydeck visit at 10:00 am (America/Chicago) on Saturday 15 May 2027" in words
-    assert "Sam still has to buy" not in summary(TICKET, update)
+    plain = summary(TICKET, update)
+    assert "Sam still has to buy" not in plain
+    assert "Time used for sales after — 10:30 am" in plain
 
 
 def test_the_clock_that_actually_governs_the_sale(tmp_path: Path) -> None:
@@ -155,6 +157,8 @@ def test_the_clock_that_actually_governs_the_sale(tmp_path: Path) -> None:
     assert "FACT today outranks waiting." in words
     assert "Sam still has to buy" in words
 
+    assert "Time used for sales on both sides — 9:00 am" in summary(trip, update)
+
     # An explicit replacement in a hypothetical preview can test the later time.
     update.write_text(json.dumps({"facts": [dict(later, replaces=["today"])]}))
     words = summary(trip, update, GROUP)
@@ -163,6 +167,21 @@ def test_the_clock_that_actually_governs_the_sale(tmp_path: Path) -> None:
     assert "FACT waiting, assumed" in words
     assert "FACT waiting replaces today." in words
     assert "TRIP after — no plan to price" in words
+
+    # Replacing only the newest confirmed reading lets the previous one win again.
+    at = "2027-05-13T16:18:00-05:00[America/Chicago]"
+    data["facts"].append(dict(now, id="call", now=at, at=at))
+    trip.write_text(json.dumps(data))
+    update.write_text(json.dumps({"facts": [dict(later, replaces=["call"])]}))
+    words = summary(trip, update, GROUP)
+    assert "Time used for sales before — 4:18 pm" in words
+    assert "Time used for sales after — 9:00 am" in words
+    assert "FACT today outranks waiting." in words
+    update.write_text(json.dumps({"facts": [dict(later, replaces=["today", "call"])]}))
+    words = summary(trip, update, GROUP)
+    assert "Time used for sales after — 5:00 pm" in words
+    assert "TRIP after — no plan to price" in words
+    data["facts"].pop()
 
     data["facts"].remove(now)
     sale = next(row["offer"] for row in data["facts"] if "offer" in row)

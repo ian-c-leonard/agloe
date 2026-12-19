@@ -12,7 +12,7 @@ uv run agloe preview examples/a-ticket/the-offer-ends-on-thursday.json docs/walk
 
 Both answers are FEASIBLE. The visits and amounts are identical. The opening comparison shows who still needs a ticket, where the money would come from and when sales end on each side. A request for a reminder gives no permission to spend.
 
-Read the time used for sales before relying on a deadline. Suppose Sam confirms the time at nine. An assumption about waiting until noon can lose to the confirmed reading. If the comparison still says nine on both sides, it has answered the question for nine. Keep the assumption out of the travelers’ FILE. Test it on a separate copy and check the time in that report.
+Read the time used for sales before relying on a deadline. Suppose Sam confirms the time at nine. An assumption about waiting until noon can lose to the confirmed reading. If the comparison still says nine on both sides, it has answered the question for nine. Keep the assumption out of the travelers’ FILE. Test it on a separate copy and check the time in that report. If there are two confirmed readings, replacing only the later one in the copy can bring the earlier one back. Have the trial reading replace both and verify that the report now uses the time you asked about.
 
 When comparing alternatives, keep the VARIANT for the fallback with the one for the preferred plan. If the preferred seller closes early, the start, unchanged price and closing time on the other plan can decide what to do next. The comparison gives the same purchase once for both sides.
 
