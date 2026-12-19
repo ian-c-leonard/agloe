@@ -3828,19 +3828,31 @@ def _lines(itinerary: Itinerary) -> list[tuple[Step, list[int]]]:
     return lines
 
 
-def timing_in_preview(file: File, report: Report, which: str = "") -> list[str]:
-    """One open time limit or the first marked step of the schedule."""
+def checks_in_preview(file: File, report: Report, which: str = "") -> list[str]:
+    """One set of conditions to check together, or the first risk in the schedule."""
     if report.answer is not Answer.UNDETERMINED:
         return first_timing_risk(file, report, which)
-    # Keep alternatives, joint conditions and cases tied to a time of decision intact.
-    if report.before or len(report.missing) != 1 or len(report.missing[0]) != 1:
+    # Never turn alternatives into one checklist or detach a case from its deadline.
+    if len(report.missing) != 1 or any(end is not None for end in report.before):
         return []
-    (needed,) = report.missing[0]
-    if needed.at_most is None:
-        return []
+    (case,) = report.missing
     label = f"{which} — " if which else ""
-    bet = " See the BETs in the full report." if needed.bets else ""
-    return [f"  {label}Check whether {_case(file, report.missing[0])}.{bet}"]
+    bet = " See the BETs in the full report." if any(item.bets for item in case) else ""
+    if not report.before and len(case) == 1 and case[0].at_most is not None:
+        return [f"  {label}Check whether {_case(file, case)}.{bet}"]
+
+    # Keep each WANT with the OPTION that would have to deliver it or avoid it.
+    if not case or any(item.unknown.what not in ("satisfies", "does not satisfy") for item in case):
+        return []
+    check = "Check together" if len(case) > 1 else "Check"
+    options = _names((*file.options, *file.ways), "—")
+    wants = _names(file.wants, "—")
+    lines = [f"  {label}{check}{bet}"]
+    for item in case:
+        fact = item.unknown
+        how = "with" if fact.what == "satisfies" else "without"
+        lines.append(f"    {options[fact.option or '']} — {how} {wants[fact.want or '']}")
+    return lines
 
 
 def _step_name(file: File, step: Step) -> str:
