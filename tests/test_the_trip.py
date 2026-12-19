@@ -25,6 +25,7 @@ from tests.stories import (
     FOUND,
     Document,
     any_time,
+    at,
     cutoff,
     flight_home,
     lasts,
@@ -38,6 +39,8 @@ from tests.stories import (
     trip,
     trip_ends,
     trip_starts,
+    window,
+    within,
 )
 from tests.test_cross_check import any_choice, possible_world, random_trip, works_on_the_grid
 
@@ -167,6 +170,32 @@ def test_a_fixed_visit_outside_the_trip_rules_out_every_party(
     ):
         assert not reference.any_works(file, best_case(file))
         assert first_shown(file, worst_case(file)) is None
+
+
+def test_no_opening_can_hold_the_shortest_visit(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unexpected(*args: object) -> None:
+        pytest.fail("No party can make either opening longer")
+
+    morning = window(at(11, 39), ends_by=at(11, 42))
+    afternoon = window(at(14), ends_by=at(14, 3))
+    file = a_visit(
+        at=within("visit", morning, afternoon),
+        length=lasts_between("visit", "PT3M1S", "PT4M"),
+    )
+    monkeypatch.setattr(reference, "_who_takes_part", unexpected)
+    assert not reference.any_works(file, best_case(file))
+    assert first_shown(file, worst_case(file)) is None
+
+
+def test_one_opening_that_fits_is_enough() -> None:
+    short = window(at(11, 39), ends_by=at(11, 42))
+    for other in (window(at(14), ends_by=at(14, 4)), window(at(14), latest=at(14, 1))):
+        file = a_visit(at=within("visit", short, other), length=lasts("visit", "PT4M"))
+        assert checked(file).answer is Answer.FEASIBLE
+    fits = a_visit(at=within("visit", short), length=lasts_between("visit", "PT3M", "PT4M"))
+    assert reference.any_works(fits, best_case(fits))
+    long = a_visit(at=within("visit", short), length=lasts("visit", "PT4M"))
+    assert checked(long.without("lock-visit")).answer is Answer.FEASIBLE
 
 
 def a_meeting(duration: str, person: str = "alex", hour: int = 11) -> File:
