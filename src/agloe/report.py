@@ -6,8 +6,7 @@ say for the TRIP to work. Times are shown on the clocks of the first time zone t
 and the words name that zone. Where those clocks change during the times shown, each time also
 gives its offset from UTC.
 
-What a plan would break at the longest durations is printed under the line of the plan it is
-about. So the words never have to describe which step they mean.
+Timing warnings appear under the step at risk. A minimum time across steps belongs to the plan.
 """
 
 import json
@@ -103,6 +102,7 @@ from agloe.file import (
     TripEnd,
     TripStart,
     Untimed,
+    Unwritable,
     Want,
     Window,
     WithObject,
@@ -1079,6 +1079,19 @@ def _starting(file: File, preferred: StartPreferred) -> str:
     return f"{what}, where {first} and {then}, {clocks}"
 
 
+def _end_times(ends: TimeOfDay) -> tuple[str, str]:
+    """The earliest and latest permitted end, in words, empty for an open bound."""
+    since = "" if ends.earliest is None else of_the_clock(ends.earliest)
+    if ends.first is not None:
+        day = date_name(date.fromordinal(ends.first))
+        since = f"{day} begins" if ends.earliest is None else f"{since} on {day}"
+    by = "" if ends.latest is None else of_the_clock(ends.latest)
+    if ends.last is not None:
+        day = date_name(date.fromordinal(ends.last))
+        by = f"the end of {day}" if ends.latest is None else f"{by} on {day}"
+    return since, by
+
+
 def _times_of_day(file: File, starts: TimeOfDay) -> str:
     """What a WANT about the time of day rules out, in words: no OPTION that SATISFIES dinner
     and starts before 7:00 pm, by the clocks of America/Chicago. With dates, it names them:
@@ -1089,18 +1102,11 @@ def _times_of_day(file: File, starts: TimeOfDay) -> str:
     am on Friday 9 April 2027, or before that date begins."""
     want = _want(file, starts.of)
     if starts.ends:
+        since, by = _end_times(starts)
         breaks: list[str] = []
-        if starts.has_an_end_by():
-            by = "" if starts.latest is None else of_the_clock(starts.latest)
-            if starts.last is not None:
-                day = date_name(date.fromordinal(starts.last))
-                by = f"the end of {day}" if starts.latest is None else f"{by} on {day}"
+        if by:
             breaks.append(f"runs past {by}")
-        if starts.has_an_end_from():
-            since = "" if starts.earliest is None else of_the_clock(starts.earliest)
-            if starts.first is not None:
-                day = date_name(date.fromordinal(starts.first))
-                since = f"{day} begins" if starts.earliest is None else f"{since} on {day}"
+        if since:
             breaks.append(f"is over before {since}")
         ruled_out = " or ".join(breaks)
         return f"no OPTION that SATISFIES {want} and {ruled_out}, by the clocks of {starts.zone}"
@@ -3441,6 +3447,7 @@ def _feasible(
     if verify := _verify(file, report):
         lines[0] += f" Verify the estimates or assumptions behind {_listed(verify)}."
     marks = _marks(file, clock, report)
+    lines.extend(f"! {warning}" for warning in marks.total)
     carried = _carried_in(report)
     zones = step_zones(file, report.itinerary)
     day, zone = None, None
@@ -3449,15 +3456,11 @@ def _feasible(
         if (clock.on(starts).day(step.start), starts) != (day, zone):
             day, zone = clock.on(starts).day(step.start), starts
             lines += ["", f"{clock.on(starts).day_name(step.start)} (times in {starts})"]
-        what = _name(file, step.option or step.way)
-        if step.option is None:
-            # A WAY can be taken both ways: the line says which.
-            places = _names(file.places)
-            what += f", from {places[step.origin]} to {places[step.destination]}"
+        what = _step_name(file, step)
         # An OPTION can happen with nobody in it: then the line names nobody.
         who = f", {_people(file, step.persons)}" if step.persons else ""
         lines.append(f"  {clock.on(starts).steps(step.start, step.end, day, ends)}: {what}{who}")
-        lines += [f"    ! {mark}" for mark in marks.get(number, [])]
+        lines += [f"    ! {mark}" for mark in marks.steps.get(number, [])]
         for thing, person in step.handed:
             taker = _people(file, (person,))
             lines.append(f"    {taker} takes {_names(file.objects)[thing]} here.")
@@ -3492,23 +3495,20 @@ def _feasible(
         ]
     relied_on = [fact for fact in file.facts if fact.id in report.relies_on]
     if not report.robust:
-        # A part that a WANT asks is not over before a time is at its worst when it is short.
-        early = any(
-            (found := file.duration(step.option)) is not None
-            and found.contingent
-            and asks_long_enough(file, step.option)
-            for step in report.itinerary
-            if step.option is not None
-        )
-        worst = "their longest"
-        if early:
-            worst += ", or their shortest where a WANT asks that one is not over before a time"
-        lines += [
-            "",
-            f"WARNING: no plan is sure to hold if the uncertain parts take {worst}."
-            f' Each line marked "!"{" that names no OFFER" if to_buy else ""} says what would'
-            " go wrong at the step above it.",
-        ]
+        if marks.total or marks.early:
+            warning = "WARNING: no plan is sure to hold throughout the stated duration ranges."
+            if marks.total:
+                warning += " A minimum time applies to the total across qualifying steps."
+            if marks.steps:
+                meaning = "a risk or a right still to buy" if to_buy else "a timing risk"
+                warning += f' A "!" under a step marks {meaning}.'
+        else:
+            warning = (
+                "WARNING: no plan is sure to hold if the uncertain parts take their longest."
+                f' Each line marked "!"{" that names no OFFER" if to_buy else ""} says what would'
+                " go wrong at the step above it."
+            )
+        lines += ["", warning]
     elif any(isinstance(fact, Duration) and fact.contingent for fact in relied_on):
         lines += [
             "",
@@ -3836,43 +3836,223 @@ def _lines(itinerary: Itinerary) -> list[tuple[Step, list[int]]]:
     return lines
 
 
-def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
-    """The WARNINGs about a plan, in words, for each line of the plan.
+def checks_in_preview(file: File, report: Report, which: str = "") -> list[str]:
+    """One set of conditions to check together, or the first risk in the schedule."""
+    if report.answer is not Answer.UNDETERMINED:
+        return first_timing_risk(file, report, which)
+    # Never turn alternatives into one checklist or detach a case from its deadline.
+    if len(report.missing) != 1 or any(end is not None for end in report.before):
+        return []
+    (case,) = report.missing
+    label = f"{which} — " if which else ""
+    bet = " See the BETs in the full report." if any(item.bets for item in case) else ""
+    if not report.before and len(case) == 1 and case[0].at_most is not None:
+        return [f"  {label}Check whether {_case(file, case)}.{bet}"]
 
-    First who still has to buy a right to an OPTION, and from which OFFER. Then what the plan
-    would break at the longest durations.
+    # Keep each WANT with the OPTION that would have to deliver it or avoid it.
+    if not case or any(item.unknown.what not in ("satisfies", "does not satisfy") for item in case):
+        return []
+    check = "Check together" if len(case) > 1 else "Check"
+    options = _names((*file.options, *file.ways), "—")
+    wants = _names(file.wants, "—")
+    lines = [f"  {label}{check}{bet}"]
+    for item in case:
+        fact = item.unknown
+        how = "with" if fact.what == "satisfies" else "without"
+        lines.append(f"    {options[fact.option or '']} — {how} {wants[fact.want or '']}")
+    return lines
 
-    A line is known by its number, counting from zero. PERSONs who share a line and are in the
-    same trouble are named together. Longer durations break only CONSTRAINTs about time, and
-    the fourteenth where an OBJECT that was carried would arrive too late. Those are broken
-    at one of the plan's steps. So a finding with no line is a fault in this program, and it
-    stops here. An OBJECT that would not be at hand has one mark at its step, whatever needs
-    it there: the OPTION requires it, or it is handed over or carried there. The mark says
-    how long after the start of the step the OBJECT would arrive, where a finding knows.
-    It says "might" where the OBJECT might also be at hand: nobody knows whether an OPTION
-    took it along. Where the OBJECT might be in one of several OPTIONs, it says between
-    which two times the OBJECT would arrive, or up to which time it might.
-    """
-    lines = _lines(report.itinerary)
-    line_of = {
-        position: number for number, (_, positions) in enumerate(lines) for position in positions
+
+def _step_name(file: File, step: Step) -> str:
+    what = _name(file, step.option or step.way)
+    if step.option is None:
+        # A WAY can be taken both ways: the line says which.
+        places = _names(file.places)
+        what += f", from {places[step.origin]} to {places[step.destination]}"
+    return what
+
+
+def _early_arrival(file: File, step: Step) -> int | None:
+    if step.option is None or not step.persons:
+        return None
+    cutoff = file.cutoff(step.option)
+    return step.start - cutoff.margin if cutoff and cutoff.margin else None
+
+
+def _different_times(
+    one: int | None,
+    two: int | None,
+    first: str,
+    second: str,
+    absent: str = "unknown",
+    prefix: str = "",
+) -> str:
+    """Show both dates when they differ. Keep the offset for a repeated hour."""
+
+    def shown(
+        moment: int | None, zone: str, same_day: date | None = None
+    ) -> tuple[str, date | None]:
+        if moment is None:
+            return absent, None
+        clock = Clock(zone, False, True)
+        try:
+            day = clock.day(moment)
+        except Unwritable:
+            # An early arrival can precede the first year even when both starts fit.
+            return "(outside the range of dates)", None
+        if same_day == day:
+            return Clock(zone, False, clock.gives_offset(moment)).time(moment), day
+        return clock.moment(moment), day
+
+    left, day = shown(one, first)
+    right, _ = shown(two, second, day if first == second else None)
+    if one is None:
+        return f"{left.capitalize()} → {prefix}{right}"
+    return f"{prefix}{left} → {right}"
+
+
+def different_recipients_in_words(after: File, old: Report, new: Report, scope: str) -> list[str]:
+    """Compare the recipient at the same handover. The proposal only appends records."""
+    later = {
+        (step.option, thing): person
+        for step in new.itinerary
+        if step.option is not None
+        for thing, person in step.handed
     }
-    line_of_option: dict[str | None, int] = {
-        step.option: number for number, (step, _) in enumerate(lines) if step.option is not None
-    }
-    together: dict[tuple[int, Constraint, int | None, str | None], list[str]] = {}
-    # At each line, each OBJECT that would not be at hand: the finding says how late it
-    # would arrive, and whether it might be at hand after all.
-    not_at_hand: dict[int, dict[str, Broken]] = {}
-    for found in report.at_worst:
-        number = line_of[found.step] if found.step is not None else line_of_option[found.option]
-        if found.constraint is Constraint.AT_HAND and found.object is not None:
-            # Each finding about this OBJECT at this step has the same delay.
-            not_at_hand.setdefault(number, {})[found.object] = found
+    if not later:
+        return []
+    people = _names(after.persons, "and")
+    objects = _names(after.objects)
+    lines: list[str] = []
+    for step in old.itinerary:
+        if step.option is None:
             continue
-        key = (number, found.constraint, found.late, found.want)
-        together.setdefault(key, []).extend(found.persons)
-    marks: dict[int, list[str]] = {}
+        for thing, person in step.handed:
+            other = later.get((step.option, thing))
+            if other is not None and other != person:
+                lines.append(
+                    f"  {scope} — {_name(after, step.option)} — {objects[thing]} — "
+                    f"{people[person]} → {people[other]}"
+                )
+    return lines
+
+
+def different_steps_in_words(
+    before: File, old: Report, after: File, new: Report, scope: str
+) -> tuple[list[str], list[str]]:
+    """Changed times, then changes of party alone. An OPTION happens at most once."""
+    if not old.itinerary or not new.itinerary:
+        return [], []
+    # A new traveler may have the same name as someone in the earlier plan.
+    people = {p.id: p for p in (*before.persons, *after.persons)}
+    names = _names(list(people.values()), "and")
+
+    def party(persons: tuple[str, ...]) -> str:
+        return _listed([names[p] for p in people if p in persons]) or "nobody of the TRIP"
+
+    later = {
+        step.option: (step, zones)
+        for step, zones in zoned(after, new.itinerary)
+        if step.option is not None
+    }
+    times: list[str] = []
+    parties: list[str] = []
+    for step, (start, end) in zoned(before, old.itinerary):
+        if step.option is None or step.option not in later:
+            continue
+        other, (starts, ends) = later[step.option]
+        changes: list[str] = []
+        earlier, now = _early_arrival(before, step), _early_arrival(after, other)
+        if earlier != now:
+            place = _starts_at(after, step.option)
+            changes.append(
+                _different_times(
+                    earlier, now, start, starts, "no early arrival shown", f"At {place} by "
+                )
+            )
+        instant = step.start == step.end and other.start == other.end
+        if step.start != other.start:
+            label = "Time" if instant else "Start"
+            changes.append(f"{label} — " + _different_times(step.start, other.start, start, starts))
+        if step.end != other.end and not instant:
+            changes.append("End — " + _different_times(step.end, other.end, end, ends))
+        changed_party = set(step.persons) != set(other.persons)
+        if not changes and not changed_party:
+            continue
+        who = party(step.persons)
+        if changed_party:
+            who += " → " + party(other.persons)
+        heading = f"  {scope} — {_name(after, step.option)} ({step.option}) — {who}"
+        if changes:
+            times.append(heading)
+            times.extend(f"    {line}" for line in changes)
+        else:
+            parties.append(heading)
+    return times, parties
+
+
+def first_timing_risk(file: File, report: Report, which: str = "") -> list[str]:
+    """Risks to the total time and the first marked step. Rights are a separate concern."""
+    if not report.at_worst:
+        return []
+    lines = _lines(report.itinerary)
+    timing = _timing_marks(file, report, lines)
+    marks = timing.steps
+    label = f" ({which})" if which else ""
+    result = [f"  Time at risk{label} — {warning}" for warning in timing.total]
+    if not marks:
+        return result
+    number = min(marks)
+    step, positions = lines[number]
+    zone, _ = step_zones(file, report.itinerary)[positions[0]]
+    clock = replace(clock_for(file, report).on(zone), labels=True)
+    when = clock.moment(step.start)
+    context = f"{which}, " if which else ""
+    risk = "duration range" if number in timing.early else "longest durations"
+    lead = f"  First step at risk ({context}{risk})"
+    result.append(f"{lead} — {_step_name(file, step)} at {when}")
+    if step.option is not None and any(
+        found.constraint is Constraint.ARRIVAL and found.option == step.option
+        for found in report.at_worst
+    ):
+        cutoff = file.cutoff(step.option)
+        if cutoff and cutoff.margin:
+            by = clock.moment(step.start - cutoff.margin)
+            result.append(f"    Arrive at {_starts_at(file, step.option)} by {by}.")
+    result.extend(f"    {mark}" for mark in marks[number])
+    if more := len(marks) - 1:
+        steps = "step" if more == 1 else "steps"
+        result.append(f"    See the report for {more} more {steps} at risk.")
+    return result
+
+
+@dataclass(frozen=True)
+class _Warnings:
+    """Total time, marks by line of the plan and which lines have an earliest end at risk."""
+
+    total: list[str]
+    steps: dict[int, list[str]]
+    early: set[int]
+
+
+def _moving_sale(clock: Clock, offer: Offer, starts: Mapping[str, int]) -> str:
+    """Only an OPTION actually present in this plan can give a moving sale time."""
+    parts: list[str] = []
+    for verb, moves in (("start", offer.opens_moves), ("end", offer.expires_moves)):
+        if moves is not None and moves[0] in starts:
+            try:
+                when = clock.moment(starts[moves[0]] + moves[1])
+            except Unwritable:
+                # The duration can reach beyond the years the clock can print.
+                continue
+            parts.append(f"{verb} at {when}")
+    return ". For this plan sales " + " and ".join(parts) if parts else ""
+
+
+def _purchase_marks(file: File, clock: Clock, report: Report) -> list[tuple[str, str]]:
+    """The purchase marks next to the steps, with the OPTION each belongs to."""
+    result: list[tuple[str, str]] = []
+    starts = {s.option: s.start for s in report.itinerary if s.option is not None}
     # One list of PERSONs and OBJECTs: no two of them show the same name.
     shown = _names([*file.persons, *file.objects], "and")
     expiries = {each.id: each.expires for each in file.dated_offers()}
@@ -3887,6 +4067,7 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
         expires, opens = expiries.get(offer or ""), later.get(offer or "")
         by_when = "" if opens is None else f", on sale from {clock.moment(opens)}"
         by_when += "" if expires is None else f", before {clock.moment(expires)}"
+        sale = _moving_sale(clock, offers[offer], starts)
         buyers = [cover.person for cover in covers if cover.person is not None]
         covered = [cover.object for cover in covers if cover.object is not None]
         one = len(covers) == 1
@@ -3921,9 +4102,119 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
             who = _people(file, tuple(buyers))
             mark = f"{who} still {'has' if one else 'have'} to buy a right to {what}{if_needed}"
         sharing = f": {_sharing_in_words(file, shares)}" if shares else ""
-        marks.setdefault(line_of_option[option], []).append(
-            f"{mark}, from {offer}{by_when}{sharing}."
-        )
+        result.append((option, f"{mark}, from {offer}{by_when}{sharing}{sale}."))
+    return result
+
+
+def purchases_in_preview(before: File, old: Report, after: File, new: Report) -> list[str]:
+    """Keep changed purchases and those in each requested alternative.
+
+    Print identical rows once across questions. Always label the clocks here.
+    A planner may read the comparison without either full report.
+    """
+
+    def purchases(file: File, found: Report) -> list[str]:
+        if not any(cover.to_buy for cover in found.rights):
+            return []
+        trip = file.taking(dict(found.firsts))
+        clock = Clock(trip.zone, offsets=False, labels=True)
+        names = _names((*trip.options, *trip.ways))
+        zones = step_zones(trip, found.itinerary)
+        starts = {
+            step.option: clock.on(zone).moment(step.start)
+            for step, (zone, _) in zip(found.itinerary, zones, strict=True)
+            if step.option is not None
+        }
+        return [
+            f"{names[option]} at {starts[option]} — {line}"
+            for option, line in _purchase_marks(trip, clock, found)
+        ]
+
+    def expired(file: File, plan: Report) -> list[str]:
+        """An old purchase can disappear precisely because its deadline moved."""
+        used = {
+            cover.by: cover.option
+            for cover in plan.rights
+            if cover.to_buy and cover.again is None and cover.by in file.expired
+        }
+        if not used:
+            return []
+        clock = Clock(file.zone, offsets=False, labels=True)
+        names = _names((*file.options, *file.ways))
+        lines: list[str] = []
+        for offer in file.dated_offers():
+            if offer.id not in used or offer.expires is None:
+                continue
+            option = used[offer.id]
+            visit = names[option]
+            start = file.start(option)
+            if start is not None and start.at is not None:
+                when = clock.on(file.zones_of(option)[0]).moment(start.at)
+                visit += f" at {when} (FACT {start.id})"
+            lines.append(f"{visit} — {offer.id} expired at {clock.moment(offer.expires)}.")
+        return lines
+
+    rows: dict[str, list[str]] = {}
+    fewer = False
+
+    def compare(scope: str, left: File, a: Report, right: File, b: Report) -> None:
+        nonlocal fewer
+        was, now = purchases(left, a), purchases(right, b)
+        fewer |= len(now) < len(was)
+        previous, current = set(was), set(now)
+        for line in was:
+            if line not in current:
+                rows.setdefault(f"Before — {line}", []).append(scope)
+        for line in expired(right, a):
+            rows.setdefault(f"After — {line}", []).append(scope)
+        for line in now:
+            if line not in previous:
+                rows.setdefault(f"After — {line}", []).append(scope)
+            elif scope != "TRIP":
+                rows.setdefault(f"Before and after — {line}", []).append(scope)
+
+    compare("TRIP", before, old, after, new)
+    for v, a, b in zip(before.variants, old.variants, new.variants, strict=True):
+        compare(f"VARIANT {v.id}", before.supposing(v), a.report, after.supposing(v), b.report)
+    grouped: dict[tuple[str, ...], list[str]] = {}
+    for line, labels in rows.items():
+        grouped.setdefault(tuple(labels), []).append(f"  {line}")
+    if not grouped and not any(cover.to_buy for cover in old.rights):
+        return []
+
+    def reading(file: File) -> str:
+        now = file.now()
+        if now is None:
+            return "unknown"
+        when = Clock(file.zone, offsets=False, labels=True).moment(now.at)
+        evidence = next((f.evidence for f in file.found if f.fact == now.id), None)
+        source = f"{now.id}, {evidence}" if evidence else now.id
+        return f"{when} (FACT {source})"
+
+    left, right = reading(before), reading(after)
+    if left == right:
+        out = [f"Time used for sales on both sides — {left}"]
+    else:
+        out = [f"Time used for sales before — {left}", f"Time used for sales after — {right}"]
+    for questions, lines in grouped.items():
+        out += [f"Purchases in the plans shown for {_listed(questions)}", *lines]
+    if fewer:
+        out.append("A missing line alone gives no evidence of a payment or refund.")
+    return out
+
+
+def _marks(file: File, clock: Clock, report: Report) -> _Warnings:
+    """Plan warnings, then marks at each step with rights before timing."""
+    lines = _lines(report.itinerary)
+    timing = _timing_marks(file, report, lines)
+    if not report.rights:
+        return timing
+    line_of_option: dict[str | None, int] = {
+        step.option: number for number, (step, _) in enumerate(lines) if step.option is not None
+    }
+    marks: dict[int, list[str]] = {}
+    for option, mark in _purchase_marks(file, clock, report):
+        marks.setdefault(line_of_option[option], []).append(mark)
     # At a later step, PERSONs have the places of an OFFER for several OPTIONs already.
     held: dict[tuple[str, str, str], list[Cover]] = {}
     for cover in report.rights:
@@ -3944,6 +4235,60 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
             f"{has} a right to this with {places} from {offer} bought for "
             f"{_name(file, bought)}{sharing}."
         )
+    for number, warnings in timing.steps.items():
+        marks.setdefault(number, []).extend(warnings)
+    return replace(timing, steps=marks)
+
+
+def _timing_marks(file: File, report: Report, lines: list[tuple[Step, list[int]]]) -> _Warnings:
+    """Warnings for the whole plan and warnings at each step.
+
+    A line is known by its number, counting from zero. PERSONs who share a line and are in the
+    same trouble are named together. A minimum time across OPTIONs has no single step.
+    An OBJECT that would not be at hand has one mark at its step, whatever needs
+    it there: the OPTION requires it, or it is handed over or carried there. The mark says
+    how long after the start of the step the OBJECT would arrive, where a finding knows.
+    It says "might" where the OBJECT might also be at hand: nobody knows whether an OPTION
+    took it along. Where the OBJECT might be in one of several OPTIONs, it says between
+    which two times the OBJECT would arrive, or up to which time it might.
+    """
+    if not report.at_worst:
+        return _Warnings([], {}, set())
+    total: list[str] = []
+    early: set[int] = set()
+    wants = {want.id: want for want in file.wants}
+    line_of = {
+        position: number for number, (_, positions) in enumerate(lines) for position in positions
+    }
+    line_of_option: dict[str | None, int] = {
+        step.option: number for number, (step, _) in enumerate(lines) if step.option is not None
+    }
+    together: dict[tuple[int, Constraint, int | None, str | None], list[str]] = {}
+    # At each line, each OBJECT that would not be at hand: the finding says how late it
+    # would arrive, and whether it might be at hand after all.
+    not_at_hand: dict[int, dict[str, Broken]] = {}
+    for found in report.at_worst:
+        if found.step is None and found.option is None:
+            assert found.constraint is Constraint.MUST and found.want is not None
+            minimum = wants[found.want].at_least
+            assert minimum is not None and minimum.seconds is not None
+            need = f"at least {_span(minimum.seconds)}"
+            if minimum.stretch is not None:
+                need += f" on each day of the TRIP{_days_of_a_limit(minimum.stretch)}"
+            total.append(
+                f"At the shortest durations, {_people(file, found.persons)} would fall short"
+                f" of the minimum for {_want(file, minimum.of)}"
+                f" ({_want(file, found.want)} requires {need})."
+            )
+            continue
+        number = line_of[found.step] if found.step is not None else line_of_option[found.option]
+        if found.constraint is Constraint.AT_HAND and found.object is not None:
+            # Each finding about this OBJECT at this step has the same delay.
+            not_at_hand.setdefault(number, {})[found.object] = found
+            continue
+        key = (number, found.constraint, found.late, found.want)
+        together.setdefault(key, []).extend(found.persons)
+    marks: dict[int, list[str]] = {}
     for (number, constraint, late, want), persons in together.items():
         who = _people(file, tuple(persons))
         if constraint is Constraint.ARRIVAL and late is not None:
@@ -3964,9 +4309,15 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
             several = sum(starts_inside(window, step.start) for window in holding) > 1
             which = "every window that lets it start then" if several else "its window"
             mark = f"This would end {_span(late)} after the latest end of {which}."
+        elif want is not None and (ends := wants[want].time_of_day) is not None:
+            since, by = _end_times(ends)
+            if since:
+                early.add(number)
+            outside = " or ".join(
+                bound for bound in (since and f"before {since}", by and f"after {by}") if bound
+            )
+            mark = f'Ending {outside} ({ends.zone}) would break "{_want(file, want)}" for {who}.'
         elif want is not None:
-            # A must that a longer length breaks: a WANT about the time spent or about when an
-            # OPTION is over. The mark names it.
             mark = f'This would break the rule "{constraint.value}" for {who}: {_want(file, want)}.'
         else:
             mark = f'This would break the rule "{constraint.value}" for {who}.'
@@ -3988,7 +4339,7 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
                 between = f"between {_span(sooner)} and {_span(late)}"
                 mark = f"{things[thing.id]} would arrive {between} after this starts."
             marks.setdefault(number, []).append(mark)
-    return marks
+    return _Warnings(total, marks, early)
 
 
 class _OwnWords(str):

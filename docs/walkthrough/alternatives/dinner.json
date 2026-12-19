@@ -1,0 +1,14 @@
+{
+  "facts": [
+    {
+      "id": "dinner-range",
+      "option": "dinner-pizzeria",
+      "contingent_duration": {"shortest": "PT1H30M", "longest": "PT2H15M"},
+      "at": "2027-05-14T10:00:00-05:00[America/Chicago]",
+      "source": {
+        "text": "The pizzeria tells Sam to allow between 90 and 135 minutes for dinner on Saturday.",
+        "evidence": "confirmed"
+      }
+    }
+  ]
+}

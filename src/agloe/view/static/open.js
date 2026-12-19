@@ -50,11 +50,9 @@ function whenOf(step, zone) {
  *   an item with its line: the things under the heading of the cases, and each list in a group
  *   of its own, under the report's heading of that list. Where no thing is in every case, the
  *   first list is under both headings.
- * - `warnings`, for a plan: each thing that the report warns of at a step, with the step.
- *   The heading is what the report says of its warnings, in its own lines: what they mean,
- *   and under which condition they come true. Those lines speak of each line marked "!" and
- *   of the step above it. So an item keeps the "!" of its line, and the page puts the line
- *   under the name of its step.
+ * - `warnings`, for a plan: each warning with the step at risk or, for a minimum time
+ *   across steps, the WANT. Each keeps its "!". The heading says what the warnings mean
+ *   and when they apply, in the words of the report.
  * - `choices`, for a plan: each OPTION of the plan with the PERSONs in it whom no LOCK names
  *   for it. The COMPILER chose it for them, and nobody has decided it.
  * - `review`, for any answer: requests in words, partial days, estimates or assumptions
@@ -161,10 +159,12 @@ export function open(trip, report = null, stated = null) {
   const clocks = typeof trip.zone === "string" ? clocksOf(trip.zone, trip.zones_named) : "";
   const steps = trip.steps.map((step, n) => ({ ...step, n, name: step.name ?? "another WAY" }));
   const warnings = steps.flatMap((step) => (stated.warnings[step.n] ?? []).map((warned) => item(step.name, warned.says, { when: whenOf(step, trip.zone), of: [String(step.n), ...warned.about], mark: "warned" })));
-  // The report as JSON says whether it warns of something: no plan is sure to hold, or
-  // somebody still has to buy a right. The report in words has a line under a step for each
-  // such thing, and says what those lines mean. Where the three do not agree, the page
-  // cannot say what the report warns of.
+  // A warning across steps belongs to a WANT. The words list those findings in report order.
+  const found = Array.isArray(report.at_worst) ? report.at_worst : [];
+  const totals = found.filter((row) => row?.option === null && typeof row.want === "string");
+  if (totals.length !== stated.totals.length) return none;
+  warnings.unshift(...totals.map((row, n) => item("Total time", stated.totals[n], { records: [row.want], mark: "warned" })));
+  // Only show warnings where the report in words and the report as JSON agree.
   const warns = report.robust === false || toBuyIn(report).length > 0;
   if (warns !== warnings.length > 0 || warns !== stated.explains.length > 0) return none;
   // A LOCK settles attendance. The times on the drawing can still be suggestions.
