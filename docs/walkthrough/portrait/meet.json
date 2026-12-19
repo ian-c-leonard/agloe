@@ -1,0 +1,27 @@
+{
+  "facts": [
+    {
+      "id": "walk-to-dock-length",
+      "way": "walk-to-dock",
+      "duration": "PT20M",
+      "at": "2027-05-12T09:00:00-05:00[America/Chicago]",
+      "source": {
+        "text": "Organizer. Twenty minutes from the bench to boarding, including the gates.",
+        "evidence": "confirmed"
+      }
+    },
+    {
+      "id": "try-lunch-50",
+      "option": "lunch",
+      "duration": "PT50M",
+      "at": "2027-05-12T09:05:00-05:00[America/Chicago]",
+      "replaces": [
+        "lunch-length"
+      ],
+      "source": {
+        "text": "Practice only. Could Alex leave with the portrait after 50 minutes in the park?",
+        "evidence": "assumed"
+      }
+    }
+  ]
+}
