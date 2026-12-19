@@ -141,10 +141,15 @@ def as_text(
     lines = _not_counted(file)
     if lines:
         lines.append("")
-    lines += [heading, *_compare_plans(file, ranked)]
+    lines.append(heading)
+    # A rival can be the subject of the question. A runner-up can wait until after it.
+    if ranked.rival is not None:
+        lines += _compare_plans(file, ranked)
     lines += _open(file, ranked)
     if asked := questions(file, ranked):
         lines += ["", f"The question that could change a SCORE the most: {_asked(file, asked[0])}"]
+    if ranked.rival is None:
+        lines += _compare_plans(file, ranked)
     lines += [
         "",
         "SCOREs under the middle weights of each PERSON's ranking and choices:",
