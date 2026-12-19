@@ -363,6 +363,8 @@ A report shows an ITINERARY that the travelers can use only for a FEASIBLE TRIP.
 10. then one whose hand-overs and chosen carries come first. Going through the OBJECTs in the FILE's order, and through the hand-overs and the chosen carries of each in the order they happen, the ITINERARY with the OPTION listed first comes first, and then the one with the PERSON listed first. An OBJECT with no more of them comes before one with more;
 11. then one whose steps come first. Going through the steps in the order the ITINERARY lists them, the ITINERARY with the earlier start comes first, then the one with an OPTION before a WAY, then the FILE's order of OPTIONs, of WAYs, of PERSONs and of PLACEs.
 
+The order in the FILE breaks ties only among orders that can happen. If Jo lists a concert at 6 pm, a walk with no fixed start and a class at 10 am that day, the class must come before the concert even with the walk between them. Two visits with the same start can still need either order.
+
 Rules 9 to 11 choose among hand-overs, among carries and among orders of the steps. Each order has the start times that the rule further on gives it. These rules decide only where an OPTION of the ITINERARY requires or refuses an OBJECT, or needs a right for an OBJECT that nothing covers there, or that only a place of an OFFER covers there.
 
 Where several OPTIONs could meet a must, the same rules choose among them. The DEGREE OF SATISFACTION plays no part: any value above zero meets a must and breaks a must-not.

@@ -7072,20 +7072,32 @@ def _shared_and_paid(fact: object) -> bool:
 def _orders(
     file: File, world: World, indexes: list[int], known: Routes
 ) -> Iterator[tuple[int, ...]]:
-    """Every order in which one PERSON could do their OPTIONs."""
+    """Each possible order for one PERSON, trying the FILE's order first.
 
-    def can_follow(first: int, then: int) -> bool:
-        before, after = file.options[first], file.options[then]
-        early, late = world.terms[before.id].fixed_start, world.terms[after.id].fixed_start
-        if early is not None and late is not None and early > late:
-            return False
-        if before.destination == after.origin:
-            return True
-        return bool(known.between(before.destination, after.origin))
-
-    for order in permutations(indexes):
-        if all(can_follow(first, then) for first, then in pairwise(order)):
-            yield order
+    The next OPTION can have a free start or the earliest fixed start still to
+    come. Choosing a later fixed start would put an earlier appointment after it,
+    however many free starts came between them. Keep every tie. The route between
+    neighbors must exist, but the timing of that route is for the schedule to check.
+    """
+    starts = {i: world.terms[file.options[i].id].fixed_start for i in indexes}
+    pending: list[tuple[tuple[int, ...], tuple[int, ...]]] = [((), tuple(indexes))]
+    while pending:
+        prefix, left = pending.pop()
+        if not left:
+            yield prefix
+            continue
+        earliest = min((t for i in left if (t := starts[i]) is not None), default=None)
+        # Last in, first out: try each extension in the same order as permutations.
+        for position in reversed(range(len(left))):
+            i = left[position]
+            if starts[i] is not None and starts[i] != earliest:
+                continue
+            if prefix:
+                here = file.options[prefix[-1]].destination
+                there = file.options[i].origin
+                if here != there and not known.between(here, there):
+                    continue
+            pending.append(((*prefix, i), left[:position] + left[position + 1 :]))
 
 
 type Route = tuple[Leg, ...]
