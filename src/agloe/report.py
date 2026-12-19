@@ -3438,8 +3438,8 @@ def _feasible(
         lines = [f"FEASIBLE: this trip works{checked}."]
     if verify := _verify(file, report):
         lines[0] += f" Verify the estimates or assumptions behind {_listed(verify)}."
-    total, marks = _marks(file, clock, report)
-    lines.extend(f"! {warning}" for warning in total)
+    marks = _marks(file, clock, report)
+    lines.extend(f"! {warning}" for warning in marks.total)
     carried = _carried_in(report)
     zones = step_zones(file, report.itinerary)
     day, zone = None, None
@@ -3452,7 +3452,7 @@ def _feasible(
         # An OPTION can happen with nobody in it: then the line names nobody.
         who = f", {_people(file, step.persons)}" if step.persons else ""
         lines.append(f"  {clock.on(starts).steps(step.start, step.end, day, ends)}: {what}{who}")
-        lines += [f"    ! {mark}" for mark in marks.get(number, [])]
+        lines += [f"    ! {mark}" for mark in marks.steps.get(number, [])]
         for thing, person in step.handed:
             taker = _people(file, (person,))
             lines.append(f"    {taker} takes {_names(file.objects)[thing]} here.")
@@ -3487,11 +3487,11 @@ def _feasible(
         ]
     relied_on = [fact for fact in file.facts if fact.id in report.relies_on]
     if not report.robust:
-        if total or _can_end_early(file, report):
+        if marks.total or marks.early:
             warning = "WARNING: no plan is sure to hold throughout the stated duration ranges."
-            if total:
-                warning += " A minimum time can be missed across several steps."
-            if marks:
+            if marks.total:
+                warning += " A minimum time applies to the total across qualifying steps."
+            if marks.steps:
                 meaning = "a risk or a right still to buy" if to_buy else "a timing risk"
                 warning += f' A "!" under a step marks {meaning}.'
         else:
@@ -3837,23 +3837,15 @@ def _step_name(file: File, step: Step) -> str:
     return what
 
 
-def _can_end_early(file: File, report: Report) -> bool:
-    """Whether a warning could concern the earliest permitted end of an OPTION."""
-    warned = {found.want for found in report.at_worst}
-    return any(
-        want.id in warned and want.time_of_day is not None and want.time_of_day.has_an_end_from()
-        for want in file.wants
-    )
-
-
 def first_timing_risk(file: File, report: Report, which: str = "") -> list[str]:
     """Risks to the total time and the first marked step. Rights are a separate concern."""
     if not report.at_worst:
         return []
     lines = _lines(report.itinerary)
-    total, marks = _timing_marks(file, report, lines)
+    timing = _timing_marks(file, report, lines)
+    marks = timing.steps
     label = f" ({which})" if which else ""
-    result = [f"  Time at risk{label} — {warning}" for warning in total]
+    result = [f"  Time at risk{label} — {warning}" for warning in timing.total]
     if not marks:
         return result
     number = min(marks)
@@ -3862,7 +3854,7 @@ def first_timing_risk(file: File, report: Report, which: str = "") -> list[str]:
     clock = replace(clock_for(file, report).on(zone), labels=True)
     when = clock.moment(step.start)
     context = f"{which}, " if which else ""
-    risk = "duration range" if _can_end_early(file, report) else "longest durations"
+    risk = "duration range" if number in timing.early else "longest durations"
     lead = f"  First step at risk ({context}{risk})"
     result.append(f"{lead} — {_step_name(file, step)} at {when}")
     if step.option is not None and any(
@@ -3880,11 +3872,21 @@ def first_timing_risk(file: File, report: Report, which: str = "") -> list[str]:
     return result
 
 
-def _marks(file: File, clock: Clock, report: Report) -> tuple[list[str], dict[int, list[str]]]:
+@dataclass(frozen=True)
+class _Warnings:
+    """Total time, marks by line of the plan and which lines have an earliest end at risk."""
+
+    total: list[str]
+    steps: dict[int, list[str]]
+    early: set[int]
+
+
+def _marks(file: File, clock: Clock, report: Report) -> _Warnings:
     """Plan warnings, then marks at each step with rights before timing."""
     lines = _lines(report.itinerary)
+    timing = _timing_marks(file, report, lines)
     if not report.rights:
-        return _timing_marks(file, report, lines)
+        return timing
     line_of_option: dict[str | None, int] = {
         step.option: number for number, (step, _) in enumerate(lines) if step.option is not None
     }
@@ -3960,15 +3962,12 @@ def _marks(file: File, clock: Clock, report: Report) -> tuple[list[str], dict[in
             f"{has} a right to this with {places} from {offer} bought for "
             f"{_name(file, bought)}{sharing}."
         )
-    total, timing = _timing_marks(file, report, lines)
-    for number, warnings in timing.items():
+    for number, warnings in timing.steps.items():
         marks.setdefault(number, []).extend(warnings)
-    return total, marks
+    return replace(timing, steps=marks)
 
 
-def _timing_marks(
-    file: File, report: Report, lines: list[tuple[Step, list[int]]]
-) -> tuple[list[str], dict[int, list[str]]]:
+def _timing_marks(file: File, report: Report, lines: list[tuple[Step, list[int]]]) -> _Warnings:
     """Warnings for the whole plan and warnings at each step.
 
     A line is known by its number, counting from zero. PERSONs who share a line and are in the
@@ -3981,8 +3980,9 @@ def _timing_marks(
     which two times the OBJECT would arrive, or up to which time it might.
     """
     if not report.at_worst:
-        return [], {}
+        return _Warnings([], {}, set())
     total: list[str] = []
+    early: set[int] = set()
     wants = {want.id: want for want in file.wants}
     line_of = {
         position: number for number, (_, positions) in enumerate(lines) for position in positions
@@ -4038,6 +4038,8 @@ def _timing_marks(
             mark = f"This would end {_span(late)} after the latest end of {which}."
         elif want is not None and (ends := wants[want].time_of_day) is not None:
             since, by = _end_times(ends)
+            if since:
+                early.add(number)
             outside = " or ".join(
                 bound for bound in (since and f"before {since}", by and f"after {by}") if bound
             )
@@ -4064,7 +4066,7 @@ def _timing_marks(
                 between = f"between {_span(sooner)} and {_span(late)}"
                 mark = f"{things[thing.id]} would arrive {between} after this starts."
             marks.setdefault(number, []).append(mark)
-    return total, marks
+    return _Warnings(total, marks, early)
 
 
 class _OwnWords(str):
