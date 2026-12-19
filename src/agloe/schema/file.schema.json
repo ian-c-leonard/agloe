@@ -1972,6 +1972,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "trip_starts_at", "by", "at"],
+      "dependentRequired": { "why": ["replaces"] },
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "trip_starts_at": { "description": "A time, or a length of time before or after the start or the end of an OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
@@ -1987,6 +1988,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "trip_ends_at", "by", "at"],
+      "dependentRequired": { "why": ["replaces"] },
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "trip_ends_at": { "description": "A time, or a length of time before or after the start or the end of an OPTION.", "oneOf": [{ "$ref": "#/$defs/time" }, { "$ref": "#/$defs/counted_time" }] },
@@ -2002,6 +2004,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "budget", "spend_at_most", "by", "at"],
+      "dependentRequired": { "why": ["replaces"] },
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "budget": { "$ref": "#/$defs/id" },
@@ -2018,6 +2021,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "person", "spend_at_most", "by", "at"],
+      "dependentRequired": { "why": ["replaces"] },
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "person": { "$ref": "#/$defs/id" },
@@ -2034,6 +2038,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "split", "by", "at"],
+      "dependentRequired": { "why": ["replaces"] },
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "split": {
@@ -2084,6 +2089,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "person", "ranking", "by", "at"],
+      "dependentRequired": { "why": ["replaces"] },
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "person": { "$ref": "#/$defs/id" },
@@ -2111,6 +2117,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "going_ahead_without", "by", "at"],
+      "dependentRequired": { "why": ["replaces"] },
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "going_ahead_without": { "$ref": "#/$defs/id" },
@@ -2132,6 +2139,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "person", "chose", "over", "by", "at"],
+      "dependentRequired": { "why": ["replaces"] },
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "person": { "$ref": "#/$defs/id" },
@@ -2210,6 +2218,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "lock", "persons", "by", "at"],
+      "dependentRequired": { "why": ["replaces"] },
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "lock": {

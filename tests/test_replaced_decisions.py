@@ -6,9 +6,10 @@ import json
 from typing import Any, cast
 
 import pytest
+from jsonschema import ValidationError, validate
 
 from agloe import report
-from agloe.file import FileError, Lock, load
+from agloe.file import FileError, Lock, load, the_schema
 from tests.stories import EXAMPLES
 from tests.test_times_of_day import checked
 from tests.test_view_lines import asked_about, lines_of
@@ -97,6 +98,19 @@ def test_a_decision_replaces_only_earlier_decisions_of_its_own_kind() -> None:
     document = with_cap()
     document["decisions"][0]["why"] = ALONE
     assert "only a DECISION that undoes or replaces another states why" in refused(document)
+
+
+def test_the_published_schema_reserves_why_for_changes() -> None:
+    schema = json.loads(the_schema())
+    trip = with_cap()
+    validate(trip, schema)
+    trip["decisions"][0]["why"] = "We want to go together."
+    with pytest.raises(ValidationError):
+        validate(trip, schema)
+    assert "only a DECISION that undoes or replaces another states why" in refused(trip)
+    validate(with_cap(alex_alone()), schema)
+    undo = {"id": "undo", "undoes": "lock-skydeck", "why": ALONE, "by": "alex", "at": LATER}
+    validate(with_cap(undo), schema)
 
 
 def test_two_decisions_that_replace_each_other_are_refused() -> None:
