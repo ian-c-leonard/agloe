@@ -205,6 +205,9 @@ def test_a_right_to_buy_is_not_itself_a_timing_risk(tmp_path: Path) -> None:
     top, detail = preview.split("Records to append")
     purchase = "Sam still has to buy a right to this, from door"
     warning = "Sam would still be busy for 15 min"
-    assert purchase not in top and detail.count(purchase) == 2
+    timing, sales = top.split("Purchases in the plans shown for VARIANT roof")
+    assert purchase not in timing and warning not in sales
+    assert sales.count(purchase) == 1 and "Before and after" in sales
+    assert detail.count(purchase) == 2
     assert top.count("First step at risk") == 1 and "VARIANT roof after" in top
     assert top.count(warning) == 1 and detail.rindex(purchase) < detail.index(warning)
