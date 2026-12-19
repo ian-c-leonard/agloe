@@ -646,7 +646,8 @@ def has_to_end_at(file: File, person: str) -> list[Want]:
 
 
 def best_case(file: File) -> World:
-    """Every unknown FACT turned out as well as it can.
+    """The starting point for the best cases. An unknown pair does not count here.
+    Where its time can help a minimum, ``best_case_left`` also considers that it counts.
 
     Without OBJECTs that is one possible world. An OBJECT makes it more. Where no FACT says
     where it starts, the world leaves the start to pick, and each pick is a possible world.
@@ -768,12 +769,11 @@ class Remaining:
 def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
     """The best case of what is left of a FILE, and the pairs that it leaves open.
 
-    An OPTION with no FACT about a WANT does not SATISFY it there. That is as good as it gets:
-    another OPTION meets every must on a WANT whose set is not COMPLETE, and a COMPLETE set
-    leaves nothing unknown.
+    An OPTION with no FACT about a WANT can usually leave it to an unlisted OPTION. Where
+    time can run short, the listed OPTION may have to count too. Consider those pairs along
+    with pairs reopened by taking away a FACT from a COMPLETE set.
 
-    An OPTION and a WANT that are reopened are different: nobody knows, and no other OPTION can
-    stand in. Where the WANT is a must for some PERSON and a must-not for nobody, nobody holds
+    Where the WANT is a must for some PERSON and a must-not for nobody, nobody holds
     a limit on it that can be passed, no WANT about the time of day that is a must names it,
     and no WANT to spend less with a most names it, the best case is that the OPTION
     SATISFIES it. Where it is only a must-not, or only counted by a limit, by such a WANT or
@@ -788,6 +788,36 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
     file = remaining.file
     best = best_case(file)
     unsaid = remaining.reopened()
+    timed: set[str] = set()
+    for want in file.wants:
+        limit = want.at_least
+        if not want.musts or limit is None or file.complete_for(limit.of) is not None:
+            continue
+        left = time_left_in_trip(file, limit)
+        if left is None or left < 0:
+            continue
+        # If even taking part in every other OPTION would leave enough time, no
+        # unknown pair has to count to free up time for an unlisted OPTION.
+        busy = sum(
+            terms.shortest
+            for option, terms in best.terms.items()
+            if (option, limit.of) not in best.satisfies
+        )
+        if busy > left or (
+            limit.stretch is None
+            and limit.seconds is not None
+            and any(one_visit(file, limit.of, person) for person in want.musts)
+            and not _has_gap(file, limit.seconds, best.terms.values())
+        ):
+            timed.add(limit.of)
+    if timed:
+        unsaid.extend(
+            (option.id, want.id)
+            for option in file.options
+            if best.terms[option.id].shortest
+            for want in file.wants
+            if want.id in timed and file.says(option.id, want.id) is None
+        )
     reopened = [pair for pair in unsaid if file.needed_by(pair[1])]
 
     def can_be_passed(want: str) -> bool:
@@ -816,6 +846,8 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
         for want in file.wants
         if want.must_nots
         or can_be_passed(want.id)
+        # Counting it may use up the last visit allowed, leaving no room for another.
+        or (want.id in timed and file.limits_on(want.id))
         or file.together_on(want.id)
         or want.id in spent_on
     }
@@ -834,7 +866,7 @@ def best_case_left(remaining: Remaining) -> tuple[World, list[tuple[str, str]]]:
 
 
 def best_cases(remaining: Remaining) -> Iterator[World]:
-    """Each best case of what is left of a FILE, one at a time. A FILE as it is read has one.
+    """Each best case of what is left of a FILE, one at a time.
 
     There is one for each way the open pairs of ``best_case_left`` could turn out.
     """
@@ -968,7 +1000,7 @@ def no_better_than(file: File, found: Iterable[Unknown]) -> World:
             if file.does_with(option.id, thing) is None:
                 does[option.id, thing] = "any"
     return replace(
-        best,
+        _stretched(file, best, unknown),
         satisfies=best.satisfies | unknown,
         another_option=conditions,
         does=does,
@@ -1464,7 +1496,9 @@ def _world(
     # OPTIONs. Elsewhere a longer OPTION only ends later, and the shortest value is the best one.
     reaching = _asks_for_length(file)
     for option, stretch in stretchable.items():
-        if any((option, of) in might_satisfy for of in reaching):
+        # In an upper bound the same OPTION can count toward a minimum while
+        # counting toward no maximum. Let it take as long as the minimum needs.
+        if any((option, of) in might_satisfy or (option, of) in satisfies for of in reaching):
             terms[option] = replace(terms[option], stretch=stretch)
     for option, soonest in shortest_of.items():
         if any((option, of) in might_satisfy for of in reaching):
@@ -4301,15 +4335,43 @@ def _musts(
     return out
 
 
-def fits_in_trip(file: File, limit: AtLeast) -> bool:
-    """Even an unlisted activity has to fit in the PERSON's elapsed time."""
-    if not limit.seconds:
-        return True
+def time_left_in_trip(file: File, limit: AtLeast) -> int | None:
+    """Seconds left for other OPTIONs after this minimum, where both times are known."""
+    if limit.seconds is None:
+        return None
     start, end = file.trip_opens(), file.trip_closes()
     if start is None or end is None:
-        return True
+        return None
     times = 1 if limit.stretch is None else len(file.days_from_below(limit.stretch))
-    return limit.seconds * times <= end - start
+    return end - start - limit.seconds * times
+
+
+def one_visit(file: File, want: str, person: str) -> bool:
+    """Whether the PERSON may take part in only one such OPTION over the whole TRIP."""
+    return any(
+        limit.at_most is not None
+        and limit.at_most.times == 1
+        and not limit.at_most.each_day
+        and person in limit.musts
+        for limit in file.limits_on(want)
+    )
+
+
+def _has_gap(file: File, seconds: int, doing: Iterable[Terms]) -> bool:
+    """Whether the fixed starts leave one stretch of this length, even at minimum durations."""
+    first, end = file.trip_opens(), file.trip_closes()
+    if first is None or end is None:
+        return True
+    spans = sorted(
+        (terms.fixed_start, terms.shortest)
+        for terms in doing
+        if terms.fixed_start is not None and terms.shortest
+    )
+    for start, length in spans:
+        if first + seconds <= start:
+            return True
+        first = max(first, start + length)
+    return first + seconds <= end
 
 
 def at_least_met(
@@ -4333,8 +4395,18 @@ def at_least_met(
 
     A limit for each day asks that on each of its days: see ``_met_each_day``.
     """
-    if not fits_in_trip(file, at_least):
+    left = time_left_in_trip(file, at_least)
+    if left is not None and left < 0:
         return False
+    if left is not None and (at_least.of, person) in world.another_option:
+        # Even the most helpful unlisted OPTION cannot use time spent on something else.
+        busy = sum(
+            world.terms[option].shortest
+            for option, persons in taking_part.items()
+            if person in persons and (option, at_least.of) not in world.satisfies
+        )
+        if busy > left:
+            return False
     counted = [
         option
         for option, persons in taking_part.items()
@@ -4359,6 +4431,10 @@ def at_least_met(
             spent += end - starts[option]
     if spent >= at_least.seconds:
         return True
+    if one_visit(file, at_least.of, person):
+        doing = (world.terms[option] for option, who in taking_part.items() if person in who)
+        if not _has_gap(file, at_least.seconds, doing):
+            return False
     listed = sum(
         1
         for option, persons in taking_part.items()

@@ -100,6 +100,26 @@ def bed(name: str, day: int, hour: int, length: str = "PT8H") -> tuple[str, Any,
 THREE_NIGHTS = (bed("friday", 14, 22), bed("saturday", 15, 22), bed("sunday", 16, 22))
 
 
+@pytest.mark.parametrize(
+    "duration,answer", [("PT10H", Answer.UNDETERMINED), ("PT10H1S", Answer.INFEASIBLE)]
+)
+def test_two_nights_need_room_for_both_in_addition_to_a_day_out(
+    duration: str, answer: Answer
+) -> None:
+    """Fifty hours for two twelve-hour stays, a day out and a sixteen-hour journey."""
+    document = nights_document(
+        bed("outing", 14, 12, duration),
+        bed("ride", 15, 10, "PT16H"),
+        need="PT12H",
+        ends=16,
+        complete=False,
+    )
+    for fact in document["facts"]:
+        if "satisfies" in fact:
+            fact["satisfies"]["degree"] = 0
+    assert checked(load(document)).answer is answer
+
+
 # The format.
 
 

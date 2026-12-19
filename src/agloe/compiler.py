@@ -6018,9 +6018,8 @@ class _Search:
         solver chooses to keep it. Adds to ``meets`` the OPTIONs that count toward it.
 
         An OPTION counts where it SATISFIES that WANT in this world. An OPTION of an open pair
-        counts where the solver chooses that it SATISFIES the WANT. Where OPTIONs outside the
-        FILE make up what the PERSON lacks, as ``reference.found_elsewhere`` says, the limit
-        asks nothing of the plan. A limit for each day asks it on each day: see
+        counts where the solver chooses that it SATISFIES the WANT. Even where OPTIONs outside
+        the FILE can help, leave enough time for them. A limit for each day asks it on each day: see
         ``_keep_to_a_limit_from_below_each_day``.
         """
         model, file, world = self.model, self.file, self.world
@@ -6042,9 +6041,26 @@ class _Search:
                 kept = self._kept_when(want, person.id)
                 if kept is None:
                     continue
-                if not reference.fits_in_trip(file, at_least):
+                left = reference.time_left_in_trip(file, at_least)
+                if left is not None and left < 0:
                     _when(model.add_bool_or([]), *kept)
                     continue
+                if left is not None and (at_least.of, person.id) in world.another_option:
+                    busy: list[cp_model.LinearExprT] = []
+                    for index, option in enumerate(file.options):
+                        pair = (option.id, at_least.of)
+                        length = self.terms[index].shortest
+                        if not length or pair in world.satisfies:
+                            continue
+                        takes_it = self.takes[number][index]
+                        if pair in self.does:
+                            # It takes time away only if this PERSON takes part and the
+                            # solver chooses that the OPTION does not count toward the limit.
+                            counts = self._both(takes_it, [self.does[pair]])
+                            busy.append(length * (takes_it - counts))
+                        else:
+                            busy.append(length * takes_it)
+                    _when(model.add(sum(busy) <= left), *kept)
                 if at_least.stretch is not None:
                     self._keep_to_a_limit_from_below_each_day(want, number, would, open_here, kept)
                     meets[number].update([*would, *(index for index, _ in open_here)])
@@ -6237,6 +6253,23 @@ class _Search:
         elsewhere = model.new_bool_var(f"{person} finds time for {want.id} elsewhere")
         model.add_bool_and(room).only_enforce_if(elsewhere)  # pyright: ignore[reportUnknownMemberType]
         _when(enough, *kept, elsewhere.negated())
+        start, end = file.trip_opens(), file.trip_closes()
+        if start is None or end is None or not reference.one_visit(file, at_least.of, person):
+            return
+        # With only one visit, an unlisted OPTION has to supply all the time in
+        # one piece. Its place on this clock is a test, never an ITINERARY step.
+        duration = at_least.seconds
+        name = f"{person} has a gap for {want.id}"
+        when = model.new_int_var(start, end - duration, name)
+        spans = [model.new_optional_fixed_size_interval_var(when, duration, elsewhere, name)]
+        for index, terms in enumerate(self.terms):
+            if terms.fixed_start is not None and terms.shortest:
+                spans.append(
+                    model.new_optional_fixed_size_interval_var(
+                        terms.fixed_start, terms.shortest, takes[index], f"{name} around {index}"
+                    )
+                )
+        model.add_no_overlap(spans)
 
     def _keep_to_the_limits(self) -> None:
         """Every limit is kept: nobody for whom it is a must takes part in more OPTIONs that
