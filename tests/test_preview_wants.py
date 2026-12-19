@@ -53,8 +53,13 @@ def test_no_question_once_the_menu_alone_settles_it() -> None:
 
 def test_alternative_menus_are_not_one_list_of_requirements(tmp_path: Path) -> None:
     menus = MENU.with_name("depends-on-two-menus.json")
-    change = tmp_path / "extra.json"
-    change.write_text(json.dumps({"places": [{"id": "pier", "name": "Pier"}]}))
+    change = tmp_path / "doors.json"
+    doors = next(f for f in json.loads(MENU.read_bytes())["facts"] if f["id"] == "show-doors")
+    change.write_text(json.dumps({"facts": [doors]}))
     top, rest = review(menus, change, None, False).split("Records to append")
-    assert "Dinner at the tavern — with" not in top
+    assert "Check together" not in top
+    after = json.loads(review(menus, change, None, True))["after"]
+    cases = after["missing_in_lists"]
+    assert cases["all_of"] == []
+    assert [len(entries) for entries in cases["one_from_each"]] == [2, 2]
     assert "Dinner at the tavern SATISFIES deep-dish pizza" in rest
