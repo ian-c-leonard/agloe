@@ -40,3 +40,14 @@ def test_a_cheaper_quote_leaves_the_paid_room_and_adds_an_earlier_deadline() -> 
     assert price - Decimal(after["caps"][0]["left"]) == 50
     # Only if the hotel returns everything except its fee.
     assert price + Decimal(cost["amount"]) == 110
+
+    # Even if the travelers can carry both charges and secure the quoted price,
+    # a late cancellation can put the final cost above their original limit.
+    raised = json.loads(review(room / "trip.json", room / "limit.json", None, True))
+    ceiling = Decimal(raised["after"]["caps"][0]["limit"])
+    original = Decimal(raised["before"]["caps"][0]["limit"])
+    later = Decimal(rise["from_then"][0]["amount"])
+    assert price + later == ceiling == original + 50
+    story = (room / "README.md").read_text()
+    for when, fee in [("Before 6 pm", Decimal(cost["amount"])), ("At 6 pm", later)]:
+        assert f"| {when} | ${price:.0f} | ${fee:.0f} | ${price + fee:.0f} |" in story

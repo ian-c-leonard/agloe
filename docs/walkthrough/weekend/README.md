@@ -37,7 +37,7 @@ agloe preview "$work/trip.json" "$story/price.json"
 
 ## Read the results
 
-With the arrival rules unknown, the answer is UNDETERMINED. Once Alex supplies them, the trip is FEASIBLE. The walk back from the pier can end at 12:05. Only Jo and Lee risk missing lunch, by five minutes. At 12:05 everyone can make it even at the longest walking times. The COMPILER still cannot judge step-free access. Confirm that with the travelers and providers.
+With the arrival rules unknown, the answer is UNDETERMINED. Once Alex supplies them, the trip is FEASIBLE. The walk back from the pier can end at 12:05. Only Jo and Lee risk missing lunch, by five minutes. At 12:05 everyone can make it even at the longest walking times. The preview lists Sam’s requirement for step-free access above the proposed records. A later lunch solves the timing problem. It leaves the question of steps on the way back. Confirm the route with Sam and the providers.
 
 Two rooms cost $440. With $160 paid, that uses the entire budget. At $230 per room the group is $20 short for this offer. The rail tickets are still paid. Ask about a cheaper arrangement before changing the budget or dropping a traveler.
 
