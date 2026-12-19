@@ -7,7 +7,7 @@ import pytest
 
 from agloe import answers, compiler
 from agloe.changes import review
-from agloe.file import read
+from agloe.file import asking, load, read
 from tests.test_changes import FLIGHT, STORY
 
 HOUR = STORY / "hour"
@@ -103,3 +103,36 @@ def test_a_moving_time_can_hold_again_but_a_time_still_unknown_cannot(
         assert "back_in_force" not in preview["impact"]
         assert "Back in force" not in words
         assert preview["after"]["untimed"][0]["fact"] == "shuttle-time"
+
+
+def test_a_proposed_time_can_lose_to_the_estimate_already_in_the_file() -> None:
+    before = ESTIMATE.read_bytes()
+    train = json.dumps(
+        {
+            "id": "train",
+            "name": "Both on the train",
+            "pins": [{"id": "ride", "lock": "blue-line", "persons": ["alex", "sam"]}],
+        }
+    )
+    weaker, rehearsal = HOUR / "slower.json", HOUR / "try-slower.json"
+    heading = "Proposed FACTs the checker set aside"
+    original = json.loads(review(ESTIMATE, weaker, None, True, [train]))
+    assert set(original["impact"]["superseded"]) == {"train-time", "slower-train"}
+    assert set(original["after"]["variants"][0]["report"]["verify"]) == {
+        "depart-at-three",
+        "train-length",
+    }
+    words = review(ESTIMATE, weaker, None, False, [train]).split("Records to append")[0]
+    assert words.count(heading) == 1
+    assert "FACT slower-train — Blue Line to O'Hare takes 1 h 16 min (assumed)" in words
+    altered = json.loads(review(ESTIMATE, rehearsal, None, True, [train]))
+    assert set(altered["impact"]["superseded"]) == {"train-time", "train-length"}
+    assert altered["after"]["answer"] == "UNDETERMINED"
+    assert altered["after"]["variants"][0]["report"]["answer"] == "INFEASIBLE"
+    assert heading not in review(ESTIMATE, rehearsal, None, False, [train])
+    for change in (weaker, rehearsal):
+        trip = json.loads(before)
+        trip["facts"].extend(json.loads(change.read_bytes())["facts"])
+        file = asking(load(trip), [train])
+        assert answers.check(file) == compiler.check(file)
+    assert ESTIMATE.read_bytes() == before

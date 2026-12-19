@@ -176,6 +176,7 @@ def review(
     else:
         status = "Preview only. Nothing written." if expect is None else "Applied."
         unchecked = [w.id for w in after.in_words if w.musts or w.must_nots]
+        unused = [fact for fact in displaced if fact not in before.ids]
         lines = [
             f"{old.answer.value} → {new.answer.value}. {status}",
             "",
@@ -194,6 +195,9 @@ def review(
             ),
             *_review_changes("Set aside by this change", before, aside, after),
             *_review_changes("Back in force", after, back),
+            *_review_changes(
+                "Proposed FACTs the checker set aside", after, {"facts": unused} if unused else {}
+            ),
             "Records to append" if expect is None else "Records added",
             json.dumps(proposal, ensure_ascii=False, indent=2),
             "",
