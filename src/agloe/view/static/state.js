@@ -93,13 +93,19 @@ function saidOf(state, checking) {
   if (state.unreadable !== null) return { mark: "unreadable", line: "The FILE cannot be read, so it has no report.", why: `${state.unreadable}.` };
   if (state.unwritable) {
     const line = state.answer ? `${state.answer}. The report cannot be written.` : "The report cannot be written.";
-    return { mark: state.answer ? state.answer.toLowerCase() : "stopped", line, why: "It holds a time outside the years 0001 to 9999." };
+    return { mark: "stopped", line, why: "It holds a time outside the years 0001 to 9999." };
   }
   if (state.stopped) {
     const line = state.answer ? `${state.answer}. The check stopped before its report came.` : "The check stopped before it gave an answer.";
     return { mark: "stopped", line, why: "It runs again when the FILE changes." };
   }
-  if (checking && state.answer) return { mark: state.answer.toLowerCase(), line: `${state.answer}. The report is on its way.`, why: `The answer came after ${seconds(state.answered)}.` };
+  if (checking && state.answer) {
+    // A FEASIBLE report can still have warnings, even for a trip that works for sure.
+    const pending = state.answer === "FEASIBLE";
+    const mark = pending ? "checking" : state.answer.toLowerCase();
+    const wait = pending ? " Wait for the report before acting." : "";
+    return { mark, line: `${state.answer}. The report is on its way.`, why: `The answer came after ${seconds(state.answered)}.${wait}` };
+  }
   // The page says what it knows: the check may have ended, and its answer be on its way here.
   if (checking) return { mark: "checking", line: "Waiting for the COMPILER's answer on this FILE.", why: "" };
   if (state.report) {

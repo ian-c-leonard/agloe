@@ -341,6 +341,8 @@ def test_the_page_draws_the_file_before_the_report_comes(chromium: Browser, tmp_
     with opened(chromium, path, python=held, once=answered, views=views) as page:
         # The answer is on the page, and the report is not.
         assert (page.text_content("#line") or "").endswith("The report is on its way.")
+        assert page.locator("#answer.checking").is_visible()
+        assert "Wait for the report before acting." in (page.text_content("#note") or "")
         assert page.locator("#report-part").is_hidden()
         # The page draws the FILE all the same.
         page.locator("#persons .item").first.wait_for()
@@ -402,6 +404,8 @@ def test_the_page_draws_the_file_before_the_report_comes(chromium: Browser, tmp_
         # The report comes: the page draws the plan, and ties the report to it.
         go.write_text("")
         page.locator("#report .row").first.wait_for()
+        assert page.locator("#answer.feasible").is_visible()
+        assert "Wait for the report" not in (page.text_content("#note") or "")
         page.wait_for_function("() => document.querySelectorAll('#calendar .mark').length > 1")
         assert (page.text_content("#calendar-says") or "").startswith(
             "The ITINERARY of the report."
