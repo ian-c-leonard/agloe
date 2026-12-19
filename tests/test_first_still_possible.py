@@ -18,6 +18,7 @@ from tests.stories import (
     FOUND,
     cutoff,
     lasts,
+    lock,
     needs_no_right,
     needs_right,
     offer,
@@ -93,6 +94,58 @@ def test_nothing_still_possible_leaves_no_plan() -> None:
     assert {"early-sold-out", "late-sold-out", "sunday-sold-out", "lock-dinner"} <= set(
         found.conflict
     )
+
+
+def test_the_last_list_can_drop_out_of_a_conflict_in_a_variant() -> None:
+    pin = {"id": "seven", "lock": "steak-early", "persons": ["alex", "sam"]}
+    question = json.dumps({"id": "try", "name": "Dinner at seven", "pins": [pin]})
+    file = asking(load(document("all-are-gone")), [question])
+    found = checked(file)
+    assert "lock-dinner" in found.conflict
+    (variant,) = found.variants
+    pinned = file.supposing(file.variants[0])
+    assert variant.report.answer is Answer.INFEASIBLE
+    assert variant.report.conflict == checked(pinned.without("lock-dinner")).conflict
+    assert set(variant.report.conflict) == {"early-needs-a-table", "early-sold-out", "seven"}
+    for record in variant.report.conflict:
+        assert (
+            checked(pinned.without("lock-dinner").without(record)).answer is not Answer.INFEASIBLE
+        )
+
+
+def test_asking_about_a_skipped_table_shows_the_estimate_that_ruled_it_out() -> None:
+    doc = document("all-three-free")
+    doc["options"].append(stays("show", "river-north"))
+    doc["facts"] += [
+        starts_at("show", 20),
+        lasts("show", "PT1H"),
+        cutoff("show", "PT0S"),
+        needs_no_right("show"),
+    ]
+    doc["decisions"].append(lock("show", "alex", "sam"))
+    early = next(f for f in doc["facts"] if f["id"] == "early-length")
+    early["source"] = {"text": "Usual time for dinner", "evidence": "estimated"}
+    pin = {"id": "seven", "lock": "steak-early", "persons": ["alex", "sam"]}
+    question = json.dumps({"id": "try", "name": "Before the show", "pins": [pin]})
+    file = asking(load(doc), [question])
+    result = checked(file)
+    assert result.firsts == (("lock-dinner", "steak-late"),)
+    assert "early-length" not in result.relies_on
+    (earlier,) = result.variants
+    assert earlier.report.answer is Answer.INFEASIBLE
+    assert "early-length" in earlier.report.conflict
+    assert "lock-dinner" not in earlier.report.conflict
+    assert "Verify early-length (estimated" in text(file, result)
+    assert report.as_json(file.supposing(file.variants[0]), earlier.report)["verify"] == [
+        "early-length"
+    ]
+
+    early.update(duration="PT1H", source={"text": "One-hour menu", "evidence": "confirmed"})
+    changed = asking(load(doc), [question])
+    now = checked(changed)
+    assert now.firsts == (("lock-dinner", "steak-early"),)
+    assert now.variants[0].report.answer is Answer.FEASIBLE
+    assert "Verify early-length" not in text(changed, now)
 
 
 def test_a_report_that_might_work_says_which_option_it_is_about() -> None:
