@@ -6749,6 +6749,33 @@ def itineraries(file: File, world: World, known: Routes | None = None) -> list[I
     return _that_work(file, world, known, "all")
 
 
+def _locked_times_clash(file: File, world: World) -> bool:
+    """Whether even the shortest fixed visits cannot fit, before choosing the party.
+
+    For each PERSON, count an OPTION once however many LOCKs name it. Sort by start and
+    then end, so a moment at the start of a longer visit can come first. Where even the
+    earliest end runs into the next visit, no order can work. Leave moving times to the
+    search.
+    """
+    opens, closes = file.trip_opens(), file.trip_closes()
+    visits: dict[str, dict[str, tuple[int, int]]] = {}
+    for lock in file.locks:
+        term = world.terms[lock.option]
+        start = term.fixed_start
+        if start is None:
+            continue
+        end = start + term.shortest
+        if (opens is not None and start < opens) or (closes is not None and end > closes):
+            return True
+        for person in lock.persons:
+            visits.setdefault(person, {})[lock.option] = (start, end)
+    return any(
+        end > start
+        for theirs in visits.values()
+        for (_, end), (start, _) in pairwise(sorted(theirs.values()))
+    )
+
+
 def _that_work(
     file: File,
     world: World,
@@ -6781,19 +6808,8 @@ def _that_work(
     """
     best: list[tuple[_Shown, Itinerary]] = []
     fewest: int | None = None
-    # A LOCK can force a step outside the TRIP even with the shortest possible duration.
-    # Use only fixed bounds. A time that moves with the plan belongs to the search.
-    opens, closes = file.trip_opens(), file.trip_closes()
-    if opens is not None or closes is not None:
-        for lock in file.locks:
-            term = world.terms[lock.option]
-            start = term.fixed_start
-            if start is None:
-                continue
-            if opens is not None and start < opens:
-                return []
-            if closes is not None and start + term.shortest > closes:
-                return []
+    if _locked_times_clash(file, world):
+        return []
     known = known or Routes(file, world)
     fixed_starts = {
         option: terms.fixed_start

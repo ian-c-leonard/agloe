@@ -169,6 +169,36 @@ def test_a_fixed_visit_outside_the_trip_rules_out_every_party(
         assert first_shown(file, worst_case(file)) is None
 
 
+def a_meeting(duration: str, person: str = "alex", hour: int = 11) -> File:
+    """A tour at ten and a moment at the same desk, listed after the tour."""
+    options = [stays("tour", "museum"), stays("meet", "museum")]
+    facts = [
+        starts_at("tour", 10),
+        lasts("tour", duration),
+        starts_at("meet", hour),
+        lasts("meet", "PT0S"),
+    ]
+    locks = [lock("tour", "alex"), lock("meet", person)]
+    return trip(["alex", "sam"], ["museum"], options, facts, locks)
+
+
+def test_one_second_of_overlap_rules_out_every_party(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unexpected(*args: object) -> None:
+        pytest.fail("No choice of companions can get Alex there in time")
+
+    monkeypatch.setattr(reference, "_who_takes_part", unexpected)
+    file = a_meeting("PT1H1S")
+    assert not reference.any_works(file, best_case(file))
+    assert first_shown(file, worst_case(file)) is None
+
+
+def test_a_moment_fits_at_either_end_of_a_visit() -> None:
+    assert checked(a_meeting("PT1H", hour=10)).answer is Answer.FEASIBLE
+    assert checked(a_meeting("PT1H")).answer is Answer.FEASIBLE
+    assert checked(a_meeting("PT1H1S")).answer is Answer.INFEASIBLE
+    assert checked(a_meeting("PT1H1S", "sam")).answer is Answer.FEASIBLE
+
+
 def test_the_earliest_end_can_equal_the_end_of_the_trip() -> None:
     file = a_visit(trip_starts(10), trip_ends(11), length=lasts_between("visit", "PT1H", "PT2H"))
     assert checked(file).answer is Answer.FEASIBLE
