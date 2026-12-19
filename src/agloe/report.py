@@ -3833,23 +3833,25 @@ def checks_in_preview(file: File, report: Report, which: str = "") -> list[str]:
     if report.answer is not Answer.UNDETERMINED:
         return first_timing_risk(file, report, which)
     # Never turn alternatives into one checklist or detach a case from its deadline.
-    if report.before or len(report.missing) != 1:
+    if len(report.missing) != 1 or any(end is not None for end in report.before):
         return []
     (case,) = report.missing
     label = f"{which} — " if which else ""
     bet = " See the BETs in the full report." if any(item.bets for item in case) else ""
-    if len(case) == 1 and case[0].at_most is not None:
+    if not report.before and len(case) == 1 and case[0].at_most is not None:
         return [f"  {label}Check whether {_case(file, case)}.{bet}"]
 
     # Keep each WANT with the OPTION that would have to deliver it or avoid it.
     if not case or any(item.unknown.what not in ("satisfies", "does not satisfy") for item in case):
         return []
     check = "Check together" if len(case) > 1 else "Check"
+    options = _names((*file.options, *file.ways), "—")
+    wants = _names(file.wants, "—")
     lines = [f"  {label}{check}{bet}"]
     for item in case:
         fact = item.unknown
         how = "with" if fact.what == "satisfies" else "without"
-        lines.append(f"    {_name(file, fact.option)} — {how} {_want(file, fact.want)}")
+        lines.append(f"    {options[fact.option or '']} — {how} {wants[fact.want or '']}")
     return lines
 
 

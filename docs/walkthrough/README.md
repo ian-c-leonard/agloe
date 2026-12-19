@@ -38,7 +38,7 @@ uv run agloe preview "$work/trip.json" "$d/pizza.json"
 
 Use the digest from the first preview for DIGEST. Both sides of the second preview say UNDETERMINED. The tavern serves deep-dish pizza. Will Alex have to eat at the counter? Given one chance to ask, check both together. “Can I order deep-dish at seven on Friday and sit somewhere other than the counter?”
 
-When the only open questions concern which WANTs the OPTIONs SATISFY, the preview shows all the conditions that would work together. If there are alternative ways to settle the question or the answer depends on when someone decides, read the cases in the full report.
+When the report gives one case with no time limit and every condition concerns which WANTs the OPTIONs SATISFY, the preview shows those checks together. This gives one way the plan could work. More evidence could turn up others. Read alternatives and any deadlines in the full report.
 
 A proposal is a JSON object with one or more nonempty lists of new records. Each list has the name it has in the FILE. A proposal may introduce a PLACE, an OPTION there and its FACTs together. Every id, time and attribution follows the FILE format. A change to either input, even to whitespace, needs a fresh preview.
 

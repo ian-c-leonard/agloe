@@ -63,3 +63,41 @@ def test_alternative_menus_are_not_one_list_of_requirements(tmp_path: Path) -> N
     assert cases["all_of"] == []
     assert [len(entries) for entries in cases["one_from_each"]] == [2, 2]
     assert "Dinner at the tavern SATISFIES deep-dish pizza" in rest
+
+
+def test_a_name_cannot_change_with_into_without(tmp_path: Path) -> None:
+    dinner = json.loads(MENU.read_bytes())
+    extra = json.loads(TABLE.read_bytes())
+    for kind, values in extra.items():
+        dinner[kind].extend(values)
+    dinner["facts"][-1]["option"] = "dinner-tavern"
+    dinner["options"][1]["name"] = "Dinner"
+    dinner["options"][2]["name"] = "Dinner — with deep-dish pizza"
+    dinner["wants"][0]["name"] = "deep-dish pizza — without a table"
+    dinner["wants"][1]["name"] = "a table"
+    path = tmp_path / "trip.json"
+    path.write_text(json.dumps(dinner))
+    top = review(path, PIZZA, None, False).split("Records to append")[0]
+    assert 'Dinner — with "deep-dish pizza — without a table"' in top
+    assert '"Dinner — with deep-dish pizza" — without a table' in top
+
+
+@pytest.mark.parametrize("booked", [True, False])
+def test_only_a_deadline_that_matters_keeps_the_question_with_its_case(
+    tmp_path: Path, booked: bool
+) -> None:
+    dinner = json.loads(MENU.read_bytes())
+    ticket = json.loads((EXAMPLES / "a-ticket" / "expired-and-sold-out.json").read_bytes())
+    dinner["budgets"] = [dict(ticket["budgets"][0], persons=["alex"])]
+    if not booked:
+        dinner["facts"] = [f for f in dinner["facts"] if "booking" not in f]
+    offer = next(f for f in ticket["facts"] if f["id"] == "skydeck-tickets")
+    last = next(f for f in ticket["facts"] if f["id"] == "skydeck-is-sold-out-otherwise")
+    offer["offer"]["options"] = ["blues-show"]
+    last["complete"]["rights_to"] = "blues-show"
+    dinner["facts"].extend([offer, last])
+    path = tmp_path / "trip.json"
+    path.write_text(json.dumps(dinner))
+    top, rest = review(path, PIZZA, None, False).split("Records to append")
+    assert ("Dinner at the tavern — with deep-dish pizza" in top) == booked
+    assert "Dinner at the tavern SATISFIES deep-dish pizza" in rest
