@@ -348,20 +348,28 @@ def works(
 
     With ``only``, whether one with these PERSONs in these OPTIONs, and nobody else, works.
     """
+    # When the ranking tests whether somebody can stay out, a LOCK can
+    # answer before we schedule anything.
+    if only is not None and (locks := file.locks):
+        parties = {o.id: group for o, group in zip(file.options, only, strict=True)}
+        if any(p not in parties[lock.option] for lock in locks for p in lock.persons):
+            return False
     world = _with_the_ways_that_can_start(file, world)
     if _ruled_out(file, world):
         return False
-    if asked is not None and only is None and asked.works_again(file, world):
+    if asked is not None and asked.works_again(file, world, only):
         return True
     refused: list[_Learned] = []
     while True:
         search = _Search(file, world, plain=True, learned=refused, only=only)
-        choice = _plan(search, asked)
+        # There can be many distinct choices of starts. Keep a few orders to
+        # try again, without storing a solver and model for each set of times.
+        choice = _plan(search, asked if only is None else None)
         if choice is None:
             return False
         loose = search.counts_less
         if _checked(file, world, choice, any_will_do=True, counts_less=loose) is not None:
-            if asked is not None and only is None:
+            if asked is not None:
                 asked.keep(file, world, choice)
             return True
         refused.append((choice[1], choice[5], search.turned_out, None, frozenset(), (), (), ()))
@@ -1302,6 +1310,16 @@ class _Ranking:
         # solver has it: the starts that its plans set, as ``optimizer.start_plans`` gives
         # them, none where it does not work. See ``_set_starts``.
         self.start_sets: dict[reference.Who, list[optimizer.Starts]] = {}
+        # An order can work at many starts. Try it again only where that
+        # does not itself search combinations of windows, days, lengths,
+        # sale times or hand-overs. The worst case has no unlisted WAYs.
+        simple = (
+            not file.objects
+            and not file.purchase_times
+            and all(len(t.windows) <= 1 and t.stretch is None for t in self.world.terms.values())
+            and not any(w.musts and (w.time_of_day or w.at_least or w.at_most) for w in file.wants)
+        )
+        self.at_other_times = _Asked() if simple else None
         # For each plan asked about, its SCOREs in the model and in fractions, and for each
         # plan that works, its worst shortfall to the millionth and a plan that beats it by
         # that much.
@@ -1731,7 +1749,8 @@ class _Ranking:
         """Whether these PERSONs in these OPTIONs work, with these WANTs as musts and these
         starts set."""
         file, world = optimizer.setting(optimizer.keeping(self.file, keeps), self.world, starts)
-        return works(file, world, only=who)
+        asked = self.at_other_times if starts and not keeps else None
+        return works(file, world, asked, only=who)
 
     def _model(
         self, left_out: Sequence[optimizer.Plan] = ()
@@ -2458,7 +2477,6 @@ class _Ranking:
         start of, for ``first_in_plan_order``.
         """
         model, takes, file = search.model, search.takes, self.file
-        positions = {option.id: index for index, option in enumerate(file.options)}
         # A choice whose plans count how long an OPTION takes, and whose plans are known, sets
         # the starts of those plans: see ``_set_lengths``.
         heres = self._set_lengths(search)
@@ -2476,10 +2494,6 @@ class _Ranking:
             chosen = [model.new_bool_var(f"sets starts {place}") for place in range(len(plans))]
             model.add(sum(chosen) == here)
             for choice, starts in zip(chosen, plans, strict=True):
-                for option, moment in starts:
-                    index = positions[option]
-                    _when(model.add(search.start[index] == moment - search.zero), choice)
-                    search.pins.setdefault(index, []).append((choice, moment))
                 search.starting.append((starts, choice))
                 search.setting_of[who, starts] = choice
         known = model.new_bool_var("the starts of this choice are known")
@@ -2511,13 +2525,12 @@ class _Ranking:
                 at = model.new_bool_var(f"{option.id} starts at {moment}, as named")
                 model.add_implication(at, unknown)
                 model.add_bool_or([at.negated(), *naming])
-                _when(model.add(search.start[index] == moment - search.zero), at)
-                search.pins.setdefault(index, []).append((at, moment))
                 search.named.append((index, moment, at))
                 named.append(at)
             loose = model.new_bool_var(f"{option.id} starts at a time not known yet")
             model.add(sum(named) + loose == unknown)
             search.unsettled.append(loose)
+        self._pin_starts(search)
         ties: dict[tuple[int, int], cp_model.LinearExprT] = {}
         at = 0
         for place, want in enumerate(file.wants):
@@ -2541,6 +2554,35 @@ class _Ranking:
                     tie = (kind, value)
                 search.tie_starts.append(tie)
                 at += 1
+
+    def _pin_starts(self, search: _Search) -> None:
+        """State each OPTION's start at a particular moment once in this model.
+
+        Different plans, including plans with different lengths, can set the same start. So
+        can a choice still being tried at a time somebody named. Share just the statement
+        about this moment and what it delivers. Keep each whole plan for the choice of which
+        starts go together. An unset start can happen to fall at that time too.
+        """
+        if not search.starting and not search.named:
+            return
+        positions = {option.id: index for index, option in enumerate(self.file.options)}
+        choices: dict[tuple[int, int], list[cp_model.IntVar]] = {}
+        for starts, choice in search.starting:
+            for option, moment in starts:
+                choices.setdefault((positions[option], moment), []).append(choice)
+        for index, moment, named in search.named:
+            choices.setdefault((index, moment), []).append(named)
+        model = search.model
+        for (index, moment), ways in choices.items():
+            if len(ways) == 1:
+                at = ways[0]
+            else:
+                at = model.new_bool_var(f"sets {index} at {moment}")
+                # One party and at most one of its known plans. Only where these plans
+                # are unknown can a named time be chosen, at most one per OPTION.
+                model.add(sum(ways) == at)
+            _when(model.add(search.start[index] == moment - search.zero), at)
+            search.pins.setdefault(index, []).append((at, moment))
 
     def _named_times(self, search: _Search, index: int) -> list[tuple[int, list[cp_model.IntVar]]]:
         """The times that somebody named for the start of an OPTION, by position, that a plan
@@ -2878,7 +2920,8 @@ class _Ranking:
             options = optimizer.to_set(self.file, who)
 
             def works_there(file: File) -> bool:
-                return works(file, optimizer.windows_of(file, self.world, options), only=who)
+                world = optimizer.windows_of(file, self.world, options)
+                return works(file, world, self.at_other_times, only=who)
 
             self.start_sets[who] = optimizer.start_plans(self.file, who, works_there)
         return self.start_sets[who]
@@ -2993,10 +3036,6 @@ class _Ranking:
             model.add(sum(chosen) == here)
             for choice, plan in zip(chosen, plans, strict=True):
                 _, keeps, spent, starts, lengths = plan
-                for option, moment in starts:
-                    index = positions[option]
-                    _when(model.add(search.start[index] == moment - search.zero), choice)
-                    search.pins.setdefault(index, []).append((choice, moment))
                 search.starting.append((starts, choice))
                 for option, length in lengths:
                     index = positions[option]
@@ -3569,13 +3608,15 @@ class _Asked:
         self.kept: list[tuple[_Choice, _Ways]] = []
         self.among: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
 
-    def works_again(self, file: File, world: World) -> bool:
-        """Whether a choice kept works in this world, by the rules."""
+    def works_again(self, file: File, world: World, only: reference.Who | None = None) -> bool:
+        """Whether a choice kept works in this world, for exactly this party if given."""
         if _among(file) != self.among:
             return False
         ways = _ways(world)
         for kept in self.kept:
             (who, orders, by, falls, in_order, empty), theirs = kept
+            if only is not None and who != only:
+                continue
             if by is None or not _has_the_ways(ways, theirs, by):
                 continue
             found = reference.scheduled(
