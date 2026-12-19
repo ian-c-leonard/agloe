@@ -1,0 +1,12 @@
+{
+  "facts": [
+    {
+      "id": "visit-hour",
+      "option": "museum-visit",
+      "duration": "PT1H",
+      "at": "2027-05-09T11:00:00-05:00[America/Chicago]",
+      "replaces": ["office-hour"],
+      "source": {"evidence": "confirmed", "text": "The tour office corrects its reply. The hour is for the museum visit. They cannot confirm the journey time."}
+    }
+  ]
+}

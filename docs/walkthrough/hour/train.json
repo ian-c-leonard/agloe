@@ -1,0 +1,11 @@
+{
+  "facts": [
+    {
+      "id": "office-hour",
+      "option": "blue-line",
+      "duration": "PT1H",
+      "at": "2027-05-09T10:00:00-05:00[America/Chicago]",
+      "source": {"evidence": "confirmed", "text": "Tour office says the journey from the museum to the terminal takes one hour."}
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "facts": [
+    {
+      "id": "depart-at-three",
+      "option": "blue-line",
+      "starts_at": "2027-05-15T15:00:00-05:00[America/Chicago]",
+      "at": "2027-05-09T11:10:00-05:00[America/Chicago]",
+      "replaces": ["train-time"],
+      "source": {"evidence": "assumed", "text": "Try the journey starting as soon as we leave the museum."}
+    },
+    {
+      "id": "slower-train",
+      "option": "blue-line",
+      "duration": "PT1H16M",
+      "at": "2027-05-09T11:10:00-05:00[America/Chicago]",
+      "source": {"evidence": "assumed", "text": "What if the whole journey takes 76 minutes?"}
+    }
+  ]
+}

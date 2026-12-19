@@ -93,6 +93,11 @@ def _review_changes(
         replacements = {
             d.decision.id: d.by.id for d in after.undone if d.by.replaces and d.by.id in active
         }
+    if facts := groups.get("facts"):
+        levels = {f.fact: f.evidence for f in file.found if f.evidence}
+        for fact in facts:
+            level = f" ({levels[fact]})" if fact in levels else ""
+            lines.append(f"  FACT {fact} — {report.record_in_words(file, fact)}{level}")
     for want in groups.get("wants", []):
         lines.append(f"  WANT {want} — {report.record_in_words(file, want)}")
     for decision in groups.get("decisions", []):
@@ -149,6 +154,8 @@ def review(
     displaced = [each.fact.id for each in after.outranked if each.fact.id not in already]
     aside = _only_in_force_in(before, after)
     back = _only_in_force_in(after, before)
+    if restored := [fact.id for fact in after.facts_read if fact.id in already]:
+        back["facts"] = restored
     if as_json:
         shape = {
             "impact": {
@@ -169,6 +176,7 @@ def review(
     else:
         status = "Preview only. Nothing written." if expect is None else "Applied."
         unchecked = [w.id for w in after.in_words if w.musts or w.must_nots]
+        unused = [fact for fact in displaced if fact not in before.ids]
         lines = [
             f"{old.answer.value} → {new.answer.value}. {status}",
             "",
@@ -187,6 +195,9 @@ def review(
             ),
             *_review_changes("Set aside by this change", before, aside, after),
             *_review_changes("Back in force", after, back),
+            *_review_changes(
+                "Proposed FACTs the checker set aside", after, {"facts": unused} if unused else {}
+            ),
             "Records to append" if expect is None else "Records added",
             json.dumps(proposal, ensure_ascii=False, indent=2),
             "",
