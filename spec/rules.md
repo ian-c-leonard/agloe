@@ -951,6 +951,8 @@ The Saturday at the dunes once more, with the hire car as an OBJECT. The car sta
 
 On Sunday morning Alex and Sam take the hire car across Lake Michigan on the car ferry from Milwaukee to Muskegon, from 6:00 am to 8:30 am, and drive along the shore at 9:00 am. They are LOCKed into both, and the drive requires the car. Alex has the car when the TRIP starts, and drives it on board: the ferry carries nothing. The ferry sells a ticket for each passenger and a ticket for each car, so it needs a right for each PERSON and a right for the car. One BOOKING covers Alex and Sam. Both sets of the car are COMPLETE.
 
+Suppose instead that Alex must take a ferry that requires a bike and carries it. Even if the bike is waiting on the quay, the plan needs a right that covers the bike on that ferry. Where nothing covers it, the reference checker can rule out the plan before trying different ways to bring the bike to the quay. A ferry that needs the bike there but leaves it on the quay can still sail without that right.
+
 | FILE | What it says | Answer |
 |---|---|---|
 | [booked](../examples/a-car-ferry/booked.json) | The BOOKING covers the car too. A FACT says that the FILE states every OPTION that needs a right for the car. | FEASIBLE. The car is with Alex, so the ferry needs its right, and the BOOKING covers it. The plan relies on the FACT that the ferry needs the right, on the COMPLETE set and on the BOOKING. |
