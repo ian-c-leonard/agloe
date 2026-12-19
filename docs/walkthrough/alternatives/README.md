@@ -2,7 +2,7 @@
 
 Sam likes live blues, deep-dish pizza and a view, in that order. The bar has the stronger set. It starts at eight, half an hour before dinner would end. Sam has been leaning toward skipping the pizzeria for the bar.
 
-The bar cancels. Can Sam still hear live music? Is dinner back in play?
+The bar cancels. Can Sam still hear live music? Is dinner back in play? [Compare the two evenings on the COMPILER page](https://agloe.ai/compiler/#two-evenings).
 
 Run this from the root of the repository. Each VARIANT asks about a whole evening Sam has considered.
 

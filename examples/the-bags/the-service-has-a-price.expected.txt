@@ -45,7 +45,7 @@ Where each OBJECT is:
     Luggage service needs a right for the bags. Just before it starts: at the hotel. A place from bag-transfer covers the bags, once it is bought.
     Flight home requires the bags. Just before it starts: at O'Hare.
 
-What the BOOKINGs state that they paid:
+Payments recorded on BOOKINGs
   No payment is stated for museum-tickets and flight-tickets.
 
 The money of this plan, by currency:

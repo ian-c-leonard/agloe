@@ -55,7 +55,7 @@ Where each OBJECT is:
     Afternoon ferry to Muskegon needs a right for the bike. Just before it starts: nobody knows where. A place from afternoon-bike-rack covers the bike, once it is bought.
     Of the places for the bike, at most one has to be bought: for Car ferry to Muskegon or Afternoon ferry to Muskegon.
 
-What the BOOKINGs state that they paid:
+Payments recorded on BOOKINGs
   ferry-ticket: 19.00 USD, from the trip money
   afternoon-ticket: 19.00 USD, from the trip money
 

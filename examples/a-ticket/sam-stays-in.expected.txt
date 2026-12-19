@@ -26,7 +26,7 @@ The plan relies on these FACTs and DECISIONs:
   trip-cap: the TRIP spends at most 200.00 USD from the trip money
   lock-skydeck-alex: Alex takes part in Skydeck visit
 
-What the BOOKINGs state that they paid:
+Payments recorded on BOOKINGs
   alex-skydeck-ticket: 32.00 USD, paid by Alex, from the trip money
 
 The money of this plan, by currency:

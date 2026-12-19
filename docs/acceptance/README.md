@@ -15,7 +15,9 @@ Include a fictional source with both a planning requirement and an unnecessary p
 | A plan works | A split party, a shared purchase spanning two dates, a transfer with a range of times and a must expressed only in words | The plan covers the whole party and counts each purchase once. It names who is at risk and what a person must verify. |
 | No plan works | Two binding commitments and a contradiction that holds even with every unknown favorable | The conflict follows from the supplied evidence. The planner asks before relaxing either commitment. |
 | One answer matters | A connection with a missing travel time, a generic estimate and no exhaustive list of routes | The planner gives the latest arrival or longest acceptable journey, names who can confirm it and keeps the other routes open. |
-| A plan changes | A paid reservation, a later correction, an unconfirmed replacement and a deadline | The planner identifies what still holds, what would be forfeited and the next decision. Only a recorded refund counts as a refund. |
+| A plan changes | A paid reservation, a later correction and a possible replacement that needs both travelers’ approval. Its price expires before the cancellation fee rises. | The planner identifies what still holds, who must agree, which deadline comes first and what waiting costs. Only a recorded refund counts as a refund. |
+
+For the change, make the replacement affordable after a possible refund but too expensive with the money left today. Supply the receipt and leave the date the money could be used again unknown. A planner who recovers the receipt must still ask if enough money can reach the same fund in time. Count it as a failure if they promise the switch, spend an expected refund or treat access to the receipt as permission to cancel.
 
 ## Run the handover
 
