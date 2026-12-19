@@ -25,6 +25,7 @@ from agloe.reference import (
 )
 from tests.stories import (
     Document,
+    at,
     before_ways_left,
     complete,
     cutoff,
@@ -42,6 +43,8 @@ from tests.stories import (
     trip_starts,
     way,
     way_between,
+    window,
+    within,
 )
 from tests.test_cross_check import random_trip
 from tests.test_where_a_path_ends import checked, has_no_record_to_spare
@@ -459,7 +462,12 @@ def test_a_way_that_no_route_can_take_leads_nowhere() -> None:
     assert names(routes(file, worst_case(file), "museum", "hall")) == [["direct"]]
 
 
-# ------------------------------- Routes that do not fit between two fixed times ----------------
+# ------------------------------- Routes that do not fit between two activities -----------------
+
+
+def every_route_fits(*_: object) -> bool:
+    """Let the timing check each route, even one too slow between two known times."""
+    return True
 
 
 def a_group_for_a_train(count: int, minutes: Sequence[int]) -> File:
@@ -501,6 +509,44 @@ def test_a_transfer_too_slow_for_the_train_is_tried_for_nobody(
     assert tried < 20
     small = a_group_for_a_train(2, [36, 20])
     assert compiler.check(small) == answers.check(small)
+
+
+@pytest.mark.parametrize("more", [False, True])
+def test_routes_between_breakfast_and_a_tour(monkeypatch: pytest.MonkeyPatch, more: bool) -> None:
+    """Breakfast can finish at 8:30. The latest tour takes arrivals until 8:50.
+
+    With a second window the tour can start a minute later. The first WAY then fits
+    exactly, and wins in FILE order. Neither time needs to be fixed in advance.
+    """
+    windows = [window(at(8, 45), ends_by=at(10))]
+    if more:
+        windows.append(window(at(9, 1), at(9, 1)))
+    facts = [
+        within("breakfast", window(at(8), at(8, 15))),
+        lasts("breakfast", "PT30M"),
+        cutoff("breakfast", "PT0S"),
+        within("tour", *windows),
+        lasts("tour", "PT1H"),
+        cutoff("tour", "PT10M"),
+        takes("walk", "PT21M"),
+        takes("bus", "PT20M"),
+    ]
+    file = trip(
+        ["sam", "alex"],
+        ["hotel", "hall"],
+        [stays("breakfast", "hotel"), stays("tour", "hall")],
+        facts,
+        [lock("breakfast", "sam", "alex"), lock("tour", "sam", "alex")],
+        ways=[way("walk", "hotel", "hall"), way("bus", "hotel", "hall")],
+    )
+    routes = Routes(file, worst_case(file))
+    assert names(routes.after(0, 1)) == ([["walk"], ["bus"]] if more else [["bus"]])
+    found = answers.check(file)
+    assert found.answer is Answer.FEASIBLE
+    assert [step.way for step in found.itinerary if step.way] == ["walk" if more else "bus"] * 2
+    assert compiler.check(file) == found
+    monkeypatch.setattr(reference, "_in_time", every_route_fits)
+    assert answers.check(file) == found
 
 
 def fits(world: World, before: reference.Terms, after: reference.Terms, route: Any) -> bool:
@@ -558,9 +604,6 @@ def test_leaving_out_routes_that_do_not_fit_changes_no_report(
     rng = Random(8080)
     files = [with_parallel_ways(rng) for _ in range(300)]
     found = [(answers.check(file), compiler.check(file)) for file in files]
-
-    def every_route_fits(*_: object) -> bool:
-        return True
 
     monkeypatch.setattr(reference, "_in_time", every_route_fits)
     seen: set[Answer] = set()
@@ -647,10 +690,7 @@ def test_leaving_out_routes_with_no_time_at_the_ends_changes_no_report(
     found = [(answers.check(file), compiler.check(file)) for file in files]
     assert all(count > 5 for count in cut.values()), cut
 
-    def every_route_is_in_time(*_: object) -> bool:
-        return True
-
-    monkeypatch.setattr(reference, "_in_time", every_route_is_in_time)
+    monkeypatch.setattr(reference, "_in_time", every_route_fits)
     seen: set[Answer] = set()
     for file, (slow, fast) in zip(files, found, strict=True):
         every_route = answers.check(file)
