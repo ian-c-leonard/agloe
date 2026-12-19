@@ -26,7 +26,7 @@ def test_both_evenings_are_checked_without_committing_to_either(
     full = capsys.readouterr().out
     words = full.split("Records to append")[0]
     assert "FEASIBLE → FEASIBLE" in words
-    assert "VARIANT bar — The stronger set: FEASIBLE → INFEASIBLE" in words
+    assert "VARIANT bar — The blues bar: FEASIBLE → INFEASIBLE" in words
     assert "VARIANT roof — Dinner and the rooftop band: FEASIBLE → FEASIBLE" in words
     assert "same --variant" in full
     assert main(["preview", *inputs, *ASK, "--json"]) == 0

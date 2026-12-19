@@ -6,7 +6,7 @@ print it. For a TRIP with no plan that works, the report is the COMPILER's, afte
 an INFEASIBLE TRIP.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from fractions import Fraction
@@ -20,6 +20,7 @@ from agloe.file import (
     FirstOf,
     Lock,
     Offer,
+    Satisfies,
     StartPreferred,
     Variant,
     Want,
@@ -442,6 +443,19 @@ def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) ->
             else:
                 said = f"does not take part in {left}"
             lines.append(f"    {names[person]} {said}")
+        if trip is not None and differs:
+            wants = to_show(file.wants, "and")
+            matches = _changed_matches(file, trip, found.who, (p for p, _, _ in differs))
+            for i, (person, want, before, after) in enumerate(matches):
+                if i == 0:
+                    lines.append(
+                        "  What meets a WANT differently (only the highest stated degree counts)"
+                    )
+                lines += [
+                    f"    {names[person]} — {wants[want]}",
+                    f"      TRIP     {_match_words(options, before)}",
+                    f"      VARIANT  {_match_words(options, after)}",
+                ]
         sure = "for sure." if found.sure else f"though not for sure: {_behind(found.shortfall)}"
         first = Placed(
             found.who,
@@ -596,6 +610,39 @@ def _decisions(file: File, fix: Fix) -> list[tuple[str, str | list[str], tuple[s
         named = lock.option if isinstance(lock, Lock) else list(lock.options)
         found.append((id, named, tuple(each for each in lock.persons if each not in persons)))
     return found
+
+
+def _changed_matches(
+    file: File, trip: Who, plan: Who, people: Iterable[str]
+) -> Iterator[tuple[str, str, list[Satisfies], list[Satisfies]]]:
+    """Positive statements about the visits in either plan, for the people changing visits."""
+    visits = list(zip(file.options, trip, plan, strict=True))
+    for person in people:
+        for want in file.wants:
+            if not want.delivered or want.each_day is not None:
+                continue
+            if person not in want.likes and person not in want.musts:
+                continue
+            before: list[Satisfies] = []
+            after: list[Satisfies] = []
+            for option, was, now in visits:
+                fact = file.satisfies(option.id, want.id)
+                if fact is None or fact.degree == 0:
+                    continue
+                if person in was:
+                    before.append(fact)
+                if person in now:
+                    after.append(fact)
+            if before != after:
+                yield person, want.id, before, after
+
+
+def _match_rows(matches: list[Satisfies]) -> list[dict[str, object]]:
+    return [{"option": f.option, "fact": f.id, "degree": f.degree} for f in matches]
+
+
+def _match_words(options: Mapping[str, str], matches: list[Satisfies]) -> str:
+    return _listed([f"{options[f.option]} ({f.degree}/10)" for f in matches]) or "no stated match"
 
 
 def _differs(file: File, trip: Who, plan: Who) -> list[tuple[str, list[str], list[str]]]:
@@ -843,10 +890,23 @@ def _supposed_as_json(file: File, trip: Who | None, supposed: Supposed) -> dict[
         money = report.money_totals(file, found.report)
         first = {}
         if trip is not None:
+            differs = _differs(file, trip, found.who)
             first["differs"] = [
                 {"person": person, "joins": joins, "leaves": leaves}
-                for person, joins, leaves in _differs(file, trip, found.who)
+                for person, joins, leaves in differs
             ]
+            matches = _changed_matches(file, trip, found.who, (p for p, _, _ in differs))
+            changes = [
+                {
+                    "person": person,
+                    "want": want,
+                    "trip": _match_rows(before),
+                    "variant": _match_rows(after),
+                }
+                for person, want, before, after in matches
+            ]
+            if changes:
+                first["changed_matches"] = changes
         first.update({"sure": found.sure, **_placed_as_json(file, placed)})
         first["money"] = money
     return {
