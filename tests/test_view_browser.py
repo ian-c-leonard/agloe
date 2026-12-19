@@ -1066,6 +1066,26 @@ def test_the_keyboard_lights_up_what_the_pointer_does(chromium: Browser, tmp_pat
             assert not covered
 
 
+@pytest.mark.parametrize("width", [390, 1280])
+def test_the_flight_shows_when_to_be_at_the_airport(
+    chromium: Browser, tmp_path: Path, width: int
+) -> None:
+    # Put the visit the day before the flight so the page draws the strip too.
+    trip = json.loads((EXAMPLES / "flight-home" / "works.json").read_text())
+    visit = next(f for f in trip["facts"] if f["id"] == "visit-time")
+    visit["starts_at"] = "2027-05-14T14:00:00-05:00[America/Chicago]"
+    with opened(chromium, written(tmp_path, trip), wide=width) as page:
+        mark = page.locator("#calendar .mark", has_text="Flight home").first
+        due = "At O'Hare by 4:15 pm"
+        assert due in mark.inner_text()
+        assert due in (mark.get_attribute("title") or "")
+        assert page.locator('#strip .bar[title*="At O\'Hare by 4:15 pm"]').count()
+        assert (
+            "be at O'Hare by 4:15 pm on Saturday 15 May 2027"
+            in page.locator("#options").inner_text()
+        )
+
+
 def test_the_report_on_the_page_is_the_report_in_words(chromium: Browser) -> None:
     """Character for character, before its lines are tied and after."""
     for name in [
@@ -1094,7 +1114,7 @@ def test_pointing_at_a_step_lights_up_what_the_report_says_of_it(chromium: Brows
         page.locator("#calendar .mark.warned").first.hover()
         found = lit(page, marks=["Flight home"])
         assert found["rows"][:2] == [
-            "  5:00 pm to 7:30 pm: Flight home, Alex and Sam",
+            "  5:00 pm to 7:30 pm: Flight home, Alex and Sam. Be at O'Hare by 4:15 pm.",
             "    ! Alex and Sam would be 5 min too late for this.",
         ]
         # The other lines are those of the records about the flight, and of no other step.
@@ -1671,6 +1691,21 @@ def test_the_rights_have_the_edges_of_what_the_report_names(chromium: Browser) -
         page.locator("#report .row").first.wait_for()
         page.locator("#options .item").first.wait_for()
         assert page.locator("#rights-part").is_hidden()
+
+
+def test_the_balance_due_at_the_hotel_points_to_its_booking(chromium: Browser) -> None:
+    with opened(chromium, EXAMPLES / "the-room" / "paid-at-the-hotel.json", wide=390) as page:
+        page.locator("#open .entry").first.wait_for()
+        assert (page.text_content("#open-says") or "").startswith("1 thing is open.")
+        payment = page.locator("#open .entry", has_text="still to pay")
+        assert payment.count() == 1
+        assert "Night at the hotel" in payment.inner_text()
+        payment.focus()
+        found = lit(page, rights=["room"])
+        assert any("189.00 USD, still to pay" in line for line in found["rows"])
+        assert page.locator("#open .entry.lit").count() == 2
+        page.locator("#report .row", has_text="189.00 USD, still to pay").hover()
+        assert "lit" in (payment.get_attribute("class") or "").split()
 
 
 def test_pointing_ties_a_budget_its_caps_and_its_payments_to_the_report(chromium: Browser) -> None:

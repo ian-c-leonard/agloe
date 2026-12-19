@@ -260,7 +260,11 @@ def test_the_calendar_says_what_the_report_says() -> None:
                     who = "" if alone else f", {mark['who']}"
                     # It says which way a WAY is taken, as the calendar does.
                     way = f", from {mark['where']}" if mark["kind"] == "way" else ""
-                    words = f"  {mark['when']}: {mark['name']}{way}{who}"
+                    arrival = mark["arrive"]
+                    if arrival is not None:
+                        assert arrival.startswith("At ")
+                    by = f". Be at {arrival[3:]}." if arrival else ""
+                    words = f"  {mark['when']}: {mark['name']}{way}{who}{by}"
                     in_calendar.append((each["name"], words))
         assert in_calendar == in_report, name
         assert calendar_of["untimed"] == [], name
@@ -309,7 +313,7 @@ def test_the_calendar_says_how_late_a_step_with_nobody_in_it_can_end_on_the_next
     facts = [
         starts_at("van", 23),
         lasts_between("van", "PT30M", "PT2H1S"),
-        cutoff("van", "PT0S"),
+        cutoff("van", "PT15M"),
         needs_right("van"),
         every_right("van"),
         late_night,
@@ -336,6 +340,7 @@ def test_the_calendar_says_how_late_a_step_with_nobody_in_it_can_end_on_the_next
     assert laid["nobody"] is True
     (van,) = [mark for mark in laid["days"][0]["marks"] if mark["nobody"]]
     assert (van["name"], van["first"], van["last"]) == ("van", 1, 1)
+    assert van["arrive"] is None
     assert (van["when"], van["late"]) == (
         "11:00 pm to 11:30 pm",
         "or as late as 1:00:01 am on 16 May",
@@ -564,7 +569,85 @@ def test_the_calendar_of_the_flight_home() -> None:
         "No LOCK names Alex and Sam.",
     )
     assert flight["where"] == "O'Hare to home"
+    assert flight["arrive"] == "At O'Hare by 4:15 pm"
+    assert visit["arrive"] is train["arrive"] is None
     assert laid["days"][0]["bounds"] == []
+
+
+@pytest.mark.parametrize(
+    ("start", "due"),
+    [
+        ("2027-05-16T00:15:00-05:00", "11:30 pm on 15 May"),
+        ("2027-11-07T01:15:00-06:00", "1:30 am (UTC-5)"),
+        ("2027-03-14T03:15:00-05:00", "1:30 am (UTC-6)"),
+    ],
+)
+def test_the_time_to_arrive_can_fall_on_another_day_or_offset(
+    tmp_path: Path, start: str, due: str
+) -> None:
+    """The 45 minutes are elapsed time, even when the clocks change before takeoff."""
+    data = json.loads((STORY / "works.json").read_text())
+    data["decisions"] = [d for d in data["decisions"] if d["lock"] == "flight"]
+    data["options"] = [o for o in data["options"] if o["id"] == "flight"]
+    data["facts"] = [
+        f
+        for f in data["facts"]
+        if f.get("option") == "flight" or f.get("booking", {}).get("options") == ["flight"]
+    ]
+    for fact in data["facts"]:
+        if fact["id"] == "flight-time":
+            fact["starts_at"] = start + "[America/Chicago]"
+    path = tmp_path / "flight.json"
+    path.write_text(json.dumps(data))
+    laid = calendar(drawn(path))
+    (flight,) = [m for day in laid["days"] for m in day["marks"] if m["begins"]]
+    assert flight["arrive"] == f"At O'Hare by {due}"
+
+
+def test_an_arrival_before_year_one_leaves_the_step_on_the_calendar() -> None:
+    start = "0001-01-01T00:00:00+00:00[UTC]"
+    when = {"id": "show-time", "option": "show", "starts_at": start, "at": FOUND}
+    file = trip(["alex"], ["hall"], [stays("show", "hall")], [when, cutoff("show", "PT1M")], [])
+    step = Step("show", "hall", "hall", ("alex",), instant(start), instant(start) + 3600)
+    sent = sent_for(file, Report(Answer.FEASIBLE, itinerary=(step,)))
+    assert holds(sent)
+    assert sent["steps"][0]["arrive_by"] is None
+
+
+def test_arrival_uses_the_chosen_start_and_its_clocks() -> None:
+    """The visit has no fixed start. It follows the landing in Denver."""
+    file = trip(
+        ["alex"],
+        ["chicago", "denver"],
+        [stays("lunch", "chicago"), moves("flight", "chicago", "denver"), stays("visit", "denver")],
+        [
+            starts_at("lunch", 12),
+            cutoff("lunch", "PT0S"),
+            starts_at("flight", 14),
+            {
+                "id": "landing",
+                "option": "flight",
+                "ends_at": "2027-05-15T15:00:00-06:00[America/Denver]",
+                "at": FOUND,
+            },
+            any_time("visit"),
+            cutoff("visit", "PT20M"),
+        ],
+        [],
+    )
+    for hour, by in ((17, "3:40 pm"), (18, "4:40 pm")):
+        steps = (
+            Step("lunch", "chicago", "chicago", ("alex",), seconds(12), seconds(13)),
+            Step("flight", "chicago", "denver", ("alex",), seconds(14), seconds(16)),
+            Step("visit", "denver", "denver", ("alex",), seconds(hour), seconds(hour + 1)),
+        )
+        sent = sent_for(file, Report(Answer.FEASIBLE, itinerary=steps))
+        assert holds(sent)
+        lunch, _, visit = calendar(sent)["days"][0]["marks"]
+        assert lunch["arrive"] is None
+        assert visit["arrive"] == f"At denver by {by} (America/Denver)"
+        sent["steps"][-1]["arrive_by"]["at"] = "not a time"
+        assert not holds(sent)
 
 
 def test_a_trip_with_no_report_has_a_calendar_of_what_is_locked_and_says_so() -> None:
@@ -579,7 +662,11 @@ def test_a_trip_with_no_report_has_a_calendar_of_what_is_locked_and_says_so() ->
     # The same steps, at the same places, as for a report that shows no ITINERARY.
     with_none = calendar(sent_for(file, Report(Answer.INFEASIBLE)))
     assert with_none["says"] == ONLY_LOCKS + CHICAGO
+    assert all(m["arrive"] is None for m in laid["days"][0]["marks"])
     assert laid["days"] == with_none["days"]
+    flight = cast("Trip", sent)["steps"][-1]
+    flight["arrive_by"] = flight["start"]
+    assert not holds(sent)
 
 
 def test_a_locked_step_whose_length_the_planners_choose_is_drawn_at_its_shortest() -> None:
@@ -2166,6 +2253,7 @@ def made(times: list[tuple[str, str | None]]) -> Trip:
                 "start": written(start),
                 "end": written(end),
                 "latest": None,
+                "arrive_by": None,
                 "own": None,
                 "parts": parts_of(start, end, days),
                 "windows": [],
@@ -2251,6 +2339,7 @@ def some_trip(chosen: random.Random) -> Trip:
                 "start": written(start),
                 "end": written(end),
                 "latest": written(latest),
+                "arrive_by": None,
                 "own": None,
                 "parts": [] if start is None else parts_of(start, end, days),
                 "windows": [],

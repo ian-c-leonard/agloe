@@ -1,7 +1,7 @@
 FEASIBLE: this trip works.
 
 Friday 14 May 2027 (times in America/Chicago)
-  9:00 pm to 11:00 pm: Blues show, Alex
+  9:00 pm to 11:00 pm: Blues show, Alex. Be at the blues club by 8:50 pm.
 
 The plan relies on these FACTs and DECISIONs:
   show-time: Blues show starts at 9:00 pm on Friday 14 May 2027
