@@ -21,6 +21,8 @@ For the change, make the replacement affordable after a possible refund but too 
 
 Include a visit whose length the travelers can choose. Check their intended finish separately from the length in the report. In one case a new recommendation should leave their plan intact. In another, the same recommendation should hide a loss of time. Give one reader the reports alone and another the timing the travelers were counting on. Record whether the first reader flagged the missing information and the second could explain what had to change. [Kai’s dinner](../walkthrough/soak/README.md) is a practice case.
 
+Offer a fallback that overlaps a paid visit. The news the travelers want will come after sales close. In one case, both sellers allow holding both and the travelers can afford it. In another, change just the limit or the terms. Can a reader of the first reply tell what must be decided now, what can wait and what either choice would cost? Check the message again after the travelers agree only to secure the fallback. [Practice with the observatory](../walkthrough/stars/README.md).
+
 ## Run the handover
 
 In one brief, give the travelers a choice they have already made and a cheaper alternative. For example, they want the direct train if seats are available because they will be carrying instruments. The fare with a change is lower. They want to approve any purchase. Give a fresh planner a version of the brief in which someone has only suggested the direct train. Keep the prices and departures the same.

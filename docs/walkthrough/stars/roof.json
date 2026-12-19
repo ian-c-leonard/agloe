@@ -1,0 +1,6 @@
+{
+  "id": "visit-roof", "name": "Through the telescope",
+  "pins": [
+    {"id": "try-roof-roof", "lock": "roof", "persons": ["alex", "sam"]}
+  ]
+}

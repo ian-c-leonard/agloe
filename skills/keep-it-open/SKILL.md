@@ -9,6 +9,10 @@ Use this method when the travelers value flexibility. Start with what they have 
 
 Make the first reply useful on its own. If the travelers chose the early boat for a quiet hour on the island, check whether they can still get aboard. Explain what the cheaper sailing would cost them in time. If the early boat was only an idea, keep both choices open. Tell them what you can establish now, what you still need to check and whose agreement you need before acting.
 
+If the news comes too late to buy a ticket, could they secure both choices now and decide which to use later? Before ruling out waiting, check the sellers’ terms, the money available while both charges stand and what they’d lose whichever way they chose. A refundable ticket can become nonrefundable before the answer comes. Distinguish permission to buy a backup from permission to give up the original. [Two tickets for one evening](../../docs/walkthrough/stars/README.md) shows the cost of keeping the choice.
+
+If the only way to pay is to cancel first, the travelers could lose both places. Ask about an exchange, a hold or another way to secure the replacement. If none exists, make sure they accept the risk of ending up with neither before suggesting they release anything.
+
 Keep the reason for a penciled time. “An hour for lunch” might include a sitting for a portrait. Ask when the artist can hand it over. A shorter stop can still give the traveler what they came for. If the answer could change what to buy or skip, give the cutoff and fallback while there’s time to ask.
 
 `agloe mcp` serves check, optimize, weigh, starters and schema as tools. The commands below show how to use the CLI.
