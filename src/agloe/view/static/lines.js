@@ -283,7 +283,7 @@ function listsOf(report) {
   const lists = [
     [report?.relies_on, (text) => /^The plan relies on these .+:$/.test(text)],
     [report?.conflict, (text) => CONFLICT.test(text)],
-    [paid, (text) => text === "What the BOOKINGs state that they paid:"],
+    [paid, (text) => text === "Payments recorded on BOOKINGs"],
     [caps, (text) => text === CAPS],
   ];
   return lists.filter(([list]) => Array.isArray(list) && list.length && list.every((id) => typeof id === "string"));

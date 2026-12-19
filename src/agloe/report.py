@@ -3595,7 +3595,7 @@ def _feasible(
         if unstated:
             receipts.append(f"  No payment is stated for {_listed(unstated)}.")
         if receipts:
-            lines += ["", "What the BOOKINGs state that they paid:", *receipts]
+            lines += ["", "Payments recorded on BOOKINGs", *receipts]
         if money:
             lines += ["", "The money of this plan, by currency:", *_money_in_words(money)]
     if report.caps or report.person_caps:

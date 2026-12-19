@@ -1673,6 +1673,21 @@ def test_the_rights_have_the_edges_of_what_the_report_names(chromium: Browser) -
         assert page.locator("#rights-part").is_hidden()
 
 
+def test_the_balance_due_at_the_hotel_points_to_its_booking(chromium: Browser) -> None:
+    with opened(chromium, EXAMPLES / "the-room" / "paid-at-the-hotel.json", wide=390) as page:
+        page.locator("#open .entry").first.wait_for()
+        assert (page.text_content("#open-says") or "").startswith("1 thing is open.")
+        payment = page.locator("#open .entry", has_text="still to pay")
+        assert payment.count() == 1
+        assert "Night at the hotel" in payment.inner_text()
+        payment.focus()
+        found = lit(page, rights=["room"])
+        assert any("189.00 USD, still to pay" in line for line in found["rows"])
+        assert page.locator("#open .entry.lit").count() == 2
+        page.locator("#report .row", has_text="189.00 USD, still to pay").hover()
+        assert "lit" in (payment.get_attribute("class") or "").split()
+
+
 def test_pointing_ties_a_budget_its_caps_and_its_payments_to_the_report(chromium: Browser) -> None:
     """The trip money is for Alex and Sam, and the TRIP spends at most 200.00 USD from it."""
     with opened(chromium, EXAMPLES / "a-ticket" / "within-the-cap.json") as page:
