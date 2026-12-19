@@ -1,0 +1,26 @@
+{
+  "facts": [
+    {
+      "id": "new-departures",
+      "option": "boat",
+      "at": "2027-05-13T14:00:00-05:00[America/Chicago]",
+      "source": {
+        "text": "River boat operator. The Friday afternoon sailing is cancelled. The other two departures stand.",
+        "evidence": "confirmed"
+      },
+      "replaces": [
+        "boat-times"
+      ],
+      "starts_within": [
+        {
+          "earliest_start": "2027-05-14T10:00:00-05:00[America/Chicago]",
+          "latest_start": "2027-05-14T10:00:00-05:00[America/Chicago]"
+        },
+        {
+          "earliest_start": "2027-05-15T10:00:00-05:00[America/Chicago]",
+          "latest_start": "2027-05-15T10:00:00-05:00[America/Chicago]"
+        }
+      ]
+    }
+  ]
+}

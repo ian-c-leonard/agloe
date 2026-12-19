@@ -28,6 +28,10 @@ Use the local CLI where you can read the FILE and proposal. Keep both private. K
 
    Compare `hands_over` in the two ITINERARIES. If Sam takes the bags instead of Alex, check who agreed to carry them and whose ticket or collection permission applies. Check whether each new stop accepts bags. A COMPLETE list of OPTIONs that require or refuse the bags tells the COMPILER that any new stop left off the list does neither.
 
+   To ask what waiting would cost, use a disposable copy. Give the hypothetical time its own assumed FACT. Replacing just the latest clock reading can bring an earlier confirmed one back into force. In this test only, have the assumption replace every earlier FACT that states the time now. Check that the report’s `now` names the assumption at the requested time. Never apply that trial to the travelers’ FILE.
+
+   In the preview in words, [compare each sale with its visit](../../docs/walkthrough/purchases/README.md). Read the time used for sales on both sides. An assumed future time can lose to a confirmed reading. Give the fallback’s time and price too. Check when the payer can first get everyone’s agreement and complete the purchase. A reply at the moment sales end is too late. A FEASIBLE plan can still leave that problem to the travelers.
+
    Read `impact.changed_choices` with the original request. Dinner can move to eight while the TRIP stays FEASIBLE. A VARIANT that keeps dinner at six might move the travelers to the matinee instead. Say which choice would move in each case and check any existing reservation separately. A proposed plan cannot change a reservation for them.
 
    Check who takes part in the same OPTION before and after, even when the hour stays the same. A plan that works without Sam leaves open whether Sam can still come. If the travelers planned to go together, [check that party explicitly](../../docs/walkthrough/driver/README.md) before suggesting a change. Read every name in the result. Requiring Sam to come can bring in Jo to drive. Confirm that Jo can come and agrees to drive.
