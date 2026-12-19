@@ -54,6 +54,13 @@ export function listed(names, last = "and") {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${last} ${names[names.length - 1]}`;
 }
 
+/** When someone else stated the holder's answer, say who. Only name answers shown here. */
+export function statedFor(want, name, omitted = []) {
+  return Object.entries(want.stated_by)
+    .filter(([person]) => !omitted.includes(person))
+    .map(([person, by]) => `${name(by)} stated this for ${name(person)}.`);
+}
+
 /** Who wants or wants to avoid what the WANT names, as the FILE states it. */
 export function heldBy(want, name) {
   const said = [];

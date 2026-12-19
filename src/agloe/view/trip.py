@@ -271,6 +271,7 @@ _WANT: _Shape = {
     "likes": list,
     "dislikes": list,
     "indifferent": list,
+    "stated_by": dict,
     "ends_at": (str, _NONE),
     "at_most": (dict, _NONE),
     "at_least": (dict, _NONE),
@@ -998,9 +999,15 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
     FILE writes it: the WANT whose OPTIONs it counts, how many are fine, and how many are too few,
     or too many. ``words`` are the words of a WANT in words only, where it is one. ``likes`` and
     ``dislikes`` hold the PERSONs for whom the WANT is a like or a dislike, and ``indifferent``
-    those who said that they do not mind it: its holders at 0. ``each_day`` is the stretch of each
-    day of a WANT for each day, as the FILE writes it.
+    its holders at 0. Where another PERSON stated the DEGREE OF WANT that holds, ``stated_by``
+    names that PERSON for the holder. ``each_day`` is the stretch of each day of a WANT for
+    each day, as the FILE writes it.
     """
+    superseded = {change.entry for change in file.restated}
+    stated_by: dict[str, dict[str, str]] = {}
+    for entry in file.held:
+        if entry.person != entry.by and entry not in superseded:
+            stated_by.setdefault(entry.want, {})[entry.person] = entry.by
     wants: list[Trip] = []
     called = _names(file.wants)
     for want in file.wants:
@@ -1017,7 +1024,7 @@ def _wants(file: File, names: Mapping[str, str]) -> list[Trip]:
                 "must_nots": [each.id for each in file.persons if each.id in want.must_nots],
                 "likes": [each.id for each in file.persons if each.id in want.likes],
                 "dislikes": [each.id for each in file.persons if each.id in want.dislikes],
-                # The holders at 0: those who said that they do not mind.
+                "stated_by": stated_by.get(want.id, {}),
                 "indifferent": [each.id for each in file.persons if each.id in want.indifferent],
                 "ends_at": want.ends_at,
                 "at_most": None
@@ -3097,6 +3104,13 @@ def _are_wants(
             or not cast("str", said["name"]).strip()
             or not holders
             or not holders <= persons
+            or any(
+                person not in holders
+                or not isinstance(by, str)
+                or by not in persons
+                or by == person
+                for person, by in cast("dict[str, object]", said["stated_by"]).items()
+            )
             or not (
                 ends_at is None
                 or (

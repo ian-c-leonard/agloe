@@ -14,7 +14,7 @@
 // condition that the report states on another line. Which PERSON a LOCK names for an OPTION
 // is in the FILE, and the view sends it with each step.
 
-import { casesIn, chosenIn, heldBy, listed, startsToChooseIn, listsIn, ruledOut, someone, termsIn, toBuyIn } from "./named.js";
+import { casesIn, chosenIn, heldBy, listed, startsToChooseIn, listsIn, ruledOut, someone, statedFor, termsIn, toBuyIn } from "./named.js";
 import { clocksOf, dateName, fromTo, onItsClocks } from "./times.js";
 
 /**
@@ -105,7 +105,8 @@ export function open(trip, report = null, stated = null) {
     const wants = new Map(trip.wants.map((want) => [want.id, want]));
     for (const request of report.in_words) {
       const want = wants.get(request.want);
-      const held = heldBy(want, (id) => person.get(id));
+      const name = (id) => person.get(id);
+      const held = [...heldBy(want, name), ...statedFor(want, name, want.indifferent)];
       if (held.length) review.push(check(want.id, want.name, `${held.join(" ")} Unchecked request — ${request.words}`));
     }
   }
