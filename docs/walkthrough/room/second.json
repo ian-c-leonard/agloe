@@ -1,0 +1,20 @@
+{
+  "facts": [
+    {
+      "id": "second",
+      "booking": {
+        "options": ["night"],
+        "covers": ["alex", "sam"],
+        "paid": [{"amount": "90.00", "currency": "USD", "budget": "fund", "by": "alex"}]
+      },
+      "at": "2027-05-12T11:30:00-05:00[America/Chicago]",
+      "source": {"text": "Second seller’s paid receipt for Friday night for both guests", "evidence": "confirmed"}
+    },
+    {
+      "id": "clock",
+      "now": "2027-05-12T11:30:00-05:00[America/Chicago]",
+      "at": "2027-05-12T11:30:00-05:00[America/Chicago]",
+      "source": {"text": "Sam checks the time when the receipt arrives", "evidence": "confirmed"}
+    }
+  ]
+}

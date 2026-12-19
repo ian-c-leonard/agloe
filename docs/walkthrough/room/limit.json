@@ -1,0 +1,13 @@
+{
+  "decisions": [
+    {
+      "id": "higher-limit",
+      "budget": "fund",
+      "spend_at_most": {"amount": "210.00", "currency": "USD"},
+      "replaces": ["limit"],
+      "why": "Allow for both charges until the hotel refunds us.",
+      "by": "alex",
+      "at": "2027-05-12T09:30:00-05:00[America/Chicago]"
+    }
+  ]
+}
