@@ -1,0 +1,23 @@
+{
+  "wants": [
+    {
+      "id": "counter", "name": "eating at the counter",
+      "holders": [{"person": "alex", "degree": -10, "by": "alex", "at": "2027-05-08T10:00:00-05:00[America/Chicago]"}],
+      "by": "alex", "at": "2027-05-08T10:00:00-05:00[America/Chicago]"
+    }
+  ],
+  "facts": [
+    {
+      "id": "pizzeria-table", "option": "dinner-pizzeria",
+      "satisfies": {"want": "counter", "degree": 0},
+      "source": {"text": "The pizzeria has table service only.", "evidence": "confirmed"},
+      "at": "2027-05-08T10:10:00-05:00[America/Chicago]"
+    },
+    {
+      "id": "music-only", "option": "blues-show",
+      "satisfies": {"want": "counter", "degree": 0},
+      "source": {"text": "The club serves no food during the show.", "evidence": "confirmed"},
+      "at": "2027-05-08T10:15:00-05:00[America/Chicago]"
+    }
+  ]
+}
