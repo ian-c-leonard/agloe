@@ -448,15 +448,16 @@ def _firsts_in_words(file: File, report: Report) -> list[str]:
             " that is still possible"
         )
     lines = ["", f"{heading}:"]
-    for lock, option in report.firsts:
+    for index, (lock, option) in enumerate(report.firsts):
         before = _before(file, lock, option)
         if not before:
             lines.append(f"  {lock} takes {_name(file, option)}, the first it lists.")
             continue
         persons = next(each.persons for each in file.firsts if each.id == lock)
         named = _listed([_name(file, each) for each in before], "or")
+        scope = "With the preceding LOCK choices fixed, no" if index else "No"
         lines.append(
-            f"  {lock} takes {_name(file, option)}. No plan that might work has"
+            f"  {lock} takes {_name(file, option)}. {scope} plan that might work has"
             f" {_people(file, persons)} in {named}."
         )
     return lines
@@ -1766,7 +1767,7 @@ def as_text(
     clock = clock_for(file, report)
     lines = _answer_lines(file, clock, report, set_starts=set_starts, set_lengths=set_lengths)
     lines += _in_words_only(file, clock)
-    lines += _terms_in_words(file, clock, report.in_no_plan)
+    lines += _terms_in_words(file, clock, report)
     lines += _ways_left_in_words(file)
     lines += _offer_terms_in_words(file, clock)
     lines += _variants_in_words(file, report)
@@ -2811,13 +2812,13 @@ def _clash(file: File, bet: Bet) -> str:
     return f"{who} cannot take part in {place} if {other} is to {does}"
 
 
-def _terms_in_words(file: File, clock: Clock, in_no_plan: Collection[str] = ()) -> list[str]:
+def _terms_in_words(file: File, clock: Clock, report: Report) -> list[str]:
     """The time now, the DEADLINEs and what cancelling costs now, after the rest of a report.
 
     A FILE that states no time now and no terms for cancelling gets nothing here. Every other
     FILE gets this with each of the three answers. Only one thing turns on the plans: the line
-    of a DEADLINE of an OFFER or a BOOKING in ``in_no_plan`` says that no plan that might work
-    has anybody in its OPTIONs.
+    of a DEADLINE of an OFFER or a BOOKING in ``report.in_no_plan`` says that no plan that
+    might work has anybody in its OPTIONs. The view can show this line before the choices.
     """
     now = file.now()
     bookings = {fact.id: fact for fact in file.facts if isinstance(fact, Booking)}
@@ -2828,11 +2829,18 @@ def _terms_in_words(file: File, clock: Clock, in_no_plan: Collection[str] = ()) 
     }
     offers = {fact.id: fact for fact in file.facts if isinstance(fact, Offer)}
 
+    scope = "No"
+    if report.in_no_plan and report.firsts:
+        choices = dict.fromkeys(option for _, option in report.firsts)
+        selected = _listed([_name(file, option, "and") for option in choices])
+        locks = "LOCK" if len(report.firsts) == 1 else "LOCKs"
+        scope = f"With the {locks} on {selected}, no"
+
     def unused(fact: Booking | Offer) -> str:
-        if fact.id not in in_no_plan:
+        if fact.id not in report.in_no_plan:
             return ""
         names = [_name(file, option, "or") for option in _in_file_order(file, fact)]
-        return f" No plan that might work has anybody in {_listed(names, 'or')}."
+        return f" {scope} plan that might work has anybody in {_listed(names, 'or')}."
 
     def row(each: Deadline | Expiry | Opening) -> str:
         if isinstance(each, Deadline):
