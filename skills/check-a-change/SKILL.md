@@ -19,6 +19,8 @@ At handover, pass on the evidence, open questions and whose approval is outstand
 
 ## Check the proposal against the request
 
+Before you send the reply, check each inherited VARIANT. It proves only that someone tested an idea. Who asked to keep it? Cite their words in the private handover or write “Request unknown.” Never turn a missing message into “Nobody asked.” If the answer changes the advice, put both choices and the question in the travelers’ reply. “At 6:45 you’ll finish seven minutes before the set. For ten minutes to yourselves, start at 6:42. Would you like those extra minutes?” If they already asked for the break, protect it and seek agreement on the new time.
+
 Check what the travelers actually asked before relying on an inherited ranking. “Could we fit this in?” can become “Yes” when a timetable changes. Show what would make it work and keep the choice open. If someone recorded a like or indifference on that evidence alone, flag it to the next planner and keep it out of the recommendation. Keep any conditions on going.
 
 Use the local CLI where you can read the FILE and proposal. Keep both private. Keep identity documents and medical records outside the FILE. A proposal and both reports can repeat source text. Name a private document with a short label such as “Friday rail receipt”. Leave out codes, credentials, document numbers and links that give access to a reservation. Before handing over the work, check the whole FILE and every copy of the proposal and report.
