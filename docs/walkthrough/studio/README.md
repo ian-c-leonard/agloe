@@ -17,7 +17,7 @@ The first check says UNDETERMINED. Both previews say FEASIBLE. In the first, an 
 
 The next planner needs the distinction even if the studio never replies.
 
-> Sam can still go on Saturday. The studio checked one place. Ask whether Jo can join Sam and whether both can walk in free at ten. If Jo cannot join, go back to both travelers before dropping the shared plan.
+> Sam can still go on Saturday. The studio checked one place. Ask the studio, “Can Sam and Jo both take part at ten on Saturday? What would each of us need to arrange or pay, and by when?” If Jo cannot join, go back to both travelers before dropping the shared plan.
 
 ## Both have receipts
 
@@ -33,7 +33,11 @@ If Jo can’t come, ask the studio whether it will take the place back. The answ
 
 ## Jo has no pass
 
-Start again from the original question. Jo says, “I don’t have a pass. I can only go if it’s free.” Ask the studio whether Jo can join Sam at ten free of charge, including any registration needed and when to arrange it. A question just about walking in could miss a free reservation.
+Start again from the original question. Jo says, “I don’t have a pass. I can only go if it’s free.” Ask the studio whether Jo can join Sam at ten free of charge, including any registration needed and when to arrange it. The studio could truthfully say “no” to a question about walking in and still have a free place for Jo.
+
+> Can Jo take part with Sam at ten on Saturday for free? If so, what does Jo need to do, and by when?
+
+If Jo has also said “I won’t register,” include that condition. A free place that requires registration no longer answers Jo’s request.
 
 Try a separate [reply about registration](register.json) against the original FILE.
 
