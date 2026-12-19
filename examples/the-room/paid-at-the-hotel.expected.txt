@@ -35,7 +35,7 @@ The plan relies on these FACTs and DECISIONs:
   lock-breakfast: Alex takes part in Breakfast
   lock-skydeck: Alex takes part in Skydeck visit
 
-What the BOOKINGs state that they paid:
+Payments recorded on BOOKINGs
   room: 189.00 USD, still to pay at 11:30 pm on Friday 14 May 2027 (when Night at the hotel starts), by Alex
   skydeck-ticket: 32.00 USD, paid by Alex
 

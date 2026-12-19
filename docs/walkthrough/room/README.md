@@ -15,6 +15,18 @@ At 9 am on May 12 Alex and Sam write, “We have $40 left to spend. Both of us m
 
 Alex can ask the hotel how much would return to the shared fund and when it would be available. Sam can check whether the seller will hold the room until they can pay. They still need to agree on the switch and the order of the two steps. Finding the receipt gives no permission to cancel or buy.
 
+## If they keep the room
+
+On May 12 the travelers check the time again. Nobody has paid, cancelled or received a refund since the quote arrived. The original room still covers both guests.
+
+| Chicago time | Second seller | Cost to cancel the original |
+| --- | --- | --- |
+| 9 am | $90 | $20 |
+| Noon | Expired | $20 |
+| 6 pm | Expired | $120 |
+
+Each reading comes from a new confirmed FACT stating the time now. Check which FACT the report uses in `now`. A later estimate cannot displace a confirmed reading. The time a source arrived does not advance the clock on its own.
+
 ## Check the quote
 
 Run from the repository root with the fictional [FILE](trip.json) and [quote](quote.json).
