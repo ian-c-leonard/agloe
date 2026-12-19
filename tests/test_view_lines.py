@@ -1055,9 +1055,9 @@ def test_a_list_of_records_is_read_under_its_own_heading() -> None:
     ]
     # A BOOKING has the id that an earlier line starts with: here a line about an OBJECT.
     asked = asked_of(EXAMPLES / "a-ticket" / "not-bought-yet.json")
-    first, rest = asked["text"].split("\nWhat the BOOKINGs state that they paid:\n")
+    first, rest = asked["text"].split("\nPayments recorded on BOOKINGs\n")
     other = "\nWhere each OBJECT is:\n  alex-skydeck-ticket: with Alex when the TRIP starts\n"
-    text = f"{first}{other}\nWhat the BOOKINGs state that they paid:\n{rest}"
+    text = f"{first}{other}\nPayments recorded on BOOKINGs\n{rest}"
     (found,) = lines_of([{**asked, "text": text}])
     tied = [line["text"] for line in found if line["record"] == "alex-skydeck-ticket"]
     assert tied == [
@@ -1065,7 +1065,7 @@ def test_a_list_of_records_is_read_under_its_own_heading() -> None:
         "  alex-skydeck-ticket: 32.00 USD, paid by Alex, from the trip money",
     ]
     # A list under no heading, or under a heading that is there twice, is tied to nothing.
-    for text in (asked["text"].replace("What the BOOKINGs state that they paid:", "Paid:"),):
+    for text in (asked["text"].replace("Payments recorded on BOOKINGs", "Paid:"),):
         (found,) = lines_of([{**asked, "text": text}])
         assert [line["text"] for line in found if line["record"] == "alex-skydeck-ticket"] == [
             "  alex-skydeck-ticket: a BOOKING for Skydeck visit covers Alex"
@@ -1591,7 +1591,9 @@ def test_a_warning_is_tied_to_the_step_above_it() -> None:
         for line in found
         if not line["warns"] and line["step"] is not None
     }
-    assert shows[flight] == "  5:00 pm to 7:30 pm: Flight home, Alex and Sam"
+    assert (
+        shows[flight] == "  5:00 pm to 7:30 pm: Flight home, Alex and Sam. Be at O'Hare by 4:15 pm."
+    )
 
 
 def test_lines_are_tied_to_steps_only_where_the_plan_is_the_one_that_the_view_sent() -> None:
