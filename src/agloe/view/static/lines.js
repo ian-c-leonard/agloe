@@ -815,7 +815,8 @@ function before(all, report, trip) {
  * the id of the cap. In `records`: what the report says of each record that it lists by its
  * id, in the first line that does so. In `conflict`: the line over the records that rule out
  * every plan, or null. In `warnings`: what it warns of at each step, each line with the "!"
- * that the report marks it with. In `explains`: each line with which the report says what
+ * that the report marks it with. In `totals`: warnings across steps, without indentation.
+ * In `explains`: each line with which the report says what
  * its lines marked "!" mean, and under which condition they come true.
  *
  * A report that shows no plan says nothing after its cases, or after the records that rule
@@ -894,6 +895,7 @@ export function statedIn(all) {
   const ends = termsFrom(tied.map((line) => line.text));
   const also = paragraphs(last < 0 ? [] : tied.slice(last + 1, ends));
   const whole = tied.every((line) => line.warns || !WARNING.test(line.text));
+  const totals = tied.filter((line) => line.text.startsWith("! ")).map((line) => line.text);
   const explains = tied.flatMap((line) => (line.text.startsWith(EXPLAINS) ? [line.text] : []));
   // The DEADLINEs are under their one heading in the last part of the report, set in, and
   // those whose time moves with the plan and those whose time nobody knows yet under one of
@@ -907,7 +909,7 @@ export function statedIn(all) {
   };
   const lists = [setIn((text) => DEADLINES.test(text)), setIn((text) => text === MOVING_DEADLINES), setIn((text) => text === UNKNOWN_DEADLINES)].filter((each) => each !== null);
   const deadlines = lists.length ? { over: [...new Set([tied[ends].text, ...lists.map((each) => each.over)])], lines: lists.flatMap((each) => each.rows) } : null;
-  return { heading: cases.length > 1 && heading !== undefined ? heading.text : null, cases, under, inList, first, also, charged, records, conflict: over < 0 ? null : tied[over].text, warnings, explains, whole, deadlines };
+  return { heading: cases.length > 1 && heading !== undefined ? heading.text : null, cases, under, inList, first, also, charged, records, conflict: over < 0 ? null : tied[over].text, warnings, totals, explains, whole, deadlines };
 }
 
 /**

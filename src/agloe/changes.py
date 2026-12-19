@@ -75,10 +75,26 @@ def _summary(which: str, file: File, result: Report) -> list[str]:
     elif not result.itinerary:
         timing = "no steps"
     elif result.robust:
-        timing = "holds at the longest durations"
+        timing = "holds throughout the stated duration ranges"
     else:
         timing = "timing at risk"
-    return [f"{which} — {timing}", *report.money_by_currency(file, result)]
+    return [
+        f"{which} — {timing}",
+        *report.first_timing_risk(file, result),
+        *report.money_by_currency(file, result),
+    ]
+
+
+def _compare_variants(before: File, old: Report, after: File, new: Report) -> list[str]:
+    lines: list[str] = []
+    for v, left, right in zip(before.variants, old.variants, new.variants, strict=True):
+        label = f"VARIANT {v.id}"
+        lines.append(f"{label} — {v.name}: {_answer(left.report)} → {_answer(right.report)}")
+        if left.report.at_worst:
+            lines += report.first_timing_risk(before.supposing(v), left.report, f"{label} before")
+        if right.report.at_worst:
+            lines += report.first_timing_risk(after.supposing(v), right.report, f"{label} after")
+    return lines
 
 
 def _changed_choices(old: Report, new: Report) -> list[dict[str, str]]:
@@ -99,6 +115,20 @@ def _changed_choices(old: Report, new: Report) -> list[dict[str, str]]:
         assert left.variant == right.variant
         compare(left.report, right.report, left.variant)
     return changed
+
+
+def _superseded(after: File, displaced: Sequence[str]) -> list[str]:
+    """Keep the direction of a correction clear even when a plan disappears."""
+    changed = set(displaced)
+    lines: list[str] = []
+    for row in after.outranked:
+        if row.fact.id not in changed:
+            continue
+        if row.replaced_by:
+            lines.extend(f"FACT {new} replaces {row.fact.id}." for new in row.replaced_by)
+        else:
+            lines.append(f"FACT {row.by} outranks {row.fact.id}.")
+    return lines
 
 
 def review(
@@ -150,14 +180,12 @@ def review(
         lines = [
             f"{old.answer.value} → {new.answer.value}. {status}",
             "",
-            *(
-                f"VARIANT {v.id} — {v.name}: {_answer(left.report)} → {_answer(right.report)}"
-                for v, left, right in zip(before.variants, old.variants, new.variants, strict=True)
-            ),
+            *_compare_variants(before, old, after, new),
             *(report.changed_choice_in_words(before, after, **row) for row in choices),
             *_summary("TRIP before" if variants else "Before", before, old),
             *_summary("TRIP after" if variants else "After", after, new),
-            *(["FACTs set aside — " + ", ".join(displaced)] if displaced else []),
+            *report.purchases_in_preview(before, old, after, new),
+            *_superseded(after, displaced),
             "",
             "Records to append" if expect is None else "Records added",
             json.dumps(proposal, ensure_ascii=False, indent=2),
