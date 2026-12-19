@@ -27,7 +27,8 @@ def test_a_flight_that_lands_on_other_clocks_names_them() -> None:
         " to the Art Institute, Alex and Sam",
         "  2:00 pm to 3:00 pm: Museum visit, Alex and Sam",
         "  3:00 pm to 4:00 pm: Blue Line to O'Hare, Alex and Sam",
-        "  5:00 pm to 6:30 pm (America/Denver): Flight home, Alex and Sam",
+        "  5:00 pm to 6:30 pm (America/Denver): Flight home, Alex and Sam."
+        " Be at O'Hare by 4:15 pm (America/Chicago).",
     ]
     assert (
         "  flight-time: Flight home starts at 5:00 pm (America/Chicago) on Saturday 15 May 2027"
@@ -54,7 +55,7 @@ def test_a_report_on_the_clocks_of_one_zone_names_it_once() -> None:
     clocks of Chicago: the report names the zone in the heading of the day, and nowhere else."""
     works = read(DENVER / "works.json")
     text = report.as_text(works, checked(works))
-    assert "  5:00 pm to 7:30 pm: Flight home, Alex and Sam" in text
+    assert "  5:00 pm to 7:30 pm: Flight home, Alex and Sam. Be at O'Hare by 4:15 pm." in text
     assert "(America/" not in text
 
 
@@ -75,7 +76,8 @@ def test_each_step_without_clocks_of_its_own_goes_where_its_persons_are() -> Non
         "  2:00 pm to 3:00 pm: Blue Line to O'Hare, Alex and Sam",
         "",
         "Saturday 15 May 2027 (times in America/Chicago)",
-        "  5:00 pm to 6:30 pm (America/Denver): Flight home, Alex and Sam",
+        "  5:00 pm to 6:30 pm (America/Denver): Flight home, Alex and Sam."
+        " Be at O'Hare by 4:15 pm (America/Chicago).",
     ]
     assert (
         "  visit-time: Museum visit starts at 1:00 pm (America/Denver) on Saturday 15 May 2027"

@@ -12,6 +12,8 @@ The home page is [agloe.ai](https://agloe.ai).
 
 [An airline moves a flight](docs/walkthrough/README.md). See what happens to the connection before writing a single FACT. The [agent workflow](skills/check-a-change/SKILL.md) covers the source, what to ask the traveler and how to apply the approved proposal.
 
+[Two ways to hear the blues](docs/walkthrough/alternatives/README.md) shows how a show can disappear while the TRIP stays FEASIBLE. Use `agloe preview FILE PROPOSAL --variant VARIANT` once for the evening you have in mind and repeat the flag for each alternative. The preview checks them all before and after the change.
+
 Keep identity documents and medical records outside the FILE. Agloe can track who carries a passport without its number. Use a short source label for private papers. Check text and links before sharing a FILE, proposal or report. See the [privacy principle](spec/foundation.md#a-the-file).
 
 ## Status
@@ -56,6 +58,8 @@ uv run agloe starters examples/a-bed-each-night/three-nights.json --time-zone Am
 ```
 
 `agloe mcp` serves the check, the OPTIMIZER, the weighing, the starter WANTs and the schema to an AI agent as MCP tools.
+
+Keep the checked FILE with the report. Imagine two copies of [Alex’s evening](examples/a-must/works.json). In both, give the dinner WANT the id `supper`. In one Alex needs deep-dish pizza. In the other Alex needs mushroom pizza. The JSON reports can be identical. Then the pizzeria runs out of deep-dish crusts but still serves mushroom pizza. The first trip becomes UNDETERMINED because Alex needs another way to get deep-dish pizza. The second stays FEASIBLE. Read the request behind `supper` before changing dinner.
 
 Agloe never chooses what to do next. A skill does: a method of planning that an agent reads. [Keep it open](skills/keep-it-open/SKILL.md) asks which choices the travelers want to keep open, what waiting costs and when they need to decide. [Check a change](skills/check-a-change/SKILL.md) takes a new piece of information through a preview and asks for approval before writing to the FILE.
 

@@ -103,6 +103,7 @@ from agloe.file import (
     TripEnd,
     TripStart,
     Untimed,
+    Unwritable,
     Want,
     Window,
     WithObject,
@@ -250,6 +251,48 @@ def _day_coverage(file: File) -> list[_DayCoverage]:
             }
         )
     return coverage
+
+
+def _dates_in_preview(day: _DayCoverage | None) -> str:
+    if day is None:
+        return "no such minimum."
+
+    def named(iso: str) -> str:
+        return date_name(date.fromisoformat(iso))
+
+    first, last = day["first"], day["last"]
+    dates = "no full stretches"
+    if first is not None and last is not None:
+        dates = named(first) if first == last else f"{named(first)} through {named(last)}"
+    if partial := day["partial"]:
+        what = "stretch" if len(partial) == 1 else "stretches"
+        starts = _listed([named(d) for d in partial])
+        return f"{dates}. No minimum for the partial {what} starting on {starts}."
+    return f"{dates}."
+
+
+def changed_dates_in_words(before: File, after: File) -> list[str]:
+    """Show a change to the dates covered even when the answers and counts agree."""
+    old = {day["want"]: day for day in _day_coverage(before)}
+    new = {day["want"]: day for day in _day_coverage(after)}
+    if old == new:
+        return []
+    wants = {w.id: w for w in (*before.wants, *after.wants)}
+    lines: list[str] = []
+    for key in old | new:
+        left, right = old.get(key), new.get(key)
+        if left == right:
+            continue
+        want = wants[key]
+        assert want.at_least is not None and want.at_least.stretch is not None
+        lines += [
+            "",
+            f"Dates covered by {want.name} ({key})",
+            f"  Each day{_days_of_a_limit(want.at_least.stretch)}.",
+            f"  Before — {_dates_in_preview(left)}",
+            f"  After — {_dates_in_preview(right)}",
+        ]
+    return lines
 
 
 def _bookings_to_check(file: File) -> list[Booking]:
@@ -1673,6 +1716,14 @@ def step_zones(file: File, itinerary: Sequence[Step]) -> list[tuple[str, str]]:
     return zones
 
 
+def arrive_by(file: File, option: str | None, persons: tuple[str, ...], start: int) -> int | None:
+    """The arrival time to show for this start, if anyone has to be there early."""
+    if option is None or not persons:
+        return None
+    cutoff = file.cutoff(option)
+    return start - cutoff.margin if cutoff and cutoff.margin else None
+
+
 def clock_for(file: File, report: Report) -> Clock:
     """The clock for one report: with offsets if the times it shows on the clocks of one zone
     have more than one, and naming the zone with each time where it shows times on the clocks
@@ -1724,6 +1775,13 @@ def clock_for(file: File, report: Report) -> Clock:
     offsets: dict[str, set[timedelta | None]] = {}
     for moment, zone in shown:
         offsets.setdefault(zone, set()).add(local(moment, zone).utcoffset())
+    for step, (starts, _) in zip(report.itinerary, zones, strict=True):
+        if (due := arrive_by(file, step.option, step.persons, step.start)) is not None:
+            try:
+                offsets[starts].add(local(due, starts).utcoffset())
+            except Unwritable:
+                # Outside the calendar the report gives a length of time instead.
+                continue
     changes = any(len(each) > 1 for each in offsets.values())
     # Where every time shown is on the clocks of one zone, the report names that zone once.
     zone = next(iter(offsets)) if len(offsets) == 1 else file.zone
@@ -3406,6 +3464,18 @@ def _budgets(file: File, first: str = "") -> list[str]:
     return lines
 
 
+def _arrival_note(file: File, step: Step, clock: Clock) -> str:
+    """When the people taking part have to be at the PLACE for the start shown."""
+    due = arrive_by(file, step.option, step.persons, step.start)
+    if due is None:
+        return ""
+    try:
+        when = "by " + clock.time(due, clock.day(step.start))
+    except Unwritable:
+        when = f"at least {_span(step.start - due)} before the start"
+    return f". Be at {_starts_at(file, step.option)} {when}."
+
+
 def _feasible(
     file: File,
     clock: Clock,
@@ -3444,6 +3514,7 @@ def _feasible(
             what += f", from {places[step.origin]} to {places[step.destination]}"
         # An OPTION can happen with nobody in it: then the line names nobody.
         who = f", {_people(file, step.persons)}" if step.persons else ""
+        who += _arrival_note(file, step, clock.on(starts))
         lines.append(f"  {clock.on(starts).steps(step.start, step.end, day, ends)}: {what}{who}")
         lines += [f"    ! {mark}" for mark in marks.get(number, [])]
         for thing, person in step.handed:
