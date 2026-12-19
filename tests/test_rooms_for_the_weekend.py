@@ -6,13 +6,14 @@ its OPTIONs where they need a right, unless they take there another such place t
 hold. A BUDGET that lists one of them pays for it.
 """
 
+import json
 from collections.abc import Mapping, Sequence
 from itertools import combinations, product
 from random import Random
 
 import pytest
 
-from agloe import reference
+from agloe import reference, report
 from agloe.answers import Answer, Report
 from agloe.file import File, Offer
 from tests.stories import (
@@ -147,6 +148,43 @@ def test_jo_comes_on_saturday_and_shares_the_room_bought_for_friday() -> None:
         ("saturday", "jo", "jos-card", "friday"),
     ]
     assert held(found) == {("the-weekend", 1): {"alex", "jo"}}
+
+
+@pytest.mark.parametrize("open_fact", ["price", "funding", "breakfast"])
+def test_jo_holds_the_room_even_when_the_plan_buys_it_before_jo_arrives(open_fact: str) -> None:
+    offer = rooms("the-weekend", "friday", "saturday")
+    if open_fact == "price":
+        del offer["offer"]["prices"]
+    budgets = [budget("card", "jo"), EUROS]
+    if open_fact == "funding":
+        # Alex has no dollars, and nobody has said how Jo can pay.
+        budgets = [budget("card", "sam"), budget("euros", "alex", holds=["EUR"])]
+    file = weekend(
+        offer,
+        stays={"friday": ["alex"], "saturday": ["alex", "jo"]},
+        budgets=budgets,
+        caps=[cap("card", "300.00 USD")],
+        wants=[must("breakfast", "jo")] if open_fact == "breakfast" else [],
+    )
+    found = checked(file)
+    assert found.answer is Answer.UNDETERMINED
+    said = json.loads(json.dumps(report.as_json(file, found)))
+    words = report.as_text(file, found)
+    assert said["plans"]
+    for plan in said["plans"]:
+        assert [(b["person"], b["option"], b["place_number"]) for b in plan["buys"]] == [
+            ("alex", "friday", 1),
+            ("jo", "friday", 1),
+        ]
+        if open_fact == "breakfast":
+            assert plan["caps"][0]["to_buy"] == "300.00"
+            assert all(b["budget"] == "card" for b in plan["buys"])
+    if open_fact == "price":
+        assert [b["person"] for b in said["missing"][0][0]["buys"]] == ["alex", "jo"]
+        assert "the price of 1 place from the-weekend can be paid for alex and jo" in words
+    if open_fact == "funding":
+        assert [b["person"] for b in said["missing"][0][0]["buys"]] == ["jo"]
+        assert "within its caps (one from the-weekend for 300.00 USD)" in words
 
 
 def test_the_same_people_hold_the_room_every_night() -> None:

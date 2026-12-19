@@ -256,16 +256,24 @@ def test_two_offers_and_the_cheaper_one_is_shared() -> None:
     ]
 
 
-def test_count_the_places_in_a_conditional_plan() -> None:
-    """Breakfast is open. Alex and Sam share one room, Kim takes the other."""
-    file = night(rooms(2, 2), caps=[cap("money", "450.00 USD")], wants=[must("breakfast", "sam")])
+def conditional(file: File) -> Document:
+    """The purchases as a reader of JSON sees them."""
     found = checked(file)
     assert found.answer is Answer.UNDETERMINED
-    (plan,) = json.loads(json.dumps(report.as_json(file, found)))["plans"]
+    return json.loads(json.dumps(report.as_json(file, found)))
+
+
+@pytest.mark.parametrize("other", ["sam", "kim"])
+def test_count_the_places_in_a_conditional_plan(other: str) -> None:
+    """Breakfast is open. The price alone cannot tell who shares with Alex."""
+    file = night(
+        rooms(2, 2),
+        caps=[cap("money", "450.00 USD")],
+        wants=[must("breakfast", "sam"), sharing("pair", "alex", other)],
+    )
+    (plan,) = conditional(file)["plans"]
     assert [(b["person"], b["place_number"]) for b in plan["buys"]] == [
-        ("alex", 1),
-        ("sam", 1),
-        ("kim", 2),
+        (person, 1 if person in ("alex", other) else 2) for person in PEOPLE
     ]
     assert plan["caps"][0]["to_buy"] == "400.00"
 
@@ -283,12 +291,10 @@ def test_a_shared_room_can_be_paid_for_by_one_guest() -> None:
         )
 
     file = hotel(None)
-    found = checked(file)
-    assert found.answer is Answer.UNDETERMINED
-    said = json.loads(json.dumps(report.as_json(file, found)))
+    said = conditional(file)
     assert [b["place_number"] for b in said["missing"][0][0]["buys"]] == [1, 1]
     assert [b["place_number"] for b in said["plans"][0]["buys"]] == [1, 1]
-    words = report.as_text(file, found)
+    words = report.as_text(file, checked(file))
     assert "the price of 1 place from rooms can be paid for alex and sam" in words
     assert "can each pay" not in words
     assert checked(hotel("200.00 USD")).answer is Answer.FEASIBLE
@@ -302,7 +308,7 @@ def test_repeat_numbers_in_different_offers_are_different_purchases() -> None:
         caps=[cap("money", "450.00 USD")],
         wants=[must("breakfast", "sam")],
     )
-    (plan,) = json.loads(json.dumps(report.as_json(file, checked(file))))["plans"]
+    (plan,) = conditional(file)["plans"]
     assert [(b["offer"], b["place_number"]) for b in plan["buys"]] == [
         ("twin", 1),
         ("twin", 1),
