@@ -3008,21 +3008,35 @@ def _clock_in_preview(file: File) -> str:
 
 
 def fees_in_preview(before: File, after: File) -> list[str]:
-    """Compare the same BOOKING, even where the plan leaves it out or no plan works."""
-    original = {f.id for f in before.facts if isinstance(f, Booking)}
-    kept = [f for f in after.facts if isinstance(f, Booking) and f.id in original]
-    if not kept:
-        return []
+    """Keep separate receipts distinct, even when they cover the same OPTIONs."""
+    original = {f.id: f for f in before.facts if isinstance(f, Booking)}
+    revised = {f.id: f for f in after.facts if isinstance(f, Booking)}
+    bookings = original | revised
+    separate = original.keys() ^ revised.keys()
     lines: list[str] = []
     for kind in KINDS_OF_TERMS:
+        if not any(b.terms(kind) for b in bookings.values()):
+            continue
         left = _current_costs(before, kind)
         right = _current_costs(after, kind)
+        compare_sides = any(bookings[id].terms(kind) for id in separate)
         changes: list[str] = []
-        for booking in kept:
-            if not booking.terms(kind):
+        for id, booking in bookings.items():
+            # A new record can correct a charge, split a stay or add a second room.
+            if id in separate:
+                if not compare_sides:
+                    continue
+                side, file, costs = (
+                    ("Before", before, left) if id in original else ("After", after, right)
+                )
+                missing = "time unknown" if booking.terms(kind) else "no terms stated"
+                value = _charge_in_words(costs.get(id, missing))
+                changes.append(
+                    f"  {side} — {id}, the BOOKING for {_booked(file, booking)}: {value}"
+                )
                 continue
-            was = left.get(booking.id, "time unknown")
-            now = right.get(booking.id, "time unknown")
+            was = left.get(id, "time unknown")
+            now = right.get(id, "time unknown")
             if isinstance(was, tuple) and isinstance(now, tuple) and set(was) == set(now):
                 continue
             if was != now:
@@ -3035,11 +3049,16 @@ def fees_in_preview(before: File, after: File) -> list[str]:
     if not lines:
         return []
 
+    first, second = _clock_in_preview(before), _clock_in_preview(after)
+    times = (
+        [f"  Time used for both — {first}"]
+        if first == second
+        else [f"  Before — {first}", f"  After — {second}"]
+    )
     return [
         "",
-        "What the seller would charge",
-        f"  Before — {_clock_in_preview(before)}",
-        f"  After — {_clock_in_preview(after)}",
+        "Terms for cancelling or changing a BOOKING",
+        *times,
         *lines,
         "Check payments and refunds separately.",
     ]

@@ -9,7 +9,7 @@ from agloe import answers, compiler, report
 from agloe.changes import review
 from agloe.file import load
 from tests.stories import EXAMPLES, FOUND_LATER, Document
-from tests.test_deadlines import ALL, FREE, MONDAY, TUESDAY, WEDNESDAY, a_night, term
+from tests.test_deadlines import ALL, FREE, MONDAY, TUESDAY, WEDNESDAY, a_night, a_ticket, term
 
 DESK = EXAMPLES.parent / "docs/walkthrough/fees/desk.json"
 ROOM = EXAMPLES / "the-room/a-change.json"
@@ -122,3 +122,29 @@ def test_a_clock_proposal_that_loses_to_the_desk_cannot_change_the_fee(tmp_path:
     fact: Document = {"id": "later", "now": WEDNESDAY, "at": FOUND_LATER}
     fact["source"] = {"evidence": "assumed", "text": "Try waiting"}
     assert "What cancelling costs now:" not in opening(tmp_path, doc, fact)
+
+
+def test_a_revised_receipt_can_leave_a_fee_unstated(tmp_path: Path) -> None:
+    path = tmp_path / "stay.json"
+    path.write_bytes(ROOM.read_bytes())
+    expected = json.loads(review(path, DESK, None, True))["expect"]
+    review(path, DESK, expected, False)
+    correction = DESK.with_name("terms.json")
+    words = review(path, correction, None, False).split("Records to append")[0]
+    assert words.count("FACT desk, confirmed") == 1
+    assert "Time used for both — 6:00 pm (America/Chicago)" in words
+    assert "Before — room, the BOOKING for Night at the hotel: 189.00 USD" in words
+    assert "After — desk-terms, the BOOKING for Night at the hotel: 95.00 USD" in words
+    assert "Before — room, the BOOKING for Night at the hotel: 25.00 USD" in words
+    assert "After — desk-terms, the BOOKING for Night at the hotel: no terms stated" in words
+    assert "skydeck-ticket" not in words
+    assert "189.00 USD →" not in words
+    assert "Check payments and refunds separately." in words
+
+
+def test_a_second_booking_for_the_same_night_does_not_replace_the_first(tmp_path: Path) -> None:
+    doc = a_night(term(ALL), now=MONDAY)
+    extra = a_ticket("extra", term(FREE))
+    words = opening(tmp_path, doc, extra)
+    assert "After — extra, the BOOKING for night: nothing" in words
+    assert "room, the BOOKING" not in words and "189.00 USD →" not in words

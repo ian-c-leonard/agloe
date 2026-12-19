@@ -11,3 +11,9 @@ uv run agloe preview examples/the-room/a-change.json docs/walkthrough/fees/desk.
 Both reports say FEASIBLE. The proposal changes only the time used for the check. The hotel’s terms are the same throughout. The fee for a change starts at noon on Tuesday. The cancellation charge starts at six on Wednesday, including that minute.
 
 The opening comparison gives both amounts before the records an agent proposes to add. The full reports show the terms in force on each side. The price for another night remains unknown. Nothing here instructs the hotel to act.
+
+## The desk calls back
+
+At 6:10 the desk sends [a correction](terms.json). To follow along, add the FACT from the first proposal to a practice copy and preview this one against the copy. The desk says the cancellation charge at six was $95. The report uses six on both sides. The time of the message tells us when Alex learned the terms. The earlier record put it at $189. Both describe the same Friday stay according to the desk. A second record for the same night could also be a second room, so the preview names the two BOOKINGs separately.
+
+The correction replaces the whole record. It leaves out the fee for a change. Check with the hotel before counting on the $25 fee. Keep the question of any payment or refund separate.
