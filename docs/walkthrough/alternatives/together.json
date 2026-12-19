@@ -1,0 +1,24 @@
+{
+  "wants": [
+    {
+      "id": "hear-lin",
+      "name": "Hear Lin play",
+      "replaces": [
+        "blues"
+      ],
+      "itinerary": {
+        "words": "I’d happily hear jazz instead. What I really want is to hear Lin play. Is Lin still in the rooftop band on Saturday?"
+      },
+      "holders": [
+        {
+          "person": "sam",
+          "degree": "like",
+          "by": "sam",
+          "at": "2027-05-14T15:00:00-05:00[America/Chicago]"
+        }
+      ],
+      "by": "sam",
+      "at": "2027-05-14T15:00:00-05:00[America/Chicago]"
+    }
+  ]
+}

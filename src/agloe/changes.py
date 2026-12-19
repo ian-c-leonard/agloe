@@ -226,6 +226,11 @@ def review(
     else:
         status = "Preview only. Nothing written." if expect is None else "Applied."
         unchecked = [w.id for w in after.in_words if w.musts or w.must_nots]
+        # A replacement can itself be replaced. Show only the ones that still hold,
+        # once even where several requests gave way to the same one.
+        active = {w.id for w in after.wants}.difference(unchecked)
+        added = cast(Records, proposal).get("wants", [])
+        current = [w["id"] for w in added if w.get("replaces") and w["id"] in active]
         unused = [fact for fact in displaced if fact not in before.ids]
         lines = [
             f"{old.answer.value} → {new.answer.value}. {status}",
@@ -238,6 +243,11 @@ def review(
             *_summary("TRIP after" if variants else "After", after, new),
             *(["FACTs set aside — " + ", ".join(displaced)] if displaced else []),
             "",
+            *_review_changes(
+                "New requests in place of earlier ones",
+                after,
+                {"wants": current} if current else {},
+            ),
             *_review_changes(
                 "Requirements to check with the travelers in the proposed plan",
                 after,
