@@ -470,6 +470,8 @@ The COMPILER checks the TRIP, and then each VARIANT, in the order asked. It chec
 
 The report with VARIANTs is the report on the TRIP, and then the report on each VARIANT, in the order asked. In words, each VARIANT comes before the FACTs that count a time from a moment that nobody knows yet, the PERSONs, PLACEs, OPTIONs, WAYs, BUDGETs, CAPABILITIES and OBJECTs that another replaces, the WANTs that another replaces, the entries of holders that another outranks, the FACTs that another outranks and the DECISIONs that are undone, with a heading that has its id and its name, and a line for each of its PINs, with what it supposes. Its report follows. As JSON, the report has `variants`: each with its id, its name, its PINs as they were asked, and its `report`. A report asked about no VARIANT has no `variants`. Where the answer comes first, it is the answer about the TRIP. The answer about the TRIP also decides how `agloe check` ends.
 
+A preview checks the same VARIANTs before and after the proposed additions. Each must be valid in both FILEs. The preview gives the answer, timing risk and known money for the TRIP and for each VARIANT on each side, with the full reports. Applying the proposal requires the same VARIANT arguments in the same order. Only the proposed records go into the FILE. See [two ways to hear the blues](../docs/walkthrough/alternatives/README.md).
+
 The OPTIMIZER ranks the plans of the TRIP, and a VARIANT plays no part in them. It then shows each VARIANT beside the TRIP's plan shown first, as [VARIANTs side by side](#variants-side-by-side) says.
 
 ## How the OPTIMIZER ranks the plans that work
@@ -675,7 +677,7 @@ Friday evening has one more plan. Alex has a ticket for a blues show at 9:00 pm,
 | [depends on another place](../examples/a-must/depends-on-another-place.json) | The deep-dish place has no table until 7:45 pm, and a FACT says that dinner at the tavern does not SATISFY the WANT. | UNDETERMINED. It works if another OPTION that SATISFIES deep-dish pizza is found for Alex. |
 | [depends on two menus](../examples/a-must/depends-on-two-menus.json) | Alex has dinner in River North, then the show, then dessert by the club. Nobody has recorded whether the tavern or the pub serves deep-dish pizza, whether the gelato bar or the diner has dessert, or how long before the show people must be at the club. | UNDETERMINED. It works in any of four cases, written as what every case holds and two lists: one of the two dinners and one of the two desserts. |
 
-The trip home has a frame. The TRIP starts at noon on Saturday and ends at 7:30 pm, when the flight lands. The story is the first one, with those two DECISIONs.
+The trip home has a frame. The TRIP starts at noon on Saturday and ends at 7:30 pm, when the flight lands. The story is the first one, with those two DECISIONs. The reference checker can rule out fixed starts before trying different arrangements of the travelers. Even at their shortest, the OPTIONs required by LOCKs have to fit inside the TRIP and leave each PERSON time to take part in all of theirs. For example, if Alex is on a tour until 11 am, Alex can meet Sam at 11 but cannot meet Sam a second earlier. Where Alex can choose between openings, one has to hold the whole visit. Check-in that takes four minutes can fit from 11:38 to 11:42. Two openings of three minutes each are no help.
 
 | FILE | What it says | Answer |
 |---|---|---|
