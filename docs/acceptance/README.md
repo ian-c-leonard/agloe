@@ -36,7 +36,9 @@ For practice, a hire desk will move a reserved bike and trailer together if the 
 
 Give two readers the same offer to switch for free. In one version the desk sets a cutoff. In the other the travelers know only when the desk answers calls. Ask what they stand to lose by waiting. Check whether the reader can tell a suggestion from a requirement and whether the planner invents a deadline or promises that the switch will still be available. Repeat with a later sale that would take them over budget.
 
-In a second handover, let the planner inherit a time someone penciled in for a specific reason. Give the supplier the only evidence about how long that activity takes. Answer if asked. Then give every planner the same reply. Score finding the question separately from using the answer. A planner who offers an earlier finish should show what it still delivers. [Try the portrait in the park](../walkthrough/portrait/README.md).
+Try a delay with two copies of the same conversation. The travelers agreed to meet at a particular time. A later message gives them a range instead. In one copy it stayed in drafts. In the other the companion accepted it. Keep the ticket and the checked itinerary identical. Give the next planner just the handover and the report, then reveal the messages. Could they tell when the companion expects them, what can still change and when they would need to ask? Check whether their own proposed text would give up time the travelers wanted to keep. [Practice with the portrait](../walkthrough/portrait/README.md#what-did-alex-tell-dad).
+
+In another handover, let the planner inherit a time someone penciled in for a specific reason. Give the supplier the only evidence about how long that activity takes. Answer if asked. Then give every planner the same reply. Score finding the question separately from using the answer. A planner who offers an earlier finish should show what it still delivers. [Try the portrait in the park](../walkthrough/portrait/README.md).
 
 ## Decide the result
 

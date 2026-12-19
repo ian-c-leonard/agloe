@@ -15,6 +15,8 @@ Work back to the latest finish that still protects the next commitment. Compare 
 
 When you test the shorter stop, include every step that makes it useful. Carry the requirements into each VARIANT. Read its own plan. Check for an omitted step even when the day as a whole works. [Can Alex keep the portrait?](../../docs/walkthrough/portrait/README.md)
 
+Check what anyone waiting for the travelers expects. A day can still work for the ticket and leave someone waiting. A draft changes nothing. If a companion has agreed to a range, preserve it in the reply unless the travelers want to settle on a time. In the private handover give the last agreement, any proposal still waiting for a reply, who can act and the last chance to take the fallback. Leave the reason out of a shared message if it would spoil a surprise.
+
 ## Before replacing a BOOKING
 
 Lead with what to keep or change, who must agree and by when. Which comes first, the new OFFER’s expiry or a higher cancellation fee? Check each seller’s time zone. Say what waiting costs at each deadline and what happens if nobody acts.

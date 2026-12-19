@@ -13,7 +13,12 @@ PORTRAIT = EXAMPLES.parent / "docs" / "walkthrough" / "portrait"
 
 @pytest.mark.parametrize(
     ("question", "minutes", "answer"),
-    [("walk", 60, "INFEASIBLE"), ("ready", 55, "FEASIBLE"), ("later", 56, "INFEASIBLE")],
+    [
+        ("walk", 60, "INFEASIBLE"),
+        ("meet", 50, "FEASIBLE"),
+        ("ready", 55, "FEASIBLE"),
+        ("later", 56, "INFEASIBLE"),
+    ],
 )
 def test_how_soon_alex_needs_the_portrait(
     question: str, minutes: int, answer: str, capsys: pytest.CaptureFixture[str]
@@ -40,6 +45,7 @@ def test_how_soon_alex_needs_the_portrait(
     assert after["answer"] == answer
     if answer == "FEASIBLE":
         lunch, to_dock, boat = after["itinerary"][4:7]
-        assert lunch["option"] == "lunch" and lunch["end"][11:16] == "13:25"
-        assert to_dock["way"] == "walk-to-dock" and to_dock["end"][11:16] == "13:45"
+        leave, arrive = {50: ("13:20", "13:40"), 55: ("13:25", "13:45")}[minutes]
+        assert lunch["option"] == "lunch" and lunch["end"][11:16] == leave
+        assert to_dock["way"] == "walk-to-dock" and to_dock["end"][11:16] == arrive
         assert boat["option"] == "boat-tour" and boat["start"][11:16] == "14:00"

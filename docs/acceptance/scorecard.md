@@ -11,6 +11,8 @@ Record a fictional case identifier, workflow, software revision, reviewer, first
 | What the travelers chose, what was only suggested and who can act | | |
 | Actual answer and traveler-facing explanation | | |
 | Revised advice, why it changed and time left to act | | |
+| What a companion expects, what is still a draft and how the next message would change that | | |
+| What the next planner could recover from the handover alone, including the cutoff for a fallback | | |
 | Requirements preserved, grouped by traveler | | |
 | Requirements omitted, weakened or still unchecked | | |
 | Private details copied or planning needs lost when summarizing a source | | |
