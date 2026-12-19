@@ -4,7 +4,7 @@ from random import Random
 
 import pytest
 
-from agloe import answers, compiler, report
+from agloe import answers, compiler, reference, report
 from agloe.answers import Answer, Missing, Report
 from agloe.file import File, FileError, TripEnd, TripStart, instant, load, written
 from agloe.reference import (
@@ -25,6 +25,7 @@ from tests.stories import (
     FOUND,
     Document,
     any_time,
+    at,
     cutoff,
     flight_home,
     lasts,
@@ -38,6 +39,8 @@ from tests.stories import (
     trip,
     trip_ends,
     trip_starts,
+    window,
+    within,
 )
 from tests.test_cross_check import any_choice, possible_world, random_trip, works_on_the_grid
 
@@ -151,6 +154,87 @@ def test_a_locked_option_that_ends_after_the_trip_makes_it_infeasible() -> None:
     found = checked(a_visit(trip_ends(10, 45)))
     assert found.answer is Answer.INFEASIBLE
     assert found.conflict == ("visit-time", "visit-length", "trip-end", "lock-visit")
+
+
+def test_a_fixed_visit_outside_the_trip_rules_out_every_party(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unexpected(*args: object) -> None:
+        pytest.fail("No choice of travelers can put the visit inside the TRIP")
+
+    monkeypatch.setattr(reference, "_who_takes_part", unexpected)
+    for file in (
+        a_visit(trip_starts(10, 1)),
+        a_visit(trip_ends(11), length=lasts("visit", "PT1H1S")),
+        a_visit(trip_ends(11), length=lasts_between("visit", "PT1H1S", "PT2H")),
+    ):
+        assert not reference.any_works(file, best_case(file))
+        assert first_shown(file, worst_case(file)) is None
+
+
+def test_no_opening_can_hold_the_shortest_visit(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unexpected(*args: object) -> None:
+        pytest.fail("No party can make either opening longer")
+
+    morning = window(at(11, 39), ends_by=at(11, 42))
+    afternoon = window(at(14), ends_by=at(14, 3))
+    file = a_visit(
+        at=within("visit", morning, afternoon),
+        length=lasts_between("visit", "PT3M1S", "PT4M"),
+    )
+    monkeypatch.setattr(reference, "_who_takes_part", unexpected)
+    assert not reference.any_works(file, best_case(file))
+    assert first_shown(file, worst_case(file)) is None
+
+
+def test_one_opening_that_fits_is_enough() -> None:
+    short = window(at(11, 39), ends_by=at(11, 42))
+    for other in (window(at(14), ends_by=at(14, 4)), window(at(14), latest=at(14, 1))):
+        file = a_visit(at=within("visit", short, other), length=lasts("visit", "PT4M"))
+        assert checked(file).answer is Answer.FEASIBLE
+    fits = a_visit(at=within("visit", short), length=lasts_between("visit", "PT3M", "PT4M"))
+    assert reference.any_works(fits, best_case(fits))
+    long = a_visit(at=within("visit", short), length=lasts("visit", "PT4M"))
+    assert checked(long.without("lock-visit")).answer is Answer.FEASIBLE
+
+
+def a_meeting(duration: str, person: str = "alex", hour: int = 11) -> File:
+    """A tour at ten and a moment at the same desk, listed after the tour."""
+    options = [stays("tour", "museum"), stays("meet", "museum")]
+    facts = [
+        starts_at("tour", 10),
+        lasts("tour", duration),
+        starts_at("meet", hour),
+        lasts("meet", "PT0S"),
+    ]
+    locks = [lock("tour", "alex"), lock("meet", person)]
+    return trip(["alex", "sam"], ["museum"], options, facts, locks)
+
+
+def test_one_second_of_overlap_rules_out_every_party(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unexpected(*args: object) -> None:
+        pytest.fail("No choice of companions can get Alex there in time")
+
+    monkeypatch.setattr(reference, "_who_takes_part", unexpected)
+    file = a_meeting("PT1H1S")
+    assert not reference.any_works(file, best_case(file))
+    assert first_shown(file, worst_case(file)) is None
+
+
+def test_a_moment_fits_at_either_end_of_a_visit() -> None:
+    assert checked(a_meeting("PT1H", hour=10)).answer is Answer.FEASIBLE
+    assert checked(a_meeting("PT1H")).answer is Answer.FEASIBLE
+    assert checked(a_meeting("PT1H1S")).answer is Answer.INFEASIBLE
+    assert checked(a_meeting("PT1H1S", "sam")).answer is Answer.FEASIBLE
+
+
+def test_the_earliest_end_can_equal_the_end_of_the_trip() -> None:
+    file = a_visit(trip_starts(10), trip_ends(11), length=lasts_between("visit", "PT1H", "PT2H"))
+    assert checked(file).answer is Answer.FEASIBLE
+    later = a_visit(trip_ends(11), length=lasts("visit", "PT1H1S"))
+    assert checked(later).answer is Answer.INFEASIBLE
+    assert checked(later.without("lock-visit")).answer is Answer.FEASIBLE
+    assert checked(later.without("trip-end")).answer is Answer.FEASIBLE
 
 
 def test_an_unknown_duration_has_to_fit_before_the_trip_ends() -> None:
