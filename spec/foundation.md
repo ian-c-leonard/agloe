@@ -27,7 +27,7 @@ This document states what a TRIP means and what the COMPILER and the OPTIMIZER a
 **A4. Hermetic, reproducible evaluation.** The COMPILER reads only the FILE, its own pinned rules and its SETTINGs: no network, no hidden state. Outside information enters as FACTs with their source and date. Every report names the FILE revision, the COMPILER version and the time it treated as now.
 *Serves:* deterministic, trustworthy. *Source:* Bazel's definition of hermeticity; the Reproducible Builds definition; W3C PROV-DM (2013) for provenance; referential transparency (Strachey, 1967).
 
-**A5. Stable identifiers.** Every record has an id assigned once that never changes, rather than one computed from its content. References, DECISIONs and DISMISSALs keep pointing at the right thing through edits.
+**A5. Stable identifiers.** Every record has an id assigned once that never changes, rather than one computed from its content. References, DECISIONs and DISMISSALs keep pointing at the right thing through edits. Read an id in a report against the revision of the FILE that produced it. The id alone need not say what a traveler asked for.
 *Serves:* durable, multiplayer. *Source:* surrogate keys (Hall, Owlett and Todd, 1976; adopted by Codd, 1979).
 
 **A6. Machine-readable contract.** The schema is published, every FINDING has a stable code, and the COMPILER is available to agents as an MCP tool. The same library and tool also answer plain questions about the FILE, such as which OPTIONs are LOCKed, who is taking part in this ferry, or what a VARIANT PINs, so agents never have to read and interpret the raw FILE themselves.
