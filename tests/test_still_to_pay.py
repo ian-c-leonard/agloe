@@ -41,12 +41,15 @@ def test_a_payment_can_say_when_it_is_due() -> None:
     assert tour.paid[0].still_to_pay and tour.paid[0].due_counted is not None
     found = checked(file)
     assert found.answer is Answer.FEASIBLE
+    # Only Alex goes to the talk. Sam's balance and Jo's payment still count.
+    assert [step.persons for step in found.itinerary if step.option == "talk"] == [("alex",)]
     words = in_words(file)
     assert words[words.index(RECEIPTS) + 1 : words.index(RECEIPTS) + 4] == [
         "  tour-booking: 32.00 USD, still to pay at 10:00 am on Saturday 15 May 2027 (when tour"
         " starts), by alex",
-        "  sam-talk: 8.50 USD, still to pay at 9:00 am on Saturday 15 May 2027",
-        "  jo-talk: 8.50 USD, paid by jo",
+        "  sam-talk: 8.50 USD, still to pay at 9:00 am on Saturday 15 May 2027."
+        " The plan shows talk without sam.",
+        "  jo-talk: 8.50 USD, paid by jo. The plan shows talk without jo.",
     ]
     assert words[words.index(SUMS) + 1].startswith(
         "  USD: 8.50 paid; 40.50 still to pay (tour-booking and sam-talk); "
