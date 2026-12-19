@@ -318,6 +318,19 @@ def test_a_person_who_holds_no_want_has_no_score_and_is_open() -> None:
     assert [each["person"] for each in first["scores"]] == ["sam"]
 
 
+def test_explicit_indifference_is_an_answer_even_without_a_score() -> None:
+    for wants, silent in (
+        ((), True),
+        ((must("view", indifferent=("sam",)),), False),
+    ):
+        file = evening(wants=wants, degrees=())
+        found = ranked(file)
+        assert not found.scores and found.total == 0
+        assert found.no_wants_yet == (("sam",) if silent else ())
+        text = optimizer_report.as_text(file, found)
+        assert ("No WANT is recorded." in text) is silent
+
+
 def test_a_plan_leaves_far_behind_whom_it_gives_less_than_half_the_others_average() -> None:
     asked = [
         Holder("alex", (("view",),), {"view": 1}),

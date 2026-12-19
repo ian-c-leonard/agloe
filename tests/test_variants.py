@@ -364,17 +364,22 @@ def test_each_variant_has_the_money_of_its_plan_and_its_whole_report() -> None:
     assert found is not None
     beside = compiler.side_by_side(file)
     assert beside == optimizer.side_by_side(file)
+    text = optimizer_report.as_text(file, found, None, beside)
+    assert text.startswith(
+        "No WANT is recorded. This order says nothing about which plan the travelers prefer."
+    )
+    assert "for sure" not in text
     assert (
         "VARIANT the-boat: the-boat\n"
         "  Beside the TRIP's plan shown first:\n"
         "    alex also takes part in boat\n"
         "    sam also takes part in boat\n"
-        "  It comes first for sure.\n"
+        "  It works.\n"
         "  boat: alex and sam\n"
-        "  SCOREs: in all 0\n"
+        "  No traveler has a SCORE. The total is 0.\n"
         "  The money of this plan, by currency:\n"
         "    USD: 50.00 still to buy (boat-offer)\n"
-    ) in optimizer_report.as_text(file, found, None, beside)
+    ) in text
     (shown,) = cast(
         "list[dict[str, Any]]", optimizer_report.as_json(file, found, None, beside)["variants"]
     )

@@ -59,6 +59,9 @@ from agloe.optimizer import (
 )
 from agloe.reference import Besides, Spent, Who
 
+_NO_WANT = "No WANT is recorded. This order says nothing about which plan the travelers prefer."
+_NO_SCORES = "No traveler has a SCORE. The total is 0."
+
 
 def _schedule_warning(file: File) -> str:
     """A preference can set a length even when every start is fixed. Include lengths
@@ -117,7 +120,14 @@ def as_text(
     scope = "Of the plans that pass the checks" if file.unchecked else "Of the plans that work"
     if warning:
         scope = "Of the schedules considered"
-    if ranked.alone:
+    if not file.wants:
+        detail = (
+            "This is the only plan that works and holds nothing needless."
+            if ranked.alone
+            else "No plan has a higher total."
+        )
+        heading = f"{_NO_WANT}\n{detail}"
+    elif ranked.alone:
         if warning:
             heading = (
                 "Of the schedules considered, only this plan works and holds nothing needless."
@@ -161,12 +171,15 @@ def as_text(
         lines += ["", f"The question that could change a SCORE the most: {_asked(file, asked[0])}"]
     if ranked.rival is None:
         lines += _compare_plans(file, ranked)
-    lines += [
-        "",
-        "SCOREs under the middle weights of each PERSON's ranking and choices:",
-        *(f"  {names[person]}: {points(score)}" for person, score in ranked.scores),
-        f"  in all: {points(ranked.total)}",
-    ]
+    if file.wants:
+        lines += [
+            "",
+            "SCOREs under the middle weights of each PERSON's ranking and choices:",
+            *(f"  {names[person]}: {points(score)}" for person, score in ranked.scores),
+            f"  in all: {points(ranked.total)}",
+        ]
+    else:
+        lines += ["", _NO_SCORES]
     if ranked.keeps:
         kept = _kept(file, ranked.keeps)
         lines += ["", "This plan keeps likes and dislikes about the whole ITINERARY:", *kept]
@@ -439,12 +452,14 @@ def _not_fitting(file: File, name: str, ids: Sequence[str]) -> str:
 
 def _position(file: File, first: Ranked) -> str:
     """The certainty of the ranking and the timing of this plan are separate questions."""
-    if not first.sure:
-        words = f"though not for sure: {_behind(first.shortfall)}"
+    if not file.wants:
+        words = "works."
+    elif not first.sure:
+        words = f"comes first though not for sure: {_behind(first.shortfall)}"
     elif first.report.robust and not file.unchecked:
-        return "for sure."
+        return "comes first for sure."
     else:
-        words = "for every set of weights consistent with the travelers' choices."
+        words = "comes first for every set of weights consistent with the travelers' choices."
     if not first.report.robust:
         words += " Timing at risk."
     return words + _review(file)
@@ -466,6 +481,11 @@ def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) ->
     ]
     if trip is None:
         lines[1] = "Each VARIANT has its own answer. The TRIP has no plan to compare it with."
+    elif not file.wants:
+        lines[1] = (
+            "Each VARIANT tests a separate question. Its PINs apply only to that VARIANT."
+            " agloe check with the same VARIANTs gives the COMPILER's whole report on each."
+        )
     names, options = to_show(file.persons, "and"), to_show(file.options, "and")
     for supposed in variants:
         variant = next(each for each in file.variants if each.id == supposed.variant)
@@ -504,7 +524,7 @@ def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) ->
             found.starts,
             found.lengths,
         )
-        lines += [f"  {lead} comes first {_position(file, found)}", *_placed(file, first)]
+        lines += [f"  {lead} {_position(file, found)}", *_placed(file, first)]
         money = report.money_by_currency(file, found.report)
         if money:
             lines += ["  The money of this plan, by currency:", *(f"  {line}" for line in money)]
@@ -564,13 +584,16 @@ def _repair(file: File, repair: Repair, sampled: bool) -> list[str]:
         if file.firsts
         else " Where a fix leaves PERSONs in a LOCK, undoing that LOCK whole works too."
     )
+    scores = (
+        "SCOREs are under the middle weights of each PERSON's ranking and choices."
+        if file.wants
+        else _NO_WANT
+    )
     lines = [
         "No plan of the TRIP works. Each fix below takes PERSONs out of LOCKs so that one does,"
         " the fewest changes first, and then the fewest PERSONs affected. Each LOCK that a fix"
         " touches is a change, and so is each BOOKING that it leaves unused."
-        f"{release} The PERSONs of each LOCK accept a"
-        " fix or decline it. SCOREs are under the middle weights of each PERSON's ranking and"
-        " choices."
+        f"{release} The PERSONs of each LOCK accept a fix or decline it. {scores}"
     ]
     if requests := _not_counted(file):
         lines += ["", *requests]
@@ -620,7 +643,7 @@ def _fixed(file: File, fix: Fix, sampled: bool) -> list[str]:
     return [
         f"  {changes} and {persons} affected. {touches}.",
         f"  The DECISIONs that would make it: {_listed(made)}.",
-        f"  {lead}, this plan comes first {_position(file, first)}",
+        f"  {lead}, this plan {_position(file, first)}",
         *_placed(file, placed),
     ]
 
@@ -1131,7 +1154,9 @@ def _placed(file: File, plan: Placed) -> list[str]:
     scores = [f"{names[person]} {points(score)}" for person, score in plan.scores]
     lines = [
         *_plan(file, plan.who, plan.keeps, plan.spent, plan.starts, plan.lengths),
-        f"  SCOREs: {'; '.join([*scores, f'in all {points(plan.total)}'])}",
+        f"  SCOREs: {'; '.join([*scores, f'in all {points(plan.total)}'])}"
+        if file.wants
+        else f"  {_NO_SCORES}",
     ]
     if plan.far_behind:
         lines.append(f"  {_left_behind(file, plan.far_behind, 'It')}")
