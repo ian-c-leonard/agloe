@@ -436,7 +436,11 @@ A report reads the FILE without the entries of holders that another outranks, an
 
 When the plan has no steps, the report says so. A FEASIBLE answer can leave preferences unfulfilled and requests in words unchecked. When the plan relies on estimates or assumptions, the first line calls for verification.
 
-The report lists the sources given in the FILE, with the FACT, time found and evidence level where stated. In JSON these are `sources`. The report identifies estimates and assumptions that the plan relies on in `verify`. A plan can be ROBUST to uncertain durations and still rely on an estimate. For example, an operator confirms a 90 minute journey and a later estimate says 60. The report shows both and checks the connection with 90.
+The report lists the sources given in the FILE, with the FACT, time found and evidence level where stated. In JSON these are `sources`. The report lists estimates and assumptions behind the plan or the conflict in `verify`, each once in the FILE's order. For a time counted from a moment the FILE fixes, it follows the calculation back to every FACT used to fix that moment. This can take several steps. A plan can be ROBUST to uncertain durations and still rely on an estimate. Where an operator confirms a 90 minute journey and a later estimate says 60, the report shows both and checks the connection with 90.
+
+Whatever the answer, the view lists what still needs checking with the travelers or a source. It shows active requests in words, dates excluded as partial stretches, FACTs to verify and commitments to check. It keeps these separate from the records in a conflict and the cases in which a TRIP could work.
+
+The COMPILER works out fixed times before it looks for a conflict. For example, Sam goes for an autograph half an hour before a match. The match is expected to start at 10 am. The TRIP starts at 10 am too. Three records conflict. They are the LOCK for the autograph session, the FACT that puts it at 9:30 am and the DECISION that starts the TRIP at 10 am. The report asks Sam to verify the start of the match. The length of the match makes no difference.
 
 For each lower limit that applies each day, `day_coverage` gives the WANT, zone, count and first and last dates of the consecutive stretches that count. It lists as `partial` the dates of any stretches within the WANT’s date limits cut short by a TRIP boundary. A date is the day the stretch starts. If the TRIP begins at 3:01 pm on Friday, the stretch from 3 pm to 6 am that begins that Friday is partial. It imposes no minimum.
 
@@ -673,7 +677,7 @@ Friday evening has one more plan. Alex has a ticket for a blues show at 9:00 pm,
 | [depends on another place](../examples/a-must/depends-on-another-place.json) | The deep-dish place has no table until 7:45 pm, and a FACT says that dinner at the tavern does not SATISFY the WANT. | UNDETERMINED. It works if another OPTION that SATISFIES deep-dish pizza is found for Alex. |
 | [depends on two menus](../examples/a-must/depends-on-two-menus.json) | Alex has dinner in River North, then the show, then dessert by the club. Nobody has recorded whether the tavern or the pub serves deep-dish pizza, whether the gelato bar or the diner has dessert, or how long before the show people must be at the club. | UNDETERMINED. It works in any of four cases, written as what every case holds and two lists: one of the two dinners and one of the two desserts. |
 
-The trip home has a frame. The TRIP starts at noon on Saturday and ends at 7:30 pm, when the flight lands. The story is the first one, with those two DECISIONs.
+The trip home has a frame. The TRIP starts at noon on Saturday and ends at 7:30 pm, when the flight lands. The story is the first one, with those two DECISIONs. The reference checker can rule out fixed starts before trying different arrangements of the travelers. Even at their shortest, the OPTIONs required by LOCKs have to fit inside the TRIP and leave each PERSON time to take part in all of theirs. For example, if Alex is on a tour until 11 am, Alex can meet Sam at 11 but cannot meet Sam a second earlier. Where Alex can choose between openings, one has to hold the whole visit. Check-in that takes four minutes can fit from 11:38 to 11:42. Two openings of three minutes each are no help.
 
 | FILE | What it says | Answer |
 |---|---|---|
