@@ -6749,8 +6749,25 @@ def itineraries(file: File, world: World, known: Routes | None = None) -> list[I
     return _that_work(file, world, known, "all")
 
 
+def _no_window_fits(term: Terms) -> bool:
+    """Whether every opening would force the shortest visit to start too late.
+
+    Only fixed bounds can rule an opening out here. A bound that moves with another
+    OPTION has no value yet. A latest start alone sets no limit on the end.
+    """
+    if not term.windows or term.tied is not None:
+        return False
+    for window in term.windows:
+        limits = start_limits(window, term.shortest)
+        if limits is not None:
+            low, high = limits
+            if low is None or high is None or low <= high:
+                return False
+    return True
+
+
 def _locked_times_clash(file: File, world: World) -> bool:
-    """Whether even the shortest fixed visits cannot fit, before choosing the party.
+    """Whether even the shortest required visits cannot fit, before choosing the party.
 
     For each PERSON, count an OPTION once however many LOCKs name it. Sort by start and
     then end, so a moment at the start of a longer visit can come first. Where even the
@@ -6763,6 +6780,8 @@ def _locked_times_clash(file: File, world: World) -> bool:
         term = world.terms[lock.option]
         start = term.fixed_start
         if start is None:
+            if _no_window_fits(term):
+                return True
             continue
         end = start + term.shortest
         if (opens is not None and start < opens) or (closes is not None and end > closes):
