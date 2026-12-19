@@ -931,6 +931,33 @@ def test_a_lock_settles_attendance_but_not_the_train_time_or_access() -> None:
     assert access["says"] == "A must for Sam. Unchecked request — Step-free access"
 
 
+def test_who_stated_each_travelers_answer_to_a_request() -> None:
+    from tests.stories import holding
+    from tests.test_in_words import in_words as wanted_in_words
+    from tests.test_view_wants import all_wants
+
+    doc = flight_home()
+    request = wanted_in_words(("alex", "like"), words="Time for a story together")
+    later = "2027-05-14T10:00:00-05:00[America/Chicago]"
+    request["holders"] += [holding("sam", 10, later, by="alex"), holding("sam", "like")]
+    doc["wants"] = [request]
+    file = load(doc)
+    found = compiler.check(file)
+    review = next(g for g in open_in(file, found)["groups"] if g["kind"] == "review")
+    assert review["items"][0]["says"] == (
+        "A must for Sam. A like for Alex. Alex stated this for Sam. "
+        "Unchecked request — Time for a story together"
+    )
+    # At the same instant the last statement holds, even when the degree stays the same.
+    request["holders"].append(holding("sam", 10, later))
+    revised = load(doc)
+    before, checked, after = all_wants([shown(file), shown(file, found), shown(revised)])
+    for card in (before, checked):
+        assert card["wants"][0]["holds"].endswith("Alex stated this for Sam.")
+    assert "stated this" not in after["wants"][0]["holds"]
+    assert "stated this" not in str(open_in(revised, compiler.check(revised)))
+
+
 def test_a_shared_request_keeps_each_holders_stance_even_in_a_conflict() -> None:
     from tests.test_in_words import in_words as wanted_in_words
 
