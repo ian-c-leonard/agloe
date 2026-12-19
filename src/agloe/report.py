@@ -2907,29 +2907,10 @@ def _terms_in_words(file: File, clock: Clock, in_no_plan: Collection[str] = ()) 
             "DEADLINEs whose time nobody knows yet, so nobody knows whether they have passed:",
             *unknown,
         ]
-    if now is None:
-        for kind in KINDS_OF_TERMS:
-            always = _at_any_time(file, kind)
-            if always:
-                lines += ["", _TERMS[kind].at_any_time]
-                for id, cost in always:
-                    said = _TERMS[kind].none_accepted if cost is None else _loss(cost)
-                    lines.append(f"  {held[id]}: {said}")
-    else:
-        for kind in KINDS_OF_TERMS:
-            costs = costs_now(file, kind)
-            refused = not_accepted_now(file, kind)
-            unsure = unknown_now(file, kind)
-            plan_given = moving_now(file, kind)
-            if costs:
-                lines += ["", _TERMS[kind].now]
-                for id, cost in costs:
-                    said = "the FILE does not say" if cost is None else _loss(cost)
-                    if id in refused:
-                        said = _TERMS[kind].none_accepted
-                    if id in unsure:
-                        said = MOVING_NOW if id in plan_given else UNKNOWN_NOW
-                    lines.append(f"  {held[id]}: {said}")
+    for kind in KINDS_OF_TERMS:
+        if costs := _current_costs(file, kind):
+            lines += ["", _TERMS[kind].at_any_time if now is None else _TERMS[kind].now]
+            lines.extend(f"  {held[id]}: {_charge_in_words(cost)}" for id, cost in costs.items())
     # A BOOKING that states neither kind of terms is named once, for both.
     no_terms = [with_no_terms(file, kind) for kind in KINDS_OF_TERMS]
     neither = [id for id in no_terms[0] if id in no_terms[1]]
@@ -2943,6 +2924,82 @@ def _terms_in_words(file: File, clock: Clock, in_no_plan: Collection[str] = ()) 
     if undated:
         lines += ["", f"No time of expiry is stated for {_listed(undated)}."]
     return lines
+
+
+type _Charge = tuple[Money, ...] | str
+
+
+def _charge_in_words(value: _Charge) -> str:
+    return value if isinstance(value, str) else _loss(value)
+
+
+def _current_costs(file: File, kind: str) -> dict[str, _Charge]:
+    """The costs a report can state for the time now, in BOOKING order."""
+    if file.now() is None:
+        return {
+            id: _TERMS[kind].none_accepted if cost is None else cost
+            for id, cost in _at_any_time(file, kind)
+        }
+    costs = costs_now(file, kind)
+    refused = not_accepted_now(file, kind)
+    unsure = unknown_now(file, kind)
+    plan_given = moving_now(file, kind)
+    rows: dict[str, _Charge] = {}
+    for id, cost in costs:
+        if id in unsure:
+            rows[id] = MOVING_NOW if id in plan_given else UNKNOWN_NOW
+        elif id in refused:
+            rows[id] = _TERMS[kind].none_accepted
+        else:
+            rows[id] = "the FILE does not say" if cost is None else cost
+    return rows
+
+
+def fees_in_preview(before: File, after: File) -> list[str]:
+    """Compare the same BOOKING, even where the plan leaves it out or no plan works."""
+    original = {f.id for f in before.facts if isinstance(f, Booking)}
+    kept = [f for f in after.facts if isinstance(f, Booking) and f.id in original]
+    if not kept:
+        return []
+    lines: list[str] = []
+    for kind in KINDS_OF_TERMS:
+        left = _current_costs(before, kind)
+        right = _current_costs(after, kind)
+        changes: list[str] = []
+        for booking in kept:
+            if not booking.terms(kind):
+                continue
+            was = left.get(booking.id, "time unknown")
+            now = right.get(booking.id, "time unknown")
+            if isinstance(was, tuple) and isinstance(now, tuple) and set(was) == set(now):
+                continue
+            if was != now:
+                changes.append(
+                    f"  {booking.id}, the BOOKING for {_booked(after, booking)}:"
+                    f" {_charge_in_words(was)} → {_charge_in_words(now)}"
+                )
+        if changes:
+            lines += [_TERMS[kind].now, *changes]
+    if not lines:
+        return []
+
+    def reading(file: File) -> str:
+        now = file.now()
+        if now is None:
+            return "time unknown"
+        when = Clock(file.zone, offsets=False, labels=True).moment(now.at)
+        evidence = next((f.evidence for f in file.found if f.fact == now.id), None)
+        source = f"{now.id}, {evidence}" if evidence else now.id
+        return f"{when} (FACT {source})"
+
+    return [
+        "What the seller would charge",
+        f"  Before — {reading(before)}",
+        f"  After — {reading(after)}",
+        *lines,
+        "Check payments and refunds separately.",
+        "",
+    ]
 
 
 def _at_any_time(file: File, kind: str) -> list[tuple[str, tuple[Money, ...] | None]]:
