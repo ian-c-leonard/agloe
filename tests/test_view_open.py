@@ -1063,6 +1063,19 @@ def test_the_estimate_to_verify_is_separate_from_the_records_that_conflict() -> 
     assert (listed["count"], listed["clash"], listed["asked"]) == (4, True, True)
 
 
+def test_two_unknown_cutoffs_still_leave_the_workshop_time_to_check() -> None:
+    from agloe.file import load
+    from tests.stories import lock
+    from tests.test_joint_timing import morning
+
+    doc = morning()
+    doc["decisions"].append(lock("visit", "alex"))
+    file = load(doc)
+    listed = open_in(file, compiler.check(file))
+    (review,) = [g for g in listed["groups"] if g["kind"] == "review"]
+    assert [row["records"] for row in review["items"]] == [["workshop-time"], ["visit-length"]]
+
+
 def test_a_request_in_words_survives_both_forms_of_an_open_question() -> None:
     from tests.test_in_words import in_words as wanted_in_words
 
