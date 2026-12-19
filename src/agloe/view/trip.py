@@ -79,7 +79,7 @@ show as one time of day are never drawn as one.
 
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import cast
@@ -659,8 +659,9 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
         days, until = _days(file, held)
         # Each time gives its offset where the report's do, where these are not at one, and
         # where the clocks show one of them twice: only its offset says which of the two it is.
+        clock = None if report is None else reports.clock_for(file, report)
         offsets = (
-            (report is not None and reports.clock_for(file, report).offsets)
+            (clock is not None and clock.offsets)
             or len({local(moment, file.zone).utcoffset() for moment in times}) > 1
             or any(_comes_twice(file, moment) for moment in times)
         )
@@ -671,7 +672,6 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
         # Where the report shows times on the clocks of more than one zone, each time names
         # its zone, and a time that a record states is on the clocks it writes it on, as in
         # the report. The calendar still lays every step out on the clocks of the TRIP.
-        clock = None if report is None else reports.clock_for(file, report)
         named = clock is not None and clock.labels
 
         def time_of(record: str | None) -> Callable[[int | None], Trip | None]:
@@ -685,22 +685,17 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
             """The time to be at the starting PLACE for this start in the ITINERARY."""
             if clock is None or step.zones is None or step.start is None:
                 return None
-            if not step.persons or step.option is None:
+            moment = reports.arrive_by(taken, step.option, step.persons, step.start)
+            if moment is None:
                 return None
-            cutoff = taken.cutoff(step.option)
-            if cutoff is None or not cutoff.margin:
-                return None
-            moment = step.start - cutoff.margin
             zone = step.zones[0]
             try:
-                changed = local(moment, zone).utcoffset() != local(step.start, zone).utcoffset()
+                if named or zone != file.zone:
+                    return _on_clocks(clock.on(zone), moment)
+                return _time(file, moment, offsets or _comes_twice(file, moment))
             except Unwritable:
                 # The cutoff can precede year 1 even when the start is drawable.
                 return None
-            if named or zone != file.zone:
-                at = clock.on(zone)
-                return _on_clocks(replace(at, offsets=at.offsets or changed), moment)
-            return _time(file, moment, changed or offsets or _comes_twice(file, moment))
 
         def own(step: _Step) -> Trip | None:
             """When a step happens on the clocks on which it starts and ends, where the report

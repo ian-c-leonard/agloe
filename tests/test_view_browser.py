@@ -1114,7 +1114,7 @@ def test_pointing_at_a_step_lights_up_what_the_report_says_of_it(chromium: Brows
         page.locator("#calendar .mark.warned").first.hover()
         found = lit(page, marks=["Flight home"])
         assert found["rows"][:2] == [
-            "  5:00 pm to 7:30 pm: Flight home, Alex and Sam",
+            "  5:00 pm to 7:30 pm: Flight home, Alex and Sam. Be at O'Hare by 4:15 pm.",
             "    ! Alex and Sam would be 5 min too late for this.",
         ]
         # The other lines are those of the records about the flight, and of no other step.

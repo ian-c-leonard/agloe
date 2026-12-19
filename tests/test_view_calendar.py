@@ -257,7 +257,11 @@ def test_the_calendar_says_what_the_report_says() -> None:
                     who = "" if alone else f", {mark['who']}"
                     # It says which way a WAY is taken, as the calendar does.
                     way = f", from {mark['where']}" if mark["kind"] == "way" else ""
-                    words = f"  {mark['when']}: {mark['name']}{way}{who}"
+                    arrival = mark["arrive"]
+                    if arrival is not None:
+                        assert arrival.startswith("At ")
+                    by = f". Be at {arrival[3:]}." if arrival else ""
+                    words = f"  {mark['when']}: {mark['name']}{way}{who}{by}"
                     in_calendar.append((each["name"], words))
         assert in_calendar == in_report, name
         assert calendar_of["untimed"] == [], name
