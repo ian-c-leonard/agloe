@@ -4194,6 +4194,7 @@ def test_the_page_lists_what_is_open_above_everything_that_it_draws(
         assert page.text_content("#open .open-kind") == (
             'WARNING: not everything is booked yet. A line marked "!" that names an OFFER says'
             " who still has to buy a right. Only a BOOKING secures one."
+            " Before paying, check that the funds are available and the purchase is approved."
         )
         # The item is of what its line of the report is about: the step, and the OFFER that
         # Sam still has to buy a place of.
