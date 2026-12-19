@@ -89,14 +89,15 @@ function rulesOut(named, marked) {
 }
 
 /** What the calendar holds, in words. */
-function saysOf(trip, timed, ranged) {
+function saysOf(trip, timed, ranged, inWords) {
   const clocks = clocksOf(trip.zone, trip.zones_named);
   const changes = trip.days.some((day) => day.offset !== null) ? " A column that names its offset from UTC starts or ends with a change of those clocks." : "";
   const cut = trip.until === null ? "" : ` The calendar shows the first ${trip.days.length} columns. It leaves out what comes after them, up to ${dateName(trip.until)}.`;
   const more = clocks + changes + cut;
   if (trip.itinerary) {
-    if (!trip.steps.length) return `The ITINERARY of the report is empty: nobody has to do anything.${trip.days.length ? more : ""}`;
-    return `The ITINERARY of the report.${more}`;
+    const check = inWords ? ` Check ${inWords === 1 ? "1 WANT" : `${inWords} WANTs`} stated only in words.` : "";
+    if (!trip.steps.length) return `The checked requirements allow an empty ITINERARY.${check}${trip.days.length ? more : ""}`;
+    return `One possible ITINERARY. Compare the times with what the travelers agreed to.${check}${more}`;
   }
   const empty = trip.days.length ? more : " So the calendar is empty.";
   // A TRIP with no report yet says so, and has no ITINERARY to show either. The page speaks
@@ -253,7 +254,7 @@ export function calendar(trip, report = null, warnings = [], stated = null) {
   // words it.
   const unknown = [...trip.trip_not_known, ...trip.trip_moves].sort((one, other) => one.ends - other.ends).map((each) => ` ${each.record} says that ${each.says}.`).join("");
   const drawn = windows.some((window) => window.parts.length) ? " A shaded band in a PERSON's column marks each window in which an OPTION that a LOCK names, and that has no fixed start, can happen." : "";
-  const says = saysOf(trip, steps.length - untimed.length, steps.some((step) => step.parts.length > 0 && step.late !== null)) + drawn + now + undone + unknown + rulesOut(ruled.size, marked.size) + warns + asks;
+  const says = saysOf(trip, steps.length - untimed.length, steps.some((step) => step.parts.length > 0 && step.late !== null), report?.in_words?.length) + drawn + now + undone + unknown + rulesOut(ruled.size, marked.size) + warns + asks;
   if (!trip.days.length) return { ...none, says, zone: trip.zone, itinerary: trip.itinerary, clash: marked.size > 0, asked, persons: trip.persons, untimed };
 
   // ---- the hours that every day shows: from the earliest start of a step on any day to the

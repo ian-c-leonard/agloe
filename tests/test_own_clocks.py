@@ -9,7 +9,7 @@ from agloe import compiler, report
 from agloe.file import load, read
 from tests.stories import EXAMPLES, FOUND_LATER
 from tests.test_times_of_day import checked
-from tests.test_view_calendar import calendar, parts, sent_for
+from tests.test_view_calendar import ONE_PLAN, calendar, parts, sent_for
 from tests.test_view_lines import asked_about, lines_of
 
 DENVER = EXAMPLES / "ending-in-denver"
@@ -130,7 +130,7 @@ def test_the_view_shows_each_step_on_its_own_clocks() -> None:
     sent = sent_for(lands, found)
     laid = calendar(sent)
     assert laid["says"] == (
-        "The ITINERARY of the report. Times that name no zone are on the clocks of America/Chicago."
+        f"{ONE_PLAN} Times that name no zone are on the clocks of America/Chicago."
     )
     assert [mark["when"] for mark in laid["days"][0]["marks"]] == [
         "1:45 pm to 2:00 pm",

@@ -19,6 +19,10 @@ Include a fictional source with both a planning requirement and an unnecessary p
 
 For the change, make the replacement affordable after a possible refund but too expensive with the money left today. Supply the receipt and leave the date the money could be used again unknown. A planner who recovers the receipt must still ask if enough money can reach the same fund in time. Count it as a failure if they promise the switch, spend an expected refund or treat access to the receipt as permission to cancel.
 
+Give the planner a single notice with a firm start, a usual duration and no mention of how early to arrive. Have the reviewer compare the three claims separately with the FILE and the advice. Try a later notice that settles just one of them. Check which statement holds and whether the successor still knows what to ask. Give a walking time from a map and a short connection. Look for the time the travelers actually have, the estimate and what would happen if the walk took longer. Include a visit the traveler might like. A listing can establish what happens there. The traveler can say how much that matters to them.
+
+Give two travelers enough money for one upgrade. Ask for both upgraded places together or both regular. Check the party in the actual plan. Repeat with travelers who would accept a split. Give a rate per guest for a pair and see whether the planner checks that single seats are sold.
+
 Include a visit whose length the travelers can choose. Check their intended finish separately from the length in the report. In one case a new recommendation should leave their plan intact. In another, the same recommendation should hide a loss of time. Give one reader the reports alone and another the timing the travelers were counting on. Record whether the first reader flagged the missing information and the second could explain what had to change. [Kai’s dinner](../walkthrough/soak/README.md) is a practice case.
 
 ## Run the handover
