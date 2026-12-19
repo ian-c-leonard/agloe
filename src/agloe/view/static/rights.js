@@ -130,6 +130,7 @@ export function rights(trip, report = null, stated = null) {
   const needs = needsARight(trip);
   const marked = marksBy(report, stated);
   const uses = usesIn(report);
+  const planned = trip.itinerary ? new Set(trip.steps.map((step) => step.option)) : null;
   const pots = new Map(trip.budgets.map((each) => [each.id, each.name]));
   const capped = trip.budgets.some((budget) => budget.caps.length > 0);
   // The OPTIONs of a BOOKING that names several, as the report names them: it is one
@@ -190,6 +191,13 @@ export function rights(trip, report = null, stated = null) {
         // list. A report can name somebody whom the BOOKING does not cover: they have their
         // own name.
         const called = (ids) => listed(ids.map((id) => booking.names[id] ?? person.get(id) ?? thing.get(id)));
+        // One BOOKING can cover two nights even if the plan shows only the second.
+        let use = null;
+        if (planned) {
+          if (!planned.has(each.option)) use = `The plan shown leaves out ${each.name}.`;
+          else if (users.length) use = `In the plan: ${called(users)} ${users.length === 1 ? "uses" : "use"} it.`;
+          else use = "In the plan: nobody uses it.";
+        }
         return {
           id: booking.id,
           name: booking.id,
@@ -198,7 +206,7 @@ export function rights(trip, report = null, stated = null) {
           terms: termsOf(booking),
           // What the report says holds of those at the time now.
           now: nowOf(booking, held),
-          uses: !trip.itinerary ? null : users.length ? `In the plan: ${called(users)} ${users.length === 1 ? "uses" : "use"} it.` : "In the plan: nobody uses it.",
+          uses: use,
           ...marked([booking.id], (need) => need.booking === booking.id, "The report names this BOOKING in what the FILE does not say."),
         };
       }),

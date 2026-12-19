@@ -411,7 +411,10 @@ def test_a_payment_of_nothing_does_not_read_like_a_payment_nobody_stated() -> No
 
     paid_nothing = with_ticket(booking("tour", "alex", paid="0 USD", budget="trip-money"))
     not_stated = with_ticket(booking("tour", "alex"))
-    assert in_words(paid_nothing)[-2:] == [RECEIPTS, "  tour-booking: nothing, from trip-money"]
+    assert in_words(paid_nothing)[-2:] == [
+        RECEIPTS,
+        "  tour-booking: nothing, from trip-money; the plan shown leaves out tour",
+    ]
     assert RECEIPTS not in in_words(not_stated)
     assert "money" not in report.as_json(not_stated, checked(not_stated))
 

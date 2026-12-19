@@ -3586,11 +3586,21 @@ def _feasible(
     money = _money(file, report)
     if money is not None:
         people, pots = _names(file.persons, "and"), _names(file.budgets)
-        receipts = [
-            f"  {fact.id}: {_payments(file, clock, fact, people, pots)}"
-            for fact in file.facts
-            if isinstance(fact, Booking) and fact.paid is not None
-        ]
+        shown = {step.option for step in report.itinerary}
+        receipts: list[str] = []
+        for fact in file.facts:
+            if not isinstance(fact, Booking) or fact.paid is None:
+                continue
+            line = f"  {fact.id}: {_payments(file, clock, fact, people, pots)}"
+            # A single payment can cover both a night in the plan and one outside it.
+            missing = [
+                _name(file, option, "and")
+                for option in _in_file_order(file, fact)
+                if option not in shown
+            ]
+            if missing:
+                line += f"; the plan shown leaves out {_listed(missing)}"
+            receipts.append(line)
         unstated = _with_no_payment(file)
         if unstated:
             receipts.append(f"  No payment is stated for {_listed(unstated)}.")
