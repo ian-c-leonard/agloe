@@ -179,6 +179,34 @@ def test_verify_the_times_that_fix_the_trip_and_the_offer_it_uses() -> None:
     assert found == compiler.check(file)
     assert [step.option for step in found.itinerary] == ["second"]
     assert report.as_json(file, found)["verify"] == ["first-time", "final-time"]
+    text = report.as_text(file, found)
+    assert text.count('"Draft programme"') == 1
+    assert "    Verify first-time\n    third-time\n    Verify final-time\n" in text
+
+
+def test_a_shared_citation_stops_where_the_evidence_changes() -> None:
+    doc = flight_home()
+    first, second, third, fourth, fifth, sixth = doc["facts"][:6]
+    for fact in doc["facts"][:6]:
+        fact["at"] = first["at"]
+        fact["source"] = {"text": "Friday", "evidence": "confirmed"}
+    third["source"]["evidence"] = "estimated"
+    fourth["source"]["person"] = "alex"
+    fifth["source"]["person"] = "sam"
+    sixth["source"]["person"] = "sam"
+    sixth["at"] = "2027-05-07T09:02:00-05:00[America/Chicago]"
+    file = load(doc)
+    found = compiler.check(file)
+    assert found == answers.check(file)
+    rows = [{"fact": f["id"], "at": f["at"], **f["source"]} for f in doc["facts"][:6]]
+    assert report.as_json(file, found)["sources"] == rows
+    text = report.as_text(file, found)
+    assert text.count('"Friday"') == 5
+    assert f'  2 FACTs (confirmed, found {first["at"]}) — "Friday"\n' in text
+    assert f"    {first['id']}, {second['id']}\n" in text
+    assert f"{third['id']} (estimated, found {third['at']})" in text
+    assert '"Friday", "alex"' in text and '"Friday", "sam"' in text
+    assert f"{sixth['id']} (confirmed, found {sixth['at']})" in text
 
 
 @pytest.mark.parametrize(
