@@ -1,0 +1,40 @@
+{
+  "persons": [
+    {"id": "sam", "name": "Sam"}
+  ],
+  "places": [
+    {"id": "lobby", "name": "Hotel lobby"},
+    {"id": "stop", "name": "Coach stop"},
+    {"id": "town", "name": "Old Town"}
+  ],
+  "options": [
+    {"id": "return", "name": "Return the camera", "place": "lobby"},
+    {"id": "talk", "name": "The whole talk", "place": "lobby"},
+    {"id": "coach", "name": "Noon coach", "from": "stop", "to": "town"}
+  ],
+  "ways": [
+    {"id": "walk", "name": "Walk", "between": ["lobby", "stop"]}
+  ],
+  "budgets": [],
+  "wants": [],
+  "facts": [
+    {"id": "start", "person": "sam", "starts_from": "lobby", "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "Sam starts in the lobby.", "evidence": "confirmed"}},
+    {"id": "walk-time", "way": "walk", "duration": "PT15M", "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "The walk between the lobby and the coach stop takes 15 minutes.", "evidence": "confirmed"}},
+    {"id": "return-time", "option": "return", "starts_within": [{"earliest_start": "2027-05-16T10:30:00-05:00[America/Chicago]", "latest_start": "2027-05-16T10:30:00-05:00[America/Chicago]"},{"earliest_start": "2027-05-16T13:00:00-05:00[America/Chicago]", "latest_start": "2027-05-16T13:00:00-05:00[America/Chicago]"}], "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "The rental desk requires Sam to return the camera in person in the lobby at 10:30 am or 1 pm. Allow 15 minutes. No appointment, ticket or early arrival needed.", "evidence": "confirmed"}},
+    {"id": "return-length", "option": "return", "duration": "PT15M", "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "The rental desk requires Sam to return the camera in person in the lobby at 10:30 am or 1 pm. Allow 15 minutes. No appointment, ticket or early arrival needed.", "evidence": "confirmed"}},
+    {"id": "return-arrival", "option": "return", "arrive_before_start": "PT0S", "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "The rental desk requires Sam to return the camera in person in the lobby at 10:30 am or 1 pm. Allow 15 minutes. No appointment, ticket or early arrival needed.", "evidence": "confirmed"}},
+    {"id": "return-access", "option": "return", "needs_right": false, "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "The rental desk requires Sam to return the camera in person in the lobby at 10:30 am or 1 pm. Allow 15 minutes. No appointment, ticket or early arrival needed.", "evidence": "confirmed"}},
+    {"id": "talk-time", "option": "talk", "starts_at": "2027-05-16T10:00:00-05:00[America/Chicago]", "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "The free lobby talk runs from 10 to 11 am. Walk in at the start.", "evidence": "confirmed"}},
+    {"id": "talk-length", "option": "talk", "duration": "PT1H", "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "The free lobby talk runs from 10 to 11 am. Walk in at the start.", "evidence": "confirmed"}},
+    {"id": "talk-arrival", "option": "talk", "arrive_before_start": "PT0S", "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "The free lobby talk runs from 10 to 11 am. Walk in at the start.", "evidence": "confirmed"}},
+    {"id": "talk-access", "option": "talk", "needs_right": false, "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "The free lobby talk runs from 10 to 11 am. Walk in at the start.", "evidence": "confirmed"}},
+    {"id": "coach-time", "option": "coach", "starts_at": "2027-05-16T12:00:00-05:00[America/Chicago]", "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "Sam’s paid ticket. The noon coach takes two hours. Be at the stop 15 minutes before departure.", "evidence": "confirmed"}},
+    {"id": "coach-length", "option": "coach", "duration": "PT2H", "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "Sam’s paid ticket. The noon coach takes two hours. Be at the stop 15 minutes before departure.", "evidence": "confirmed"}},
+    {"id": "coach-arrival", "option": "coach", "arrive_before_start": "PT15M", "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "Sam’s paid ticket. The noon coach takes two hours. Be at the stop 15 minutes before departure.", "evidence": "confirmed"}},
+    {"id": "coach-access", "option": "coach", "needs_right": true, "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "Sam’s paid ticket. The noon coach takes two hours. Be at the stop 15 minutes before departure.", "evidence": "confirmed"}},
+    {"id": "ticket", "booking": {"options": ["coach"], "covers": ["sam"], "paid": [{"outside_budgets": true}]}, "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "source": {"text": "Sam’s paid ticket. The noon coach takes two hours. Be at the stop 15 minutes before departure.", "evidence": "confirmed"}}
+  ],
+  "decisions": [
+    {"id": "ride", "lock": "coach", "persons": ["sam"], "by": "sam", "at": "2027-05-13T09:00:00-05:00[America/Chicago]"}
+  ]
+}
