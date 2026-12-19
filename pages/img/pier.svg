@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 370">
+  <defs>
+    <clipPath id="print"><rect width="480" height="370" rx="12"/></clipPath>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#7ccbd1"/><stop offset="1" stop-color="#fff0bd"/>
+    </linearGradient>
+    <linearGradient id="water" x2=".1" y2="1">
+      <stop stop-color="#58b7af"/><stop offset="1" stop-color="#155875"/>
+    </linearGradient>
+    <g id="room">
+      <path fill="#25455a" d="M0 0h10v17H0z"/><path fill="#91b8af" d="M1 1h3v6H1zm5 0h3v6H6z"/>
+      <path fill="#fffbe5" d="M-2-2h14v3H-2zm0 18h14v3H-2z"/>
+    </g>
+    <g id="floor">
+      <use href="#room"/><use href="#room" x="22"/><use href="#room" x="44"/><use href="#room" x="66"/>
+    </g>
+    <g id="parasol">
+      <path stroke="#263e49" stroke-width="2" d="M0 0v34m-18-12 3 11h7v4m27-15-4 11H9v4"/>
+      <path fill="#fff6cf" d="M-11 22h22l3 8-13-2-14 2zM0-5-26 8Q-19 13-12 9 0 14 12 9 19 13 26 8Z"/>
+      <path fill="#d34e28" d="M0-5-26 8Q-19 13-12 9ZM0-5 26 8Q19 13 12 9Z"/>
+    </g>
+    <g id="post">
+      <path fill="#112e46" d="M-9 0H9v60H-9z"/><path fill="#a96b44" d="M-8 0h6v58h-6z"/>
+      <ellipse rx="9" ry="4" fill="#ebb972"/><path d="M-10 9q11 5 20 0m-20 4q11 5 20 0" stroke="#eee0b0" stroke-width="3" fill="none"/>
+    </g>
+    <path id="ripples" d="M0 0h39m9 2h15m-42 7h28m4 6h24M3 16h8m21 7h33" fill="none"/>
+  </defs>
+  <g clip-path="url(#print)">
+    <path fill="url(#sky)" d="M0 0h480v196H0z"/>
+    <circle cx="111" cy="79" r="45" fill="#ffefa2"/>
+    <path fill="#fffae6" d="M-12 70q17-14 34-8 16-23 51-3 26-1 46 11ZM157 107q8-8 23-6 18-18 32-8 22-6 41 14ZM263 40q23-13 35-8 14-12 31 0h20l17 8Z"/>
+    <path stroke="#24475a" stroke-width="2.5" fill="none" d="M128 35q10-2 18 6 4-6 15-7m-2 24q7-1 12 4 4-4 11-5m15-24q6 0 11 4 2-4 9-5"/>
+    <path fill="#7ea59c" d="M0 123q42 3 76 16 45-25 96-6 71-37 140-4l168 23v36H0Z"/>
+    <path fill="#3d7477" d="M0 137q28-7 84 18l55-9 39 9 50-17 68 26H0Z"/>
+    <path fill="url(#water)" d="M0 164H480V370H0Z"/>
+    <path fill="#fff2bf" d="M102 164h19l9 2-39 1zm-7 6h47l-28 2-2 3H76l29-3zm-16 12 39-1-6 3h24l-52 3 12-3zm-16 12h41v2H63zm34 7h45v2H97zm-31 6h39v3H66z"/>
+    <g stroke-width="2" stroke="#b9e1cb">
+      <use href="#ripples" x="11" y="178"/><use href="#ripples" x="158" y="174"/><use href="#ripples" x="124" y="218"/>
+      <use href="#ripples" x="349" y="248"/><use href="#ripples" x="221" y="303"/><use href="#ripples" x="34" y="234"/>
+    </g>
+    <g stroke="#113e5b" stroke-width="3" opacity=".55">
+      <use href="#ripples" x="180" y="257"/><use href="#ripples" x="317" y="289"/><use href="#ripples" x="415" y="331"/>
+      <use href="#ripples" x="80" y="293"/><use href="#ripples" x="248" y="350"/>
+    </g>
+    <path fill="#24635e" d="M232 169q-6-52 20-50 6-32 21-19 3-42 14-26l29 37 164-42v110z"/>
+    <path fill="#163d4a" d="M211 172q4-39 20-27 11-22 35-12l5-24q8-18 14 6l22 30 173-1v56z"/>
+    <!-- The hotel and the terrace -->
+    <path fill="#d69464" d="M277 96h204v73H277z"/>
+    <path fill="#ffe6ac" d="M300 95h180v82H300z"/>
+    <path fill="#b94528" d="m271 96 18-24h176l23 24z"/>
+    <path fill="#813b2c" d="M271 96l18-24h22l-14 24z"/>
+    <path fill="#fffbdd" d="M277 95h213v4H277zm16 33h194v4H293z"/>
+    <use href="#floor" x="307" y="105"/><use href="#floor" x="307" y="137"/>
+    <use href="#floor" x="425" y="105"/><use href="#floor" x="425" y="137"/>
+    <use href="#room" x="282" y="105"/><use href="#room" x="282" y="137"/>
+    <path fill="#fff1ca" d="M387 64h32v109h-32z"/><path fill="#e4b97d" d="M378 64h9v107h-9z"/>
+    <path fill="#ca4928" d="m373 65 21-41h8l22 41Z"/><path fill="#8c3421" d="m373 65 21-41h5l-13 41Z"/>
+    <path stroke="#18384b" stroke-width="2" d="M398 29V9"/><path fill="#d54a24" d="M398 9l20 5-20 5z"/>
+    <use href="#room" x="398" y="74"/><use href="#room" x="398" y="105"/>
+    <path fill="#193d4f" d="M393 166v-19a10 10 0 0 1 20 0v19z"/>
+    <path fill="#758043" d="M193 172q21-13 34-8 12-20 31-13l7-26q8-8 16 34 13 0 18 8l181-7v23l-152 4z"/>
+    <path fill="#ffedbd" d="m218 173 262-10v37l-110-7z"/>
+    <path fill="#224755" d="m206 173 274 25v14l-185-20z"/>
+    <use href="#parasol" transform="translate(324 151) scale(.76)"/>
+    <use href="#parasol" transform="translate(373 147) scale(.95)"/>
+    <use href="#parasol" transform="translate(434 145) scale(1.16)"/>
+    <path fill="#227474" d="m233 183 247 30v22l-141-16 79 1-98-13 50 3z"/>
+    <path fill="#ebbf72" d="m328 196 93 11-41-1 82 11-106-10 17-2z"/>
+    <!-- A sailboat beyond the end of the pier -->
+    <g transform="translate(-24 -4)">
+      <path fill="#164258" d="m205 230 83 4-22 6-51-3z"/>
+      <path fill="#fff6d6" d="m193 213 91-1-17 18-53-1z"/>
+      <path fill="#d64925" d="m194 212 91-2-5 6-79 2z"/>
+      <path stroke="#183a50" stroke-width="2" d="M247 211v-56"/>
+      <path fill="#fff9df" d="M243 159v46l-36 1zM251 176l20 29h-20z"/>
+    </g>
+    <!-- The pier -->
+    <path fill="#16354a" d="m0 268 139 5 31 17L0 370z"/>
+    <path fill="#dea566" d="m0 253 119 2 51 24L0 355z"/>
+    <path stroke="#9d5e3c" stroke-width="2" d="M0 266l124-9M0 276l132-15M0 287l140-22M0 301l148-32M0 318l157-45M0 338l165-61"/>
+    <path fill="#ffdf9b" d="m0 344 161-70 9 5L0 355z"/>
+    <use href="#post" transform="translate(123 238) scale(.72)"/>
+    <use href="#post" x="153" y="253"/>
+    <path fill="#123047" d="m0 339 139-80 3 5L0 351z"/>
+    <circle cx="98" cy="292" r="12" fill="#153249"/><circle cx="98" cy="292" r="8" fill="#ed5c2b"/>
+    <path d="m98 292 12 8h6" fill="none" stroke="#fff6ca" stroke-width="3"/>
+    <path stroke="#182e41" stroke-width="3" fill="none" d="M136 263q99-31 195-13"/>
+    <path stroke="#fff9d8" fill="none" d="M332 250l11 58"/>
+    <circle cx="344" cy="309" r="6" fill="#fff5d4"/><path fill="#e54c25" d="M338 309a6 6 0 0 1 12 0z"/>
+    <path stroke="#e4f0cd" stroke-width="2" fill="none" d="M336 309q-15 1-12 5 8 6 29 2m0-6q13 2 5 4"/>
+    <use href="#post" transform="translate(38 292) scale(1.45)"/>
+  </g>
+</svg>

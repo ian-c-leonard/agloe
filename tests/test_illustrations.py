@@ -84,6 +84,10 @@ def test_what_happens_to_each_request() -> None:
     preference = example("a-table-for-two/they-pull-apart.optimize.expected")
     assert preference["schedule_search"] == "sampled" and not preference["first"]["sure"]
     assert "T18:45" in preference["first"]["starts"][0]["at"] and "6:45 pm" in FILE
+    report = (ROOT / "examples/a-table-for-two/they-pull-apart.optimize.expected.txt").read_text()
+    warning = "Other start times may score higher."
+    dinner = FILE.split('data-story="a-table-for-two/they-pull-apart"')[1].split("</article>")[0]
+    assert warning in report.splitlines()[0] and warning in dinner
     night = example("eight-hours-each-night/works.expected")["itinerary"][0]
     assert "T22:30" in night["start"] and "T06:30" in night["end"]
     assert "10:30 pm" in FILE and "6:30 am" in FILE
@@ -144,6 +148,26 @@ def test_the_lit_window_shows_the_share_of_choices_that_work() -> None:
     assert f"one window in {total // len(working)}" in page
     assert f"Only {len(working)} work." in HOME
     assert f"one lit window in {total // len(working)}." in HOME
+
+
+def test_when_the_club_sells_out_every_remaining_plan_splits_sam_and_jo() -> None:
+    path = ROOT / "pages/files/three-travelers.json"
+    music = {
+        fact["option"]
+        for fact in json.loads(path.read_text())["facts"]
+        if fact.get("satisfies", {}).get("want") == "blues" and fact["satisfies"]["degree"] > 0
+    }
+    trip = file.read(path)
+    names = [option.id for option in trip.options]
+    choices = {plan[0] for plan in optimizer.plans_that_work(trip)}
+    groups = [dict(zip(names, who, strict=True)) for who in choices]
+    same_set = [g for g in groups if any({"sam", "jo"} <= set(g[show]) for show in music)]
+    without_club = [g for g in groups if not g["blues-show"]]
+    assert len(same_set) == 24 and all({"sam", "jo"} <= set(g["blues-show"]) for g in same_set)
+    assert len(without_club) == 6
+    assert all("sam" in g["rooftop-set"] and "jo" in g["dinner-tavern"] for g in without_club)
+    assert f"Sam and Jo hear the same set in {len(same_set)} of the {len(groups)}" in HOME
+    assert f"Only {len(without_club)} choices work without the club" in HOME
 
 
 def test_the_cutoff_and_the_driver_come_from_the_examples() -> None:

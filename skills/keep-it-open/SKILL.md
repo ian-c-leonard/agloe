@@ -15,6 +15,8 @@ Keep identity documents and medical records outside the FILE. Preserve each plan
 
 Give the next planner a short private note in the travelers’ words where possible. Start with what they would do if nothing changes. Say what makes it worthwhile, which parts can give way and who still has to agree. Keep the best alternative, why it lost and what would make you return to it. Include the next deadline or the fact worth checking. Distinguish a traveler’s choice from your suggestion.
 
+Read the note as if the reply you’re waiting for has just arrived. If it’s yes, could the next planner tell who can act, by when and at what total cost? If it’s no, what would the travelers still look forward to? Keep the detail that makes that part possible. A seller may have offered a hold. Say whether anyone took it and when it ends. If the confirmation is missing, say what to verify.
+
 Save the VARIANT arguments for the arrangements they care about alongside the note. Test them with [the next change](../check-a-change/SKILL.md). A PIN tests attendance. Write down any particular hour or sequence the travelers have in mind. A reader may need that detail even when either arrangement still works.
 
 ## The idea
