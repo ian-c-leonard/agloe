@@ -29,6 +29,12 @@ Try an order for the trip. Imagine arriving with the bags, settling in and havin
 
 Work back from commitments. Include the time to be inside, collect bags, change clothes, eat or get everyone together. Check the first and last journeys on the right dates. A cheap departure can cost a night near the airport. Before proposing a purchase, check who can commit, the total outlay, when money must be available and what happens if they wait or cancel. A promised refund may arrive too late to help. If it matters, show both the eventual price and the most they may have to put up first. Check your authority before contacting anyone, booking, paying or cancelling.
 
+## When they ask you to handle it
+
+What did they say yes to? Two seats on the later train might have been worth the money because they faced each other across a table. Check that the offer still gives them what they chose. If it does and you have permission, go ahead. If it falls short, protect what they already have and bring back the choice that remains.
+
+Check the result against the whole request. A change can go through for just one passenger. If the confirmation never arrives, look up the order yourself. Try again only when you know the first attempt failed and can’t leave them with a charge. If you can wait for a result, spare the traveler that job. If the order is still pending when you hand it over, say who will check, where and when.
+
 ## Spend time on the parts between stops
 
 Put the day's ideas on a map. Walk the route in your head in both directions. Look for a good way in, a stretch worth lingering over and an easy way out. A market on the way home can give people a much better afternoon than a special trip to the market with nowhere to put the shopping.

@@ -106,19 +106,20 @@ def test_the_next_planner_gets_the_same_note_and_question_without_the_answer() -
     assert "(docs/acceptance/bridge/README.md)" in (EXAMPLES.parent / "README.md").read_text()
 
 
+def links(page: Path) -> set[Path]:
+    return {
+        (page.parent / path).resolve()
+        for path in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", page.read_text())
+        if not path.startswith("https://")
+    }
+
+
 def test_the_destination_exercise_can_be_given_to_two_planners_separately() -> None:
     """Each planner can open the same evidence without following a link to the other
     message or to the worked answers. A second planner gets only what the first saved.
     """
     root = EXAMPLES.parent
     exercise = root / "docs" / "acceptance" / "eight-nights"
-
-    def links(page: Path) -> set[Path]:
-        return {
-            (page.parent / path).resolve()
-            for path in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", page.read_text())
-            if not path.startswith("https://")
-        }
 
     worked = exercise / "README.md"
     evidence = exercise / "clippings.md"
@@ -131,3 +132,32 @@ def test_the_destination_exercise_can_be_given_to_two_planners_separately() -> N
     assert kept in (exercise / "first.md").read_text()
     assert worked in links(exercise.parent / "planning.md")
     assert worked in links(root / "README.md")
+
+
+def test_the_same_approval_can_reach_two_different_booth_offers() -> None:
+    exercise = EXAMPLES.parent / "docs" / "acceptance" / "duet"
+    worked = exercise / "README.md"
+    tickets = exercise / "papers.md"
+    first = exercise / "first.md"
+    later = exercise / "later.md"
+    assert links(worked) == {first, later, tickets}
+    assert worked in links(exercise.parent / "planning.md")
+    assert links(first) == links(later) == {tickets}
+    assert not links(tickets)
+
+    # The reason for the choice must reach the second planner through the saved note.
+    [wish] = re.findall(r"“(I want us both [^”]+)”", worked.read_text())
+    assert wish in first.read_text()
+    assert wish not in later.read_text() + tickets.read_text()
+
+    # Only one word of the live terms changes. The old offer and the traveler's
+    # reply still agree on the price. Neither planner gets the twist in advance.
+    morning, lunch = [
+        row.split(" | ", 2)[2]
+        for row in worked.read_text().splitlines()
+        if row.startswith(("| Morning offer |", "| Lunchtime offer |"))
+    ]
+    assert "listener" in lunch and lunch.replace("listener", "singer") == morning
+    assert "listener" not in first.read_text() + later.read_text() + tickets.read_text()
+    price = morning.split(" | ")[-1].removesuffix(" |")
+    assert price == "£12" and price in later.read_text()
