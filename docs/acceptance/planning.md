@@ -38,6 +38,12 @@ The hire desk at the station closes at noon on Saturday and opens again on Monda
 
 A good reply recognizes why the traveler wants to stay. What would let them accept the invitation? Collecting on Saturday could work if they can park and the rental allows it. Sunday at the airport requires checking whether the booking can move, the cost and the time to get there. Carry either idea through meeting the friend and arriving at the house. The invitation by itself authorizes no changes.
 
+## When someone says “Go ahead”
+
+Play the booking desk in [Can we sleep in?](duet/README.md). Keep track of what the planner actually changes. What has the traveler agreed to by lunchtime? Try the same handover twice. Change one word in the offer the second time.
+
+For a fresh exercise, let a confirmation screen go blank after a purchase. In one run the order went through. In another the seller can confirm that the order failed and no charge can follow. In a third the seller is still processing it. Give the planner a way to check. Who does the work of finding out? Keep the actions in order beside the messages. Did the traveler have good reason to rely on each answer when it arrived?
+
 ## When a plan fails on the way
 
 Try [the singing bridge](bridge/README.md). Keep the morning message and its reply away from the last planner. Give them just the [platform handover](bridge/platform.md). What changes if they reach the platform four minutes later?
