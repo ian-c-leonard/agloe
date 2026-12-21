@@ -12,7 +12,7 @@ The home page is [agloe.ai](https://agloe.ai).
 
 Give your agent [Plan a trip](skills/plan-a-trip/SKILL.md) along with as much of the idea as you have. You can use the whole method without installing anything. It covers where to start, how to put a day together, which details to verify and what to remember when someone changes their mind.
 
-[Try a weekend at the coast](docs/acceptance/planning.md) with a second planner taking over on the way home.
+[Try a weekend at the coast](docs/acceptance/planning.md) with a second planner taking over on the way home. In [The singing bridge](docs/acceptance/bridge/README.md), a family has three minutes to spare on the way to a parade. See what the next planner can do with a few lines from breakfast.
 
 ## Check a change
 

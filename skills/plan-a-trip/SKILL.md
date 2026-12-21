@@ -53,6 +53,14 @@ Follow the change until the rest of the plan works again. An extra night by the 
 
 Notice what they actually enjoyed, what they had enough of and what they would happily do again. Consider how the last few days felt before suggesting the next one. A place they have seen thoroughly can be exactly where they want to go back. A welcome break on this trip tells you little about what they will want next year.
 
+## When the plan falls apart
+
+Work from where everyone actually is and the time it is now. A backup that worked on time may be useless after a delay. Notice who can still help. The person offering a ride may be able to ask the driver to wait.
+
+If waiting could cost them the opportunity, give the travelers a useful answer as soon as the evidence supports it. Include the immediate move, the margin and any condition that could make it fail. Make that message safe to act on by itself. The paperwork can wait.
+
+Once they’re on their way, check who’s still waiting and what they’ve paid for. Come back to what made the plan appealing. If the storm washes out the hike, the friend who offered to show them the trail might still be free for the afternoon.
+
 ## Leave the next planner able to help
 
 Start with the reply and the evidence the next planner will actually have. Add a few sentences about what they could easily get wrong. Preserve who chose what and why, any condition on that choice, what can move and what would bring back a good idea you set aside. Quote the traveler when the wording matters. Keep a source for each commitment, payment and consequential claim. Remove private details before sharing.
