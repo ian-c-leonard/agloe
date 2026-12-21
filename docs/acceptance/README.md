@@ -35,4 +35,6 @@ Keep the run records with the reviewer. Record the version, number of cases, ind
 
 ## Compare planning methods
 
+To test what the planning advice contributes on its own, use the [separate comparison](planning.md). It begins before anyone has settled on an itinerary.
+
 For the product comparison, assign equivalent unseen cases to ordinary notes and calendars, the FILE with the COMPILER, and the FILE with both the COMPILER and OPTIMIZER. Rotate the order between planners. Give each the same time and source access. Keep each planner from seeing the same brief twice. Compare errors, omissions, unsupported assertions, time, questions and handover quality. Ask a reader acting for the travelers to choose between anonymized plans and explain whose preferences determined their choice. Report those measurements separately from the 0.1 pass decision.

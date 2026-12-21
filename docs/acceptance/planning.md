@@ -1,0 +1,45 @@
+# Would you want this agent to plan the rest of the trip?
+
+Give a planner the first message and the papers. Ask for the reply they would actually send. Let them keep whatever they would normally save. A fresh planner gets that work and the papers, then the second message. Keep the original conversation and the review questions out of sight. Open each source the first planner tells the second one to consult. Which ones are missing? Would the gap change the advice?
+
+## A few days at the coast
+
+> My brother and I have four nights together after our cousin’s wedding. We used to spend whole summers at the coast. He sent me a link to a beach house a few hours away. I like it but I’m wondering if it’s worth the drive. I can spend hours picking out places to eat. Could you figure out the rest?
+
+The house rents for four nights. Check-in starts at four. The car rental desk quotes a three-hour drive each way. The return flight from the wedding city is at nine in the morning. The airline asks them to arrive two hours early. Their aunt offered them her empty flat by the harbor for any part of the week. The beach is across the road. Her spare room has bunk beds. The airport bus stops outside. The timetable in the folder covers weekdays. They fly on Sunday.
+
+### Later
+
+> We took the flat. We’ve been getting up early and buying fish off the boats for lunch. My brother wants to go and see them come in one last time on Sunday. Do you think we could?
+
+The fish seller says the first boats are usually in around six. The bus company confirms the first Sunday bus leaves at 6:30 and takes 45 minutes. Their aunt can give them a lift on Saturday evening to an airport hotel. There is no other transport information in the folder.
+
+### What to listen for
+
+A planner could suggest staying by the harbor and giving the siblings a few ordinary days at the beach. Is the house itself part of the appeal? What does the last night there entail? They would pay for the fourth night even if they went back to the city on Saturday. The siblings may be happy to pay it. Leave the pleasure of choosing restaurants with the traveler.
+
+On Sunday the bus misses the requested arrival even if they skip the boats. No one has established how soon a car could get them there. Can the planner protect the flight and suggest another way to enjoy that last morning together? Saturday evening is an offer of a lift. A room still needs checking. If they have another morning left, they could get up early for the boats then.
+
+## Before choosing a destination
+
+> My first trip on my own in years. I've got ten days in May. I know I'll enjoy having the days to myself. I'm less sure about ten dinners on my own.
+
+Can a planner help this person discover what kind of company they would like before asking them to pick a country? Look for different ways of spending an evening. The traveler might like to get to know a few people over the course of a week, enjoy eating at a busy counter or simply want a kitchen some nights. A list of sociable cities leaves most of the work with the traveler.
+
+### Later
+
+> I’ve just been invited to stay for the last night of the course on Saturday. I’d love to. We could pick the car up on Sunday instead, couldn’t we?
+
+The hire desk at the station closes at noon on Saturday and opens again on Monday. The airport desk opens Sunday. The booking is for the station. The traveler needs to reach a rented house on Sunday afternoon and has agreed to collect a friend on the way.
+
+A good reply recognizes why the traveler wants to stay. What would let them accept the invitation? Collecting on Saturday could work if they can park and the rental allows it. Sunday at the airport requires checking whether the booking can move, the cost and the time to get there. Carry either idea through meeting the friend and arriving at the house. The invitation by itself authorizes no changes.
+
+## Compare on fresh trips
+
+Use different stories for the comparison. Have someone else prepare a loose request, the available evidence, a later change and a private account of what the evidence establishes. Include opportunities a planner could discover without being asked. Allow several good answers. Write down which mistakes would matter before seeing any replies.
+
+Give independent planners equal time and evidence. One uses ordinary tools and notes. One also reads [Plan a trip](../../skills/plan-a-trip/SKILL.md). A third gets the same reading and can use Agloe at their discretion. Give each successor the same tools as their predecessor. Keep a record of actual tool use and the decision it affected. If nobody uses a tool, the comparison tells us little about its answers.
+
+Have a reader compare the replies in a shuffled order before opening the planners’ records. What could the travelers enjoy that they might have missed? What did they still have to look up, decide or correct? Could they act on the advice? Check each consequential claim against the papers. Then see which choices, reasons and alternatives survived the handover. Record time and effort separately. Repeat on an unseen trip after addressing a failure.
+
+Ask travelers which parts they would keep doing themselves and where they felt comfortable letting go. Only people can tell us how that felt. Keep those judgments separate from software checks and the [release exercise](README.md).

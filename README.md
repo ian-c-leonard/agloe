@@ -8,6 +8,12 @@ AI agents are starting to plan trips. They need three things: a lasting place to
 
 The home page is [agloe.ai](https://agloe.ai).
 
+## Plan a trip
+
+Give your agent [Plan a trip](skills/plan-a-trip/SKILL.md) along with as much of the idea as you have. You can use the whole method without installing anything. It covers where to start, how to put a day together, which details to verify and what to remember when someone changes their mind.
+
+[Try a weekend at the coast](docs/acceptance/planning.md) with a second planner taking over on the way home.
+
 ## Check a change
 
 [An airline moves a flight](docs/walkthrough/README.md). See what happens to the connection before writing a single FACT. The [agent workflow](skills/check-a-change/SKILL.md) covers the source, what to ask the traveler and how to apply the approved proposal. In [a weekend for four](docs/walkthrough/weekend/README.md), a five-minute walk delay puts lunch at risk and a new room price puts the group over budget.
