@@ -2,19 +2,23 @@
   <a href="https://agloe.ai"><img src=".github/assets/banner.jpg" alt="Agloe: itineraries that compile" width="100%"></a>
 </p>
 
-Agloe is a standard format for trips, a compiler that checks them, and an optimizer that finds the best version.
-
-AI agents are starting to plan trips. They need three things: a lasting place to keep the plan, codified rules that check their work, and a way to say what people want rather than only what is possible. Agloe provides all three. People planning without AI benefit in the same way.
-
-The home page is [agloe.ai](https://agloe.ai).
+Agloe helps people and their agents plan a trip together. You can use the planning guide without installing anything. The software includes a file format for keeping a plan, a compiler for checking it and an optimizer for comparing the possibilities.
 
 ## Plan a trip
 
-Give your agent [Plan a trip](skills/plan-a-trip/SKILL.md) along with as much of the idea as you have. You can use the whole method without installing anything. It covers where to start, how to put a day together, which details to verify and what to remember when someone changes their mind.
+Give your agent [Plan a trip](skills/plan-a-trip/SKILL.md) along with as much of the idea as you have. You can start before you know where you're going.
 
-[Try a weekend at the coast](docs/acceptance/planning.md) with a second planner taking over on the way home. In [The singing bridge](docs/acceptance/bridge/README.md), a family has three minutes to spare on the way to a parade. See what the next planner can do with a few lines from breakfast.
+> We have a week together in June. Most years we get a weekend. I’d like a couple of ideas for what we could do with that much time. I love choosing places to eat. Could you work out the rest?
+
+See what happens when a different planner takes over.
+
+- In [Eight nights off](docs/acceptance/eight-nights/README.md), two people who love watching sport discover how much they miss playing against each other.
+- On [a trip to the coast](docs/acceptance/planning.md), two siblings want one more morning at the harbor before their flight.
+- At [the singing bridge](docs/acceptance/bridge/README.md), a family has three minutes to spare on the way to a parade. Try answering with just the papers and a few lines from breakfast.
 
 ## Check a change
+
+Try a later train to the airport at [agloe.ai](https://agloe.ai). Can the travelers still check their bags in time?
 
 [An airline moves a flight](docs/walkthrough/README.md). See what happens to the connection before writing a single FACT. The [agent workflow](skills/check-a-change/SKILL.md) covers the source, what to ask the traveler and how to apply the approved proposal. In [a weekend for four](docs/walkthrough/weekend/README.md), a five-minute walk delay puts lunch at risk and a new room price puts the group over budget.
 
@@ -65,7 +69,7 @@ uv run agloe starters examples/a-bed-each-night/three-nights.json --time-zone Am
 
 Keep the checked FILE with the report. Imagine two copies of [Alex’s evening](examples/a-must/works.json). In both, give the dinner WANT the id `supper`. In one Alex needs deep-dish pizza. In the other Alex needs mushroom pizza. The JSON reports can be identical. Then the pizzeria runs out of deep-dish crusts but still serves mushroom pizza. The first trip becomes UNDETERMINED because Alex needs another way to get deep-dish pizza. The second stays FEASIBLE. Read the request behind `supper` before changing dinner.
 
-Agloe never chooses what to do next. A skill does: a method of planning that an agent reads. [Keep it open](skills/keep-it-open/SKILL.md) asks which choices the travelers want to keep open, what waiting costs and when they need to decide. [Check a change](skills/check-a-change/SKILL.md) takes a new piece of information through a preview and asks for approval before writing to the FILE.
+An agent can use two more guides when working with the software. [Keep it open](skills/keep-it-open/SKILL.md) asks which choices the travelers want to keep open, what waiting costs and when they need to decide. [Check a change](skills/check-a-change/SKILL.md) takes a new piece of information through a preview and asks for approval before writing to the FILE.
 
 The view is a page for a person. It shows the COMPILER's answer and report on a FILE, with a calendar of the TRIP, and keeps them up to date while the FILE changes:
 
