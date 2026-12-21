@@ -19,6 +19,7 @@ from agloe.optimizer import weigh
 from tests.stories import EXAMPLES
 
 SKILLS = sorted((Path(__file__).parent.parent / "skills").glob("*/SKILL.md"))
+STANDALONE = "plan-a-trip"
 CODE = re.compile(r"`([^`]+)`")
 
 
@@ -44,8 +45,19 @@ def keys_of_reports() -> set[str]:
     return keys | keys_of(optimizer_report.weighed_as_json(file, weigh(file)))
 
 
-def test_there_is_a_skill() -> None:
-    assert [path.parent.name for path in SKILLS] == ["check-a-change", "keep-it-open"]
+def test_planning_methods() -> None:
+    assert [path.parent.name for path in SKILLS] == ["check-a-change", "keep-it-open", STANDALONE]
+
+
+def test_the_planning_method_can_travel_alone() -> None:
+    """The comparison gives a planner just this document, without a checkout or the CLI."""
+    path = Path(__file__).parent.parent / "skills" / STANDALONE / "SKILL.md"
+    body = path.read_text().split("---\n", 2)[2]
+    assert body.strip()
+    assert not re.search(r"\bagloe |\]\(", body, re.IGNORECASE)
+    exercise = path.parents[2] / "docs" / "acceptance" / "planning.md"
+    [target] = re.findall(r"\[Plan a trip\]\(([^)]+)\)", exercise.read_text())
+    assert (exercise.parent / target).resolve() == path.resolve()
 
 
 @pytest.mark.parametrize("path", SKILLS, ids=lambda path: path.parent.name)
@@ -61,7 +73,7 @@ def test_a_skill_names_only_commands_and_options_that_agloe_has(
     path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     named = [code.split() for code in CODE.findall(path.read_text()) if code.startswith("agloe ")]
-    assert named
+    assert bool(named) == (path.parent.name != STANDALONE)
     for words in named:
         with pytest.raises(SystemExit):
             main([words[1], "--help"])
@@ -75,5 +87,5 @@ def test_a_skill_names_only_commands_and_options_that_agloe_has(
 def test_a_skill_names_only_parts_that_a_report_gives(path: Path) -> None:
     """A name such as `ways_left` is a key of some report as JSON on the examples."""
     named = {code for code in CODE.findall(path.read_text()) if re.fullmatch(r"[a-z_]+", code)}
-    assert named
+    assert bool(named) == (path.parent.name != STANDALONE)
     assert named <= keys_of_reports(), named - keys_of_reports()
