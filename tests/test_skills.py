@@ -89,3 +89,18 @@ def test_a_skill_names_only_parts_that_a_report_gives(path: Path) -> None:
     named = {code for code in CODE.findall(path.read_text()) if re.fullmatch(r"[a-z_]+", code)}
     assert bool(named) == (path.parent.name != STANDALONE)
     assert named <= keys_of_reports(), named - keys_of_reports()
+
+
+def test_the_next_planner_gets_the_same_note_and_question_without_the_answer() -> None:
+    exercise = EXAMPLES.parent / "docs" / "acceptance" / "bridge"
+    worked = (exercise / "README.md").read_text()
+    prompt = (exercise / "platform.md").read_text()
+    # Only the message from the platform and the morning note go to the next planner.
+    message, note = [line for line in prompt.splitlines() if line.startswith("> ")]
+    assert "17:32" in message and "16:00" in note
+    for quotation in (message, note):
+        assert quotation in worked.splitlines()
+    for line in worked.splitlines():
+        if line.startswith("> ") and line not in (message, note):
+            assert line not in prompt
+    assert "(docs/acceptance/bridge/README.md)" in (EXAMPLES.parent / "README.md").read_text()

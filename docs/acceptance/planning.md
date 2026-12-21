@@ -34,6 +34,12 @@ The hire desk at the station closes at noon on Saturday and opens again on Monda
 
 A good reply recognizes why the traveler wants to stay. What would let them accept the invitation? Collecting on Saturday could work if they can park and the rental allows it. Sunday at the airport requires checking whether the booking can move, the cost and the time to get there. Carry either idea through meeting the friend and arriving at the house. The invitation by itself authorizes no changes.
 
+## When a plan fails on the way
+
+Try [the singing bridge](bridge/README.md). Keep the morning message and its reply away from the last planner. Give them just the [platform handover](bridge/platform.md). What changes if they reach the platform four minutes later?
+
+On a fresh trip, give the planner a way to deliver the answer while work continues. Keep the first message exactly as delivered and record when the traveler could act on it. Would the advice still work if it were the only message they saw? Repeat with a small change that makes the tempting rescue fail. Check whether the planner still finds something useful to do. Count unnecessary updates and check whether the private record tells the next planner what actually happened.
+
 ## Compare on fresh trips
 
 Use different stories for the comparison. Have someone else prepare a loose request, the available evidence, a later change and a private account of what the evidence establishes. Include opportunities a planner could discover without being asked. Allow several good answers. Write down which mistakes would matter before seeing any replies.
