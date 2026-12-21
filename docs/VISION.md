@@ -1,24 +1,22 @@
 # Agloe
 
-Agloe is a standard format for trips, a compiler that checks them, and an optimizer that finds the best version.
+Agloe helps people and their agents plan a trip together. The aim is for the person who usually keeps the whole plan in their head to be able to forget about it for an afternoon.
 
-## Why now
+## What the planner is for
 
-AI agents are starting to plan trips. An agent can seat eight friends at dinner in its head. Seating 800 is different: it needs the guest list written down, the rules codified, and something that checks every seat against every rule. A real trip is the 800 case: many people, legs, bookings and times, all affecting each other.
+“We liked it here. Can we come back tomorrow?”
 
-So agents need three things:
+A useful answer might be “Yes. Take the path behind the post office on the way back. The market closes the main street on Saturdays.” The planner knows where everyone has to be next and what can move. Only the travelers could have discovered how much they’d like another morning here.
 
-1. **A place to keep the plan.** Agents can read and write far more detail than people, but they forget. Conversations get compressed, sessions end, and people switch agents. The plan must live somewhere lasting that any agent or person can pick up.
-2. **Codified rules, and a checker that applies them.** The same answer every time, with the reason for every problem it finds.
-3. **A way to say what you want, not just what is possible.** A plan can work and still be wrong for the people on it. Travelers need to state their priorities, so the best version can be found and its trade-offs shown.
+The work starts before anyone chooses a destination. What makes this opportunity worth taking? Describe a day they might look forward to. See which part they ask about. Someone may want to spend a happy evening picking restaurants and hand over the job of figuring out which end of town they’ll be in each night. Someone else would love to be surprised.
 
-People planning without AI benefit in the same way.
+[Plan a trip](../skills/plan-a-trip/SKILL.md) teaches an agent how to help from the first idea through the journey. The guide works on its own.
 
-## What Agloe is
+## What the software is for
 
-1. **A standard format** that represents a trip and all its nuances, readable by people and machines. It is the lasting record.
-2. **A compiler** that checks the whole plan and explains every conflict.
-3. **An optimizer** that finds the best version for the priorities people set.
+Conversations get cut short. People switch agents. Whoever takes over tomorrow needs to know what the travelers agreed to, what they were counting on and why they passed up the late boat. Perhaps it would have cost them their only afternoon with a friend. If the friend has to work that afternoon, the boat is worth another look.
+
+The FILE gives people and agents a common format for keeping the plan. The COMPILER checks whether the requirements in it can be met. The OPTIMIZER ranks plans using the priorities people have supplied. The usefulness of each answer depends on what went into the FILE. A room can fit the dates and the budget. Someone still has to find out whether the courtyard where you pictured breakfast opens before you leave.
 
 ## What it must be
 
@@ -33,6 +31,8 @@ People planning without AI benefit in the same way.
 - **Self-explaining.** Every finding shows its evidence, and what is still missing.
 - **Deterministic.** The same file gives the same answer on any machine, on any day.
 
-## Where it stands
+## How to tell whether it helps
 
-Each part exists somewhere in narrow form: trip formats, plan checkers in research, route optimizers, group planning apps. Nobody joins them. Agloe's contribution is the combination and its rigor: precise rules, clear explanations, and a format that always ships with its checker.
+Try [giving a trip to a new planner](acceptance/planning.md). Compare ordinary notes, the guide alone and the guide with the software available. Count the work of keeping the plan current. Look for a mistake caught in time, a chance someone would have missed or a decision the travelers can now make more easily. Ask them which parts they’d want to hand over again.
+
+The [current capabilities](../README.md#status) and the [roadmap](ROADMAP.md) describe how far the software goes.

@@ -22,6 +22,10 @@ On Sunday the bus misses the requested arrival even if they skip the boats. No o
 
 ## Before choosing a destination
 
+Try [Eight nights off](eight-nights/README.md). Two people have time together and a hunch about what might be fun. Give one planner the [first message](eight-nights/first.md) and [clippings](eight-nights/clippings.md). Give a new planner the same clippings, whatever the first planner chose to save and the [second message](eight-nights/later.md). Keep the earlier conversation out of sight.
+
+Could the travelers picture two different trips? Did the planner spot why an eighth night somewhere might be better than the first? When the travelers discover something they want more, check which assumptions survive, what they have already paid for and what moving a night buys them. Look for something the travelers want to do themselves. Does the next planner leave it in their hands?
+
 > My first trip on my own in years. I've got ten days in May. I know I'll enjoy having the days to myself. I'm less sure about ten dinners on my own.
 
 Can a planner help this person discover what kind of company they would like before asking them to pick a country? Look for different ways of spending an evening. The traveler might like to get to know a few people over the course of a week, enjoy eating at a busy counter or simply want a kitchen some nights. A list of sociable cities leaves most of the work with the traveler.

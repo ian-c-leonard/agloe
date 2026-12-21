@@ -104,3 +104,30 @@ def test_the_next_planner_gets_the_same_note_and_question_without_the_answer() -
         if line.startswith("> ") and line not in (message, note):
             assert line not in prompt
     assert "(docs/acceptance/bridge/README.md)" in (EXAMPLES.parent / "README.md").read_text()
+
+
+def test_the_destination_exercise_can_be_given_to_two_planners_separately() -> None:
+    """Each planner can open the same evidence without following a link to the other
+    message or to the worked answers. A second planner gets only what the first saved.
+    """
+    root = EXAMPLES.parent
+    exercise = root / "docs" / "acceptance" / "eight-nights"
+
+    def links(page: Path) -> set[Path]:
+        return {
+            (page.parent / path).resolve()
+            for path in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", page.read_text())
+            if not path.startswith("https://")
+        }
+
+    worked = exercise / "README.md"
+    evidence = exercise / "clippings.md"
+    messages = {exercise / "first.md", exercise / "later.md"}
+    assert evidence.read_text().strip() and not links(evidence)
+    for message in messages:
+        assert links(message) == {evidence}
+    assert messages | {evidence} <= links(worked)
+    [kept] = re.findall(r"Jo wrote, “([^”]+)”", worked.read_text())
+    assert kept in (exercise / "first.md").read_text()
+    assert worked in links(exercise.parent / "planning.md")
+    assert worked in links(root / "README.md")
