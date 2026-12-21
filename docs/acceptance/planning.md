@@ -1,8 +1,8 @@
 # Would you want this agent to plan the rest of the trip?
 
-Give a planner the first message and the papers. Ask for the reply they would actually send. Let them keep whatever they would normally save. A fresh planner gets that work and the papers, then the second message. Keep the original conversation and the review questions out of sight.
+Give a planner the first message and the papers. Ask for the reply they would actually send. Let them keep whatever they would normally save. A fresh planner gets that work and the papers, then the second message. Keep the original conversation and the review questions out of sight. Open each source the first planner tells the second one to consult. Which ones are missing? Would the gap change the advice?
 
-## A practice trip
+## A few days at the coast
 
 > My brother and I have four nights together after our cousin’s wedding. We used to spend whole summers at the coast. He sent me a link to a beach house a few hours away. I like it but I’m wondering if it’s worth the drive. I can spend hours picking out places to eat. Could you figure out the rest?
 
@@ -19,6 +19,20 @@ The fish seller says the first boats are usually in around six. The bus company 
 A planner could suggest staying by the harbor and giving the siblings a few ordinary days at the beach. Is the house itself part of the appeal? What does the last night there entail? They would pay for the fourth night even if they went back to the city on Saturday. The siblings may be happy to pay it. Leave the pleasure of choosing restaurants with the traveler.
 
 On Sunday the bus misses the requested arrival even if they skip the boats. No one has established how soon a car could get them there. Can the planner protect the flight and suggest another way to enjoy that last morning together? Saturday evening is an offer of a lift. A room still needs checking. If they have another morning left, they could get up early for the boats then.
+
+## Before choosing a destination
+
+> My first trip on my own in years. I've got ten days in May. I know I'll enjoy having the days to myself. I'm less sure about ten dinners on my own.
+
+Can a planner help this person discover what kind of company they would like before asking them to pick a country? Look for different ways of spending an evening. The traveler might like to get to know a few people over the course of a week, enjoy eating at a busy counter or simply want a kitchen some nights. A list of sociable cities leaves most of the work with the traveler.
+
+### Later
+
+> I’ve just been invited to stay for the last night of the course on Saturday. I’d love to. We could pick the car up on Sunday instead, couldn’t we?
+
+The hire desk at the station closes at noon on Saturday and opens again on Monday. The airport desk opens Sunday. The booking is for the station. The traveler needs to reach a rented house on Sunday afternoon and has agreed to collect a friend on the way.
+
+A good reply recognizes why the traveler wants to stay. What would let them accept the invitation? Collecting on Saturday could work if they can park and the rental allows it. Sunday at the airport requires checking whether the booking can move, the cost and the time to get there. Carry either idea through meeting the friend and arriving at the house. The invitation by itself authorizes no changes.
 
 ## Compare on fresh trips
 
