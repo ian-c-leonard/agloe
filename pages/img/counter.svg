@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 260">
+  <defs>
+    <clipPath id="frame"><rect width="460" height="260" rx="10"/></clipPath>
+    <pattern id="tiles" width="38" height="19" patternUnits="userSpaceOnUse">
+      <path fill="#338c88" d="M0 0h38v19H0z"/>
+      <path stroke="#66a99a" stroke-width="1.4" d="M0 0h38M0 9.5h38M19 0v9.5M0 9.5V19"/>
+    </pattern>
+    <g id="bowls">
+      <path fill="#fdf4cc" d="M0 0h24l-5 16H5z"/>
+      <path stroke="#21688a" stroke-width="1.5" d="M1 3h22M2 7h20M3 11h18"/>
+    </g>
+    <g id="light">
+      <path stroke="#132f49" stroke-width="3" d="M0-56V0"/>
+      <path fill="#fff5bb" d="M0 1l-51 96H51z" opacity=".14"/>
+      <circle cy="8" r="9" fill="#fff5bb"/>
+      <path fill="#132f49" d="M-23 10Q-20-6-6-8v-6H6v6Q20-6 23 10z"/>
+      <path stroke="#e66236" stroke-width="3" d="M-24 10H24"/>
+    </g>
+    <g id="stool">
+      <path d="M-13 1l-7 50M13 1l7 50M-17 32h34" fill="none" stroke="#102b42" stroke-width="5"/>
+      <rect x="-29" y="-6" width="58" height="12" rx="5" fill="#a73824"/>
+      <ellipse cy="-6" rx="29" ry="6" fill="#ee6a35"/>
+    </g>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <path fill="#102b42" d="M0 0h460v260H0z"/>
+    <path fill="url(#tiles)" d="M28 12h404v146H28z"/>
+    <path fill="#102b42" d="M279 15h144v127H279z"/>
+    <path fill="#215583" d="M286 32h128v97H286z"/>
+    <circle cx="379" cy="60" r="14" fill="#f9cc78"/>
+    <path fill="#153a5a" d="M286 99l31-21 32 16V82l30-12 35 18v41H286z"/>
+    <path stroke="#f8b551" stroke-width="7" stroke-dasharray="5 7" d="M298 103h30m30-9h44m-33 13h34"/>
+    <path stroke="#102b42" stroke-width="4" d="M313 30v102m48-102v102m-77-56h132"/>
+    <path fill="#10334b" d="M29 38h99v102H29z"/>
+    <path fill="#1c5d68" d="M34 43h89v36H34zm0 42h89v32H34z"/>
+    <use href="#bowls" x="44" y="61"/><use href="#bowls" x="76" y="61"/>
+    <path fill="#ef8c40" d="M104 57h13v21h-13zM45 99h18v16H45z"/>
+    <path fill="#ffdf8a" d="M104 63h13v8h-13zM45 104h18v5H45z"/>
+    <use href="#bowls" x="71" y="99"/><use href="#bowls" x="98" y="99"/>
+    <path stroke="#edb265" stroke-width="3" d="M30 79h97M30 117h97"/>
+    <path fill="#102b42" d="M113 9h162v18l-17 10H130l-17-10z"/>
+    <path stroke="#729b95" stroke-width="2" d="M125 27h138"/>
+    <path fill="#ffdfa0" d="M139 36h65v4h-65z"/>
+    <path d="M139 40l-28 98h124l-31-98z" fill="#ffda7d" opacity=".15"/>
+
+    <!-- The cook and the wok behind the counter. -->
+    <path fill="#112f47" d="M227 64q4-24 26-14 14 8 4 29l-6 9h-19z"/>
+    <path fill="#ef995d" d="M228 61l-2 12-5 7 5 2q1 11 13 9v13l14-4-3-19q6-4 4-8-2-4-7 0l-4-11z"/>
+    <path fill="#fff5d8" d="M220 56q9-12 24-12 15 0 20 11l-4 10-33-2z"/>
+    <path stroke="#bfcdb2" stroke-width="2.5" d="M225 59l35 2"/>
+    <path stroke="#132f49" stroke-linecap="round" stroke-width="2" d="M229 69l5 1m-4 4h1"/>
+    <path fill="#fff3ce" d="M239 94l12-6 17 9q11 5 13 21l-3 38h-64l-6-48 13-7z"/>
+    <path fill="#193a4a" d="M224 99l5-2 4 12h19l5-16 6 3-5 22 1 38h-35l2-38z"/>
+    <path fill="#f4a765" d="M260 116l15 2-1 17-49 1-8-5-7 4-2-5 6-7 43 1z"/>
+    <path fill="#fff3ce" d="M261 99q18-4 21 21l-24 2z"/>
+    <path fill="#ed975a" d="M215 110l-5 8-20-26 1-9-4-6 4-2 11 8 1 7 18 12z"/>
+    <path fill="#fff3ce" d="M226 100l-11-7-13 15 11 14z"/>
+    <path stroke="#132f49" stroke-width="1.8" d="M198 77l-36 32m33-35-28 35"/>
+    <path fill="#102b42" d="M111 141h107v15H111z"/>
+    <path fill="#ed5829" d="M133 141q-13-5-10-20l9 8-2-19 16 17 22 4 17-20-3 17 14-8q-2 16-17 21z"/>
+    <path fill="#ffc04f" d="M145 142l-12-14 16 5 23-1 13-8-9 18z"/>
+    <g stroke="#ffce59" stroke-width="3" stroke-linecap="round" fill="none">
+      <path d="M143 118q-21-38 8-41t5 39M150 119q-29-45 4-49 26-4 13 49"/>
+      <path d="M159 113q14-48-9-29t2 30m11-10q13-22 15 2"/>
+    </g>
+    <path stroke="#eff7cf" stroke-width="2.5" stroke-linecap="round" fill="none" d="M141 67q-9-5-2-15m27 15q8-6 1-15m-11 8q-5-5-2-12"/>
+    <path fill="#f56137" d="M131 105l12-4 2 6-12 4zm37-13 10 3-2 5-9-3z"/>
+    <path fill="#133049" d="M123 111l67 7-1 4 35 7-1 6-39-8q-29 25-61-16z"/>
+    <path stroke="#bfcdb2" stroke-width="2" d="M123 111l68 7"/>
+
+    <!-- The bar, two spare stools and one diner. -->
+    <path fill="#173f51" d="M0 181h460v79H0z"/>
+    <path stroke="#205767" stroke-width="6" stroke-dasharray="6 9" d="M0 211h460M0 230h460"/>
+    <path fill="#8d3929" d="M0 154h460v32H0z"/>
+    <path fill="#ef9b4d" d="M16 153h428l17 24H0z"/>
+    <path stroke="#ffd074" stroke-width="3" d="M0 177h460"/>
+    <use href="#stool" x="94" y="219"/><use href="#stool" x="205" y="219"/>
+    <path stroke="#d3a45b" stroke-width="4" d="M36 247h381"/>
+    <path fill="#132f49" d="M61 134h12v9l5 6v15H56v-15l5-6zm27 7h15l-1 23H89z"/>
+    <path fill="#fcf0cb" d="M58 151h18v8H58zm30-7h15v11H88z"/>
+    <path stroke="#132f49" stroke-width="2" d="M93 141l-5-16m11 17 3-14m-6 16-1-20"/>
+    <path fill="#ffebb2" d="M151 148h15l-1 18h-13zm91 0h15l-1 18h-13z"/>
+    <ellipse cx="291" cy="166" rx="28" ry="5" fill="#b75d32"/>
+    <path fill="#fff8d5" d="M267 148h48q-1 17-24 18t-24-18z"/>
+    <path stroke="#20628a" stroke-width="3" d="M268 152h46"/>
+    <ellipse cx="291" cy="148" rx="24" ry="4" fill="#f4ac47"/>
+    <path d="M281 145q5-6-1-10m11 7q5-7 0-15" fill="none" stroke="#fff1c9" stroke-width="2"/>
+    <path fill="#11283c" d="M307 167q27-38 54-12l35 47-14 58h-98l-4-34q-2-16 23-26z"/>
+    <path fill="#bd6a46" d="M314 120q-4-22 18-23 21 2 18 28l-1 20-19 3-2-12q-11 2-11-9l-6-1z"/>
+    <path fill="#102b42" d="M306 110q-4-14 11-20 14-9 29 2 17 10 12 29l-6 18-20-2-5-17q4-9-6-7l-5-7z"/>
+    <circle fill="#ffce64" cx="325" cy="121" r="3"/>
+    <path fill="#db532b" d="M303 167l23-27 30-4 16 11q21 13 24 44l-5 39-78-3-6-44-40-2q-15-8-12-18l9-4 17 10z"/>
+    <path fill="#ffa439" d="M322 139q19-7 33-6l12 13q-31-4-50 7zm-2 10 13-3-8 53-17-7z"/>
+    <path fill="#bd6a46" d="M255 168l-1-6-7-8 5-3 10 4 7 11z"/>
+    <path stroke="#a53829" stroke-width="3" fill="none" d="M353 156q-15 16-13 44l-33-17m30 19 14 7"/>
+    <path fill="#102b42" d="M286 239q18-15 29-10l76 1-8 30h-99z"/>
+
+    <use href="#light" x="78" y="34"/><use href="#light" x="335" y="34"/>
+    <path stroke="#102b42" stroke-width="14" d="M22 0v260M428 0v260M0 6h460"/>
+    <path stroke="#99633d" stroke-width="3" d="M31 0v260M419 0v260"/>
+  </g>
+</svg>

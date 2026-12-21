@@ -93,6 +93,18 @@ def drawing(name: str) -> ElementTree.Element:
     return ElementTree.parse(ROOT / "pages/img" / f"{name}.svg").getroot()
 
 
+def test_a_reader_can_give_the_solo_trip_to_an_agent() -> None:
+    """The example links to its source and to the guide a reader can give an agent."""
+    exercise = "docs/acceptance/planning.md"
+    guide = "skills/plan-a-trip/SKILL.md"
+    repo = "https://github.com/ian-c-leonard/agloe/blob/main"
+    assert f'data-from="{exercise}"' in HOME
+    assert f'href="{repo}/{exercise}#before-choosing-a-destination"' in HOME
+    assert f'href="{repo}/{guide}"' in HOME
+    assert 'src="/img/counter.svg"' in HOME
+    assert drawing("counter").get("viewBox") == "0 0 460 260"
+
+
 def labels(name: str) -> list[str | None]:
     return [node.text for node in drawing(name).findall(".//{*}text")]
 
