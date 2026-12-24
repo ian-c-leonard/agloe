@@ -94,6 +94,37 @@ def test_a_fact_replaces_only_facts_of_the_file_found_out_no_later_than_it() -> 
     assert "skydeck-ticket is not a FACT in this FILE" in refused(document)
     email["replaces"] = ["skydeck-tickets"]
     fact(document, "skydeck-tickets")["at"] = "2027-05-07T09:00:00-05:00[America/Chicago]"
+    message = refused(document)
+    assert "skydeck-tickets was found out after this FACT" in message
+    assert "skydeck-tickets at 2027-05-07T09:00:00-05:00[America/Chicago]" in message
+    assert f"skydeck-tickets-by-email at {EMAIL}" in message
+
+
+@pytest.mark.parametrize(
+    ("original", "correction"),
+    [
+        (
+            "2027-05-07T09:00:00-05:00[America/Chicago]",
+            "2027-02-30T09:00:00-06:00[America/Chicago]",
+        ),
+        ("1969-02-30T10:00:00+00:00[UTC]", "1969-05-07T09:00:00+00:00[UTC]"),
+    ],
+)
+def test_an_invalid_time_cannot_tell_which_fact_came_first(original: str, correction: str) -> None:
+    document = price_goes_up()
+    fact(document, "skydeck-tickets")["at"] = original
+    fact(document, "skydeck-tickets-by-email")["at"] = correction
+    message = refused(document)
+    assert "not a real date and time" in message
+    assert "was found out after" not in message
+
+
+def test_replacement_compares_instants_even_on_different_clocks() -> None:
+    document = price_goes_up()
+    fact(document, "skydeck-tickets")["at"] = "2027-05-06T19:00:00+00:00[UTC]"
+    assert fact(document, "skydeck-tickets-by-email")["at"] == EMAIL
+    load(document)
+    fact(document, "skydeck-tickets")["at"] = "2027-05-06T19:00:01+00:00[UTC]"
     assert "skydeck-tickets was found out after this FACT" in refused(document)
 
 
