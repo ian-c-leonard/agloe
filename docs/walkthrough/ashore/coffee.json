@@ -1,0 +1,11 @@
+{
+  "id": "coffee",
+  "name": "Film, cabin and coffee by eight",
+  "pins": [
+    {"id": "coffee-inn-friday", "lock": "inn-friday", "persons": ["jo"]},
+    {"id": "coffee-film", "lock": "film", "persons": ["jo"]},
+    {"id": "coffee-night-boat", "lock": "night-boat", "persons": ["jo"]},
+    {"id": "coffee-breakwater", "lock": "breakwater", "persons": ["jo"]},
+    {"id": "coffee-cottage-sunday", "lock": "cottage-sunday", "persons": ["jo"]}
+  ]
+}

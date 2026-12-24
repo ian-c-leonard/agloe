@@ -1,0 +1,15 @@
+{
+  "options": [
+    {"id": "breakwater", "name": "Walk to the breakwater with coffee", "place": "island"}
+  ],
+  "wants": [
+    {"id": "company", "name": "The film with a friend if there is still time for coffee", "replaces": ["own-landing"], "itinerary": {"words": "I’d rather see the film with my friend than have the landing to myself. I still want coffee on the breakwater by eight. I told my friend we hope to go. Neither of us has a ticket. I’ll confirm with her and sort out the tickets. Keep Sunday free after that."}, "holders": [{"person": "jo", "degree": "like", "by": "jo", "at": "2027-05-10T11:40:00-05:00[America/Chicago]"}], "by": "jo", "at": "2027-05-10T11:40:00-05:00[America/Chicago]"}
+  ],
+  "facts": [
+    {"id": "ashore", "option": "night-boat", "duration": "PT9H47M", "at": "2027-05-10T11:50:00-05:00[America/Chicago]", "source": {"evidence": "confirmed", "text": "The harbor confirms docking at 7:25. Passengers must remain aboard for 22 more minutes. They step ashore with their bags at 7:47."}},
+    {"id": "walk-window", "option": "breakwater", "starts_within": [{"earliest_start": "2027-05-16T07:00:00-05:00[America/Chicago]", "latest_end": "2027-05-16T08:00:00-05:00[America/Chicago]"}], "at": "2027-05-10T11:40:00-05:00[America/Chicago]", "source": {"evidence": "assumed", "text": "Try the walk on Sunday morning, finishing by eight as Jo asks."}},
+    {"id": "walk-length", "option": "breakwater", "duration": "PT15M", "at": "2027-05-10T11:40:00-05:00[America/Chicago]", "source": {"evidence": "estimated", "text": "Jo estimates fifteen minutes to walk from the boat with coffee in hand."}},
+    {"id": "walk-arrival", "option": "breakwater", "arrive_before_start": "PT0S", "at": "2027-05-10T11:40:00-05:00[America/Chicago]", "source": {"evidence": "assumed", "text": "Try walking straight off the boat."}},
+    {"id": "walk-access", "option": "breakwater", "needs_right": false, "at": "2027-05-10T11:40:00-05:00[America/Chicago]", "source": {"evidence": "assumed", "text": "Assume the path is open to everyone."}}
+  ]
+}

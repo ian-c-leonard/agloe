@@ -21,6 +21,7 @@ Save the VARIANT arguments for the arrangements they care about alongside the no
 
 A LOCK can rule out plans. Waiting can also cost money, lose a place or keep a group from arranging the rest of the trip.
 
+- **When moving a night, say what the extra night buys and what the other place loses.** In [Jo’s weekend](../../docs/walkthrough/ashore/README.md), a later boat changes the recommendation. When it runs earlier again, check what Jo now wants from the morning. Test the walk from the time Jo can step ashore. Keep what Jo has already told a friend separate from what Jo still plans to say.
 - **Keep the choices the travelers want open.** A plan from `agloe optimize` is one proposal among the schedules it considered.
 - **Find out what could change a decision.** Compare the value of an answer with the effort of getting it and the cost of delay.
 - **Settle arrangements when the travelers want to.** Show expiring OFFERs, what becomes non-refundable, what a commitment makes possible and what remains uncertain. Ask for a DECISION. A LOCK alone never authorizes a purchase.

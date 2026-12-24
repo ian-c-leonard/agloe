@@ -1,0 +1,10 @@
+{
+  "id": "cabin",
+  "name": "Stay for the film",
+  "pins": [
+    {"id": "cabin-inn-friday", "lock": "inn-friday", "persons": ["jo"]},
+    {"id": "cabin-film", "lock": "film", "persons": ["jo"]},
+    {"id": "cabin-night-boat", "lock": "night-boat", "persons": ["jo"]},
+    {"id": "cabin-cottage-sunday", "lock": "cottage-sunday", "persons": ["jo"]}
+  ]
+}
