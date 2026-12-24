@@ -3657,11 +3657,28 @@ def _feasible(
     money = _money(file, report)
     if money is not None:
         people, pots = _names(file.persons, "and"), _names(file.budgets)
-        receipts = [
-            f"  {fact.id}: {_payments(file, clock, fact, people, pots)}"
-            for fact in file.facts
-            if isinstance(fact, Booking) and fact.paid is not None
-        ]
+        shown = {step.option: step.persons for step in report.itinerary}
+        receipts: list[str] = []
+        for fact in file.facts:
+            if not isinstance(fact, Booking) or fact.paid is None:
+                continue
+            line = f"  {fact.id}: {_payments(file, clock, fact, people, pots)}"
+            # A single payment can cover both a night in the plan and one outside it.
+            missing: list[str] = []
+            partial: list[str] = []
+            for option in _in_file_order(file, fact):
+                if option not in shown:
+                    missing.append(_name(file, option, "and"))
+                    continue
+                # Compare attendance, even when this BOOKING is not the right used.
+                absent = tuple(who for who in fact.covers if who not in shown[option])
+                if absent:
+                    partial.append(f"{_name(file, option, 'and')} without {_people(file, absent)}")
+            if missing:
+                line += f"; the plan shown leaves out {_listed(missing)}"
+            if partial:
+                line += ". " + " ".join(f"The plan shows {part}." for part in partial)
+            receipts.append(line)
         unstated = _with_no_payment(file)
         if unstated:
             receipts.append(f"  No payment is stated for {_listed(unstated)}.")

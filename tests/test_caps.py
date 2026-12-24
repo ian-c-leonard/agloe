@@ -296,7 +296,10 @@ def test_each_part_of_a_payment_counts_against_the_cap_of_its_own_budget() -> No
         ("a-cap", 30000, 0),
         ("b-cap", 20000, 0),
     ]
-    assert "  tour-booking: 3 USD, from a; 2 USD, from b" in in_words(file)
+    assert (
+        "  tour-booking: 3 USD, from a; 2 USD, from b; the plan shown leaves out tour"
+        in in_words(file)
+    )
     short = a_tour(ticket, locked=(), budgets=pots, caps=[cap("a", "3 USD"), cap("b", "1 USD")])
     found = checked(short)
     assert found.answer is Answer.INFEASIBLE
