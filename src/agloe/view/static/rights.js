@@ -205,11 +205,14 @@ export function rights(trip, report = null, stated = null) {
       offers: each.offers.map((offer) => {
         const users = usersOf(each.option, offer.id).map((id) => person.get(id));
         const only = ifNeeded(each.option, offer.id) ? ", if the OPTION needs a right" : "";
-        // Where the report says who shares each place, the card says so as the report does.
+        // A weekend purchase names everyone who holds the room. Only the rights
+        // in this step say which guests are here tonight.
         const shares = sharedIn(each.option, offer.id);
-        const takes = shares.length
-          ? `In the plan: ${listed(shares.map((sharers, number) => `${listed(sharers.map((id) => person.get(id) ?? id))} ${sharers.length === 1 ? "has" : "share"} one${number ? "" : " place of it"}`))}${only}.`
-          : `In the plan: ${listed(users)} ${users.length === 1 ? "takes" : "each take"} a place of it${only}.`;
+        const takes = offer.options.length > 1 && offer.holds > 1
+          ? `In the plan: ${listed(users)} ${users.length === 1 ? "uses" : "use"} it${only}.`
+          : shares.length
+            ? `In the plan: ${listed(shares.map((sharers, number) => `${listed(sharers.map((id) => person.get(id) ?? id))} ${sharers.length === 1 ? "has" : "share"} one${number ? "" : " place of it"}`))}${only}.`
+            : `In the plan: ${listed(users)} ${users.length === 1 ? "takes" : "each take"} a place of it${only}.`;
         const buys = (need) => Array.isArray(need.buys) && need.buys.some((buy) => buy !== null && typeof buy === "object" && buy.offer === offer.id);
         // A place for an OBJECT: nobody takes it, so the page names the OBJECT that it
         // covers. A name can be of one thing or of several, so no verb follows it.
