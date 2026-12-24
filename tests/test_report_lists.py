@@ -15,8 +15,9 @@ from typing import Any
 import pytest
 
 from agloe import compiler, report
-from agloe.answers import Answer, Report
+from agloe.answers import Answer, Missing, Report
 from agloe.file import File, load
+from agloe.lists import Lists
 from tests.stories import FOUND, Document, before_ways_left, budget, cap, made, needs_right, offer
 from tests.test_cross_check import random_trip
 from tests.test_offers_for_objects import a_trip_with_offers
@@ -113,6 +114,30 @@ def test_four_cases_are_what_every_case_holds_and_two_lists(
         "  1. Gelato next door SATISFIES dessert after the show.",
         "  2. Pie at the diner SATISFIES dessert after the show.",
     ]
+
+
+def test_writing_lists_does_not_also_write_each_combination(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The four dinners and desserts share a cutoff. Only the five parts need wording."""
+    file = menus()
+    found = checked(file)
+    expected = report.as_text(file, found)
+    original = report._case  # pyright: ignore[reportPrivateUsage]
+
+    def part(
+        at: File, enough: Sequence[Missing], timed: bool = True, alone: bool | None = None
+    ) -> str:
+        assert len(enough) == 1, "the report wrote a whole case it would discard"
+        return original(at, enough, timed, alone)
+
+    def expand(*_: object) -> None:
+        pytest.fail("the report built every combination again just to count them")
+
+    monkeypatch.setattr(report, "_case", part)
+    monkeypatch.setattr(Lists, "cases", expand)
+    assert report.as_text(file, found) == expected
+    assert "in any of 4 cases" in expected
 
 
 def test_a_plan_goes_with_the_list_that_decides_it(monkeypatch: pytest.MonkeyPatch) -> None:
