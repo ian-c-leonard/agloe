@@ -6750,15 +6750,16 @@ def itineraries(file: File, world: World, known: Routes | None = None) -> list[I
 
 
 def _no_window_fits(term: Terms) -> bool:
-    """Whether every opening would force the shortest visit to start too late.
+    """Whether every opening rules the visit out in this world.
 
     Only fixed bounds can rule an opening out here. A bound that moves with another
     OPTION has no value yet. A latest start alone sets no limit on the end.
     """
     if not term.windows or term.tied is not None:
         return False
+    lasts = None if term.longest is None else term.shortest
     for window in term.windows:
-        limits = start_limits(window, term.shortest)
+        limits = start_limits(window, lasts)
         if limits is not None:
             low, high = limits
             if low is None or high is None or low <= high:
@@ -6788,11 +6789,11 @@ def _locked_times_clash(file: File, world: World) -> bool:
             return True
         for person in lock.persons:
             visits.setdefault(person, {})[lock.option] = (start, end)
-    return any(
-        end > start
-        for theirs in visits.values()
-        for (_, end), (start, _) in pairwise(sorted(theirs.values()))
-    )
+    return any(_overlap(theirs.values()) for theirs in visits.values())
+
+
+def _overlap(visits: Iterable[tuple[int, int]]) -> bool:
+    return any(end > start for (_, end), (start, _) in pairwise(sorted(visits)))
 
 
 def _that_work(
@@ -6864,14 +6865,13 @@ def _that_work(
         mine = [
             [i for i, persons in enumerate(who) if person.id in persons] for person in file.persons
         ]
-        in_turn = [list(_orders(file, world, indexes, known)) for indexes in mine]
         # For an order of the PERSONs: the fewest WAYs it can have, and whether a set of
         # OPTIONs with nobody in them has worked with so few.
         least: dict[tuple[tuple[int, ...], ...], int | None] = {}
         done: set[tuple[tuple[int, ...], ...]] = set()
         for empty in _sets(could_run_alone(file, world, who)):
             tried = False
-            for orders in product(*in_turn):
+            for orders in _party_orders(file, world, mine, known):
                 if orders not in least:
                     least[orders] = _fewest_ways(file, world, orders, known)
                 if least[orders] is None or orders in done:
@@ -7069,23 +7069,109 @@ def _shared_and_paid(fact: object) -> bool:
     return fact.price is None or fact.price.amount > 0
 
 
+def _cannot_order(file: File, world: World, indexes: list[int]) -> bool:
+    """Two visits can rule out a party even when neither was LOCKed.
+
+    Without a bound on how early to arrive, a PERSON must already be at the
+    start of the visit without having moved. Only stays there can precede it.
+    """
+    if len(indexes) < 2:
+        return False
+    visits = [file.options[i] for i in indexes]
+    fixed: list[tuple[int, int]] = []
+    for option in visits:
+        term = world.terms[option.id]
+        if term.fixed_start is not None:
+            fixed.append((term.fixed_start, term.fixed_start + term.shortest))
+        if term.margin is not None:
+            continue
+        earliest, _ = start_range(term)
+        for other in visits:
+            if other is option or other.origin == other.destination == option.origin:
+                continue
+            # The other visit has to follow. Can even its latest start allow that?
+            after = world.terms[other.id]
+            if after.margin is None and other.origin != option.origin:
+                return True
+            _, latest = start_range(after)
+            if earliest is not None and latest is not None and earliest + term.shortest > latest:
+                return True
+    return _overlap(fixed)
+
+
+def _party_orders(
+    file: File, world: World, mine: list[list[int]], known: Routes
+) -> Iterator[tuple[tuple[int, ...], ...]]:
+    """Choose orders one PERSON at a time, stopping as soon as the caller has enough.
+
+    For each choice, try the next PERSON's orders with the shared OPTIONs in the
+    order already chosen. Each shared OPTION is a single step of the ITINERARY.
+    The first order for one PERSON can work with the first for everyone else.
+    """
+    if not mine:
+        yield ()
+        return
+    if any(_cannot_order(file, world, indexes) for indexes in mine):
+        return
+    chosen: list[tuple[int, ...]] = []
+    pending = [_orders(file, world, mine[0], known)]
+    while pending:
+        order = next(pending[-1], None)
+        if order is None:
+            pending.pop()
+            if chosen:
+                chosen.pop()
+        elif len(pending) == len(mine):
+            yield (*chosen, order)
+        else:
+            chosen.append(order)
+            pending.append(_orders(file, world, mine[len(chosen)], known, chosen))
+
+
 def _orders(
-    file: File, world: World, indexes: list[int], known: Routes
+    file: File,
+    world: World,
+    indexes: list[int],
+    known: Routes,
+    chosen: Sequence[tuple[int, ...]] = (),
 ) -> Iterator[tuple[int, ...]]:
-    """Every order in which one PERSON could do their OPTIONs."""
+    """Each possible order for one PERSON, trying the FILE's order first.
 
-    def can_follow(first: int, then: int) -> bool:
-        before, after = file.options[first], file.options[then]
-        early, late = world.terms[before.id].fixed_start, world.terms[after.id].fixed_start
-        if early is not None and late is not None and early > late:
-            return False
-        if before.destination == after.origin:
-            return True
-        return bool(known.between(before.destination, after.origin))
-
-    for order in permutations(indexes):
-        if all(can_follow(first, then) for first, then in pairwise(order)):
-            yield order
+    No visit can start after another one that still has to follow it. A visit
+    with no upper bound on its duration can have nothing after it in this world.
+    Keep every tie and check that a route exists between neighbors. The timing
+    of that route is for the schedule to check.
+    """
+    terms = {i: world.terms[file.options[i].id] for i in indexes}
+    bounds = {i: start_range(term) for i, term in terms.items()}
+    before: dict[int, set[int]] = {}
+    for order in chosen:
+        shared = (i for i in order if i in terms)
+        for first, second in pairwise(shared):
+            before.setdefault(second, set()).add(first)
+    pending: list[tuple[tuple[int, ...], tuple[int, ...]]] = [((), tuple(indexes))]
+    while pending:
+        prefix, left = pending.pop()
+        if not left:
+            yield prefix
+            continue
+        latest = min((t for i in left if (t := bounds[i][1]) is not None), default=None)
+        # Last in, first out: try each extension in the same order as permutations.
+        for position in reversed(range(len(left))):
+            i = left[position]
+            earliest = bounds[i][0]
+            if earliest is not None and latest is not None and earliest > latest:
+                continue
+            if terms[i].longest is None and len(left) > 1:
+                continue
+            if i in before and not before[i].isdisjoint(left):
+                continue
+            if prefix:
+                here = file.options[prefix[-1]].destination
+                there = file.options[i].origin
+                if here != there and not known.between(here, there):
+                    continue
+            pending.append(((*prefix, i), left[:position] + left[position + 1 :]))
 
 
 type Route = tuple[Leg, ...]
