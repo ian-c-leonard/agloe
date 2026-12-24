@@ -111,6 +111,14 @@ def refused(file: File, *variants: Any) -> list[str]:
     return list(problems.value.problems)
 
 
+def test_a_question_cannot_reuse_ids_in_a_file_with_wants() -> None:
+    file = read(EXAMPLES / "an-evening-out" / "blues-first.json")
+    assert refused(file, variant("blues", ("rooftop-band", "rooftop-band", ("sam",)))) == [
+        "/variants/0: the id blues is used more than once",
+        "/variants/0/pins/0: the id rooftop-band is used more than once",
+    ]
+
+
 def test_a_pin_names_an_option_and_persons_of_the_file_with_an_id_of_its_own() -> None:
     morning = a_morning(lock("boat", "alex"))
     assert refused(morning, variant("v", ("pin", "ferry", ("alex",)))) == [
