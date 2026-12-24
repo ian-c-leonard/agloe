@@ -2041,8 +2041,8 @@ def test_every_example_ties_the_lines_of_the_starts_to_choose() -> None:
 
 
 def test_the_lines_about_a_place_of_the_weekend_are_tied_to_its_offer() -> None:
-    """Alex still has to buy the weekend, at the step of Friday night, and has a right to
-    Saturday night with that place. Both lines are tied to the OFFER."""
+    """Alex still has to buy the weekend. That would cover Saturday night too.
+    Both lines are tied to the OFFER."""
     asked = asked_of(EXAMPLES / "a-weekend-stay" / "the-weekend-is-offered.json")
     (found,) = lines_of([asked])
     warned = [(line["text"], line["step"], line["about"]) for line in found if line["warns"]]
@@ -2054,12 +2054,19 @@ def test_the_lines_about_a_place_of_the_weekend_are_tied_to_its_offer() -> None:
             ["offer:the-weekend"],
         ),
         (
-            "    ! Alex has a right to this with the place from the-weekend bought for Friday"
-            " night at the hotel.",
+            "    ! Buying the place from the-weekend for Friday night at the hotel would also"
+            " cover Alex here.",
             1,
             ["offer:the-weekend"],
         ),
     ]
+    # A purchase for Friday alone cannot back the line for Saturday.
+    (purchase,) = asked["report"]["to_buy"]
+    for other in ([], ["another-night"], "saturday-night"):
+        friday = {**purchase, "also_for": other}
+        partial = {**asked["report"], "to_buy": [friday]}
+        (lines,) = lines_of([{**asked, "report": partial}])
+        assert [line["about"] for line in lines if line["warns"]] == [["offer:the-weekend"], []]
     # Where the report as JSON buys no place of it, neither line is tied.
     (other,) = lines_of([{**asked, "report": {**asked["report"], "to_buy": []}}])
     assert all(line["about"] == [] for line in other if line["warns"])

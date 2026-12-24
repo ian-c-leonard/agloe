@@ -11,6 +11,8 @@ Lead with what to keep or change, who must agree and by when. Which comes first,
 
 Count each payment once, even if the plan leaves the BOOKING unused. Separate what is paid, what is still due and what the replacement would cost. Check the amount available to spend as well as the cap. Can the travelers buy first while the original charge stands? If they cancel first, will the seller hold the replacement until they can pay?
 
+Keep a price with what it buys. Check the party, dates, fees and terms. When one OFFER covers several OPTIONs, read `also_for` in `to_buy` and count the purchase once. Say what switching would save on the whole order. Compare individual prices only when the seller quotes each on the same terms. If one is missing, say which. A different total can be enough to decide.
+
 Show any shortfall at payment time separately from the eventual cost. Ask how much would return to the same fund and when the travelers could use it for the new order. Keep a possible refund out of the balance.
 
 At handover, pass on the evidence, open questions and whose approval is outstanding. Permission to find a receipt or update the FILE covers only that task. Before acting, get each required traveler’s approval for the cancellation, the new charge and the order of those steps.

@@ -98,14 +98,14 @@ def test_a_place_gives_a_right_in_each_of_its_options_and_is_bought_once() -> No
     ]
 
 
-def test_the_warning_names_the_place_once_and_then_says_that_alex_has_it() -> None:
+def test_the_warning_names_one_purchase_and_says_what_it_would_cover() -> None:
     file = load(document())
     words = report.as_text(file, checked(file)).splitlines()
     assert [line for line in words if line.startswith("    ! ")] == [
         "    ! Alex still has to buy a right to this and Saturday night at the hotel, from"
         " the-weekend, for 300.00 USD from Alex's card.",
-        "    ! Alex has a right to this with the place from the-weekend bought for Friday night"
-        " at the hotel.",
+        "    ! Buying the place from the-weekend for Friday night at the hotel would also cover"
+        " Alex here.",
     ]
     assert (
         "  the-weekend: an OFFER has 1 place for Friday night at the hotel and Saturday night at"

@@ -3983,14 +3983,13 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
         marks.setdefault(line_of_option[option], []).append(
             f"{mark}, from {offer}{by_when}{sharing}."
         )
-    # At a later step, PERSONs have the places of an OFFER for several OPTIONs already.
-    held: dict[tuple[str, str, str], list[Cover]] = {}
+    # A single purchase would cover later steps too. It is still only an OFFER.
+    covered_later: dict[tuple[str, str, str], list[Cover]] = {}
     for cover in report.rights:
         if cover.again is not None and cover.person is not None:
-            held.setdefault((cover.option, cover.by, cover.again), []).append(cover)
-    for (option, offer, bought), covers in held.items():
+            covered_later.setdefault((cover.option, cover.by, cover.again), []).append(cover)
+    for (option, offer, first), covers in covered_later.items():
         persons = tuple(cover.person for cover in covers if cover.person is not None)
-        has = f"{_people(file, persons)} {'has' if len(persons) == 1 else 'have'}"
         apart = {cover.person if cover.place is None else cover.place for cover in covers}
         places = "the place" if len(apart) == 1 else "the places"
         # Where they take several places that each hold several PERSONs, it says who shares.
@@ -4000,8 +3999,8 @@ def _marks(file: File, clock: Clock, report: Report) -> dict[int, list[str]]:
             here = [tuple(c.person or "" for c in covers if c.place == n) for n in numbers]
             sharing = f": {_sharing_in_words(file, here)}"
         marks.setdefault(line_of_option[option], []).append(
-            f"{has} a right to this with {places} from {offer} bought for "
-            f"{_name(file, bought)}{sharing}."
+            f"Buying {places} from {offer} for {_name(file, first)} would also cover "
+            f"{_people(file, persons)} here{sharing}."
         )
     for (number, constraint, late, want), persons in together.items():
         who = _people(file, tuple(persons))
