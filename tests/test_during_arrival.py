@@ -1,11 +1,13 @@
 """Reaching the station and being free there can happen at different times."""
 
+from typing import Any, cast
+
 import pytest
 
 from agloe import answers, compiler, report
 from agloe.answers import Answer
 from agloe.file import File
-from tests.stories import cutoff, lasts, lock, moves, starts_at, stays, trip
+from tests.stories import at, cutoff, lasts, lock, moves, starts_at, stays, trip
 
 
 def words(file: File, answer: Answer = Answer.FEASIBLE) -> str:
@@ -15,27 +17,76 @@ def words(file: File, answer: Answer = Answer.FEASIBLE) -> str:
     return report.as_text(file, checked)
 
 
-def test_arrival_does_not_require_time_for_boarding() -> None:
+def call_at_station(length: str = "PT10M", *, boarding: bool = False) -> File:
     options = [stays("call", "station"), moves("train", "station", "home")]
     facts = [
         starts_at("call", 16, 10),
-        lasts("call", "PT10M"),
+        lasts("call", length),
         starts_at("train", 17),
         lasts("train", "PT1H"),
         cutoff("train", "PT45M"),
     ]
     decisions = [lock("call", "sam"), lock("train", "alex", "sam")]
 
-    def plan() -> File:
-        return trip(["alex", "sam"], ["station", "home"], options, facts, decisions)
+    if boarding:
+        options.append(stays("boarding", "station"))
+        facts.extend([starts_at("boarding", 16, 15), lasts("boarding", "PT45M")])
+        decisions.append(lock("boarding", "alex", "sam"))
+    return trip(["alex", "sam"], ["station", "home"], options, facts, decisions)
 
-    text = words(plan())
-    assert "train, alex and sam. Be at station by 4:15 pm.\n" in text
+
+def test_arrival_does_not_require_time_for_boarding() -> None:
+    text = words(call_at_station())
+    assert "train, alex and sam. Be at station by 4:15 pm. Check who needs to be free then." in text
+    assert "sam is due to finish call at 4:20 pm." in text
     assert "WARNING" not in text
-    options.append(stays("boarding", "station"))
-    facts.extend([starts_at("boarding", 16, 15), lasts("boarding", "PT45M")])
-    decisions.append(lock("boarding", "alex", "sam"))
-    words(plan(), Answer.INFEASIBLE)
+    words(call_at_station(boarding=True), Answer.INFEASIBLE)
+
+
+@pytest.mark.parametrize(
+    ("length", "shown"),
+    [("PT4M59S", False), ("PT5M", False), ("PT5M1S", True)],
+)
+def test_the_activity_must_still_be_in_progress_at_the_deadline(length: str, shown: bool) -> None:
+    file = call_at_station(length)
+    text = words(file)
+    assert ("Someone is still busy at an arrival deadline." in text.splitlines()[0]) is shown
+    assert ("Check who needs to be free then." in text) is shown
+    doc = cast("dict[str, Any]", report.as_json(file, compiler.check(file)))
+    call, train = doc["itinerary"]
+    assert "at_arrival" not in call
+    if shown:
+        assert train["at_arrival"] == [
+            {"option": "call", "persons": ["sam"], "at": at(16, 15), "end": call["end"]}
+        ]
+    else:
+        assert "at_arrival" not in train
+
+
+def test_name_only_people_in_both_steps_even_when_their_activities_differ() -> None:
+    file = trip(
+        ["alex", "sam", "lee"],
+        ["station", "home"],
+        [stays("tea", "station"), stays("call", "station"), moves("train", "station", "home")],
+        [
+            starts_at("tea", 16),
+            lasts("tea", "PT25M"),
+            starts_at("call", 16, 15),
+            lasts("call", "PT5M"),
+            starts_at("train", 17),
+            lasts("train", "PT1H"),
+            cutoff("train", "PT45M"),
+        ],
+        [lock("tea", "lee", "alex"), lock("call", "sam"), lock("train", "alex", "sam")],
+    )
+    text = words(file)
+    assert "alex is due to finish tea at 4:25 pm." in text
+    assert "sam is due to finish call at 4:20 pm." in text
+    doc = cast("dict[str, Any]", report.as_json(file, compiler.check(file)))
+    assert doc["itinerary"][-1]["at_arrival"] == [
+        {"option": "tea", "persons": ["alex"], "at": at(16, 15), "end": at(16, 25)},
+        {"option": "call", "persons": ["sam"], "at": at(16, 15), "end": at(16, 20)},
+    ]
 
 
 @pytest.mark.parametrize("margin", [None, "PT0S"])

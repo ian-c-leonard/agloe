@@ -529,6 +529,7 @@ _STEP: _Shape = {
     "end": (dict, _NONE),
     "latest": (dict, _NONE),
     "arrive_by": (dict, _NONE),
+    "at_arrival": (str, _NONE),
     "own": (dict, _NONE),
     "parts": list,
     "windows": list,
@@ -681,6 +682,17 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
             own = clock.of(record) if record is not None else clock
             return lambda moment: None if moment is None else _on_clocks(own, moment)
 
+        active = {} if report is None else reports.at_arrival(taken, report.itinerary)
+
+        def at_arrival(step: _Step) -> str | None:
+            if clock is None or step.zones is None or step.start is None:
+                return None
+            if step.option is None or step.option not in active:
+                return None
+            return reports.during_arrival(
+                taken, clock.on(step.zones[0]), step.start, active[step.option]
+            )
+
         def arrive_by(step: _Step) -> Trip | None:
             """The time to be at the starting PLACE for this start in the ITINERARY."""
             if clock is None or step.zones is None or step.start is None:
@@ -776,6 +788,7 @@ def shown(file: File, report: Report | None = None) -> Trip | None:
                     "end": time(step.end),
                     "latest": time(step.latest),
                     "arrive_by": arrive_by(step),
+                    "at_arrival": at_arrival(step),
                     "own": own(step),
                     "parts": _parts(step, days),
                     "windows": [
@@ -3328,6 +3341,10 @@ def _is_a_step(
         and (
             said["arrive_by"] is None
             or (planned and option is not None and bool(takers) and _is_a_time(said["arrive_by"]))
+        )
+        and (
+            said["at_arrival"] is None
+            or (said["arrive_by"] is not None and bool(cast("str", said["at_arrival"]).strip()))
         )
         and _is_own(said["own"], start, end)
         and _are_parts(cast("list[object]", said["parts"]), days, start, end is not None, cut)

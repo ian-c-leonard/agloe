@@ -521,6 +521,7 @@ def _said_of_the_answer(
             if cover.person is not None:
                 rights.setdefault(cover.option, {})[cover.person] = cover.by
         carried = _carried_in(report)
+        active = at_arrival(file, report.itinerary)
         out["itinerary"] = [
             {
                 ("way" if step.option is None else "option"): step.option or step.way,
@@ -528,6 +529,11 @@ def _said_of_the_answer(
                 "persons": list(step.persons),
                 "start": written(step.start, file.zone),
                 "end": None if step.end is None else written(step.end, file.zone),
+                **(
+                    {"at_arrival": [row.as_json(file) for row in active[step.option]]}
+                    if step.option is not None and step.option in active
+                    else {}
+                ),
                 **({"rights": rights[step.option]} if step.option in rights else {}),
                 **({"hands_over": dict(step.handed)} if step.handed else {}),
                 **({"carries": carried[step.option]} if step.option in carried else {}),
@@ -1722,6 +1728,61 @@ def arrive_by(file: File, option: str | None, persons: tuple[str, ...], start: i
         return None
     cutoff = file.cutoff(option)
     return start - cutoff.margin if cutoff and cutoff.margin else None
+
+
+@dataclass(frozen=True)
+class AtArrival:
+    """An activity still in progress for some of the people due at this PLACE."""
+
+    option: str
+    persons: tuple[str, ...]
+    at: int
+    end: int
+
+    def as_json(self, file: File) -> dict[str, object]:
+        return {
+            "option": self.option,
+            "persons": list(self.persons),
+            "at": written(self.at, file.zone),
+            "end": written(self.end, file.zone),
+        }
+
+
+def at_arrival(file: File, itinerary: Itinerary) -> dict[str, list[AtArrival]]:
+    """What the plan shows at each arrival deadline. Arrival alone reserves no time."""
+    found: dict[str, list[AtArrival]] = {}
+    for step in itinerary:
+        due = arrive_by(file, step.option, step.persons, step.start)
+        if due is None or step.option is None:
+            continue
+        for other in itinerary:
+            if (
+                other.option is None
+                or other.origin != step.origin
+                or other.destination != step.origin
+                or other.end is None
+                or not other.start <= due < other.end
+            ):
+                continue
+            people = tuple(p for p in other.persons if p in step.persons)
+            if people:
+                found.setdefault(step.option, []).append(
+                    AtArrival(other.option, people, due, other.end)
+                )
+    return found
+
+
+def during_arrival(file: File, clock: Clock, start: int, activities: Sequence[AtArrival]) -> str:
+    """The same reminder beside the deadline in the report and the view."""
+    if not activities:
+        return ""
+    parts = ["Check who needs to be free then."]
+    for activity in activities:
+        who = _people(file, activity.persons)
+        verb = "is" if len(activity.persons) == 1 else "are"
+        end = clock.time(activity.end, clock.day(start))
+        parts.append(f"{who} {verb} due to finish {_name(file, activity.option)} at {end}.")
+    return " ".join(parts)
 
 
 def clock_for(file: File, report: Report) -> Clock:
@@ -3502,6 +3563,9 @@ def _feasible(
     carried = _carried_in(report)
     zones = step_zones(file, report.itinerary)
     day, zone = None, None
+    active = at_arrival(file, report.itinerary)
+    if active:
+        lines[0] += " Someone is still busy at an arrival deadline."
     for number, (step, positions) in enumerate(_lines(report.itinerary)):
         starts, ends = zones[positions[0]]
         if (clock.on(starts).day(step.start), starts) != (day, zone):
@@ -3515,6 +3579,8 @@ def _feasible(
         # An OPTION can happen with nobody in it: then the line names nobody.
         who = f", {_people(file, step.persons)}" if step.persons else ""
         who += _arrival_note(file, step, clock.on(starts))
+        if step.option is not None and step.option in active:
+            who += " " + during_arrival(file, clock.on(starts), step.start, active[step.option])
         lines.append(f"  {clock.on(starts).steps(step.start, step.end, day, ends)}: {what}{who}")
         lines += [f"    ! {mark}" for mark in marks.get(number, [])]
         for thing, person in step.handed:

@@ -162,7 +162,8 @@ export function options(trip, report = null, stated = null) {
       when: whenOf(option, names) + endOf(option) + untimedOf(option) + knownOf(option, "start"),
       takes: lasts(option.length) + knownOf(option, "duration"),
       arrive: arriveOf(option) + knownOf(option, "cutoff") +
-        (by ? ` For this plan, be at ${place.get(option.from)} by ${clock(by)} on ${dateName(by.at)}.` : ""),
+        (by ? ` For this plan, be at ${place.get(option.from)} by ${clock(by)} on ${dateName(by.at)}.` : "") +
+        (step !== null && trip.steps[step].at_arrival ? ` ${trip.steps[step].at_arrival}` : ""),
       right: needs(option.id).says,
       lock,
       locks: trip.locks.filter((each) => each.listed.includes(option.id)).map((each) => ({ id: each.id, says: `LOCK ${each.id} names ${named(each.persons)}${firstOf(each, option.id, names)}.` })),
