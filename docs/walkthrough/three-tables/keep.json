@@ -1,0 +1,7 @@
+{
+  "facts": [
+    { "id": "try-sat", "option": "sat", "starts_at": "2027-05-15T18:45:00-05:00[America/Chicago]", "replaces": ["sat-time"], "at": "2027-05-12T13:00:00-05:00[America/Chicago]", "source": { "evidence": "assumed", "text": "Try the 6:45 supper they picked." } },
+    { "id": "try-sun", "option": "sun", "starts_at": "2027-05-16T18:45:00-05:00[America/Chicago]", "replaces": ["sun-time"], "at": "2027-05-12T13:00:00-05:00[America/Chicago]", "source": { "evidence": "assumed", "text": "Try the 6:45 supper they picked." } },
+    { "id": "try-mon", "option": "mon", "starts_at": "2027-05-17T18:45:00-05:00[America/Chicago]", "replaces": ["mon-time"], "at": "2027-05-12T13:00:00-05:00[America/Chicago]", "source": { "evidence": "assumed", "text": "Try the 6:45 supper they picked." } }
+  ]
+}

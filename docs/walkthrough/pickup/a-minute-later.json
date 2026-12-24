@@ -1,0 +1,15 @@
+{
+  "facts": [
+    {
+      "id": "try-pickup",
+      "option": "collect-bags",
+      "starts_at": "2027-05-15T14:56:00-05:00[America/Chicago]",
+      "replaces": ["collect-time"],
+      "at": "2027-05-15T14:45:00-05:00[America/Chicago]",
+      "source": {
+        "evidence": "assumed",
+        "text": "Try starting collection at 2:56 pm."
+      }
+    }
+  ]
+}
