@@ -1,0 +1,14 @@
+{
+  "facts": [
+    {
+      "id": "check-in",
+      "at": "2027-05-10T09:00:00-05:00[America/Chicago]",
+      "option": "night",
+      "starts_at": "2027-05-14T21:30:00-05:00[America/Chicago]",
+      "source": {
+        "evidence": "confirmed",
+        "text": "The hotel confirms that the Friday stay starts at 9:30 pm."
+      }
+    }
+  ]
+}

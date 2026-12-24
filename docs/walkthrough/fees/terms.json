@@ -1,0 +1,18 @@
+{
+  "facts": [
+    {
+      "id": "desk-terms",
+      "at": "2027-05-12T18:10:00-05:00[America/Chicago]",
+      "replaces": ["room"],
+      "source": { "evidence": "confirmed", "text": "The hotel corrects the cancellation charge for Alex's Friday stay to $95 from 6 pm. The desk still needs to check the terms for changes." },
+      "booking": {
+        "options": ["night"],
+        "covers": ["alex"],
+        "cancelling": [
+          { "costs": [{ "amount": "0.00", "currency": "USD" }] },
+          { "from": "2027-05-12T18:00:00-05:00[America/Chicago]", "costs": [{ "amount": "95.00", "currency": "USD" }] }
+        ]
+      }
+    }
+  ]
+}

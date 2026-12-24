@@ -1,0 +1,10 @@
+{
+  "facts": [
+    {
+      "id": "desk",
+      "now": "2027-05-12T18:00:00-05:00[America/Chicago]",
+      "at": "2027-05-12T18:00:00-05:00[America/Chicago]",
+      "source": { "evidence": "confirmed", "text": "The front desk confirms the time." }
+    }
+  ]
+}

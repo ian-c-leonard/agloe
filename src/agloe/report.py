@@ -40,6 +40,7 @@ from agloe.answers import (
     bought_if_needed,
     costs_at_any_time,
     costs_now,
+    deadlines,
     every_deadline,
     moving_now,
     not_accepted_at_any_time,
@@ -2949,29 +2950,10 @@ def _terms_in_words(file: File, clock: Clock, in_no_plan: Collection[str] = ()) 
             "DEADLINEs whose time nobody knows yet, so nobody knows whether they have passed:",
             *unknown,
         ]
-    if now is None:
-        for kind in KINDS_OF_TERMS:
-            always = _at_any_time(file, kind)
-            if always:
-                lines += ["", _TERMS[kind].at_any_time]
-                for id, cost in always:
-                    said = _TERMS[kind].none_accepted if cost is None else _loss(cost)
-                    lines.append(f"  {held[id]}: {said}")
-    else:
-        for kind in KINDS_OF_TERMS:
-            costs = costs_now(file, kind)
-            refused = not_accepted_now(file, kind)
-            unsure = unknown_now(file, kind)
-            plan_given = moving_now(file, kind)
-            if costs:
-                lines += ["", _TERMS[kind].now]
-                for id, cost in costs:
-                    said = "the FILE does not say" if cost is None else _loss(cost)
-                    if id in refused:
-                        said = _TERMS[kind].none_accepted
-                    if id in unsure:
-                        said = MOVING_NOW if id in plan_given else UNKNOWN_NOW
-                    lines.append(f"  {held[id]}: {said}")
+    for kind in KINDS_OF_TERMS:
+        if costs := _current_costs(file, kind):
+            lines += ["", _TERMS[kind].at_any_time if now is None else _TERMS[kind].now]
+            lines.extend(f"  {held[id]}: {_charge_in_words(cost)}" for id, cost in costs.items())
     # A BOOKING that states neither kind of terms is named once, for both.
     no_terms = [with_no_terms(file, kind) for kind in KINDS_OF_TERMS]
     neither = [id for id in no_terms[0] if id in no_terms[1]]
@@ -2985,6 +2967,144 @@ def _terms_in_words(file: File, clock: Clock, in_no_plan: Collection[str] = ()) 
     if undated:
         lines += ["", f"No time of expiry is stated for {_listed(undated)}."]
     return lines
+
+
+type _Charge = tuple[Money, ...] | str
+
+
+def _charge_in_words(value: _Charge) -> str:
+    return value if isinstance(value, str) else _loss(value)
+
+
+def _current_costs(file: File, kind: str) -> dict[str, _Charge]:
+    """The costs a report can state for the time now, in BOOKING order."""
+    if file.now() is None:
+        return {
+            id: _TERMS[kind].none_accepted if cost is None else cost
+            for id, cost in _at_any_time(file, kind)
+        }
+    costs = costs_now(file, kind)
+    refused = not_accepted_now(file, kind)
+    unsure = unknown_now(file, kind)
+    plan_given = moving_now(file, kind)
+    rows: dict[str, _Charge] = {}
+    for id, cost in costs:
+        if id in unsure:
+            rows[id] = MOVING_NOW if id in plan_given else UNKNOWN_NOW
+        elif id in refused:
+            rows[id] = _TERMS[kind].none_accepted
+        else:
+            rows[id] = "the FILE does not say" if cost is None else cost
+    return rows
+
+
+def _clock_in_preview(file: File) -> str:
+    now = file.now()
+    if now is None:
+        return "time unknown"
+    when = Clock(file.zone, offsets=False, labels=True).moment(now.at)
+    evidence = next((f.evidence for f in file.found if f.fact == now.id), None)
+    source = f"{now.id}, {evidence}" if evidence else now.id
+    return f"{when} (FACT {source})"
+
+
+def _deadline_in_preview(file: File, booking: Booking, each: Deadline) -> str:
+    """What the terms say immediately before the DEADLINE and from then on."""
+    clock = Clock(file.zone, offsets=False, labels=True, stated_in=file.stated_in)
+    when = _deadline_at(file, clock.of(booking.id), each, booking)
+    if each.at is None and each.moves:
+        when += " (the time depends on the plan)"
+
+    def cost(amount: tuple[Money, ...] | None, refused: bool) -> str:
+        if refused:
+            return _TERMS[each.kind].none_accepted
+        return "the FILE does not say" if amount is None else _loss(amount)
+
+    was, now = cost(each.before, each.refused_before), cost(each.after, each.refused_after)
+    what = "Cancellation cost" if each.kind == "cancelling" else "Change fee"
+    return (
+        f"{when}\n    {booking.id}, the BOOKING for {_booked(file, booking)}. {what}: {was} → {now}"
+    )
+
+
+def fees_in_preview(before: File, after: File) -> list[str]:
+    """Keep separate receipts distinct, even when they cover the same OPTIONs."""
+    original = {f.id: f for f in before.facts if isinstance(f, Booking)}
+    revised = {f.id: f for f in after.facts if isinstance(f, Booking)}
+    bookings = original | revised
+    separate = original.keys() ^ revised.keys()
+    lines: list[str] = []
+    for kind in KINDS_OF_TERMS:
+        if not any(b.terms(kind) for b in bookings.values()):
+            continue
+        left = _current_costs(before, kind)
+        right = _current_costs(after, kind)
+        compare_sides = any(bookings[id].terms(kind) for id in separate)
+        changes: list[str] = []
+        for id, booking in bookings.items():
+            # A new record can correct a charge, split a stay or add a second room.
+            if id in separate:
+                if not compare_sides:
+                    continue
+                side, file, costs = (
+                    ("Before", before, left) if id in original else ("After", after, right)
+                )
+                missing = "time unknown" if booking.terms(kind) else "no terms stated"
+                value = _charge_in_words(costs.get(id, missing))
+                changes.append(
+                    f"  {side} — {id}, the BOOKING for {_booked(file, booking)}: {value}"
+                )
+                continue
+            was = left.get(id, "time unknown")
+            now = right.get(id, "time unknown")
+            if isinstance(was, tuple) and isinstance(now, tuple) and set(was) == set(now):
+                continue
+            if was != now:
+                changes.append(
+                    f"  {booking.id}, the BOOKING for {_booked(after, booking)}:"
+                    f" {_charge_in_words(was)} → {_charge_in_words(now)}"
+                )
+        if changes:
+            lines += [_TERMS[kind].now, *changes]
+    # A term can count from the start or end of a visit. Moving the visit can move
+    # its DEADLINE while both current prices stay the same. A tick of the clock
+    # alone changes which DEADLINEs remain, without changing the terms.
+    changed = {
+        (id, kind)
+        for id in bookings
+        for kind in KINDS_OF_TERMS
+        if id in separate or original[id].terms(kind) != revised[id].terms(kind)
+    }
+    if changed:
+        earlier, later = deadlines(before), deadlines(after)
+        different = set(earlier) ^ set(later)
+        rows = [
+            f"  {side} — {_deadline_in_preview(file, held[each.booking], each)}"
+            for side, file, held, terms in (
+                ("Before", before, original, earlier),
+                ("After", after, revised, later),
+            )
+            for each in terms
+            if (each.booking, each.kind) in changed and each in different
+        ]
+        if rows:
+            lines += ["BOOKINGs with different DEADLINEs", *rows]
+    if not lines:
+        return []
+
+    first, second = _clock_in_preview(before), _clock_in_preview(after)
+    times = (
+        [f"  Time used for both — {first}"]
+        if first == second
+        else [f"  Before — {first}", f"  After — {second}"]
+    )
+    return [
+        "",
+        "Terms for cancelling or changing a BOOKING",
+        *times,
+        *lines,
+        "Check payments and refunds separately.",
+    ]
 
 
 def _at_any_time(file: File, kind: str) -> list[tuple[str, tuple[Money, ...] | None]]:
