@@ -1033,6 +1033,60 @@ def test_another_transfer_and_an_option_of_which_nobody_knows_what_it_does() -> 
     assert checks == [("ferry", "requires"), ("ferry", "needs a right for")]
 
 
+def test_no_choice_of_party_can_cover_a_required_carry(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unexpected(*args: object) -> None:
+        pytest.fail("Choosing companions cannot supply a right for the bike")
+
+    needs = requires_object("ferry", "bike")
+    file = a_quay(needs, bike_at="quay")
+    carries_it = a_quay(needs, carries("ferry", "bike"), bike_at="quay")
+    might = with_these_at_best(file, [Unknown("does not keep", "ferry", about="bike")])
+    brought = with_these_at_best(carries_it, [Unknown("another transfer", about="bike")])
+    monkeypatch.setattr(reference, "_who_takes_part", unexpected)
+    assert not reference.any_works(file, worst_case(file))
+    assert not reference.any_works(file, might)
+    assert not reference.any_works(carries_it, worst_case(carries_it))
+    assert not reference.any_works(carries_it, brought)
+
+
+def test_no_schedule_can_supply_a_missing_ticket(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unexpected(*args: object, **kwargs: object) -> None:
+        pytest.fail("No schedule can supply a ticket for the bike")
+
+    needs = requires_object("ferry", "bike")
+    file = a_quay(needs, bike_at="quay")
+    full = no_other_right_for("ferry", "bike")
+    booked_out = a_quay(needs, carries("ferry", "bike"), full, bike_at="quay")
+    crossing = Step("ferry", "quay", "town", ("alex",), seconds(9), seconds(9, 30))
+    for trip_file in (file, booked_out):
+        assert broken_as_listed(trip_file, worst_case(trip_file), (crossing,)) == [
+            Broken(Constraint.COVERED, "ferry", ("alex",), object="bike")
+        ]
+    left = reference.Remaining(booked_out)
+    assert compiler.can_work(left.without("lock-ferry"))
+    assert compiler.can_work(left.without(full["id"]))
+    monkeypatch.setattr(compiler, "_Search", unexpected)
+    assert not compiler.works(file, worst_case(file))
+    assert not compiler.works(
+        file, with_these_at_best(file, [Unknown("does not keep", "ferry", about="bike")])
+    )
+    brought = with_these_at_best(booked_out, [Unknown("another transfer", about="bike")])
+    assert not compiler.works(booked_out, brought)
+    assert compiler.shown(booked_out, worst_case(booked_out)) is None
+    assert not compiler.can_work(left)
+    assert compiler.best_of(booked_out) is None
+    assert not compiler.taking_part(booked_out)
+
+
+def test_the_bike_can_stay_ashore_or_get_its_own_right() -> None:
+    file = a_quay(requires_object("ferry", "bike"), bike_at="quay")
+    for what in ("does not carry", "another right for"):
+        world = with_these_at_best(file, [Unknown(what, "ferry", about="bike")])
+        assert reference.any_works(file, world) and compiler.works(file, world)
+    free = file.without("lock-ferry")
+    assert checked(free).answer is Answer.FEASIBLE
+
+
 def test_an_option_that_cannot_happen_does_not_run_with_nobody_in_it() -> None:
     """A van takes a bag from A to B with nobody in it, and Alex collects the bag. The van
     also requires a bike and carries it. The bike lies at B, the van needs a right for it,
