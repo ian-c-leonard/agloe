@@ -878,9 +878,10 @@ class _Ranking:
     highest total, and of those the first in plan order, of the plans whose SCOREs under the
     middle weights are all above the lowest SCORE so far, as for the rival.
 
-    The rules rank the plans that work and hold nothing needless. Such a plan has a smaller
-    plan that works and gives no PERSON a lower SCORE under any set of weights. That smaller
-    plan beats every plan by at least as much, and is beaten by no plan by more. Its total
+    The rules rank the plans that work and hold nothing needless. Where no starts are set,
+    a plan with a needless stay has a smaller plan that works and gives no PERSON a lower
+    SCORE under any set of weights. That smaller plan beats every plan by at least as much,
+    and is beaten by no plan by more. Its total
     under the middle weights is no lower, and it comes first in plan order: fewer PERSONs
     take part in it. So the rival and the candidate are asked about every plan that works,
     and only a plan found to rank is checked for something needless. Where it holds
@@ -904,10 +905,10 @@ class _Ranking:
     steps from too much down to fine, and none where nobody knows what it spends.
 
     The model leaves out each stay that gains a PERSON nothing, as ``_choose_who_takes_part``
-    says. Here a stay also gains a PERSON something where a FACT says that the OPTION
-    SATISFIES a WANT that they hold as a must or a like. A plan with any other stay holds
-    something needless: without the stay, it works, and it gives the PERSON as much of each
-    WANT they like and no more of one they dislike.
+    says. Here a stay can also deliver a WANT or change the lengths of other visits. Where
+    plans set starts too, taking a stay out can keep a start that the smaller plans never
+    try. Check such plans before counting them even as rivals, as
+    ``_take_nothing_for_nothing`` says.
 
     Each SCORE is a whole number in the model. A SCORE at a corner of the weights gives each
     WANT its size there, times its DEGREE OF SATISFACTION out of 10, or for a must-not or a
@@ -1267,7 +1268,11 @@ class _Ranking:
                 for each in (person, *together.others(person)):
                     self.joining_up |= {(positions[each], index) for index in counted}
         gaining |= self.joining_up
+        # A stay can change which lengths the plans try even for another PERSON.
+        self.limiting = self._could_limit_lengths()
+        gaining.update(product(range(len(file.persons)), self.limiting))
         self.gaining = frozenset(gaining)
+        self.needless_at_starts: dict[optimizer.Plan, bool] = {}
         # For each WANT for each day, the day on which each OPTION counts, by position.
         self.on_day = {
             want: {
@@ -2723,16 +2728,61 @@ class _Ranking:
                         _when(model.add(amount <= most), way)
                         model.add_implication(way, unknown.negated())
 
+    def _could_limit_lengths(self) -> set[int]:
+        """The OPTIONs that could change which lengths a plan tries.
+
+        With fixed starts at one PLACE, no handovers or purchases to time and no limits
+        on totals across visits, a stay can shorten a visit only if its arrival falls
+        before the visit could finish and no earlier than the visit starts. A stay
+        that adds to a preferred total is kept separately in ``counted_more``.
+        Otherwise allow for indirect effects, even through other PERSONs' schedules.
+        """
+        if not self.reading:
+            return set()
+        file = self.file
+        terms = [self.world.terms[option.id] for option in file.options]
+        if (
+            len(file.places) != 1
+            or file.objects
+            or file.purchase_times
+            or any(w.at_least or w.at_most for w in file.wants)
+            or any(t.fixed_start is None for t in terms)
+        ):
+            return set(range(len(terms)))
+        spans: list[tuple[int, float]] = []
+        for t in terms:
+            limits = t.chosen or t.stretch
+            if limits and t.fixed_start is not None:
+                end = inf if limits[1] is None else t.fixed_start + limits[1]
+                spans.append((t.fixed_start, end))
+        return {
+            i
+            for i, t in enumerate(terms)
+            if t.margin != 0
+            or t.fixed_start is None
+            or any(start <= t.fixed_start < end for start, end in spans)
+        }
+
     def _take_nothing_for_nothing(self, search: _Search) -> None:
         """No PERSON stays somewhere only for what it delivers, where it delivers nothing more.
 
-        The model keeps such a stay only for what the OPTION delivers to the PERSON. So
-        without it, the plan still works. Where another OPTION of theirs delivers as much of
+        Without such a stay, the plan still works. Unless it can change which lengths the
+        plan tries, it must deliver something. Where another OPTION delivers as much of
         each WANT that they hold as a must or a like, the plan without the stay gives them as
         much of each of those, and no more of any WANT they dislike. So the plan holds
         something needless, and the model leaves it out.
         """
         model, takes = search.model, search.takes
+        # A smaller plan keeps the starts it still sets. It can give nobody less at
+        # those starts without itself being a candidate. So a needless stay must not
+        # set the best SCORE or the worst shortfall even while looking for a rival.
+        # A supposed FACT has its own comparison in ``_needless_with``.
+        for plan, chosen in search.planned:
+            if plan[3]:
+                if plan not in self.needless_at_starts:
+                    self.needless_at_starts[plan] = self._needless(plan)
+                if self.needless_at_starts[plan]:
+                    model.add(chosen == 0)
         for number, index in search.for_what_it_delivers:
             if (number, index) in self.counted_more or (number, index) in self.joining_up:
                 # It raises how many OPTIONs a WANT that prefers more counts for them, or it
@@ -2740,6 +2790,8 @@ class _Ranking:
                 continue
             signs = self.holders[number].signs
             reasons: list[cp_model.LiteralT] = [takes[number][index].negated()]
+            if index in self.limiting and search.measuring is not None:
+                reasons.append(search.measuring)
             for want, sign in signs.items():
                 delivers = self.delivers[number, want]
                 if sign < 0 or isinstance(delivers, int):
