@@ -3496,8 +3496,11 @@ def _feasible(
         ]
     else:
         lines = [f"FEASIBLE: this trip works{checked}."]
-    if verify := _verify(file, report):
-        lines[0] += f" Verify the estimates or assumptions behind {_listed(verify)}."
+    if verify := set(_verify(file, report)):
+        estimates = sum(s.fact in verify and s.evidence == "estimated" for s in file.found)
+        counts = [(estimates, "estimate"), (len(verify) - estimates, "assumption")]
+        parts = [f"{n} {kind}{'s' if n != 1 else ''}" for n, kind in counts if n]
+        lines[0] += f" Verify {_listed(parts)}."
     marks = _marks(file, clock, report)
     carried = _carried_in(report)
     zones = step_zones(file, report.itinerary)
