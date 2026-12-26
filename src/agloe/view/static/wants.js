@@ -13,7 +13,7 @@
 // the page puts the WANT, its OPTIONs and who takes part side by side, and says no more.
 
 import { amountOf } from "./money.js";
-import { listed, marksBy } from "./named.js";
+import { heldBy, listed, marksBy, statedFor } from "./named.js";
 import { dateName, span } from "./times.js";
 import { whoIsIn } from "./who.js";
 
@@ -265,10 +265,7 @@ function holdsOf(want, name, place, called) {
     const days = (first === null ? "" : ` from ${dateName(first)}`) + (last === null ? "" : ` up to ${dateName(last)}`);
     said.push(`For each day${days}: an OPTION counts on the day whose stretch, from ${from} until ${until}${next} by the clocks of ${zone}, holds every start it can take.`);
   }
-  if (want.musts.length) said.push(`A must for ${listed(want.musts.map(name))}.`);
-  if (want.must_nots.length) said.push(`A must-not for ${listed(want.must_nots.map(name))}.`);
-  if (want.likes.length) said.push(`A like for ${listed(want.likes.map(name))}.`);
-  if (want.dislikes.length) said.push(`A dislike for ${listed(want.dislikes.map(name))}.`);
+  said.push(...heldBy(want, name));
   if (free !== null) said.push(free);
   return said.join(" ");
 }
@@ -355,7 +352,7 @@ export function wants(trip, report = null, stated = null) {
   const shown = trip.wants.map((want) => ({
     id: want.id,
     name: want.name,
-    holds: holdsOf(want, name, (id) => place.get(id), (id) => called.get(id)),
+    holds: [holdsOf(want, name, (id) => place.get(id), (id) => called.get(id)), ...statedFor(want, name)].join(" "),
     ends: aboutTheItinerary(want) ? "It is about the whole ITINERARY: no OPTION delivers it." : null,
     whole: wholeOf(want),
     // A WANT's own records: itself, and the FACT that the FILE states every OPTION for it.
