@@ -1,0 +1,7 @@
+{
+  "id": "visit-both", "name": "See both together",
+  "pins": [
+    {"id": "try-both-roof", "lock": "roof", "persons": ["alex", "sam"]},
+    {"id": "try-both-dome", "lock": "dome", "persons": ["alex", "sam"]}
+  ]
+}

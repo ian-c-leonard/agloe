@@ -1,0 +1,39 @@
+{
+  "persons": [{"id": "alex", "name": "Alex"}, {"id": "sam", "name": "Sam"}],
+  "places": [{"id": "hill", "name": "The observatory"}],
+  "options": [{"id": "roof", "name": "Roof telescope", "place": "hill"}, {"id": "dome", "name": "Planetarium show", "place": "hill"}],
+  "budgets": [{"id": "fund", "name": "Evening fund", "persons": ["alex", "sam"], "currencies": ["USD"]}],
+  "ways": [],
+  "wants": [],
+  "facts": [
+    {"id": "roof-start", "option": "roof", "starts_at": "2027-05-14T20:00:00-05:00[America/Chicago]", "at": "2027-05-10T09:00:00-05:00[America/Chicago]"},
+    {"id": "roof-length", "option": "roof", "duration": "PT1H", "at": "2027-05-10T09:00:00-05:00[America/Chicago]"},
+    {"id": "roof-arrival", "option": "roof", "arrive_before_start": "PT0S", "at": "2027-05-10T09:00:00-05:00[America/Chicago]"},
+    {"id": "roof-ticket", "option": "roof", "needs_right": true, "at": "2027-05-10T09:00:00-05:00[America/Chicago]"},
+    {"id": "dome-start", "option": "dome", "starts_at": "2027-05-14T20:00:00-05:00[America/Chicago]", "at": "2027-05-10T09:00:00-05:00[America/Chicago]"},
+    {"id": "dome-length", "option": "dome", "duration": "PT1H", "at": "2027-05-10T09:00:00-05:00[America/Chicago]"},
+    {"id": "dome-arrival", "option": "dome", "arrive_before_start": "PT0S", "at": "2027-05-10T09:00:00-05:00[America/Chicago]"},
+    {"id": "dome-ticket", "option": "dome", "needs_right": true, "at": "2027-05-10T09:00:00-05:00[America/Chicago]"},
+    {
+      "id": "pair", "at": "2027-05-10T10:00:00-05:00[America/Chicago]",
+      "source": {"evidence": "confirmed", "text": "Roof desk receipt for two. Full refund before Wednesday at five. Open even in cloud."},
+      "booking": {
+        "options": ["roof"], "covers": ["alex", "sam"],
+        "paid": [{"amount": "44", "currency": "USD", "by": "alex", "budget": "fund"}],
+        "cancelling": [
+          {"costs": [{"amount": "0", "currency": "USD"}]},
+          {"from": "2027-05-12T17:00:00-05:00[America/Chicago]", "costs": [{"amount": "44", "currency": "USD"}]}
+        ]
+      }
+    },
+    {
+      "id": "show", "at": "2027-05-12T15:50:00-05:00[America/Chicago]",
+      "source": {"evidence": "confirmed", "text": "Observatory ticket office. Visitors may hold both pairs. Release the unused pair. Dome tickets online only, no holds or refunds."},
+      "offer": {"options": ["dome"], "prices": [{"amount": "8", "currency": "USD"}], "places": 2, "expires": "2027-05-12T16:30:00-05:00[America/Chicago]"}
+    },
+    {"id": "today", "now": "2027-05-12T16:00:00-05:00[America/Chicago]", "at": "2027-05-12T16:00:00-05:00[America/Chicago]"}
+  ],
+  "decisions": [
+    {"id": "limit", "budget": "fund", "spend_at_most": {"amount": "62", "currency": "USD"}, "by": "alex", "at": "2027-05-10T09:30:00-05:00[America/Chicago]"}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "facts": [
+    {
+      "id": "backup", "at": "2027-05-12T16:15:00-05:00[America/Chicago]",
+      "source": {"evidence": "assumed", "text": "Rehearsal only. Both dome tickets secured before sales closed."},
+      "booking": {
+        "options": ["dome"], "covers": ["alex", "sam"],
+        "paid": [{"amount": "16", "currency": "USD", "by": "alex", "budget": "fund"}],
+        "cancelling": [{"costs": [{"amount": "16", "currency": "USD"}]}]
+      }
+    },
+    {
+      "id": "forecast", "at": "2027-05-13T09:00:00-05:00[America/Chicago]", "replaces": ["today"],
+      "source": {"evidence": "assumed", "text": "Rehearse waiting until the local forecast."},
+      "now": "2027-05-13T09:00:00-05:00[America/Chicago]"
+    }
+  ]
+}

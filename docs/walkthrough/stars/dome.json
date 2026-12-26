@@ -1,0 +1,6 @@
+{
+  "id": "visit-dome", "name": "Under the dome",
+  "pins": [
+    {"id": "try-dome-dome", "lock": "dome", "persons": ["alex", "sam"]}
+  ]
+}
