@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - pages/**
+      - skills/plan-a-trip/SKILL.md
       - src/**
       - pyproject.toml
       - uv.lock
@@ -47,6 +48,8 @@ jobs:
       - run: uv run --no-project python tools/build_site_checker.py
       # Writes pages/examples/index.html from the examples section of the rules page.
       - run: uv run --no-project python tools/build_site_examples.py
+      - name: Offer the standalone planning guide as Agloe.md
+        run: cp skills/plan-a-trip/SKILL.md pages/Agloe.md
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: pages

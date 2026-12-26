@@ -2,21 +2,42 @@
   <a href="https://agloe.ai"><img src=".github/assets/banner.jpg" alt="Agloe: itineraries that compile" width="100%"></a>
 </p>
 
-Agloe helps people and their agents plan a trip together. You can use the planning guide without installing anything. The software includes a file format for keeping a plan, a compiler for checking it and an optimizer for comparing the possibilities.
+Agloe is a [planning guide](skills/plan-a-trip/SKILL.md) you can give the agent you already use. It helps your agent work out what makes a trip worth taking, check the details you’ll count on and remember what can move when you change your mind.
 
-## Plan a trip
+The guide works on its own. There’s nothing to install. Agloe also has [open source tools](#check-a-change) for checking a plan and comparing alternatives.
 
-Give your agent [Plan a trip](skills/plan-a-trip/SKILL.md) along with as much of the idea as you have. You can start before you know where you're going.
+## Try it on your trip
 
-> We have a week together in June. Most years we get a weekend. I’d like a couple of ideas for what we could do with that much time. I love choosing places to eat. Could you work out the rest?
+Paste this into the conversation or project where you’re planning.
 
-See what happens when a different planner takes over.
+```text
+Read this guide and use it to help me plan this trip.
+https://raw.githubusercontent.com/ian-c-leonard/agloe/main/skills/plan-a-trip/SKILL.md
 
+Pick up where we left off. What would you do next, and why?
+If you can’t read the guide, ask me to attach it.
+```
+
+You can also [open the guide](skills/plan-a-trip/SKILL.md) and attach the raw Markdown file or paste its contents. Starting from scratch? Tell your agent what got you thinking about the trip. Already on the road? Ask the question you have right now.
+
+> We have a week together in June. Most years we get a weekend. I love choosing places to eat. Could you work out the rest?
+
+> Is it worth moving our flight home to get another night here?
+
+Keep your trip in your own project. Share only the details your agent needs. The guide gives it a way to work with you. It doesn’t give it access to your files, live schedules or booking accounts.
+
+**Giving feedback?** Tell the person who shared Agloe with you about one moment. What did your agent notice that you might have missed? Where did you have to take over? A paraphrase is enough. [GitHub issues](https://github.com/ian-c-leonard/agloe/issues) are public. Use a fictional example there and keep personal details and travel documents private.
+
+### See it in action
+
+- [One more swim](docs/acceptance/island.md) gives you a few existing trip notes to try. [Compare the advice](docs/acceptance/planning.md#a-trip-already-in-progress).
 - In [Eight nights off](docs/acceptance/eight-nights/README.md), two people who love watching sport discover how much they miss playing against each other.
-- On [a trip to the coast](docs/acceptance/planning.md), two siblings want one more morning at the harbor before their flight.
-- At [the singing bridge](docs/acceptance/bridge/README.md), a family has three minutes to spare on the way to a parade. Try answering with just the papers and a few lines from breakfast.
+- In [Can we sleep in?](docs/acceptance/duet/README.md), the price stays the same but the offer changes. Try handing the trip to a new planner.
+- At [the singing bridge](docs/acceptance/bridge/README.md), a family has three minutes to spare on the way to a parade.
 
 ## Check a change
+
+The optional software can check a set of requirements or compare plans. Start with one question worth checking, such as whether everyone can make the same flight after different mornings. The answer depends on the times, routes and requirements in the trip file. Check the real schedules separately.
 
 Try a later train to the airport at [agloe.ai](https://agloe.ai). Can the travelers still check their bags in time?
 

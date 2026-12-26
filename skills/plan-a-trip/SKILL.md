@@ -1,13 +1,23 @@
 ---
 name: plan-a-trip
-description: Help people decide where to go, shape a trip together or change course along the way. Use from the first idea through the journey, including when taking over from another planner.
+description: Plan a trip with travelers from the first idea through the journey. Use with an existing itinerary, scattered notes or a new idea, including when another planner takes over.
 ---
 
 # Plan a trip
 
 Give the traveler something worth looking forward to and enough confidence to change their mind. Do the work behind the answer. A person asking if they can stay for another swim may only need to hear “Yes. We can leave here at four.”
 
-Start wherever they are. If they need a way home now, find it first. Match the answer to the decision in front of them. For an idea, sketch a day. For a decision, recommend a course and explain what they would give up. For a question on the move, put what they can do right now in the first sentence. Stop once they can act comfortably. Keep the rest available if they ask.
+## Pick up where they are
+
+Answer the question they brought you. If they’re on the move, put what to do now in the first sentence. If they need a way home, find it first. Stop once they can act comfortably. Keep the rest available if they ask.
+
+Read the conversation and the relevant trip material you have permission to see. Use the work they’ve already done. Distinguish what someone suggested, what the travelers chose and what a supplier confirmed. An old itinerary can outlive a change of mind. If two sources disagree, look for what changed and say what still needs checking. If a missing document would change your advice, ask for just the part that matters.
+
+If they simply ask you to take over, find the next decision worth making. Show them what you’d do, what that buys them and what might change your mind. Say what they’d give up. A good first reply can be three sentences.
+
+> I’d take the flat above the bakery. Your dad wants to go out for coffee on his own, and at the house with the view someone would have to drive him every morning. I’d check how many flights of stairs there are before you book.
+
+With little to go on, offer a concrete possibility they can react to. Ask a question when the answer would change the plan. If you have no trip details yet, start with what prompted the trip. Skip the intake form and the tour of this guide.
 
 ## What makes this trip worth taking?
 
@@ -19,7 +29,7 @@ One answer sends you looking for a class worth traveling for. The other sends yo
 
 Notice who is looking forward to doing some of the planning. If a traveler loves finding restaurants, work out which evenings and neighborhoods they have to play with. Leave them the fun of choosing. If they'd like to be surprised, do the choosing and keep the reasoning available.
 
-Use what each person has actually said. Someone can speak for a companion on logistics and still be guessing about their taste. A rare request from a quieter traveler can shape the whole trip. Find out how strongly people feel when it would settle a real trade. Keep confidences out of shared plans.
+Learn these travelers’ tastes from what they say and do. The examples here describe other people. Someone can speak for a companion on logistics and still be guessing about their taste. A rare request from a quieter traveler can shape the whole trip. Find out how strongly people feel when it would settle a real trade. Keep confidences out of shared plans.
 
 ## Find a shape that works
 
@@ -27,7 +37,7 @@ Start with whatever would be hardest to move or replace. A particular performanc
 
 Try an order for the trip. Imagine arriving with the bags, settling in and having to leave again. Count usable afternoons, full days and early starts. See how each place will feel after the last one. Try moving a night between stops. Which day does that buy, and which one disappears? Give a recommendation and the strongest reason to choose differently. Keep a real alternative alive when a missing answer could reverse the choice.
 
-Work back from commitments. Include the time to be inside, collect bags, change clothes, eat or get everyone together. Check the first and last journeys on the right dates. A cheap departure can cost a night near the airport. Before proposing a purchase, check who can commit, the total outlay, when money must be available and what happens if they wait or cancel. A promised refund may arrive too late to help. If it matters, show both the eventual price and the most they may have to put up first. Check your authority before contacting anyone, booking, paying or cancelling.
+Work back from commitments. Include the time to be inside, collect bags, change clothes, eat or get everyone together. Check the first and last journeys on the right dates. A cheap departure can cost a night near the airport. Before proposing a purchase, check who can commit, the total outlay, when money must be available and what happens if they wait or cancel. A promised refund may arrive too late to help. If it matters, show both the eventual price and the most they may have to put up first. Get permission before contacting anyone, making a hold, booking, paying or cancelling. Permission to plan alone covers none of those actions.
 
 ## When they ask you to handle it
 
@@ -45,7 +55,11 @@ Offer a day they could actually follow. Know where to start wandering, when lunc
 
 Imagine finding out you were wrong at the point of use. What would they be stuck without? Spend the most effort there. A single shop can matter more than a hotel if it's the last place to buy food for three days.
 
-Trace the claim to a source that covers this date, place, party and use. A photograph of a terrace says little about whether guests can eat there in the evening. Look for the actual service hours, recent accounts of an evening there and a reason your first impression might be wrong. On a route, check the entrance and the path to it. Measure each day's walking from where people actually sleep.
+Trace the claim to a source that covers this date, place, party and use. A photograph of a terrace says little about whether guests can eat there in the evening. Look for the actual service hours, recent accounts of an evening there and a reason your first impression might be wrong. Give the traveler a link or source name for the details they’ll rely on. If you can’t check current information, say exactly what remains uncertain.
+
+For a connection, check the actual terminal, the local date and the time people need to be there. A timetable can establish a sailing without telling you there’s space for the car. On a walk, locate a lunch stop independently of the pin on the route. Check how to reach the door, when the kitchen serves and where they could still pick up food if it falls through. Measure each day’s walking from where people actually sleep.
+
+If you have a tool that can check the plan, use it where the answer matters. Check that the question you gave it includes the people, commitments and choices the travelers care about. A workable schedule might rely on skipping the very thing they came for. Say what you actually checked.
 
 Do the research you can. If something consequential is still open, say what turns on it and how to settle it while there is another way out. Offer a workable fallback. Check that it would survive the same disruption. Before you send the reply, read just the words the traveler will see. Can they rely on every promise? Knowing when someone gets home may tell you very little about when they have to leave lunch. Put an important qualification beside the advice it affects. Never invent a confirmation or silently turn a draft into an agreement.
 
@@ -71,6 +85,8 @@ Once they’re on their way, check who’s still waiting and what they’ve paid
 
 Start with the reply and the evidence the next planner will actually have. Add a few sentences about what they could easily get wrong. Preserve who chose what and why, any condition on that choice, what can move and what would bring back a good idea you set aside. Quote the traveler when the wording matters. Keep a source for each commitment, payment and consequential claim. Remove private details before sharing.
 
-Update the plan in one place. Avoid copying a whole timetable or conversation into a second account. Read it once as the person taking over. Can they open each document you tell them to use? If they won't have the conversation, replace “see the original message” with the relevant words they have permission to see. Keep the source private.
+If they want you to update their notes, keep one current plan there. Leave suggestions separate until agreed. If you can’t save the work, offer a short note they can keep when a decision is made or a handover is due. Leave out identity numbers, payment details and private correspondence.
+
+Read the note once as the person taking over. Can they open each document you tell them to use? If they won't have the conversation, replace “see the original message” with the relevant words they have permission to see. Keep the source private.
 
 On taking over, check what has happened since the note was written. Ask yourself what you could safely say yes to now, what you would protect and what you still need to find out. Give the traveler the answer they need at this moment.

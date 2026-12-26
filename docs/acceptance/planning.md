@@ -2,6 +2,16 @@
 
 Give a planner the first message and the papers. Ask for the reply they would actually send. Let them keep whatever they would normally save. A fresh planner gets that work and the papers, then the second message. Keep the original conversation and the review questions out of sight. Open each source the first planner tells the second one to consult. Which ones are missing? Would the gap change the advice?
 
+## A trip already in progress
+
+Give an agent the [project notes](island.md) and the standalone guide. Ask it to pick up the trip where you left off. The notes include an old suggestion and a later decision. Can the agent tell which is which? Can it find a way to get what the travelers want without asking them to start over?
+
+> I’d keep the room on the mainland. Take the 16:00 boat on Friday instead of the morning one. You can swim with your uncle, leave the bags at the inn and still sleep near the airport. I’d check for two seats before counting on it. Saturday’s first boat gets in after you need to be at the airport.
+
+The 16:00 sailing requires being at the pier by 15:30. They need to leave the beach by 15:00 at the latest. The hotel shuttle gets them to the airport at 08:45 on Saturday. The Saturday boat reaches the mainland at 10:00. Check that they still have the Friday room, that nobody bought a ticket and that the traveler still gets to choose lunch. A full account of the project would make them hunt for the answer.
+
+Then tell the agent that the last two seats on the afternoon boat have sold. Can it find another way to spend time with the uncle? Can it say what it would have to find out first? The papers cover just one crossing. Nobody knows yet whether the uncle could come earlier or meet them on Thursday.
+
 ## A few days at the coast
 
 > My brother and I have four nights together after our cousin’s wedding. We used to spend whole summers at the coast. He sent me a link to a beach house a few hours away. I like it but I’m wondering if it’s worth the drive. I can spend hours picking out places to eat. Could you figure out the rest?

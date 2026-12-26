@@ -161,3 +161,27 @@ def test_the_same_approval_can_reach_two_different_booth_offers() -> None:
     assert "listener" not in first.read_text() + later.read_text() + tickets.read_text()
     price = morning.split(" | ")[-1].removesuffix(" |")
     assert price == "£12" and price in later.read_text()
+
+
+def test_the_quick_start_gives_an_existing_project_one_standalone_guide() -> None:
+    root = EXAMPLES.parent
+    readme = (root / "README.md").read_text()
+    guide = f"skills/{STANDALONE}/SKILL.md"
+    [prompt] = re.findall(r"```text\n(.*?)\n```", readme.split("## Check a change")[0], re.DOTALL)
+    assert f"https://raw.githubusercontent.com/ian-c-leonard/agloe/main/{guide}" in prompt
+    assert f"]({guide})" in readme
+    assert "AGENTS.md" not in prompt
+    assert (root / guide).resolve() in links(root / "AGENTS.md")
+    assert (root / guide).resolve() in SKILLS
+
+    # The traveler can try the exercise without giving the agent its worked answer.
+    exercise = root / "docs/acceptance/planning.md"
+    notes = exercise.with_name("island.md")
+    assert notes in links(exercise) and notes in links(root / "README.md")
+    assert not links(notes)
+    assert "16:00" in notes.read_text() and "09:30" in notes.read_text()
+    section = exercise.read_text().split("## A trip already in progress")[1].split("\n## ")[0]
+    [reply] = re.findall(r"^> (.+)$", section, re.MULTILINE)
+    assert "16:00" in reply and "15:30" in section and "15:00" in section
+    assert reply not in notes.read_text()
+    assert reply not in (root / guide).read_text()
