@@ -16,10 +16,12 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from agloe import compiler, optimizer, optimizer_report, report
+from agloe import compiler, optimizer, optimizer_report, reference, report
 from agloe.file import File, FileError, StartPreferred, load, read
 from agloe.optimizer import nearest_start, weighs_nothing
-from tests.stories import EXAMPLES, Document
+from tests.stories import EXAMPLES, Document, budget, lock, needs_right, offer
+from tests.stories import at as clock_time
+from tests.test_times_of_day import late
 
 TABLE = EXAMPLES / "a-table-for-two"
 CHICAGO = ZoneInfo("America/Chicago")
@@ -332,6 +334,113 @@ def test_each_start_is_set_with_those_before_it_set() -> None:
         (("steak", at(19)), ("jazz", at(21))),
         (("steak", at(19, 30)), ("jazz", at(21, 30))),
     ]
+    # No mixing the later dinner with the earlier jazz, even if each start works
+    # in another plan. Compare the ranking through the last plan.
+    ranked_alike(file, plans=12)
+
+
+def test_three_dinners_have_27_choices_without_solving_each_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    doc = document("they-pull-apart")
+    (dinner,) = doc["options"]
+    facts = [f for f in doc["facts"] if "option" in f]
+    doc["options"].clear()
+    doc["facts"] = [f for f in doc["facts"] if "option" not in f]
+    for day in (15, 16, 17):
+        name = f"dinner-{day}"
+        doc["options"].append({**dinner, "id": name})
+        doc["decisions"].append(lock(name, *BOTH))
+        for fact in facts:
+            copy_for_day = copy.deepcopy(fact)
+            copy_for_day.update(id=f"{fact['id']}-{day}", option=name)
+            for window in copy_for_day.get("starts_within", []):
+                for key, time in window.items():
+                    window[key] = time.replace("2027-05-15", f"2027-05-{day}")
+            doc["facts"].append(copy_for_day)
+    file = load(doc)
+    plans = optimizer.plans_that_work(file)
+    assert len({plan[3] for plan in plans}) == 27
+    expected = optimizer.rank(file, 1)
+    assert expected is not None
+    asked = 0
+    plan = compiler._plan  # pyright: ignore[reportPrivateUsage]
+
+    def counted(search: Any, previous: Any) -> Any:
+        nonlocal asked
+        if search.only is not None:
+            asked += 1
+        return plan(search, previous)
+
+    built: list[tuple[int, int]] = []
+    ranking = compiler._Ranking  # pyright: ignore[reportPrivateUsage]
+    set_starts = ranking._set_starts  # pyright: ignore[reportPrivateUsage]
+
+    def inspect_starts(self: Any, search: Any) -> None:
+        set_starts(self, search)
+        if len(search.starting) == 27:
+            # Each dinner can start at three times, whatever the other dinners do.
+            pairs = [(i, moment) for i, pins in search.pins.items() for _, moment in pins]
+            built.append((len(pairs), len(set(pairs))))
+
+    monkeypatch.setattr(ranking, "_set_starts", inspect_starts)
+    monkeypatch.setattr(compiler, "_plan", counted)
+    assert compiler.rank(file, 1) == expected
+    assert asked < 27
+    assert set(built) == {(9, 9)}
+
+
+@pytest.mark.parametrize("condition", ["sale", "hours", "windows"])
+def test_a_second_timing_search_is_left_to_the_solver(
+    condition: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    doc = document("they-pull-apart")
+    if condition == "sale":
+        doc["budgets"] = [budget("money", *BOTH)]
+        doc["facts"][-2] = needs_right("steak")
+        doc["facts"].append(offer("steak", 2, opens=clock_time(17)))
+    elif condition == "hours":
+        doc["wants"].append(late("19:00"))
+    else:
+        windows = doc["facts"][0]["starts_within"]
+        windows[0]["latest_start"] = clock_time(18, 30)
+        windows.append({"earliest_start": clock_time(19), "latest_start": clock_time(21)})
+    doc["decisions"].append(lock("steak", *BOTH))
+    asked = compiler._Asked  # pyright: ignore[reportPrivateUsage]
+    again = asked.works_again
+
+    def checked(
+        self: Any, file: File, world: reference.World, only: reference.Who | None = None
+    ) -> bool:
+        # Keep using orders in ordinary checks. Do not re-time one for the ranking.
+        assert only is None
+        return again(self, file, world)
+
+    monkeypatch.setattr(asked, "works_again", checked)
+    ranked_alike(load(doc), 1)
+
+
+def test_retiming_does_not_try_all_subsets_of_sale_times(monkeypatch: pytest.MonkeyPatch) -> None:
+    doc = document("they-pull-apart")
+    doc["wants"].append(late("19:00"))
+    doc["budgets"] = [budget("money", *BOTH)]
+    doc["facts"][-2] = needs_right("steak")
+    doc["facts"].append(offer("steak", 2, id="standard"))
+    for i in range(8):
+        doc["facts"].append(offer("steak", 2, id=f"seller-{i}", opens=clock_time(20, i)))
+    doc["decisions"].append(lock("steak", *BOTH))
+    times = reference._times  # pyright: ignore[reportPrivateUsage]
+    checks = 0
+
+    def counted(*args: Any, **kwargs: Any) -> Any:
+        nonlocal checks
+        checks += 1
+        return times(*args, **kwargs)
+
+    monkeypatch.setattr(reference, "_times", counted)
+    result = compiler.rank(load(doc), 1)
+    assert result is not None
+    assert checks < 2**8
 
 
 def test_the_nearest_start_that_works() -> None:

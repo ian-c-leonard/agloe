@@ -471,10 +471,10 @@ def test_a_choice_that_worked_is_tried_again_by_its_own_ways(
     trying: list[bool] = [False]
     tried: list[object] = []
 
-    def works_again(self: Any, file: File, world: Any) -> bool:
+    def works_again(self: Any, file: File, world: World, only: reference.Who | None = None) -> bool:
         trying[0] = True
         try:
-            return again(self, file, world)
+            return again(self, file, world, only)
         finally:
             trying[0] = False
 
@@ -507,6 +507,53 @@ def test_a_choice_that_worked_is_tried_again_where_more_ways_are_open() -> None:
     assert asked.works_again(file, reference.as_well_as(file, [there, back]))
     assert not asked.works_again(file, reference.as_well_as(file, [back]))
     assert not compiler.works(file, reference.as_well_as(file, [back]), asked)
+
+
+def test_a_kept_order_for_a_fixed_party_cannot_answer_for_another_party() -> None:
+    file = read(EXAMPLES / "a-table-for-two/they-pull-apart.json")
+    world = worst_case(file)
+    asked = compiler._Asked()  # pyright: ignore[reportPrivateUsage]
+    assert compiler.works(file, world, asked, only=(("alex", "sam"),))
+    assert asked.kept
+    # Each traveler has a must for dinner. Finding a table for both cannot show
+    # that Sam eating alone meets Alex's must.
+    assert not compiler.works(file, world, asked, only=(("sam",),))
+
+
+def test_a_change_of_destination_does_not_retry_every_combination_of_windows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Eight visits, two windows each. Changing their times cannot put a WAY
+    # from the pier to the hotel in the FILE.
+    visits = [f"stop-{i}" for i in range(8)]
+    facts: list[Document] = []
+    for hour, visit in enumerate(visits, 6):
+        first = window(at(hour), at(hour, 5))
+        second = window(at(hour, 30), at(hour, 35))
+        facts.extend([within(visit, first, second), lasts(visit, "PT15M"), cutoff(visit, "PT0S")])
+    home = ends_at("hotel", id="home")
+    home.update(holders=[holding("sam", "like")], by="sam")
+    file = trip(
+        ["sam"],
+        ["pier", "hotel"],
+        [stays(v, "pier") for v in visits],
+        facts,
+        [lock(v, "sam") for v in visits],
+        wants=[home],
+    )
+    checks = 0
+    listed = reference.works_as_listed
+
+    def counted(*args: Any, **kwargs: Any) -> Any:
+        nonlocal checks
+        checks += 1
+        return listed(*args, **kwargs)
+
+    monkeypatch.setattr(reference, "works_as_listed", counted)
+    result = compiler.rank(file, 1)
+    assert result is not None
+    assert not result.keeps
+    assert checks < 2 ** len(visits)
 
 
 def test_the_compiler_and_the_reference_checker_agree_on_random_trips() -> None:
