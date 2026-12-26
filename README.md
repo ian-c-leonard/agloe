@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://agloe.ai"><img src=".github/assets/banner.jpg" alt="Agloe: itineraries that compile" width="100%"></a>
+  <a href="https://agloe.ai/#planning"><img src=".github/assets/banner.jpg" alt="Agloe. Plan a trip with your agent" width="100%"></a>
 </p>
 
 Agloe is a [planning guide](skills/plan-a-trip/SKILL.md) you can give the agent you already use. It helps your agent work out what makes a trip worth taking, check the details you’ll count on and remember what can move when you change your mind.

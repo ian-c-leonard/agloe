@@ -1204,6 +1204,19 @@ GUIDE = "skills/plan-a-trip/SKILL.md"
 DOWNLOAD = "/Agloe.md"
 
 
+def test_the_github_banner_leads_to_the_guide_and_matches_the_shared_picture() -> None:
+    readme = (ROOT / "README.md").read_text()
+    assert f'href="{SITE}#planning"' in readme and "planning" in SITE_PAGES["index.html"].ids
+    [title] = re.findall(r'<meta property="og:title" content="(.*?)">', HOME)
+    label = title.replace(" · ", ". ")
+    assert f'alt="{label}"' in readme
+    preview = "img/social-preview.jpg"
+    assert (PAGES / preview).is_file() and SITE + preview in HOME
+    for page in SITE_TEXT.values():
+        if SITE + preview in page:
+            assert f'<meta property="og:image:alt" content="{label}.' in page
+
+
 def test_the_site_publishes_the_standalone_guide_as_a_download() -> None:
     """The download is the guide itself. Editing the guide also republishes the site."""
     workflow = (ROOT / ".github/workflows/pages.yml").read_text()
