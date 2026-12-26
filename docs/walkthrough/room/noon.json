@@ -1,0 +1,24 @@
+{
+  "facts": [
+    {
+      "id": "noon",
+      "replaces": ["today"],
+      "now": "2027-05-12T12:00:00-05:00[America/Chicago]",
+      "at": "2027-05-12T12:00:00-05:00[America/Chicago]",
+      "source": {"text": "Practice copy at noon on Wednesday in Chicago.", "evidence": "assumed"}
+    },
+    {
+      "id": "noon-rate",
+      "offer": {
+        "options": ["night"],
+        "places": 1,
+        "holds": 2,
+        "prices": [{"amount": "110.00", "currency": "USD"}],
+        "opens": "2027-05-12T12:00:00-05:00[America/Chicago]",
+        "expires": "2027-05-12T17:00:00-05:00[America/Chicago]"
+      },
+      "at": "2027-05-12T12:00:00-05:00[America/Chicago]",
+      "source": {"text": "Suppose the second seller still has the same single room at noon. Full payment of $110 for two before 5 pm.", "evidence": "assumed"}
+    }
+  ]
+}
