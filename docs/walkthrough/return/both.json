@@ -1,0 +1,1 @@
+{"id":"both","name":"Hear the talk and return the camera","pins":[{"id":"stay","lock":"talk","persons":["sam"]},{"id":"hand-back","lock":"return","persons":["sam"]}]}

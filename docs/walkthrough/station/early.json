@@ -1,0 +1,1 @@
+{"id": "visit", "name": "Also visit by 6:20", "pins": [{"id": "visit-play", "lock": "play", "persons": ["alex", "sam"]},{"id": "visit-early", "lock": "early", "persons": ["alex", "sam"]},{"id": "visit-bags", "lock": "bags", "persons": ["alex", "sam"]}]}

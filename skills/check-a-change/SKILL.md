@@ -5,6 +5,30 @@ description: Turn a traveler's message, reservation or timetable into a small Ag
 
 # Check a change
 
+## When they might want to linger
+
+Look for a way to keep the part they came for. Could they change the order, come back later or turn around sooner?
+
+Give them a time to aim for and, if you can establish it, the latest they can leave. Work back from what has to be finished. Allow for every stop. Say what the limit assumes and how much time it leaves.
+
+Put the actions in the order the travelers will take them. If a shortcut needs permission, say who can confirm it and when to take the fallback if they’re still waiting. Keep the reply short. Leave the calculations and alternatives with the next planner.
+
+[Can they stay for their song?](../../docs/walkthrough/dance/README.md)
+
+## Before advising them to change course
+
+Find the step that actually meets the commitment. If the walk ends at the station and the bags must be collected at a desk inside, how long is left to reach the desk? Check the order too. Visiting the station before a show can satisfy a request to be there early. The arrival that protects the train is the one after the show.
+
+If a missing step could cost someone the connection, put it in the reply. Give the time left for it, how to check and what to do if they can’t confirm it in time. Keep the fallback available while they find out. [Check both arrivals at the station](../../docs/walkthrough/station/README.md).
+
+## When a new route looks easier
+
+Check what each traveler still has to do. A faster ride can get everyone to the station and leave the rental car behind. Keep the return and the proposed activity in the same VARIANT. A PIN for a return with two possible starts leaves the hour open. Check the actual order. To test only the later start, restrict the times on a separate practice copy.
+
+Read the ITINERARY and `requirements` together. A PIN names people who must take part. Others can join them. If the trip works because a second person can drive or sign, check whether they can actually be there. Include what that person would be doing instead when testing the alternative.
+
+Read that VARIANT’s own answer even if the TRIP is FEASIBLE. Give the next planner the supplier’s terms and the exact question to repeat. [Check the talk and the camera return together](../../docs/walkthrough/return/README.md).
+
 ## Before replacing a BOOKING
 
 Lead with what to keep or change, who must agree and by when. Which comes first, the new OFFER’s expiry or a higher cancellation fee? Check each seller’s time zone. Say what waiting costs at each deadline and what happens if nobody acts.

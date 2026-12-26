@@ -707,6 +707,26 @@ footer .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); 
 .why .answer-line.unsure { color: var(--brass-ink); }
 .why .plan-line { font: 400 0.84rem/1.5 var(--mono); color: var(--ink2); }
 .why .plan-line.quoted { padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 253, 247, 0.72); }
+.picnic svg { display: block; width: 100%; border-radius: 6px; }
+.picnic path { fill: none; stroke: var(--under); stroke-width: 4; stroke-dasharray: 4 8; stroke-linecap: round; }
+.picnic fieldset { display: flex; gap: 22px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.picnic legend { padding: 0; font: italic 1.38rem/1.3 var(--display); }
+.picnic label { display: flex; min-height: 44px; align-items: center; gap: 8px; font-size: 1rem; cursor: pointer; }
+.picnic input { margin: 0; width: 19px; height: 19px; accent-color: var(--accent); }
+.picnic [role="status"] { border-top: 1px solid var(--line); padding-top: 14px; }
+.picnic [data-cleared] { font-size: 1rem; line-height: 1.45; }
+.picnic [data-walk] { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.picnic strong { grid-column: 1 / -1; color: var(--under); font-weight: 620; }
+.picnic span, .picnic [data-walk] p { font-size: .9rem; color: var(--ink2); }
+.picnic [data-walk] p { grid-column: 1 / -1; margin-top: 3px; }
+.picnic span { display: flex; flex-direction: column; justify-content: space-between; }
+.picnic b { display: block; font: 500 1.36rem/1.3 var(--mono); color: var(--ink); }
+.picnic:has(#clear-mac:checked) [data-cleared]:not([data-cleared~="mac"]),
+.picnic:has(#clear-lou:checked) [data-cleared]:not([data-cleared~="lou"]),
+.picnic:has(#clear-mac:not(:checked)) [data-cleared~="mac"],
+.picnic:has(#clear-lou:not(:checked)) [data-cleared~="lou"],
+.picnic:has(input:not(:checked)) :is(.orchard-path, [data-walk="orchard"]),
+.picnic:has(#clear-mac:checked):has(#clear-lou:checked) :is(.green-path, [data-walk="green"]) { display: none; }
 /* The room stays paid as two different deadlines pass. */
 .receipt fieldset { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; min-width: 0; padding: 0; margin: 0; border: 0; }
 .receipt legend { padding: 0; font: italic 1.4rem/1.3 var(--display); }

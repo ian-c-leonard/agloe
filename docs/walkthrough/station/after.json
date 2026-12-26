@@ -1,0 +1,1 @@
+{"id": "buffer", "name": "Keep the time after the play", "pins": [{"id": "buffer-play", "lock": "play", "persons": ["alex", "sam"]},{"id": "buffer-after", "lock": "after", "persons": ["alex", "sam"]},{"id": "buffer-bags", "lock": "bags", "persons": ["alex", "sam"]}]}

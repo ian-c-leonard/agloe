@@ -266,6 +266,44 @@
             <p class="small"><a href="/examples/#a-ticket">Skydeck ticket examples</a></p>
           </figure>
         </li>
+        <li class="why" id="their-song">
+          <div class="stack">
+            <h3>“Can we stay for our song?”</h3>
+            <p>Mac and Lou first danced together at this picnic ten years ago. Their song is on again from 3:32 to 3:36. They’re due at the radio hut to read the children’s winning limericks.</p>
+            <p>The producer needs them to <strong>finish</strong> a seven-minute mic check by 3:58. The public walk takes 17 minutes. The orchard path takes nine, but each walker needs clearance. A fiddler thinks their red badges will do.</p>
+            <p>“Ask the marshal here to check both names now. Let’s dance at 3:32 either way. If we’re missing even one clearance at 3:33, we’ll head round the green. We can hear the rest as we walk.”</p>
+            <p class="small">The FILE keeps their wish to dance in words. The COMPILER checks each walk for both people. <a href="https://github.com/ian-c-leonard/agloe/tree/main/docs/walkthrough/dance/">See the FILE and check the two walks</a>.</p>
+          </div>
+          <figure class="picnic">
+            <figcaption>Copper beech to radio hut</figcaption>
+            <svg viewBox="0 0 520 240" role="img" aria-label="Two dancers under the beech. The long walk curves round the bowling green. The shortcut runs through a gate in the orchard.">
+              <image href="/img/beech.svg" width="520" height="240"/>
+              <path class="green-path" d="M139 176C184 180 187 215 268 215S459 212 446 149"/>
+              <path class="orchard-path" d="M139 176C210 178 205 128 267 128S351 154 424 149"/>
+            </svg>
+            <fieldset>
+              <legend>Who has orchard clearance?</legend>
+              <label><input type="checkbox" id="clear-mac"> Mac</label>
+              <label><input type="checkbox" id="clear-lou"> Lou</label>
+            </fieldset>
+            <div role="status" aria-live="polite" aria-atomic="true">
+              <p data-cleared="">Mac and Lou both need clearance.</p>
+              <p data-cleared="mac">Lou still needs clearance.</p>
+              <p data-cleared="lou">Mac still needs clearance.</p>
+              <p data-cleared="mac lou">Both cleared. Stay for the last note.</p>
+              <div data-walk="green">
+                <strong>Round the green</strong>
+                <span>Leave <b>3:33</b></span><span>At the hut <b>3:50</b></span><span>Finish <b>3:57</b></span>
+                <p>1 minute to spare. Leave by 3:34 at the latest.</p>
+              </div>
+              <div data-walk="orchard">
+                <strong>Through the orchard</strong>
+                <span>Leave <b>3:36</b></span><span>At the hut <b>3:45</b></span><span>Finish <b>3:52</b></span>
+                <p>6 minutes to spare. Leave by 3:42 at the latest.</p>
+              </div>
+            </div>
+          </figure>
+        </li>
         <li class="why" id="room-clock">
           <div class="stack">
             <h3>“Can we take the cheaper room?”</h3>
