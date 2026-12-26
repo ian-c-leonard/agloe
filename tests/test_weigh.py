@@ -184,6 +184,7 @@ def test_the_report_as_json(capsys: pytest.CaptureFixture[str]) -> None:
     )
     assert json.loads(capsys.readouterr().out) == {
         "best": "18611111/250000",
+        "variants": [json.loads(asked)],
         "pins": [
             {
                 "option": "rooftop-band",

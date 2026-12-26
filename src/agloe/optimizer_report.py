@@ -6,7 +6,7 @@ print it. For a TRIP with no plan that works, the report is the COMPILER's, afte
 an INFEASIBLE TRIP.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from fractions import Fraction
@@ -20,7 +20,9 @@ from agloe.file import (
     FirstOf,
     Lock,
     Offer,
+    Satisfies,
     StartPreferred,
+    Variant,
     Want,
     length_written,
     written,
@@ -56,6 +58,7 @@ from agloe.optimizer import (
     weighs_nothing,
 )
 from agloe.reference import Besides, Spent, Who
+from agloe.weights import to_the_millionth
 
 
 def _samples_times(file: File) -> bool:
@@ -126,6 +129,8 @@ def as_text(
         *(f"  {names[person]}: {points(score)}" for person, score in ranked.scores),
         f"  in all: {points(ranked.total)}",
     ]
+    if explanation := _higher_total(ranked):
+        lines.append(f"  {explanation}")
     if ranked.keeps:
         kept = _kept(file, ranked.keeps)
         lines += ["", "This plan keeps likes and dislikes about the whole ITINERARY:", *kept]
@@ -388,6 +393,12 @@ def _not_fitting(file: File, name: str, ids: Sequence[str]) -> str:
     )
 
 
+def _pins(file: File, variant: Variant) -> list[str]:
+    """Each PIN as the COMPILER describes the LOCK it supposes."""
+    supposing = file.supposing(variant)
+    return [f"  PIN {pin.id}: {report.record_in_words(supposing, pin.id)}" for pin in variant.pins]
+
+
 def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) -> list[str]:
     """Each VARIANT asked about by the plan that comes first for it: first how it differs from
     ``trip``, the TRIP's plan shown first, then the plan with its SCOREs and its money. Where
@@ -413,6 +424,7 @@ def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) ->
                 lines.append("  UNDETERMINED. The FILE does not say enough to tell.")
             else:
                 lines.append(f"  {found.answer.value}: no plan of it works.")
+            lines += _pins(file, variant)
             continue
         differs = [] if trip is None else _differs(file, trip, found.who)
         if differs:
@@ -431,6 +443,19 @@ def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) ->
             else:
                 said = f"does not take part in {left}"
             lines.append(f"    {names[person]} {said}")
+        if trip is not None and differs:
+            wants = to_show(file.wants, "and")
+            matches = _changed_matches(file, trip, found.who, (p for p, _, _ in differs))
+            for i, (person, want, before, after) in enumerate(matches):
+                if i == 0:
+                    lines.append(
+                        "  What meets a WANT differently (only the highest stated degree counts)"
+                    )
+                lines += [
+                    f"    {names[person]} — {wants[want]}",
+                    f"      TRIP     {_match_words(options, before)}",
+                    f"      VARIANT  {_match_words(options, after)}",
+                ]
         sure = "for sure." if found.sure else f"though not for sure: {_behind(found.shortfall)}"
         first = Placed(
             found.who,
@@ -443,9 +468,12 @@ def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) ->
             found.lengths,
         )
         lines += [f"  It comes first {sure}", *_placed(file, first)]
+        if explanation := _higher_total(found):
+            lines.append(f"  {explanation}")
         money = report.money_by_currency(file, found.report)
         if money:
             lines += ["  The money of this plan, by currency:", *(f"  {line}" for line in money)]
+        lines += _pins(file, variant)
     return lines
 
 
@@ -584,6 +612,39 @@ def _decisions(file: File, fix: Fix) -> list[tuple[str, str | list[str], tuple[s
     return found
 
 
+def _changed_matches(
+    file: File, trip: Who, plan: Who, people: Iterable[str]
+) -> Iterator[tuple[str, str, list[Satisfies], list[Satisfies]]]:
+    """Positive statements about the visits in either plan, for the people changing visits."""
+    visits = list(zip(file.options, trip, plan, strict=True))
+    for person in people:
+        for want in file.wants:
+            if not want.delivered or want.each_day is not None:
+                continue
+            if person not in want.likes and person not in want.musts:
+                continue
+            before: list[Satisfies] = []
+            after: list[Satisfies] = []
+            for option, was, now in visits:
+                fact = file.satisfies(option.id, want.id)
+                if fact is None or fact.degree == 0:
+                    continue
+                if person in was:
+                    before.append(fact)
+                if person in now:
+                    after.append(fact)
+            if before != after:
+                yield person, want.id, before, after
+
+
+def _match_rows(matches: list[Satisfies]) -> list[dict[str, object]]:
+    return [{"option": f.option, "fact": f.id, "degree": f.degree} for f in matches]
+
+
+def _match_words(options: Mapping[str, str], matches: list[Satisfies]) -> str:
+    return _listed([f"{options[f.option]} ({f.degree}/10)" for f in matches]) or "no stated match"
+
+
 def _differs(file: File, trip: Who, plan: Who) -> list[tuple[str, list[str], list[str]]]:
     """How a plan differs from the TRIP's plan shown first: for each PERSON who is in other
     OPTIONs, in the FILE's order, the OPTIONs that only the plan has them in and those that
@@ -663,7 +724,7 @@ def as_json(
     ``report`` is the COMPILER's report on the plan shown first, or on the TRIP where no
     plan works.
     ``variants`` is there where ``variants`` are given: for each VARIANT asked about, its id,
-    its name, its answer, and the plan that comes first for it, or None where no plan of it
+    its name, its PINs, its answer, and the plan that comes first for it, or None where no plan
     works. That plan has first, under ``differs``, each PERSON whom it has in other OPTIONs
     than the TRIP's plan shown first: the OPTIONs that only it has them in, under ``joins``,
     and those that only the TRIP's plan has them in, under ``leaves``. Then it is written as
@@ -829,15 +890,27 @@ def _supposed_as_json(file: File, trip: Who | None, supposed: Supposed) -> dict[
         money = report.money_totals(file, found.report)
         first = {}
         if trip is not None:
+            differs = _differs(file, trip, found.who)
             first["differs"] = [
                 {"person": person, "joins": joins, "leaves": leaves}
-                for person, joins, leaves in _differs(file, trip, found.who)
+                for person, joins, leaves in differs
             ]
+            matches = _changed_matches(file, trip, found.who, (p for p, _, _ in differs))
+            changes = [
+                {
+                    "person": person,
+                    "want": want,
+                    "trip": _match_rows(before),
+                    "variant": _match_rows(after),
+                }
+                for person, want, before, after in matches
+            ]
+            if changes:
+                first["changed_matches"] = changes
         first.update({"sure": found.sure, **_placed_as_json(file, placed)})
         first["money"] = money
     return {
-        "id": variant.id,
-        "name": variant.name,
+        **report.variant_as_json(variant),
         "answer": checked.answer.value,
         "first": first,
         "report": report.as_json(file.supposing(variant), checked, setting, lengthened),
@@ -1348,6 +1421,20 @@ def _degree_as_json(degree: Degree) -> int | str:
     return exact.numerator if exact.denominator == 1 else str(exact)
 
 
+def _higher_total(first: Ranked) -> str:
+    """Explain a larger total without mistaking a rounding difference for a reason."""
+    if first.best <= to_the_millionth(first.total):
+        return ""
+    if points(first.best) == points(first.total):
+        other = "Another plan has a higher total under the middle weights before rounding."
+    else:
+        other = f"Another plan totals {points(first.best)} under the middle weights."
+    return (
+        f"{other} This plan has the smaller worst shortfall across the weights"
+        " that fit the travelers' answers."
+    )
+
+
 def points(amount: Fraction) -> str:
     """A SCORE in words, to a tenth: 95, 74.4, -3.3. A half goes to the even tenth."""
     tenths = round(amount * 10)
@@ -1365,17 +1452,23 @@ def _listed(names: list[str], joins: str = "and") -> str:
 def weighed_as_text(file: File, weighed: Weighed) -> str:
     """What each PIN rules out, and what hangs on the ways, in plain words, ending with a line
     break, as "What a PIN rules out, and what hangs on the ways" says."""
+    variants = to_show(file.variants)
     if weighed.best is None:
-        return (
+        lines = [
             "No plan of the TRIP works in the worst case, so there is nothing to weigh."
-            " agloe check says why.\n"
-        )
+            " agloe check says why."
+        ]
+        if file.variants:
+            lines += ["", "These VARIANTs were not weighed."]
+            for variant in file.variants:
+                lines.append(f"  VARIANT {variant.id}, {variants[variant.id]}")
+                lines.extend(f"  {line}" for line in _pins(file, variant))
+        return "\n".join(lines) + "\n"
     persons, options = to_show(file.persons, "and"), to_show(file.options, "and")
     lines = [
         f"The best SCORE of a plan that works, under the middle weights: {points(weighed.best)}."
     ]
     if weighed.pins:
-        variants = to_show(file.variants)
         lines += [
             "",
             "What each PIN rules out: each PERSON whom no plan that works then has in an OPTION"
@@ -1392,13 +1485,15 @@ def weighed_as_text(file: File, weighed: Weighed) -> str:
                     f"  {what}: no plan works with it, so it rules out every PERSON in every"
                     " OPTION."
                 )
-                continue
-            out = "; ".join(
-                f"{_listed([persons[person] for person in ruled])} in {options[option]}"
-                for option, ruled in pin.rules_out
-            )
-            said = f"rules out {out}" if out else "rules out nothing"
-            lines.append(f"  {what}: {said}. Best SCORE left: {points(pin.best)}.")
+            else:
+                out = "; ".join(
+                    f"{_listed([persons[person] for person in ruled])} in {options[option]}"
+                    for option, ruled in pin.rules_out
+                )
+                said = f"rules out {out}" if out else "rules out nothing"
+                lines.append(f"  {what}: {said}. Best SCORE left: {points(pin.best)}.")
+            if pin.asked:
+                lines.extend(f"  {line}" for line in _pins(file, pin.variant))
     if weighed.unavailable:
         lines += [
             "",
@@ -1467,4 +1562,11 @@ def weighed_as_json(file: File, weighed: Weighed) -> dict[str, object]:
                 "best": score(each.best),
             }
         )
-    return {"best": score(weighed.best), "pins": pins, "unavailable": unavailable}
+    result: dict[str, object] = {
+        "best": score(weighed.best),
+        "pins": pins,
+        "unavailable": unavailable,
+    }
+    if file.variants:
+        result["variants"] = [report.variant_as_json(variant) for variant in file.variants]
+    return result

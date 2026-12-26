@@ -14,8 +14,8 @@ import pytest
 
 from agloe import optimizer_report
 from agloe.cli import main
-from agloe.file import read
-from agloe.optimizer import weigh
+from agloe.file import asking, read
+from agloe.optimizer import rank, side_by_side, weigh
 from tests.stories import EXAMPLES
 
 SKILLS = sorted((Path(__file__).parent.parent / "skills").glob("*/SKILL.md"))
@@ -42,7 +42,14 @@ def keys_of_reports() -> set[str]:
     for path in EXAMPLES.rglob("*.expected.json"):
         keys |= keys_of(json.loads(path.read_text()))
     file = read(EXAMPLES / "an-evening-out" / "blues-first.json")
-    return keys | keys_of(optimizer_report.weighed_as_json(file, weigh(file)))
+    keys |= keys_of(optimizer_report.weighed_as_json(file, weigh(file)))
+    bar = EXAMPLES.parent / "docs" / "walkthrough" / "alternatives" / "bar.json"
+    comparison = asking(file, [bar.read_text()])
+    first = rank(comparison)
+    assert first is not None
+    return keys | keys_of(
+        optimizer_report.as_json(comparison, first, variants=side_by_side(comparison))
+    )
 
 
 def test_planning_methods() -> None:

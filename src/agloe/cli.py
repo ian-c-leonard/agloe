@@ -32,7 +32,7 @@ from agloe.file import (
 
 
 def _asks_about_variants(command: argparse.ArgumentParser) -> None:
-    """Let a check or a ranking ask about VARIANTs, as JSON text: they are never in the FILE."""
+    """Ask about VARIANTs as JSON text. They are never in the FILE."""
     command.add_argument(
         "--variant",
         action="append",
@@ -42,7 +42,8 @@ def _asks_about_variants(command: argparse.ArgumentParser) -> None:
             "a what-if version of the trip to show beside it, as JSON text: "
             '{"id": ..., "name": ..., "pins": [{"id": ..., "lock": OPTION, "persons": [...]}]}, '
             "each PIN a LOCK that applies only inside the VARIANT. agloe schema gives its "
-            "shape, as variant. Give --variant again for each VARIANT"
+            "shape, as variant. Give --variant again for each VARIANT. The report lists each "
+            "VARIANT with its PINs. With --json they appear under variants"
         ),
     )
 

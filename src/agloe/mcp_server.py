@@ -51,7 +51,7 @@ _READS_ONLY = ToolAnnotations(
 )
 
 
-# What a check or a ranking can ask about beside the TRIP: VARIANTs, never written in the FILE.
+# VARIANTs come with the question and are never written in the FILE.
 _VARIANTS = Field(
     description=(
         "what-if versions of the TRIP to show beside it, each a VARIANT as the schema's "
@@ -99,7 +99,10 @@ async def check(
     description=(
         "Rank the plans that work for a TRIP. Give the FILE in `file`, as a JSON object or as "
         "its text, or the path of a FILE on this machine in `path`, not both. Returns what "
-        "`agloe optimize --json` prints: whether the plan shown first comes first for sure, "
+        "`agloe optimize --json` prints. The first plan minimizes the worst shortfall "
+        "across weights consistent with the travelers' answers. Its total at the middle "
+        "weights (`first.total`) can be lower than the highest such total (`first.best`). "
+        "The report says whether the plan comes first for sure. It includes "
         "`questions`, the questions that the report asks, the one whose answer could change a "
         "SCORE the most first, each PERSON's SCORE for it, the likes and dislikes about the "
         "whole ITINERARY that it keeps, what nobody has said yet could raise those SCOREs, the "
@@ -109,10 +112,11 @@ async def check(
         "far behind, and the COMPILER's report on the plan shown first; or "
         '{"refused": [...]} where the FILE does not follow the format, or {"too_many_plans": '
         "...} where the TRIP is too large for the solver and has too many plans to try one by "
-        "one. With `variants`, what-if versions of the TRIP that are not written in the FILE, "
-        "`variants` gives the plan that comes first for each: first how it differs from the "
-        "TRIP's plan shown first, then each PERSON's SCORE, its money and the COMPILER's whole "
-        "report on it. Where the TRIP is "
+        "one. Ask about what-if versions of the TRIP with `variants`. Each entry in "
+        "`variants` gives the id, name and PINs as asked, the answer and the COMPILER's whole "
+        "report. Where a plan works, it shows how the plan ranked first differs from the "
+        "TRIP's plan shown first, then each PERSON's SCORE and the money of the plan. "
+        "Where the TRIP is "
         "INFEASIBLE, `repair` gives the fixes that take PERSONs out of LOCKs so that a plan "
         "works, the fewest changes first, each with the DECISIONs that would make it, for the "
         "PERSONs of each LOCK to accept or decline. With `jobs` above 1, the COMPILER's "
@@ -160,8 +164,9 @@ async def optimize(
         "`best` SCORE with each OPTION UNAVAILABLE, then with the OPTIONs that deliver each "
         "WANT, then with what goes straight from one PLACE to another, null where no plan "
         "works without them. With `options`, only the PINs of those OPTIONs and those OPTIONs "
-        "alone, which is quicker on a large TRIP. With `variants`, each VARIANT asked about is "
-        "weighed as a PIN is, such as one that pins an OPTION for several PERSONs at once. Or "
+        "alone, which is quicker on a large TRIP. With `variants`, the report gives each "
+        "VARIANT as asked under `variants`. Where the TRIP has a plan that works, `pins` gives "
+        "the measures for each, by id under `variant`. Or "
         '{"refused": [...]} where the FILE, a VARIANT or an OPTION asked about cannot be read, '
         'and {"too_many_plans": ...} where the TRIP is too large for the solver and has too '
         "many plans to try one by one."

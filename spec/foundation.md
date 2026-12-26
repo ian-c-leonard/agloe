@@ -8,7 +8,7 @@ This document states what a TRIP means and what the COMPILER and the OPTIMIZER a
 
 1. **The FILE** records it: the OPTIONs, FACTs, WANTs and DECISIONs that define its possible ITINERARIES.
 2. **The COMPILER** decides whether any ITINERARY meets every CONSTRAINT.
-3. **The OPTIMIZER** ranks the FEASIBLE ITINERARIES by SCORE.
+3. **The OPTIMIZER** compares plans that work using the PERSONs’ rankings and choices (G1).
 4. **Over the TRIP's life,** each new FACT or DECISION re-runs both on what remains.
 
 *Source:* decision theory's split into alternatives, constraints and preferences, which recurs in constrained optimization (Boyd and Vandenberghe, 2004), economic choice (Mas-Colell, Whinston and Green, 1995) and constraint satisfaction (Russell and Norvig). Re-running on what remains follows model predictive control (Rawlings, Mayne and Diehl). Savage's decision theory is deliberately not cited: it has no constraints and no time.
@@ -242,7 +242,7 @@ O must be knowable by t, before any step that depends on it
 
 ## G. Ranking and fairness
 
-**G1. Rank by SCORE, and show every PERSON's SCORE.** The OPTIMIZER orders FEASIBLE ITINERARIES by total SCORE. Every ranking shows each PERSON's own SCORE beside the total, so nobody's loss hides in a sum. A better plan ranks above a safer one: a plan that cannot run late, or that buys nothing from an OFFER, ranks higher only among plans with the same SCORE, and every plan keeps its WARNINGs. Where somebody cares about risk, they say so as a WANT (G2).
+**G1. Show how much each plan could fall behind.** A plan can come first without the highest total at the middle weights. Consider every set of weights consistent with the PERSONs’ rankings and choices. For each plan, find the most another plan could beat it by. The plan with the smallest such shortfall comes first. The higher total at the middle weights breaks a tie, followed by the [order of plans](rules.md#the-plan-shown-first). Show each PERSON’s SCORE beside the total. When a preference sets a start or a duration, the comparison covers the schedules considered.
 *Serves:* optimizer, multiplayer, self-explaining. *Source:* group recommender systems (Jameson and Smyth, 2007); PolyLens (O'Connor et al., 2001).
 
 **G2. Money, time and risk are WANTs too.** If you care about cost, you say so the way you would say anything else you want: "keep the trip cheap", ranked alongside seeing Iona or a good dinner. You also say what cheap means: under £1,500 is perfect, over £3,000 is no good. A £2,000 ITINERARY then counts partway, and how much that matters depends on where you ranked it. Driving time and risk work the same way. Hard limits on spending stay CONSTRAINTs. A cost WANT names its currency; other currencies convert at an exchange rate recorded as a dated FACT, never a live lookup, and points convert at the value their holder states ("I value a point at 1.2p"), because what a point is worth is personal. Conversions affect SCORE only, never FEASIBLE.
@@ -254,5 +254,5 @@ O must be knowable by t, before any step that depends on it
 **G4. Change has a cost.** Once an ITINERARY is agreed, the OPTIMIZER proposes a different one only if its SCORE beats the agreed one by more than a SETTING. Small gains do not justify reshuffling BOOKINGs.
 *Serves:* whole-lifecycle, multiplayer. *Source:* rescheduling with a stability penalty (Wu, Storer and Chang, 1993).
 
-**G5. VARIANTs are compared side by side.** For comparison, each VARIANT is represented by its best ITINERARY: the highest SCORE, with ties broken by the fixed rule (E5). The report shows the VARIANTs side by side: FEASIBLE or not, total and per-PERSON SCORE, spend per currency, and what differs from the agreed ITINERARY.
+**G5. VARIANTs are compared side by side.** The OPTIMIZER gives each VARIANT its own answer. Where a plan works, the same rule (G1) picks the first plan for that VARIANT. The report shows who takes part, how that differs from the TRIP’s first plan where it has one, the total and each PERSON’s SCORE, and the money of the plan.
 *Serves:* optimizer, multiplayer, self-explaining.
