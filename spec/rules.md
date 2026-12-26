@@ -458,6 +458,8 @@ No ITINERARY relies on a DECISION that is undone, or on one that undoes another,
 
 A check can give its answer as soon as the answer is proved, ahead of its report. The answer comes by itself, marked as unfinished. It is no report and it shows no evidence: the evidence comes with the report, when the check is done. That report is the one this page describes.
 
+An early FEASIBLE answer covers what the COMPILER can check. In words it asks the reader to wait for the report before acting. The view shows the answer as soon as it arrives and keeps the check in progress until the report arrives. If the check stops or the report cannot be written, the view retains the answer and marks the check as stopped. Only a finished report can give a FEASIBLE TRIP its final mark. For [Sam’s evening](../examples/an-evening-out/in-no-rush.json), the early answer is FEASIBLE. The report shows a plan with no steps. Sam still has to judge whether any proposed evening would feel rushed.
+
 | Answer | It is proved once | The report still has to find |
 |---|---|---|
 | FEASIBLE | one ITINERARY, with its way to pay, works in the worst case | the ITINERARY that the fixed rule shows, what it relies on, the WARNINGs and the money |

@@ -154,10 +154,10 @@ def date_name(day: date) -> str:
 # leaves open whether the conflict turns on the BUDGETs, as the Report does until its last test.
 _AHEAD = {
     Answer.FEASIBLE: [
-        "FEASIBLE: this trip can work.",
+        "FEASIBLE: a plan meets the requirements the COMPILER can check.",
         "",
-        "The check is still choosing the plan to show. The report will say whether that plan"
-        " is sure to hold, and what is still to buy.",
+        "Wait for the report before acting. It will say which plan the COMPILER found, whether"
+        " it is sure to hold and what is still to buy.",
     ],
     Answer.INFEASIBLE: [
         "INFEASIBLE: this trip cannot work.",

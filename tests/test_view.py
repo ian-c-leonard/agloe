@@ -1286,7 +1286,11 @@ def test_the_page_says_what_the_report_says() -> None:
             name
         )
         # The answer comes ahead of the report, and the page says that the report is on its way.
-        assert on_answer["mark"] == expected["answer"].lower(), name
+        if expected["answer"] == "FEASIBLE":
+            assert on_answer["mark"] == "checking", name
+            assert "Wait for the report before acting." in on_answer["note"], name
+        else:
+            assert on_answer["mark"] == expected["answer"].lower(), name
         assert on_answer["line"].startswith(expected["answer"]), name
         assert on_answer["report"] is None, name
         assert (on_answer["calendar"], on_answer["ahead"]) == (ahead, True), name
@@ -1501,7 +1505,7 @@ def test_the_page_keeps_the_answer_of_a_report_that_cannot_be_written() -> None:
     assert kinds(sent) == ["file", "read", "answer", "unwritable"]
     assert sent[1]["trip"] is None
     (said,) = page_says([sent])
-    assert said[-1]["mark"] == "feasible"
+    assert said[-1]["mark"] == "stopped"
     assert said[-1]["line"].startswith("FEASIBLE")
     assert "format" not in said[-1]["line"]
     assert "0001 to 9999" in said[-1]["note"]
@@ -1572,7 +1576,7 @@ def test_a_page_that_no_longer_hears_the_view_says_what_is_the_last_it_was_sent(
     assert said[-1]["line"] == "The view is not answering."
     on_its_way = f"{SAID} FEASIBLE. The report is on its way. The answer came after"
     assert said[-1]["note"].startswith(f"{start} {on_its_way} ")
-    assert said[-1]["note"].endswith(f" s. {last} {earlier}")
+    assert said[-1]["note"].endswith(f" s. Wait for the report before acting. {last} {earlier}")
     # Lost before that answer: the page names none.
     (said,) = page_says([[*first, file, read_it, lost]])
     assert said[-1]["note"] == f"{start} {checking} {last} {earlier}"
