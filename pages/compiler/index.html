@@ -107,40 +107,60 @@ Saturday 15 May 2027 (times in America/Chicago)
         </li>
         <li class="why" id="two-evenings">
           <div class="stack">
-            <h3>The show is off. Why does the trip still work?</h3>
-            <p>Suppose Sam goes out alone. The blues bar has the better set. It starts half an hour before dinner ends, so Sam is ready to give up the pizza. Then the bar cancels.</p>
-            <img class="scene" loading="lazy" src="/img/blues.svg" width="460" height="190" alt="One band plays on the roof, another in the club below.">
-            <p>Sam likes live music, but never made it a requirement. Even an empty evening passes the check. An agent can ask about each evening separately with a VARIANT.</p>
-            <p>“We can still hear blues on the roof at nine. Want to put pizza back in? We have half an hour to get there after dinner. I’ll check the walk.”</p>
-            <p class="small"><a href="https://github.com/ian-c-leonard/agloe/tree/main/docs/walkthrough/alternatives">Run this preview with both VARIANTs</a></p>
+            <h3>The show is back. Do we switch?</h3>
+            <p>Sam would skip dinner for the better blues set. On Friday the bar cancels. Another band plays on a rooftop at nine, half an hour after dinner ends. Is that enough time to walk there?</p>
+            <img class="scene" loading="lazy" src="/img/blues.svg" width="460" height="190" alt="Musicians under string lights on a Chicago rooftop and a lit marquee at the blues bar.">
+            <p>Sam likes live music but never made it a requirement. Even an empty evening passes the check. An agent can test each evening with a VARIANT. The FILE leaves out the walk.</p>
+            <p>On Saturday afternoon the bar puts the show back on. Try “Back on” with and without Sam’s Friday reply. The COMPILER gives the same answers. What should the agent say?</p>
+            <p>Now try “Both off”. Sam’s first message had a question about pizza. “Is there anywhere you can sit at the counter and watch them make it?”</p>
+            <p class="small"><a href="https://github.com/ian-c-leonard/agloe/tree/main/docs/walkthrough/alternatives">Run the evening comparisons</a></p>
           </div>
-          <figure class="sets" data-file="examples/an-evening-out/blues-first.json" data-change="docs/walkthrough/alternatives/notice.json">
+          <figure class="sets" data-file="examples/an-evening-out/blues-first.json" data-change="docs/walkthrough/alternatives/notice.json" data-return="docs/walkthrough/alternatives/reinstated.json" data-both="docs/walkthrough/alternatives/both-off.json">
             <figcaption>Saturday · Chicago time</figcaption>
             <fieldset>
               <legend>Two evenings</legend>
-              <label><input type="radio" name="notice" value="before"> Before</label>
-              <label><input type="radio" name="notice" value="after" checked> After cancellation</label>
+              <div class="notices">
+                <label><input type="radio" name="notice" value="before"><span>Original</span></label>
+                <label><input type="radio" name="notice" value="after" checked="checked"><span>Bar off</span></label>
+                <label><input type="radio" name="notice" value="back"><span>Back on</span></label>
+                <label><input type="radio" name="notice" value="both"><span>Both off</span></label>
+              </div>
               <div data-plan="trip">
                 <span>The trip</span>
-                <strong data-side="before">FEASIBLE</strong><strong data-side="after">FEASIBLE</strong>
+                <strong data-side="both">FEASIBLE</strong><strong data-side="before">FEASIBLE</strong><strong data-side="after">FEASIBLE</strong><strong data-side="back">FEASIBLE</strong>
               </div>
               <div data-plan="bar">
                 <span>Blues at the bar</span>
-                <strong data-side="before">FEASIBLE</strong><strong data-side="after">INFEASIBLE</strong>
+                <strong data-side="both">INFEASIBLE</strong><strong data-side="before">FEASIBLE</strong><strong data-side="after">INFEASIBLE</strong><strong data-side="back">FEASIBLE</strong>
                 <div class="bill">
                   <b style="grid-column: 3 / 7" data-option="blues-bar">Bar <small>8:00–10:00</small><em>Cancelled</em></b>
                 </div>
               </div>
               <div data-plan="roof">
-                <span>Dinner and a view</span>
-                <strong data-side="before">FEASIBLE</strong><strong data-side="after">FEASIBLE</strong>
+                <span>Dinner and the rooftop <span data-choice="roof">Friday’s pick</span></span>
+                <strong data-side="both">INFEASIBLE</strong><strong data-side="before">FEASIBLE</strong><strong data-side="after">FEASIBLE</strong><strong data-side="back">FEASIBLE</strong>
                 <div class="bill">
                   <b style="grid-column: 1 / 4" data-option="dinner-pizzeria">Pizza <small>7:00–8:30</small></b>
-                  <b style="grid-column: 5 / 9" data-option="rooftop-band">Rooftop <small>9:00–11:00</small></b>
+                  <b style="grid-column: 5 / 9" data-option="rooftop-band">Rooftop <small>9:00–11:00</small><em>Cancelled</em></b>
                 </div>
               </div>
               <div class="hours" aria-hidden="true"><span>7 pm</span><span>8</span><span>9</span><span>10</span><span>11</span></div>
+              <div data-plan="dinner">
+                <span>Dinner alone</span>
+                <strong data-side="both">FEASIBLE</strong>
+              </div>
             </fieldset>
+            <label class="reply"><input type="checkbox" name="reply"><span>Include Sam’s Friday reply<br>“Let’s do dinner and the rooftop.”</span></label>
+            <div class="say" aria-live="polite" aria-atomic="true">
+              <span>What the agent might say</span>
+              <p data-response="before">“The bar starts at eight, half an hour before dinner ends. If you want both pizza and blues, the rooftop set starts at nine.”</p>
+              <p data-response="after">“The bar cancelled. Want to put pizza back in? You’d have half an hour to walk to the rooftop show. I’ll check the route.”</p>
+              <p data-response="after-chosen">“Dinner at seven and the rooftop at nine, then. I’ll check the walk between the two. You’ve got half an hour.”</p>
+              <p data-response="back">“The bar is back on at eight. Would you still give up the pizza for that set? If you’d rather do dinner and the rooftop, I’ll check the walk.”</p>
+              <p data-response="back-chosen">“The bar is back on at eight. I’ve kept dinner and the rooftop as we discussed. I still need to check the walk. Switching back would mean skipping the pizza.”</p>
+              <p data-response="both">“Both bands cancelled. Would you still like pizza at seven? You asked about watching the cooks. I can check whether you can see the kitchen from the counter.”</p>
+              <p data-response="both-chosen">“The rooftop band cancelled too. We can keep the pizza at seven. You asked about watching the cooks. I can check whether you can see the kitchen from the counter.”</p>
+            </div>
           </figure>
         </li>
         <li class="why" id="agent-turn">

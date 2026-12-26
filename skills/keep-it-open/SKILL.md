@@ -11,11 +11,23 @@ Use this method when the travelers value flexibility. Ask which arrangements the
 
 Keep identity documents and medical records outside the FILE. Preserve each planning need and its priority. Sam can require a step-free route without giving a diagnosis. Cite a private source with a short label. Leave out private links, booking codes, account numbers and credentials. Reports can repeat names, words and sources. Check the whole record before handing it over, including statements that no longer hold.
 
+## Before there is an itinerary
+
+Start with why this trip is worth taking now. An event, a free week, a particular place to stay or simple curiosity can each set the direction. Offer one plausible way to spend the time and one real alternative. Show what each would cost in time or experiences elsewhere. Leave room for the travelers to do the parts they enjoy. A suggestion they like can become a lead to research before anyone commits.
+
+Test the most consequential uncertainty first. If a quiet afternoon depends on a boat, find out who runs it and when the last one returns. A reply that repeats a listing supplies no independent confirmation of that listing. Explain what you would check next and why it could change the plan.
+
+Keep the scope of a source intact. A rental office confirms the car fits the bags you listed. That settles the question for those bags. If a companion brings another, check whether it fits before ruling the car in or out. A stated luggage limit can settle that question directly. Check when an answer will come. If the morning outing starts before the afternoon forecast arrives, tell the travelers when they must choose between the sure outing and waiting.
+
 ## What to pass on
 
-Give the next planner a short private note in the travelers’ words where possible. Start with what they would do if nothing changes. Say what makes it worthwhile, which parts can give way and who still has to agree. Keep the best alternative, why it lost and what would make you return to it. Include the next deadline or the fact worth checking. Distinguish a traveler’s choice from your suggestion.
+Give the next planner a short private note in the travelers’ words where possible. Date it and say who has seen or accepted what. Start with what they would do if nothing changes. Say what makes it worthwhile, which parts can give way and who still has to agree. Keep the best alternative, why it lost and what would make you return to it. Include the next deadline or the fact worth checking. Distinguish a traveler’s choice from your suggestion.
 
-Save the VARIANT arguments for the arrangements they care about alongside the note. Test them with [the next change](../check-a-change/SKILL.md). A PIN tests attendance. Write down any particular hour or sequence the travelers have in mind. A reader may need that detail even when either arrangement still works.
+Imagine both plans fall through. Did someone mention something early on that might suggest a different outing? Keep a few words about it and who said them. A question can be a [lead to follow up](../../docs/walkthrough/alternatives/README.md#what-if-both-bands-cancel). If the traveler has since dropped the idea, say so.
+
+When a traveler gives you words to share, preserve those words, their audience and any time they need kept free. A companion may need to see “Alex’s break, 4 to 4:30” on the plan. The reason can stay with Alex. Check the next planner can honor both instructions from what you pass on.
+
+Save the source for a useful alternative, the revision you checked and the VARIANT arguments for the arrangements they care about alongside the note. Test them with [the next change](../check-a-change/SKILL.md). A PIN tests attendance. Write down any particular hour or sequence the travelers have in mind. A reader may need that detail even when either arrangement still works.
 
 ## The idea
 
