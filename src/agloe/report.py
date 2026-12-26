@@ -205,15 +205,35 @@ def _sources(file: File) -> list[dict[str, str]]:
     ]
 
 
+def _outstanding(file: File) -> list[tuple[Booking, Payment]]:
+    """One entry per unpaid installment, including an unknown amount but not a zero charge."""
+    return [
+        (fact, part)
+        for fact in file.facts
+        if isinstance(fact, Booking)
+        for part in fact.paid or ()
+        if part.still_to_pay and (part.money is None or part.money.amount)
+    ]
+
+
 def _verify(file: File, report: Report) -> list[str]:
     used = set(report.relies_on) | set(report.conflict)
+    # A balance can survive the loss of the plan. For that payment follow its own due
+    # time, without picking up a different time from the BOOKING's cancellation terms.
+    balances: set[str] = set()
+    for fact, part in _outstanding(file):
+        balances.add(fact.id)
+        if part.due_counted is not None:
+            used.update(file.time_sources.get(fact.id, {}).get(part.due_counted, ()))
     # A conflict can name the start at its fixed time without naming the FACTs that fixed it.
     pending = list(used)
     while pending:
-        for source in file.time_sources.get(pending.pop(), ()):
-            if source not in used:
-                used.add(source)
-                pending.append(source)
+        for records in file.time_sources.get(pending.pop(), {}).values():
+            for source in records:
+                if source not in used:
+                    used.add(source)
+                    pending.append(source)
+    used.update(balances)
     # An estimate can rule out a preferred appointment without appearing in the plan.
     used.update(f.id for f in file.facts if isinstance(f, Availability) and f.unavailable)
     return [f.fact for f in file.found if f.fact in used and f.evidence in ("estimated", "assumed")]
@@ -353,6 +373,10 @@ def as_json(
     shows a plan that sets starts, and ``set_lengths`` those whose length it sets.
     """
     out = said_of_the_answer(file, report, set_starts, set_lengths)
+    if report.answer is not Answer.FEASIBLE and (due := _outstanding(file)):
+        out["still_to_pay"] = [
+            {"booking": booking.id, **_payment_as_json(file, part)} for booking, part in due
+        ]
     if file.in_words:
         # The WANTs in words only, which nothing checks, with who holds each and how.
         out["in_words"] = [
@@ -1823,6 +1847,12 @@ def as_text(
     """
     clock = clock_for(file, report)
     lines = _answer_lines(file, clock, report, set_starts=set_starts, set_lengths=set_lengths)
+    if report.answer is not Answer.FEASIBLE and (due := _outstanding(file)):
+        people, pots = _names(file.persons, "and"), _names(file.budgets)
+        lines += ["", "Payments still due on BOOKINGs"]
+        for booking, part in due:
+            when = payment_due(file, clock, booking, part)
+            lines.append(f"  {booking.id}: {_paid(part, people, pots, when)}")
     lines += _in_words_only(file, clock)
     lines += _terms_in_words(file, clock, report.in_no_plan)
     lines += _ways_left_in_words(file)

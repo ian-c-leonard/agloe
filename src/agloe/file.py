@@ -1892,6 +1892,11 @@ class Undone:
     by: Undoing
 
 
+# A BOOKING can count the balance from check-in and a cancellation fee from check-out.
+# Keep the FACTs that fix each moment separate, even on the same record.
+type _TimeSources = dict[str, dict[Counted, tuple[str, ...]]]
+
+
 @dataclass(frozen=True)
 class File:
     """One TRIP as the FILE records it. Every tuple keeps the FILE's order."""
@@ -1968,7 +1973,9 @@ class File:
     stated_in: Mapping[str, str] = field(default_factory=dict[str, str])
     # For each FACT or DECISION that counts a time from a fixed moment, the FACTs that
     # supplied that moment. They can themselves count from another moment.
-    time_sources: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
+    time_sources: Mapping[str, Mapping[Counted, tuple[str, ...]]] = field(
+        default_factory=dict[str, dict[Counted, tuple[str, ...]]]
+    )
     # Each PERSON, PLACE, OPTION, WAY, BUDGET, CAPABILITY and OBJECT that another of its kind
     # replaces, with the records read without it: those that name it, or name a record read
     # without it. A FILE is read as if none of them had been stated, so every other field
@@ -3839,7 +3846,7 @@ def _clock_of(text: str) -> str:
 
 
 def _moments(
-    facts: Sequence[Fact], clock_of: Mapping[str, str], sources: dict[str, set[str]]
+    facts: Sequence[Fact], clock_of: Mapping[str, str], sources: _TimeSources
 ) -> Callable[[Counted, Fact | Decision], tuple[int, str] | None]:
     """What gives the moment that a time counts from, with the zone of its clock, or None
     where the FILE does not fix it. The FACTs are those that hold.
@@ -3866,17 +3873,17 @@ def _moments(
         start, end, taken = starts.get(option), ends.get(option), exact(option)
         if counts.moment == "start":
             if start is not None and start.at is not None:
-                sources.setdefault(record.id, set()).add(start.id)
+                sources.setdefault(record.id, {})[counts] = (start.id,)
                 return start.at, clock_of[start.id]
             if start is None and end is not None and taken is not None:
-                sources.setdefault(record.id, set()).update((end.id, taken.id))
+                sources.setdefault(record.id, {})[counts] = (end.id, taken.id)
                 return end.at - taken.shortest, clock_of[end.id]
             return None
         if end is not None:
-            sources.setdefault(record.id, set()).add(end.id)
+            sources.setdefault(record.id, {})[counts] = (end.id,)
             return end.at, clock_of[end.id]
         if start is not None and start.at is not None and taken is not None:
-            sources.setdefault(record.id, set()).update((start.id, taken.id))
+            sources.setdefault(record.id, {})[counts] = (start.id, taken.id)
             return start.at + taken.shortest, clock_of[start.id]
         return None
 
@@ -4049,7 +4056,7 @@ def _timed(
 def _with_counted_times(
     facts: Sequence[Fact],
     clock_of: dict[str, str],
-    sources: dict[str, set[str]],
+    sources: _TimeSources,
     terms_at: Mapping[tuple[str, str], str],
     records_at: Mapping[str, str],
     problems: list[str],
@@ -5877,7 +5884,7 @@ def load(document: object) -> File:
         )
         for each in going_ahead
     ]
-    time_sources: dict[str, set[str]] = {}
+    time_sources: _TimeSources = {}
     facts, untimed, tied = _with_counted_times(
         facts, clock_of, time_sources, terms_at, records_at, problems
     )
@@ -5974,7 +5981,7 @@ def load(document: object) -> File:
         outranked=tuple(outranked),
         untimed=tuple(untimed),
         tied=tuple(tied),
-        time_sources={record: frozenset(ids) for record, ids in time_sources.items()},
+        time_sources=time_sources,
         stated_in={
             record["id"]: stated_in[f"/{kind}/{index}"]
             for kind in ("facts", "decisions")

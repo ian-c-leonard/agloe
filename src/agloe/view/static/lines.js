@@ -133,6 +133,9 @@ const EXPLAINS = "WARNING: ";
  */
 const TERMS = /^(?:This report uses .+ as the time now(?: \(times in .+\))?\.|This FILE does not state the time now\.)/;
 
+/** The heading over unpaid installments in a report without a plan. */
+const OUTSTANDING = "Payments still due on BOOKINGs";
+
 /** How the line above the DEADLINEs reads: one where the FILE states the time now, one where it does not. */
 const DEADLINES = /^(?:DEADLINEs after that time, earliest first:|This FILE does not state the time now\. So nobody knows which of its DEADLINEs have passed\. )/;
 /** The line above the DEADLINEs whose time moves with the plan. */
@@ -279,6 +282,8 @@ function listsOf(report) {
   // One entry for each payment, and one line for each BOOKING: a BOOKING that paid in parts
   // has its entries one after another.
   const paid = Array.isArray(report?.money?.paid) ? report.money.paid.map((each) => each?.booking).filter((id, at, all) => at === 0 || id !== all[at - 1]) : null;
+  // Without a plan the report lists one line for each unpaid installment.
+  const due = Array.isArray(report?.still_to_pay) ? report.still_to_pay.map((each) => each?.booking) : null;
   // A report on a plan states each cap once more, with what is charged to it.
   const caps = report?.answer === "FEASIBLE" && Array.isArray(report.caps) ? report.caps.map((each) => each?.cap) : null;
   const lists = [
@@ -286,6 +291,7 @@ function listsOf(report) {
     [report?.conflict, (text) => CONFLICT.test(text)],
     [paid, (text) => text === "Payments recorded on BOOKINGs"],
     [caps, (text) => text === CAPS],
+    [due, (text) => text === OUTSTANDING],
   ];
   return lists.filter(([list]) => Array.isArray(list) && list.length && list.every((id) => typeof id === "string"));
 }
@@ -818,10 +824,9 @@ function before(all, report, trip) {
  * that the report marks it with. In `explains`: each line with which the report says what
  * its lines marked "!" mean, and under which condition they come true.
  *
- * A report that shows no plan says nothing after its cases, or after the records that rule
- * out every plan, that is not about them, until its last part: the time now, the DEADLINEs
- * and what cancelling costs. `also` holds all of that: each paragraph up to that part, or to
- * the end of a report that has none, as the list of its lines.
+ * `also` holds the paragraphs after the cases or the records that rule out every plan,
+ * up to the time now and the DEADLINEs. It leaves out payments still due on BOOKINGs.
+ * They stand even if the travelers give up on this plan.
  *
  * In `deadlines`: the DEADLINEs that the report lists in its last part, or null where it
  * lists none. `over` holds what the report says above them, line by line: which time it
@@ -892,7 +897,7 @@ export function statedIn(all) {
   // The last part of a report is about the time now and what cancelling costs: it says
   // nothing more of a case, or of the records that rule out every plan.
   const ends = termsFrom(tied.map((line) => line.text));
-  const also = paragraphs(last < 0 ? [] : tied.slice(last + 1, ends));
+  const also = paragraphs(last < 0 ? [] : tied.slice(last + 1, ends)).filter((group) => group[0].says !== OUTSTANDING);
   const whole = tied.every((line) => line.warns || !WARNING.test(line.text));
   const explains = tied.flatMap((line) => (line.text.startsWith(EXPLAINS) ? [line.text] : []));
   // The DEADLINEs are under their one heading in the last part of the report, set in, and
