@@ -1,0 +1,22 @@
+{
+  "persons": [{"id": "sam", "name": "Sam"}, {"id": "jo", "name": "Jo"}],
+  "places": [{"id": "studio", "name": "The studio"}],
+  "options": [{"id": "session", "name": "Open studio", "place": "studio"}],
+  "ways": [],
+  "budgets": [],
+  "wants": [],
+  "facts": [
+    {
+      "id": "start",
+      "option": "session",
+      "starts_at": "2027-05-15T10:00:00-05:00[America/Chicago]",
+      "at": "2027-05-10T09:00:00-05:00[America/Chicago]",
+      "source": {"text": "Studio reply. I checked Saturday’s 10 am session for Sam. Sam can walk in free. I haven’t checked a second place.", "evidence": "confirmed"}
+    },
+    {"id": "length", "option": "session", "duration": "PT2H", "at": "2027-05-10T09:00:00-05:00[America/Chicago]", "source": {"text": "The studio lists two hours for the Saturday session.", "evidence": "confirmed"}},
+    {"id": "arrival", "option": "session", "arrive_before_start": "PT0S", "at": "2027-05-10T09:00:00-05:00[America/Chicago]", "source": {"text": "The studio opens at the start of the session. No early arrival.", "evidence": "confirmed"}}
+  ],
+  "decisions": [
+    {"id": "together", "lock": "session", "persons": ["sam", "jo"], "by": "sam", "at": "2027-05-10T09:30:00-05:00[America/Chicago]"}
+  ]
+}

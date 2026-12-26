@@ -1,0 +1,11 @@
+{
+  "facts": [
+    {
+      "id": "try-both",
+      "option": "session",
+      "needs_right": false,
+      "at": "2027-05-10T09:35:00-05:00[America/Chicago]",
+      "source": {"text": "Suppose both can walk in. The studio checked Sam alone.", "evidence": "assumed"}
+    }
+  ]
+}

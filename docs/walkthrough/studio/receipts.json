@@ -1,0 +1,29 @@
+{
+  "facts": [
+    {
+      "id": "entry",
+      "option": "session",
+      "needs_right": true,
+      "at": "2027-05-13T14:00:00-05:00[America/Chicago]",
+      "source": {"text": "Studio desk. Everyone on the list can go straight in on Saturday at ten. Registration is required.", "evidence": "confirmed"}
+    },
+    {
+      "id": "sam-place",
+      "booking": {"options": ["session"], "covers": ["sam"], "paid": [{"amount": "0", "currency": "USD", "outside_budgets": true}]},
+      "at": "2027-05-13T14:01:00-05:00[America/Chicago]",
+      "source": {"text": "Studio receipt for Sam. Registered for Saturday at ten, USD 0.", "evidence": "confirmed"}
+    },
+    {
+      "id": "jo-place",
+      "booking": {"options": ["session"], "covers": ["jo"], "paid": [{"amount": "12.00", "currency": "USD", "by": "jo"}]},
+      "at": "2027-05-13T14:02:00-05:00[America/Chicago]",
+      "source": {"text": "Studio receipt for Jo. Registered for Saturday at ten. Jo paid USD 12.00, non-refundable.", "evidence": "confirmed"}
+    },
+    {
+      "id": "checked",
+      "now": "2027-05-13T14:05:00-05:00[America/Chicago]",
+      "at": "2027-05-13T14:05:00-05:00[America/Chicago]",
+      "source": {"text": "Sam checks both receipts on Thursday afternoon.", "evidence": "confirmed"}
+    }
+  ]
+}
