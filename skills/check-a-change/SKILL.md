@@ -17,7 +17,13 @@ At handover, pass on the evidence, open questions and whose approval is outstand
 
 [Check a cheaper room for two](../../docs/walkthrough/room/README.md).
 
-## Check the proposal
+## Check the proposal against the request
+
+Before you send the reply, check each inherited VARIANT. It proves only that someone tested an idea. Who asked to keep it? Cite their words in the private handover or write “Request unknown.” Never turn a missing message into “Nobody asked.” If the answer changes the advice, put both choices and the question in the travelers’ reply. “At 6:45 you’ll finish seven minutes before the set. For ten minutes to yourselves, start at 6:42. Would you like those extra minutes?” If they already asked for the break, protect it and seek agreement on the new time.
+
+Check what the travelers actually asked before relying on an inherited ranking. “Could we fit this in?” can become “Yes” when a timetable changes. Show what would make it work and keep the choice open. If someone recorded a like or indifference on that evidence alone, flag it to the next planner and keep it out of the recommendation. Keep any conditions on going.
+
+When a benefit disappears, check why the traveler would still go. Show which alternative delivers the same thing and what they give up. If a note says the traveler accepted a price, carry the amount and what it covered forward. When the price rises, check for a limit and what it covers. If all you know is that the earlier price was fine, ask whether the difference is worth it.
 
 Keep the time the travelers are counting on with the report. Where a visit has a CONTROLLABLE duration, check the new proposal with that length on a separate copy as well as with the original range. Check that the length is still allowed. Include time they need between stops, even at the same PLACE. Tell the next planner whether the intended finish still works and how much time it leaves. If you have only a suggested length, say so before claiming anyone has to change plans. [Try three dinner times](../../docs/walkthrough/soak/README.md).
 

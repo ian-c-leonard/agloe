@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 172">
+  <defs>
+    <g id="dial" fill="#fff8dc" stroke="#163849">
+      <circle r="26" stroke-width="3"/>
+      <circle r="21" stroke-width="3" stroke-dasharray="1.6 9.396" transform="rotate(-2.18)"/>
+      <path d="M-12-7 0 0V-17" fill="none" stroke-width="3" stroke-linecap="round"/>
+      <circle r="2.7" fill="#c84526"/>
+    </g>
+    <g id="arch"><path d="M0 24V9a9 9 0 0 1 18 0v15" fill="#193a4b"/><path d="M4 24V9a5 5 0 0 1 10 0v15" fill="#326673"/></g>
+    <path id="gull" d="M-9 1Q-4-2 0 3Q3-2 9-2" fill="none" stroke="#244151" stroke-width="1.7" stroke-linecap="round"/>
+  </defs>
+  <path fill="#a6d8d4" d="M0 0h480v172H0z"/>
+  <circle cx="251" cy="49" r="34" fill="#ffda83"/>
+  <path fill="#fff7dc" d="M197 57q5-9 16-7 8-17 25-5 5-1 8 5 10-1 16 7zM7 76q6-9 14-8 7-11 18-4l9 12z"/>
+  <use href="#gull" x="164" y="28"/><use href="#gull" x="187" y="37"/><use href="#gull" x="282" y="20"/>
+  <path fill="#679da3" d="M0 105V92h136V75h7v-9h8v9h7v20h16V83h20v16h54V88h20V77h18V60h5v-7h10v7h6v36h9V83h19V66h80v39z"/>
+  <path fill="#327482" d="M0 103h480v69H0z"/>
+  <path stroke="#96c9c0" stroke-width="2" d="M125 116h37m-36 9h16m102 15h55m-161 6h49m110-31h14m-93 13h92m-128 28h53m8-7h21m-4 13h42"/>
+  <!-- The eleven o'clock boat -->
+  <path fill="#143648" d="M149 116h129l-15 16H169z"/>
+  <path fill="#d64b2c" d="M164 128h103l-5 6h-90zM222 99V74h14v25"/>
+  <path fill="#143648" d="M222 74h14v5h-14z"/>
+  <path fill="#fff6da" d="M162 116V98h21V85h36v13h44v18z"/>
+  <path stroke="#153948" stroke-width="2.8" d="M156 99h112m-90-14h45m-36 0V65"/>
+  <path fill="#d44527" d="M186 65v11l-22-6z"/>
+  <path stroke="#204955" stroke-width="7" stroke-dasharray="8 5" d="M169 108h87m-68-16h28"/>
+  <circle cx="237" cy="117" r="6" fill="#fff6da" stroke="#db5027" stroke-width="3"/>
+  <path d="M155 135h114m-78 6h34" stroke="#fff0c9" stroke-width="2"/>
+  <!-- Tower on the near quay -->
+  <path fill="#153948" d="M0 172v-36h142v10h16v26zM345 172h-41v-30h27v-16h149v46z"/>
+  <path fill="#c45f33" d="M0 107h38v37H0zm37-56h85v93H37z"/>
+  <path fill="#f4b754" d="M37 51h66v93H37z"/>
+  <path fill="#fece76" d="M37 49h8v95h-8zm57 0h9v95h-9z"/>
+  <path fill="#153948" d="M28 51Q62 26 70 5q16 11 32 21l29 25zM0 105l16-24 21 24z"/>
+  <path fill="#2b6670" d="M30 48Q62 23 70 5q7 28 33 43z"/>
+  <path stroke="#163948" stroke-width="2" d="M70 8V0"/>
+  <path fill="#153948" d="M28 49h103v5H28zm4 60h95v5H32z"/>
+  <path fill="#ffebae" d="M32 105h76v4H32z"/>
+  <use href="#dial" x="70" y="79"/>
+  <use href="#arch" x="48" y="120"/><use href="#arch" x="74" y="120"/>
+  <path stroke="#783e32" stroke-width="5" d="M113 63v30m0 28v23"/>
+  <path stroke="#f4c883" stroke-width="6" d="M0 145h148"/>
+  <!-- The watchmaker's bench under a striped awning -->
+  <path fill="#183c46" d="M329 0h151v172H329z"/>
+  <path fill="#446961" d="M345 40h125v102H345z"/>
+  <path fill="#23434a" d="M447 38h24v91h-24zm-92 0h11v95h-11z"/>
+  <path fill="#f8e3a9" d="M336 0h144v37H312z"/>
+  <path fill="#cc4229" d="M336 0h18l-19 37h-23zm37 0h19l-12 37h-22zm38 0h19l-5 37h-23zm38 0h19l2 37h-23z"/>
+  <path stroke="#9f3327" stroke-width="11" stroke-dasharray="22.6 22.6" d="M312 42h168"/>
+  <path stroke="#fae3b1" stroke-width="11" stroke-dasharray="22.6 22.6" d="M334.6 42h146"/>
+  <path fill="#885032" d="M321 133h159v39H321z"/>
+  <path stroke="#f0be6d" stroke-width="6" d="M309 134h171"/>
+  <path stroke="#522f27" stroke-width="3" d="M321 141h159m-145 22h130"/>
+  <g transform="translate(405 96)">
+    <path d="M-19-30a18 18 0 1 1 38 0M-25 33l9-10h32l9 10" stroke="#ffd780" stroke-width="4" fill="none"/>
+    <circle r="34" fill="#bd7635" stroke="#123544" stroke-width="3"/>
+    <circle cy="-2" r="32" fill="#ffcf75" stroke="#f8dc87" stroke-width="2"/>
+    <use href="#dial" y="-2"/>
+  </g>
+  <g transform="translate(375 152) rotate(-9)" stroke="#ffe194" fill="none" stroke-width="3.5">
+    <circle cx="-6" cy="-4" r="5"/><circle cx="-6" cy="5" r="5"/><path d="M-2 0h36m0-4v8"/>
+  </g>
+</svg>

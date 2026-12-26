@@ -327,6 +327,29 @@
             <p class="small">A 0 means the OPTION does not deliver the WANT.</p>
           </figure>
         </li>
+        <li class="why" id="clock-tower">
+          <div class="stack">
+            <h3>“Would you still go if you had to pay?”</h3>
+            <p>Alex spotted a free tower tour in the hotel guide. The keeper winds the clock by hand. A few doors down, a watchmaker does the same with a little ship’s clock.</p>
+            <p>“I only looked because of the pass. Now I’d love to see someone wind one of those clocks. The big one would be a ten for me, the little one a six.”</p>
+            <p>Alex sets a $12 limit for the morning. Both visits end at 10:45. That leaves fifteen minutes to reach the eleven o’clock boat. Check the walk from either door.</p>
+            <p class="small"><a href="https://github.com/ian-c-leonard/agloe/tree/main/docs/walkthrough/tower">Try the same morning</a> with just the question “Could I fit that in before the boat?”</p>
+          </div>
+          <figure class="receipt winding" data-file="docs/walkthrough/tower/trip.json">
+            <figcaption>Saturday on the quay · Chicago time</figcaption>
+            <img src="/img/quay.svg" width="480" height="172" alt="A ferry between the clock tower and the watchmaker’s bench.">
+            <fieldset>
+              <legend>Which visit suits Alex?</legend>
+              <label><input type="radio" name="morning" value="reply" checked> Hotel guide</label>
+              <label><input type="radio" name="morning" value="price"> $12 ticket</label>
+              <label><input type="radio" name="morning" value="keeper"> No keeper</label>
+            </fieldset>
+            <p data-morning="reply"><strong>Clock tower · $0</strong><span>SCORE 100</span><br>Alex prefers the big clock. Check whether the hotel pass really covers the 10 am tour.</p>
+            <p data-morning="price"><strong>Clock tower · $12</strong><span>SCORE 100</span><br>The office says the pass won’t work. Alex would still pay to see the winding. One ticket remains, on sale until 9:30 or until it sells.</p>
+            <p data-morning="keeper"><strong>Repair bench · $0</strong><span>SCORE 60</span><br>The keeper has canceled the winding. For $12 Alex would get just the view. At 10:15 the watchmaker will wind the ship’s clock for free.</p>
+            <p class="kept">Only the boat is a LOCK. No ticket has been bought.</p>
+          </figure>
+        </li>
         <li class="why" id="file-requirements">
           <div class="stack">
             <h3>What an OPTION requires</h3>
@@ -357,8 +380,8 @@
                 <dd>An agent can record a range for a ride that the travelers do not control. If Alex and Sam leave at 3:00 pm and the ride takes 80 minutes, they reach O'Hare five minutes after bag drop closes.</dd>
               </div>
               <div>
-                <dt>Alex and Sam have decided to go up the Skydeck.</dt>
-                <dd>The agent records that DECISION as a LOCK. For the trip to work, Alex and Sam must both visit the Skydeck.</dd>
+                <dt>“Could we fit in the Skydeck before lunch?”</dt>
+                <dd>An agent can test the visit for Alex and Sam in a VARIANT. The question leaves their preferences open. “We’ve decided to go” gives the agent a DECISION to record as a LOCK for both.</dd>
               </div>
               <div>
                 <dt>From 6:00 pm on Wednesday, cancelling the room costs 189 dollars.</dt>

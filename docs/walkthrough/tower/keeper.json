@@ -1,0 +1,6 @@
+{
+  "facts": [
+    {"id": "ten-past", "at": "2027-05-15T09:10:00-05:00[America/Chicago]", "source": {"text": "Saturday clock", "evidence": "confirmed"}, "now": "2027-05-15T09:10:00-05:00[America/Chicago]"},
+    {"id": "tower-0", "at": "2027-05-15T09:10:00-05:00[America/Chicago]", "source": {"text": "The tower confirms there is no winding on this tour. Alex has no interest in the view alone.", "evidence": "confirmed"}, "option": "tower", "satisfies": {"want": "wind", "degree": 0}, "replaces": ["tower-10"]}
+  ]
+}

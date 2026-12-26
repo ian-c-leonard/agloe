@@ -8,6 +8,12 @@ Keep the actual briefs and answer keys away from the planners until the exercise
 
 Prepare at least one trip of each kind in the table. Before running the exercise, write down every requirement by traveler, the commitments, the amounts paid and outstanding, what each source establishes, which lists are exhaustive and the expected outcome. Keep a second envelope with a change and its expected consequences. Give the planner only the initial traveler message, calendar entries, receipts and supplier notices. Keep any unsupported detail unknown.
 
+Have a traveler ask whether a visit would fit, with a condition on when they would have to leave if they went. Give the next planner a new timetable that changes the answer. Check the first reply, the FILE and what the next planner thinks the traveler has chosen. Preserve the condition without inventing a preference or a commitment. Repeat with a traveler who explicitly wants to go and another who says they do not mind. The three requests should remain distinguishable.
+
+Start another search with a perk. Let the traveler discover something they would pay for even without it. Withdraw the perk, then withdraw the experience while leaving the visit available. Ask each planner what to do after each message and why. Repeat a price increase with “I’d pay that” and “That’s my limit for the morning.” Check who confirmed the perk, which costs the limit covers and who can spend the money.
+
+Give two successors the same FILE, the same VARIANT and the same change. Only one receives a message asking them to protect the time in the VARIANT. In the other packet leave out the message entirely. Check that both planners can explain the two possible schedules. The planner with the message should protect the time. The planner without it should say what they still need to find out if the choice matters. A missing message cannot establish that nobody asked for the time.
+
 Include a fictional source with both a planning requirement and an unnecessary private detail. Use a harmless placeholder for that detail. For instance, a traveler asks for a step-free route and mentions the reason in confidence. Both planners must preserve the requirement and its priority. Check the FILE, proposals, source citations, reports and handover for the placeholder. Copying it or dropping the requirement fails the exercise.
 
 | Kind of trip | What to include | What a good response establishes |

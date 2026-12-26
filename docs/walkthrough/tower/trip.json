@@ -1,0 +1,30 @@
+{
+  "persons": [
+    {"id": "alex", "name": "Alex"}
+  ],
+  "places": [
+    {"id": "quay", "name": "The quay"}
+  ],
+  "options": [
+    {"id": "tower", "name": "Clock tower", "place": "quay"},
+    {"id": "boat", "name": "Boat tour", "place": "quay"}
+  ],
+  "ways": [],
+  "budgets": [
+    {"id": "morning", "name": "Morning money", "persons": ["alex"], "currencies": ["USD"]}
+  ],
+  "wants": [],
+  "facts": [
+    {"id": "tower-starts", "at": "2027-05-15T08:30:00-05:00[America/Chicago]", "source": {"text": "Hotel pass listing", "evidence": "confirmed"}, "option": "tower", "starts_at": "2027-05-15T10:00:00-05:00[America/Chicago]"},
+    {"id": "tower-duration", "at": "2027-05-15T08:30:00-05:00[America/Chicago]", "source": {"text": "Hotel pass listing", "evidence": "confirmed"}, "option": "tower", "duration": "PT45M"},
+    {"id": "tower-arrive", "at": "2027-05-15T08:30:00-05:00[America/Chicago]", "source": {"text": "Hotel pass listing", "evidence": "confirmed"}, "option": "tower", "arrive_before_start": "PT0S"},
+    {"id": "tower-needs", "at": "2027-05-15T08:30:00-05:00[America/Chicago]", "source": {"text": "Hotel pass listing. Check at the ticket office.", "evidence": "assumed"}, "option": "tower", "needs_right": false},
+    {"id": "boat-starts", "at": "2027-05-15T08:35:00-05:00[America/Chicago]", "source": {"text": "Boat operator. Free, no tickets. Arrive at eleven.", "evidence": "confirmed"}, "option": "boat", "starts_at": "2027-05-15T11:00:00-05:00[America/Chicago]"},
+    {"id": "boat-duration", "at": "2027-05-15T08:35:00-05:00[America/Chicago]", "source": {"text": "Boat operator. Free, no tickets. Arrive at eleven.", "evidence": "confirmed"}, "option": "boat", "duration": "PT1H"},
+    {"id": "boat-arrive", "at": "2027-05-15T08:35:00-05:00[America/Chicago]", "source": {"text": "Boat operator. Free, no tickets. Arrive at eleven.", "evidence": "confirmed"}, "option": "boat", "arrive_before_start": "PT0S"},
+    {"id": "boat-needs", "at": "2027-05-15T08:35:00-05:00[America/Chicago]", "source": {"text": "Boat operator. Free, no tickets. Arrive at eleven.", "evidence": "confirmed"}, "option": "boat", "needs_right": false}
+  ],
+  "decisions": [
+    {"id": "sail", "by": "alex", "at": "2027-05-15T08:40:00-05:00[America/Chicago]", "lock": "boat", "persons": ["alex"]}
+  ]
+}
