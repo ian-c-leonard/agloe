@@ -2095,9 +2095,10 @@ def _lines_of_the_answer(
             ]
             if _limits_somebody(file):
                 lines[-1] += " It counts toward each limit of theirs on what it SATISFIES."
-            from_below = [
-                want.at_least for want in file.wants if want.at_least is not None and want.musts
-            ]
+            looking_for = {
+                (each.want, each.person) for each in asked if each.what == "another option"
+            }
+            from_below = _minimums_for(file, looking_for)
             if any(at_least.seconds is None for at_least in from_below):
                 lines[-1] += (
                     " For a PERSON who has to take part in at least so many OPTIONs that"
@@ -2107,6 +2108,8 @@ def _lines_of_the_answer(
                 lines[-1] += (
                     " For a PERSON who has to spend at least so long in OPTIONs that SATISFY a"
                     " WANT, one is found that takes as long as they lack."
+                    " The COMPILER has not scheduled that time. Check for a long enough gap,"
+                    " including travel."
                 )
             if any(at_least.stretch is not None for at_least in from_below):
                 lines[-1] += (
@@ -4253,6 +4256,9 @@ def _case(
         who = _people(file, tuple(persons))
         each = "each of " if len(persons) > 1 else ""
         other = f"another OPTION that SATISFIES {_want(file, want)} is found for {each}{who}"
+        limits = _minimums_for(file, {(want, person) for person in persons})
+        if any(limit.seconds is not None for limit in limits):
+            other += " and fits around their other plans"
         parts.append(_OwnWords(other))
     parts += transfers
     whole = " and ".join(parts)
@@ -5143,6 +5149,18 @@ def _booked(file: File, fact: Booking | Offer) -> str:
 def _want(file: File, id: str | None) -> str:
     """The name of a WANT."""
     return _names(file.wants)[id or ""]
+
+
+def _minimums_for(
+    file: File, looking_for: Collection[tuple[str | None, str | None]]
+) -> list[AtLeast]:
+    """Limits from below that an unlisted OPTION for one of these WANTs and PERSONs may meet."""
+    return [
+        want.at_least
+        for want in file.wants
+        if want.at_least is not None
+        and any((want.at_least.of, person) in looking_for for person in want.musts)
+    ]
 
 
 def _limits_somebody(file: File) -> bool:
