@@ -1,11 +1,11 @@
-This is the only plan that works and holds nothing needless, so it comes first for sure.
+No WANT is recorded. This order says nothing about which plan the travelers prefer.
+This is the only plan that works and holds nothing needless.
 
 OPEN: Alex holds no WANT: nobody has said what Alex wants. Alex has no SCORE, and the plans are ranked without them.
 
 OPEN: Sam holds no WANT: nobody has said what Sam wants. Sam has no SCORE, and the plans are ranked without them.
 
-SCOREs under the middle weights of each PERSON's ranking and choices:
-  in all: 0
+No traveler has a SCORE. The total is 0.
 
 The plan shown first:
 

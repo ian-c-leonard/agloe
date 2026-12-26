@@ -15,8 +15,9 @@ import pytest
 from agloe import optimizer_report
 from agloe.cli import main
 from agloe.file import read
-from agloe.optimizer import weigh
+from agloe.optimizer import rank, weigh
 from tests.stories import EXAMPLES
+from tests.test_ranking_sources import evening
 
 SKILLS = sorted((Path(__file__).parent.parent / "skills").glob("*/SKILL.md"))
 STANDALONE = "plan-a-trip"
@@ -41,6 +42,10 @@ def keys_of_reports() -> set[str]:
     keys: set[str] = set()
     for path in EXAMPLES.rglob("*.expected.json"):
         keys |= keys_of(json.loads(path.read_text()))
+    dance = evening(0, "assumed")
+    ranked = rank(dance)
+    assert ranked is not None
+    keys |= keys_of(optimizer_report.as_json(dance, ranked))
     file = read(EXAMPLES / "an-evening-out" / "blues-first.json")
     return keys | keys_of(optimizer_report.weighed_as_json(file, weigh(file)))
 

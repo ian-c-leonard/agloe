@@ -208,23 +208,23 @@ WORDS = """\
 No plan of the TRIP works. Each fix below takes PERSONs out of LOCKs so that one does, the \
 fewest changes first, and then the fewest PERSONs affected. Each LOCK that a fix touches is a \
 change, and so is each BOOKING that it leaves unused. Where a fix leaves PERSONs in a LOCK, \
-undoing that LOCK whole works too. The PERSONs of each LOCK accept a fix or decline it. SCOREs \
-are under the middle weights of each PERSON's ranking and choices.
+undoing that LOCK whole works too. The PERSONs of each LOCK accept a fix or decline it. No WANT \
+is recorded. This order says nothing about which plan the travelers prefer.
 
 Fix 1: take alex out of lock-visit
   1 change and 1 PERSON affected. It touches lock-visit.
   The DECISIONs that would make it: undo lock-visit.
-  With it, this plan comes first for sure.
+  With it, this plan works.
   boat: alex and sam
-  SCOREs: in all 0
+  No traveler has a SCORE. The total is 0.
 
 Fix 2: take alex out of lock-boat
   2 changes and 1 PERSON affected. It touches lock-boat, and leaves tickets unused.
   The DECISIONs that would make it: undo lock-boat and LOCK sam into boat.
-  With it, this plan comes first for sure.
+  With it, this plan works.
   visit: alex
   boat: sam
-  SCOREs: in all 0
+  No traveler has a SCORE. The total is 0.
 
 The COMPILER's report on the TRIP:
 

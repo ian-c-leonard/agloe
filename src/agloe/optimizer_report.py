@@ -20,6 +20,7 @@ from agloe.file import (
     FirstOf,
     Lock,
     Offer,
+    Satisfies,
     StartPreferred,
     Want,
     length_written,
@@ -38,6 +39,7 @@ from agloe.optimizer import (
     Question,
     Ranked,
     Repair,
+    Rival,
     Starts,
     Supposed,
     Unknown,
@@ -53,13 +55,59 @@ from agloe.optimizer import (
     lowest,
     not_counted,
     questions,
+    sets_length,
     weighs_nothing,
 )
 from agloe.reference import Besides, Spent, Who
 
+_NO_WANT = "No WANT is recorded. This order says nothing about which plan the travelers prefer."
+_NO_SCORES = "No traveler has a SCORE. The total is 0."
 
-def _samples_times(file: File) -> bool:
-    return any(want.starts_preferred is not None for want in file.wants)
+
+def _schedule_warning(file: File) -> str:
+    """A preference can set a length even when every start is fixed. Include lengths
+    available to competing plans, not just those set in the plan shown first."""
+    times = any(want.starts_preferred is not None for want in file.wants)
+    persons = [person.id for person in file.persons]
+    if any(sets_length(file, option.id, persons) for option in file.options):
+        if times:
+            return "Other times or durations may score higher."
+        return "Other durations may score higher."
+    return "Other start times may score higher." if times else ""
+
+
+def _has_ranking(repair: Repair | None, variants: Sequence[Supposed]) -> bool:
+    """A TRIP with no plan of its own can still have a ranking to report."""
+    return bool(repair and repair.fixes) or any(isinstance(v.found, Ranked) for v in variants)
+
+
+def _ratings_to_check(file: File) -> dict[str, str]:
+    """An assumed zero can keep an OPTION out of every plan shown. Include it too."""
+    evidence = {source.fact: source.evidence for source in file.found}
+    return {
+        fact.id: level
+        for fact in file.facts
+        if isinstance(fact, Satisfies)
+        and file.satisfies(fact.option, fact.want) == fact
+        and (level := evidence.get(fact.id)) in ("assumed", "estimated")
+    }
+
+
+def _review(file: File, ranked: Ranked) -> str:
+    """A VARIANT or a fix can be read on its own, away from the rest of the report."""
+    words = ""
+    if file.unchecked:
+        words += " Check whether this plan meets the requirements left in words."
+    if ranked.sure and ranked.unknowns:
+        words += " An open question could raise the best SCORE."
+    ratings = _ratings_to_check(file)
+    if ratings:
+        words += " Check what the OPTIONs offer, including alternatives."
+        for fact in list(ratings)[:2]:
+            words += f" {fact} ({ratings[fact]}) — {report.record_in_words(file, fact)}."
+        if len(ratings) > 2:
+            words += f" Other ratings to check: {len(ratings) - 2}."
+    return words
 
 
 def as_text(
@@ -76,56 +124,88 @@ def as_text(
     gives the fixes of an INFEASIBLE TRIP, which come before the COMPILER's report on it.
     ``left_out`` gives what the plan shown first leaves out, with why.
     """
+    warning = _schedule_warning(file)
     if isinstance(ranked, Report):
         text = report.as_text(file, ranked)
         if repair is not None:
-            lines = [*_repair(file, repair), "", "The COMPILER's report on the TRIP:", ""]
+            lines = [
+                *_repair(file, repair, bool(warning)),
+                "",
+                "The COMPILER's report on the TRIP:",
+                "",
+            ]
             text = "\n".join(lines) + "\n" + text
         if variants:
             text += "\n".join(_side_by_side(file, None, variants)) + "\n"
+        if warning and _has_ranking(repair, variants):
+            text = f"Rankings cover the schedules considered. {warning}\n\n{text}"
         return text
-    weights = "no set of weights that agrees with every PERSON's ranking and choices"
-    if ranked.alone:
+    review = _review(file, ranked)
+    scope = "Of the plans that pass the checks" if file.unchecked else "Of the plans that work"
+    if warning:
+        scope = "Of the schedules considered"
+    if not file.wants:
+        detail = (
+            "This is the only plan that works and holds nothing needless."
+            if ranked.alone
+            else "No plan has a higher total."
+        )
+        heading = f"{_NO_WANT}\n{detail}"
+    elif ranked.alone:
+        if warning:
+            heading = (
+                "Of the schedules considered, only this plan works and holds nothing needless."
+            )
+        elif file.unchecked:
+            heading = "Only this plan passes the checks and holds nothing needless."
+        else:
+            only = "This is the only plan that works and holds nothing needless"
+            heading = only + (
+                ", so it comes first for sure." if ranked.report.robust and not review else "."
+            )
+    elif ranked.sure and (warning or not ranked.report.robust or review):
         heading = (
-            "This is the only plan that works and holds nothing needless, so it comes first for"
-            " sure."
+            f"{scope}, this plan ranks first for every set of weights"
+            " that agrees with the travelers' choices."
         )
     elif ranked.sure:
         heading = (
-            f"Of the plans that work, this one comes first for sure: {weights} gives another a"
-            " higher total."
+            "Of the plans that work, this one comes first for sure: no set of weights that agrees"
+            " with every PERSON's ranking and choices gives another a higher total."
         )
     else:
         heading = (
-            "Of the plans that work, this one comes first, though not for sure: under some sets"
+            f"{scope}, this one comes first, though not for sure: under some sets"
             " of weights that agree with every PERSON's ranking and choices, another plan has a"
             f" higher total, by {points(ranked.shortfall)} at most. Each other plan can fall at"
             " least as far behind."
         )
+    if warning:
+        heading += " " + warning
+    if not ranked.report.robust:
+        heading = "Timing at risk. " + heading
     names = to_show(file.persons, "and")
-    if _samples_times(file):
-        if ranked.alone:
-            heading = (
-                "Of the schedules considered, only this plan works and holds nothing needless."
-            )
-        elif ranked.sure:
-            heading = (
-                "Of the schedules considered, this plan ranks first for every set of weights"
-                " that agrees with the travelers' choices."
-            )
-        else:
-            heading = heading.replace("Of the plans that work", "Of the schedules considered")
-        heading += " Other start times may score higher."
-    lines = [heading]
+    lines = _not_counted(file)
+    if lines:
+        lines.append("")
+    lines.append(heading + review)
+    # A rival can be the subject of the question. A runner-up can wait until after it.
+    if ranked.rival is not None:
+        lines += _compare_plans(file, ranked)
     lines += _open(file, ranked)
     if asked := questions(file, ranked):
         lines += ["", f"The question that could change a SCORE the most: {_asked(file, asked[0])}"]
-    lines += [
-        "",
-        "SCOREs under the middle weights of each PERSON's ranking and choices:",
-        *(f"  {names[person]}: {points(score)}" for person, score in ranked.scores),
-        f"  in all: {points(ranked.total)}",
-    ]
+    if ranked.rival is None:
+        lines += _compare_plans(file, ranked)
+    if file.wants:
+        lines += [
+            "",
+            "SCOREs under the middle weights of each PERSON's ranking and choices:",
+            *(f"  {names[person]}: {points(score)}" for person, score in ranked.scores),
+            f"  in all: {points(ranked.total)}",
+        ]
+    else:
+        lines += ["", _NO_SCORES]
     if ranked.keeps:
         kept = _kept(file, ranked.keeps)
         lines += ["", "This plan keeps likes and dislikes about the whole ITINERARY:", *kept]
@@ -216,7 +296,11 @@ def as_text(
     lines += ["", "The plan shown first:", ""]
     setting = [option for option, _ in ranked.starts]
     lengthened = lengths_set(file, ranked.who, ranked.lengths)
-    return "\n".join(lines) + "\n" + report.as_text(file, ranked.report, setting, lengthened)
+    return (
+        "\n".join(lines)
+        + "\n"
+        + report.as_text(file, ranked.report, setting, lengthened, ranked_plan=True)
+    )
 
 
 def _open(file: File, ranked: Ranked) -> list[str]:
@@ -285,15 +369,19 @@ def _open(file: File, ranked: Ranked) -> list[str]:
             None if timed is None else wants[timed.of],
         )
         lines += ["", f"OPEN: {said}"]
-    for want, persons in not_counted(file):
-        who = _listed([names[each] for each in persons])
-        judges = "judges" if len(persons) == 1 else "judge"
-        lines += [
-            "",
-            f"OPEN: {wants[want]} is in words only, and the OPTIMIZER does not count it. {who}"
-            f" {judges} each plan by it.",
-        ]
     return lines
+
+
+def _not_counted(file: File) -> list[str]:
+    """What the travelers have to judge for themselves, before a ranking or a proposed fix."""
+    wants = not_counted(file)
+    if not wants:
+        return []
+    return [
+        "OPEN: The OPTIMIZER does not count these requests. Check each plan against the"
+        " travelers' words.",
+        *(f"  {want}: {report.record_in_words(file, want)}" for want, _ in wants),
+    ]
 
 
 def _without_amounts(
@@ -388,6 +476,22 @@ def _not_fitting(file: File, name: str, ids: Sequence[str]) -> str:
     )
 
 
+def _position(file: File, first: Ranked) -> str:
+    """The certainty of the ranking and the timing of this plan are separate questions."""
+    review = _review(file, first)
+    if not file.wants:
+        words = "works."
+    elif not first.sure:
+        words = f"comes first though not for sure: {_behind(first.shortfall)}"
+    elif first.report.robust and not review:
+        return "comes first for sure."
+    else:
+        words = "comes first for every set of weights consistent with the travelers' choices."
+    if not first.report.robust:
+        words += " Timing at risk."
+    return words + review
+
+
 def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) -> list[str]:
     """Each VARIANT asked about by the plan that comes first for it: first how it differs from
     ``trip``, the TRIP's plan shown first, then the plan with its SCOREs and its money. Where
@@ -395,6 +499,7 @@ def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) ->
     if not variants:
         return []
     shown = to_show(file.variants)
+    lead = "Of the schedules considered, it" if _schedule_warning(file) else "It"
     lines = [
         "",
         "Each VARIANT asked about, by the plan that comes first for it: the TRIP with each PIN"
@@ -403,6 +508,11 @@ def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) ->
     ]
     if trip is None:
         lines[1] = "Each VARIANT has its own answer. The TRIP has no plan to compare it with."
+    elif not file.wants:
+        lines[1] = (
+            "Each VARIANT tests a separate question. Its PINs apply only to that VARIANT."
+            " agloe check with the same VARIANTs gives the COMPILER's whole report on each."
+        )
     names, options = to_show(file.persons, "and"), to_show(file.options, "and")
     for supposed in variants:
         variant = next(each for each in file.variants if each.id == supposed.variant)
@@ -431,7 +541,6 @@ def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) ->
             else:
                 said = f"does not take part in {left}"
             lines.append(f"    {names[person]} {said}")
-        sure = "for sure." if found.sure else f"though not for sure: {_behind(found.shortfall)}"
         first = Placed(
             found.who,
             found.shortfall,
@@ -442,7 +551,7 @@ def _side_by_side(file: File, trip: Who | None, variants: Sequence[Supposed]) ->
             found.starts,
             found.lengths,
         )
-        lines += [f"  It comes first {sure}", *_placed(file, first)]
+        lines += [f"  {lead} {_position(file, found)}", *_placed(file, first)]
         money = report.money_by_currency(file, found.report)
         if money:
             lines += ["  The money of this plan, by currency:", *(f"  {line}" for line in money)]
@@ -484,7 +593,7 @@ def _left_out(file: File, left_out: Sequence[LeftOut]) -> list[str]:
     return lines
 
 
-def _repair(file: File, repair: Repair) -> list[str]:
+def _repair(file: File, repair: Repair, sampled: bool) -> list[str]:
     """The fixes of an INFEASIBLE TRIP in words, or why there is none."""
     nothing = "No plan of the TRIP works, and no fix that takes PERSONs out of LOCKs"
     if repair.unlocked is None:
@@ -502,16 +611,21 @@ def _repair(file: File, repair: Repair) -> list[str]:
         if file.firsts
         else " Where a fix leaves PERSONs in a LOCK, undoing that LOCK whole works too."
     )
+    scores = (
+        "SCOREs are under the middle weights of each PERSON's ranking and choices."
+        if file.wants
+        else _NO_WANT
+    )
     lines = [
         "No plan of the TRIP works. Each fix below takes PERSONs out of LOCKs so that one does,"
         " the fewest changes first, and then the fewest PERSONs affected. Each LOCK that a fix"
         " touches is a change, and so is each BOOKING that it leaves unused."
-        f"{release} The PERSONs of each LOCK accept a"
-        " fix or decline it. SCOREs are under the middle weights of each PERSON's ranking and"
-        " choices."
+        f"{release} The PERSONs of each LOCK accept a fix or decline it. {scores}"
     ]
+    if requests := _not_counted(file):
+        lines += ["", *requests]
     for number, fix in enumerate(repair.fixes, 1):
-        lines += ["", f"Fix {number}: take {_taken_out(file, fix)}", *_fixed(file, fix)]
+        lines += ["", f"Fix {number}: take {_taken_out(file, fix)}", *_fixed(file, fix, sampled)]
     return lines
 
 
@@ -524,7 +638,7 @@ def _taken_out(file: File, fix: Fix) -> str:
     )
 
 
-def _fixed(file: File, fix: Fix) -> list[str]:
+def _fixed(file: File, fix: Fix, sampled: bool) -> list[str]:
     """What a fix counts, the DECISIONs that would make it and the plan that comes first with
     it, in words, after the line that names it."""
     names, options = to_show(file.persons, "and"), to_show(file.options, "and")
@@ -541,8 +655,8 @@ def _fixed(file: File, fix: Fix) -> list[str]:
             made.append(
                 f"LOCK {_listed([names[person] for person in left])} into {_into(options, option)}"
             )
+    lead = "Of the schedules considered with this fix" if sampled else "With it"
     first = fix.first
-    sure = "for sure." if first.sure else f"though not for sure: {_behind(first.shortfall)}"
     placed = Placed(
         first.who,
         first.shortfall,
@@ -556,7 +670,7 @@ def _fixed(file: File, fix: Fix) -> list[str]:
     return [
         f"  {changes} and {persons} affected. {touches}.",
         f"  The DECISIONs that would make it: {_listed(made)}.",
-        f"  With it, this plan comes first {sure}",
+        f"  {lead}, this plan {_position(file, first)}",
         *_placed(file, placed),
     ]
 
@@ -617,6 +731,8 @@ def as_json(
     ``first`` is about the plan shown first, or None where no plan works. Each SCORE and the
     total are exact, as fractions written as text: "95", or "670/9". The worst shortfall is
     the millionth it comes to, written the same way: "21666667/1000000".
+    Where the FILE relies on estimates or assumptions about what an OPTION delivers,
+    ``verify_ratings`` lists the FACTs to check across all the rankings.
     ``rival`` is the plan that can beat it by its worst shortfall, or None where it is first
     for sure: who takes part in which OPTION, and for each PERSON for whom it can be better,
     the OPTIONs that each plan has them in and the DEGREE OF SATISFACTION that each delivers
@@ -677,6 +793,9 @@ def as_json(
     first for sure; and under ``unlocked`` the answer for the TRIP with every LOCK undone, or None
     where it has no LOCK.
     """
+    search: dict[str, object] = {"schedule_search": "sampled"} if _schedule_warning(file) else {}
+    if ratings := _ratings_to_check(file):
+        search["verify_ratings"] = list(ratings)
     trip = None if isinstance(ranked, Report) else ranked.who
     side = (
         {"variants": [_supposed_as_json(file, trip, each) for each in variants]} if variants else {}
@@ -684,10 +803,17 @@ def as_json(
     if isinstance(ranked, Report):
         found = report.as_json(file, ranked)
         mended = {} if repair is None else {"repair": _repair_as_json(file, repair)}
-        return {"answer": found["answer"], "first": None, **mended, **side, "report": found}
+        return {
+            "answer": found["answer"],
+            **(search if _has_ranking(repair, variants) else {}),
+            "first": None,
+            **mended,
+            **side,
+            "report": found,
+        }
     return {
         "answer": ranked.report.answer.value,
-        **({"schedule_search": "sampled"} if _samples_times(file) else {}),
+        **search,
         "first": {
             "sure": ranked.sure,
             "alone": ranked.alone,
@@ -1059,7 +1185,9 @@ def _placed(file: File, plan: Placed) -> list[str]:
     scores = [f"{names[person]} {points(score)}" for person, score in plan.scores]
     lines = [
         *_plan(file, plan.who, plan.keeps, plan.spent, plan.starts, plan.lengths),
-        f"  SCOREs: {'; '.join([*scores, f'in all {points(plan.total)}'])}",
+        f"  SCOREs: {'; '.join([*scores, f'in all {points(plan.total)}'])}"
+        if file.wants
+        else f"  {_NO_SCORES}",
     ]
     if plan.far_behind:
         lines.append(f"  {_left_behind(file, plan.far_behind, 'It')}")
@@ -1083,6 +1211,42 @@ def _ordinal(number: int) -> str:
     return f"{number}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th') }"
 
 
+def _compare_plans(file: File, ranked: Ranked) -> list[str]:
+    """Show the rival when one can beat the first plan, otherwise the second if listed."""
+    if ranked.rival is not None:
+        alternative: Rival | Placed = ranked.rival
+        label = "  The plan that can beat it:"
+    elif ranked.next:
+        alternative = ranked.next[0]
+        label = "  Ranked second:"
+    else:
+        return []
+    starts, other_starts = dict(ranked.starts), dict(alternative.starts)
+    lengths, other_lengths = dict(ranked.lengths), dict(alternative.lengths)
+    changed = {
+        option.id
+        for option, first, other in zip(file.options, ranked.who, alternative.who, strict=True)
+        if first != other
+        or starts.get(option.id) != other_starts.get(option.id)
+        or lengths.get(option.id) != other_lengths.get(option.id)
+    }
+    if not changed:
+        return []
+
+    def side(plan: Ranked | Rival | Placed) -> list[str]:
+        options = _participation(file, plan.who, plan.starts, plan.lengths, changed)
+        return [f"  {line}" for line in options] or ["    None of these OPTIONs."]
+
+    return [
+        "",
+        "Where the plans differ in who takes part, start time or length:",
+        "  Ranked first:",
+        *side(ranked),
+        label,
+        *side(alternative),
+    ]
+
+
 def _plan(
     file: File,
     who: Who,
@@ -1095,17 +1259,23 @@ def _plan(
     where the plan sets that and how long it takes where the plan counts that, and then the
     likes and dislikes it keeps and what it spends for each WANT to spend less, one WANT to a
     line."""
+    lines = _participation(file, who, starts, lengths) or ["  nobody takes part in any OPTION"]
+    return lines + _kept(file, keeps) + _spent(file, spent) + _apart(file, who)
+
+
+def _participation(
+    file: File, who: Who, starts: Starts, lengths: Lengths, only: set[str] | None = None
+) -> list[str]:
+    """The same OPTION lines for the full plan and the comparison."""
     options = to_show(file.options)
     names = to_show(file.persons, "and")
-    lines = [
+    return [
         f"  {options[option.id]}: {_listed([names[person] for person in persons])}"
         + _starting(file, option.id, starts, ", ")
         + _taking(option.id, lengths)
         for option, persons in zip(file.options, who, strict=True)
-        if persons
+        if persons and (only is None or option.id in only)
     ]
-    lines = lines or ["  nobody takes part in any OPTION"]
-    return lines + _kept(file, keeps) + _spent(file, spent) + _apart(file, who)
 
 
 def _taking(option: str, lengths: Lengths) -> str:
@@ -1371,9 +1541,17 @@ def weighed_as_text(file: File, weighed: Weighed) -> str:
             " agloe check says why.\n"
         )
     persons, options = to_show(file.persons, "and"), to_show(file.options, "and")
-    lines = [
-        f"The best SCORE of a plan that works, under the middle weights: {points(weighed.best)}."
-    ]
+    warning = _schedule_warning(file)
+    if warning:
+        lines = [
+            f"The best SCORE under the middle weights is {points(weighed.best)}."
+            f" Each SCORE covers only the schedules considered. {warning}"
+        ]
+    else:
+        lines = [
+            "The best SCORE of a plan that works, under the middle weights:"
+            f" {points(weighed.best)}."
+        ]
     if weighed.pins:
         variants = to_show(file.variants)
         lines += [
@@ -1467,4 +1645,11 @@ def weighed_as_json(file: File, weighed: Weighed) -> dict[str, object]:
                 "best": score(each.best),
             }
         )
-    return {"best": score(weighed.best), "pins": pins, "unavailable": unavailable}
+    result: dict[str, object] = {
+        "best": score(weighed.best),
+        "pins": pins,
+        "unavailable": unavailable,
+    }
+    if weighed.best is not None and _schedule_warning(file):
+        result["schedule_search"] = "sampled"
+    return result

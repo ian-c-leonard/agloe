@@ -296,6 +296,11 @@ def test_the_question_that_could_change_a_score_the_most_comes_first() -> None:
         "The question that could change a SCORE the most: what could deliver dinner to Jo on"
         " Friday 14 May 2027 to Sunday 16 May 2027. Jo's SCORE could rise by up to 50."
     )
+    assert (
+        text.index("The question that could change")
+        < text.index("  Ranked second:")
+        < text.index("SCOREs under the middle weights")
+    )
     shape = optimizer_report.as_json(file, ranked)["first"]
     assert isinstance(shape, dict)
     assert shape["questions"][:2] == [

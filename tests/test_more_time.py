@@ -27,6 +27,7 @@ from tests.stories import (
     lasts_as_chosen,
     lasts_between,
     lock,
+    must,
     satisfies,
     stays,
     trip_document,
@@ -36,6 +37,7 @@ from tests.stories import (
 )
 from tests.test_less_time import less_time
 from tests.test_limits_each_day import on
+from tests.test_variants import asked, variant
 
 HOUR = 3600
 SOAK = EXAMPLES / "a-long-soak"
@@ -342,6 +344,127 @@ def test_the_report_says_that_the_plan_sets_the_length(name: str) -> None:
         {"option": "soak", "takes": length_written(found.lengths[0][1])}
     ]
     assert "controllable" not in shown["report"]  # type: ignore[operator]
+
+
+def test_a_shorter_visit_can_beat_every_length_considered() -> None:
+    """Kai would happily stay for three hours. Jo is content with 90 minutes. Leaving
+    after 90 minutes gives Kai 25 more points than leaving after an hour, at no cost to Jo."""
+    short = less_time("short-soak", "onsen", ("jo", "like"), fine="PT1H30M", too_much="PT2H")
+    both = ("kai", "jo")
+    file = at_the_onsen(LONG_SOAK, short, persons=both)
+    found = ranked(file)
+    assert found.sure and found.total == 100
+    assert found.lengths == (("soak", HOUR),)
+    assert (("soak", 90 * 60),) not in lengths_of(file)
+    fixed = at_the_onsen(LONG_SOAK, short, persons=both, length=lasts("soak", "PT1H30M"))
+    better = ranked(fixed)
+    assert dict(better.scores) == {"kai": 25, "jo": 100}
+    assert better.total > found.total
+    assert "schedule_search" not in optimizer_report.as_json(fixed, better)
+    assert "schedules considered" not in optimizer_report.as_text(fixed, better)
+    heading = optimizer_report.as_text(file, found).splitlines()[0]
+    assert "schedules considered" in heading and "Other durations may score higher." in heading
+    assert optimizer_report.as_json(file, found)["schedule_search"] == "sampled"
+
+    weighed = compiler.weigh(file, ["soak"])
+    assert weighed == optimizer.weigh(file, ["soak"])
+    assert weighed.best == found.best
+    assert optimizer_report.weighed_as_json(file, weighed)["schedule_search"] == "sampled"
+    text = optimizer_report.weighed_as_text(file, weighed)
+    assert "schedules considered" in text.splitlines()[0]
+    assert "Other durations may score higher." in text
+    exact = compiler.weigh(fixed, ["soak"])
+    assert exact.best == better.best
+    assert "schedule_search" not in optimizer_report.weighed_as_json(fixed, exact)
+    assert "schedules considered" not in optimizer_report.weighed_as_text(fixed, exact)
+
+
+def test_a_range_the_travelers_cannot_choose_is_not_a_sample() -> None:
+    file = at_the_onsen(LONG_SOAK, length=lasts_between("soak", "PT1H", "PT4H"))
+    found = ranked(file)
+    assert "schedule_search" not in optimizer_report.as_json(file, found)
+    assert "schedules considered" not in optimizer_report.as_text(file, found)
+
+
+def test_the_warning_applies_to_plans_compared_and_repairs_too() -> None:
+    file = asked(at_the_onsen(LONG_SOAK), variant("visit", ("pin", "soak", ("kai",))))
+    beside = compiler.side_by_side(file)
+    assert beside == optimizer.side_by_side(file)
+    text = optimizer_report.as_text(file, ranked(file), variants=beside)
+    assert "Of the schedules considered, it comes first" in text
+
+    # Both visits start at five. A fix can release the LOCK on tea and let Kai soak.
+    clash = at_the_onsen(LONG_SOAK, more=(("tea", 17, 0, lasts("tea", "PT1H"), False),))
+    checked = compiler.check(clash)
+    repair = compiler.repair(clash, 3)
+    assert repair.fixes and repair == optimizer.repair(clash, 3)
+    assert "schedule_search" not in optimizer_report.as_json(clash, checked)
+    assert optimizer_report.as_json(clash, checked, repair)["schedule_search"] == "sampled"
+    text = optimizer_report.as_text(clash, checked, repair)
+    assert "Other durations may score higher." in text
+    assert "Of the schedules considered with this fix, this plan comes first" in text
+
+
+def _lunch(*, clash: bool = False) -> File:
+    """Alex must take the tour. A short tour leaves time for lunch with a friend."""
+    options = [stays("tour", "dock"), stays("lunch", "dock")]
+    facts = [
+        on("tour", 15, 10),
+        lasts_between("tour", "PT30M", "PT90M"),
+        on("lunch", 15, 11),
+        lasts("lunch", "PT30M"),
+        satisfies("lunch", "pie"),
+        every("pie"),
+    ]
+    locks = [lock("tour", "alex")]
+    if clash:
+        options.append(stays("reading", "dock"))
+        facts.extend([on("reading", 15, 10), lasts("reading", "PT30M")])
+        locks.append(lock("reading", "alex"))
+    facts.extend(cutoff(option["id"], "PT0S") for option in options)
+    return load(
+        trip_document(
+            ["alex"], ["dock"], options, facts, locks, wants=[must("pie", likes=["alex"])]
+        )
+    )
+
+
+def test_a_sure_ranking_can_favor_a_plan_that_misses_lunch() -> None:
+    file = asked(_lunch(), variant("meal", ("pin-meal", "lunch", ("alex",))))
+    assert compiler.check(file).robust is True
+    first = ranked(file)
+    assert first.sure and first.report.robust is False
+    beside = compiler.side_by_side(file)
+    assert beside == optimizer.side_by_side(file)
+    words = optimizer_report.as_text(file, first, variants=beside)
+    lead, rest = words.split("SCOREs under", 1)
+    assert "Timing at risk" in lead and "weights" in lead
+    assert "first for sure" not in words and "no plan is sure" not in words
+    meal, detail = rest.split("The plan shown first:")
+    assert "Timing at risk" in meal.split("VARIANT meal:")[1]
+    assert "this plan may fail" in detail and "30 min" in detail
+    raw: dict[str, Any] = optimizer_report.as_json(file, first, variants=beside)
+    assert raw["first"]["sure"] and not raw["report"]["robust"]
+    assert not raw["variants"][0]["report"]["robust"]
+
+
+def test_each_fix_says_whether_its_own_first_plan_is_at_risk() -> None:
+    file = _lunch(clash=True)
+    fixes = compiler.repair(file)
+    assert fixes == optimizer.repair(file)
+    assert {fix.first.report.robust for fix in fixes.fixes} == {True, False}
+    text = optimizer_report.as_text(file, compiler.check(file), fixes)
+    assert text.count("Timing at risk") == sum(not fix.first.report.robust for fix in fixes.fixes)
+
+
+def test_a_check_without_a_robust_plan_still_says_so() -> None:
+    file = read(EXAMPLES / "flight-home" / "works-but-risky.json")
+    assert "no plan is sure to hold" in report.as_text(file, compiler.check(file))
+    first = ranked(file)
+    assert first.alone
+    text = optimizer_report.as_text(file, first)
+    assert "Timing at risk" in text.split("SCOREs under")[0]
+    assert "first for sure" not in text and "no plan is sure" not in text
 
 
 def test_a_plan_ranked_next_says_how_long_it_takes() -> None:
