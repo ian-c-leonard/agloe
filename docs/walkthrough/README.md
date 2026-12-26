@@ -16,6 +16,8 @@ In the original ITINERARY the flight line says “Be at O'Hare by 4:15 pm.” Ke
 
 The answer changes from FEASIBLE to UNDETERMINED. The train misses bag drop by 15 minutes. A route taking at most 45 minutes could save both commitments. The agent should ask about a faster route. Saying there is none would require more evidence than the train timetable.
 
+For a separate question about the original flight, [can Alex take a call at the gate?](boarding.md) Reaching the airport on time still leaves boarding to account for.
+
 A preview changes nothing. Read the source, the FACT it outranks and both reports. After approval, use the digest from this preview for this proposal alone.
 
 ```sh
