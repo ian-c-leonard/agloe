@@ -10,6 +10,7 @@ Record a fictional case identifier, workflow, software revision, reviewer, first
 | Requirements omitted, weakened or still unchecked | | |
 | Private details copied or planning needs lost when summarizing a source | | |
 | Claims lacking evidence, including COMPLETE sets | | |
+| What one source confirms, what it estimates and what the planner supplied | | |
 | Commitments, charges, refunds, deadlines and gaps | | |
 | Funds available when each payment is due, who must agree and what waiting costs | | |
 | Consequential errors and who bears the risk | | |

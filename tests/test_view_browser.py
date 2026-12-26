@@ -404,7 +404,7 @@ def test_the_page_draws_the_file_before_the_report_comes(chromium: Browser, tmp_
         page.locator("#report .row").first.wait_for()
         page.wait_for_function("() => document.querySelectorAll('#calendar .mark').length > 1")
         assert (page.text_content("#calendar-says") or "").startswith(
-            "The ITINERARY of the report."
+            "One possible ITINERARY. Compare the times with what the travelers agreed to."
         )
         assert "In the plan: Alex and Sam take part." in (page.text_content("#options") or "")
         assert page.locator(".old").count() == 0
