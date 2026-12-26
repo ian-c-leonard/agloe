@@ -264,6 +264,83 @@ def apart(file: File, world: World, one: str, other: str) -> bool:
     return NoTimeBetween(file, world).apart(ids.index(one), ids.index(other))
 
 
+@pytest.mark.parametrize(
+    ("minutes", "listed", "shuttle", "answer"),
+    [
+        (25, True, False, Answer.FEASIBLE),
+        (26, True, False, Answer.INFEASIBLE),
+        (26, False, False, Answer.UNDETERMINED),
+        (26, True, True, Answer.FEASIBLE),
+    ],
+)
+def test_reaching_the_first_appointment(
+    minutes: int, listed: bool, shuttle: bool, answer: Answer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sam has 35 minutes to get to the dock. The direct walk takes 40."""
+    options = [stays("visit", "dock")]
+    facts = [
+        starts_from("sam", "hotel"),
+        starts_at("visit", 10),
+        cutoff("visit", "PT10M"),
+        lasts("visit", "PT1H"),
+        takes("walk", "PT40M"),
+        takes("path", "PT10M"),
+        takes("bridge", f"PT{minutes}M"),
+    ]
+    if listed:
+        facts.append(complete(None, None))
+    if shuttle:
+        options.append(moves("shuttle", "park", "dock"))
+        facts.extend(
+            [starts_at("shuttle", 9, 25), cutoff("shuttle", "PT0S"), lasts("shuttle", "PT25M")]
+        )
+    file = trip(
+        ["sam"],
+        ["hotel", "park", "dock"],
+        options,
+        facts,
+        [trip_starts(9, 15), lock("visit", "sam")],
+        ways=[
+            way("walk", "hotel", "dock"),
+            way("path", "hotel", "park"),
+            way("bridge", "park", "dock"),
+        ],
+    )
+    found = answers.check(file)
+    assert found.answer is answer
+    assert compiler.check(file) == found
+    if answer is Answer.INFEASIBLE:
+
+        def unexpected(*args: object) -> None:
+            pytest.fail("No choice of travelers can get Sam to the dock in time")
+
+        monkeypatch.setattr(reference, "_who_takes_part", unexpected)
+        assert not reference.any_works(file, best_case(file))
+
+    assert NoTimeBetween(file, best_case(file)).late_from_start("sam", "visit") is (
+        answer is Answer.INFEASIBLE
+    )
+
+
+def test_no_trip_to_the_dock_means_no_advance_arrival() -> None:
+    file = trip(
+        ["sam"],
+        ["dock"],
+        [stays("visit", "dock")],
+        [
+            starts_from("sam", "dock"),
+            starts_at("visit", 10),
+            cutoff("visit", "PT10M"),
+            lasts("visit", "PT1H"),
+        ],
+        [trip_starts(10), lock("visit", "sam")],
+    )
+    assert not NoTimeBetween(file, worst_case(file)).late_from_start("sam", "visit")
+    found = answers.check(file)
+    assert found.answer is Answer.FEASIBLE
+    assert compiler.check(file) == found
+
+
 def test_lunch_until_two_and_a_boat_that_boards_at_two_are_apart() -> None:
     file = lunch_and_a_boat()
     assert apart(file, worst_case(file), "lunch", "boat")
@@ -435,6 +512,72 @@ def test_an_option_that_might_meet_a_must_leaves_the_other_one_open(
     monkeypatch.setattr(compiler, "_has_to_take_two_apart", never)
     monkeypatch.setattr(compiler._Search, "_take_one_of_two_apart", nothing)  # pyright: ignore[reportPrivateUsage]
     assert compiler.check(file) == report
+
+
+@pytest.mark.parametrize(
+    ("coffee", "board", "another_place", "expected"),
+    [
+        ("hotel", "PT11M", False, Answer.INFEASIBLE),
+        ("hotel", "PT10M", False, Answer.FEASIBLE),
+        ("dock", "PT11M", False, Answer.FEASIBLE),
+        ("hotel", "PT11M", True, Answer.UNDETERMINED),
+    ],
+)
+def test_the_boat_between_two_stops_needs_time_to_board(
+    coffee: str, board: str, another_place: bool, expected: Answer
+) -> None:
+    """Coffee ends at nine. Even with no time on the walk Sam cannot reach the dock from
+    the hotel by 8:59. With coffee at the dock Sam can be there early. The listed travel
+    to the pier is COMPLETE from the hotel and the dock, but not from the park."""
+    file = trip(
+        ["sam"],
+        ["hotel", "dock", "pier"] + (["park"] if another_place else []),
+        [stays("coffee", coffee), moves("boat", "dock", "pier"), stays("tour", "pier")],
+        [
+            starts_at("coffee", 8, 30),
+            lasts("coffee", "PT30M"),
+            cutoff("coffee", "PT0S"),
+            starts_at("boat", 9, 10),
+            lasts("boat", "PT5M"),
+            cutoff("boat", board),
+            starts_at("tour", 9, 15),
+            lasts("tour", "PT1H"),
+            cutoff("tour", "PT0S"),
+            takes("walk", "PT0S"),
+            complete("hotel", "pier"),
+            complete("dock", "pier"),
+        ],
+        [lock("coffee", "sam"), lock("tour", "sam")],
+        ways=[way("walk", "hotel", "dock")],
+    )
+    report = answers.check(file)
+    assert report.answer is expected
+    assert compiler.check(file) == report
+    assert apart(file, worst_case(file), "coffee", "tour") is (expected != Answer.FEASIBLE)
+    assert apart(file, best_case(file), "coffee", "tour") is (expected == Answer.INFEASIBLE)
+
+
+@pytest.mark.parametrize("closed", [complete("hotel", None), complete(None, "pier")])
+def test_a_complete_departure_or_arrival_can_rule_out_every_unlisted_detour(
+    closed: Document,
+) -> None:
+    file = trip(
+        ["sam"],
+        ["hotel", "dock", "pier"],
+        [stays("coffee", "hotel"), stays("tour", "pier")],
+        [
+            starts_at("coffee", 8, 30),
+            lasts("coffee", "PT30M"),
+            cutoff("coffee", "PT0S"),
+            starts_at("tour", 9, 15),
+            lasts("tour", "PT1H"),
+            cutoff("tour", "PT0S"),
+            closed,
+        ],
+        [lock("coffee", "sam"), lock("tour", "sam")],
+    )
+    assert apart(file, best_case(file), "coffee", "tour")
+    assert compiler.check(file) == answers.check(file)
 
 
 def test_a_way_that_opens_after_ten_is_there_for_noon_and_not_for_ten() -> None:

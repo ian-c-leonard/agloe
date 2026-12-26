@@ -227,6 +227,8 @@ That rule pays each price from one BUDGET. Where no way to pay does that, and on
 
 So a PERSON can take WAYs before their first OPTION and after their last one, and a PERSON can take WAYs without taking part in any OPTION. Where a DECISION says when the TRIP ends, a PERSON who has to end the TRIP at a PLACE is there by then: the last thing they do is over.
 
+Sam starts at the hotel at 9:15. A visit at the dock starts at ten and requires arrival ten minutes early. That leaves 35 minutes. The direct walk takes 40. A ten-minute walk to the park and 25 minutes across the bridge get Sam there exactly in time. To rule the visit out on travel time alone, every way there must take too long, including any ride that another OPTION could give Sam.
+
 ## The three answers
 
 - **FEASIBLE:** one ITINERARY, with its way to pay, works in every possible world.
