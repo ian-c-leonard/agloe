@@ -1875,7 +1875,8 @@ def _now(file: File) -> Trip | None:
     now = file.now()
     if now is None:
         return None
-    return {"record": now.id, "at": reports.Clock(file.zone, True).moment(now.at)}
+    at = reports.now_in_words(file, now, reports.Clock(file.zone, True))
+    return {"record": now.id, "at": at}
 
 
 def _undone(file: File) -> list[Trip]:

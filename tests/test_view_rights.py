@@ -739,6 +739,17 @@ def test_every_example_says_what_holds_now_in_the_words_of_its_report() -> None:
     assert {"nothing", "189.00 USD", "the seller accepts no change"} <= set(held), set(held)
 
 
+def test_the_clock_above_the_booking_shows_the_assumption(tmp_path: Path) -> None:
+    content = json.loads((EXAMPLES / "the-room" / "on-monday.json").read_text())
+    content["facts"][-1]["source"] = {"evidence": "assumed", "text": "Try this time"}
+    path = tmp_path / "trip.json"
+    path.write_text(json.dumps(content))
+    sent, found, text = in_words(path)
+    before, after = all_rights([sent, sent], [None, found], [None, text])
+    for shown in (before, after):
+        assert shown["says"].endswith("9:00 am (UTC-5) on Monday 10 May 2027 (assumed).")
+
+
 def test_the_part_says_the_time_now_that_the_file_states() -> None:
     """Which term holds, and whether an OFFER has expired, turns on the time now."""
     now = " The FILE states the time now: 9:00 am (UTC-5) on Monday 10 May 2027."

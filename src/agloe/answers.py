@@ -20,7 +20,7 @@ from collections.abc import (
 )
 from concurrent.futures import Executor, ProcessPoolExecutor
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from enum import Enum
 from fractions import Fraction
@@ -260,6 +260,10 @@ class Missing:
     of: str | None = None
     at_hand_for: tuple[tuple[str, str, bool, bool], ...] = ()
     bets: tuple[Bet, ...] = ()
+    # Evidence for the limit, including a plan that lets the buyer wait. Two stretches
+    # with the same case can have different witnesses. Keep the later one, which works
+    # in both stretches, without splitting the case just because its evidence differs.
+    at_limit: tuple[str, ...] = field(default=(), compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -1234,23 +1238,7 @@ def _on_the_trip(
         rights = _covers(file, worst, chosen)
         supplies, brought = _supplied(file, chosen)
         objects, held = _carried(file, worst, chosen, rights)
-        used = {cover.by for cover in rights} | brought | held
-        spent = _settling_what_is_spent(file, worst, rights)
-        relies_on = [
-            fact.id
-            for fact in file.facts_read
-            if fact.id in spent or _relied_on(file, chosen, fact, used)
-        ]
-        # A WANT in words only asks nothing that a check reads.
-        relies_on += [
-            want.id for want in file.wants if (want.musts or want.must_nots) and want.words is None
-        ]
-        # Every LOCK and every cap, and the times of the TRIP where the plan has anything.
-        relies_on += [
-            each.id
-            for each in file.decisions
-            if isinstance(each, Lock | Cap | PersonCap | Split) or chosen
-        ]
+        relies_on = _plan_records(file, worst, chosen, rights, brought, held)
         at_worst: tuple[Broken, ...] = ()
         if not robust:
             # The steps keep the order the ITINERARY lists them in: that is the plan shown.
@@ -1377,6 +1365,35 @@ def _since(needed: Missing, start: int | None) -> Missing:
     if not needed.bets:
         return needed
     return replace(needed, bets=tuple(replace(bet, since=start) for bet in needed.bets))
+
+
+def _plan_records(
+    file: File,
+    world: World,
+    plan: Itinerary,
+    rights: Sequence[Cover],
+    brought: set[str],
+    held: set[str],
+) -> list[str]:
+    """The FACTs, WANTs and DECISIONs behind this plan, including the rights it uses."""
+    used = {cover.by for cover in rights} | brought | held
+    spent = _settling_what_is_spent(file, world, rights)
+    relies_on = [
+        fact.id
+        for fact in file.facts_read
+        if fact.id in spent or _relied_on(file, plan, fact, used)
+    ]
+    # A WANT in words only asks nothing that a check reads.
+    relies_on += [
+        want.id for want in file.wants if (want.musts or want.must_nots) and want.words is None
+    ]
+    # Every LOCK and every cap, and the times of the TRIP where the plan has anything.
+    relies_on += [
+        each.id
+        for each in file.decisions
+        if isinstance(each, Lock | Cap | PersonCap | Split) or plan
+    ]
+    return relies_on
 
 
 def _relied_on(file: File, itinerary: Itinerary, fact: Fact, used: Set[str]) -> bool:
@@ -2094,7 +2111,7 @@ def _each_missing(
             bought,
             _most_required(file, u, works) if alone else None,
             _to_bring(file, some, u, shown),
-            _bets(file, u, limit, works, shown, again),
+            *_at_limit(file, u, limit, works, shown, again),
         )
         for u, bought in zip(some, _bought(file, some, shown), strict=True)
     )
@@ -3190,15 +3207,15 @@ def _first_failing(
     return over
 
 
-def _bets(
+def _at_limit(
     file: File,
     unknown: Unknown,
     limit: int | None,
     works: Works,
     shown: Shown,
     again: Works | None = None,
-) -> tuple[Bet, ...]:
-    """Each place of the plan at the limit of a length of time that is a BET, or might be.
+) -> tuple[tuple[Bet, ...], tuple[str, ...]]:
+    """Each BET at the limit of a length, and the FACTs to check for estimates.
 
     The length is how long an OPTION takes, or how long before its start people must be at
     its PLACE, and the TRIP works only up to ``limit`` seconds of it. The plan is the
@@ -3227,20 +3244,33 @@ def _bets(
     bought by then, as one that could not wait.
     """
     if limit is None or unknown.option is None or unknown.what not in ("duration", "cutoff"):
-        return ()
+        return (), ()
     dated = file.dated_offers()
-    if all(offer.id in file.expired for offer in dated):
-        # No place can be bought from an OFFER that expires. This only saves a search.
-        return ()
+    verify = any(f.evidence in ("assumed", "estimated") for f in file.found)
+    if not verify and all(offer.id in file.expired for offer in dated):
+        return (), ()
+    evidence: set[str] = set()
+    said = file.known_from(unknown.option, unknown.what)
+    if verify and said is not None:
+        evidence.add(said.id)
+
+    def rights_of(world: World, plan: Itinerary) -> tuple[Cover, ...]:
+        rights = _covers(file, world, plan)
+        if verify:
+            _, brought = _supplied(file, plan)
+            _, held = _carried(file, world, plan, rights)
+            evidence.update(_plan_records(file, world, plan, rights, brought, held))
+        return rights
+
     world = with_this_long(file, unknown, limit)
     plan = shown(file, world)
     if plan is None:
         raise AssertionError("the TRIP works at the limit of a length, and no ITINERARY is shown")
-    bought = [cover for cover in _covers(file, world, plan) if cover.to_buy]
+    bought = [cover for cover in rights_of(world, plan) if cover.to_buy]
     several = {fact.id for fact in file.facts if isinstance(fact, Offer) and len(fact.options) > 1}
     # The report looks for BETs only where each place is for a PERSON and for one OPTION.
     if any(cover.person is None or cover.by in several for cover in bought):
-        return ()
+        return (), tuple(sorted(evidence))
     expires = {offer.id: offer.expires for offer in dated}
     times = sorted({offer.expires for offer in dated if offer.expires is not None})
     begins = {step.option: step.start for step in plan if step.option is not None}
@@ -3249,7 +3279,6 @@ def _bets(
         for offer in file.moving_offers
         if (moves := offer.expires_moves) is not None and moves[0] in begins
     }
-    said = file.known_from(unknown.option, unknown.what)
     known = None if said is None or said.at is None else (said.id, said.at)
     if said is not None and (moves := said.moves) is not None and moves[0] in begins:
         # The time moves with the plan, and this plan gives it.
@@ -3273,7 +3302,16 @@ def _bets(
             ]
             early = frozenset((offer.id, cover.person) for offer in closed)
             if early not in can_wait:
-                can_wait[early] = works(file, replace(world, payable=world.payable - early))
+                later_sale = replace(world, payable=world.payable - early)
+                if verify:
+                    # The absence of a warning may depend on a second seller. Ask for
+                    # one plan that works in place of a yes or no answer.
+                    waiting = shown(file, later_sale)
+                    can_wait[early] = waiting is not None
+                    if waiting is not None:
+                        rights_of(later_sale, waiting)
+                else:
+                    can_wait[early] = works(file, later_sale)
             if can_wait[early]:
                 continue
             by_then = [
@@ -3287,6 +3325,10 @@ def _bets(
             if clash is not None:
                 over, asked = clash
                 record, whose = asked or (None, None)
+                before = max(ends for offer in closed if (ends := offer.expires) is not None)
+                if verify:
+                    # Another seller can set the deadline even if this plan buys earlier.
+                    evidence.update(offer.id for offer in closed if offer.expires == before)
                 bets.append(
                     Bet(
                         cover.person,
@@ -3296,7 +3338,7 @@ def _bets(
                         None if known is None else known[0],
                         moment,
                         over,
-                        max(ends for offer in closed if (ends := offer.expires) is not None),
+                        before,
                         record,
                         whose,
                         tuple(by_then),
@@ -3304,7 +3346,7 @@ def _bets(
                     )
                 )
                 break
-    return tuple(bets)
+    return tuple(bets), tuple(sorted(evidence))
 
 
 def _anchored(file: File, offer: str, begins: Mapping[str, int]) -> tuple[tuple[str, int], ...]:

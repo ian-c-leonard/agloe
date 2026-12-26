@@ -28,6 +28,7 @@ from tests.stories import (
     lock,
     made,
     named,
+    offer,
     outranked,
     starts_at,
     stays,
@@ -776,6 +777,54 @@ def test_every_kind_of_report_has_the_deadlines() -> None:
         assert "DEADLINEs after that time, earliest first:\n" in words(document)
         assert "At STAKE: 189.00 USD.\n" in words(document)
         assert [each["booking"] for each in as_json(document)["deadlines"]] == ["room"]
+
+
+@pytest.mark.parametrize("now", [MONDAY, WEDNESDAY, THURSDAY])
+def test_verify_the_time_now_even_at_and_after_the_last_deadline(now: str) -> None:
+    document = a_night(term(FREE), term(ALL, WEDNESDAY), now=now)
+    document["facts"][-1]["source"] = {"evidence": "assumed", "text": "Try this time"}
+    file = load(document)
+    found = check(file)
+    out = as_json(document)
+    assert "today" not in found.relies_on
+    assert bool(out["deadlines"]) == (now == MONDAY)
+    assert out["cancelling_now"][0]["costs"] == (
+        [] if now == MONDAY else [{"amount": "189.00", "currency": "USD"}]
+    )
+    assert out["verify"] == ["today"]
+    text = report.as_text(file, found)
+    assert "Verify today (assumed" in text
+    heading = next(line for line in text.splitlines() if line.startswith("This report uses "))
+    assert " (assumed) as the time now" in heading
+    assert text.index(heading) < text.index("What cancelling costs now:")
+    document["facts"].append(
+        {
+            "id": "actual",
+            "now": THURSDAY,
+            "at": FOUND_LATER,
+            "source": {"evidence": "confirmed", "text": "Hotel clock"},
+        }
+    )
+    assert "verify" not in as_json(document)
+    assert "The FACT actual states it." in words(document)
+    assert " (assumed) as the time now" not in words(document)
+
+
+def test_verify_the_estimated_time_even_for_an_offer_outside_the_plan() -> None:
+    for sale in (offer("night", 1, opens=MONDAY), offer("night", 1, expires=WEDNESDAY)):
+        document = a_night(others=(sale,), now=THURSDAY)
+        document["decisions"] = []
+        document["facts"][-1]["source"] = {"evidence": "estimated", "text": "About nine"}
+        assert as_json(document)["verify"] == ["today"]
+
+
+def test_no_clock_check_for_a_constant_cost_or_an_unresolved_time() -> None:
+    counted = {"length": "PT1H", "before": "start", "of": "night"}
+    for later in (term(FREE, WEDNESDAY), term(ALL, counted)):
+        document = a_night(term(FREE), later, now=MONDAY)
+        del document["facts"][0]
+        document["facts"][-1]["source"] = {"evidence": "assumed", "text": "Try this time"}
+        assert "verify" not in as_json(document)
 
 
 def test_a_time_on_another_clock_shows_offsets() -> None:

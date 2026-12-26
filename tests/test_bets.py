@@ -946,8 +946,8 @@ def test_a_place_that_might_be_a_bet_in_words() -> None:
     second = on_offer(expires=at(17, day=14), id="at-the-door")
     first = said(a_visit(on_offer(), second, MONDAY))[3]
     assert "If that is at 5:00 pm on Friday 14 May 2027, it is one: with nothing" in first
-    assert "has to buy a place for it before 5:00 pm on Friday 14 May 2027 to keep" in first
-    assert "from visit-offer, which expires at 5:00 pm on Thursday 13 May 2027." in first
+    assert "has to buy from visit-offer before 5:00 pm on Thursday 13 May 2027" in first
+    assert "Another OFFER expires at 5:00 pm on Friday 14 May 2027" in first
 
 
 def test_the_time_to_buy_before_is_not_the_time_of_the_clash() -> None:
