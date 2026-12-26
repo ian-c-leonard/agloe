@@ -244,6 +244,7 @@ def test_a_plan_that_takes_a_place_works_and_gets_a_warning() -> None:
     assert words[6] == (
         'WARNING: not everything is booked yet. A line marked "!" that names an OFFER says who'
         " still has to buy a right. Only a BOOKING secures one."
+        " Before paying, check that the funds are available and the purchase is approved."
     )
     offered = "an OFFER has 2 places for tour that can still be bought, for 10.00 USD each"
     assert f"  tour-offer: {offered}" in words
@@ -398,8 +399,22 @@ def test_a_report_can_give_both_warnings() -> None:
         "WARNING: no plan is sure to hold if the uncertain parts take their longest. Each line"
         ' marked "!" that names no OFFER says what would go wrong at the step above it.',
         'WARNING: not everything is booked yet. A line marked "!" that names an OFFER says who'
-        " still has to buy a right. Only a BOOKING secures one.",
+        " still has to buy a right. Only a BOOKING secures one."
+        " Before paying, check that the funds are available and the purchase is approved.",
     ]
+
+
+def test_check_funds_only_for_a_purchase_at_a_price_above_nothing() -> None:
+    """Two places still to buy, a free reservation and a paid booking."""
+    advice = "Before paying, check that the funds are available and the purchase is approved."
+    paid = a_boat_tour(offer("tour", 2))
+    free = a_boat_tour(offer("tour", 2, price="0.00 USD"))
+    held = a_boat_tour(booking("tour", "alex", "sam"), offer("tour", 2))
+    assert checked(paid).answer is Answer.FEASIBLE
+    assert sum(advice in line for line in in_words(paid)) == 1
+    assert any("Only a BOOKING secures one." in line for line in in_words(free))
+    assert not any(advice in line for line in in_words(free))
+    assert not any(advice in line for line in in_words(held))
 
 
 def test_too_few_places_make_a_trip_infeasible_where_the_rights_are_complete() -> None:

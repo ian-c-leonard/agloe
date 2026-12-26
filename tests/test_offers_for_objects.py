@@ -921,7 +921,8 @@ def test_the_report_names_the_offer_the_price_and_the_budget_for_an_object() -> 
     )
     assert (
         'WARNING: not everything is booked yet. A line marked "!" that names an OFFER says'
-        " which OBJECT still needs a right. Only a BOOKING secures one." in lines
+        " which OBJECT still needs a right. Only a BOOKING secures one."
+        " Before paying, check that the funds are available and the purchase is approved." in lines
     )
     assert (
         "  car-deck: an OFFER has 3 places for ferry that can still be bought to cover car,"
@@ -974,7 +975,8 @@ def test_persons_and_objects_that_still_need_a_right_are_named_apart() -> None:
     assert (
         'WARNING: not everything is booked yet. A line marked "!" that names an OFFER says'
         " who still has to buy a right and which OBJECT still needs one. Only a BOOKING"
-        " secures one." in lines
+        " secures one."
+        " Before paying, check that the funds are available and the purchase is approved." in lines
     )
     assert "  USD: 30.00 still to buy (seats and rack)" in lines
 
@@ -1561,7 +1563,8 @@ def test_a_bike_that_one_of_two_travelers_has_takes_a_place_on_one_train() -> No
         " more to buy, depending on which OPTIONs need a right and on where each OBJECT is;"
         " at least 0.00 left",
         'WARNING: not everything is booked yet. A line marked "!" that names an OFFER says'
-        " which OBJECT might still need a right. Only a BOOKING secures one.",
+        " which OBJECT might still need a right. Only a BOOKING secures one."
+        " Before paying, check that the funds are available and the purchase is approved.",
     ):
         assert line in lines
     said = report.as_json(enough, found)

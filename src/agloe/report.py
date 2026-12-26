@@ -3599,6 +3599,10 @@ def _feasible(
             f' A line marked "!" that names an OFFER says {says}.'
             " Only a BOOKING secures one.",
         ]
+        if any(c.price and c.price.amount for covers in to_buy.values() for c in covers):
+            lines[-1] += (
+                " Before paying, check that the funds are available and the purchase is approved."
+            )
     if report.relies_on:
         lines += ["", f"The plan relies on these {_kinds(file, report.relies_on)}:"]
         for record in report.relies_on:

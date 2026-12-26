@@ -8,7 +8,7 @@ Sunday 18 July 2027 (times in America/Chicago)
     ! A right to this might still have to be bought for the bike, from afternoon-bike-rack, for 10.00 USD from the trip money.
   4:00 pm to 5:00 pm: Drive along the shore, Alex and Sam
 
-WARNING: not everything is booked yet. A line marked "!" that names an OFFER says which OBJECT still needs a right, or might. Only a BOOKING secures one.
+WARNING: not everything is booked yet. A line marked "!" that names an OFFER says which OBJECT still needs a right, or might. Only a BOOKING secures one. Before paying, check that the funds are available and the purchase is approved.
 
 The plan relies on these FACTs and DECISIONs:
   alex-start: Alex starts from the ferry terminal in Milwaukee
